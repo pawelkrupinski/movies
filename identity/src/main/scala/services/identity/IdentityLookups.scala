@@ -28,9 +28,8 @@ trait IdentityLookups extends AnswerSource {
   def inResolve[A](body: => A): A = body
   /** A round of questions answered together ([[AnswerSource]]): announced at once ([[prefetch]], one kind a prefetch as
    *  a store's phases expect: pages, then searches, then records), then each asked once, in the order given, through
-   *  this source's own asks -- a wrapper changing a few answers changes them here too. The model's store reads a round in
-   *  one batch per kind and asks its gaps live side by side (`StoredTmdbLookups`, `StoredFirstLookups`: the batch
-   *  adapter); a model batch's holds every answer for the batch (`BatchAnswers`). */
+   *  this source's own asks -- a wrapper changing a few answers changes them here too. A source that can ask them side
+   *  by side does (`TrackedLookups`); a model batch's holds every answer for the batch (`BatchAnswers`). */
   def fetch(questions: AnswerSource.Questions): AnswerSnapshot =
     IdentityLookups.fetched(questions, this, IdentityLookups.OneByOne)(detail, candidates, film)
   /** The venue's own detail page for the listing. */
@@ -59,33 +58,18 @@ trait IdentityLookups extends AnswerSource {
 }
 
 object IdentityLookups {
-  /** How a round's questions of one kind (its name, as [[Kinds]] names it) are asked: announced through
+  /** How a round's questions of one kind (its name, as `TrackedLookups.Kinds` names it) are asked: announced through
    *  the function given, then each asked through the other. */
   type Round = [Q, A] => (String, Seq[Q], Seq[Q] => Unit, Q => A) => Map[Q, A]
 
   /** Announced together, then each asked in turn: none announced, none asked, when there are none. */
-  val OneByOne: Round = announcedThenAsked(None)
+  val OneByOne: Round = [Q, A] => (_: String, questions: Seq[Q], announce: Seq[Q] => Unit, ask: Q => A) =>
+    if (questions.isEmpty) Map.empty[Q, A]
+    else { announce(questions); questions.map(question => question -> ask(question)).toMap }
 
   /** Each asked in turn, announced to no one: questions whose answers are held already. */
-  val Held: Round = [Q, A] => (_: String, questions: Seq[Q], _: Seq[Q] => Unit, ask: Q => A) => onPool(None, questions)(ask)
-
-  /** Announced together, then each asked side by side on `pool`. */
-  def sideBySide(pool: java.util.concurrent.ExecutorService): Round = announcedThenAsked(Some(pool))
-
-  private def announcedThenAsked(pool: Option[java.util.concurrent.ExecutorService]): Round =
-    [Q, A] => (_: String, questions: Seq[Q], announce: Seq[Q] => Unit, ask: Q => A) =>
-      if (questions.isEmpty) Map.empty[Q, A] else { announce(questions); onPool(pool, questions)(ask) }
-
-  /** `ask` of each of `questions`, side by side on `pool` (one after another without one, or for one question), a
-   *  failed ask's error thrown here. */
-  def onPool[Q, A](pool: Option[java.util.concurrent.ExecutorService], questions: Seq[Q])(ask: Q => A): Map[Q, A] =
-    pool.filter(_ => questions.size > 1).fold(questions.map(question => question -> ask(question)).toMap) { threads =>
-      import scala.jdk.CollectionConverters._
-      val tasks = questions.map(question => (() => ask(question)): java.util.concurrent.Callable[A])
-      questions.zip(threads.invokeAll(tasks.asJava).asScala).map { case (question, future) =>
-        question -> (try future.get() catch { case e: java.util.concurrent.ExecutionException if e.getCause != null => throw e.getCause })
-      }.toMap
-    }
+  val Held: Round = [Q, A] => (_: String, questions: Seq[Q], _: Seq[Q] => Unit, ask: Q => A) =>
+    questions.map(question => question -> ask(question)).toMap
 
   /** A round of `questions` as one snapshot: pages (where `announcing`'s venues publish one, each page once), then
    *  searches, then records, each kind announced to `announcing` and asked through `detail`, `candidates` and `film` as

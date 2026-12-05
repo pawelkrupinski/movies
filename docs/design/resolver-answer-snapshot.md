@@ -633,28 +633,3 @@ decision a snapshot. The decision then reads values only; `StoredFirstLookups`' 
 keep their recording as the live side unchanged, and the stage's TMDB reads keep their asker. Step 1 is dropped as a
 separate step; step 2 carries its deletions and its test (a gap met in a round is asked in that round's fetch, never
 from inside a decision).
-
-### Step 2a: the batch adapter's round (2026-12-05)
-
-Landed first, as the plan's step (a) (lane `batch-adapter`): a round of questions is ONE path through two adapter
-classes, each a value-in, value-out step.
-
-- **`StoredTmdbLookups.fetch`**: one batched store read per kind of document (questions, the people and finds they name,
-  their films and hits), held as the fetch's own value -- no shared holding another round replaces under it -- and each
-  question answered from it with its reads named as that question's, from the round's position on the change feed.
-- **`StoredFirstLookups.fetch`**: the store's round, then its gaps checked against the question memory at ONE instant
-  (the clock read once per round, not once per question), the due ones asked live side by side on the model's pool, read
-  back from the store in one batch (`// reread:`), those left unanswered remembered at that instant, and a gap given up
-  on read `Failed`. A question asked alone reads the store (a replay's memo still announces its round to the store's
-  holding), a gap a round of one.
-- **Gone from `TrackedLookups`**: its pool, the one-round-at-a-time runner, the per-kind stopwatches and store-batch
-  timer, and its per-question `asking` wrappers: it counts and times reads, and forgets released questions. The
-  agreement's search index names searches only (`ObservationReads.ofSearches`), as `AskedSearches` did.
-- **The never-read counter** (item 8): `kinowo_worker_identity_store_unread_total`, the documents and hits a round's
-  batch fetched that no answer read. Its spec pins a director walk at 1 (the hit of a film he only wrote). It found
-  one waste at once: a person search's own ids, its people, were fetched as films' hits; they are not any more.
-
-Left for (b)-(c): `ObservationReads.asking` itself (the thread-local now lives inside the store's fetch and the live
-ask only: the stores still name keys through `read`, so the snapshot does not yet carry each question's keys),
-`StoredTmdbLookups`' prefetch holding (kept for the replays' memo, `tools.MemoLookups`, which compiles into older refs),
-`LiveAsks` as a trait, and the agreement stage's blind waits naming their questions (R1, every wait ends).

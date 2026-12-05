@@ -37,7 +37,8 @@ class IdentityHistoryReplaySpec extends AnyFlatSpec with Matchers {
       Seq(Showtime(java.time.LocalDateTime.of(2026, 10, 1, 18, 0), None)))
     val first: Seq[Listing] = Listing.distinct(Listing.all(Seq(Multikino -> Seq(row)), titles))
     val service = new IdentityModelService(
-      () => { val m = new IncrementalResolver(new TrackedLookups(new StoredTmdbLookups(store, language, UnansweredTmdbLookups, reads), reads), titles, IdentityCalibration.resolver); model = Some(m); m },
+      () => { val m = new IncrementalResolver(new TrackedLookups(new StoredTmdbLookups(store, language, UnansweredTmdbLookups, reads), reads,
+        Some(java.util.concurrent.Executors.newFixedThreadPool(2))), titles, IdentityCalibration.resolver); model = Some(m); m },
       reads, () => first, titles, scala.concurrent.duration.Duration(1, "second"), new ManualScheduler(clock),
       clock = clock, history = history, build = "b1")
     store.onChanged(service.observed)

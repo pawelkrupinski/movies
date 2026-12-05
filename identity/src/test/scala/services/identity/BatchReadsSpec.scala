@@ -30,7 +30,7 @@ class BatchReadsSpec extends AnyFlatSpec with Matchers {
 
   /** A model over `lookups` tracked and counted: the model, and the lookups holding its last batch's counts. */
   private def modelOver(lookups: IdentityLookups, reads: BatchReads) = {
-    val tracked = new TrackedLookups(lookups, new ObservationReads, reads)
+    val tracked = new TrackedLookups(lookups, new ObservationReads, None, reads)
     tracked -> new IncrementalResolver(tracked, normalizer, calibration, decorations = TitleDecorations.None)
   }
 

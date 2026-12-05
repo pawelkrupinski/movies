@@ -75,7 +75,6 @@
     {"name": "kinowo_worker_identity_rule_fires", "tier": "worker", "type": "counter", "sample": "kinowo_worker_identity_rule_fires_total", "boot": "none", "labels": {}},
     {"name": "kinowo_worker_identity_shadow_lookups", "tier": "worker", "type": "gauge", "sample": "kinowo_worker_identity_shadow_lookups", "boot": "NaN", "labels": {"outcome": ["answered", "asked", "deferred", "failed", "rate"]}},
     {"name": "kinowo_worker_identity_staging_dropped", "tier": "worker", "type": "counter", "sample": "kinowo_worker_identity_staging_dropped_total", "boot": "0", "labels": {}},
-    {"name": "kinowo_worker_identity_store_unread", "tier": "worker", "type": "counter", "sample": "kinowo_worker_identity_store_unread_total", "boot": "0", "labels": {}},
     {"name": "kinowo_worker_identity_suspect_takes", "tier": "worker", "type": "gauge", "sample": "kinowo_worker_identity_suspect_takes", "boot": "NaN", "labels": {"signal": ["era", "feed", "fragment", "route", "runtime", "sequel"]}},
     {"name": "kinowo_worker_identity_suspect_takes_wrong", "tier": "worker", "type": "gauge", "sample": "kinowo_worker_identity_suspect_takes_wrong", "boot": "NaN", "labels": {}},
     {"name": "kinowo_worker_identity_take_causes", "tier": "worker", "type": "counter", "sample": "kinowo_worker_identity_take_causes_total", "boot": "0", "labels": {"cause": ["code", "evidence", "regrouped"], "kind": ["changed", "gained", "lost"]}},

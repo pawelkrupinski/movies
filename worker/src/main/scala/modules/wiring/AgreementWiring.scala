@@ -38,7 +38,7 @@ trait AgreementWiring { self: WorkerWiring =>
    *  searches that read it, each by its own id (docs/design/search-filing-ids.md). A search a stored receipt names is
    *  asked once through the store alone to fill the index (never live), and filed. */
   lazy val agreementSearchFilings: services.identity.agreement.SearchFilings = {
-    val reads  = services.identity.vocabulary.ObservationReads.ofSearches()
+    val reads  = new services.identity.vocabulary.ObservationReads
     val stored = new services.identity.AskedSearches(storedLookups(reads), reads)
     new services.identity.agreement.SearchFilings(reads, prime = query => { val _ = stored.candidates(query) },
       file = familyAnswerStore.fileSearch)
