@@ -109,7 +109,13 @@ final class Memo[K, V](dependenciesOf: V => collection.Map[Dependency, Long], in
   /** FULL VALIDATION of an entry the index called clean ([[clean]]): `value` read again ([[stands]]). One that does not
    *  stand is DRIFT — the index called clean what moved unannounced — unchecked, so the caller decides it again. */
   def verified(key: K, value: V, now: Dependency => Option[Long]): Memo.Validation =
-    if (stands(value, now)) Memo.Validation(1, 0) else { checks -= key; Memo.Validation(1, 1) }
+    dependenciesOf(value).iterator.flatMap { case (read, recorded) =>
+      val reread = now(read)
+      Option.when(!reread.contains(recorded))(Memo.Moved(key.toString, read, recorded, reread))
+    }.toSeq match {
+      case Seq() => Memo.Validation(1, 0)
+      case moved => checks -= key; Memo.Validation(1, 1, moved)
+    }
 
   private def unpushed(key: K, value: V): Unit =
     dependenciesOf(value).keysIterator.filter(pushed).foreach(read => pushedReaders.get(read).foreach { keys =>
@@ -125,9 +131,13 @@ final class Memo[K, V](dependenciesOf: V => collection.Map[Dependency, Long], in
 }
 
 object Memo {
-  /** What full validation came to: how many clean entries it read again, and how many of them had drifted. */
-  final case class Validation(read: Int, drifted: Int) {
-    def +(other: Validation): Validation = Validation(read + other.read, drifted + other.drifted)
+  /** One read of a drifted entry that no longer digests as recorded: the entry's `key`, the `dependency` (its encoding names
+   *  the answer kind and its question), the digest `recorded` and what it reads `now` (None: nothing reads it again). */
+  final case class Moved(key: String, dependency: Dependency, recorded: Long, now: Option[Long])
+  /** What full validation came to: how many clean entries it read again, how many of them had drifted, and each read of
+   *  those that moved (`moved`, for the log naming the route the dirty index missed). */
+  final case class Validation(read: Int, drifted: Int, moved: Seq[Moved] = Nil) {
+    def +(other: Validation): Validation = Validation(read + other.read, drifted + other.drifted, moved ++ other.moved)
   }
   object Validation { val None: Validation = Validation(0, 0) }
 }

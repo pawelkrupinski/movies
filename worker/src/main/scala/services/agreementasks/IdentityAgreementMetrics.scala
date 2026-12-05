@@ -28,7 +28,8 @@ import services.identity.vocabulary.VoterFamily
  *  - `kinowo_worker_identity_agreement_validated_total{result}` — kept verdicts the stage's full validation read again
  *    (`read`), and of them those the dirty index called standing whose receipt had moved (`drifted`: ZERO IS THE HEALTHY
  *    READING, the proof the index equals full validation -- a route per-search filings miss among it;
- *    `services.identity.vocabulary.Memo`, docs/design/search-filing-ids.md);
+ *    `services.identity.vocabulary.Memo`, docs/design/search-filing-ids.md); each drifted read is also a WARN line
+ *    `identity agreement validation drifted: country= verdict= kind= question= recorded= reread=` naming the answer kind;
  *  - `kinowo_worker_identity_agreement_enqueued_total{family,result}` — questions put on the task queue (`added`, or
  *    `duplicate`: one already queued);
  *  - `kinowo_worker_identity_agreement_answers_total{family,outcome}` — questions asked: answered, nothing (filed as no
@@ -141,6 +142,7 @@ final class IdentityAgreementMetrics(countryCodes: Seq[String], registry: Promet
       validated.labelValues(country, "read").inc(applied.validated.toDouble)
       validated.labelValues(country, "drifted").inc(applied.drifted.toDouble)
       seconds.labelValues(country).set(applied.seconds)
+      applied.driftedReads.foreach(IdentityAgreementMetrics.logDrift(country, _))
     }
   }
 
@@ -176,6 +178,17 @@ final class IdentityAgreementMetrics(countryCodes: Seq[String], registry: Promet
 }
 
 object IdentityAgreementMetrics {
+  private val logger = play.api.Logger(getClass)
+
+  /** The line naming a kept verdict's read that full validation found moved unannounced: the route the dirty index missed
+   *  (the `IdentityAgreementValidationDrifted` alert's runbook). `dependency` is the receipt's own encoding, which carries
+   *  the question's key; recorded and reread are the digests. */
+  def drift(country: String, moved: services.identity.vocabulary.Memo.Moved): String =
+    s"identity agreement validation drifted: country=$country verdict=${moved.key} kind=${moved.dependency.kindLabel} " +
+      s"question=${services.identity.vocabulary.Dependency.encode(moved.dependency)} recorded=${moved.recorded} reread=${moved.now.fold("none")(_.toString)}"
+
+  private def logDrift(country: String, moved: services.identity.vocabulary.Memo.Moved): Unit = logger.warn(drift(country, moved))
+
   /** The inline ask buckets: around the stage's 5 s wait, to the 35 s one request may take and the minutes a backlog can. */
   val InlineAskBuckets: Seq[Double] = Seq(0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 35, 60, 120, 300, 600)
   /** The `archive` values of `kinowo_worker_identity_relay_days_unread_total`: the scrape archive and the accepted relay. */
