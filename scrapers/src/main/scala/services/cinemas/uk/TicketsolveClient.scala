@@ -56,13 +56,20 @@ import tools.{HttpFetch, HttpRead}
  * "Preview: The Debut (15)". None of the recorded feeds' uncategorised gigs, talks or seat
  * sponsorships carries one, and a venue's age limit ("(18+)") is no certificate.
  *
+ * A client that files its films under no category and tags no Comscore (David Lean Cinema Croydon, the Savoy Monmouth)
+ * names the seating layout its screenings are booked in instead ([[Programme.InLayout]]): Croydon's screen is "David Lean
+ * Cinema" beside its café's "Cafe", Monmouth's "Unreserved Seating" beside the stage's "Monmouth Savoy Current SP". The
+ * [[OnlyMovieEventsFilter]] still drops a stray live show.
+ *
  * @param client the Ticketsolve client name, the feed host's first label.
+ * @param programme which of the client's shows are films.
  */
 class TicketsolveClient(
   http:   HttpFetch,
   client: String,
   override val cinema: Cinema,
-  today:  => LocalDate
+  today:  => LocalDate,
+  programme: TicketsolveClient.Programme = TicketsolveClient.Programme.Filed
 ) extends SingleSiteScraper with OnlyMovieEventsFilter {
 
   import TicketsolveClient._
@@ -71,12 +78,21 @@ class TicketsolveClient(
 
   protected def siteUrl: String = feedUrl
 
-  protected def fetchUnfiltered(): Seq[CinemaMovie] = parse(HttpRead.page(http, feedUrl), cinema, today)
+  protected def fetchUnfiltered(): Seq[CinemaMovie] = parse(HttpRead.page(http, feedUrl), cinema, today, programme)
 }
 
 object TicketsolveClient {
 
   def feedUrl(client: String): String = s"https://$client.ticketsolve.com/shows.xml"
+
+  /** Which of a client's shows are films. */
+  sealed trait Programme
+  object Programme {
+    /** The client's own filing: its categories, Comscore tags and certificates in titles. */
+    case object Filed extends Programme
+    /** The events booked in this seating layout; every show is read. */
+    final case class InLayout(layout: String) extends Programme
+  }
 
   /** A category naming film or a relay, word-bounded: "Film", "Cinema 2D / Sinema 2D",
    *  "Event Cinema", "Access - Cinema Subtitled", "Live Broadcast Events", "Recorded Live",
@@ -100,10 +116,21 @@ object TicketsolveClient {
   private def reportsToComscore(show: Element): Boolean =
     show.select("> tags > tag").asScala.exists(_.text.toLowerCase(Locale.ROOT).contains("comscore"))
 
-  private def isFilm(show: Element): Boolean = reportsToComscore(show) || (child(show, "event_category") match {
+  private def isFiled(show: Element): Boolean = reportsToComscore(show) || (child(show, "event_category") match {
     case Some(category) => isFilmCategory(category)
     case None           => child(show, "name").exists(TitleCertificate.findFirstIn(_).isDefined)
   })
+
+  private def isFilm(show: Element, programme: Programme): Boolean = programme match {
+    case Programme.Filed => isFiled(show)
+    case _               => true   // an in-layout programme is judged event by event ([[isScreening]])
+  }
+
+  /** Whether the event is one of the programme's: only a layout names events, not shows. */
+  private def isScreening(event: Element, programme: Programme): Boolean = programme match {
+    case Programme.InLayout(name) => child(event, "venue_layout").exists(_.equalsIgnoreCase(name))
+    case _                        => true
+  }
 
   /** "Sense and Sensibility (U)", "Hay Fever (12A tbc)", "Manon (15 As Live)": the BBFC
    *  certificate the box office appends to the title — not a venue's age limit, "(18+)". Watershed
@@ -118,15 +145,16 @@ object TicketsolveClient {
 
   /** The feed → one [[CinemaMovie]] per film with a screening from `today` on. A feed
    *  without its `<venues>` root throws: that is an error page, not an empty programme. */
-  def parse(xml: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
+  def parse(xml: String, cinema: Cinema, today: LocalDate, programme: Programme = Programme.Filed): Seq[CinemaMovie] = {
     val feed = Jsoup.parse(xml, "", Parser.xmlParser())
     require(feed.selectFirst("venues") != null, "no <venues> root in the Ticketsolve feed")
 
     val slots = for {
-      show  <- feed.select("show").asScala.toSeq if isFilm(show)
+      show  <- feed.select("show").asScala.toSeq if isFilm(show, programme)
       category = child(show, "event_category").getOrElse("")
       name  <- child(show, "name").toSeq
       event <- show.select("events > event").asScala.toSeq
+      if isScreening(event, programme)
       if !child(event, "status").map(_.toLowerCase(Locale.ROOT)).exists(Cancelled)
       start <- child(event, "date_time_iso").flatMap(s => Try(OffsetDateTime.parse(s).toLocalDateTime).toOption).toSeq
       if !start.toLocalDate.isBefore(today)

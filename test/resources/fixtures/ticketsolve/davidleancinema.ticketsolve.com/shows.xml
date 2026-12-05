@@ -1,0 +1,342 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<venues>
+  <venue id="426566805">
+    <name>
+      <![CDATA[Clocktower Cafe]]>
+    </name>
+    <shows>
+      <show id="1173671724">
+        <name>
+          <![CDATA[THE BIG CHRISTMAS QUIZ FUNDRAISER 2026]]>
+        </name>
+        <description>
+          <![CDATA[<blockquote>
+<p><span><font size="5">The Big Christmas Quiz Fundraiser 2026</font></span></p>
+<p><br></p>
+</blockquote>]]>
+        </description>
+        <event_category></event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://www.davidleancinema.uk/#whatson</url>
+        <version>156</version>
+        <tags>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/idc0t4phr3x15flio6mltvdb5v7w/a6206d8b8848d1f5f779dd436f25589e3a792fee204effd13dccee565e881abd</url>
+            <url size="medium">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/idc0t4phr3x15flio6mltvdb5v7w/6428308680a2820b32ca9af5ca523d295e68c5119095c3d9f4a769458f8227e4</url>
+            <url size="thumb">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/idc0t4phr3x15flio6mltvdb5v7w/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="428924834">
+            <name>
+              <![CDATA[07 Dec 2026 - 19:00 @ Clocktower Cafe - (opening time 17:30) THE BIG CHRISTMAS QUIZ FUNDRAISER 2026]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-07T19:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-07T17:30:00+00:00</opening_time_iso>
+            <event_number>428924834</event_number>
+            <venue_layout>Cafe</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://davidleancinema.ticketsolve.com/shows/1173671724/events/428924834</url>
+            <status>sold out</status>
+            <feed>
+              <url>https://davidleancinema.ticketsolve.com/shows/1173671724/events/428924834.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>sold out</status>
+      </show>
+      <show id="1173696143">
+        <name>
+          <![CDATA[FATHERLAND]]>
+        </name>
+        <description>
+          <![CDATA[]]>
+        </description>
+        <event_category></event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://www.davidleancinema.uk/#whatson</url>
+        <version>17</version>
+        <tags>
+          <tag>biography</tag>
+          <tag>drama</tag>
+          <tag>history</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/rj47r74s9el0cwqz223kmnjw1wsl/a6206d8b8848d1f5f779dd436f25589e3a792fee204effd13dccee565e881abd</url>
+            <url size="medium">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/rj47r74s9el0cwqz223kmnjw1wsl/6428308680a2820b32ca9af5ca523d295e68c5119095c3d9f4a769458f8227e4</url>
+            <url size="thumb">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/rj47r74s9el0cwqz223kmnjw1wsl/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+          <property>
+            <name>Trailer</name>
+            <value>https://www.youtube.com/watch?v=52zHLYf25M0</value>
+          </property>
+        </properties>
+        <events>
+          <event id="428929025">
+            <name>
+              <![CDATA[05 Jan 2027 - 14:30 @ David Lean Cinema - (opening time 13:45) FATHERLAND]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2027-01-05T14:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2027-01-05T13:45:00+00:00</opening_time_iso>
+            <event_number>428929025</event_number>
+            <venue_layout>David Lean Cinema</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute>Subtitled</event_attribute>
+            <url>https://davidleancinema.ticketsolve.com/shows/1173696143/events/428929025/seats</url>
+            <status>sold out</status>
+            <feed>
+              <url>https://davidleancinema.ticketsolve.com/shows/1173696143/events/428929025.xml</url>
+            </feed>
+          </event>
+          <event id="428929027">
+            <name>
+              <![CDATA[05 Jan 2027 - 19:30 @ David Lean Cinema - (opening time 18:45) FATHERLAND]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2027-01-05T19:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2027-01-05T18:45:00+00:00</opening_time_iso>
+            <event_number>428929027</event_number>
+            <venue_layout>David Lean Cinema</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute>Subtitled</event_attribute>
+            <url>https://davidleancinema.ticketsolve.com/shows/1173696143/events/428929027/seats</url>
+            <status>sold out</status>
+            <feed>
+              <url>https://davidleancinema.ticketsolve.com/shows/1173696143/events/428929027.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>sold out</status>
+      </show>
+      <show id="1173695313">
+        <name>
+          <![CDATA[HAIRSPRAY - RELAXED]]>
+        </name>
+        <description>
+          <![CDATA[]]>
+        </description>
+        <event_category>Relaxed Screening</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://www.davidleancinema.uk/#whatson</url>
+        <version>33</version>
+        <tags>
+        </tags>
+        <images>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="428918047">
+            <name>
+              <![CDATA[19 Dec 2026 - 11:00 @ David Lean Cinema - (opening time 10:15) HAIRSPRAY - RELAXED]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-19T11:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-19T10:15:00+00:00</opening_time_iso>
+            <event_number>428918047</event_number>
+            <venue_layout>David Lean Cinema</venue_layout>
+            <comment>
+              <![CDATA[This is a relaxed Screening for members of the neurodiverse community but all are welcome.]]>
+            </comment>
+            <event_attribute>Relaxed</event_attribute>
+            <url>https://davidleancinema.ticketsolve.com/shows/1173695313/events/428918047/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://davidleancinema.ticketsolve.com/shows/1173695313/events/428918047.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      <show id="1173695307">
+        <name>
+          <![CDATA[WHISTLE DOWN THE WIND]]>
+        </name>
+        <description>
+          <![CDATA[]]>
+        </description>
+        <event_category>35mm Film</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://www.davidleancinema.uk/#whatson</url>
+        <version>31</version>
+        <tags>
+        </tags>
+        <images>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="428918037">
+            <name>
+              <![CDATA[12 Dec 2026 - 14:00 @ David Lean Cinema - (opening time 13:15) WHISTLE DOWN THE WIND]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-12T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-12T13:15:00+00:00</opening_time_iso>
+            <event_number>428918037</event_number>
+            <venue_layout>David Lean Cinema</venue_layout>
+            <comment>
+              <![CDATA[This is a 35mm Screening in association with The Cinema Museum]]>
+            </comment>
+            <event_attribute>35mm</event_attribute>
+            <url>https://davidleancinema.ticketsolve.com/shows/1173695307/events/428918037/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://davidleancinema.ticketsolve.com/shows/1173695307/events/428918037.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      <show id="1173695302">
+        <name>
+          <![CDATA[WICKER]]>
+        </name>
+        <description>
+          <![CDATA[]]>
+        </description>
+        <event_category></event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://www.davidleancinema.uk/#whatson</url>
+        <version>44</version>
+        <tags>
+        </tags>
+        <images>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="428918028">
+            <name>
+              <![CDATA[09 Dec 2026 - 17:30 @ David Lean Cinema - (opening time 16:45) WICKER]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-09T17:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-09T16:45:00+00:00</opening_time_iso>
+            <event_number>428918028</event_number>
+            <venue_layout>David Lean Cinema</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://davidleancinema.ticketsolve.com/shows/1173695302/events/428918028/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://davidleancinema.ticketsolve.com/shows/1173695302/events/428918028.xml</url>
+            </feed>
+          </event>
+          <event id="428918030">
+            <name>
+              <![CDATA[10 Dec 2026 - 14:00 @ David Lean Cinema - (opening time 13:15) WICKER]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-10T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-10T13:15:00+00:00</opening_time_iso>
+            <event_number>428918030</event_number>
+            <venue_layout>David Lean Cinema</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute>Captioned</event_attribute>
+            <url>https://davidleancinema.ticketsolve.com/shows/1173695302/events/428918030/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://davidleancinema.ticketsolve.com/shows/1173695302/events/428918030.xml</url>
+            </feed>
+          </event>
+          <event id="428918029">
+            <name>
+              <![CDATA[10 Dec 2026 - 19:30 @ David Lean Cinema - (opening time 18:45) WICKER]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-10T19:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-10T18:45:00+00:00</opening_time_iso>
+            <event_number>428918029</event_number>
+            <venue_layout>David Lean Cinema</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://davidleancinema.ticketsolve.com/shows/1173695302/events/428918029/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://davidleancinema.ticketsolve.com/shows/1173695302/events/428918029.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      <show id="1173696158">
+        <name>
+          <![CDATA[WICKER - Babes-In-Arms Screening]]>
+        </name>
+        <description>
+          <![CDATA[<b>This film contains flashing images which may affect viewers who are susceptible to photosensitive epilepsy.</b>]]>
+        </description>
+        <event_category>Babes-In-Arms</event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://www.davidleancinema.uk/#whatson</url>
+        <version>13</version>
+        <tags>
+          <tag>comedy</tag>
+          <tag>drama</tag>
+          <tag>fantasy</tag>
+          <tag>romance</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/qvzooywd28erk9f15b4ebttn3pta/a6206d8b8848d1f5f779dd436f25589e3a792fee204effd13dccee565e881abd</url>
+            <url size="medium">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/qvzooywd28erk9f15b4ebttn3pta/6428308680a2820b32ca9af5ca523d295e68c5119095c3d9f4a769458f8227e4</url>
+            <url size="thumb">https://d1bry8u3byci8.cloudfront.net/as-assets/variants/qvzooywd28erk9f15b4ebttn3pta/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+          <property>
+            <name>Trailer</name>
+            <value>https://www.youtube.com/watch?v=7ZOpGdJAKEk</value>
+          </property>
+        </properties>
+        <events>
+          <event id="428929203">
+            <name>
+              <![CDATA[15 Jan 2027 - 11:00 @ David Lean Cinema - (opening time 10:15) WICKER - Babes-In-Arms Screening]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2027-01-15T11:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2027-01-15T10:15:00+00:00</opening_time_iso>
+            <event_number>428929203</event_number>
+            <venue_layout>David Lean Cinema</venue_layout>
+            <comment>
+              <![CDATA[Our Babes-in-Arms screenings are relaxed events allowing parents of babies 12 months & under to watch a great movie without having to worry about what other customers think. We have space to securely park your buggies  and our Arts Bar is also open for refreshments you can take inside with you.]]>
+            </comment>
+            <event_attribute>BiAs</event_attribute>
+            <url>https://davidleancinema.ticketsolve.com/shows/1173696158/events/428929203/seats</url>
+            <status>sold out</status>
+            <feed>
+              <url>https://davidleancinema.ticketsolve.com/shows/1173696158/events/428929203.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>sold out</status>
+      </show>
+    </shows>
+  </venue>
+</venues>
+
+<!-- __CACHE__ -->

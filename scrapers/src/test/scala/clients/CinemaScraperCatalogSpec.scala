@@ -363,7 +363,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 111
+    retired should have size 103
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -593,7 +593,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     ilkley.sourceUrl.value shouldBe "https://book.ilkleycinema.co.uk/IlkleyCinema.dll/"
     ilkley.fetch().flatMap(_.showtimes) should have size 166
     val savoyVenues = c.all.collect { case s: SavoyClient => s.cinema }
-    savoyVenues should have size 71
+    savoyVenues should have size 74
   }
 
   // The ICA never had a showtime from Flicks; its Spektrix box office sells two months
@@ -611,7 +611,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     // Derby QUAD's box office files its films bare; its own pages carry the rest.
     c.all.find(_.cinema == UkRoster("QuadDerby")).value shouldBe a [QuadDerbyClient]
     val spektrixVenues = c.all.collect { case s: SpektrixClient => s.cinema }
-    spektrixVenues should have size 48
+    spektrixVenues should have size 50
   }
 
   // Theatr Mwldan's three screens never had a Flicks showtime; its Ticketsolve feed sells
@@ -624,7 +624,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     mwldan.fetch().flatMap(_.showtimes) should have size 238
     c.all.find(_.cinema == UkRoster("NerveCentreLondonderry")).value.fetch().flatMap(_.showtimes) should have size 14
     val ticketsolveVenues = c.all.collect { case t: TicketsolveClient => t.cinema }
-    ticketsolveVenues should have size 25
+    ticketsolveVenues should have size 27
   }
 
   // Nova Cinema Woking's seven screens never had a Flicks showtime; its own home page
@@ -1379,5 +1379,23 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
       .collect { case (group, enrichers) if enrichers.map(_.detailTarget).distinct.size > 1 && !enrichers.forall(_.pagesSharedAcrossVenues) =>
         s"$group -> ${enrichers.map(_.detailTarget.displayName).distinct.sorted.take(4).mkString(", ")}" }
     clashes shouldBe empty
+  }
+
+  // Eight more, 2026-12-05: three Savoy venues whose WhatsOn page has no Events literal (`SavoyFilmBlocksSpec`), Storyhouse Chester and
+  // Tyneside Cinema on Spektrix (`SpektrixClientSpec`), David Lean Croydon and the Savoy Monmouth on Ticketsolve (`TicketsolveClientSpec`)
+  // and the Ritz Burnham-on-Sea on the S&B Jacro multisite (`JacroSiteClientSpec`).
+  it should "read the Savoy, Spektrix, Ticketsolve and S&B venues of the 2026-12-05 sweep off their own box offices" in {
+    val all = catalog().all
+    def scraperOf(venue: String) = all.filter(_.cinema == UkRoster(venue)) match {
+      case Seq(only) => only
+      case other     => fail(s"$venue has ${other.size} scrapers")
+    }
+    Seq("KinemaInTheWoods", "CannockCinema", "MovieStarrCanveyIsland").foreach(venue => scraperOf(venue) shouldBe a [SavoyClient])
+    Seq("StoryhouseChester", "TynesideNewcastle").foreach(venue => scraperOf(venue) shouldBe a [SpektrixClient])
+    Seq("DavidLeanCinemaCroydon", "SavoyTheatreMonmouth").foreach(venue => scraperOf(venue) shouldBe a [TicketsolveClient])
+    scraperOf("RitzBurnhamOnSea").sourceUrl.value shouldBe "https://sandbcinemas.co.uk/burnham/"
+    scraperOf("TynesideNewcastle").sourceKey.value should include ("tynesidecinema")
+    Seq("KinemaInTheWoods", "CannockCinema", "MovieStarrCanveyIsland", "StoryhouseChester", "TynesideNewcastle", "DavidLeanCinemaCroydon",
+      "SavoyTheatreMonmouth", "RitzBurnhamOnSea").foreach(venue => scraperOf(venue).awaitingSource shouldBe false)
   }
 }

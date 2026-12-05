@@ -1,0 +1,42 @@
+<html><body><main id="main" class="phoenix-main-content">
+      <div id="AdvancedCinemaTemplateRow1" class="row">
+        <div id="content" class="eightcol main-content">
+          <h2 class="subtitle first">Ebenezer<img class="rating" src="https://cannockcinema.co.uk/ElectricPalaceCannock/12A.png" alt="12A"/></h2>
+          <p><img src="https://images.savoysystems.co.uk/EPC/10373103.jpg" alt="Ebenezer"/></p>
+          <div class="clearfix"></div>
+          <div class="sixcol">
+          <h2 class="subtitle first">Book Tickets</h2>
+          <p>Click a time to book tickets</p><br>
+          <ul class="film-times">
+          <li>
+          <div class="threecol"><span class="date">Sat 5 Dec</span></div>
+          <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_10414369" class="button "><span class="icon icon-ticket"></span>17:00</a>
+          </div>
+          </li>
+          <li>
+          <div class="threecol"><span class="date">Sun 6 Dec</span></div>
+          <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_10455232" class="button "><span class="icon icon-ticket"></span>14:30</a>
+          </li>
+          </ul>
+          <h2 class="subtitle">Share This Page</h2>
+          <ul class="share">
+            <li><a href="#" class="button" onclick="window.open('https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(location.href), 'facebook-share-dialog', 'width=626,height=436'); return false;"><span class="icon icon-facebook"></span></a></li>
+            <li><a href="http://twitter.com/share?text=Cannock Cinema - Ebenezer showing Sat 5 Dec to Sun 6 Dec" class="button popup"><span class="icon icon-twitter"></span></a></li>
+            <li><a href="mailto:?Subject=Cannock Cinema - Ebenezer showing Sat 5 Dec to Sun 6 Dec&Body=I%20saw%20this%20and%20thought%20of%20you!%20 https://cannockcinema.co.uk/ElectricPalaceCannock.dll/WhatsOn?Film=10373105" class="button"><span class="icon icon-envelop"></span></a></li>
+          </ul>
+          </div>
+          <div class="sixcol last">
+          <h2 class="subtitle first">Info</h2>
+          <ul class="info">
+          <li><span class="icon icon-calendar"></span><a href="#"> Sat 5 Dec to Sun 6 Dec</a></li>
+          <li><span class="icon icon-stopwatch"></span> 120 minutes</li>
+          </ul>
+          <h2 class="subtitle">Synopsis</h2>
+          <p style="text-align: left; text-indent: 0px; padding: 0px 0px 0px 0px; margin: 0px 0px 0px 0px;"><span style=" ignore-font-size: 10pt; ignore-font-family: 'Arial', 'Helvetica', sans-serif; font-style: normal; font-weight: normal; ignore-color: #000000; background-color: transparent; text-decoration: none;">Tale of an elderly miser who embarks on a supernatural journey after visits from the ghost of his former business partner and the Spirits of Christmas Past, Present, and Yet to Come force him to confront his past and fight for a second chance at happiness.</span></p>
+
+          </div>
+          <div class="clearfix"></div>
+        </div>
+        </div></main></body></html>

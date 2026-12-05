@@ -1,0 +1,82 @@
+<html><body><main id="main" class="phoenix-main-content">
+      <div id="AdvancedCinemaTemplateRow1" class="row">
+        <div id="content" class="eightcol main-content">
+          <h2 class="subtitle first">Focker-in-Law<img class="rating" src="https://moviestarr.co.uk/MovieStarr/12A.png" alt="12A"/></h2>
+<div id="TheVideo" onclick="thevid=document.getElementById('thevideo')
+thevid.style.display='block'; this.style.display='none';
+document.getElementById('ytplayer').src =
+document.getElementById('ytplayer').src.replace('autoplay=0','autoplay=1');">
+<p><img style="cursor: pointer;" src="https://images.savoysystems.co.uk/MSC/21719702.jpg" alt="Focker-in-Law" /><div class="play"></div></p>
+</div>
+<div id="thevideo" style="display: none;">
+<iframe id="ytplayer" rel="vyISuWUWcFs" type="text/html" width="100%" height="350"src="https://www.youtube.com/embed/vyISuWUWcFs?fs=1&autoplay=0&modestbranding=1&rel=0&showinfo=0&theme=light"frameborder="0" allowfullscreen></iframe>
+</div>
+          <div class="clearfix"></div>
+          <div class="sixcol">
+          <h2 class="subtitle first">Book Tickets</h2>
+          <p>Click a time to book tickets</p><br>
+          <ul class="film-times">
+          <li>
+          <div class="threecol"><span class="date">Sat 5 Dec</span></div>
+          <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_21808177.TcsSection_10392688" class="button "><span class="icon icon-ticket"></span>13:00</a>
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_21808179.TcsSection_10392688" class="button "><span class="icon icon-ticket"></span>15:30</a>
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_21808173.TcsSection_10392447" class="button "><span class="icon icon-ticket"></span>20:35</a>
+          </div>
+          </li>
+          <li>
+          <div class="threecol"><span class="date">Sun 6 Dec</span></div>
+          <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_21808207.TcsSection_10392688" class="button "><span class="icon icon-ticket"></span>13:00</a>
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_21808209.TcsSection_10392688" class="button "><span class="icon icon-ticket"></span>15:30</a>
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_21808203.TcsSection_10392447" class="button "><span class="icon icon-ticket"></span>20:35</a>
+          </div>
+          </li>
+          <li>
+          <div class="threecol"><span class="date">Mon 7 Dec</span></div>
+          <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_21808099.TcsSection_10392688" class="button "><span class="icon icon-ticket"></span>15:30</a>
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_21808097.TcsSection_10392447" class="button "><span class="icon icon-ticket"></span>20:35</a>
+          </div>
+          </li>
+          <li>
+          <div class="threecol"><span class="date">Tue 8 Dec</span></div>
+          <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_21808117.TcsSection_10392688" class="button "><span class="icon icon-ticket"></span>15:30</a>
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_21808115.TcsSection_10392447" class="button "><span class="icon icon-ticket"></span>20:35</a>
+          </div>
+          </li>
+          <li>
+          <div class="threecol"><span class="date">Wed 9 Dec</span></div>
+          <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_21808135.TcsSection_10392688" class="button "><span class="icon icon-ticket"></span>15:30</a>
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_21808133.TcsSection_10392447" class="button "><span class="icon icon-ticket"></span>20:35</a>
+          </div>
+          </li>
+          <li>
+          <div class="threecol"><span class="date">Thu 10 Dec</span></div>
+          <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_21808153.TcsSection_10392688" class="button "><span class="icon icon-ticket"></span>15:30</a>
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_21808151.TcsSection_10392447" class="button "><span class="icon icon-ticket"></span>20:35</a>
+          </li>
+          </ul>
+          <h2 class="subtitle">Share This Page</h2>
+          <ul class="share">
+            <li><a href="#" class="button" onclick="window.open('https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(location.href), 'facebook-share-dialog', 'width=626,height=436'); return false;"><span class="icon icon-facebook"></span></a></li>
+            <li><a href="http://twitter.com/share?text=MovieStarr - Focker-in-Law showing Sat 5 Dec to Thu 10 Dec" class="button popup"><span class="icon icon-twitter"></span></a></li>
+            <li><a href="mailto:?Subject=MovieStarr - Focker-in-Law showing Sat 5 Dec to Thu 10 Dec&Body=I%20saw%20this%20and%20thought%20of%20you!%20 https://moviestarr.co.uk/MovieStarr.dll/WhatsOn?Film=21719715" class="button"><span class="icon icon-envelop"></span></a></li>
+          </ul>
+          </div>
+          <div class="sixcol last">
+          <h2 class="subtitle first">Info</h2>
+          <ul class="info">
+          <li><span class="icon icon-calendar"></span><a href="#"> Sat 5 Dec to Thu 10 Dec</a></li>
+          <li><span class="icon icon-stopwatch"></span> 105 minutes</li>
+          </ul>
+          <h2 class="subtitle">Synopsis</h2>
+          <p style="text-align: left; text-indent: 0px; padding: 0px 0px 0px 0px; margin: 0px 0px 0px 0px;"><span style=" ignore-font-size: 10pt; ignore-font-family: 'Arial', 'Helvetica', sans-serif; font-style: normal; font-weight: normal; ignore-color: #000000; background-color: transparent; text-decoration: none;">Henry, son of Greg and Pam Focker, aims to marry Olivia, a strong-willed former hostage negotiator who appears to be his complete mismatch. To Greg's shock, stepdad Jack Byrnes takes a liking to Olivia, and her unprecedented rise into his Circle of Trust sparks chaos in the family before Jack's 80th birthday party.</span></p>
+
+          </div>
+          <div class="clearfix"></div>
+        </div>
+        </div></main></body></html>

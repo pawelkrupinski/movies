@@ -305,4 +305,41 @@ class SpektrixClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     key should have size 12
     key.flatMap(_.showtimes) should have size 12
   }
+
+  // 2026-12-05 captures of two clients that file their films less obviously than the rest (events and instances of the events kept):
+  // Tyneside Cinema's `tynesidecinema` sells one cinema and files no event as "film" (its `attribute_Medium` is "Live Action"), and
+  // Storyhouse Chester's `storyhousechester` sells the theatre, the library and the cinema, filing the cinema under `attribute_EventType`.
+  private val onDec5 = LocalDate.of(2026, 12, 5)
+
+  "A Spektrix client that is itself a cinema" should "take every event for a film, less the ticket products it sells beside them" in {
+    val tyneside = new SpektrixClient(new FakeHttpFetch("spektrix"), "tynesidecinema", UkRoster("TynesideNewcastle"), onDec5, wholeProgramme = true)
+      .fetch().map(cm => cm.movie.title -> cm).toMap
+    tyneside.keySet shouldBe Set("Akira [2026]", "Die Hard [2026]", "Festive Afternoon Tea + Elf [2026]", "Hundreds of Beavers", "Met Opera: Samson et Dalila")
+    tyneside.keySet should not contain "Name a Seat: Classic"
+    val dieHard = tyneside("Die Hard [2026]")
+    dieHard.showtimes should have size 3
+    dieHard.movie.runtimeMinutes shouldBe Some(132)
+    dieHard.director shouldBe Seq("John McTiernan")
+    dieHard.movie.countries shouldBe Seq("United States of America")
+    dieHard.movie.genres shouldBe Seq("Action")
+    dieHard.ageRating shouldBe Some("15")
+    dieHard.synopsis.value should startWith ("The definitive alternative Christmas favourite")
+    tyneside("Akira [2026]").movie.genres shouldBe Seq("Animation", "Sci-fi", "Action")
+    tyneside("Met Opera: Samson et Dalila").ageRating shouldBe None   // "Certificate TBC"
+  }
+
+  it should "leave a client that sells other things to its own film filing" in {
+    // the same client read as a theatre would list nothing: no attribute names a film
+    new SpektrixClient(new FakeHttpFetch("spektrix"), "tynesidecinema", UkRoster("TynesideNewcastle"), onDec5).fetch()
+      .map(_.movie.title).toSet should not contain "Die Hard [2026]"
+  }
+
+  "Storyhouse's client" should "list the cinema events its EventType and ShowType file, never its touring theatre" in {
+    val storyhouse = new SpektrixClient(new FakeHttpFetch("spektrix"), "storyhousechester", UkRoster("StoryhouseChester"), onDec5)
+      .fetch().map(cm => cm.movie.title -> cm).toMap
+    storyhouse.keySet shouldBe Set("A Talent for Murder", "Andrew Lloyd Webber's Starlight Express", "Arthur Christmas")
+    storyhouse("A Talent for Murder").showtimes should have size 5
+    storyhouse("A Talent for Murder").ageRating shouldBe Some("15")
+    storyhouse("A Talent for Murder").movie.runtimeMinutes shouldBe Some(106)
+  }
 }

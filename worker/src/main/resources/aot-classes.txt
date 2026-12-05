@@ -9968,6 +9968,8 @@ services.cinemas.uk.SavoyClient$Programme$
 services.cinemas.uk.SavoyClient$Slot
 services.cinemas.uk.SavoyClient$Slot$
 services.cinemas.uk.SavoyClient$WhatsOn$
+services.cinemas.uk.SavoyFilmBlocks
+services.cinemas.uk.SavoyFilmBlocks$
 services.cinemas.uk.ScottCinemasClient
 services.cinemas.uk.ScottCinemasClient$
 services.cinemas.uk.ScottCinemasParser
@@ -10022,6 +10024,11 @@ services.cinemas.uk.TicketsolveClient
 services.cinemas.uk.TicketsolveClient$
 services.cinemas.uk.TicketsolveClient$$anon$1
 services.cinemas.uk.TicketsolveClient$$anon$2
+services.cinemas.uk.TicketsolveClient$Programme
+services.cinemas.uk.TicketsolveClient$Programme$
+services.cinemas.uk.TicketsolveClient$Programme$Filed$
+services.cinemas.uk.TicketsolveClient$Programme$InLayout
+services.cinemas.uk.TicketsolveClient$Programme$InLayout$
 services.cinemas.uk.TicketsolveClient$Slot
 services.cinemas.uk.TicketsolveClient$Slot$
 services.cinemas.uk.UkFeed

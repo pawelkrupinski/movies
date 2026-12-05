@@ -42,6 +42,7 @@ class JacroSiteClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   private val (cinemac, cinemacAsked)     = read("https://cinemac.org.uk", "CinemacMacclesfield")
   private val (cinderford, _)               = read("https://cinderpal.com", "PalaceCinemaCinderford")
   private val (westway, westwayAsked)     = read("https://sandbcinemas.co.uk/frome", "WestwayCinemaFrome")
+  private val (burnham, burnhamAsked)   = read("https://sandbcinemas.co.uk/burnham", "RitzBurnhamOnSea")
   private val (brecon, breconAsked)       = read("https://coliseumbrecon.co.uk", "ColiseumCinemaBrecon", answerFails = true)
   private val (abergavenny, abergavennyAsked) = read("https://abergavennycinema.co.uk", "BakerStreetCinemaAbergavenny", answerFails = true)
 
@@ -150,5 +151,16 @@ class JacroSiteClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     brecon.head.movie.releaseYear shouldBe None
     brecon.head.movie.releaseYearUpperBound shouldBe Some(2026)
     abergavenny.last.showtimes.head.room.value shouldBe "RED SCREEN"
+  }
+
+  "the Ritz Burnham-on-Sea, the S&B group's fourth site on the Avenue's multisite" should "be read through its own cinema id, one page a film" in {
+    burnhamAsked.take(2) shouldBe Seq("https://sandbcinemas.co.uk/burnham/", "POST https://sandbcinemas.co.uk/wp-admin/admin-ajax.php")
+    burnhamAsked.drop(2).map(_.split('/').takeRight(2).head) shouldBe Seq("2306", "2301", "2308")
+    burnham.map(_.movie.title).toSet shouldBe Set("Ebenezer", "Hexed", "The Cat in the Hat")
+    burnham.foreach { film =>
+      film.showtimes should not be empty
+      film.showtimes.map(_.bookingUrl.value).forall(_.startsWith("https://sandbcinemas.co.uk/the-ritz-cinema-burnham-on-sea/booknow/")) shouldBe true
+      film.cinema shouldBe UkRoster("RitzBurnhamOnSea")
+    }
   }
 }

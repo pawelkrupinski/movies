@@ -100,6 +100,17 @@ object SavoyClient {
     val page = "WhatsOn"
     def parse(html: String, dllBase: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] =
       SavoyClient.parse(html, dllBase, cinema, today)
+    /** A template with no `var Events` literal renders one block per film instead ([[SavoyFilmBlocks]]), and the film
+     *  pages of the films whose listed synopsis is cut short are read for the whole text. */
+    override def read(http: HttpFetch, dllBase: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
+      val html = HttpRead.page(http, s"$dllBase$page")
+      if (!SavoyFilmBlocks.hasBlocks(html)) parse(html, dllBase, cinema, today)
+      else {
+        val pages = SavoyFilmBlocks.cutShort(html, dllBase).distinct
+          .flatMap(url => Try(HttpRead.page(http, url)).toOption.flatMap(SavoyFilmBlocks.fullSynopsis).map(url -> _)).toMap
+        SavoyFilmBlocks.parse(html, dllBase, cinema, today, pages)
+      }
+    }
   }
 
   /** A booking-only host: the box office's root page, dated rows under each film. */

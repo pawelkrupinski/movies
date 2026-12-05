@@ -8,7 +8,7 @@ OmniplexNewry	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/newry	
 ArtsCentreStamford	stamfordArts	https://www.stamfordartscentre.com	arts-centre-stamford
 EverymanCinemaLincoln	everyman	G004G	everyman-cinema-lincoln
 JunctionGoole	spektrix	junctiongoole	junction-goole
-KinemaInTheWoods	flicks	kinema-in-the-woods-woodhall-spa	
+KinemaInTheWoods	savoy	https://thekinemainthewoods.co.uk/KinemaInTheWoods.dll/	kinema-in-the-woods-woodhall-spa
 LoewenCinema	savoy	https://loewencinema.com/LoewenCinema.dll/	loewen-mablethorpe
 OdeonCinemaLincoln	odeon	568	odeon-cinema-lincoln
 ParkwayCinemaLouth	glitterfish	https://louth.parkwaycinemas.co.uk	playhouse-louth
@@ -44,7 +44,7 @@ OdeonCinemaMetrocentre	odeon	980	odeon-cinema-tyne-wear-gateshead
 OdeonCinemaSilverlink	odeon	961	odeon-cinema-tyne-wear-wallsend
 OmniplexSunderlandFormerlyEmpire	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/sunderland	empire-cinema-sunderland-tyne-wear
 StarAndShadowCinemaNewcastle	diaryProgramme	https://starandshadow.org.uk	star-and-shadow-cinema-newcastle
-TynesideNewcastle	flicks	tyneside-newcastle	
+TynesideNewcastle	spektrixCinema	tynesidecinema	tyneside-newcastle
 VueCinemasGateshead	vue	10088	vue-cinemas-gateshead-tyne-wear
 CineworldHull	cineworld	x079w-cineworld-cinema-hull	cineworld-hull
 ForumBridlington	bridlingtonForum	https://www.bridforum.com	forum-bridlington
@@ -53,7 +53,7 @@ PalaceCinemaMalton	savoyBoxOffice	https://book.palacemalton.info/PalaceMalton.dl
 ParkwayBeverley	glitterfish	https://beverley.parkwaycinemas.co.uk	parkway-beverley
 ReelCinemaHull	admitOneAdvance	https://hull.reelcinemas.co.uk/hull/whatson	reel-cinema-hull
 VueCinemasHull	vue	10065	vue-cinemas-hull
-CannockCinema	flicks	electric-palace-picture-house-cannock	
+CannockCinema	savoy	https://cannockcinema.co.uk/ElectricPalaceCannock.dll/	electric-palace-picture-house-cannock
 CinebowlUttoxeter	savoyBoxOffice	https://cinebowlonline.org/CinebowlUttoxeter.dll/	cinebowl-uttoxeter
 CineworldBurtonOnTrent	cineworld	x06x5-cineworld-cinema-burton-upon-trent	cineworld-burton-on-trent
 CineworldStokeOnTrent	cineworld	x0weg-cineworld-cinema-stoke-on-trent	cineworld-stoke-on-trent
@@ -136,7 +136,7 @@ CurzonCinemaColchester	curzon	COL1	curzon-cinema-colchester
 ElectricPalaceHarwich	savoy	https://electricpalace.com/ElectricPalaceHarwich.dll/	electric-palace-harwich
 EmpireTheatreHalstead	savoy	https://empire-theatre.co.uk/EmpireTheatre.dll/	empire-theatre-halstead-park
 EverymanCinemaChelmsford	everyman	X0XMY	everyman-cinema-chelmsford
-MovieStarrCanveyIsland	flicks	movie-starr-canvey-island	
+MovieStarrCanveyIsland	savoy	https://moviestarr.co.uk/MovieStarr.dll/	movie-starr-canvey-island
 OdeonCinemaChelmsford	odeon	498	odeon-cinema-chelmsford
 OdeonCinemaColchester	odeon	515	odeon-cinema-colchester
 OdeonCinemaSouthendOnSea	odeon	500	odeon-cinema-southend-on-sea
@@ -167,7 +167,7 @@ MerlinWellesleyWellington	admitOneSchedule	https://wellington.merlincinemas.co.u
 OdeonCinemaBath	odeon	355	odeon-cinema-bath
 OdeonCinemaTaunton	odeon	453	odeon-cinema-taunton
 PlazaCinemaWestonSuperMare	admitOneSchedule	https://wsm.merlincinemas.co.uk/	plaza-cinema-weston-super-mare
-RitzBurnhamOnSea	flicks	ritz-burnham-on-sea	
+RitzBurnhamOnSea	jacroSite	https://sandbcinemas.co.uk/burnham	ritz-burnham-on-sea
 ScottCinemasBridgwater	scottCinemas	https://bridgwater.scottcinemas.co.uk	scott-bridgwater
 TauntonBrewhouse	spektrix	brewhousetaunton	taunton-brewhouse
 TheAvenueCinemaMinehead	jacroSite	https://sandbcinemas.co.uk/minehead	the-avenue-cinema-minehead
@@ -315,7 +315,7 @@ CurzonCinemaSeaContainersMondrian	flicks	curzon-cinema-sea-containers-mondrian
 CurzonCinemaVictoria	curzon	VIC1	curzon-cinema-victoria
 CurzonSoho	curzon	SOH1	curzon-soho
 CurzonWimbledon	curzon	WIM1	curzon-wimbledon
-DavidLeanCinemaCroydon	flicks	david-lean-cinema-croydon	
+DavidLeanCinemaCroydon	ticketsolveLayout	davidleancinema|David Lean Cinema	david-lean-cinema-croydon
 ElectricCinemaLondon	electricCinema	603|https://www.electriccinema.co.uk	electric-cinema-london
 ElectricCinemaWhiteCity	electricCinema	602|https://www.electriccinema.co.uk	electric-cinema-white-city
 EverymanAtTheWhiteleyLondon	everyman	G05D7	everyman-at-the-whiteley-london
@@ -471,7 +471,7 @@ OdeonLuxeWarrington	odeon	912	odeon-luxe-warrington
 PicturehouseChester	picturehouse	032	picturehouse-chester
 ReelCinemaWidnes	reelJacro	https://reelcinemas.co.uk/widnes	reel-cinema-widnes
 RexWilmslow	indy	148|https://rexcinemawilmslow.com	rex-wilmslow
-StoryhouseChester	flicks	storyhouse-chester	
+StoryhouseChester	spektrix	storyhousechester	storyhouse-chester
 VueCinemasAltrincham	vue	10077	vue-cinemas-altrincham
 VueCinemasCheshireOaks	vue	10034	vue-cinemas-ellesmere-port
 CellBBlaenauFfestiniog	flicks	cellb-blaenau-ffestiniog	
@@ -722,7 +722,7 @@ CineworldSpyttyParkNewport	cineworld	x078t-cineworld-cinema-newport-wales-spytty
 MarketHallCinemaBrynmawr	flicks	market-hall-cinema-brynmawr	
 MaximeCinemaBlackwood	admitOnePanels	https://blackwood.picturedromecinemas.co.uk/whatson	maxime-blackwood
 RiverfrontNewport	flicks	riverfront-newport	
-SavoyTheatreMonmouth	flicks	savoy-monmouth	
+SavoyTheatreMonmouth	ticketsolveLayout	monmouth-savoy|Unreserved Seating	savoy-monmouth
 VueCinemasCwmbran	vue	10067	vue-cinemas-cwmbran
 AdamSmithTheatreKirkcaldy	flicks	adam-smith-theatre-kirkcaldy	
 KinoGlenrothes	flicks	kino-glenrothes	

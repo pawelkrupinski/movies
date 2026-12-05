@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+  <head>
+      <title>The Kinema In The Woods | WhatsOn</title>
+      
+      
+<link rel="apple-touch-icon" sizes="57x57" href="https://thekinemainthewoods.co.uk/KinemaInTheWoods/img/favicons/apple-touch-icon-57x57.png"/>
+<link rel="apple-touch-icon" sizes="60x60" href="https://thekinemainthewoods.co.uk/KinemaInTheWoods/img/favicons/apple-touch-icon-60x60.png"/>
+<link rel="apple-touch-icon" sizes="72x72" href="https://thekinemainthewoods.co.uk/KinemaInTheWoods/img/favicons/apple-touch-icon-72x72.png"/>
+<link rel="apple-touch-icon" sizes="76x76" href="https://thekinemainthewoods.co.uk/KinemaInTheWoods/img/favicons/apple-touch-icon-76x76.png"/>
+<link rel="apple-touch-icon" sizes="114x114" href="https://thekinemainthewoods.co.uk/KinemaInTheWoods/img/favicons/apple-touch-icon-114x114.png"/>
+<link rel="apple-touch-icon" sizes="120x120" href="https://thekinemainthewoods.co.uk/KinemaInTheWoods/img/favicons/apple-touch-icon-120x120.png"/>
+<link rel="apple-touch-icon" sizes="144x144" href="https://thekinemainthewoods.co.uk/KinemaInTheWoods/img/favicons/apple-touch-icon-144x144.png"/>
+<link rel="apple-touch-icon" sizes="152x152" href="https://thekinemainthewoods.co.uk/KinemaInTheWoods/img/favicons/apple-touch-icon-152x152.png"/>
+<link rel="apple-touch-icon" sizes="180x180" href="https://thekinemainthewoods.co.uk/KinemaInTheWoods/img/favicons/apple-touch-icon-180x180.png"/>
+<link rel="icon" type="image/png" href="https://thekinemainthewoods.co.uk/KinemaInTheWoods/img/favicons/favicon-32x32.png" sizes="32x32"/>
+<link rel="icon" type="image/png" href="https://thekinemainthewoods.co.uk/KinemaInTheWoods/img/favicons/android-chrome-192x192.png" sizes="192x192"/>
+<link rel="icon" type="image/png" href="https://thekinemainthewoods.co.uk/KinemaInTheWoods/img/favicons/favicon-96x96.png" sizes="96x96"/>
+<link rel="icon" type="image/png" href="https://thekinemainthewoods.co.uk/KinemaInTheWoods/img/favicons/favicon-16x16.png" sizes="16x16"/>
+  
+  <meta property="og:site_name" content="The Kinema In The Woods" /><meta property="og:type" content="website" />
+  <meta name="keywords" content="The Kinema In The Woods, Woodhall Spa, Woodhall Spa Cinema, Workington, Films Woodhall Spa, Cinema in the Woods, Lincolnshire Cinema" />
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1" />
+    
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    
+    <link rel="stylesheet" href="https://thekinemainthewoods.co.uk/KinemaInTheWoods/css/reset.css"/> 
+    <link rel="stylesheet" href="https://thekinemainthewoods.co.uk/KinemaInTheWoods/css/icons.css"/> 
+    <link rel="stylesheet" type="text/css" href="StyleSheet.css?v=4636112" />
+    
+    <link href="https://thekinemainthewoods.co.uk/KinemaInTheWoods/assets/owl-carousel/owl.carousel.css" rel="stylesheet"/>
+    <link href="https://thekinemainthewoods.co.uk/KinemaInTheWoods/assets/owl-carousel/owl.theme.css" rel="stylesheet"/>
+    
+    <link rel="stylesheet" href="https://thekinemainthewoods.co.uk/KinemaInTheWoods/assets/event-calendar/eventCalendar.css"/>
+    <link rel="stylesheet" href="https://thekinemainthewoods.co.uk/KinemaInTheWoods/assets/event-calendar/eventCalendar_theme_responsive.css"/>
+      
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+
+  
+  </head>
+  <body>
+    <header id="header" class="phoenix-main-header row">
+      <a class="phoenix-logo" href="Home">
+        <img src="https://images.savoysystems.co.uk/KIW/2383614.png" alt="logo"/>
+      </a>
+      <ul class="phoenix-header-social">
+        <li><a href="https://www.facebook.com/thekinemainthewoods/" target="_blank"><span class="icon icon-facebook"></span></a></li>
+        <li><a href="https://www.instagram.com/explore/locations/8118245/the-kinema-in-the-woods/" target="_blank"><span class="icon icon-instagram"></span></a></li>
+        <li><a href="https://www.tiktok.com/@thekinema" target="_blank"><span class="icon icon-tiktok"></span></a></li>
+        <li><a href="https://twitter.com/thekinema" target="_blank"><span class="icon icon-twitter"></span></a></li>
+        <li><a href="https://w3w.co/everyone.brambles.nibbles" target="_blank"><span class="icon icon-what3words"></span></a></li>
+      </ul>
+      <ul class="phoenix-header-buttons">
+        <li><a class="phoenix-search-trigger" href="#phoenix-search">Search<span></span></a></li>
+        <li><a class="phoenix-nav-trigger" href="#phoenix-primary-nav">Menu<span></span></a></li>
+      </ul> 
+    </header>
+    <div id="SideBarRow" class="row">
+<div  id="SideBarToggleMenu"  ><div id="opener" class="SideBarToggle"  onclick="return showSideBar('SideBar');">Menu<span class="icon icon-menu"></span></div>
+<div id="closer" class="SideBarToggle" style="display: none;"  onclick="return hideSideBar('SideBar');">Menu<span class="icon icon-menu"></span></div>
+
+</div><div  id="SideBar"  ><div  id="SideBarHeader"  ></div><div  ID="UserDefinedMenu"  class="SideBarMenu"><div   class="SideBarItem" ><a href="https://thekinemainthewoods.co.uk/KinemaInTheWoods.dll/Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_6817.TcsWebTab_6818">Vouchers</a></div><div   class="SideBarItem" ><a href="https://thekinemainthewoods.co.uk/KinemaInTheWoods.dll/Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_107604.TcsWebTab_107605">Souvenirs</a></div><div   class="SideBarItem" ><a href="https://thekinemainthewoods.co.uk/KinemaInTheWoods.dll/Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_2384917.TcsWebTab_2384918">Newsletter</a></div><div   class="SideBarItem" ><a href="https://thekinemainthewoods.co.uk/KinemaInTheWoods.dll/Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_13941089.TcsWebTab_13941090">Donations</a></div><div   class="SideBarItem hidden" ><a href="https://thekinemainthewoods.co.uk/KinemaInTheWoods.dll/Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_21300446.TcsWebTab_21300447">3D Glasses</a></div><div   class="SideBarItem hidden" ><a href="https://thekinemainthewoods.co.uk/KinemaInTheWoods.dll/Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_39603604.TcsWebTab_39603605">test</a></div></div><div  ID="MyOrderMenu"  class="SideBarMenu"><div   class="SideBarFirstHeading " >My Order</div><div   class="SideBarItem" ><a href="https://thekinemainthewoods.co.uk/KinemaInTheWoods.dll/Booking?Booking=TSelectItems.waSelectItemsSummary">Basket is Empty</a></div><div  id="MyOrderSimpleMenu"   class="SideBarItem" ><a href="https://thekinemainthewoods.co.uk/KinemaInTheWoods.dll/Booking?Booking=TSelectItems.waSelectItemsSummary">Basket (0)</a></div></div><div  ID="MyAccountMenu"  class="SideBarMenu"><div  id="AccountNotLoggedIn"   class="SideBarHeading " >My Account</div><div  id="AccountLogIn"   class="SideBarItem" ><a href="https://thekinemainthewoods.co.uk/KinemaInTheWoods.dll/Booking?Booking=TSelectItems.waLoginPrompt">Log In</a></div><div  id="AccountPasswordReset"   class="SideBarItem" ><a href="https://thekinemainthewoods.co.uk/KinemaInTheWoods.dll/Booking?Booking=TSelectItems.waPasswordResetRequestPrompt">Password Reset</a></div><div  id="AccountCreateAnAccount"   class="SideBarItem" ><a href="https://thekinemainthewoods.co.uk/KinemaInTheWoods.dll/Booking?Booking=TSelectItems.waRegisterPrompt">Create an Account</a></div></div><div  id="SideBarFooter"  ></div></div>
+    </div>
+    <main id="main" class="phoenix-main-content">
+      <div id="AdvancedCinemaTemplateRow1" class="row">
+        <div id="content" class="eightcol main-content">
+          <div class="whats-on-list">
+            <h2 class="subtitle first orange">What's On</h2>
+            <ul id="CategoryPicker" class="link cl-effect-3">
+              <li><a href="#" id="alphabet">Sort by Name</a></li>
+              <li><a href="#" id="number" class="current">Sort by Date</a></li>
+            </ul>
+            <div id="whats-on">
+<div class="twelvecol film ProgType993">
+              <h2 class="film-title"><a href="WhatsOn?Film=41640017">CBeebies Panto: Treasure Island<img class="rating" src="https://thekinemainthewoods.co.uk/KinemaInTheWoods/U.png" alt="U"/></a></h2>
+              <h2 class="date">20261205</h2>
+              <div class="fourcol">
+              <a href="WhatsOn?Film=41640017"><img src="https://images.savoysystems.co.uk/KIW/41639988.png" alt="CBeebies Panto: Treasure Island"/></a>
+              <p class="synopsis">Featuring a cinema exclusive song, a beloved classic comes to the big screen with CBeebies stars, packed with music, dancing and laughter. An unforgettable adventure for the entire family.</p>
+              <p><a href="WhatsOn?Film=41640017">Read More</a></p>
+              <ul class="info">
+              <li><span class="icon icon-calendar"></span><a href="WhatsOn?Film=41640017"> Sat 5 Dec</a></li>
+              <li><span class="icon icon-stopwatch"></span> 60 minutes</li>
+              </ul>
+              </div>
+              <div class="eightcol last">
+              <h2 class="subtitle first">Book Tickets</h2>
+              <p>Click a time to book tickets</p><br>
+              <ul class="film-times">
+              <li>
+              <div class="threecol"><span class="date">Sat 5 Dec</span></div>
+              <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42594819.TcsSection_8626778" class="button "><span class="icon icon-ticket"></span>10:45</a>
+              </li>
+              </ul>
+              </div>
+              </div>
+              <div class="clearfix"></div>
+<div class="twelvecol film ProgType993">
+              <h2 class="film-title"><a href="WhatsOn?Film=42301390">Hexed<img class="rating" src="https://thekinemainthewoods.co.uk/KinemaInTheWoods/PG.png" alt="PG"/></a></h2>
+              <h2 class="date">20261205</h2>
+              <div class="fourcol">
+              <a href="WhatsOn?Film=42301390"><img src="https://images.savoysystems.co.uk/KIW/42301378.jpg" alt="Hexed"/></a>
+              <p class="synopsis">Billie Doe (voiced by Hailee Steinfeld) has always felt like an outsider in suburbia. After she gets expelled for accidentally setting off magical chaos at school, she learns her unusual traits are re...</p>
+              <p><a href="WhatsOn?Film=42301390">Read More</a></p>
+              <ul class="info">
+              <li><span class="icon icon-calendar"></span><a href="WhatsOn?Film=42301390"> Sat 5 Dec to Thu 10 Dec</a></li>
+              <li><span class="icon icon-stopwatch"></span> 109 minutes</li>
+              </ul>
+              </div>
+              <div class="eightcol last">
+              <h2 class="subtitle first">Book Tickets</h2>
+              <p>Click a time to book tickets</p><br>
+              <ul class="film-times">
+              <li>
+              <div class="threecol"><span class="date">Sat 5 Dec</span></div>
+              <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42594439.TcsSection_8626778" class="button "><span class="icon icon-ticket"></span>13:00</a>
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42594813.TcsSection_16241382" class="button "><span class="icon icon-ticket"></span>16:45</a>
+              </div>
+              </li>
+              <li>
+              <div class="threecol"><span class="date">Sun 6 Dec</span></div>
+              <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42594839.TcsSection_31772457" class="button "><span class="icon icon-ticket"></span>10:00</a>
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42594841.TcsSection_8626778" class="button "><span class="icon icon-ticket"></span>13:30</a>
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42594859.TcsSection_16241382" class="button "><span class="icon icon-ticket"></span>16:45</a>
+              </div>
+              </li>
+              <li>
+              <div class="threecol"><span class="date">Mon 7 Dec</span></div>
+              <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42594869.TcsSection_31772457" class="button "><span class="icon icon-ticket"></span>16:45</a>
+              </div>
+              </li>
+              <li>
+              <div class="threecol"><span class="date">Tue 8 Dec</span></div>
+              <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42594921.TcsSection_31772457" class="button "><span class="icon icon-ticket"></span>16:45</a>
+              </div>
+              </li>
+              <li>
+              <div class="threecol"><span class="date">Wed 9 Dec</span></div>
+              <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42594964.TcsSection_31772457" class="button "><span class="icon icon-ticket"></span>16:45</a>
+              </div>
+              </li>
+              <li>
+              <div class="threecol"><span class="date">Thu 10 Dec</span></div>
+              <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42596337.TcsSection_1958" class="button "><span class="icon icon-ticket"></span>16:30</a>
+              </li>
+              </ul>
+              </div>
+              </div>
+              <div class="clearfix"></div>
+<div class="twelvecol film ProgType993">
+              <h2 class="film-title"><a href="WhatsOn?Film=42301453">Focker-In-Law<img class="rating" src="https://thekinemainthewoods.co.uk/KinemaInTheWoods/12A.png" alt="12A"/></a></h2>
+              <h2 class="date">20261205</h2>
+              <div class="fourcol">
+              <a href="WhatsOn?Film=42301453"><img src="https://images.savoysystems.co.uk/KIW/42301440.jpg" alt="Focker-In-Law"/></a>
+              <p class="synopsis">Greg Focker's son, Henry, brings his girlfriend, a trained FBI hostage negotiator, home to meet the family. Greg soon gets worried when Henry tells everyone that he plans to propose to her.</p>
+              <p><a href="WhatsOn?Film=42301453">Read More</a></p>
+              <ul class="info">
+              <li><span class="icon icon-calendar"></span><a href="WhatsOn?Film=42301453"> Sat 5 Dec to Thu 10 Dec</a></li>
+              <li><span class="icon icon-stopwatch"></span> 106 minutes</li>
+              </ul>
+              </div>
+              <div class="eightcol last">
+              <h2 class="subtitle first">Book Tickets</h2>
+              <p>Click a time to book tickets</p><br>
+              <ul class="film-times">
+              <li>
+              <div class="threecol"><span class="date">Sat 5 Dec</span></div>
+              <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42594443.TcsSection_1958" class="button "><span class="icon icon-ticket"></span>13:15</a>
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42594815.TcsSection_16241382" class="button "><span class="icon icon-ticket"></span>19:45 (Booking Advised)</a>
+              </div>
+              </li>
+              <li>
+              <div class="threecol"><span class="date">Sun 6 Dec</span></div>
+              <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42594849.TcsSection_1958" class="button "><span class="icon icon-ticket"></span>12:30</a>
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42594861.TcsSection_16241382" class="button "><span class="icon icon-ticket"></span>19:45</a>
+              </div>
+              </li>
+              <li>
+              <div class="threecol"><span class="date">Mon 7 Dec</span></div>
+              <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42594881.TcsSection_8626778" class="button "><span class="icon icon-ticket"></span>13:15</a>
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42594875.TcsSection_1958" class="button "><span class="icon icon-ticket"></span>19:45</a>
+              </div>
+              </li>
+              <li>
+              <div class="threecol"><span class="date">Tue 8 Dec</span></div>
+              <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42594957.TcsSection_8626778" class="button "><span class="icon icon-ticket"></span>13:15</a>
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42594927.TcsSection_1958" class="button "><span class="icon icon-ticket"></span>19:45</a>
+              </div>
+              </li>
+              <li>
+              <div class="threecol"><span class="date">Wed 9 Dec</span></div>
+              <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42594974.TcsSection_16241382" class="button subtitled"><span class="icon icon-ticket"></span>16:30 (Subtitled)</a><span class="ToolTip icon icon-warning"> This performance is subtitled for the hard of hearing</span>
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42594982.TcsSection_31772457" class="button "><span class="icon icon-ticket"></span>20:00</a>
+              </div>
+              </li>
+              <li>
+              <div class="threecol"><span class="date">Thu 10 Dec</span></div>
+              <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42596329.TcsSection_1958" class="button "><span class="icon icon-ticket"></span>13:30</a>
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_42596333.TcsSection_8626778" class="button "><span class="icon icon-ticket"></span>20:15</a>
+              </li>
+              </ul>
+              </div>
+              </div>
+              <div class="clearfix"></div>
+</div></div></main></body></html>

@@ -1,0 +1,62 @@
+<html><body><main id="main" class="phoenix-main-content">
+      <div id="AdvancedCinemaTemplateRow1" class="row">
+        <div id="content" class="eightcol main-content">
+          <h2 class="subtitle first">The Cat in the Hat<img class="rating" src="https://cannockcinema.co.uk/ElectricPalaceCannock/U.png" alt="U"/></h2>
+          <p><img src="https://images.savoysystems.co.uk/EPC/10414341.jpg" alt="The Cat in the Hat"/></p>
+          <div class="clearfix"></div>
+          <div class="sixcol">
+          <h2 class="subtitle first">Book Tickets</h2>
+          <p>Click a time to book tickets</p><br>
+          <ul class="film-times">
+          <li>
+          <div class="threecol"><span class="date">Sat 5 Dec</span></div>
+          <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_10414364.TcsSection_5565239" class="button "><span class="icon icon-ticket"></span>14:00</a>
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_10424830.TcsSection_5565239" class="button "><span class="icon icon-ticket"></span>16:45</a>
+          </div>
+          </li>
+          <li>
+          <div class="threecol"><span class="date">Sun 6 Dec</span></div>
+          <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_10455242" class="button "><span class="icon icon-ticket"></span>12:00</a>
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_10455227.TcsSection_5565239" class="button "><span class="icon icon-ticket"></span>15:00</a>
+          </div>
+          </li>
+          <li>
+          <div class="threecol"><span class="date">Tue 8 Dec</span></div>
+          <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_10455627" class="button "><span class="icon icon-ticket"></span>17:15</a>
+          </div>
+          </li>
+          <li>
+          <div class="threecol"><span class="date">Wed 9 Dec</span></div>
+          <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_10455643" class="button "><span class="icon icon-ticket"></span>17:15</a>
+          </div>
+          </li>
+          <li>
+          <div class="threecol"><span class="date">Thu 10 Dec</span></div>
+          <div class="ninecol last">
+<a href="Booking?Booking=TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_0.TcsWebTab_0.TcsPerformance_10455653" class="button "><span class="icon icon-ticket"></span>17:15</a>
+          </li>
+          </ul>
+          <h2 class="subtitle">Share This Page</h2>
+          <ul class="share">
+            <li><a href="#" class="button" onclick="window.open('https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(location.href), 'facebook-share-dialog', 'width=626,height=436'); return false;"><span class="icon icon-facebook"></span></a></li>
+            <li><a href="http://twitter.com/share?text=Cannock Cinema - The Cat in the Hat showing Sat 5 Dec to Thu 10 Dec" class="button popup"><span class="icon icon-twitter"></span></a></li>
+            <li><a href="mailto:?Subject=Cannock Cinema - The Cat in the Hat showing Sat 5 Dec to Thu 10 Dec&Body=I%20saw%20this%20and%20thought%20of%20you!%20 https://cannockcinema.co.uk/ElectricPalaceCannock.dll/WhatsOn?Film=10414343" class="button"><span class="icon icon-envelop"></span></a></li>
+          </ul>
+          </div>
+          <div class="sixcol last">
+          <h2 class="subtitle first">Info</h2>
+          <ul class="info">
+          <li><span class="icon icon-calendar"></span><a href="#"> Sat 5 Dec to Thu 10 Dec</a></li>
+          <li><span class="icon icon-stopwatch"></span> 108 minutes</li>
+          </ul>
+          <h2 class="subtitle">Synopsis</h2>
+          <p style="text-align: left; text-indent: 0px; padding: 0px 0px 0px 0px; margin: 0px 0px 0px 0px;"><span style=" ignore-font-size: 10pt; ignore-font-family: 'Arial', 'Helvetica', sans-serif; font-style: normal; font-weight: normal; ignore-color: #000000; background-color: transparent; text-decoration: none;">Assigned his toughest mission yet, the Cat must cheer up siblings Gabby and Sebastian as they adjust to life in a new town. Known for pushing boundaries, this agent of chaos must prove himself or risk losing his magical hat forever.</span></p>
+
+          </div>
+          <div class="clearfix"></div>
+        </div>
+        </div></main></body></html>

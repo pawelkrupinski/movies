@@ -129,9 +129,11 @@ object UkFeed {
   final case class Savoy(dllBase: String) extends SavoyHost { def listing: SavoyClient.Listing = SavoyClient.WhatsOn }
   /** A booking-only Savoy host: the venue's site is elsewhere, Savoy only sells its tickets. */
   final case class SavoyBoxOffice(dllBase: String) extends SavoyHost { def listing: SavoyClient.Listing = SavoyClient.BoxOffice }
-  /** A Spektrix client; `building` names the venue's, for a client that sells several. */
-  final case class Spektrix(client: String, building: Option[String]) extends BoxOffice
-  final case class Ticketsolve(client: String) extends BoxOffice
+  /** A Spektrix client; `building` names the venue's, for a client that sells several; `wholeProgramme` for one that sells one
+   *  cinema and nothing else, where every event is a film. */
+  final case class Spektrix(client: String, building: Option[String], wholeProgramme: Boolean = false) extends BoxOffice
+  /** A Ticketsolve client, and which of its shows are films: its own filing or a seating layout's. */
+  final case class Ticketsolve(client: String, programme: TicketsolveClient.Programme = TicketsolveClient.Programme.Filed) extends BoxOffice
   /** Derby QUAD's Spektrix with its own detail pages ([[QuadDerbyClient]], built for that one venue). */
   case object QuadDerby extends BoxOffice
   case object BfiSouthbank extends BoxOffice
@@ -195,12 +197,14 @@ object UkFeed {
     "savoy"          -> (Savoy(_)),
     "savoyBoxOffice" -> (SavoyBoxOffice(_)),
     "spektrix"       -> (Spektrix(_, None)),
+    "spektrixCinema" -> (Spektrix(_, None, wholeProgramme = true)),
     "ticketsolve"    -> (Ticketsolve(_))
   )
 
   /** [[parse]]'s kinds that take two: a Spektrix client and its building, an Indy venue's site id and origin. */
   private val TwoArguments: Map[String, (String, String) => UkFeed] = Map(
     "spektrix" -> ((client, building) => Spektrix(client, Some(building))),
+    "ticketsolveLayout" -> ((client, layout) => Ticketsolve(client, TicketsolveClient.Programme.InLayout(layout))),
     "indy"     -> (Indy(_, _)),
     "electricCinema" -> (ElectricCinema(_, _)),
     "squarespaceCinema" -> (SquarespaceCinema(_, _)),

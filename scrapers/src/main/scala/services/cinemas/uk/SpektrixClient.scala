@@ -64,14 +64,21 @@ import tools.{HttpFetch, HttpRead, ReadOutcome}
  * ("3h TBC") or does not read as a time at all states nothing: the slot `duration`, or no
  * runtime, stands rather than a guess.
  *
+ * A client that is itself a cinema (Tyneside Cinema's `tynesidecinema` files its films under no attribute that says
+ * "film": a film's `attribute_Medium` is "Live Action" or "Animated") sells nothing else, so `wholeProgramme` takes
+ * every event for a film, the [[OnlyMovieEventsFilter]] and the ticket-product markers dropping what is no screening
+ * (its "Name a Seat" listings).
+ *
  * @param client the Spektrix client name, the first path segment of its API.
+ * @param wholeProgramme the client sells only this cinema: every event is a film.
  */
 class SpektrixClient(
   http:   HttpFetch,
   client: String,
   override val cinema: Cinema,
   today:  => LocalDate,
-  venue:  Option[String] = None
+  venue:  Option[String] = None,
+  wholeProgramme: Boolean = false
 ) extends CinemaScraper with OnlyMovieEventsFilter {
 
   import SpektrixClient._
@@ -84,7 +91,7 @@ class SpektrixClient(
 
   protected def fetchUnfiltered(): Seq[CinemaMovie] = {
     val day = today
-    parse(array(eventsUrl(client, day)), array(instancesUrl(client, day)), cinema, day, venue)
+    parse(array(eventsUrl(client, day)), array(instancesUrl(client, day)), cinema, day, venue, wholeProgramme)
   }
 
   private def array(url: String): JsArray =
@@ -160,8 +167,9 @@ object SpektrixClient {
   private case class Slot(event: JsObject, title: String, showtime: Showtime)
 
   def parse(events: JsArray, instances: JsArray, cinema: Cinema, today: LocalDate,
-            venue: Option[String] = None): Seq[CinemaMovie] = {
-    val byId = filmsOf(events.value.toSeq.collect { case o: JsObject => o })
+            venue: Option[String] = None, wholeProgramme: Boolean = false): Seq[CinemaMovie] = {
+    val all  = events.value.toSeq.collect { case o: JsObject => o }
+    val byId = (if (wholeProgramme) all else filmsOf(all))
       .flatMap(e => (e \ "id").asOpt[String].map(_ -> e)).toMap
 
     val slots = for {

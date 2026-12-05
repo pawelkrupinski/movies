@@ -245,4 +245,32 @@ class TicketsolveClientSpec extends AnyFlatSpec with Matchers with OptionValues 
     scrape("pocklingtonartscentre", UkRoster("PocklingtonArtsCentre")).find(_.movie.title == "Pressure").value.ageRating shouldBe Some("PG")
     scrape("pontardaweartscentre", UkRoster("PontardaweArtsCentre")).find(_.movie.title == "Hadestown: The Musical").value.ageRating shouldBe Some("12A")
   }
+
+  // 2026-12-05 captures of two feeds that file their films under no category: David Lean Cinema Croydon (a café's quiz night beside
+  // the screen) and the Savoy Monmouth (a theatre's stage beside the screen), cut to the shows below.
+  private val onDec5 = LocalDate.of(2026, 12, 5)
+  private def inLayout(client: String, venue: String, layout: String) =
+    new TicketsolveClient(new FakeHttpFetch("ticketsolve"), client, UkRoster(venue), onDec5, TicketsolveClient.Programme.InLayout(layout))
+      .fetch().map(cm => cm.movie.title -> cm).toMap
+
+  "A client that names its screen's seating layout" should "list only the shows booked in it, from the first day to the last" in {
+    val croydon = inLayout("davidleancinema", "DavidLeanCinemaCroydon", "David Lean Cinema")
+    croydon.keySet shouldBe Set("FATHERLAND", "HAIRSPRAY - RELAXED", "WHISTLE DOWN THE WIND", "WICKER", "WICKER - Babes-In-Arms Screening")
+    croydon("WICKER").showtimes.map(_.dateTime) shouldBe Seq(
+      LocalDateTime.of(2026, 12, 9, 17, 30), LocalDateTime.of(2026, 12, 10, 14, 0), LocalDateTime.of(2026, 12, 10, 19, 30))
+    croydon("WICKER").showtimes.map(_.room.value).distinct shouldBe Seq("David Lean Cinema")
+    croydon("WICKER - Babes-In-Arms Screening").showtimes.map(_.dateTime.toLocalDate) shouldBe Seq(LocalDate.of(2027, 1, 15))
+    // the box office's own tags are not read as genres, its trailer property is the trailer
+    croydon("FATHERLAND").trailerUrl.value should startWith ("https://www.youtube.com/")
+    croydon("FATHERLAND").externalIds.keySet shouldBe Set("ticketsolve")
+  }
+
+  it should "leave a theatre's stage out of the Savoy Monmouth's programme" in {
+    val monmouth = inLayout("monmouth-savoy", "SavoyTheatreMonmouth", "Unreserved Seating")
+    monmouth.keySet should contain allOf ("A Talent For Murder", "Ebenezer", "Hexed")
+    monmouth.keySet should not contain "Dick Whittington"
+    monmouth.keySet should not contain "Alistair McGowan: Like Never Before"
+    monmouth("Ebenezer").showtimes.head.dateTime shouldBe LocalDateTime.of(2026, 12, 18, 16, 30)
+    monmouth("Ebenezer").posterUrl.value should startWith ("https://")
+  }
 }

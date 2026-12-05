@@ -1,0 +1,955 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<venues>
+  <venue id="126558861">
+    <name>
+      <![CDATA[Monmouth Savoy]]>
+    </name>
+    <shows>
+      <show id="873691399">
+        <name>
+          <![CDATA[A Christmas Carol at the Buckholt]]>
+        </name>
+        <description>
+          <![CDATA[<p><font size="3">Get into the spirit of Christmas with Charles Dickens&rsquo; timeless tale brought to life in the intimate surroundings of the Buckholt Hall</font></p><p><font size="3">Join us for a special festive treat as renowned Welsh TV and stage actor, Mansel David, performs his new solo adaptation of &ldquo;A Christmas Carol&rdquo;, performing the stories well known characters including Ebenezer Scrooge, Bob Cratchit and Tiny Tim.</font></p><p><font size="3">Trained at the celebrated Bristol Old Vic Theatre School, Mansel has spent his career as a professional actor in theatre, television and radio. He also toured an adaptation of Dickens&rsquo; Nicholas Nickleby internationally. Mansel will transport you to the heart of Victorian London for the evening. Admission includes a complementary glass of mulled wine and a mince pie!</font></p><p><br></p><p><b>PLEASE NOTE: THIS SHOW IS AT THE BUCKHOLT HALL AT THE TOP OF HEREFORD ROAD - NOT AT THE SAVOY AND CAPACITY IS LIMITED TO 50</b></p>]]>
+        </description>
+        <event_category></event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://monmouth-savoy.ticketsolve.com/shows/873691399/events</url>
+        <version>74</version>
+        <tags>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/cvnk63v9s7fujllexp0rxq9gk3mg/a6206d8b8848d1f5f779dd436f25589e3a792fee204effd13dccee565e881abd</url>
+            <url size="medium">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/cvnk63v9s7fujllexp0rxq9gk3mg/6428308680a2820b32ca9af5ca523d295e68c5119095c3d9f4a769458f8227e4</url>
+            <url size="thumb">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/cvnk63v9s7fujllexp0rxq9gk3mg/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="129716011">
+            <name>
+              <![CDATA[06 Dec 2026 - 19:00 @ Monmouth Savoy - (opening time 18:30) A Christmas Carol at the Buckholt]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-06T19:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-06T18:30:00+00:00</opening_time_iso>
+            <event_number>129716011</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873691399/events/129716011</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873691399/events/129716011.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      <show id="873692038">
+        <name>
+          <![CDATA[A Talent For Murder]]>
+        </name>
+        <description>
+          <![CDATA[<span><font size="3">A mysterious young man from a New York publisher is sent to Switzerland to persuade the renowned writer Patricia Highsmith (played by Helen Mirren) to write one final installment of the Ripley anthology. Also starring Olivia Cooke.</font></span>]]>
+        </description>
+        <event_category></event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events</url>
+        <version>81</version>
+        <tags>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/h5q0onw8ufdcv1n8cjbfezluns96/a6206d8b8848d1f5f779dd436f25589e3a792fee204effd13dccee565e881abd</url>
+            <url size="medium">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/h5q0onw8ufdcv1n8cjbfezluns96/6428308680a2820b32ca9af5ca523d295e68c5119095c3d9f4a769458f8227e4</url>
+            <url size="thumb">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/h5q0onw8ufdcv1n8cjbfezluns96/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="129719036">
+            <name>
+              <![CDATA[11 Dec 2026 - 16:30 @ Monmouth Savoy - (opening time 16:00) A Talent For Murder]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-11T16:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-11T16:00:00+00:00</opening_time_iso>
+            <event_number>129719036</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719036</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719036.xml</url>
+            </feed>
+          </event>
+          <event id="129719037">
+            <name>
+              <![CDATA[11 Dec 2026 - 19:30 @ Monmouth Savoy - (opening time 19:00) A Talent For Murder]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-11T19:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-11T19:00:00+00:00</opening_time_iso>
+            <event_number>129719037</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719037</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719037.xml</url>
+            </feed>
+          </event>
+          <event id="129719038">
+            <name>
+              <![CDATA[13 Dec 2026 - 14:00 @ Monmouth Savoy - (opening time 13:30) A Talent For Murder]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-13T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-13T13:30:00+00:00</opening_time_iso>
+            <event_number>129719038</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719038</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719038.xml</url>
+            </feed>
+          </event>
+          <event id="129719048">
+            <name>
+              <![CDATA[13 Dec 2026 - 16:30 @ Monmouth Savoy - (opening time 16:00) A Talent For Murder]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-13T16:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-13T16:00:00+00:00</opening_time_iso>
+            <event_number>129719048</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719048</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719048.xml</url>
+            </feed>
+          </event>
+          <event id="129719039">
+            <name>
+              <![CDATA[14 Dec 2026 - 16:30 @ Monmouth Savoy - (opening time 16:00) A Talent For Murder]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-14T16:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-14T16:00:00+00:00</opening_time_iso>
+            <event_number>129719039</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719039</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719039.xml</url>
+            </feed>
+          </event>
+          <event id="129719044">
+            <name>
+              <![CDATA[14 Dec 2026 - 19:30 @ Monmouth Savoy - (opening time 19:00) A Talent For Murder]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-14T19:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-14T19:00:00+00:00</opening_time_iso>
+            <event_number>129719044</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719044</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719044.xml</url>
+            </feed>
+          </event>
+          <event id="129719040">
+            <name>
+              <![CDATA[15 Dec 2026 - 16:30 @ Monmouth Savoy - (opening time 16:00) A Talent For Murder]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-15T16:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-15T16:00:00+00:00</opening_time_iso>
+            <event_number>129719040</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719040</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719040.xml</url>
+            </feed>
+          </event>
+          <event id="129719045">
+            <name>
+              <![CDATA[15 Dec 2026 - 19:30 @ Monmouth Savoy - (opening time 19:00) A Talent For Murder]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-15T19:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-15T19:00:00+00:00</opening_time_iso>
+            <event_number>129719045</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719045</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719045.xml</url>
+            </feed>
+          </event>
+          <event id="129719041">
+            <name>
+              <![CDATA[16 Dec 2026 - 16:30 @ Monmouth Savoy - (opening time 16:00) A Talent For Murder]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-16T16:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-16T16:00:00+00:00</opening_time_iso>
+            <event_number>129719041</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719041</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719041.xml</url>
+            </feed>
+          </event>
+          <event id="129719046">
+            <name>
+              <![CDATA[16 Dec 2026 - 19:30 @ Monmouth Savoy - (opening time 19:00) A Talent For Murder]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-16T19:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-16T19:00:00+00:00</opening_time_iso>
+            <event_number>129719046</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719046</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719046.xml</url>
+            </feed>
+          </event>
+          <event id="129719042">
+            <name>
+              <![CDATA[17 Dec 2026 - 16:30 @ Monmouth Savoy - (opening time 16:00) A Talent For Murder]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-17T16:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-17T16:00:00+00:00</opening_time_iso>
+            <event_number>129719042</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719042</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719042.xml</url>
+            </feed>
+          </event>
+          <event id="129719047">
+            <name>
+              <![CDATA[17 Dec 2026 - 19:30 @ Monmouth Savoy - (opening time 19:00) A Talent For Murder]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-17T19:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-17T19:00:00+00:00</opening_time_iso>
+            <event_number>129719047</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719047</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692038/events/129719047.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      <show id="873693326">
+        <name>
+          <![CDATA[Alistair McGowan: Like Never Before]]>
+        </name>
+        <description>
+          <![CDATA[<p>J<font size="3">oin impressionist, Alistair McGowan, for a new sort of poetry show.&nbsp;</font></p><p><span><font size="3">25 years ago, Alistair McGowan had his own award-winning show, &lsquo;The Big Impression&rsquo; on BBC1.&nbsp;</font></span></p><p><span><font size="3">Since the much-loved impressions show came to an end, Alistair has been following other artistic ambitions: learning to play the piano and writing (very accessible) poetry.&nbsp;</font></span></p><p><span><font size="3">Alistair&rsquo;s first collection of poetry &ldquo;Not What We Were Expecting&rdquo; (written on and off &ndash; mainly off &ndash; over 40 years) was published in 2024. 2026 saw the release of his second collection of poetry: &lsquo;Like Never Before&rsquo;.&nbsp;</font></span></p><p><font size="3"><span>In two charming hours, Alistair gives us a host of (non-political) impersonations in between his own affecting, witty and deceptively simple poems &ndash; all seamlessly interwoven to reveal the heart and mind of the man behind the voices </span><span>Like Never Before.&nbsp;</span></font></p><p><span><font size="3">Expect impressions of stars from Colin Firth to Jo Brand, from Daniel Farke to David Mitchell and poetry about everything from turning into his father, &lsquo;people watching&rsquo; with his mother and always being a &lsquo;Little Brother&rsquo; to his sister.&nbsp;</font></span></p><p><font size="3"><span>This is Alistair showcasing all his talent </span><span>Like Never Before.&nbsp;</span></font></p><p><font size="3"><span>&ldquo;Alistair McGowan&apos;s impressions are faultless&quot; - </span><span>The Sunday Times</span></font></p><p><span><font size="3">&ldquo;The poems are WONDERFUL; Alistair has his own voice and a real gift!&rdquo;</font></span></p><p><span><font size="3">Gyles Brandreth&nbsp;</font></span></p><p><span><font size="3">While audience members have said:&nbsp;</font></span></p><p><span><font size="3">&ldquo;Utterly brilliant ! Spot-on and perfectly-placed impressions&hellip; beautifully written and resonant poetry&rdquo;</font></span></p><p><span><font size="3">&ldquo;The poems are beautiful, funny, poignant and very relevant.&rdquo;</font></span></p><p><font size="3">&ldquo;No-one else could do this show; it&rsquo;s amazing!&rdquo;</font></p>]]>
+        </description>
+        <event_category></event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://monmouth-savoy.ticketsolve.com/shows/873693326/events</url>
+        <version>20</version>
+        <tags>
+          <tag>mcgowan</tag>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/zc2ui7dmdj77ne8brbfds50vmkeq/a6206d8b8848d1f5f779dd436f25589e3a792fee204effd13dccee565e881abd</url>
+            <url size="medium">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/zc2ui7dmdj77ne8brbfds50vmkeq/6428308680a2820b32ca9af5ca523d295e68c5119095c3d9f4a769458f8227e4</url>
+            <url size="thumb">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/zc2ui7dmdj77ne8brbfds50vmkeq/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="129729042">
+            <name>
+              <![CDATA[22 May 2027 - 19:30 @ Monmouth Savoy - (opening time 19:00) Alistair McGowan: Like Never Before]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="IST">2027-05-22T19:30:00+01:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="IST">2027-05-22T19:00:00+01:00</opening_time_iso>
+            <event_number>129729042</event_number>
+            <venue_layout>Monmouth Savoy Current SP</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873693326/events/129729042/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873693326/events/129729042.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      <show id="873681832">
+        <name>
+          <![CDATA[Dick Whittington]]>
+        </name>
+        <description>
+          <![CDATA[<div><font size="3">Lemon Jelly Pantos return to the Savoy after their triumphant Mother Goose last year. This year it is the epic story of Dick Whittington and has all the usual magical ingredients that kids and grown ups love including the UV Under the Sea spectacular. Book early - eight shows only&nbsp;</font></div>]]>
+        </description>
+        <event_category></event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://monmouth-savoy.ticketsolve.com/shows/873681832/events</url>
+        <version>380</version>
+        <tags>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/fgy3wfxt8rhk0akrbjsccynizp6n/a6206d8b8848d1f5f779dd436f25589e3a792fee204effd13dccee565e881abd</url>
+            <url size="medium">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/fgy3wfxt8rhk0akrbjsccynizp6n/6428308680a2820b32ca9af5ca523d295e68c5119095c3d9f4a769458f8227e4</url>
+            <url size="thumb">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/fgy3wfxt8rhk0akrbjsccynizp6n/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="129656369">
+            <name>
+              <![CDATA[12 Dec 2026 - 12:00 @ Monmouth Savoy - (opening time 11:30) Dick Whittington]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-12T12:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-12T11:30:00+00:00</opening_time_iso>
+            <event_number>129656369</event_number>
+            <venue_layout>Monmouth Savoy Current SP</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873681832/events/129656369/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873681832/events/129656369.xml</url>
+            </feed>
+          </event>
+          <event id="129656370">
+            <name>
+              <![CDATA[12 Dec 2026 - 16:00 @ Monmouth Savoy - (opening time 15:30) Dick Whittington]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-12T16:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-12T15:30:00+00:00</opening_time_iso>
+            <event_number>129656370</event_number>
+            <venue_layout>Monmouth Savoy Current SP</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873681832/events/129656370/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873681832/events/129656370.xml</url>
+            </feed>
+          </event>
+          <event id="129656371">
+            <name>
+              <![CDATA[27 Dec 2026 - 12:00 @ Monmouth Savoy - (opening time 11:30) Dick Whittington]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-27T12:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-27T11:30:00+00:00</opening_time_iso>
+            <event_number>129656371</event_number>
+            <venue_layout>Monmouth Savoy Current SP</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873681832/events/129656371/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873681832/events/129656371.xml</url>
+            </feed>
+          </event>
+          <event id="129656375">
+            <name>
+              <![CDATA[27 Dec 2026 - 16:00 @ Monmouth Savoy - (opening time 15:30) Dick Whittington]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-27T16:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-27T15:30:00+00:00</opening_time_iso>
+            <event_number>129656375</event_number>
+            <venue_layout>Monmouth Savoy Current SP</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873681832/events/129656375/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873681832/events/129656375.xml</url>
+            </feed>
+          </event>
+          <event id="129656372">
+            <name>
+              <![CDATA[28 Dec 2026 - 12:00 @ Monmouth Savoy - (opening time 11:30) Dick Whittington]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-28T12:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-28T11:30:00+00:00</opening_time_iso>
+            <event_number>129656372</event_number>
+            <venue_layout>Monmouth Savoy Current SP</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873681832/events/129656372/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873681832/events/129656372.xml</url>
+            </feed>
+          </event>
+          <event id="129656376">
+            <name>
+              <![CDATA[28 Dec 2026 - 16:00 @ Monmouth Savoy - (opening time 15:30) Dick Whittington]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-28T16:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-28T15:30:00+00:00</opening_time_iso>
+            <event_number>129656376</event_number>
+            <venue_layout>Monmouth Savoy Current SP</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873681832/events/129656376/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873681832/events/129656376.xml</url>
+            </feed>
+          </event>
+          <event id="129656373">
+            <name>
+              <![CDATA[29 Dec 2026 - 12:00 @ Monmouth Savoy - (opening time 11:30) Dick Whittington]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-29T12:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-29T11:30:00+00:00</opening_time_iso>
+            <event_number>129656373</event_number>
+            <venue_layout>Monmouth Savoy Current SP</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873681832/events/129656373/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873681832/events/129656373.xml</url>
+            </feed>
+          </event>
+          <event id="129656377">
+            <name>
+              <![CDATA[29 Dec 2026 - 16:00 @ Monmouth Savoy - (opening time 15:30) Dick Whittington]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-29T16:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-29T15:30:00+00:00</opening_time_iso>
+            <event_number>129656377</event_number>
+            <venue_layout>Monmouth Savoy Current SP</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873681832/events/129656377/seats</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873681832/events/129656377.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      <show id="873692059">
+        <name>
+          <![CDATA[Ebenezer]]>
+        </name>
+        <description>
+          <![CDATA[<span><font size="3">A thrilling ghost story set in Dickens&apos; London, following one man&apos;s supernatural journey to face his past, present and future as he fights for a second chance at redemption.Starring Johnny Depp as Scrooge</font></span>]]>
+        </description>
+        <event_category></event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events</url>
+        <version>82</version>
+        <tags>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/w37tdlfgyvv8q585doe8xzt79uq7/a6206d8b8848d1f5f779dd436f25589e3a792fee204effd13dccee565e881abd</url>
+            <url size="medium">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/w37tdlfgyvv8q585doe8xzt79uq7/6428308680a2820b32ca9af5ca523d295e68c5119095c3d9f4a769458f8227e4</url>
+            <url size="thumb">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/w37tdlfgyvv8q585doe8xzt79uq7/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="129719152">
+            <name>
+              <![CDATA[18 Dec 2026 - 16:30 @ Monmouth Savoy - (opening time 16:00) Ebenezer]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-18T16:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-18T16:00:00+00:00</opening_time_iso>
+            <event_number>129719152</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719152</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719152.xml</url>
+            </feed>
+          </event>
+          <event id="129719153">
+            <name>
+              <![CDATA[18 Dec 2026 - 19:30 @ Monmouth Savoy - (opening time 19:00) Ebenezer]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-18T19:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-18T19:00:00+00:00</opening_time_iso>
+            <event_number>129719153</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719153</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719153.xml</url>
+            </feed>
+          </event>
+          <event id="129719154">
+            <name>
+              <![CDATA[19 Dec 2026 - 16:30 @ Monmouth Savoy - (opening time 16:00) Ebenezer]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-19T16:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-19T16:00:00+00:00</opening_time_iso>
+            <event_number>129719154</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719154</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719154.xml</url>
+            </feed>
+          </event>
+          <event id="129719160">
+            <name>
+              <![CDATA[19 Dec 2026 - 19:30 @ Monmouth Savoy - (opening time 19:00) Ebenezer]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-19T19:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-19T19:00:00+00:00</opening_time_iso>
+            <event_number>129719160</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719160</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719160.xml</url>
+            </feed>
+          </event>
+          <event id="129719155">
+            <name>
+              <![CDATA[20 Dec 2026 - 16:30 @ Monmouth Savoy - (opening time 16:00) Ebenezer]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-20T16:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-20T16:00:00+00:00</opening_time_iso>
+            <event_number>129719155</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719155</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719155.xml</url>
+            </feed>
+          </event>
+          <event id="129719156">
+            <name>
+              <![CDATA[21 Dec 2026 - 16:30 @ Monmouth Savoy - (opening time 16:00) Ebenezer]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-21T16:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-21T16:00:00+00:00</opening_time_iso>
+            <event_number>129719156</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719156</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719156.xml</url>
+            </feed>
+          </event>
+          <event id="129719162">
+            <name>
+              <![CDATA[21 Dec 2026 - 19:30 @ Monmouth Savoy - (opening time 19:00) Ebenezer]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-21T19:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-21T19:00:00+00:00</opening_time_iso>
+            <event_number>129719162</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719162</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719162.xml</url>
+            </feed>
+          </event>
+          <event id="129719157">
+            <name>
+              <![CDATA[22 Dec 2026 - 16:30 @ Monmouth Savoy - (opening time 16:00) Ebenezer]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-22T16:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-22T16:00:00+00:00</opening_time_iso>
+            <event_number>129719157</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719157</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719157.xml</url>
+            </feed>
+          </event>
+          <event id="129719163">
+            <name>
+              <![CDATA[22 Dec 2026 - 19:30 @ Monmouth Savoy - (opening time 19:00) Ebenezer]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-22T19:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-22T19:00:00+00:00</opening_time_iso>
+            <event_number>129719163</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719163</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719163.xml</url>
+            </feed>
+          </event>
+          <event id="129719158">
+            <name>
+              <![CDATA[23 Dec 2026 - 16:30 @ Monmouth Savoy - (opening time 16:00) Ebenezer]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-23T16:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-23T16:00:00+00:00</opening_time_iso>
+            <event_number>129719158</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719158</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719158.xml</url>
+            </feed>
+          </event>
+          <event id="129719164">
+            <name>
+              <![CDATA[23 Dec 2026 - 19:30 @ Monmouth Savoy - (opening time 19:00) Ebenezer]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-23T19:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-23T19:00:00+00:00</opening_time_iso>
+            <event_number>129719164</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719164</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719164.xml</url>
+            </feed>
+          </event>
+          <event id="129719159">
+            <name>
+              <![CDATA[24 Dec 2026 - 16:30 @ Monmouth Savoy - (opening time 16:00) Ebenezer]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-24T16:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-24T16:00:00+00:00</opening_time_iso>
+            <event_number>129719159</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719159</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692059/events/129719159.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+      <show id="873692058">
+        <name>
+          <![CDATA[Hexed]]>
+        </name>
+        <description>
+          <![CDATA[<div><font size="3">Disney&apos;s brand new Christmas animation.&nbsp;An awkward teen and her Type-A mother learn her peculiarities might be magical powers, transforming their lives and revealing a hidden magical realm.</font></div>]]>
+        </description>
+        <event_category></event_category>
+        <production_company_name></production_company_name>
+        <priority>0</priority>
+        <url>https://monmouth-savoy.ticketsolve.com/shows/873692058/events</url>
+        <version>72</version>
+        <tags>
+        </tags>
+        <images>
+          <image priority="0">
+            <url size="large">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/8mqra860i9nntgkl0i8q50x0x1j6/a6206d8b8848d1f5f779dd436f25589e3a792fee204effd13dccee565e881abd</url>
+            <url size="medium">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/8mqra860i9nntgkl0i8q50x0x1j6/6428308680a2820b32ca9af5ca523d295e68c5119095c3d9f4a769458f8227e4</url>
+            <url size="thumb">https://d235gwso45fsgz.cloudfront.net/as-assets/variants/8mqra860i9nntgkl0i8q50x0x1j6/7c367cff06fd518c1ca8f9254efb0ec25a25cd43a892ea5364918efafd429189</url>
+            <alt/>
+          </image>
+        </images>
+        <properties>
+        </properties>
+        <events>
+          <event id="129719145">
+            <name>
+              <![CDATA[18 Dec 2026 - 14:00 @ Monmouth Savoy - (opening time 13:30) Hexed]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-18T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-18T13:30:00+00:00</opening_time_iso>
+            <event_number>129719145</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692058/events/129719145</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692058/events/129719145.xml</url>
+            </feed>
+          </event>
+          <event id="129719146">
+            <name>
+              <![CDATA[19 Dec 2026 - 14:00 @ Monmouth Savoy - (opening time 13:30) Hexed]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-19T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-19T13:30:00+00:00</opening_time_iso>
+            <event_number>129719146</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692058/events/129719146</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692058/events/129719146.xml</url>
+            </feed>
+          </event>
+          <event id="129719147">
+            <name>
+              <![CDATA[20 Dec 2026 - 14:00 @ Monmouth Savoy - (opening time 13:30) Hexed]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-20T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-20T13:30:00+00:00</opening_time_iso>
+            <event_number>129719147</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692058/events/129719147</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692058/events/129719147.xml</url>
+            </feed>
+          </event>
+          <event id="129719148">
+            <name>
+              <![CDATA[21 Dec 2026 - 14:00 @ Monmouth Savoy - (opening time 13:30) Hexed]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-21T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-21T13:30:00+00:00</opening_time_iso>
+            <event_number>129719148</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692058/events/129719148</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692058/events/129719148.xml</url>
+            </feed>
+          </event>
+          <event id="129719149">
+            <name>
+              <![CDATA[22 Dec 2026 - 14:00 @ Monmouth Savoy - (opening time 13:30) Hexed]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-22T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-22T13:30:00+00:00</opening_time_iso>
+            <event_number>129719149</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692058/events/129719149</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692058/events/129719149.xml</url>
+            </feed>
+          </event>
+          <event id="129719150">
+            <name>
+              <![CDATA[23 Dec 2026 - 14:00 @ Monmouth Savoy - (opening time 13:30) Hexed]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-23T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-23T13:30:00+00:00</opening_time_iso>
+            <event_number>129719150</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692058/events/129719150</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692058/events/129719150.xml</url>
+            </feed>
+          </event>
+          <event id="129719151">
+            <name>
+              <![CDATA[24 Dec 2026 - 14:00 @ Monmouth Savoy - (opening time 13:30) Hexed]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2026-12-24T14:00:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2026-12-24T13:30:00+00:00</opening_time_iso>
+            <event_number>129719151</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692058/events/129719151</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692058/events/129719151.xml</url>
+            </feed>
+          </event>
+          <event id="129720863">
+            <name>
+              <![CDATA[09 Jan 2027 - 13:30 @ Monmouth Savoy - (opening time 13:15) Hexed]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2027-01-09T13:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2027-01-09T13:15:00+00:00</opening_time_iso>
+            <event_number>129720863</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692058/events/129720863</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692058/events/129720863.xml</url>
+            </feed>
+          </event>
+          <event id="129721070">
+            <name>
+              <![CDATA[10 Jan 2027 - 13:30 @ Monmouth Savoy - (opening time 13:15) Hexed]]>
+            </name>
+            <date_time_iso format="ISO 8601" zone="GMT">2027-01-10T13:30:00+00:00</date_time_iso>
+            <opening_time_iso format="ISO 8601" zone="GMT">2027-01-10T13:15:00+00:00</opening_time_iso>
+            <event_number>129721070</event_number>
+            <venue_layout>Unreserved Seating</venue_layout>
+            <comment>
+              <![CDATA[]]>
+            </comment>
+            <event_attribute></event_attribute>
+            <url>https://monmouth-savoy.ticketsolve.com/shows/873692058/events/129721070</url>
+            <status>available</status>
+            <feed>
+              <url>https://monmouth-savoy.ticketsolve.com/shows/873692058/events/129721070.xml</url>
+            </feed>
+          </event>
+        </events>
+        <status>available</status>
+      </show>
+    </shows>
+  </venue>
+</venues>
+
+<!-- __CACHE__ -->
