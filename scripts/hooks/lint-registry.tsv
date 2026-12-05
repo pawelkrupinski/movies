@@ -295,6 +295,7 @@ scrapers:clients.ujazdowski.UjazdowskiClientSpec	test/resources/fixtures/ujazdow
 scrapers:clients.vue.VueCinemasPlatformClientSpec	test/resources/fixtures/vue/www.myvue.com/api/microservice/auth/token.json test/resources/fixtures/vue/www.myvue.com/api/microservice/showings/cinemas/10032/films.json
 scrapers:clients.webedia.WebediaShowtimesClientSpec	test/resources/fixtures/webedia-de/theater-A0263-venue-page.html test/resources/fixtures/webedia-de/www.filmstarts.de/_/showtimes/theater-A0263/d-2026-07-11/p-1.json
 scrapers:clients.webedia.WebediaSpainShowtimesClientSpec	test/resources/fixtures/webedia-es/theater-E0291-venue-page.html test/resources/fixtures/webedia-es/theater-E0986-venue-page.html test/resources/fixtures/webedia-es/www.sensacine.com/_/showtimes/theater-E0291/d-2026-09-02/p-1.json test/resources/fixtures/webedia-es/www.sensacine.com/_/showtimes/theater-E0382/d-2026-09-05/p-1.json
+scrapers:services.cinemas.MsiScraperDirectorSpec	test/resources/fixtures/msi-production/bilety.pokis.pl/month-2026-12.html
 scrapers:services.cinemas.MsiScraperProductionFixtureSpec	test/resources/fixtures/msi-production/bilety.zamek.szczecin.pl/MSI/mvc/pl.8781cb26
 scrapers:services.cinemas.OdeonVenueMapSpec	docs/venue-maps/ODEON-VENUE-MAP.tsv
 scrapers:services.cinemas.uk.UkSourcesDataSpec	test/resources/fixtures/curzon/digital-api.curzon.com/ocapi/v1/sites.json
