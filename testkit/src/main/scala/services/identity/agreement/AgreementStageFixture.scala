@@ -34,7 +34,7 @@ object AgreementStageFixture {
             pressed: () => Boolean = () => false,
             fullValidationEvery: Int = AgreementStage.FullValidationEvery): AgreementStage =
     new AgreementStage(
-      new AgreementPipeline(Given(families, venuePages, tmdb, normalizer, stored, changes, posters, catalogue, calibration, tmdbOf, attempted),
+      new AgreementPipeline(Given(families, venuePages, tmdb, normalizer, stored, changes, posters, catalogue, calibration, tmdbOf, attempted, givenUp),
         identities, rules, listedOn, askNow, clock, tmdbReads),
       ask = ask, metrics = metrics, correctionPostersAtOnce = correctionPostersAtOnce, correctionsPerApply = correctionsPerApply,
       backfillPerApply = backfillPerApply, givenUp = givenUp, attemptsMarked = attemptsMarked, staging = staging,
@@ -45,5 +45,5 @@ object AgreementStageFixture {
                                  tmdbLookups: Option[IdentityLookups], normalizer: TitleNormalizer, stored: AgreementVerdicts,
                                  changes: AnswerChanges, posters: PosterAnswers, catalogue: CatalogueAnswers,
                                  calibration: IdentityCalibration, tmdbOf: String => Answer[Option[Int]],
-                                 attempted: Question => Boolean) extends AgreementSources.StageSources
+                                 attempted: Question => Boolean, givenUp: Question => Boolean) extends AgreementSources.StageSources
 }

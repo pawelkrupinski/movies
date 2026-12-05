@@ -135,9 +135,10 @@ object StageWaits {
       case model                                  => if (stage.isEmpty) model else services.identity.measures.TakeOutcome.Pending(decision.awaits ++ stage)
     }
 
-  /** A cluster (or a take's correction) waiting on answers: its listings' digest and the questions it waits on — none where
-   *  only its fill's TMDB answers were missing (`blindAt`), resolved again once something is filed, and until then read as
-   *  the verdict that resolve gave (`read`). */
+  /** A cluster (or a take's correction) waiting on answers: its listings' digest and the questions it waits on — where
+   *  only its fill's TMDB answers were missing (`blindAt`, the version it was read at), the TMDB questions the fill met
+   *  unanswered, resolved again once something is filed or each is given up on, and until then read as the verdict that
+   *  resolve gave (`read`). */
   private[agreement] final case class ClusterWait(listings: Long, gaps: Set[Question], blindAt: Option[Long] = None,
                                                  read: Option[StoredVerdict] = None)
 }

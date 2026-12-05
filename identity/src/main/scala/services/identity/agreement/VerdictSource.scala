@@ -27,6 +27,7 @@ private[agreement] final class VerdictSource(evidence: AgreementEvidence, verdic
   def unreached: Set[Question]  = found.fold(Set.empty[Question])(clusters.unreached(_).toSet)
 
   def answered(gaps: Set[Question]): Boolean = gaps.forall(evidence.answered)
+  def givenUpOn(gaps: Set[Question]): Boolean = gaps.forall(evidence.givenUpOn)
   def wasAttempted(question: Question): Boolean = evidence.attempted(question)
   def wasTried(question: Question): Boolean     = evidence.tried(question)
   def newShape: Boolean                      = clusters.newCluster(digest)

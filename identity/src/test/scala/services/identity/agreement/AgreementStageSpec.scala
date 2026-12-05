@@ -130,6 +130,72 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     stored.all().flatMap(_.filled).map(_.imdb) shouldBe Seq(Some("tt46658626"))
   }
 
+  // R1, "every wait ends" (the owner's option A, 2026-12-05): a fill read blind names the TMDB questions it waits on, so
+  // the one retry and give-up path ends its wait as it ends every other -- unnamed, it ended only when an unrelated filing
+  // moved the answers' version (prod UK 2026-12-04: 471 clusters waited on TMDB naming no question)
+  private final class BlindFill {
+    val tour     = Film("Seventeen World Tour (New_)", None, Nil, Some(2026), None, None, None, None)
+    val families = Map(VoterFamily.Imdb -> new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt46658626" -> SourceRecord(tour, Map("imdb" -> "tt46658626"))))) ++
+      Seq(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes).map(family => family -> new HeldFamilyAnswers(family, Map.empty))
+    var answered, attempted, givenUp = false
+    var searched = 0
+    val tmdb = new services.identity.IdentityLookups {
+      def hasDetail(listing: services.identity.measures.Listing): Boolean = false
+      def detail(listing: services.identity.measures.Listing) = Answer.Known(None)
+      def candidates(query: services.identity.vocabulary.CandidateQuery) = { searched += 1; if (answered) Answer.Known(Nil) else Answer.Unknown }
+      def film(tmdbId: Int) = Answer.Known(None)
+    }
+    val listings = Seq(KinoMuza, models.Multikino, models.KinoPalacowe).map(venue => listing(venue, "SEVENTEEN World Tour 'NEW_'"))
+    val model    = ModelResolution.of(ResolverDecision(listings.map(_.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)())
+    val stored   = new InMemoryAgreementVerdicts
+    val stage    = AgreementStageFixture(families, NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), stored,
+      clock = _root_.tools.SpecClock.Pinned, tmdb = Some(tmdb), attempted = {
+        case _: Question.Candidate => attempted
+        case _                     => false
+      }, givenUp = {
+        case _: Question.Candidate => givenUp
+        case _                     => true
+      }, rules = services.identity.agreement.UnifiedRules("t", services.identity.agreement.UnifiedEvidence.Guards, Seq("venues.current")))
+    def applied(version: Long): ResolverDecision = stage.apply(model, listings.map(l => l.key -> l).toMap.get, version = version).decisions.head
+  }
+
+  "a fill read blind" should "wait on the TMDB questions it names, and settle on their answers once filed" in {
+    val blind  = new BlindFill
+    val first  = blind.applied(1)
+    val waits  = blind.stage.waits.waitingOn(first)
+    waits.onTmdb shouldBe true
+    waits.questions should not be empty
+    all(waits.questions) shouldBe a[Question.Candidate]
+    blind.stage.wanted should contain allElementsOf waits.questions   // handed on: asked, retried, given up on
+    blind.answered = true
+    val filled = blind.applied(2)
+    (filled.basis, filled.fallback.map(_.id)) shouldBe ((ResolverDecision.Basis.Filled, Some("tt46658626")))
+    blind.stage.waits.waitingOn(filled).settled shouldBe true
+  }
+
+  it should "end once its questions are given up on, nothing filed: settled to no film, never a fill decided without them" in {
+    val blind = new BlindFill
+    blind.applied(1)
+    // attempted and failed, still inside its retries: read again at the same answers -- the stage's resolve is these
+    // questions' only asker, its live read their retry -- and still waited on
+    blind.attempted = true
+    val searchedBefore = blind.searched
+    blind.stage.waits.waitingOn(blind.applied(1)).onTmdb shouldBe true
+    blind.searched should be > searchedBefore
+    blind.stored.all() shouldBe empty
+    // given up on (its kind's failures in a row): final data, the wait ends at the same answers -- nothing filed since
+    blind.givenUp = true
+    val settled = blind.applied(1)
+    blind.stage.waits.waitingOn(settled).settled shouldBe true
+    blind.stage.waits.outcomeOf(settled) shouldBe a[services.identity.measures.TakeOutcome.NoFilm]
+    settled.film shouldBe None
+    blind.stored.all().map(_.filled) shouldBe Seq(None)
+    // TMDB answers later: the settled verdict read the search unanswered, so its filing reads it again, and the fill takes
+    blind.answered = true
+    val filled = blind.applied(2)
+    (filled.basis, filled.fallback.map(_.id)) shouldBe ((ResolverDecision.Basis.Filled, Some("tt46658626")))
+  }
+
   // the no-drift principle (docs/design/identity-no-drift.md): the year a verdict reads "current" by is an input — a
   // verdict decided in December stood into January, filled by a rule a whole resolve then no longer fired
   it should "decide a kept verdict again when the year turns, as a whole resolve in the new year would" in {

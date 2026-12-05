@@ -678,3 +678,27 @@ Left for (b)-(c): `ObservationReads.asking` itself (the thread-local now lives i
 ask only: the stores still name keys through `read`, so the snapshot does not yet carry each question's keys),
 `StoredTmdbLookups`' prefetch holding (kept for the replays' memo, `tools.MemoLookups`, which compiles into older refs),
 `LiveAsks` as a trait, and the agreement stage's blind waits naming their questions (R1, every wait ends).
+
+### Step 2c: the blind waits name their questions (2026-12-05)
+
+The owner's option A ("3 A", 2026-12-05): a wait names what it waits for, so the one retry and give-up path ends it. The
+agreement's fill read blind (`ClusterVerdicts.weighed`: the fill's evidence nodes met a TMDB page, search or record not
+answered) kept `ClusterWait(gaps = Set.empty, blindAt)`: due only once something was filed, never settled (`settles`
+required `blindAt.isEmpty`), and its TMDB questions -- asked by nothing but the stage's own resolve -- retried by no one
+meanwhile. Measured on the prod mirror's staging records (`identity_staging`, the last day kept): UK 471 clusters sat in
+such a wait, naming no question (436 of them for 45 min, all ending together), PL 1 (65 min), DE, US and ES 0;
+none open at the measurement.
+
+- **Named**: `HeldLookups.knownIn` returns the questions it read `Unknown` with its none (`Noted.asked`), so the fill's
+  wait carries them as its gaps and the apply hands them on (`wanted`): `QuestionHandOver.attemptedSince` reads the
+  decisions again once they are given up on, as for every other wait, and `StageWaits` types the take Pending on them,
+  so `StandingTakes` serves the last good take meanwhile (R1).
+- **Retried**: a blind wait is due, besides on a filing, once each question was tried (the one settle rule,
+  `settles`): read again, its live read asks what the question memory's backoff lets, so the failures count up to the
+  give-up.
+- **Ended**: given up on whole (`ResolveKeys.AllGivenUp`: tried, and answered or given up on), the verdict is kept with
+  no fill -- "keep the previous take or none", never a fill decided without them -- its receipt holding the reads
+  unanswered, so a later filing decides it again. Where the store's lookups read a given-up question `Failed` (fix 4b),
+  the fill is decided on the rest as everywhere else.
+
+No deadline was needed: every blind wait names at least one question (its none comes from a read that gave `Unknown`).

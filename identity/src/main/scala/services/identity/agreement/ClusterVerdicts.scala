@@ -208,8 +208,9 @@ private[agreement] object ClusterVerdicts {
   }
 
   /** The verdict the families' answers (`families`) come to — their agreement weighed, and the fill where none names a
-   *  film — with its receipt: kept and checked at the apply's version, or, its fill having met a TMDB question not
-   *  answered yet, held as the cluster's wait and kept by none. */
+   *  film — with its receipt: kept and checked at the apply's version, or, its fill having met TMDB questions not
+   *  answered yet, held as the cluster's wait on them and kept by none — until each is given up on: then kept with no
+   *  fill, the keep-previous-or-none R1 allows, never a fill decided without them. */
   private def weighed(held: HeldAnswers, cluster: Cluster, weighing: Weighing, families: Noted[Seq[Answer[FamilyVerdict]]],
                       before: Changes): Outcome = {
     val year    = held(ResolveKeys.Year)
@@ -230,29 +231,34 @@ private[agreement] object ClusterVerdicts {
     val verdict = StoredVerdict(cluster.id, cluster.digest, reads, weighed.agreed, cluster.decidedUnder, fill.value.answered.flatten,
       refused = weighed.refused)
     val changes = before.asking(fill.asked)
-    // the fill met a TMDB question not answered yet: this pass reads the verdict, none keeps it — kept, it stood once
+    // the fill met TMDB questions not answered yet: this pass reads the verdict, none keeps it — kept, it stood once
     // TMDB had answered (its reads are the families' only), and the fill was never read again (PL "Lalka (Dolly)" ×5).
     // The wait holds what the pass read, handed back while nothing is filed: dropped, the next decision of the same
     // cluster at the same answers read no verdict and took none — a re-resolve of the family elsewhere flipped the
-    // take, the next filing flipped it back (UK Cineworld's "RBO Cinema Season 2026-27: La Fanciulla Del West" ×73)
-    if (fill.value == Answer.Unknown) Outcome(Some(verdict), changes.copy(index = Some(IndexChange.Unchecked),
-      waiting = Some(Some(ClusterWait(cluster.digest, Set.empty, blindAt = Some(cluster.version), read = Some(verdict))))))
+    // take, the next filing flipped it back (UK Cineworld's "RBO Cinema Season 2026-27: La Fanciulla Del West" ×73).
+    // It names those questions, so the one retry and give-up path ends it (R1: every wait ends); one given up on whole
+    // keeps the verdict with no fill, its receipt holding the searches unanswered: their filing reads it again
+    if (fill.value == Answer.Unknown && !held(ResolveKeys.AllGivenUp(fill.asked))) Outcome(Some(verdict), changes.copy(index = Some(IndexChange.Unchecked),
+      waiting = Some(Some(ClusterWait(cluster.digest, fill.asked, blindAt = Some(cluster.version), read = Some(verdict))))))
     else Outcome(Some(verdict), changes.copy(index = Some(IndexChange.Decided(verdict)), waiting = Some(None)))
   }
 
   /** Is a waiting cluster due a resolve? Once every question it waits on is answered — any gap left, and the families
    *  could reach no verdict, so resolving on each answer as a backlog drains (every cluster gets one, every tick) only
    *  re-ran the same partial resolve: prod PL 2026-10-04, 25–48 s an agreement phase after the per-question fix — or once
-   *  it settles ([[settles]]): then it is decided on the families that answered. A fill read blind waits on no family's
-   *  question but on TMDB's answer: due once something is filed (the answers at another `version`), not every pass. */
+   *  it settles ([[settles]]): then it is decided on the families that answered. A fill read blind waits on TMDB's
+   *  answers to the questions it names: due once something is filed (the answers at another `version`), not every
+   *  pass, or once each was tried: read again, its read asks live what each one's retry backoff lets, until TMDB answers
+   *  or the question memory gives it up -- the stage's own resolve is the only asker of these questions, so a wait due
+   *  only on a filing was retried by none, and ended only when something unrelated was filed (R1: every wait ends). */
   private def due(held: HeldAnswers, waiting: ClusterWait, version: Long): Boolean =
     waiting.blindAt.fold(held(AllAnswered(waiting.gaps)))(_ != version) || settles(held, waiting)
 
   /** The one settle rule (docs/design/identity-questions.md, step 4): a cluster every one of whose questions has been
    *  attempted ([[AgreementEvidence.tried]]) is decided on the families that answered, the rest left out as no verdict —
-   *  no clock, and a question merely handed to `ask` holds it. Settling ends the wait, not the asking: its unanswered
-   *  questions stay in [[ClusterVerdicts.unreached]], asked on every pass, and the first of them answered reads the
-   *  cluster again ([[ClusterVerdicts.verdictOf]]). */
-  private def settles(held: HeldAnswers, waiting: ClusterWait): Boolean =
-    waiting.blindAt.isEmpty && held(HeldAnswers.AllTried(waiting.gaps))
+   *  no clock, and a question merely handed to `ask` holds it. A fill read blind is decided again then, and waits on
+   *  until its questions are given up on ([[weighed]]): no fill is decided without them. Settling ends the wait, not the
+   *  asking: its unanswered questions stay in [[ClusterVerdicts.unreached]], asked on every pass, and the first of them
+   *  answered reads the cluster again ([[ClusterVerdicts.verdictOf]]). */
+  private def settles(held: HeldAnswers, waiting: ClusterWait): Boolean = held(HeldAnswers.AllTried(waiting.gaps))
 }

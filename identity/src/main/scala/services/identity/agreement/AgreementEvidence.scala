@@ -162,6 +162,9 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
   }
   /** As the apply's [[answers]] hold it. */
   def tried(gap: Question): Boolean = tried(gap, answers)
+  /** Has `gap` SETTLED: tried, and answered or given up on (`givenUp`: failed its kind's tries in a row) -- final data, a
+   *  wait on it ended (R1: every wait ends), as the apply's [[answers]] hold it. */
+  def givenUpOn(gap: Question): Boolean = tried(gap) && sources.givenUp(gap)
 
   def wasAttempted(question: Question): Boolean = attempted(question)
   def wasTried(question: Question): Boolean     = tried(question)

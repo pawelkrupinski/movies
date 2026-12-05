@@ -198,6 +198,7 @@ class IdentityRuntimeInputsSpec extends AnyFlatSpec with Matchers {
       "posters"     -> Read("every poster hash read is in the receipt"),
       "catalogue"   -> Read("every catalogue answer read is in the receipt"),
       "attempted"   -> Read("the question memory: each attempt settled on is in the receipt (tried|...)"),
+      "givenUp"     -> Read("the question memory's give-up: a fill read blind whose questions are all given up on is kept with no fill, those reads unanswered in its receipt (their filing decides it again)"),
       "clock"       -> Read("the year it reads is in the receipt (YearRead)"),
       "stored"      -> Read("the verdicts: the cache this key keeps"),
       "changes"     -> Inert("which answers were filed: when to read a receipt again, never what it decides"),

@@ -14,10 +14,12 @@ private[agreement] final class HeldLookups(held: HeldAnswers, via: Dependency.Vi
     extends HeldRoundLookups[HeldAnswers.Key[?]](held.hold) {
   import HeldLookups.*
 
-  private var gap = false
-  /** Was any page, search or record it gave `Unknown`? A cast, overview or
-   *  release day not known leaves the evidence that reads it unread, never the reader waiting. */
-  def unknown: Boolean = gap
+  private val gaps = mutable.Set.empty[Question]
+  /** The pages, searches and records it gave `Unknown`, as the questions they are: what a reader of them waits on. A cast,
+   *  overview or release day not known leaves the evidence that reads it unread, never the reader waiting. */
+  def unanswered: Set[Question] = gaps.toSet
+  /** Was any page, search or record it gave `Unknown` ([[unanswered]])? */
+  def unknown: Boolean = gaps.nonEmpty
   private def noted[A](key: NotedKey[A]): Answer[A] = {
     val answer = held(key)
     key.dependency.foreach(receipt(_) = Dependency.digest(answer))
@@ -25,7 +27,7 @@ private[agreement] final class HeldLookups(held: HeldAnswers, via: Dependency.Vi
   }
   private def gapNoted[A](key: NotedKey[A]): Answer[A] = {
     val answer = noted(key)
-    if (answer == Answer.Unknown) gap = true
+    if (answer == Answer.Unknown) gaps += key.question
     answer
   }
   /** `id`'s record, release day and cast as held: what a decision reads of them, by name ([[film]], [[releaseDay]], [[cast]]). */
@@ -126,13 +128,14 @@ private[agreement] object HeldLookups {
   }
 
   /** What `read` comes to over TMDB's lookups as `held` holds them ([[HeldLookups]]) -- none while a page, search or
-   *  record it read is a gap -- with what it read: a function of `held`, decided in rounds by its orchestrator (the
-   *  evidence nodes a fill weighs, [[VerdictSource.nodes]]; a cluster's candidates, [[ClusterCandidates.read]]). */
+   *  record it read is a gap, those named as the questions it waits on -- with what it read: a function of `held`,
+   *  decided in rounds by its orchestrator (the evidence nodes a fill weighs, [[VerdictSource.nodes]]; a cluster's
+   *  candidates, [[ClusterCandidates.read]]). */
   def knownIn[A](held: HeldAnswers)(read: IdentityLookups => A): Noted[Option[A]] = {
     val receipt = mutable.Map.empty[Dependency, Long]
     val tmdb    = new HeldLookups(held, Dependency.Via.Tmdb, receipt)
     val value   = read(tmdb)
-    Noted(Option.unless(tmdb.unknown)(value), reads = receipt.toMap)
+    Noted(Option.unless(tmdb.unknown)(value), tmdb.unanswered, receipt.toMap)
   }
 
   /** [[knownIn]] decided in rounds, each key read of `source` once ([[KeySource.read]]). */

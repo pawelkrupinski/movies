@@ -49,6 +49,8 @@ object AgreementSources {
     def tmdbOf: String => Answer[Option[Int]]
     /** Whether a question was asked and its answer given up on or not given yet (the settle rule). */
     def attempted: Question => Boolean
+    /** Whether a question is answered or given up on: one whose ask failed and sits in its retry backoff is not. */
+    def givenUp: Question => Boolean
   }
 
   /** What was filed since a verdict was read. */

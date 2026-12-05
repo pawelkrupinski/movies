@@ -152,16 +152,18 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
   // not hold — its Flicks page unread — so the verdict was read for that pass and kept nowhere, the cluster waiting on
   // TMDB until something was filed. A scrape elsewhere in the family handed the stage a new decision for the same cluster
   // at the same version: the wait was not due, the verdict read was gone, and the cluster took none; the next filing made
-  // it due, and it took the Met's record again
+  // it due, and it took the Met's record again. Since the blind wait names the page it waits on (R1, the owner's option A,
+  // 2026-12-05), the take waits with it: no film until the page is read, never one read blind
   "a cluster whose verdict was read blind" should "take the same at the same answers, whichever decision object holds it" in {
     val families = silent + (VoterFamily.RottenTomatoes -> new Productions(VoterFamily.RottenTomatoes, rtProductions))
     val flicks   = "https://www.flicks.co.uk/movie/rbo-cinema-season-2026-27-la-fanciulla-del-west/"
     val listings = Seq(Feltham, Acton).map(venue => FilmTable.listing(venue, "RBO Cinema Season 2026-27: La Fanciulla Del West",
       director = Some("Richard Jones")).copy(screenings = ScreeningDays.of(Seq(LocalDate.of(2027, 1, 26))), page = Some(flicks)))
     // the listings site's page, not read yet: a gap to everything reading it, no fact to the catalogue-blind read
+    var pageRead = false
     val unread = new IdentityLookups {
       def hasDetail(listing: Listing): Boolean                  = listing.page.isDefined
-      def detail(listing: Listing): Answer[Option[DetailFacts]] = if (listing.page.isDefined) Answer.Unknown else Answer.Known(None)
+      def detail(listing: Listing): Answer[Option[DetailFacts]] = if (listing.page.isDefined && !pageRead) Answer.Unknown else Answer.Known(None)
       def candidates(query: CandidateQuery): Answer[Seq[Hit]]   = table.candidates(query)
       def film(id: Int): Answer[Option[Film]]  = table.film(id)
     }
@@ -171,7 +173,12 @@ class AgreementBroadcastSpec extends AnyFlatSpec with Matchers {
     val byKey = listings.map(l => l.key -> l).toMap
     // the same listings and answers, at the same version, each pass a new decision as a re-resolve of the family hands it
     val takes = Seq(1L, 1L, 1L, 2L, 2L).map(version => stage.apply(model, byKey.get, version).decisions.head)
-    takes.map(d => (d.film, d.basis)).distinct shouldBe Seq((Some(metFanciulla.id), ResolverDecision.Basis.Broadcast))
+    takes.map(_.film).distinct shouldBe Seq(None)
+    stage.waits.outcomeOf(takes.last) shouldBe a[services.identity.measures.TakeOutcome.Pending]
+    // the page read: the production broadcast on its day
+    pageRead = true
+    val read = stage.apply(model, byKey.get, 3L).decisions.head
+    (read.film, read.basis) shouldBe ((Some(metFanciulla.id), ResolverDecision.Basis.Broadcast))
   }
 
   it should "take none where no listing of the cluster credits it, or a listing credits another production's director" in {
