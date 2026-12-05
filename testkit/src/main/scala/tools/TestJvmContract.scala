@@ -1,6 +1,9 @@
 package tools
 
 import java.awt.GraphicsEnvironment
+import java.net.{InetAddress, ServerSocket}
+
+import scala.util.{Try, Using}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -23,6 +26,18 @@ abstract class TestJvmContract extends AnyFlatSpec with Matchers {
   // between the two from one local run to the next. The pin matches prod.
   it should "format decimals the way production does" in {
     f"${6.4}%.1f" shouldBe "6.4"
+  }
+
+  // A forked test JVM reports to the sbt server over loopback: sbt's fork acceptor and ScalaTest's event skeleton
+  // listen on `new ServerSocket(0)` and the fork connects to 127.0.0.1:<port>. On macOS a dual-stack (IPv6) wildcard
+  // listener is handed the next ephemeral port even when another process's 127.0.0.1 listener holds it, and the
+  // connection reaches that process: testUnit waited forever in ScalaTestRunner.done (2026-12-05). The server and the
+  // forks are pinned to IPv4 listeners (.jvmopts, ForkedTests.pinnedOptions), which are never handed a held port.
+  it should "never listen on a port a loopback listener already holds" in {
+    val next = Using.resource(new ServerSocket(0))(_.getLocalPort) + 1
+    val held = (next until next + 40).flatMap(port => Try(new ServerSocket(port, 50, InetAddress.getLoopbackAddress)).toOption)
+    try Using.resource(new ServerSocket(0))(listener => held.map(_.getLocalPort) should not contain listener.getLocalPort)
+    finally held.foreach(_.close())
   }
 
   // A spec run inside the kept sbt server leaves there whatever it does not release: a scheduler a wiring started

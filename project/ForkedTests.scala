@@ -28,7 +28,7 @@ import scala.jdk.CollectionConverters._
 object ForkedTests {
 
   /** The flags every test JVM is pinned to — the same ones `.jvmopts` gives the server. `TestJvmContract` guards the
-   *  headless and locale pins from inside each forked JVM. */
+   *  headless, locale and IPv4-listener pins from inside each forked JVM; UnitTestForkSpec that `.jvmopts` has each. */
   val pinnedOptions: Seq[String] = Seq(
     // AWT rendering in a non-headless JVM makes it a foreground macOS app that steals focus.
     "-Djava.awt.headless=true",
@@ -37,6 +37,8 @@ object ForkedTests {
     "-Duser.country=US",
     // The worker's small-Integer cache (infra/jvm/worker.options): specs box the model's ids the way production does.
     "-XX:AutoBoxCacheMax=16384",
+    // IPv4 listeners only: a dual-stack one can be handed a port another process's 127.0.0.1 listener holds (.jvmopts).
+    "-Djava.net.preferIPv4Stack=true",
   )
 
   /** The server's own `-XX:ActiveProcessorCount`, when it has one (sbt-warm sizes it for the JVM slot). */

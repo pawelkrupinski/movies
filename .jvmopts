@@ -38,3 +38,10 @@
 # The worker's small-Integer cache (infra/jvm/worker.options): the identity measure and specs run in
 # this JVM, so they box the model's family ids the way production does.
 -XX:AutoBoxCacheMax=16384
+# Listen on IPv4 sockets only. A forked test JVM reports to this server over loopback: sbt's fork acceptor and
+# ScalaTest's event skeleton each listen on `new ServerSocket(0)`, and the fork connects to 127.0.0.1:<port>. On macOS
+# a dual-stack (IPv6) wildcard listener is handed an ephemeral port that ANOTHER process's 127.0.0.1 listener already
+# holds (a run's own mongod, a test postgres, a forwarder), and the fork's connection reaches that process instead:
+# `testUnit` then waits forever in ScalaTestRunner.done or ForkTests' acceptor (2026-12-05, twice under load). An IPv4
+# wildcard listener is never handed a held port. Guarded by TestJvmContract and UnitTestForkSpec.
+-Djava.net.preferIPv4Stack=true

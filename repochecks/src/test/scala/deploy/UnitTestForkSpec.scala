@@ -43,4 +43,14 @@ class UnitTestForkSpec extends AnyFlatSpec with Matchers {
     forked should include("concurrentRestrictions).value.filterNot(forkLimit)")
     forked should not include ("concurrentRestrictions +=")
   }
+
+  // The server JVM is where the forks' loopback listeners live (sbt's fork acceptor, ScalaTest's event skeleton), and
+  // TestJvmContract can check only a fork: the server's own options are .jvmopts.
+  "the sbt server" should "carry every flag the forked test JVMs are pinned to, the IPv4-listener pin among them" in {
+    val jvmopts = RepoFile.read(".jvmopts").linesIterator.map(_.trim).toSet
+    val pinned  = """"(-[^"]+)",""".r.findAllMatchIn(RepoFile.read("project/ForkedTests.scala")
+      .split("val pinnedOptions")(1).split("\n  \\)")(0)).map(_.group(1)).toSeq
+    pinned should contain("-Djava.net.preferIPv4Stack=true")
+    pinned.foreach(flag => withClue(s".jvmopts lacks $flag: ")(jvmopts should contain(flag)))
+  }
 }
