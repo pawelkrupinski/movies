@@ -17,9 +17,14 @@ import tools.{HttpFetch, HttpRead}
 /**
  * KINOMUZEUM (Muzeum Sztuki Nowoczesnej, Warszawa). The `/pl/repertuar` page is
  * server-rendered as day sections (a header carrying "… DD mmm") followed by a
- * card per screening (title + `/wydarzenia/<slug>` link, time, runtime, poster,
- * booking). Per-film detail pages add year / countries / director / synopsis.
- * Section headers omit the year, so `today` supplies it.
+ * card per screening (title link, time, runtime, poster, booking). Per-film detail
+ * pages add year / countries / director / synopsis. Section headers omit the year,
+ * so `today` supplies it.
+ *
+ * The December 2026 rebuild 308s `/pl/repertuar` to `/kino/strony/repertuar` and
+ * links a card `/kino/<slug>?term=<screening id>` where the old site linked
+ * `/wydarzenia/<slug>`; both shapes are read (the recorded corpus holds the old one),
+ * and the film page is the link without its screening's `term`.
  */
 class KinomuzeumClient(http: HttpFetch, today: => LocalDate
 ) extends SingleSiteScraper with DetailEnricher with OnlyMovieEventsFilter {
@@ -28,9 +33,10 @@ class KinomuzeumClient(http: HttpFetch, today: => LocalDate
 
   private val BaseUrl    = "https://artmuseum.pl"
   private val ListingUrl = s"$BaseUrl/pl/repertuar"
-  private val SlugPat    = """/wydarzenia/([a-z0-9-]+)""".r
+  private val FilmPath   = """/(wydarzenia|kino)/([a-z0-9-]+)""".r
+  private val PagePrefix = "/kino/strony/"
 
-  private case class RawSlot(slug: String, title: String, dateTime: LocalDateTime, runtime: Option[Int],
+  private case class RawSlot(filmPath: String, title: String, dateTime: LocalDateTime, runtime: Option[Int],
                              booking: Option[String], poster: Option[String])
 
   protected def siteUrl: String = BaseUrl
@@ -49,7 +55,6 @@ class KinomuzeumClient(http: HttpFetch, today: => LocalDate
     // event), all with the same title — group by title so each is one row.
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking, None, Nil), order = SlotsToMovies.MovieOrder.asGrouped) { (_, group, showtimes) =>
       val primary = group.head
-      val slug    = primary.slug
       CinemaMovie(
         movie     = Movie(
           title          = primary.title,
@@ -57,7 +62,7 @@ class KinomuzeumClient(http: HttpFetch, today: => LocalDate
         ),
         cinema    = cinema,
         posterUrl = group.flatMap(_.poster).headOption,
-        filmUrl   = if (slug.nonEmpty) Some(s"$BaseUrl/wydarzenia/$slug") else None,
+        filmUrl   = Some(s"$BaseUrl${primary.filmPath}"),
         showtimes = showtimes
       )
     }
@@ -74,11 +79,11 @@ class KinomuzeumClient(http: HttpFetch, today: => LocalDate
     DetailFetchOutcome.page(http, ref).map(KinomuzeumClient.parseDetail)
 
   private def cardSlot(titleElement: Element, date: LocalDate): Option[RawSlot] = {
-    val link  = Option(titleElement.selectFirst("a[href*=/wydarzenia/]"))
+    val link  = Option(titleElement.selectFirst("a[href]")).filterNot(_.attr("href").startsWith(PagePrefix))
     val card  = titleElement.parents().asScala.find(p => p.selectFirst("p.allcaps") != null)
     for {
       a    <- link
-      slug <- SlugPat.findFirstMatchIn(a.attr("href")).map(_.group(1))
+      path <- FilmPath.findPrefixMatchOf(a.attr("href")).map(_.matched)
       c    <- card
       spans = c.select("p.allcaps span").asScala.toSeq.map(_.text.trim).filter(_.nonEmpty)
       time <- spans.find(KinomuzeumClient.ClockOnly.matches)
@@ -89,7 +94,7 @@ class KinomuzeumClient(http: HttpFetch, today: => LocalDate
       val booking = Option(c.selectFirst("a[href*=nienumerowane]")).map(_.attr("href")).filter(_.nonEmpty)
       val poster  = Option(c.selectFirst("img[width=320]")).orElse(Option(c.selectFirst("img[src]")))
                       .flatMap(ScrapeImages.largestImageSource)
-      RawSlot(slug, title, dt, runtime, booking, poster)
+      RawSlot(path, title, dt, runtime, booking, poster)
     }
   }
 }
@@ -110,6 +115,17 @@ object KinomuzeumClient {
     document.select("div.meta-data").asScala.find(_.text.toLowerCase(Locale.ROOT).contains(label))
       .flatMap(d => Option(d.selectFirst(".description"))).map(_.text.trim).filter(_.nonEmpty)
 
+  /** The film's synopsis: the old site's `div.block-element.text`, the rebuilt site's
+   *  `section.block-element.text`, then `og:description`, the first one of over 20 characters.
+   *  Each is tried in turn: an empty `section` block on an old page must not hide its
+   *  `og:description`, nor a non-div block's text come before the old page's film text. */
+  private def synopsis(document: Document): Option[String] = {
+    val blocks = Seq("div.block-element.text .description", "section.block-element.text .description")
+      .flatMap(selector => Option(document.selectFirst(selector))).map(SynopsisProse.blockText(_).trim)
+    val og = Option(document.selectFirst("meta[property=og:description]")).map(_.attr("content").trim)
+    (blocks ++ og).find(_.length > 20)
+  }
+
   def parseDetail(html: String): FilmDetail = {
     val document = Jsoup.parse(html)
     FilmDetail(
@@ -117,9 +133,7 @@ object KinomuzeumClient {
       releaseYear    = meta(document, "rok produkcji").flatMap(s => """(\d{4})""".r.findFirstMatchIn(s).map(_.group(1).toInt)),
       countries      = meta(document, "kraj produkcji").toSeq.flatMap(ScraperParse.commaItems),
       director       = meta(document, "reżyseria").toSeq.flatMap(ScraperParse.commaItems),
-      synopsis       = Option(document.selectFirst("div.block-element.text .description")).map(SynopsisProse.blockText(_).trim)
-                         .orElse(Option(document.selectFirst("meta[property=og:description]")).map(_.attr("content").trim))
-                         .filter(_.length > 20),
+      synopsis       = synopsis(document),
       posterUrl      = ScrapeImages.ogImage(document)
     )
   }
