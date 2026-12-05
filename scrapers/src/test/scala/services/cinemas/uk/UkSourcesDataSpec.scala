@@ -19,7 +19,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
       s"SRC $c|${c.displayName}|${c.pillName}|${c.opening}|${c.hashCode}|${c.slug}|${v.primary}|${v.flicksFallback}"
     }.mkString("\n")
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(dump.getBytes(StandardCharsets.UTF_8))
-    digest.map("%02x".format(_)).mkString shouldBe "b75aca60a2da7e18fc2ac6e69015888215cf9399462acf7d2188fb5be148eac3"
+    digest.map("%02x".format(_)).mkString shouldBe "a3ffbd7abe9b9db4bab0439db14ae3982939cd24f97e02263854e77f59970b37"
   }
 
   it should "hold the roster's own venue instances, each once" in {
@@ -53,6 +53,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
     UkFeed.parse("electricCinema", Seq("603", "https://www.electriccinema.co.uk")) shouldBe UkFeed.ElectricCinema("603", "https://www.electriccinema.co.uk")
     UkFeed.parse("sjtScarborough", Seq("https://sjt.uk.com")) shouldBe UkFeed.SjtScarborough("https://sjt.uk.com")
     UkFeed.parse("diaryProgramme", Seq("https://starandshadow.org.uk")) shouldBe UkFeed.DiaryProgramme("https://starandshadow.org.uk")
+    UkFeed.parse("wixEventsCinema", Seq("https://www.empiresandwich.co.uk")) shouldBe UkFeed.WixEventsCinema("https://www.empiresandwich.co.uk")
     UkFeed.parse("fullarton", Seq("https://thefullarton.co.uk")) shouldBe UkFeed.Fullarton("https://thefullarton.co.uk")
     UkFeed.parse("squarespaceCinema", Seq("https://rbcfilmtheatre.co.uk", "/all-listings")) shouldBe UkFeed.SquarespaceCinema("https://rbcfilmtheatre.co.uk", "/all-listings")
     UkFeed.parse("leighFilmFactory", Seq("https://www.leighfilmfactory.com")) shouldBe UkFeed.LeighFilmFactory("https://www.leighfilmfactory.com")

@@ -10083,6 +10083,8 @@ services.cinemas.uk.UkFeed$Ticketsolve
 services.cinemas.uk.UkFeed$Ticketsolve$
 services.cinemas.uk.UkFeed$Vue
 services.cinemas.uk.UkFeed$Vue$
+services.cinemas.uk.UkFeed$WixEventsCinema
+services.cinemas.uk.UkFeed$WixEventsCinema$
 services.cinemas.uk.UkFeed$WtwCinemas
 services.cinemas.uk.UkFeed$WtwCinemas$
 services.cinemas.uk.UkPrintedDay
@@ -10112,6 +10114,12 @@ services.cinemas.uk.VistaParser$RawShowtime$
 services.cinemas.uk.VistaParser$RelatedData
 services.cinemas.uk.VistaParser$VistaSite
 services.cinemas.uk.VistaParser$VistaSite$
+services.cinemas.uk.WixEventsCinemaClient
+services.cinemas.uk.WixEventsCinemaParser
+services.cinemas.uk.WixEventsCinemaParser$
+services.cinemas.uk.WixEventsCinemaParser$$anon$1
+services.cinemas.uk.WixEventsCinemaParser$Slot
+services.cinemas.uk.WixEventsCinemaParser$Slot$
 services.cinemas.uk.WtwCinemasClient
 services.cinemas.uk.WtwCinemasClient$
 services.cinemas.uk.WtwCinemasParser

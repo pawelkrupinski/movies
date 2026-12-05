@@ -49,6 +49,7 @@ PRIMARY_ARGS = {
     "sjtScarborough": ("origin",),
     "diaryProgramme": ("origin",),
     "fullarton": ("origin",),
+    "wixEventsCinema": ("origin",),
     "squarespaceCinema": ("origin", "path"),
     "leighFilmFactory": ("origin",),
     "sherborneCinema": ("origin",),

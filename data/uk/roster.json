@@ -332,7 +332,7 @@
    {"object": "CineworldDover", "displayName": "Cineworld Dover", "pillName": "Cineworld Dover", "flicks": "cineworld-dover", "primary": ["cineworld", "x10r9-cineworld-cinema-dover"]},
    {"object": "CineworldRochester", "displayName": "Cineworld Rochester", "pillName": "Cineworld Rochester", "flicks": "cineworld-rochester", "primary": ["cineworld", "x079e-cineworld-cinema-rochester"]},
    {"object": "CurzonCanterburyRiverside", "displayName": "Curzon Canterbury Riverside", "pillName": "Curzon Canterbury Riverside", "flicks": "curzon-canterbury-riverside", "primary": ["curzon", "CAN2"]},
-   {"object": "EmpireCinemaSandwich", "displayName": "Empire Cinema Sandwich", "pillName": "Empire Sandwich", "flicks": "empire-cinema-sandwich"},
+   {"object": "EmpireCinemaSandwich", "displayName": "Empire Cinema Sandwich", "pillName": "Empire Sandwich", "flicks": "empire-cinema-sandwich", "primary": ["wixEventsCinema", "https://www.empiresandwich.co.uk"]},
    {"object": "GulbenkianTheatre", "displayName": "Gulbenkian Theatre", "pillName": "Gulbenkian Theatre", "flicks": "gulbenkian-theatre-canterbury"},
    {"object": "KavanaghCinemaHerneBay", "displayName": "Kavanagh Cinema Herne Bay", "pillName": "Kavanagh Herne Bay", "flicks": "kavanagh-herne-bay", "primary": ["savoy", "https://kavanaghcinema.com/KavanaghCinema.dll/"]},
    {"object": "KinoHawkhurst", "displayName": "Kino Hawkhurst", "pillName": "Kino Hawkhurst", "flicks": "kino-hawkhurst", "primary": ["kinoDigital", "https://www.kinodigital.co.uk/hawkhurst"]},

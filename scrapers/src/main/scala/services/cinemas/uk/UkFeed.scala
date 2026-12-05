@@ -81,6 +81,8 @@ object UkFeed {
   final case class Fullarton(origin: String) extends TicketedSite
   /** A cinema whose programme is a Squarespace events collection, by the site's origin and the collection's path ([[SquarespaceCinemaClient]]). */
   final case class SquarespaceCinema(origin: String, path: String) extends TicketedSite
+  /** A cinema on a Wix site whose programme is its Wix Events list ([[WixEventsCinemaClient]]). */
+  final case class WixEventsCinema(origin: String) extends TicketedSite
   /** Leigh Film Factory's own site ([[LeighFilmFactoryClient]]). */
   final case class LeighFilmFactory(origin: String) extends TicketedSite
   /** The Sherborne Cinema's own site ([[SherborneCinemaClient]]). */
@@ -155,6 +157,7 @@ object UkFeed {
     "diaryProgramme"  -> (DiaryProgramme(_)),
     "leighFilmFactory" -> (LeighFilmFactory(_)),
     "fullarton"      -> (Fullarton(_)),
+    "wixEventsCinema" -> (WixEventsCinema(_)),
     "sherborneCinema" -> (SherborneCinema(_)),
     "peckhamplex"    -> (Peckhamplex(_)),
     "nickelLondon"   -> (NickelLondon(_)),

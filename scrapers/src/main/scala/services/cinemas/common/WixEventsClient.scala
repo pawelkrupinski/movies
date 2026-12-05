@@ -52,15 +52,18 @@ object WixEventsClient {
 
   def filmTitle(title: String): String = EveningLabel.replaceFirstIn(title.trim, "").trim
 
-  /** The page's events at `postcode`, one row per title. A page with no events data
-   *  is a broken page, not an empty programme: it throws. */
-  def parse(html: String, postcode: String, zone: ZoneId, cinema: Cinema): Seq[CinemaMovie] = {
+  /** Every scheduled event the page's Wix Events widgets list. A page with no events data is a broken page, not an empty programme: it throws. */
+  def scheduledEvents(html: String): Seq[JsValue] = {
     val data = WarmupData.findFirstMatchIn(html).map(_.group(1))
       .getOrElse(throw new IllegalStateException("no wix-warmup-data block: not a Wix page any more"))
     val lists = (Json.parse(data) \\ "events").collect { case JsArray(items) => items.toSeq }.toSeq
     if (lists.isEmpty) throw new IllegalStateException("no Wix Events widget data on the page")
-    val events = lists.flatten.filter(e => (e \ "scheduling").isDefined)
-    val slots = events.filter(e => (e \ "location" \ "fullAddress" \ "postalCode").asOpt[String].contains(postcode))
+    lists.flatten.filter(e => (e \ "scheduling").isDefined)
+  }
+
+  /** The page's events at `postcode`, one row per title. */
+  def parse(html: String, postcode: String, zone: ZoneId, cinema: Cinema): Seq[CinemaMovie] = {
+    val slots = scheduledEvents(html).filter(e => (e \ "location" \ "fullAddress" \ "postalCode").asOpt[String].contains(postcode))
       .flatMap(slot(_, zone))
     SlotsToMovies.basic(slots, cinema)
   }
