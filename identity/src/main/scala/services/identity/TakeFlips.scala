@@ -132,7 +132,10 @@ object TakeFlips {
 
   /** A listing's served take: its film (`tmdb:<id>`, `<source>:<id>` or `none`) and the path that decided it; `pending`,
    *  whether an answer its decision reads was still pending then: a provisional take, film or none, and no take. */
-  final case class Served(film: String, path: String, pending: Boolean = false)
+  final case class Served(film: String, path: String, pending: Boolean = false) {
+    /** R1's wait with no film: Pending, serving none. */
+    def waiting: Boolean = pending && film == NoFilm
+  }
 
   private final case class Seen(step: Int, served: Served, moved: Boolean)
 
@@ -157,7 +160,7 @@ object TakeFlips {
      *  known cause the gates let pass (2026-12-05): [[agreement.StandingTakes]] holds no settled take across a change of
      *  its cluster's listings, so a cluster a listing joins mid-wait shows no film until it settles (A -> none -> A); the
      *  hold for the listings already there is R1 identity design, owner `identity`. Every in-between value fails. */
-    def inBetween: Boolean = Unsteady.films(takes.head +: takes.tail.filterNot(t => t.served.pending && t.served.film == NoFilm)).size > 2
+    def inBetween: Boolean = Unsteady.films(takes.head +: takes.tail.filterNot(_.served.waiting)).size > 2
   }
 
   /** `films` with each film that repeats the one before it dropped. */
