@@ -34,7 +34,7 @@ object AdmitOneEventPage {
   }
 
   /** A `<p><b>Label:</b> value</p>`, the label without its colon. */
-  private def fact(row: Element): Option[(String, String)] =
+  private[uk] def fact(row: Element): Option[(String, String)] =
     for {
       label <- Option(row.selectFirst("> b")).map(_.text.trim.stripSuffix(":").trim).filter(_.nonEmpty)
       value  = row.text.collapsedSpaces.stripPrefix(row.selectFirst("> b").text.collapsedSpaces).trim

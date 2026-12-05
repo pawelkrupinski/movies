@@ -32,7 +32,7 @@ object AdmitOneDetailsParser {
   /** The film's page → the film with every screening from `today` on; none when it has no screening left. */
   def film(html: String, pageUrl: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
     val page  = Jsoup.parse(html, pageUrl)
-    val facts = page.select("p:has(> b)").asScala.flatMap(fact).toMap
+    val facts = page.select("p:has(> b)").asScala.flatMap(AdmitOneEventPage.fact).toMap
     val showtimes = for {
       heading <- page.select("h3").asScala.toSeq
       day     <- UkPrintedDay.Pattern.findFirstMatchIn(heading.text).flatMap(UkPrintedDay.date(_, today)).toSeq if ScrapeHorizon.includes(today)(day)
@@ -56,12 +56,4 @@ object AdmitOneDetailsParser {
       externalIds = "[?&]eventCode=(\\d+)".r.findFirstMatchIn(pageUrl).map(m => "admitone" -> m.group(1)).toMap,
       ageRating = Option(page.selectFirst("img.OLCT_eventLargeRating")).map(_.attr("alt").stripPrefix("Rating").trim).flatMap(AgeRating.normalize))
   }
-
-  /** A `<p><b>Label:</b> value</p>`, the label without its colon. */
-  private def fact(row: Element): Option[(String, String)] =
-    for {
-      label <- Option(row.selectFirst("> b")).map(_.text.trim.stripSuffix(":").trim).filter(_.nonEmpty)
-      value  = row.text.collapsedSpaces.stripPrefix(row.selectFirst("> b").text.collapsedSpaces).trim
-      if value.nonEmpty
-    } yield label -> value
 }
