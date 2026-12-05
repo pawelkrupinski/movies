@@ -20,12 +20,12 @@ import play.api.Logging
  *  can wait exactly as long as the block has left to run, instead of guessing —
  *  see `services.tasks.HandlerOutcome.Deferred`.
  *
- *  It is [[NeverSent]]: a refusal from a pacer or a 429 gate wired INSIDE a breaker (`HostWait.deferredPast`) is our own
+ *  The breaker records nothing for one it meets ([[HostFailure.saysNothing]]): a refusal from a pacer or a 429 gate wired INSIDE a breaker (`HostWait.deferredPast`) is our own
  *  waiting turned back, not the host failing, and must not count towards opening that breaker. */
 class CircuitOpenException(val host: String, val openForMs: Long, val lastFailure: Option[String] = None)
   extends java.io.IOException(
     s"circuit open for $host (${openForMs}ms before half-open)" +
-      lastFailure.fold("")(cause => s"; last failure: $cause")) with NeverSent
+      lastFailure.fold("")(cause => s"; last failure: $cause"))
 
 /** A failure raised IN PLACE of sending a request — a hermetic replay's leaf refusing what its
  *  recording lacks. Nothing reached the host, so it is no evidence about the host either way: the
