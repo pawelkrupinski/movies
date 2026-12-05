@@ -1859,7 +1859,6 @@ services.identitymodel.ModelBatch	data
 services.identitymodel.ModelInputGate	collaborator
 services.identitymodel.ModelSnapshot	data
 services.identitymodel.ModelSnapshots	collaborator
-services.identityprojection.AfterWrite	data
 services.identityprojection.IdentityProjection	collaborator
 services.identityprojection.IdentityProjectionGauges	collaborator
 services.identityprojection.IdentityProjectionMetrics	collaborator
@@ -1878,7 +1877,6 @@ services.identityprojection.ProjectionTriggers	collaborator
 services.identityprojection.ProjectionWrite	collaborator
 services.identityprojection.RecordedSlotFingerprints	collaborator
 services.identityprojection.RuleFiringCount	collaborator
-services.identityprojection.ShrinkVerdict	data
 services.identityprojection.SuspectTakeCount	collaborator
 services.identitystaging.IdentityStagingPublisher	collaborator
 services.identitystaging.IdentityTakeMetrics	collaborator

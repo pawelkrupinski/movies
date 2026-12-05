@@ -162,8 +162,8 @@ final class ModelInputGate(
   private def promote(skip: ListingKey => Boolean, now: Long): Seq[Listing] = {
     val taken = Holding.candidates(pending.values.asScala.toSeq, skip).flatMap(promoted(_, now))
     val told  = Holding.reported(taken)
-    Option.when(told.inTime.nonEmpty)(told.inTime).foreach(metrics.promoted(_, atBoot = false))
-    Option.when(told.bounded.nonEmpty)(told.bounded).foreach(boundedTold)
+    if (told.inTime.nonEmpty) metrics.promoted(told.inTime, atBoot = false)
+    if (told.bounded.nonEmpty) boundedTold(told.bounded)
     taken.map(_.listing)
   }
 

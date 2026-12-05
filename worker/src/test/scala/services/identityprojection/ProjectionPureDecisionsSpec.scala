@@ -14,11 +14,11 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
   private def film(id: String, record: MovieRecord = MovieRecord(), touched: Option[Set[models.Source]] = None) =
     ProjectedFilm(FilmId(id), 1L, id, Some(2020), s"$id|2020", record, Nil, touched)
 
-  "the guard's verdict" should "hold a shrink back as the next in a row until the grace is spent, then write it warned" in {
-    ShrinkVerdict.of(Some("empties"), held = 0, grace = 2) shouldBe ShrinkVerdict.Hold("empties", 1)
-    ShrinkVerdict.of(Some("empties"), held = 1, grace = 2) shouldBe ShrinkVerdict.Hold("empties", 2)
-    ShrinkVerdict.of(Some("empties"), held = 2, grace = 2) shouldBe ShrinkVerdict.Write(Some("empties"))
-    ShrinkVerdict.of(None, held = 1, grace = 2) shouldBe ShrinkVerdict.Write(None)
+  "the guard's verdict" should "hold a shrink back as the next in a row until the grace is spent, then write it" in {
+    ProjectionProgress(consecutiveShrinks = 0).held(Some("empties"), grace = 2) shouldBe Some(("empties", 1))
+    ProjectionProgress(consecutiveShrinks = 1).held(Some("empties"), grace = 2) shouldBe Some(("empties", 2))
+    ProjectionProgress(consecutiveShrinks = 2).held(Some("empties"), grace = 2) shouldBe None
+    ProjectionProgress(consecutiveShrinks = 1).held(None, grace = 2) shouldBe None
   }
 
   "a projection's progress" should "build on nothing after a begin, keep what a refusal asks to, and count scoped periodic ones" in {
@@ -38,33 +38,17 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
   }
 
   "what a written projection goes on to do" should "follow its scope, its reconcile and what the store declined" in {
-    AfterWrite.of(whole = true, periodic = true, reconciling = true, reconcile = false, declined = 0) shouldBe
-      AfterWrite(handsSuspects = true, reconciled = Some(false), checksDrift = false, commits = true)
-    AfterWrite.of(whole = false, periodic = true, reconciling = true, reconcile = true, declined = 2) shouldBe
-      AfterWrite(handsSuspects = false, reconciled = Some(true), checksDrift = true, commits = false)
-    AfterWrite.of(whole = true, periodic = false, reconciling = false, reconcile = false, declined = 0) shouldBe
-      AfterWrite(handsSuspects = false, reconciled = None, checksDrift = false, commits = true)
-  }
-
-  it should "do what it decided in order: suspects, reconcile, drift, the take reports, and the commit last" in {
-    val done = scala.collection.mutable.ListBuffer.empty[String]
-    AfterWrite.of(whole = true, periodic = true, reconciling = true, reconcile = true, declined = 0).run(
-      done += "suspects", measured => done += s"reconciled $measured", done += "drift", done += "told", done += "commit")
-    done.toList shouldBe List("suspects", "reconciled true", "drift", "told", "commit")
-    done.clear()
-    AfterWrite.of(whole = false, periodic = false, reconciling = false, reconcile = false, declined = 1).run(
-      done += "suspects", measured => done += s"reconciled $measured", done += "drift", done += "told", done += "commit")
-    done.toList shouldBe List("told")
-  }
-
-  "the progress's guard" should "dispatch a held shrink with its number and a written one with its warning" in {
-    ProjectionProgress(consecutiveShrinks = 1).guarded(Some("empties"), grace = 2)((why, n) => s"held $why $n", w => s"written $w") shouldBe "held empties 2"
-    ProjectionProgress(consecutiveShrinks = 2).guarded(Some("empties"), grace = 2)((why, n) => s"held $why $n", w => s"written $w") shouldBe "written Some(empties)"
+    val moved = Some(ProjectionScope(whole = false, Set("a"), Set.empty, Set.empty))
+    IdentityProjection.AfterWrite.of(whole = true, periodic = true, reconciling = true, reconcile = false, moved, declined = 0) shouldBe
+      IdentityProjection.AfterWrite(handsSuspects = true, reconciled = Some(false), drift = None, commits = true)
+    IdentityProjection.AfterWrite.of(whole = false, periodic = true, reconciling = true, reconcile = true, moved, declined = 2) shouldBe
+      IdentityProjection.AfterWrite(handsSuspects = false, reconciled = Some(true), drift = moved, commits = false)
+    IdentityProjection.AfterWrite.of(whole = true, periodic = false, reconciling = false, reconcile = false, None, declined = 0) shouldBe
+      IdentityProjection.AfterWrite(handsSuspects = false, reconciled = None, drift = None, commits = true)
   }
 
   "a mode" should "read its listings where it is asked to, and reconcile as its kind says" in {
-    IdentityProjection.Mode.Changed.listingsFrom(() => "changed", () => "whole")() shouldBe "changed"
-    IdentityProjection.Mode.Periodic.listingsFrom(() => "changed", () => "whole")() shouldBe "whole"
+    (IdentityProjection.Mode.Changed.readsChanged, IdentityProjection.Mode.Periodic.readsChanged) shouldBe ((true, false))
     IdentityProjection.Mode.Periodic.reconciles(scopedSinceWhole = 11, between = 11) shouldBe true
     IdentityProjection.Mode.Periodic.reconciles(scopedSinceWhole = 10, between = 11) shouldBe false
   }
