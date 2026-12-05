@@ -31,7 +31,6 @@ commit trailer agentctl checks. BACKTEST_REPLAY_PROMETHEUS_BINARY names a binary
 
 import argparse
 import datetime
-import json
 import importlib.machinery
 import importlib.util
 import os
@@ -195,8 +194,8 @@ def local_verdicts(args, revisions, log_path, scope, scratch):
     verdicts = {}
     # Both revisions replay ONE copy: its own end is the window's end, so its age (a stale copy warns, an uncovered window
     # is a tool error) is no part of the comparison.
-    with open(os.path.join(snapshot, "pull.json"), encoding="utf-8") as pulled:
-        copy_end = datetime.datetime.fromtimestamp(float(json.load(pulled)["max_time"]), datetime.timezone.utc).isoformat()
+    from backtest_replay import Snapshot  # beside this script on a laptop; the host's copy of it has no siblings
+    copy_end = datetime.datetime.fromtimestamp(Snapshot(snapshot).latest(), datetime.timezone.utc).isoformat()
     try:
         for label, sha in revisions:
             print("== %s (%s) locally" % (label, sha[:8]), flush=True)
