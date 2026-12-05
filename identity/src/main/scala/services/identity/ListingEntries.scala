@@ -32,6 +32,12 @@ private[identity] final class ListingEntries {
   def isPublished(k: ListingKey): Boolean = entries.get(k).exists(_.listing != null)
   def previousAt(k: ListingKey): Option[StoredFilmRef] = entries.get(k).flatMap(e => Option(e.previous))
 
+  /** `decisions` as the store is written: a waiting take of no film of a cluster not settled since boot (`unsettled`)
+   *  held on each listing's previous film, read off its record (`stored`, by id) ([[BlankHolds.heldOverStore]]). */
+  def heldOverPrevious(decisions: Seq[ResolverDecision], unsettled: ResolverDecision => Boolean,
+                       stored: String => Option[models.StoredMovieRecord]): Seq[ResolverDecision] =
+    BlankHolds.heldOverStore(decisions, unsettled, previousAt, stored)
+
   /** Publish `l` under its key, the entry re-filed under the listing's own key object. */
   def publish(l: ProjectedListing): Unit = {
     val k = l.listing.key

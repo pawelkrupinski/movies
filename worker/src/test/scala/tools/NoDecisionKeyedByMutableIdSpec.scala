@@ -75,6 +75,7 @@ class NoDecisionKeyedByMutableIdSpec extends AnyFlatSpec with Matchers {
     s"${A}ClusterCandidates.scala#candidateFilms" -> Digested("digest", "a Memo: CandidateFilms.digest compared, its receipt checked"),
     s"${A}StandingTakes.scala#settledTakes"    -> Digested("members", "ResolverDecision.members: a take settled for other listings under the key stands for none (standing)"),
     s"${A}StandingTakes.scala#holds"           -> Digested("members", "Hold.members: outcomeOf and waitingOn read a hold only for the members it was made for; standing drops a reshaped one"),
+    s"${A}StandingTakes.scala#settledOnce"     -> Name("the cluster keys this process served settled since boot: says only whether a restart left the key without memory, never which film; a reshaped cluster under the key is served as a worker that never restarted serves it (holds, settledTakes)"),
     s"${A}AgreementCorrections.scala#correctionWaits" -> Digested("listings", "Waiting.listings: a correction's waits for another shape of its take are dropped (corrected)"),
     s"${A}AgreementTakes.scala#takeWaits"       -> Digested("listings", "Waiting.listings: what an agreed take pending asked, read only for the cluster shape it was asked for (outcomeOf compares the decision's digest)"),
     s"${A}AgreementPass.scala#seen"            -> Pass(PerApply),

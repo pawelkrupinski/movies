@@ -33,14 +33,17 @@ private[identity] final class ProjectionWorld(
   pagesMoved:        () => Option[Seq[(Cinema, String)]] = () => Some(Nil),
   slotMemoOf:        Long => VenueSlotMemo = new VenueSlotMemo(_),
   /** The identity history (`identity_history`): the takes each projection moved, kept across a restart. */
-  val history:       services.tmdb.InMemoryIdentityHistory = new services.tmdb.InMemoryIdentityHistory) {
+  val history:       services.tmdb.InMemoryIdentityHistory = new services.tmdb.InMemoryIdentityHistory,
+  /** Whether a served take with no film is of a cluster not settled since this worker started (the agreement's
+   *  [[agreement.AgreementStage.unsettledSinceBoot]]): its listings keep the film the store shows. */
+  unsettledSinceBoot: services.identity.measures.ResolverDecision => Boolean = _ => false) {
   import ProjectionWorld.normalizer
 
   /** This world's worker restarted: what Mongo holds kept, everything in memory (the cache, the intake's held
    *  listings, the projection's slot memo and what it last read) built afresh. */
   def restarted: ProjectionWorld =
     new ProjectionWorld(repository, venues, clock, resolve, details, listingsRead, announceFails, archive, accepted, filmIds, fingerprints,
-      scopedBetweenWhole, pages, backlog, pagesMoved, slotMemoOf, history)
+      scopedBetweenWhole, pages, backlog, pagesMoved, slotMemoOf, history, unsettledSinceBoot)
 
   val refusals   = scala.collection.mutable.ListBuffer.empty[IdentityProjectionMetrics.Refusal]
   val drifts     = scala.collection.mutable.ListBuffer.empty[Int]
@@ -96,6 +99,7 @@ private[identity] final class ProjectionWorld(
       new TakeReversals(clock, seed = services.tmdb.TakeHistory.reversalsHeld(history, clock.millis())), logger),
     metrics = metrics, clock = clock,
     scopedBetweenWhole = scopedBetweenWhole,
+    unsettledSinceBoot = unsettledSinceBoot,
     suspects = (resolution, listings) => { suspected += ((resolution.decisions.size, listings.size)); () },
     // on the caller's thread: the specs read what a projection logs on their own thread (LogCapture.thisThread)
     runner = tools.DaemonExecutors.directExecutor())

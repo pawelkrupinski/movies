@@ -742,6 +742,80 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     again.reversed.map(r => (r.flip, r.cause)).distinct shouldBe Seq((false, "DEPLOY/RESTART"))
   }
 
+  /** A worker deploy blanked listings that showed a film (prod UK 2026-12-04T06:54, build 85126cf5: 299 listings still
+   *  published moved off their film onto none in one tick): after a restart no cluster has a settled take
+   *  (`agreement.StandingTakes` keeps none across it), so a cluster whose take waits is served no film (R1), and the
+   *  projection wrote that none over the film the site showed. The owner (2026-12-05): hold only the blanking writes, per
+   *  cluster -- the store shows the old film until the cluster settles, then the settled take, each listing changing at
+   *  most once. */
+  "A deploy's projection" should "keep a waiting cluster's listings on their film until it settles, then move each once" in {
+    // Lalka's cluster: its take, and whether it waits not settled since the worker started (what the agreement says)
+    var take    = Option(501)
+    var waiting = false
+    val matched: (() => Seq[Listing]) => Option[IdentityProjection.Resolved] = read => ProjectionWorld.unmatched(read).map { r =>
+      r.copy(resolution = r.resolution.copy(decisions = r.resolution.decisions.map { d =>
+        val film = if (d.members.head.rawTitle == "Lalka") take else Some(d.members.head.rawTitle.length)
+        ResolverDecision(d.members, film, 0.9, ResolverDecision.Basis.OwnMatch, Seq("because"))()
+      }))
+    }
+    val unsettled = (d: ResolverDecision) => waiting && d.members.head.rawTitle == "Lalka"
+    val lalka = Seq(Multikino, Helios, KinoApollo).map(_.displayName).sorted
+    // what the site shows for each Lalka listing: the TMDB film of each stored film holding its slot (none: unplaced)
+    def shown(w: ProjectionWorld): Seq[(String, Seq[Option[Int]])] = lalka.map { venue =>
+      venue -> w.repository.findAll().filter(_.record.data.keys.exists {
+        case CinemaShowing(c, key) => c.displayName == venue && key.contains("lalka")
+        case _                     => false
+      }).map(_.record.tmdbId)
+    }
+    val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), programme.keys.toSeq, clock, matched,
+      unsettledSinceBoot = unsettled)
+    w.scrape(programme)
+    w.projection.tick()
+    shown(w) shouldBe lalka.map(_ -> Seq(Some(501)))
+
+    // deployed: no cluster has settled yet, and Lalka's waits -- served no film (R1). The site keeps showing 501.
+    val deployed = w.restarted
+    take = None
+    waiting = true
+    deployed.projection.tick().refused shouldBe None
+    shown(deployed) shouldBe lalka.map(_ -> Seq(Some(501)))
+    deployed.takes.filter(_.listing.rawTitle == "Lalka") shouldBe empty
+
+    // settled on the same film: nothing to write, no change
+    take = Some(501)
+    waiting = false
+    deployed.projection.tick()
+    shown(deployed) shouldBe lalka.map(_ -> Seq(Some(501)))
+    deployed.takes.filter(_.listing.rawTitle == "Lalka") shouldBe empty
+
+    // the next deploy settles it on another film: each listing changes once, straight from 501 to 601
+    val again = deployed.restarted
+    take = None
+    waiting = true
+    again.projection.tick()
+    shown(again) shouldBe lalka.map(_ -> Seq(Some(501)))
+    take = Some(601)
+    waiting = false
+    again.projection.tick()
+    again.projection.tick()
+    shown(again) shouldBe lalka.map(_ -> Seq(Some(601)))
+    again.takes.filter(_.listing.rawTitle == "Lalka").map(t => (t.listing.venue, t.before, t.after)).sortBy(_._1) shouldBe
+      lalka.map((_, Some(501), Some(601)))
+
+    // and one more settles it on no film at all: a real withdrawal, written once the cluster settled
+    val last = again.restarted
+    take = None
+    waiting = true
+    last.projection.tick()
+    shown(last) shouldBe lalka.map(_ -> Seq(Some(601)))
+    waiting = false
+    last.projection.tick()
+    last.projection.tick()
+    shown(last).flatMap(_._2).flatten shouldBe empty
+    last.takes.filter(_.listing.rawTitle == "Lalka").map(t => (t.listing.venue, t.before, t.after)).sortBy(_._1) shouldBe
+      lalka.map((_, Some(601), None))
+  }
+
   /** Why a take moved, for the build alert to page only on the code's: PL "Kupiłem motocykl, który jest wampirem"
    *  (2026-10-24 18:51Z) — eleven listings rested on Kino Pionier 1907's year and director, its one screening passed, the
    *  scrape dropped it and the take went with it: the evidence's, and right. The same inputs decided otherwise by a new
