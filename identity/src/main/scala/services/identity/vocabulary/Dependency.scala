@@ -44,10 +44,10 @@ enum Dependency {
   }
 
   /** The kind of answer it reads, for a log line: a lookup's host, aspect and question kind (`lookup-tmdb-Answer-Candidate`),
-   *  else its own case (`answer`, `asked`, `year`). */
+   *  else its own case (`Answer`, `Asked`, `Year`). */
   def kindLabel: String = this match {
     case Lookup(via, aspect, question) => s"lookup-${via.label}-$aspect-${question.productPrefix}"
-    case other                         => other.productPrefix.toLowerCase
+    case other                         => other.productPrefix
   }
 
   /** Is it a read of TMDB's that a filing of a record or a search comes as ([[filing]])? */
