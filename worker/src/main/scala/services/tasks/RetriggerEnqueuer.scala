@@ -1,6 +1,6 @@
 package services.tasks
 
-import java.time.Clock
+import java.time.Instant
 
 import models.CacheKey
 import services.freshness.FreshnessStore
@@ -13,15 +13,14 @@ import services.tasktypes.TaskType
  * corrected inputs. The IMDb-id resolve isn't freshness-gated (the queue's per-dedupKey idempotency is its guard), so it
  * is a plain enqueue.
  */
-final class RetriggerEnqueuer(queue: TaskProducer, freshness: FreshnessStore,
-                              // Stamps each retriggered task's `submittedAt`.
-                              clock: Clock) {
+final class RetriggerEnqueuer(queue: TaskProducer, freshness: FreshnessStore) {
 
-  /** Enqueue `task` for the row at `key` (its TMDB id `tmdbId`); the IMDb-id resolve searches `searchTitle`. */
-  def enqueue(task: RetriggerTask, key: CacheKey, tmdbId: Option[Int], searchTitle: => String): Unit = {
+  /** Enqueue `task` for the row at `key` (its TMDB id `tmdbId`), stamped `submittedAt` (the write's instant, read by
+   *  its caller); the IMDb-id resolve searches `searchTitle`. */
+  def enqueue(task: RetriggerTask, key: CacheKey, tmdbId: Option[Int], searchTitle: => String, submittedAt: Instant): Unit = {
     val job = RetriggerEnqueuer.jobOf(task, key, tmdbId, searchTitle)
     job.staleStamp.foreach(freshness.invalidate)
-    queue.enqueue(job.taskType, job.dedup, job.payload, submittedAt = clock.instant())
+    queue.enqueue(job.taskType, job.dedup, job.payload, submittedAt = submittedAt)
     ()
   }
 }

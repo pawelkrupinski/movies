@@ -131,13 +131,15 @@ trait MovieCache extends MovieCacheReader {
    *  happen inside this block to be serialised against `recordCinemaScrape`,
    *  `rekey`, and other concurrent operations on the same title. */
   private[services] def withTitleLock[A](cleanTitle: String)(body: => A): A
-  /** Re-kick the enrichments whose INPUT fields a write at a stable key (not a merge)
-   *  changed — e.g. Filmweb writing a director / originalTitle onto its slot
-   *  re-attempts the TMDB / IMDb resolution its new hint might now crack, and the
-   *  title-ratings when the row is resolved; the identity projection's write of a film
-   *  a cinema's director reached re-asks Filmweb. Same pure decision + retrigger port as
-   *  the merge path ([[MergeRetrigger.changedEnrichments]]); `before`/`after` are
-   *  the row at `key` around the write, so they share the key. No-op when nothing an
-   *  enrichment reads changed. */
-  private[services] def retriggerAfterEnrichment(key: CacheKey, before: MovieRecord, after: MovieRecord)(using LatestTitleYear): Unit
+  /** Re-kick the enrichments whose INPUT fields a write at `key` changed — e.g. Filmweb
+   *  writing a director / originalTitle onto its slot re-attempts the TMDB / IMDb
+   *  resolution its new hint might now crack, and the title-ratings when the row is
+   *  resolved; the identity projection's write of a film a cinema's director reached
+   *  re-asks Filmweb, and of a film a year moved to a new key, its IMDb-id search. Same
+   *  pure decision + retrigger port as the merge path ([[MergeRetrigger.changedEnrichments]]);
+   *  `before` is the row as it stood under `beforeKey` (`key` itself unless the write moved
+   *  it), `after` the row written. The tasks are stamped `at`, the caller's one instant.
+   *  No-op when nothing an enrichment reads changed. */
+  private[services] def retriggerAfterEnrichment(key: CacheKey, before: MovieRecord, after: MovieRecord, beforeKey: CacheKey,
+                                                 at: java.time.Instant)(using LatestTitleYear): Unit
 }

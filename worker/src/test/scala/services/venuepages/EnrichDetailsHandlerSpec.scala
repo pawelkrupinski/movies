@@ -188,7 +188,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     // before Cinema City's network page brought its director, missed, and only the next day's pass asked again.
     val asked = scala.collection.mutable.ListBuffer.empty[Set[services.movies.RetriggerKind]]
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer,
-      clock = _root_.tools.SpecClock.Pinned, retrigger = (_, _, kinds) => { asked += kinds; () })
+      clock = _root_.tools.SpecClock.Pinned, retrigger = (_, _, kinds, _) => { asked += kinds; () })
     val bare = CinemaMovie(Movie("Afrykanska Przygoda", releaseYear = Some(2007)), CinemaCityPoznanPlaza, posterUrl = None,
       filmUrl = Some("http://ref"), synopsis = None, cast = Seq.empty, director = Seq.empty,
       showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book"))))

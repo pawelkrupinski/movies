@@ -31,12 +31,12 @@ class QueueEnrichmentRetrigger(
   normalizer: TitleNormalizer
 ) extends EnrichmentRetrigger with Logging {
 
-  override def retrigger(key: CacheKey, record: MovieRecord, kinds: Set[RetriggerKind]): Unit = {
+  override def retrigger(key: CacheKey, record: MovieRecord, kinds: Set[RetriggerKind], submittedAt: java.time.Instant): Unit = {
     val (applicable, dropped) = kinds.partition(RetriggerTask.of(_).appliesWith(sources))
     if (dropped.nonEmpty)
       logger.info(s"Dropping ${dropped.map(_.toString).toSeq.sorted.mkString(", ")} retrigger for " +
         s"'${key.cleanTitle}' — source not enabled in this country")
-    applicable.foreach(kind => enqueuer.enqueue(RetriggerTask.of(kind), key, record.tmdbId, searchTitleOf(key, record)))
+    applicable.foreach(kind => enqueuer.enqueue(RetriggerTask.of(kind), key, record.tmdbId, searchTitleOf(key, record), submittedAt))
     if (applicable.nonEmpty)
       logger.info(s"Merge retrigger for '${key.cleanTitle}' (${key.year.getOrElse("—")}): ${applicable.map(_.toString).toSeq.sorted.mkString(", ")}")
   }

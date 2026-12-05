@@ -29,19 +29,22 @@ object RetriggerKind {
  *  tests a capturing fake. Default no-op for the unit tests that drive the
  *  cache directly. */
 trait EnrichmentRetrigger {
-  def retrigger(key: CacheKey, record: MovieRecord, kinds: Set[RetriggerKind]): Unit
+  /** Re-kick `kinds` for the row at `key`, the tasks stamped `submittedAt`. */
+  def retrigger(key: CacheKey, record: MovieRecord, kinds: Set[RetriggerKind], submittedAt: java.time.Instant): Unit
 
-  /** Re-kick the enrichments an enrichment write at a stable `key` invalidated: before and after share
-   *  the key, so the decision ([[MergeRetrigger.changedEnrichments]], its latest year the caller's)
-   *  reduces to the input-field deltas. Nothing when no input moved. */
-  final def retriggerChanged(key: CacheKey, before: MovieRecord, after: MovieRecord)(using LatestTitleYear): Unit = {
-    val kinds = MergeRetrigger.changedEnrichments(before, key, after, key)
-    if (kinds.nonEmpty) retrigger(key, after, kinds)
+  /** Re-kick the enrichments a write at `key` invalidated (the decision: [[MergeRetrigger.changedEnrichments]], its
+   *  latest year the caller's). `before` stood under `beforeKey`: the same key for an enrichment write, the film's old
+   *  one when the write moved it (a year reaching it), whose title and year the lookups read too; the tasks stamped
+   *  `submittedAt`. Nothing when no input moved. */
+  final def retriggerChanged(key: CacheKey, before: MovieRecord, after: MovieRecord, beforeKey: CacheKey,
+                             submittedAt: java.time.Instant)(using LatestTitleYear): Unit = {
+    val kinds = MergeRetrigger.changedEnrichments(before, beforeKey, after, key)
+    if (kinds.nonEmpty) retrigger(key, after, kinds, submittedAt)
   }
 }
 
 object EnrichmentRetrigger {
-  val noop: EnrichmentRetrigger = (_, _, _) => ()
+  val noop: EnrichmentRetrigger = (_, _, _, _) => ()
 }
 
 /**

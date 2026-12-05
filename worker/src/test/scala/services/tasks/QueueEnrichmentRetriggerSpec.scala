@@ -19,7 +19,7 @@ class QueueEnrichmentRetriggerSpec extends AnyFlatSpec with Matchers {
   private def fixtureFor(country: Country) = {
     val queue   = new InMemoryTaskQueue
     val fresh   = new InMemoryFreshnessStore
-    val trigger = new QueueEnrichmentRetrigger(new RetriggerEnqueuer(queue, fresh, _root_.tools.SpecClock.Pinned),
+    val trigger = new QueueEnrichmentRetrigger(new RetriggerEnqueuer(queue, fresh),
       RatingSources.forCountry(country), titleNormalizer)
     (queue, fresh, trigger)
   }
@@ -35,7 +35,7 @@ class QueueEnrichmentRetriggerSpec extends AnyFlatSpec with Matchers {
 
   "QueueEnrichmentRetrigger" should "enqueue exactly the tasks for the given kinds — one per case" in {
     val (queue, _, trigger) = fixture
-    trigger.retrigger(filmKey, resolved, Set(RetriggerKind.ImdbRating, RetriggerKind.FilmwebRating))
+    trigger.retrigger(filmKey, resolved, Set(RetriggerKind.ImdbRating, RetriggerKind.FilmwebRating), _root_.tools.SpecClock.Pinned.instant())
     drain(queue).map(_.taskType).toSet shouldBe Set(TaskType.ImdbRating, TaskType.FilmwebRating)
   }
 
@@ -46,14 +46,14 @@ class QueueEnrichmentRetriggerSpec extends AnyFlatSpec with Matchers {
     // gate must drop it while still enqueuing the sources UK DOES wire.
     val (queue, _, trigger) = fixtureFor(Country.UnitedKingdom)
     trigger.retrigger(filmKey, resolved,
-      Set(RetriggerKind.ImdbRating, RetriggerKind.FilmwebRating, RetriggerKind.RtRating, RetriggerKind.McRating))
+      Set(RetriggerKind.ImdbRating, RetriggerKind.FilmwebRating, RetriggerKind.RtRating, RetriggerKind.McRating), _root_.tools.SpecClock.Pinned.instant())
     drain(queue).map(_.taskType).toSet shouldBe
       Set(TaskType.ImdbRating, TaskType.RtRating, TaskType.McRating) // FilmwebRating dropped
   }
 
   it should "KEEP a FilmwebRating retrigger in a Filmweb country (Poland)" in {
     val (queue, _, trigger) = fixtureFor(Country.Poland)
-    trigger.retrigger(filmKey, resolved, Set(RetriggerKind.FilmwebRating))
+    trigger.retrigger(filmKey, resolved, Set(RetriggerKind.FilmwebRating), _root_.tools.SpecClock.Pinned.instant())
     drain(queue).map(_.taskType) shouldBe Seq(TaskType.FilmwebRating)
   }
 
@@ -63,7 +63,7 @@ class QueueEnrichmentRetriggerSpec extends AnyFlatSpec with Matchers {
     fresh.markFresh(dedup, FreshnessKind.ImdbRating, java.time.Instant.parse("2026-06-01T10:00:00Z"))
     fresh.lastFetchedAt(dedup) should not be empty            // fresh before
 
-    trigger.retrigger(filmKey, resolved, Set(RetriggerKind.ImdbRating))
+    trigger.retrigger(filmKey, resolved, Set(RetriggerKind.ImdbRating), _root_.tools.SpecClock.Pinned.instant())
 
     fresh.lastFetchedAt(dedup) shouldBe empty                 // cleared, so the handler re-gate runs it
     drain(queue).map(_.dedupKey) should contain (dedup)       // enqueued under the same filmKey
@@ -71,7 +71,7 @@ class QueueEnrichmentRetriggerSpec extends AnyFlatSpec with Matchers {
 
   it should "enqueue a ResolveImdbId task with a search title" in {
     val (queue, _, trigger) = fixture
-    trigger.retrigger(filmKey, resolved.copy(searchTitle = Some("Fatherland")), Set(RetriggerKind.ResolveImdbId))
+    trigger.retrigger(filmKey, resolved.copy(searchTitle = Some("Fatherland")), Set(RetriggerKind.ResolveImdbId), _root_.tools.SpecClock.Pinned.instant())
     val tasks = drain(queue)
     tasks should have size 1
     tasks.head.taskType shouldBe TaskType.ResolveImdbId

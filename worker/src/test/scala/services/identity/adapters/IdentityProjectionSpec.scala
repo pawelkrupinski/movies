@@ -505,6 +505,26 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     w.retriggered shouldBe empty
   }
 
+  /** Verify scrape recording #61: "Chłopcy z ferajny" (TMDB 769, no IMDb cross-reference in its record) was searched on
+   *  IMDb as "(?)", its listing's year not in yet, and missed; the year (1990) reached it in a later projection, which
+   *  wrote the film under its new key -- and compared it with nothing, the old row being under the old key, so its
+   *  IMDb-id search was never asked again, while the next day's pass, the year there from the start, found tt0099685. A
+   *  re-keyed film re-asks what its change feeds, its year and title among them, as a film rewritten in place does. */
+  "A projected film whose year reaches it later" should "re-ask its IMDb-id search under the key the year gives it" in {
+    val matched: (() => Seq[Listing]) => Option[IdentityProjection.Resolved] = read => ProjectionWorld.unmatched(read).map { r =>
+      r.copy(resolution = r.resolution.copy(decisions = r.resolution.decisions.zipWithIndex.map { case (d, i) =>
+        ResolverDecision(d.members, Some(500 + i), 0.9, ResolverDecision.Basis.OwnMatch, Nil)() }))
+    }
+    val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), Seq(KinoApollo), clock, matched)
+    w.scrape(Map(KinoApollo -> Seq(film(KinoApollo, "Lalka", None, 4))))
+    w.projection.tick()
+    w.projection.tick(whole = true)
+    w.retriggered.clear()
+    w.scrape(Map(KinoApollo -> Seq(film(KinoApollo, "Lalka", Some(2026), 4))))
+    w.projection.tick(whole = true)
+    w.retriggered.filter(_._2.contains(services.movies.RetriggerKind.ResolveImdbId)).map(_._1).distinct shouldBe Seq("Lalka")
+  }
+
   // Step 6 (the owner, 2026-10-31): a take Pending -- decided on the inputs as they stand, an answer it reads not filed
   // yet -- is served as decided and marked provisional on the film the site serves; filed, the mark goes.
   "A film whose take is Pending" should "be written with its take, marked provisional, the mark gone once it is decided" in {

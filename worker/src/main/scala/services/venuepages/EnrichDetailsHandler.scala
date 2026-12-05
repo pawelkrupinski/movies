@@ -93,13 +93,13 @@ class EnrichDetailsHandler(
       case None =>
         logger.warn(s"No detail enricher for task $key; dropping.")
         Done
-      case Some(enricher) => readPage(task, enricher)(using LatestTitleYear.at(now))
+      case Some(enricher) => readPage(task, enricher, now)(using LatestTitleYear.at(now))
     }
   }
 
   /** Read the task's page into venue_pages (stamped and announced there, and recorded on /uptime), then
-   *  land what it said on the row. */
-  private def readPage(task: Task, enricher: DetailEnricher)(using LatestTitleYear): HandlerOutcome = {
+   *  land what it said on the row; what the landing re-asks is stamped `now`, the task's one read of the clock. */
+  private def readPage(task: Task, enricher: DetailEnricher, now: java.time.Instant)(using LatestTitleYear): HandlerOutcome = {
     val label  = task.payload.getOrElse(EnrichDetailsTasks.TitleKey, task.dedupKey)
     val ref    = task.payload.getOrElse(EnrichDetailsTasks.RefKey, "")
     // What venue_pages held of the page before this read replaces it: the last read and what the rows took of it.
@@ -142,7 +142,7 @@ class EnrichDetailsHandler(
         markAsked(task)
       case fetched: DetailFetchOutcome.Fetched =>
         consecutiveFailures.remove(task.dedupKey)
-        landing.land(task.payload, enricher, ref, before, fetched.detail)
+        landing.land(task.payload, enricher, ref, before, fetched.detail, now)
         markAsked(task)
     }
   }

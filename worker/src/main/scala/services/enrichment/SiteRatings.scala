@@ -44,13 +44,13 @@ class SiteRatings[A](
   // ── Per row ────────────────────────────────────────────────────────────────
 
   protected def refreshOne(key: CacheKey): Option[String] =
-    val latestYear = services.evidence.LatestTitleYear.of(clock)
-    given services.evidence.LatestTitleYear = latestYear
+    val now = clock.instant() // the refresh's one read: the year it reads under, and what it re-asks is stamped with
+    given services.evidence.LatestTitleYear = services.evidence.LatestTitleYear.at(now)
     cache.get(key).flatMap { row =>
       columns.url(row) match {
-        case Some(url) => scoreFrom(key, row, url)
+        case Some(url) => scoreFrom(key, row, url, now)
         case None => site.find(key, row) match {
-          case Some(found) => take(key, row, found)
+          case Some(found) => take(key, row, found, now)
           case None        => logger.info(s"${site.name}: ${label(key)} → no URL match"); None
         }
       }
@@ -58,28 +58,28 @@ class SiteRatings[A](
 
   /** A found page stored on the row as it stood (`row`), then scored: a link's score is the one its probe read, else
    *  the page's own; a page read whole is stored whole. Returns the badge the score became if it moved. */
-  private def take(key: CacheKey, row: MovieRecord, found: Found[A])(using services.evidence.LatestTitleYear): Option[String] = found match {
+  private def take(key: CacheKey, row: MovieRecord, found: Found[A], now: Instant)(using services.evidence.LatestTitleYear): Option[String] = found match {
     case Found.Link(url, probed, how) =>
       logger.info(s"${site.name}: ${label(key)} → URL discovered$how $url")
       cache.putIfPresent(key, columns.withUrl(_, url))
       probed match {
-        case Some(score) => cache.get(key).flatMap(now => persistIfMoved(key, url, columns.score(now), score))
-        case None        => cache.get(key).flatMap(scoreFrom(key, _, url))
+        case Some(score) => cache.get(key).flatMap(current => persistIfMoved(key, url, columns.score(current), score))
+        case None        => cache.get(key).flatMap(scoreFrom(key, _, url, now))
       }
     case Found.Whole(url, page) =>
       logger.info(s"${site.name}: ${label(key)} → URL discovered $url ${columns.noun}=${page.score.getOrElse("—")}")
-      val moved = storeWhole(key, row, page, Some(url))
+      val moved = storeWhole(key, row, page, Some(url), now)
       site.pageTaken(key, row)
       moved
   }
 
   /** The page at the row's stored `url`, read and written; the badge its score became if it moved. */
-  private def scoreFrom(key: CacheKey, row: MovieRecord, url: String)(using services.evidence.LatestTitleYear): Option[String] =
+  private def scoreFrom(key: CacheKey, row: MovieRecord, url: String, now: Instant)(using services.evidence.LatestTitleYear): Option[String] =
     verdict(key, row, url, site.read(key, row, url)).flatMap { read =>
       val moved = read match {
         case PageRead.Read(page) =>
           logger.info(s"${site.name}: ${label(key)} $url → page read whole ${columns.noun}=${page.score.getOrElse("—")}")
-          storeWhole(key, row, page, None)
+          storeWhole(key, row, page, None, now)
         case PageRead.Scored(Some(score)) =>
           persistIfMoved(key, url, columns.score(row), score)
         case _ =>
@@ -100,9 +100,10 @@ class SiteRatings[A](
 
   /** A page read whole, written in one write with the link it was found under (if newly found), and the row's other
    *  sources re-kicked by what its content changed; the badge its score became if it moved. */
-  private def storeWhole(key: CacheKey, row: MovieRecord, page: Page[A], url: Option[String])(using services.evidence.LatestTitleYear): Option[String] = {
+  private def storeWhole(key: CacheKey, row: MovieRecord, page: Page[A], url: Option[String], now: Instant)(
+      using services.evidence.LatestTitleYear): Option[String] = {
     cache.putIfPresent(key, current => url.foldLeft(columns.withPage(current, page))(columns.withUrl))
-    cache.get(key).foreach(after => cache.retriggerAfterEnrichment(key, row, after))
+    cache.get(key).foreach(after => cache.retriggerAfterEnrichment(key, row, after, key, now))
     Option.when(page.score != columns.score(row))(page.score.map(columns.badge)).flatten
   }
 
@@ -140,10 +141,10 @@ class SiteRatings[A](
     val resolvable = rows.count { case (_, row) => row.tmdbId.isDefined }
     logger.info(s"${site.walkLabel}: starting tick over ${rows.size} cached row(s) ($resolvable re-resolving their URL first).")
     val counts = new SiteRatings.WalkCounts
-    val latestYear = services.evidence.LatestTitleYear.of(clock) // the walk's one read
-    given services.evidence.LatestTitleYear = latestYear
+    val now = clock.instant() // the walk's one read: the year it reads under, and what it re-asks is stamped with
+    given services.evidence.LatestTitleYear = services.evidence.LatestTitleYear.at(now)
     walkEach(site.walkLabel.replace(' ', '-'), rows) { case (key, row) =>
-      if (row.tmdbId.isDefined) rediscover(key, row, counts)
+      if (row.tmdbId.isDefined) rediscover(key, row, counts, now)
       rescore(key, row, counts)
     }
     val message = s"tick done in ${startedAt.millis}ms — ${counts.changed.get} ${columns.plural} changed, " +
@@ -157,8 +158,9 @@ class SiteRatings[A](
    *  when it gave the row a link it lacked, and the score it moved is told to the cadence. A search that THROWS (a
    *  failed read: tools.ReadOutcome) is that row's failure, never the walk's: BoundedParallel loses the whole batch to
    *  one throwing row. */
-  private def rediscover(key: CacheKey, row: MovieRecord, counts: SiteRatings.WalkCounts)(using services.evidence.LatestTitleYear): Unit =
-    Try(site.find(key, row).exists(store(key, row, _))) match {
+  private def rediscover(key: CacheKey, row: MovieRecord, counts: SiteRatings.WalkCounts, now: Instant)(
+      using services.evidence.LatestTitleYear): Unit =
+    Try(site.find(key, row).exists(store(key, row, _, now))) match {
       case Success(discovered) => if (discovered) counts.urlDiscovered.incrementAndGet()
       case Failure(exception) =>
         counts.failed.incrementAndGet()
@@ -166,13 +168,13 @@ class SiteRatings[A](
     }
 
   /** A page step 1 found, stored; whether it counts as discovered. */
-  private def store(key: CacheKey, row: MovieRecord, found: Found[A])(using services.evidence.LatestTitleYear): Boolean = found match {
+  private def store(key: CacheKey, row: MovieRecord, found: Found[A], now: Instant)(using services.evidence.LatestTitleYear): Boolean = found match {
     case Found.Link(url, _, how) =>
       logger.info(s"${site.name}: ${label(key)} → URL discovered$how $url")
       cache.putIfPresent(key, columns.withUrl(_, url))
       true
     case whole: Found.Whole[A] =>
-      take(key, row, whole).foreach(badge => recordCadenceChange(key, row.tmdbId, Some(badge)))
+      take(key, row, whole, now).foreach(badge => recordCadenceChange(key, row.tmdbId, Some(badge)))
       cache.get(key).exists(columns.url(_).isDefined) && columns.url(row).isEmpty
   }
 
@@ -215,12 +217,13 @@ class SiteRatings[A](
    *    - Dropped   — found none the search's bar now accepts; link, score and content cleared.
    *    - NoUrl     — nothing stored and nothing found, or the row is gone. */
   def auditOneSync(title: String, year: Option[Int]): SiteRatings.AuditOutcome = {
-    given services.evidence.LatestTitleYear = services.evidence.LatestTitleYear.of(clock) // the audit's one read
+    val now = clock.instant() // the audit's one read: the year it reads under, and what it re-asks is stamped with
+    given services.evidence.LatestTitleYear = services.evidence.LatestTitleYear.at(now)
     val key = cache.keyOf(title, year)
     cache.get(key).fold(SiteRatings.NoUrl) { row =>
       val plan = SiteRatings.auditPlan(columns, row, site.find(key, row))
       plan.write.foreach(write => cache.putIfPresent(key, write))
-      if (plan.retrigger) cache.get(key).foreach(after => cache.retriggerAfterEnrichment(key, row, after))
+      if (plan.retrigger) cache.get(key).foreach(after => cache.retriggerAfterEnrichment(key, row, after, key, now))
       plan.outcome
     }
   }

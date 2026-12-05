@@ -376,7 +376,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
         data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Ostatni konsjerż"), releaseYear = Some(2025)))
       ))
     ), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, retrigger = (_, _, kinds) => { captured += kinds; () }, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = new CaffeineMovieCache(repository, retrigger = (_, _, kinds, _) => { captured += kinds; () }, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
     val filmweb = new FilmwebClient(filmwebSite(Map(
       "/live/search"      -> """{"searchHits":[{"id":900,"type":"film","matchedTitle":"Ostatni konsjerż"}]}""",
       "/film/900/info"    -> """{"title":"Ostatni konsjerż","originalTitle":"Der letzte Concierge","year":2025}""",

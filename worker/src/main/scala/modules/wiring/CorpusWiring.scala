@@ -100,7 +100,7 @@ trait CorpusWiring { self: WorkerWiring =>
   // (per case) as a worker task — clearing its freshness stamp so the tmdbId-keyed
   // dedup doesn't skip the re-fetch. See QueueEnrichmentRetrigger / MergeRetrigger.
   lazy val enrichmentRetrigger = new services.tasks.QueueEnrichmentRetrigger(
-    new services.tasks.RetriggerEnqueuer(taskQueue, freshnessStore, clock), services.tasks.RatingSources.forCountry(country), titleNormalizer)
+    new services.tasks.RetriggerEnqueuer(taskQueue, freshnessStore), services.tasks.RatingSources.forCountry(country), titleNormalizer)
 
   lazy val unscreenedCleanup = managedResources.stopping(new UnscreenedCleanup(movieCache, movieRepository, scheduler = threadPools.scheduler("unscreened-cleanup"), clock = clock))
 

@@ -21,7 +21,7 @@ class DetailRowLanding(
 
   /** Merge a fetched page into its target slot(s) on the row the task (`payload`) was asked for. */
   def land(payload: Map[String, String], enricher: DetailEnricher, ref: String, before: LandedPages.Before,
-           read: FilmDetail)(using LatestTitleYear): Unit = {
+           read: FilmDetail, at: java.time.Instant)(using LatestTitleYear): Unit = {
     val detail = landed.asSlotHolds(read)
     val asked  = DetailRowLanding.AskedRow.of(payload)
     // The row the task was asked for, by its stored key; a task queued before the key rode
@@ -38,7 +38,7 @@ class DetailRowLanding(
     // Nor is it landed when no slot names the page (`targets` empty): the row is there, but nothing took the
     // read, and recording it as taken would make the change look landed once a slot names the page again.
     if (mergeSlots(rowKey, targets, detail, changed)) {
-      retriggerChanged(rowKey, prior)
+      retriggerChanged(rowKey, prior, at)
       // Landed against what the rows took alone.
       landed.taken(before, read)
     }
@@ -53,8 +53,8 @@ class DetailRowLanding(
    *  changed is asked again, as a merge's is -- Verify scrape recording #26's "Afrykanska Przygoda" was asked of Filmweb
    *  before Cinema City's network page brought "Ben Stassen", missed, and only the next day's pass asked again. The row
    *  is read again here on purpose: after the write, to compare with `prior`, the row before it. */
-  private def retriggerChanged(rowKey: CacheKey, prior: Option[MovieRecord])(using LatestTitleYear): Unit =
-    for (was <- prior; after <- cache.get(rowKey)) cache.retriggerAfterEnrichment(rowKey, was, after)
+  private def retriggerChanged(rowKey: CacheKey, prior: Option[MovieRecord], at: java.time.Instant)(using LatestTitleYear): Unit =
+    for (was <- prior; after <- cache.get(rowKey)) cache.retriggerAfterEnrichment(rowKey, was, after, rowKey, at)
 }
 
 object DetailRowLanding {

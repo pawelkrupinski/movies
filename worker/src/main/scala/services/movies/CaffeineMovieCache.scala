@@ -130,10 +130,12 @@ class CaffeineMovieCache(
     outcome
   }
 
-  // An enrichment write (Filmweb slot, IMDb slot, …) at a stable key: the injected [[EnrichmentRetrigger]] decides
-  // which enrichments its input-field deltas invalidated and re-kicks them as worker tasks.
-  private[services] def retriggerAfterEnrichment(key: CacheKey, before: MovieRecord, after: MovieRecord)(using LatestTitleYear): Unit =
-    retrigger.retriggerChanged(key, before, after)
+  // An enrichment write (Filmweb slot, IMDb slot, …) at a stable key, or the identity projection's write of a film
+  // (perhaps moved there from `beforeKey`): the injected [[EnrichmentRetrigger]] decides which enrichments its
+  // input-field deltas invalidated and re-kicks them as worker tasks, stamped `at`.
+  private[services] def retriggerAfterEnrichment(key: CacheKey, before: MovieRecord, after: MovieRecord, beforeKey: CacheKey,
+                                                 at: java.time.Instant)(using LatestTitleYear): Unit =
+    retrigger.retriggerChanged(key, before, after, beforeKey, at)
 
   /** The film's currently-stored record for `key`: the live cache entry when
    *  resident, else a direct `movies` read. The TMDB resolve's carry-forward

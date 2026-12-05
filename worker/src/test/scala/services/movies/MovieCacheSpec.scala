@@ -535,7 +535,7 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     val unit   = services.evidence.LatestTitleYear(2100)
 
     val readsBefore = yearly.readCount
-    cache.retriggerAfterEnrichment(key, mkEnrichment("tt1"), mkEnrichment("tt2"))(using unit)
+    cache.retriggerAfterEnrichment(key, mkEnrichment("tt1"), mkEnrichment("tt2"), key, java.time.Instant.EPOCH)(using unit)
     yearly.readCount shouldBe readsBefore
   }
 

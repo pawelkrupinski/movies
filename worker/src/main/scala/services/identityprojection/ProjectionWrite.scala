@@ -45,7 +45,7 @@ final class ProjectionWrite(cache: MovieCache, filmIds: FilmIdCounterStore, anno
       .pipe(films => drafter.complete(detailed, films, id => before.get(id).map(_.record), index, at)).partition(moved))
     warnUnbuilt(unmoved, drafted)
     val (unwritten, parked) = phases("writes")(writes(changed, plan.retired, ProjectionWrite.independent(changed, plan.films, stored, normalizer),
-      ProjectionWrite.patchSource(before, normalizer, patch)))
+      ProjectionWrite.patchSource(before, normalizer, patch), id => before.get(id).map(s => s.cacheKey(normalizer) -> s.record), at))
     val declined  = unwritten.size
     ProjectionWrite.identified(changed, before).foreach(announced)
     val seconds = started.seconds
