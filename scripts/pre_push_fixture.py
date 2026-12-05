@@ -60,7 +60,7 @@ BUILD = "\n".join([
     'addCommandAlias("e2eCorpus",   "e2e/Test/testOnly services.movies.FilmScheduleEndToEndSpec")',
     ""])
 # scripts/run-script-tests, stubbed: `--reads` prints $STUB_READS' globs (else one), `--paths F --list` a row per path,
-# anything else logs its argv to $STUB_RUNNER_ARGS and says one line
+# anything else logs its argv to $STUB_RUNNER_ARGS (and its PYTHONDONTWRITEBYTECODE to $STUB_RUNNER_BYTECODE) and says one line
 RUNNER = r'''#!/usr/bin/env bash
 # the stub accepts --bash --floor) --linux --stress) --readers, as the real runner does (the hook greps for them)
 case "$1" in
@@ -68,6 +68,7 @@ case "$1" in
   --paths) while IFS= read -r p; do printf '%s-test.sh\tuntagged\tchanged\n' "${p%.*}"; done < "$2"; exit 0 ;;
 esac
 [ -z "${STUB_RUNNER_ARGS:-}" ] || echo "$*" >> "$STUB_RUNNER_ARGS"
+[ -z "${STUB_RUNNER_BYTECODE:-}" ] || echo "${PYTHONDONTWRITEBYTECODE-unset}" >> "$STUB_RUNNER_BYTECODE"
 case "$*" in *--linux*) [ -z "${STUB_NO_DOCKER:-}" ] || { echo "run-script-tests: --linux needs a running Docker" >&2; exit 2; } ;; esac
 echo "run-script-tests: ${STUB_RUNNER_SAYS:-1 passed}"
 exit "${STUB_RUNNER_EXIT:-0}"

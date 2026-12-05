@@ -14,7 +14,7 @@ import re
 import shutil
 import sys
 import unittest
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 from pre_push_fixture import GREEN, RED, PushCase, lines, plain  # noqa: E402
@@ -323,7 +323,7 @@ class ScriptTestsTest(PushCase):
         super().setUp()
         self.runs = []
 
-    def run_check(self, **env: str) -> Tuple[Done, List[str], str]:
+    def run_check(self, **env: Optional[str]) -> Tuple[Done, List[str], str]:
         floor = self.fakes.script("floor-bash-3", "echo 3")
         head = self.change("a tool's notes", {"infra/bin/notes.txt": str(len(self.runs))})
         self.runs.append(head)
@@ -355,6 +355,15 @@ class ScriptTestsTest(PushCase):
         done, called, _ = self.run_check(PREPUSH_UNAME="Linux", PREPUSH_SKIP="redgate floor")
         self.assertEqual([f"--changed {self.base}"], called[-1:])
         self.assertIn("on Linux: this run is Linux's", done.stdout)
+
+    def test_no_check_writes_bytecode_into_the_checkout(self):
+        """The hook's checks run `python3 scripts/design-rules/...` and the like beside the script tests: the run sets
+        PYTHONDONTWRITEBYTECODE for every one of them, however its caller's environment was (a lane's full dry run left
+        scripts/design-rules/__pycache__, which run-script-tests' tree check failed as POLLUTE)."""
+        seen = self.path("runner.bytecode")
+        done, _, _ = self.run_check(STUB_RUNNER_BYTECODE=seen, PYTHONDONTWRITEBYTECODE=None)
+        self.assertEqual(0, done.code, done.output)
+        self.assertEqual({"1"}, set(lines(self.read("runner.bytecode"))))
 
     def test_a_failing_run_blocks(self):
         done, _, _ = self.run_check(STUB_RUNNER_EXIT="1", STUB_RUNNER_SAYS="FAIL scripts/x-test.sh")

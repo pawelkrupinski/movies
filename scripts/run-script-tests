@@ -146,6 +146,8 @@ from typing import Callable, Dict, List, MutableMapping, Optional, Sequence, Tup
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 LIB = os.path.join(HERE, "lib")
+# Its own imports (scripts/lib) leave no __pycache__ either: prepared() below sets the variable for the TESTS, too late for these.
+sys.dont_write_bytecode = True
 sys.path.insert(0, LIB)
 
 from processes import machine  # noqa: E402

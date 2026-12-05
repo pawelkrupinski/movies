@@ -347,6 +347,10 @@
 # `PREPUSH_RATCHETS_ONLY=1` (with PREPUSH_ONLY=sbt, --checks-only: scripts/land-precheck's `ratchets` step) runs the `sbt` check's
 # coupling / quality / mixed reports and ratchets alone, no test compiles, lint specs or basic set; nothing selected, nothing run.
 set -uo pipefail
+# No bytecode into the checkout, from any check: the checks run `python3 scripts/design-rules/...`, `scripts/ci/...` and the
+# like beside run-script-tests, and a __pycache__ one leaves (scripts/design-rules/) is a leftover its tree check fails as
+# POLLUTE on whichever test it blames. One export here covers every child (`python3 -I` ignores it: tool_python passes -B).
+export PYTHONDONTWRITEBYTECODE=1
 # THE HOOK IS PYTHON'S (scripts/pre_push.py over scripts/lib/pre_push_hook/): which checks, compiles, lint specs and
 # tests a list of paths selects (every plan mode), and the run itself -- what is pushed, the range rules, the red gate and
 # the stranded trailers (scripts/lib/pre_push_hook/pre_push_gate.py), the known-red baseline, the reuse, the check loop with its
