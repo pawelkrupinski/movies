@@ -9801,6 +9801,8 @@ services.cinemas.uk.BfiCinemasClient$
 services.cinemas.uk.BfiCinemasClient$$anon$1
 services.cinemas.uk.BfiCinemasClient$$anon$2
 services.cinemas.uk.BfiCinemasClient$$anon$3
+services.cinemas.uk.BfiCinemasClient$$anon$4
+services.cinemas.uk.BfiCinemasClient$$anon$5
 services.cinemas.uk.BfiCinemasClient$Card
 services.cinemas.uk.BfiCinemasClient$Card$
 services.cinemas.uk.BfiCinemasClient$FilmFacts
@@ -9810,6 +9812,7 @@ services.cinemas.uk.BfiCinemasClient$FilmPage$
 services.cinemas.uk.BfiCinemasClient$Site
 services.cinemas.uk.BfiCinemasClient$Site$
 services.cinemas.uk.BfiCinemasClient$Site$$anon$1
+services.cinemas.uk.BfiCinemasClient$Site$$anon$2
 services.cinemas.uk.BfiCinemasClient$Slot
 services.cinemas.uk.BfiCinemasClient$Slot$
 services.cinemas.uk.BfiProgramme
@@ -10078,6 +10081,7 @@ services.cinemas.uk.UkFeed$AdmitOneSchedule
 services.cinemas.uk.UkFeed$AdmitOneSchedule$
 services.cinemas.uk.UkFeed$AdmitOneTimes
 services.cinemas.uk.UkFeed$AdmitOneTimes$
+services.cinemas.uk.UkFeed$BfiImax$
 services.cinemas.uk.UkFeed$BfiSouthbank$
 services.cinemas.uk.UkFeed$BoxOffice
 services.cinemas.uk.UkFeed$BridlingtonForum

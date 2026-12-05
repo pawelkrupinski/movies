@@ -112,12 +112,12 @@ object SpektrixClient {
    *  "Screenings", "Movies". Word-bounded, so "Filmmaker Talks" is not one. */
   private val FilmWord = """(?i)\b(films?|cinema|screens?|screenings?|movies?)\b""".r
 
-  /** The same, inside a camel-cased boolean attribute's name: `attribute_Film`,
-   *  `attribute_EventCinema` (Broadway's opera and ballet relays). */
   /** The industry's film number a cinema's box office reports admissions under (`attribute_EDIFilmNumber`, Newbury Corn Exchange):
    *  an event whose number is all digits is a screening (an arts centre's stage shows say "N/A"), whatever it files itself under ("Alternative Content" for the relays). */
   private val FilmNumberAttribute = """(?i)attribute_edifilmnumber""".r
 
+  /** The same as [[FilmWord]], inside a camel-cased boolean attribute's name: `attribute_Film`,
+   *  `attribute_EventCinema` (Broadway's opera and ballet relays). */
   private val FilmKey = """(?i)(film|cinema|screen|movie)""".r
 
   /** Attributes naming the building a performance is in: `attribute_Venue`,

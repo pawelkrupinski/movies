@@ -175,7 +175,7 @@ class BfiCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   "BfiCinemasClient.formatsOf" should "name the projection formats the site lists, and none of a restoration note" in {
     BfiCinemasClient.formatsOf("IMAX (with laser), 3D") shouldBe List("IMAX", "3D")
-    BfiCinemasClient.formatsOf("IMAX 70mm") shouldBe List("IMAX 70MM")
+    BfiCinemasClient.formatsOf("IMAX 70mm") shouldBe List("IMAX", "70MM")
     BfiCinemasClient.formatsOf("35mm") shouldBe List("35MM")
     BfiCinemasClient.formatsOf("4K Restoration") shouldBe Nil
     BfiCinemasClient.formatsOf("") shouldBe Nil

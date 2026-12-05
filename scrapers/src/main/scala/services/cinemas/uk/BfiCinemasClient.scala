@@ -11,7 +11,7 @@ import scala.util.matching.Regex
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{OnlyMovieEventsFilter, SlotsToMovies, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{CinemaScraper, OnlyMovieEventsFilter, SlotsToMovies, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
 import services.titles.BbfcCertificate
 import tools.Whitespace.collapsedSpaces
 
@@ -64,6 +64,9 @@ class BfiCinemasClient(
   import BfiCinemasClient._
 
   protected def siteUrl: String = s"$BaseUrl/whats-on"
+
+  /** One site sells both venues: what tells their listings apart is the venue. */
+  override def sourceKey: Option[String] = Some(s"${CinemaScraper.urlKey(siteUrl)}#${site.venue}")
 
   protected def fetchUnfiltered(): Seq[CinemaMovie] = {
     val read = programme.read(clock(), today)
@@ -175,9 +178,9 @@ object BfiCinemasClient {
   /** The projection formats the block's `data-ga-show-format` ("IMAX (with laser), 3D", "35mm") names, as the other clients
    *  spell them; a restoration note ("4K Restoration") is no format. */
   def formatsOf(attribute: String): List[String] =
-    attribute.split(",").iterator.map(_.trim.toLowerCase(java.util.Locale.ROOT)).flatMap(Formats.get).toList.distinct
+    attribute.split(",").iterator.map(_.trim.toLowerCase(java.util.Locale.ROOT)).flatMap(Formats.getOrElse(_, Nil)).toList.distinct
 
-  private val Formats = Map("imax (with laser)" -> "IMAX", "imax 70mm" -> "IMAX 70MM", "3d" -> "3D", "35mm" -> "35MM")
+  private val Formats = Map("imax (with laser)" -> List("IMAX"), "imax 70mm" -> List("IMAX", "70MM"), "3d" -> List("3D"), "35mm" -> List("35MM"))
 
   /** The date a day heading ("Fri 23 Oct") names, placed in the year that keeps it upcoming. */
   private def dayOf(heading: String, today: LocalDate): Option[LocalDate] =
