@@ -204,8 +204,8 @@ class Check:
         return all(os.path.isfile(os.path.join(directory, f"{k}-{self.cc}.tsv")) for k in ("drift", "flips"))
 
     def read_report(self) -> Optional[Tuple[int, int]]:
-        """The head's report checked and printed up to its flips, and its in-between line; its open divergences and its
-        values served in between (None: no verdict, said). A replay from before the in-between line serves none."""
+        """The head's report checked and printed up to its flips; its open divergences and its values served in between
+        (None: no verdict, said)."""
         report = [line for line in read(self.path("sbt.log")).split("\n") if REPORTED.match(line)]
         with open(self.path("report.txt"), "w") as f:
             f.write("".join(line + "\n" for line in report))
@@ -222,10 +222,7 @@ class Check:
         before = report[:next(n for n, line in enumerate(report) if FLIPS_ANY.match(line))]
         sys.stdout.write("".join(line + "\n" for line in before))
         self.say(re.sub(r", [0-9]+ known$", "", flips))
-        in_between = IN_BETWEEN.match(first(IN_BETWEEN, report))
-        if in_between:
-            self.say(in_between.string)
-        return found - allowed, int(in_between.group(1)) if in_between else 0
+        return found - allowed, in_between_of(report)
 
     def no_verdict_why(self, summary: str, flips: str) -> str:
         if not self.wrote_tsvs(self.out):
@@ -288,6 +285,11 @@ def read(path: str) -> str:
             return f.read()
     except OSError:
         return ""
+
+
+def in_between_of(report: List[str]) -> int:
+    """The values the replay served in between (its `## <cc> in-between: N` line); 0 for a replay from before the line."""
+    return sum(int(found.group(1)) for found in map(IN_BETWEEN.match, report) if found)
 
 
 def first(pattern: "re.Pattern[str]", lines: List[str]) -> str:

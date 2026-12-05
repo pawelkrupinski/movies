@@ -99,10 +99,9 @@ def open_findings(verdict: str) -> str:
     except OSError:
         return ""
     for line in lines:
-        found = re.match(r"^([0-9]+) divergence\(s\).* ([0-9]+) flip\(s\)", line)
+        found = re.match(r"^([0-9]+) divergence\(s\)(?:.*? ([0-9]+) value\(s\) served in between)?.* ([0-9]+) flip\(s\)", line)
         if found:
-            in_between = re.search(r" ([0-9]+) value\(s\) served in between", line)
-            return str(int(found.group(1)) + int(found.group(2)) + (int(in_between.group(1)) if in_between else 0))
+            return str(sum(map(int, found.groups(default="0"))))
     return ""
 
 
