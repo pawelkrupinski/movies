@@ -178,18 +178,18 @@ class TakeFlipsSpec extends AnyFlatSpec with Matchers {
   }
 
   // the owner, 2026-12-05: "keep current take for everyone including new one until it changes" -- a cluster's settled film
-  // stands while it waits, for a listing that joined too (agreement.StandingTakes); a restart keeps nothing
-  "an unsteady listing" should "serve a value in between unless only its cluster's standing film or a wait a deploy began came between" in {
+  // stands while it waits, for a listing that joined too (agreement.StandingTakes); and "hold only the blanking writes, per
+  // cluster": a deploy's wait is held on the film the site shows (BlankHolds), so its none in between fails like any other
+  "an unsteady listing" should "serve a value in between unless only its cluster's standing film came between" in {
     val decidedNone = TakeFlips.Served("none", "NoCandidate: none")
     def standingOn(film: Int) = TakeFlips.Served(s"tmdb:$film", "Agreed", pending = true, standing = true)
-    val restarted: String => Boolean = _.contains("deploy")
     val takes = replay(("1 boot", Map(stranger -> own(1), other -> own(5), third -> own(7), fourth -> own(8)), Set.empty),
       ("2 scrape", Map(stranger -> provisional(2), other -> waiting, third -> decidedNone, fourth -> standingOn(8), fifth -> standingOn(8)),
         Set(stranger, other, third, fourth, fifth)),
       ("3 settle", Map(stranger -> own(1), other -> own(5), third -> own(7), fourth -> own(9), fifth -> own(9)), Set.empty))
     // a listing not unsteady at all serves nothing in between
-    val inBetween = takes.unsteady(answersOnly).map(u => u.key -> u.inBetween(restarted)).toMap.withDefaultValue(false)
-    // A -> B -> A: a provisional film in between; A -> none -> A, the none decided or a wait no deploy began
+    val inBetween = takes.unsteady(answersOnly).map(u => u.key -> u.inBetween).toMap.withDefaultValue(false)
+    // A -> B -> A: a provisional film in between; A -> none -> A, the none decided or waited
     inBetween(stranger) shouldBe true
     inBetween(third) shouldBe true
     inBetween(other) shouldBe true
@@ -198,14 +198,14 @@ class TakeFlipsSpec extends AnyFlatSpec with Matchers {
     inBetween(fifth) shouldBe false
     // nor is the film standing for the joiner a temporary wrong take (R1), though the settled data takes another
     takes.wrongTakes(Map(fourth -> "tmdb:9", fifth -> "tmdb:9").withDefaultValue(TakeFlips.NoFilm), answersOnly).filter(w => Set(fourth, fifth)(w.key)) shouldBe empty
-    // A -> none (Pending, from a deploy on) -> A: StandingTakes keeps nothing over a restart
+    // A -> none (Pending, from a deploy on) -> A: a restart's wait is no exception any more (BlankHolds holds it in the
+    // store); an older ref asking with its restarts is judged by the same rule
     val deployed = replay(("1 boot", Map(other -> own(5)), Set.empty), ("2 deploy", Map(other -> waiting), Set.empty),
       ("3 fill", Map(other -> TakeFlips.Served("none", "Pending: other", pending = true)), Set.empty), ("4 fill", Map(other -> own(5)), Set.empty))
       .unsteady(answersOnly)
     deployed.map(_.films) shouldBe Seq("none -> tmdb:5 -> none -> tmdb:5")
-    deployed.head.inBetween(restarted) shouldBe false
-    // an older ref's question, every wait let pass (the what-if lays this file into every ref): the one-wait listing too
-    takes.unsteady(answersOnly).filter(_.key == other).map(_.inBetween) shouldBe Seq(false)
+    deployed.head.inBetween shouldBe true
+    deployed.head.inBetween((_: String) => true) shouldBe true
   }
 
   "a take going Pending on the same film, then moved once after a scrape" should "be steady" in {

@@ -667,4 +667,32 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     Cause.ofFlip(flip, Map((key, "4 scrape") -> "population", (key, "9 fill") -> "answer")) shouldBe "population,answer"
     Cause.ofFlip(flip, Map((key, "4 scrape") -> "population")) shouldBe "population,unreproduced"
   }
+
+  // THE PROJECTION HOLDS ONLY THE BLANKING WRITES, PER CLUSTER (the owner, 2026-12-05; services.identity.BlankHolds): a
+  // deploy starts a stage with no settled take, so a cluster a listing joins before its answers are filed waits, served no
+  // film (R1) -- and the projection wrote that none over the film the site showed (prod: 614 UK listings unplaced on
+  // deploys in 3 days). The replay serves what the site shows, as the worker's projection writes it: the old film until
+  // the cluster settles, then the settled take, each listing moving at most once.
+  "a rules deploy that a joiner arrives at" should "serve the waiting cluster the film the site showed, never none in between" in {
+    val run    = new IdentityDrift.SliceRun(Path.of("test/resources/fixtures/drift-slices/de/zeise-kinos-do-you-love-me-350d1711"))
+    val clock  = new MutableClock(run.slice.recordedAt)
+    val worker = new IdentityDrift.Worker(run.readsAt(clock), seed = 8, gatePercent = 100, clock)
+    val joiner = run.listings.find(l => l.venue == "Zeise Kinos" && l.rawTitle == "Do You Love Me").get
+    worker.boot(run.listings.filterNot(_.key == joiner.key))
+    val before  = IdentityDrift.takesOf(worker.settled())
+    val members = before.collect { case (key, t) if key.rawTitle == joiner.rawTitle && t.film == "tmdb:1518801" => key }.toSet
+    members should not be empty
+    // deployed with new rules, the joiner's answers not filed yet: the cluster waits on no film
+    worker.gate.open.set(false); worker.docs.open.set(false)
+    worker.deploy(outrule = true)
+    worker.scraped(Seq(joiner))
+    val step    = worker.pendingServed.size
+    val decided = IdentityDrift.takesOf(worker.project())
+    members.foreach(key => withClue(key)(decided(key).film shouldBe "none"))
+    worker.pendingServed.drop(step).collect { case p if members(p.key) => p.key -> p.film }.toMap shouldBe members.map(_ -> "tmdb:1518801").toMap
+    // filed: it settles, and no member served none on the way
+    worker.settled()
+    worker.flips.unsteady(IdentityDrift.byAnswers).filter(u => members(u.key)).map(_.line) shouldBe empty
+    worker.flips.flips.filter(f => members(f.key)).map(_.line) shouldBe empty
+  }
 }
