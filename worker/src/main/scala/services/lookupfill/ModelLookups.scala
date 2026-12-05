@@ -72,21 +72,23 @@ final class StoredFirstLookups(stored: IdentityLookups, live: IdentityLookups, c
   private def askedLive(gaps: Seq[Question]): AnswerSnapshot = {
     val now = clock.instant()
     val due = gaps.filter(asks.due(gaps.toSet, now))
-    if (due.isEmpty) AnswerSnapshot.Empty
-    else {
-      val queries  = due.collect { case Question.Candidate(query) => query }
-      val ids      = due.collect { case Question.FilmRecord(id) => id }
-      val at       = reads.position()
-      val searched = IdentityLookups.onPool(pool, queries)(query => reads.asking(Question.Candidate(query), at)(LiveAsks.read(live.candidates(query))))
-      val recorded = IdentityLookups.onPool(pool, ids)(id => reads.asking(Question.FilmRecord(id), at)(LiveAsks.read(live.film(id))))
-      val refiled  = stored.fetch(AnswerSource.Questions(searches = queries, records = ids)) // reread: each gap as the store holds it once its live ask filed it
-      val read = refiled.copy(
-        searches = refiled.searches.map { case (query, answer) => query -> answer.orElse(searched(query).answer) },
-        records  = refiled.records.map { case (id, answer) => id -> answer.orElse(recorded(id).answer) })
-      searched.foreach { case (query, asked) => remembered(Question.Candidate(query), read.searches(query), asked, now) }
-      recorded.foreach { case (id, asked) => remembered(Question.FilmRecord(id), read.records(id), asked, now) }
-      read
-    }
+    if (due.isEmpty) AnswerSnapshot.Empty else askedAt(due, now)
+  }
+
+  /** `due` asked live side by side, each answered as the store holds it once filed, and left unanswered remembered at `now`. */
+  private def askedAt(due: Seq[Question], now: java.time.Instant): AnswerSnapshot = {
+    val queries  = due.collect { case Question.Candidate(query) => query }
+    val ids      = due.collect { case Question.FilmRecord(id) => id }
+    val at       = reads.position()
+    val searched = IdentityLookups.onPool(pool, queries)(query => reads.asking(Question.Candidate(query), at)(LiveAsks.read(live.candidates(query))))
+    val recorded = IdentityLookups.onPool(pool, ids)(id => reads.asking(Question.FilmRecord(id), at)(LiveAsks.read(live.film(id))))
+    val refiled  = stored.fetch(AnswerSource.Questions(searches = queries, records = ids)) // reread: each gap as the store holds it once its live ask filed it
+    val read = refiled.copy(
+      searches = refiled.searches.map { case (query, answer) => query -> answer.orElse(searched(query).answer) },
+      records  = refiled.records.map { case (id, answer) => id -> answer.orElse(recorded(id).answer) })
+    searched.foreach { case (query, asked) => remembered(Question.Candidate(query), read.searches(query), asked, now) }
+    recorded.foreach { case (id, asked) => remembered(Question.FilmRecord(id), read.records(id), asked, now) }
+    read
   }
 
   /** A gap asked live and left unanswered, remembered at `now`: a durable non-answer, or a read that failed -- against

@@ -64,17 +64,17 @@ object IdentityLookups {
   type Round = [Q, A] => (String, Seq[Q], Seq[Q] => Unit, Q => A) => Map[Q, A]
 
   /** Announced together, then each asked in turn: none announced, none asked, when there are none. */
-  val OneByOne: Round = [Q, A] => (_: String, questions: Seq[Q], announce: Seq[Q] => Unit, ask: Q => A) =>
-    if (questions.isEmpty) Map.empty[Q, A]
-    else { announce(questions); questions.map(question => question -> ask(question)).toMap }
+  val OneByOne: Round = announcedThenAsked(None)
 
   /** Each asked in turn, announced to no one: questions whose answers are held already. */
-  val Held: Round = [Q, A] => (_: String, questions: Seq[Q], _: Seq[Q] => Unit, ask: Q => A) =>
-    questions.map(question => question -> ask(question)).toMap
+  val Held: Round = [Q, A] => (_: String, questions: Seq[Q], _: Seq[Q] => Unit, ask: Q => A) => onPool(None, questions)(ask)
 
   /** Announced together, then each asked side by side on `pool`. */
-  def sideBySide(pool: java.util.concurrent.ExecutorService): Round = [Q, A] => (_: String, questions: Seq[Q], announce: Seq[Q] => Unit, ask: Q => A) =>
-    if (questions.isEmpty) Map.empty[Q, A] else { announce(questions); onPool(Some(pool), questions)(ask) }
+  def sideBySide(pool: java.util.concurrent.ExecutorService): Round = announcedThenAsked(Some(pool))
+
+  private def announcedThenAsked(pool: Option[java.util.concurrent.ExecutorService]): Round =
+    [Q, A] => (_: String, questions: Seq[Q], announce: Seq[Q] => Unit, ask: Q => A) =>
+      if (questions.isEmpty) Map.empty[Q, A] else { announce(questions); onPool(pool, questions)(ask) }
 
   /** `ask` of each of `questions`, side by side on `pool` (one after another without one, or for one question), a
    *  failed ask's error thrown here. */

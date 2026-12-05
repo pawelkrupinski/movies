@@ -36,6 +36,12 @@ class ObservationReads private[identity] (keysOf: java.util.concurrent.Concurren
   /** Run `body` as the asking of `question`, its fetch begun now: every key this thread reads meanwhile is that question's. */
   def asking[A](question: Question)(body: => A): A = asking(question, ticks.incrementAndGet())(body)
 
+  /** [[asking]] of a search, a film's record or a venue's page, from the feed's position `at` (by default the fetch
+   *  beginning now): the questions a source names by what they ask, not by [[Question]]. */
+  def askingSearch[A](query: CandidateQuery, at: Long = ticks.incrementAndGet())(body: => A): A = asking(Question.Candidate(query), at)(body)
+  def askingRecord[A](tmdbId: Int, at: Long = ticks.incrementAndGet())(body: => A): A          = asking(Question.FilmRecord(tmdbId), at)(body)
+  def askingPage[A](page: models.ListingKey, at: Long = ticks.incrementAndGet())(body: => A): A = asking(Question.VenuePage(page), at)(body)
+
   /** Run `body` as the asking of `question`, read from the feed's position `at` ([[position]], taken as its fetch began):
    *  every key this thread reads meanwhile is that question's, and a change announced after `at` wakes it. */
   def asking[A](question: Question, at: Long)(body: => A): A = {
