@@ -39,7 +39,7 @@ import tools.{HttpFetch, HttpRead, ReadOutcome}
  * `attribute_Genre1: "Screen"` (Lowther Pavilion), a boolean `attribute_Film: true`
  * (Broadway). So the rule is the box office's own filing, read generically: an event is
  * a film when one of its `attribute_*` values names film, cinema or screen, or a boolean
- * attribute so named is true. A client that files nothing that way lists nothing here —
+ * attribute so named is true, or it carries a film number for admissions reporting. A client that files nothing that way lists nothing here —
  * with no way to tell its films from its gigs, the venue is better served by its
  * Flicks fallback than by a guess. The [[OnlyMovieEventsFilter]] then drops a stray live
  * event or ticket product filed among the films.
@@ -114,6 +114,10 @@ object SpektrixClient {
 
   /** The same, inside a camel-cased boolean attribute's name: `attribute_Film`,
    *  `attribute_EventCinema` (Broadway's opera and ballet relays). */
+  /** The industry's film number a cinema's box office reports admissions under (`attribute_EDIFilmNumber`, Newbury Corn Exchange):
+   *  an event whose number is all digits is a screening (an arts centre's stage shows say "N/A"), whatever it files itself under ("Alternative Content" for the relays). */
+  private val FilmNumberAttribute = """(?i)attribute_edifilmnumber""".r
+
   private val FilmKey = """(?i)(film|cinema|screen|movie)""".r
 
   /** Attributes naming the building a performance is in: `attribute_Venue`,
@@ -127,7 +131,7 @@ object SpektrixClient {
   private val PlainVenueAttribute = """(?i)attribute_venue""".r
 
   private val DirectorAttribute = """(?i)attribute_(film)?(director|directedby)""".r
-  private val CastAttribute     = """(?i)attribute_(film)?cast(details)?""".r
+  private val CastAttribute     = """(?i)attribute_(film|topbilled)?cast(details)?""".r
   private val CountryAttribute  = """(?i)attribute_(film)?country(oforigin)?""".r
   private val YearAttribute     = """(?i)attribute_(film)?year(ofproduction|ofrelease)?""".r
   private val RatingAttribute   =
@@ -217,6 +221,7 @@ object SpektrixClient {
 
   private def filedAsFilm(event: JsObject): Boolean =
     event.fields.exists {
+      case (FilmNumberAttribute(), JsString(value)) if value.trim.matches("""\d+""") => true
       case (key, JsString(value)) => key.startsWith("attribute_") && FilmWord.findFirstIn(value).isDefined
       case (key, JsTrue)          => key.startsWith("attribute_") && FilmKey.findFirstIn(key.stripPrefix("attribute_")).isDefined
       case _                      => false
@@ -239,12 +244,14 @@ object SpektrixClient {
       title.replaceAll(s"(?i)\\s*\\(${Pattern.quote(site)}\\)", "")
     }.collapsedSpaces
 
-  /** A box office's facts sheet heading a description, one "Label: value" line each — DCA's festival films open
+  /** A box office's facts sheet heading a description, one "Label: value" line each (or Worthing's two booking lines) — DCA's festival films open
    *  "Director: … / Country: … / Year: … / Duration: … / Certificate: … / Distributor: … / Pricing: … / Ads &
    *  trailers: No" (The Everest Dream, 2026-10-13) before the film's own words. */
   private val FactLine =
-    """(?iu)^\s*(?:director|directed\s+by|country|year|duration|running\s+time|runtime|certificate|cert|distributor|""" +
-      """pricing|price|ads\s*&\s*trailers|language|subtitles|cast|starring|format)\s*:.*$"""
+    """(?iu)^\s*(?:(?:director|directed\s+by|country|year|duration|running\s+time|runtime|certificate|cert|distributor|""" +
+      """pricing|price|ads\s*&\s*trailers|language|subtitles|cast|starring|format)\s*:|""" +
+      // Worthing's booking sheet: "15 - 2h32m" or "2h20m - 12A - Ballet" (certificate, running time), "WW - Yes" (worldwide release)
+      """(?:u|pg|12a?|15|18|r18)(?:\s*\(tbc\))?\s+-\s+\d+\s*h|\d+\s*h\s*(?:\d+\s*m)?\s+-\s+(?:u|pg|12a?|15|18|r18)\b|ww\s*-).*$"""
 
   /** A "Synopsis:" heading on a line of its own: a relay's description lists its "Cast:" and "Creatives:" first and
    *  heads the story so (Taunton Brewhouse's RBO Live - Carmen, 2026-10-13). */

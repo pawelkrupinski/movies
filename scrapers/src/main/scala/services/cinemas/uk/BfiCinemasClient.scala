@@ -6,6 +6,7 @@ import java.time.{Duration, LocalDate}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Try
+import scala.util.matching.Regex
 
 import models.*
 import org.jsoup.Jsoup
@@ -16,7 +17,8 @@ import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead}
 
 /**
- * BFI Southbank — the BFI's four NFT screens, which Flicks lists with no times. The BFI's
+ * The BFI's two London venues on its cinemas site — BFI Southbank's four NFT screens and the BFI IMAX at Waterloo
+ * ([[BfiCinemasClient.Site]]), which Flicks lists with no times. The BFI's
  * box office (`whatson.bfi.org.uk`) refuses our requests, but its new cinemas site,
  * `cinemas.bfi.org.uk`, is server-rendered and answers. It is the BFI's own pre-launch
  * build (served `noindex`, not yet linked from bfi.org.uk, its Sentry tag flipping between
@@ -45,27 +47,30 @@ import tools.{HttpFetch, HttpRead}
  *      in the blocks.)
  *
  * About 125 requests a scrape (118 films and seven list pages on 2026-10-12, seven weeks
- * ahead), the film pages read [[BfiSouthbankClient.FilmPagesAtOnce]] at a time; one that
- * fails drops only its film and leaves the listing incomplete. The same site sells the BFI IMAX at Waterloo, a venue of its own that reads
- * Flicks: only performances whose venue is BFI Southbank, on one of its NFT screens, are
- * kept — not the talks it sells in the Reuben Library.
+ * ahead), the film pages read [[BfiCinemasClient.FilmPagesAtOnce]] at a time; one that
+ * fails drops only its film and leaves the listing incomplete. One site sells both venues (and the talks in the
+ * Reuben Library), so each client keeps only the performances whose venue is its [[BfiCinemasClient.Site]], on one of
+ * that venue's screens; the two read the site through one cache of its pages (`UkScraperCatalog`'s `bfiPages`), so a
+ * round's second venue asks the BFI for nothing. A performance's format is the site's `data-ga-show-format`
+ * ([[BfiCinemasClient.formatsOf]]).
  */
-class BfiSouthbankClient(
+class BfiCinemasClient(
   http:  HttpFetch,
   override val cinema: Cinema,
+  site:  BfiCinemasClient.Site,
   today: => LocalDate
 ) extends SingleSiteScraper with OnlyMovieEventsFilter {
 
-  import BfiSouthbankClient._
+  import BfiCinemasClient._
 
   protected def siteUrl: String = s"$BaseUrl/whats-on"
 
   protected def fetchUnfiltered(): Seq[CinemaMovie] = {
     val day   = today
     val cards = listCards()
-    val dates = ListingPages.readMore("bfi-southbank-films", cards.map(_.slug), filmUrl, maxConcurrent = FilmPagesAtOnce)(url =>
-      performances(HttpRead.page(http, url), day)).toMap
-    films(cards, dates, cinema)
+    val pages = ListingPages.readMore("bfi-films", cards.map(_.slug), filmUrl, maxConcurrent = FilmPagesAtOnce)(url =>
+      FilmPage.of(HttpRead.page(http, url), day, site)).toMap
+    films(cards, pages, cinema)
   }
 
   /** Every film card, page by page until one adds no card ([[moreCards]]). Page 1 failing fails the
@@ -74,7 +79,7 @@ class BfiSouthbankClient(
     newCards(ListingPages.walk(page => parseCards(HttpRead.page(http, listUrl(page))))(moreCards))
 }
 
-object BfiSouthbankClient {
+object BfiCinemasClient {
 
   /** The list pages' cards, each page's in turn, less any card an earlier page already listed. */
   def newCards(pages: Seq[Seq[Card]]): Vector[Card] =
@@ -86,6 +91,9 @@ object BfiSouthbankClient {
 
   val BaseUrl = "https://cinemas.bfi.org.uk"
 
+  /** How long a page of the site is kept for the other venue: the round's two scrapes land within minutes of each other. */
+  val PageTtl: scala.concurrent.duration.FiniteDuration = scala.concurrent.duration.DurationInt(3).minutes
+
   def listUrl(page: Int): String = s"$BaseUrl/whats-on/show-list-page.partial?page=$page"
   def filmUrl(slug: String): String = s"$BaseUrl/whats-on/$slug"
 
@@ -96,15 +104,16 @@ object BfiSouthbankClient {
    *  to ~30s: the seven list pages, walked in turn, are ~10s of it. */
   val FilmPagesAtOnce = 8
 
-  /** The venue the site gives the Southbank's own screens. */
-  val Venue = "BFI Southbank"
+  /** A venue the site sells: the name it gives it on a performance block, and the line naming the screen. */
+  enum Site(val venue: String, val screen: Regex) {
+    /** The four NFT screens: "NFT1" until 2026-11, "Screen NFT1" since. */
+    case Southbank extends Site("BFI Southbank", """(?:Screen\s+)?(NFT\s*\d+)""".r)
+    /** The one IMAX screen, whose block says "BFI IMAX" on a line of its own. */
+    case Imax extends Site("BFI IMAX, Waterloo", """(BFI IMAX)""".r)
+  }
 
   /** A guard on the page walk: the site lists five or six pages. */
   private val MaxPages = 40
-
-  /** The four NFT screens, on a line of their own: "NFT1" until 2026-11, "Screen NFT1" since. The site
-   *  also sells talks in the BFI Reuben Library. */
-  private val Screen = """(?:Screen\s+)?(NFT\s*\d+)""".r
 
   private val ImageProxyHref = """/_image\?(?:[^#]*&)?href=([^&]+)""".r
 
@@ -120,7 +129,7 @@ object BfiSouthbankClient {
   final case class Card(slug: String, title: String, synopsis: Option[String], runtime: Option[Int],
                         year: Option[Int], image: Option[String], certificate: Option[String] = None)
 
-  private case class Slot(card: Card, showtime: Showtime)
+  private case class Slot(card: Card, facts: FilmFacts, showtime: Showtime)
 
   /** One list page's film cards. */
   def parseCards(html: String): Seq[Card] =
@@ -151,26 +160,34 @@ object BfiSouthbankClient {
     row.select("span").asScala.map(_.text.trim).collectFirst { case y if y.matches("\\d{4}") => y }
       .flatMap(ScraperParse.yearIn)
 
-  /** A film page's performances on a Southbank screen from `today` on: each block in
+  /** A film page's performances at `site` from `today` on: each block in
    *  `section#shows` on the day of the heading nearest before it. */
-  def performances(html: String, today: LocalDate): Seq[Showtime] = {
+  def performances(html: String, today: LocalDate, site: Site): Seq[Showtime] = {
     val shows = Jsoup.parse(html, BaseUrl).select("section#shows h3, section#shows div.performanceDetails").asScala.toSeq
     val dated = shows.scanLeft((Option.empty[LocalDate], Option.empty[Element])) {
       case (_, heading) if heading.tagName == "h3" => (dayOf(heading.text, today), None)
       case ((day, _), block)                       => (day, Some(block))
     }
-    dated.collect { case (Some(day), Some(block)) if !day.isBefore(today) && block.attr("data-ga-vanue").trim.equalsIgnoreCase(Venue) => (day, block) }
+    dated.collect { case (Some(day), Some(block)) if !day.isBefore(today) && block.attr("data-ga-vanue").trim.equalsIgnoreCase(site.venue) => (day, block) }
       .flatMap { case (day, block) =>
         for {
           sale   <- Option(block.selectFirst("a, button"))
           time   <- ScrapeClock.parseHHmm(sale.text)
-          screen <- block.select("p").asScala.map(_.text.trim).collectFirst { case Screen(name) => name }
+          screen <- block.select("p").asScala.map(_.text.trim).collectFirst { case site.screen(name) => name }
         } yield Showtime(
           dateTime   = day.atTime(time),
           bookingUrl = Some(sale.attr("abs:href")).filter(_.startsWith("http")),
-          room       = Some(screen))
+          room       = Some(screen),
+          format     = formatsOf(block.attr("data-ga-show-format")))
       }.distinct
   }
+
+  /** The projection formats the block's `data-ga-show-format` ("IMAX (with laser), 3D", "35mm") names, as the other clients
+   *  spell them; a restoration note ("4K Restoration") is no format. */
+  def formatsOf(attribute: String): List[String] =
+    attribute.split(",").iterator.map(_.trim.toLowerCase(java.util.Locale.ROOT)).flatMap(Formats.get).toList.distinct
+
+  private val Formats = Map("imax (with laser)" -> "IMAX", "imax 70mm" -> "IMAX 70MM", "3d" -> "3D", "35mm" -> "35MM")
 
   /** The date a day heading ("Fri 23 Oct") names, placed in the year that keeps it upcoming. */
   private def dayOf(heading: String, today: LocalDate): Option[LocalDate] =
@@ -181,22 +198,52 @@ object BfiSouthbankClient {
       day      <- ScrapeDates.upcomingDate(dayMonth, today)
     } yield day
 
-  /** The cards joined to their film pages' performances (by slug): one [[CinemaMovie]] per
-   *  film with any. */
-  def films(cards: Seq[Card], dates: Map[String, Seq[Showtime]], cinema: Cinema): Seq[CinemaMovie] = {
+  /** A film page read for a venue: its performances there, and what the page says of the film. */
+  final case class FilmPage(showtimes: Seq[Showtime], facts: FilmFacts)
+
+  object FilmPage {
+    def of(html: String, today: LocalDate, site: Site): FilmPage = FilmPage(performances(html, today, site), filmFacts(html))
+  }
+
+  /** What a film page says of the film, beside its performances: the facts block ("Year", "Director", "Cast", "Country"),
+   *  the full description (the card's synopsis is cut short) and the trailer its dialog embeds. The page offers no running time. */
+  final case class FilmFacts(director: Seq[String] = Nil, cast: Seq[String] = Nil, countries: Seq[String] = Nil,
+                             year: Option[Int] = None, description: Option[String] = None, trailerUrl: Option[String] = None)
+
+  def filmFacts(html: String): FilmFacts = {
+    val page  = Jsoup.parse(html, BaseUrl)
+    val facts = page.select(".show-details .meta-item").asScala.flatMap { item =>
+      for (label <- Option(item.selectFirst("h2")); value <- Option(item.selectFirst("span"))) yield label.text.trim.toLowerCase(java.util.Locale.ROOT) -> value.text.trim
+    }.toMap
+    FilmFacts(
+      director    = facts.get("director").toSeq.flatMap(ScraperParse.commaItems),
+      cast        = facts.get("cast").toSeq.flatMap(ScraperParse.commaItems),
+      countries   = facts.get("country").toSeq.flatMap(ScraperParse.commaItems),
+      year        = facts.get("year").flatMap(ScraperParse.yearIn),
+      description = Some(page.select(".show-details .description .wysiwyg p").asScala.map(_.text.trim).filter(_.nonEmpty).mkString("\n\n")).filter(_.nonEmpty),
+      trailerUrl  = Option(page.selectFirst("dialog iframe[data-src]")).flatMap(i => TrailerEmbed.youTubeId(i.attr("data-src"))).map(id => s"https://www.youtube.com/watch?v=$id"))
+  }
+
+  /** The cards joined to their film pages (by slug): one [[CinemaMovie]] per film with any performance at the venue. */
+  def films(cards: Seq[Card], pages: Map[String, FilmPage], cinema: Cinema): Seq[CinemaMovie] = {
     val slots = for {
       card     <- cards
-      showtime <- dates.getOrElse(card.slug, Nil)
-    } yield Slot(card, showtime)
+      page     <- pages.get(card.slug).toSeq
+      showtime <- page.showtimes
+    } yield Slot(card, page.facts, showtime)
 
     SlotsToMovies.fold(slots, _.card.title, _.showtime) { (title, group, showtimes) =>
-      val card = group.head.card
+      val card  = group.head.card
+      val facts = group.head.facts
       CinemaMovie(
-        movie       = Movie(title, runtimeMinutes = card.runtime, releaseYear = card.year),
+        movie       = Movie(title, runtimeMinutes = card.runtime, releaseYear = card.year.orElse(facts.year), countries = facts.countries),
         cinema      = cinema,
         posterUrl   = card.image,
         filmUrl     = Some(filmUrl(card.slug)),
-        synopsis    = card.synopsis,
+        synopsis    = facts.description.orElse(card.synopsis),
+        cast        = facts.cast,
+        director    = facts.director,
+        trailerUrl  = facts.trailerUrl,
         showtimes   = showtimes,
         externalIds = Map("bfi" -> card.slug),
         ageRating   = card.certificate

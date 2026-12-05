@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.OptionValues
 import clients.tools.{FakeHttpFetch, FixtureFile}
 import models.UkRoster
-import services.cinemas.uk.BfiSouthbankClient
+import services.cinemas.uk.BfiCinemasClient
 
 import java.time.{LocalDate, LocalDateTime}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
@@ -13,20 +13,20 @@ import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 import scala.concurrent.duration._
 import tools.SpecTimeouts
 
-/** Replays a 2026-10-12 capture of cinemas.bfi.org.uk (`WriteBfiSouthbank`): its seven
+/** Replays a 2026-10-12 capture of cinemas.bfi.org.uk (`WriteBfiCinemas`): its seven
  *  `whats-on/show-list-page.partial?page=N` pages and every film page they link, each
  *  trimmed to the film cards and the `section#shows` (day headings and performance blocks)
  *  the client reads.
  *
  *  BFI Southbank never had a showtime from Flicks, its only source. */
-class BfiSouthbankClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class BfiCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private val today   = LocalDate.of(2026, 10, 12)
-  private def scrape(on: LocalDate) = new BfiSouthbankClient(new FakeHttpFetch("bfi"), UkRoster("BfiLondonSouthbank"), on).fetch()
+  private def scrape(on: LocalDate) = new BfiCinemasClient(new FakeHttpFetch("bfi"), UkRoster("BfiLondonSouthbank"), BfiCinemasClient.Site.Southbank, on).fetch()
   private val results = scrape(today)
   private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
 
-  "BfiSouthbankClient.fetch" should "read the Southbank programme Flicks never listed off the BFI's cinemas site" in {
+  "BfiCinemasClient.fetch" should "read the Southbank programme Flicks never listed off the BFI's cinemas site" in {
     results.size shouldBe 118
     results.flatMap(_.showtimes).size shouldBe 350
     results.map(_.cinema).toSet shouldBe Set(UkRoster("BfiLondonSouthbank"))
@@ -55,7 +55,8 @@ class BfiSouthbankClientSpec extends AnyFlatSpec with Matchers with OptionValues
     film.movie.runtimeMinutes shouldBe Some(107)
     film.movie.releaseYear shouldBe Some(1989)
     film.ageRating shouldBe Some("15")
-    film.synopsis.value should startWith ("An ordinary man’s conscience is ignited")
+    // the card's synopsis is cut short: the film page's description is read in its place
+    film.synopsis.value should startWith ("Palcy’s powerful and uncompromising adaptation")
     film.posterUrl.value should startWith ("https://cms.cinemas.bfi.org.uk/storage/media/")
     film.filmUrl.value shouldBe "https://cinemas.bfi.org.uk/whats-on/a-dry-white-season"
   }
@@ -99,7 +100,7 @@ class BfiSouthbankClientSpec extends AnyFlatSpec with Matchers with OptionValues
       override def get(url: String): String = read(url, replay.get(url))
       override def get(url: String, headers: Map[String, String]): String = read(url, replay.get(url, headers))
     }
-    new BfiSouthbankClient(gated, UkRoster("BfiLondonSouthbank"), today).fetch().size shouldBe 118
+    new BfiCinemasClient(gated, UkRoster("BfiLondonSouthbank"), BfiCinemasClient.Site.Southbank, today).fetch().size shouldBe 118
     peak.get should be >= 8
   }
 
@@ -108,15 +109,71 @@ class BfiSouthbankClientSpec extends AnyFlatSpec with Matchers with OptionValues
   private def shows(page: String) =
     FixtureFile.read(s"test/resources/fixtures/bfi/shows-sections/$page.html")
 
-  "BfiSouthbankClient.performances" should "read the blocks of a page that carries no calendar" in {
-    val dryWhite = BfiSouthbankClient.performances(shows("a-dry-white-season"), today)
+  private def imax(http: tools.HttpFetch = new FakeHttpFetch("bfi")) =
+    new BfiCinemasClient(http, UkRoster("BfiLondonImax"), BfiCinemasClient.Site.Imax, today).fetch()
+
+  "The BFI IMAX's client" should "read the Waterloo screen's performances off the same site, which sold them all along" in {
+    val films = imax()
+    films.map(_.movie.title) should contain ("Digger")
+    films.map(_.cinema).toSet shouldBe Set(UkRoster("BfiLondonImax"))
+    films.flatMap(_.showtimes).flatMap(_.room).toSet shouldBe Set("BFI IMAX")
+    films.size shouldBe 16
+    films.flatMap(_.showtimes).size shouldBe 55
+  }
+
+  it should "carry each performance's projection format, and the card's details" in {
+    val digger = imax().find(_.movie.title == "Digger").value
+    digger.showtimes.head.format shouldBe List("IMAX")
+    digger.showtimes.head.bookingUrl.value should startWith ("https://whatson.bfi.org.uk/imax/")
+    digger.filmUrl.value shouldBe "https://cinemas.bfi.org.uk/whats-on/digger"
+    digger.movie.runtimeMinutes shouldBe None   // neither the card nor the page states one
+    digger.movie.releaseYear shouldBe Some(2026)
+  }
+
+  it should "read the film page's director, cast, country, trailer and full description" in {
+    // The facts block and trailer dialog of 2026-12-05's pages (https://cinemas.bfi.org.uk/whats-on/digger) are added to the recorded
+    // film pages of Digger and A Dry White Season; the other recordings predate them and carry none.
+    val digger = imax().find(_.movie.title == "Digger").value
+    digger.director shouldBe Seq("Alejandro G. Iñárritu")
+    digger.cast shouldBe Seq("Tom Cruise", "Riz Ahmed", "Aetheria Angel", "John Goodman")
+    digger.movie.countries shouldBe Seq("USA")
+    digger.trailerUrl shouldBe Some("https://www.youtube.com/watch?v=SdaTRvmndu8")
+    digger.synopsis.value should (startWith ("The most powerful man in the world") and include ("five-time Academy Award-winning"))
+    byTitle("A Dry White Season").director should not be empty
+    byTitle("A Dry White Season").trailerUrl shouldBe None
+  }
+
+  it should "leave the Southbank's screens to that venue" in {
+    imax().flatMap(_.showtimes).flatMap(_.room).filter(_.startsWith("NFT")) shouldBe empty
+  }
+
+  it should "ask the BFI for nothing the Southbank's scrape already read, as the two share one cache of the site's pages" in {
+    val asked  = new java.util.concurrent.ConcurrentLinkedQueue[String]
+    val shared = new _root_.tools.CachingDetailFetch(new FakeHttpFetch("bfi") { override def get(url: String): String = { asked.add(url); super.get(url) } }, 3.minutes)
+    new BfiCinemasClient(shared, UkRoster("BfiLondonSouthbank"), BfiCinemasClient.Site.Southbank, today).fetch()
+    val afterSouthbank = asked.size
+    afterSouthbank should be > 100
+    imax(shared).flatMap(_.showtimes) should not be empty
+    asked.size shouldBe afterSouthbank
+  }
+
+  "BfiCinemasClient.formatsOf" should "name the projection formats the site lists, and none of a restoration note" in {
+    BfiCinemasClient.formatsOf("IMAX (with laser), 3D") shouldBe List("IMAX", "3D")
+    BfiCinemasClient.formatsOf("IMAX 70mm") shouldBe List("IMAX 70MM")
+    BfiCinemasClient.formatsOf("35mm") shouldBe List("35MM")
+    BfiCinemasClient.formatsOf("4K Restoration") shouldBe Nil
+    BfiCinemasClient.formatsOf("") shouldBe Nil
+  }
+
+  "BfiCinemasClient.performances" should "read the blocks of a page that carries no calendar" in {
+    val dryWhite = BfiCinemasClient.performances(shows("a-dry-white-season"), today, BfiCinemasClient.Site.Southbank)
     dryWhite.map(s => (s.dateTime, s.room)) shouldBe Seq(
       LocalDateTime.of(2026, 10, 23, 20, 40) -> Some("NFT3"),
       LocalDateTime.of(2026, 11, 2, 18, 20)  -> Some("NFT4"),
       LocalDateTime.of(2026, 11, 25, 18, 10) -> Some("NFT2"))
     dryWhite.flatMap(_.bookingUrl).foreach(_ should startWith ("https://whatson.bfi.org.uk/"))
     // sold out: a disabled button under its day heading, no booking link
-    BfiSouthbankClient.performances(shows("sold-out-cunk-on-cinema"), today) shouldBe
+    BfiCinemasClient.performances(shows("sold-out-cunk-on-cinema"), today, BfiCinemasClient.Site.Southbank) shouldBe
       Seq(models.Showtime(LocalDateTime.of(2026, 11, 3, 18, 15), None, room = Some("NFT1")))
   }
 
@@ -124,21 +181,21 @@ class BfiSouthbankClientSpec extends AnyFlatSpec with Matchers with OptionValues
     // Captured 2026-11-18 (https://cinemas.bfi.org.uk/whats-on/a-man-for-all-seasons): the site began
     // labelling the screen "Screen NFT1", where it had said "NFT1"; reading only the bare name, every
     // performance was dropped and the venue rode its Flicks fallback, which has no times (2026-11-10..18).
-    BfiSouthbankClient.performances(shows("screen-labelled-a-man-for-all-seasons"), LocalDate.of(2026, 11, 18)).map(s => (s.dateTime, s.room)) shouldBe
+    BfiCinemasClient.performances(shows("screen-labelled-a-man-for-all-seasons"), LocalDate.of(2026, 11, 18), BfiCinemasClient.Site.Southbank).map(s => (s.dateTime, s.room)) shouldBe
       Seq(LocalDateTime.of(2026, 12, 19, 12, 0) -> Some("NFT1"))
   }
 
   it should "leave out the talks the site sells in the BFI Reuben Library" in {
     // UEA Film50's talk on the James Bond franchise, 30 Nov, in the Reuben Library
-    BfiSouthbankClient.performances(shows("reuben-library-talk-james-bond-franchise"), today) shouldBe empty
+    BfiCinemasClient.performances(shows("reuben-library-talk-james-bond-franchise"), today, BfiCinemasClient.Site.Southbank) shouldBe empty
   }
 
-  "BfiSouthbankClient's list walk" should "keep each card once, and go on only while a page adds one" in {
-    def card(slug: String) = BfiSouthbankClient.Card(slug, slug, None, None, None, None)
+  "BfiCinemasClient's list walk" should "keep each card once, and go on only while a page adds one" in {
+    def card(slug: String) = BfiCinemasClient.Card(slug, slug, None, None, None, None)
     val pages = Seq(Seq(card("a"), card("b")), Seq(card("b"), card("c")), Seq(card("a")))
-    BfiSouthbankClient.newCards(pages).map(_.slug) shouldBe Seq("a", "b", "c")
-    BfiSouthbankClient.moreCards(pages.take(2)) shouldBe true
-    BfiSouthbankClient.moreCards(pages) shouldBe false
-    BfiSouthbankClient.moreCards(Seq(Nil)) shouldBe false
+    BfiCinemasClient.newCards(pages).map(_.slug) shouldBe Seq("a", "b", "c")
+    BfiCinemasClient.moreCards(pages.take(2)) shouldBe true
+    BfiCinemasClient.moreCards(pages) shouldBe false
+    BfiCinemasClient.moreCards(Seq(Nil)) shouldBe false
   }
 }

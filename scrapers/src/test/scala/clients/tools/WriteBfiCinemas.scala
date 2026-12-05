@@ -3,22 +3,22 @@ package clients.tools
 import models._
 import org.jsoup.Jsoup
 import tools.RealHttpFetch
-import services.cinemas.uk.BfiSouthbankClient
+import services.cinemas.uk.BfiCinemasClient
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path, Paths}
 import scala.jdk.CollectionConverters._
 
-/** Measure BFI Southbank on cinemas.bfi.org.uk live — film and showtime count and last
+/** Measure BFI Southbank and the BFI IMAX on cinemas.bfi.org.uk live — film and showtime count and last
  *  date — and, with `--record`, re-record every page it reads under
- *  test/resources/fixtures/bfi/ for BfiSouthbankClientSpec.
+ *  test/resources/fixtures/bfi/ for BfiCinemasClientSpec.
  *
  *  A scrape reads ~150 pages of ~170 KB each, nearly all of it markup, styles and scripts
  *  the client never reads, so a recorded page is trimmed to what it does: a list page to
  *  its `article.showCard`s, a film page to its `section#shows` — the day headings and the
  *  performance blocks under them, a sold-out one included (`--trim-only` redoes just that on
  *  the recorded tree). */
-object WriteBfiSouthbank {
+object WriteBfiCinemas {
   private val FixtureTree = Paths.get("test/resources/fixtures/bfi")
 
   def main(args: Array[String]): Unit =
@@ -27,10 +27,12 @@ object WriteBfiSouthbank {
   private def measure(record: Boolean): Unit = {
     val live   = new RealHttpFetch()
     val http   = if (record) new RecordingHttpFetch("bfi", live) else live
-    val movies = new BfiSouthbankClient(http, UkRoster("BfiLondonSouthbank"), VenueClock.system.today(TimeZones.UnitedKingdom)).fetch()
-    val times  = movies.flatMap(_.showtimes)
-    movies.foreach(m => println(s"FILM\t${m.movie.title}\t${m.showtimes.size}\t${m.showtimes.flatMap(_.room).distinct.mkString(",")}"))
-    println(s"MEASURE\t${UkRoster("BfiLondonSouthbank").displayName}\t${movies.size}\t${times.size}\t${times.map(_.dateTime.toLocalDate).maxOption.getOrElse("")}")
+    Seq("BfiLondonSouthbank" -> BfiCinemasClient.Site.Southbank, "BfiLondonImax" -> BfiCinemasClient.Site.Imax).foreach { case (venue, site) =>
+      val movies = new BfiCinemasClient(http, UkRoster(venue), site, VenueClock.system.today(TimeZones.UnitedKingdom)).fetch()
+      val times  = movies.flatMap(_.showtimes)
+      movies.foreach(m => println(s"FILM\t${m.movie.title}\t${m.showtimes.size}\t${m.showtimes.flatMap(_.room).distinct.mkString(",")}"))
+      println(s"MEASURE\t${UkRoster(venue).displayName}\t${movies.size}\t${times.size}\t${times.map(_.dateTime.toLocalDate).maxOption.getOrElse("")}")
+    }
     if (record) trimAll()
   }
 

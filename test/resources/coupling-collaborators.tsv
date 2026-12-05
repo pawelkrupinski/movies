@@ -1299,7 +1299,7 @@ services.cinemas.uk.AdmitOneLayout	collaborator
 services.cinemas.uk.AdmitOnePanelsParser	collaborator
 services.cinemas.uk.AdmitOneScheduleParser	collaborator
 services.cinemas.uk.AdmitOneSlot	data
-services.cinemas.uk.BfiSouthbankClient	collaborator
+services.cinemas.uk.BfiCinemasClient	collaborator
 services.cinemas.uk.CinesyncClient	collaborator
 services.cinemas.uk.CinesyncParser	collaborator
 services.cinemas.uk.CineworldClient	collaborator

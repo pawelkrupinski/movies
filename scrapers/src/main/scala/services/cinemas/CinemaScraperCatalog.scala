@@ -5,7 +5,7 @@ import java.time.Clock
 import scala.concurrent.duration.*
 
 import models.*
-import services.cinemas.uk.{GlitterfishGuideClient, PicturehouseClient, ScottCinemasClient}
+import services.cinemas.uk.{BfiCinemasClient, GlitterfishGuideClient, PicturehouseClient, ScottCinemasClient}
 import services.cinemas.common.{CineamoClient, FlicksClient, FlicksMarket, KinoheldClient, KinoprogrammClient, SecondFeedFacts, WixEventsClient}
 import services.cinemas.common.{CinemaScraper, GatsbyBoxOfficeClient, WebediaMarket, WebediaShowtimesClient}
 import services.cinemas.de.{ArsenalBerlinClient, GermanFeed, GermanSources, RexSchifferstadtClient}
@@ -105,8 +105,11 @@ class CinemaScraperCatalog(
    *  the one URL a platform's film page is read at (`DetailFetchOutcome.ownSitePage`'s `readingHost`), so a film's page is fetched once for the platform. */
   val glitterfishFilmPages: HttpFetch = chainDetailCache("glitterfish", egress.direct, GlitterfishGuideClient.DetailTtl)
   val scottFilmPages: HttpFetch       = chainDetailCache("scott-cinemas", egress.direct, ScottCinemasClient.DetailTtl)
+  /** Where the BFI's two London venues read cinemas.bfi.org.uk: its list pages and every film page hold both venues' performances, so one
+   *  cache serves a round's second venue the first one's reads. Short, as the pages are schedules, not details. */
+  val bfiPages: HttpFetch = chainDetailCache("bfi", egress.direct, BfiCinemasClient.PageTtl)
   /** The UK's hand-wired venues. */
-  val uk: UkScraperCatalog = new UkScraperCatalog(egress, venueClock, flicks, picturehouseFilmPages, glitterfishFilmPages, scottFilmPages)
+  val uk: UkScraperCatalog = new UkScraperCatalog(egress, venueClock, flicks, picturehouseFilmPages, glitterfishFilmPages, scottFilmPages, bfiPages)
 
   // ── Germany (AlloCiné/Filmstarts website-JSON) ───────────────────────────
   private def filmstarts(theaterId: String, cinema: Cinema): WebediaShowtimesClient =

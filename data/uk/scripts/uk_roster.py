@@ -81,6 +81,7 @@ PRIMARY_ARGS = {
     "ticketsolveLayout": ("client", "layout"),
     "quadDerby": (),
     "bfiSouthbank": (),
+    "bfiImax": (),
     "novaCinema": (),
     "theOldCourt": (),
 }

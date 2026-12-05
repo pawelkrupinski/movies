@@ -12,7 +12,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.cinemas.common.{CinemaScraper, FlicksClient, FlicksMarket, GatsbyBoxOfficeClient, MultiListingScraper, SecondFeedFacts}
 import services.cinemas.pl._
 import services.cinemas.us.{AlamoDrafthouseClient, CinemaPlusClient, MitchellTheatresClient, SquarespaceEventsClient, UsChainVenues}
-import services.cinemas.uk.{AdmitOneClient, BridlingtonForumClient, HolyheadCinemaClient, GlitterfishGuideClient, GwynHallClient, JacroSiteClient, LewesDepotClient, TaposProgrammeClient, IndyClient, BfiSouthbankClient, CineworldClient, CurzonClient, CinesyncClient, NovaCinemaClient, OmniplexClient, ImcCinemasClient, KinoDigitalClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient, VeeziSessionsClient, WtwCinemasClient}
+import services.cinemas.uk.{AdmitOneClient, BridlingtonForumClient, HolyheadCinemaClient, GlitterfishGuideClient, GwynHallClient, JacroSiteClient, LewesDepotClient, TaposProgrammeClient, IndyClient, BfiCinemasClient, CineworldClient, CurzonClient, CinesyncClient, NovaCinemaClient, OmniplexClient, ImcCinemasClient, KinoDigitalClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient, VeeziSessionsClient, WtwCinemasClient}
 import services.cinemas.us.{AmcClient, RegalClient}
 import _root_.tools.{CachingDetailFetch, HttpFetch}
 import services.freshness.{Freshness, FreshnessKind}
@@ -638,13 +638,16 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   }
 
   // BFI Southbank never had a Flicks showtime; the BFI's new cinemas site lists its four
-  // NFT screens seven weeks ahead. The BFI IMAX it also sells was read off Flicks alone, so it awaits a source.
+  // NFT screens seven weeks ahead.
   it should "wire BFI Southbank to the BFI's cinemas site" in {
     val c   = catalog(direct = new FakeHttpFetch("bfi"), today = LocalDate.of(2026, 10, 12))
     val bfi = c.all.find(_.cinema == UkRoster("BfiLondonSouthbank")).value
-    bfi shouldBe a [BfiSouthbankClient]
+    bfi shouldBe a [BfiCinemasClient]
     bfi.fetch().flatMap(_.showtimes) should have size 350
-    c.all.find(_.cinema == UkRoster("BfiLondonImax")).value.awaitingSource shouldBe true
+    // the BFI IMAX it also sells is the same site's other venue
+    val imax = c.all.find(_.cinema == UkRoster("BfiLondonImax")).value
+    imax shouldBe a [BfiCinemasClient]
+    imax.fetch().flatMap(_.showtimes) should have size 55
   }
 
   // UK chain venues (Cineworld / Vue / Showcase / Everyman / Odeon) read their own sites,

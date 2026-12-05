@@ -145,7 +145,7 @@ Order by the live tally: 4 (relays, 33 of 70 live wrong listings), then 2, 3, 1,
   re-captured and `scripts/identity-measure` LANDABLE first. `IdentityMeasures.searchQueries` (identity module) calls it too.
 - [x] **Five UK BBFC value lists besides the `CERT` placeholder** (done: `services.titles.BbfcCertificate` owns them; the
   placeholder, Ticketsolve, Spektrix, BFI Southbank and the Gatsby parser read it; `SearchTitles` follows with the fix above): `TicketsolveClient.TitleCertificate`,
-  `SpektrixClient.Bbfc`, `BfiSouthbankClient.BbfcBadge` (adds R18) and `SearchTitles`. One `BbfcCertificate` object
+  `SpektrixClient.Bbfc`, `BfiCinemasClient.BbfcBadge` (adds R18) and `SearchTitles`. One `BbfcCertificate` object
   should own the values and the placeholder derive from it.
 - [x] **The same ingest note shapes are spelled twice** (done 2026-10-18: `TitleRulePlaceholders`' `ASTERISK_NOTE`,
   `RUNTIME_MINS`, `CERT_NOTE`, read by `FormatTags` and the rules alike; no `xtra-rerelease-bracket` exists, so

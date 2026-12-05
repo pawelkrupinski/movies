@@ -342,4 +342,52 @@ class SpektrixClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     storyhouse("A Talent for Murder").ageRating shouldBe Some("15")
     storyhouse("A Talent for Murder").movie.runtimeMinutes shouldBe Some(106)
   }
+
+  // 2026-12-05 captures of two clients that were awaiting a source on retired flicks.co.uk (events and instances of the films kept, three
+  // other events beside them, empty attributes and the fields the client never reads dropped).
+  private def clientOf(client: String, venue: String) =
+    new SpektrixClient(new FakeHttpFetch("spektrix"), client, UkRoster(venue), onDec5).fetch().map(cm => cm.movie.title -> cm).toMap
+
+  "The Connaught Worthing's client" should "list the films its Film flag files, never the theatre's stage shows" in {
+    // `worthingtheatres` sells the Connaught, the Pavilion Theatre, the Assembly Hall and a museum; a film's event carries `attribute_FilmFilm: true`.
+    val worthing = clientOf("worthingtheatres", "ConnaughtTheatreStudioWorthing")
+    worthing should have size 62
+    worthing.values.flatMap(_.showtimes) should have size 149
+    worthing.keySet should contain allOf ("Die Hard", "Dune: Part Three", "Zulu")
+    worthing.keySet should not contain "A Christmas Carol"
+    worthing.keySet should not contain "Ticket Refund Protection"
+  }
+
+  it should "read a film's director, cast, certificate, runtime, poster and screen" in {
+    val dieHard = clientOf("worthingtheatres", "ConnaughtTheatreStudioWorthing")("Die Hard")
+    dieHard.director shouldBe Seq("John McTiernan")
+    dieHard.cast shouldBe Seq("Bruce Willis", "Alan Rickman", "Bonnie Bedelia")
+    dieHard.ageRating shouldBe Some("15")
+    dieHard.movie.runtimeMinutes shouldBe Some(152)
+    dieHard.posterUrl.value should startWith ("https://system.spektrix.com/worthingtheatres/files/")
+    val dune = clientOf("worthingtheatres", "ConnaughtTheatreStudioWorthing")("Dune: Part Three")
+    dune.showtimes should have size 22
+    dune.showtimes.flatMap(_.room).toSet shouldBe Set("1", "2")
+  }
+
+  it should "leave out the booking sheet its descriptions hold in place of a synopsis" in {
+    // "15 - 2h32m\r\nWW - No." is the box office's note on certificate, running time and worldwide release
+    val worthing = clientOf("worthingtheatres", "ConnaughtTheatreStudioWorthing")
+    worthing("Die Hard").synopsis shouldBe None
+    worthing.values.flatMap(_.synopsis).filter(s => s.contains("WW") || s.matches("""(?s).*\\dh\\d*m? - .*""")) shouldBe empty
+    worthing.values.flatMap(_.synopsis).toSet shouldBe Set("French with English Subtitles", "(Contains interval and sneak peak of Dune Part Three)")
+  }
+
+  "Newbury Corn Exchange's client" should "list what carries a film number or is filed as Film, never its theatre, workshops or programmes" in {
+    // `attribute_EventType` is Film, Alternative Content (the relays, which carry the film number the box office reports admissions under),
+    // Live Event, Workshop or Other.
+    val newbury = clientOf("newburycornexchange", "CornExchangeNewburyScreenOne")
+    newbury should have size 33
+    newbury.values.flatMap(_.showtimes) should have size 70
+    newbury.keySet should contain allOf ("Ebenezer (12A)", "RBO: Swan Lake")
+    newbury.keySet.filter(_.contains("Carols")) shouldBe empty
+    newbury("Ebenezer (12A)").showtimes should have size 8
+    newbury("Ebenezer (12A)").ageRating shouldBe Some("12A")
+    newbury("Ebenezer (12A)").showtimes.flatMap(_.room).toSet shouldBe Set("1")
+  }
 }
