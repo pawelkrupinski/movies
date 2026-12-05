@@ -986,6 +986,17 @@ jobs:
                   # The leg's commit status says it too (leg-verdict.sh): the one channel that outlives a job log the runner
                   # stopped shipping, as the germany rows' did in run #2301.
                   echo "${why}: ${LIMIT_MINUTES}-min suite ceiling, load ${load1} / ${load5} / ${load15} on ${host}" > "$RUNNER_TEMP/leg-verdict-why"
+            # A SUITE THAT RAN OUT OF HEAP NAMES WHAT FILLED IT: the test JVM's `-XX:+HeapDumpOnOutOfMemoryError` dump
+            # (`oom-*.hprof`, gigabytes: never kept) read into a class histogram in the log and the summary, then deleted
+            # off the runner's disk. Record scrape fixtures #232's UK order row died at 4 GB with nothing to say why.
+            - name: Name the classes that filled the heap of a suite that ran out of it
+              # Not on the suite's outcome: a recording's suite that dies passes its step with a warning (#232).
+              if: always() && !startsWith(matrix.phase, 'takes')
+              continue-on-error: true
+              shell: bash
+              run: |
+                  find . -maxdepth 3 -name 'oom-*.hprof' -exec timeout 900 python3 scripts/ci/hprof_histogram.py {} + | tee -a "$GITHUB_STEP_SUMMARY"
+                  find . -maxdepth 3 -name 'oom-*.hprof' -delete
 
             # WHAT THIS JOB ASKED THE OUTSIDE WORLD: the live calls of a recording's suite, or of a hermetic leg's
             # pre-suite fill, per external service and outcome -- the worker's own `kinowo_worker_http_total`, dumped by

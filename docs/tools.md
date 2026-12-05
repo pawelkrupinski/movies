@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (314)
+## Landing and CI (315)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -136,6 +136,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/hook-beside.sh` | One check beside the rest (.github/workflows/precommit-check.yml's `check (rest)`; a name for hook_beside.py) | `scripts/ci/hook-beside.sh` | wf precommit-check; 2 tools | hook_beside_test.py | KEEP |
 | `scripts/ci/hook_beside.py` | One check beside the rest (.github/workflows/precommit-check.yml's `check (rest)`) | `scripts/ci/hook_beside.py` | 1 tool | hook_beside_test.py | Python |
 | `scripts/ci/hotspots.py` | The hotspot report's computation: complex and changing sources, from git history and the quality measure | `scripts/ci/hotspots.py` | wf quality-hotspots; skill CLAUDE.md, test-layers; 2 tools | hotspots_test.py | Python |
+| `scripts/ci/hprof_histogram.py` | Which classes filled a JVM's heap: a class histogram (instances and approximate shallow bytes, largest first) | `python3 scripts/ci/hprof_histogram.py` | wf country-convergence-leg | hprof_histogram_test.py | Python |
 | `scripts/ci/in-background.sh` | Run a setup chore in the background of a job and collect its verdict in a later step | `scripts/ci/in-background.sh` | wf ci; 6 tools | in-background-test.sh | KEEP |
 | `scripts/ci/install-actionlint.sh` | Put the pinned actionlint into <dir> (the one install every workflow uses, through .github/actions/install-actionlint) | `scripts/ci/install-actionlint.sh` | 1 tool | install-actionlint-test.sh | KEEP |
 | `scripts/ci/install-apt-package.sh` | Install apt packages on a CI runner without the unbounded wait a plain `apt-get update && apt-get install` has | `scripts/ci/install-apt-package.sh` | wf mirror-pinned-images; 4 tools | install-apt-package-test.sh | KEEP |

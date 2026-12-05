@@ -202,6 +202,8 @@ scripts/ci/free_disk.py
 scripts/ci/free_disk_test.py
 scripts/ci/generated-artefacts-drift.sh
 scripts/ci/harness_aa.py
+scripts/ci/hprof_histogram.py
+scripts/ci/hprof_histogram_test.py
 scripts/ci/identity-drift-check.sh
 scripts/ci/identity-takes-check.sh
 scripts/ci/identity_drift_check.py
