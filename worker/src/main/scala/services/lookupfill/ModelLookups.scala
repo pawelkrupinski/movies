@@ -5,7 +5,7 @@ import services.tmdb.QuestionMemory
 import services.identity.*
 import services.identity.measures.Film
 import services.identity.measures.Listing
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ObservationReads, ProseWords, Question}
+import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ProseWords, Question}
 
 /**
  * The identity model's venue detail and nothing else: a listing's page as venue_pages holds it
@@ -26,10 +26,11 @@ final class VenueDetailLookups(details: VenueDetails) extends IdentityLookups {
  *
  * THE BATCH ADAPTER (docs/design/resolver-answer-snapshot.md, plan step 2): a round of questions ([[fetch]]) is read
  * from the store in one batch per kind; its gaps are checked against the question memory at ONE instant, the clock read
- * once there; the gaps due are asked live side by side on `pool` (each filed as its question's, `reads`), read back from
- * the store in one batch, and those left unanswered remembered at that instant; a gap given up on reads `Failed`. The
- * decision that reads the snapshot it returns asks nothing, reads no clock and files nothing. A question asked alone is
- * read off the store, a gap a round of one.
+ * once there; the gaps due are asked live side by side on `pool`, read back from the store in one batch (a read-back
+ * that observed their filings, so none of them wakes its own question: `ObservationReads.changedBy`), and those left
+ * unanswered remembered at that instant; a gap given up on reads `Failed`. The decision that reads the snapshot it
+ * returns asks nothing, reads no clock and files nothing. A question asked alone is read off the store, a gap a round
+ * of one.
  *
  * Eager for what is new, the rest the fill's (docs/design/identity-questions.md, step 3): a question asked
  * live and left unanswered is remembered (`asks`, the one [[QuestionMemory]]), and while it waits out
@@ -37,7 +38,6 @@ final class VenueDetailLookups(details: VenueDetails) extends IdentityLookups {
  * it when it is due. A newly scraped film's questions, never asked, are asked at once.
  */
 final class StoredFirstLookups(stored: IdentityLookups, live: IdentityLookups, clock: java.time.Clock, asks: LiveAsks = LiveAsks.Always,
-                               reads: ObservationReads = ObservationReads.Untracked,
                                pool: Option[java.util.concurrent.ExecutorService] = None)
     extends ForwardingIdentityLookups(stored) {
   /** A page is never asked live, only read off venue_pages as its reader files it. */
@@ -79,9 +79,8 @@ final class StoredFirstLookups(stored: IdentityLookups, live: IdentityLookups, c
   private def askedAt(due: Seq[Question], now: java.time.Instant): AnswerSnapshot = {
     val queries  = due.collect { case Question.Candidate(query) => query }
     val ids      = due.collect { case Question.FilmRecord(id) => id }
-    val at       = reads.position()
-    val searched = IdentityLookups.onPool(pool, queries)(query => reads.asking(Question.Candidate(query), at)(LiveAsks.read(live.candidates(query))))
-    val recorded = IdentityLookups.onPool(pool, ids)(id => reads.asking(Question.FilmRecord(id), at)(LiveAsks.read(live.film(id))))
+    val searched = IdentityLookups.onPool(pool, queries)(query => LiveAsks.read(live.candidates(query)))
+    val recorded = IdentityLookups.onPool(pool, ids)(id => LiveAsks.read(live.film(id)))
     val refiled  = stored.fetch(AnswerSource.Questions(searches = queries, records = ids)) // reread: each gap as the store holds it once its live ask filed it
     val read = refiled.copy(
       searches = refiled.searches.map { case (query, answer) => query -> answer.orElse(searched(query).answer) },

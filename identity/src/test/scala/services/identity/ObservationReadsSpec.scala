@@ -4,58 +4,89 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{CandidateQuery, ObservationReads, Question}
 
-/** Which questions a change wakes: those that read the key before it changed. The question whose own ask filed it has
- *  read what it filed (`StoredFirstLookups`), and one asked after the change read the new value -- neither is asked
- *  again. A change no question filed (a venue page read, a sweep's re-fetch) wakes every reader, as it always did. */
+/** Which questions a change wakes (the owner, 2026-12-05: "never allow a relevant fact arriving to be missed - for it not
+ *  to kick off reevaluation"): every question that read the key, unless the read it holds observed the change -- its
+ *  fetch began at or after the change's position on the feed. Never by origin: who filed it, or in which round, excuses
+ *  no one. A round's live asks file, then the round reads its gaps back (`StoredFirstLookups.fetch`): that read-back
+ *  observed every filing before it, so the round's own filings wake none of its questions, and one after it wakes. */
 class ObservationReadsSpec extends AnyFlatSpec with Matchers {
 
   private val (earlier, filer, later) = (CandidateQuery.Title("Before"), CandidateQuery.Title("Filer"), CandidateQuery.Title("After"))
   private def asked(reads: ObservationReads, query: CandidateQuery)(body: => Unit = ()) =
     reads.asking(Question.Candidate(query)) { reads.read("k"); body }
+  /** A live ask's filing of "k" on the thread asking `query`, as the batch adapter's live asks ran (`ModelLookups`). */
+  private def filedBy(reads: ObservationReads, query: CandidateQuery, at: Long) = reads.asking(Question.Candidate(query), at)(reads.changed())
 
-  "a change a question filed" should "wake every earlier reader but its filer, and no later one" in {
+  "a change" should "wake every question whose read began before it, and none whose read began after" in {
     val reads = new ObservationReads
     asked(reads, earlier)()
-    var change = Option.empty[ObservationReads.Change]
-    asked(reads, filer) { change = Some(reads.changed()) }
+    val change = filedBy(reads, filer, reads.position())
+    asked(reads, filer)() // the round's read-back, after its own filing
     asked(reads, later)()
-    reads.changedBy(Map("k" -> change.get)).queries shouldBe Set(earlier)
+    reads.changedBy(Map("k" -> change)).queries shouldBe Set(earlier)
   }
 
-  // Two filings of one key in one drain window merge into one change (IdentityModelService's queue). Only the newest
-  // filer has read what the key now holds: the earlier one read content the later filing replaced, so it is asked
-  // again. Excusing both left Odeon's "Catching Fire (2026)" holding a search read from before the fill's record of
-  // 101299 replaced it, on Sunrise on the Reaping (Main #2716, HardClusterConvergence's outage pass, 1 run in 8).
-  it should "wake, of two filers of one key merged, the one whose filing the other replaced" in {
+  // (b) The round's live ask files, then its batched read-back reads the key at a later position: the read-back
+  // observed the filing, so the round's question is not woken by it -- no self-loop, whoever filed it.
+  "a round's own filing its read-back observed" should "not wake the round's question" in {
+    val reads  = new ObservationReads
+    val round  = reads.position()
+    val change = filedBy(reads, filer, round)
+    reads.asking(Question.Candidate(filer), reads.position())(reads.read("k")) // the read-back
+    reads.changedBy(Map("k" -> change)).queries shouldBe empty
+  }
+
+  // (a) A slow live ask (a retry, a long response) files after the round's read-back read the key: that read did not
+  // observe it, so the question is woken -- though the filing ran on the thread asking that very question.
+  "a filing after the round's read-back" should "wake the question, though its own live ask filed it" in {
+    val reads    = new ObservationReads
+    val question = Question.Candidate(filer)
+    val round    = reads.position()
+    val started, answered = new java.util.concurrent.CountDownLatch(1)
+    val thread = java.util.concurrent.Executors.newSingleThreadExecutor()
+    try {
+      def lateFiling[C](file: => C) =
+        thread.submit((() => reads.asking(question, round) { started.countDown(); answered.await(); file }): java.util.concurrent.Callable[C])
+      val late = lateFiling(reads.changed())
+      started.await()
+      reads.asking(question, reads.position())(reads.read("k")) // the read-back, before the slow ask files
+      answered.countDown()
+      reads.changedBy(Map("k" -> late.get())).queries shouldBe Set(filer)
+    } finally thread.shutdownNow()
+  }
+
+  // Origin excuses no one: a question that filed a key and has not read it since read it before its own filing.
+  "a question's own filing it never read back" should "wake it" in {
     val reads = new ObservationReads
-    var first, second = Option.empty[ObservationReads.Change]
-    asked(reads, earlier) { first = Some(reads.changed()) }
-    asked(reads, filer) { second = Some(reads.changed()) }
-    reads.changedBy(Map("k" -> first.get.merge(second.get))).queries shouldBe Set(earlier)
-    reads.changedBy(Map("k" -> second.get.merge(first.get))).queries shouldBe Set(earlier)
+    val change = reads.asking(Question.Candidate(filer)) { reads.read("k"); reads.changed() }
+    reads.changedBy(Map("k" -> change)).queries shouldBe Set(filer)
   }
 
-  // The batch adapter (StoredFirstLookups.fetch) reads a gap back from the store after its live ask filed it, as a fetch
-  // of its own: the question's position moves past its own filing. The model's corpus still holds the record it read
-  // before -- Failed, its 503 given up on -- so the question it holds open is woken whatever its position: the outage
-  // pass's 2013 "Catching Fire" left Odeon's listing on Sunrise on the Reaping after TMDB came back (Main #3325).
-  "a change a question filed" should "wake it while the model holds it open, though it was read again after its filing" in {
-    val reads = new ObservationReads
-    var change = Option.empty[ObservationReads.Change]
-    asked(reads, filer) { change = Some(reads.changed()) }
-    asked(reads, filer)() // read back after its own filing
-    asked(reads, later)()
-    reads.changedBy(Map("k" -> change.get), holdsOpen = Set(Question.Candidate(filer), Question.Candidate(later))).queries shouldBe Set(filer, later)
-    reads.changedBy(Map("k" -> change.get)).queries shouldBe empty
-  }
-
-  "a change no question filed" should "wake every question that reads the key" in {
+  // (e) A change filed by another round's question, or by none (a venue page read, a sweep's re-fetch): every question
+  // whose read began before it is woken.
+  "a change from another round" should "wake every question that read the key before it" in {
     val reads = new ObservationReads
     asked(reads, earlier)()
-    val change = reads.changed()
     asked(reads, later)()
-    reads.changedBy(Map("k" -> change)).queries shouldBe Set(earlier, later)
+    val other = filedBy(reads, filer, reads.position())
+    reads.changedBy(Map("k" -> other)).queries shouldBe Set(earlier, later)
+    val none  = reads.changed()
+    reads.changedBy(Map("k" -> none)).queries shouldBe Set(earlier, later)
     reads.changedBy(Seq("k")).queries shouldBe Set(earlier, later)
+  }
+
+  // (c) The model holds a question's answer in more than one place: the corpus keeps the record it read through an
+  // outage (Failed, given up on) while a family's round reads it again after filing it. The question's one position is
+  // the round's read-back, which observed the filing; the corpus's copy did not, so a question the model holds open is
+  // woken whatever its position (Main #3325: the outage pass's 2013 "Catching Fire" left Odeon's listing on Sunrise on
+  // the Reaping after TMDB came back).
+  "a change a question's read-back observed" should "still wake it while the model holds it open" in {
+    val reads = new ObservationReads
+    val change = filedBy(reads, filer, reads.position())
+    asked(reads, filer)() // read back after the filing
+    asked(reads, later)()
+    reads.changedBy(Map("k" -> change), holdsOpen = Set(Question.Candidate(filer), Question.Candidate(later))).queries shouldBe Set(filer, later)
+    reads.changedBy(Map("k" -> change)).queries shouldBe empty
   }
 
   "a key every question reads" should "be held as one string, whichever copy of it each read named" in {

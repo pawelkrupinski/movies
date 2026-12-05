@@ -53,9 +53,9 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
     // The first scan is the baseline and reports nothing. A scan a failed read stopped short is not
     // the whole store: the pages past it stay gaps only until the next settle scans again, which
     // reports every answer it moved — a page the model found a gap is re-asked then.
-    val before = state.get()
+    // announced once in place, as `rereadOne` does: a read at or after a change's position reads its content
+    val before = state.getAndSet(Held(read, scanned = true, complete = reachedEnd.isComplete))
     before.movedBy(read).foreach(key => changed(keyOf(key._1, key._2)))
-    state.set(Held(read, scanned = true, complete = reachedEnd.isComplete))
   }
 
   /** The pages announced since read again, each un-noted as it is read ([[settle]] once a scan was complete). */

@@ -663,7 +663,11 @@ allocation or a layer over the old one is redesigned to a simpler shape; where t
 2026-12-05: "new facts should always update identity"): a question is keyed by what it asks with, so a new fact (a
 director, an original title, a year, an id, a venue's title) is a new question with its own bounded budget, never held
 back by an old one's not-found or give-up; a lookup that reads a fact outside a question's key (`ImdbIdQuery`) is
-re-asked when it changes (`MergeRetrigger`), and a change adding an input to a lookup adds it to its key or retrigger.
+re-asked when it changes (`MergeRetrigger`), and a change adding an input to a lookup adds it to its key or retrigger. **No
+arriving fact is missed** (the owner, 2026-12-05: "as a rule never allow a relevant fact arriving to be missed - for it not to
+kick off reevaluation"): a change to anything a decision read wakes that decision, unless the decision already read that
+exact version -- the change's position on the feed at or below the position its read observed. Only "already seen this
+version" suppresses a wake-up, NEVER origin (same round, same asker, same thread): `ObservationReads.changedBy`.
 a test; a listing JOINING a cluster with a settled take is served that take with the whole cluster until the agreement
 settles, every listing then changing once (the owner, 2026-12-05: "keep current take for everyone including new one until
 it changes"; `StandingTakes`). (R2) **pure and simple**, as "Pure and simple" (Design rules) says: decisions stay pure; a step adding passes, rounds,

@@ -167,7 +167,7 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
         now.films.computeIfAbsent(tmdbId, _ => filmOf(prefetched.document))
       // Held with no record -- one response of its two filed, or a search's hit only -- is read again from the store, as
       // a document held absent is: a drain falling between the two responses' filings prefetched it so, the gap's live ask
-      // files the other, and its filing wakes no one, the asker's own (Main #2712, #2716, #2717).
+      // files the other, and the read-back after that filing observed it, so the filing wakes no one (Main #2712, #2716, #2717).
       case _ => filmOf(storedDocument(TmdbKind.Film, tmdbId.toString))
     } }
 

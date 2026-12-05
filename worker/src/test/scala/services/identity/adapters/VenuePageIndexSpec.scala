@@ -108,15 +108,7 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
   // A failed read is not data: a first scan a Mongo error stopped short read as the whole store left
   // every page past the failure a gap until that page happened to be read again.
   "A first scan stopped short by a failed read" should "be scanned again at the next settle, reporting the pages it missed" in {
-    val pages = new InMemoryVenuePageStore
-    pages.put(VenuePage(VenuePageKey(Group, "http://a"), VenuePage.Read(Full), clock.instant()))
-    pages.put(VenuePage(VenuePageKey(Group, "http://b"), VenuePage.Read(Full), clock.instant()))
-    var failNextScan = true
-    val failing = new tools.ForwardingVenuePageStore(pages) {
-      override def foreach(onPage: VenuePage => Unit): tools.ScanOutcome =
-        if (failNextScan) { failNextScan = false; pages.get(VenuePageKey(Group, "http://a")).foreach(onPage); tools.ScanOutcome.of(whole = false, "scan fails on purpose") }
-        else pages.foreach(onPage)
-    }
+    val failing = firstScanStopsShort()
     val reported = scala.collection.mutable.ArrayBuffer.empty[String]
     val index    = new VenuePageIndex(failing, reported += _)
     val enricher = new FakeDetailEnricher(KinoApollo, Group)
@@ -125,6 +117,32 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     index.settle()
     index.answer(enricher, "http://b") shouldBe Some(Some(Full))
     reported.toSeq shouldBe Seq(VenuePageIndex.keyOf(Group, "http://b"))
+  }
+
+  // A change wakes only the questions whose read began before its position (ObservationReads.changedBy): a page must
+  // answer its new content by the time it is announced, or a read between the two would be excused holding the old one.
+  "A page a rescan moved" should "answer its new content by the time it is announced" in {
+    val failing = firstScanStopsShort()
+    val enricher = new FakeDetailEnricher(KinoApollo, Group)
+    val answered = scala.collection.mutable.ArrayBuffer.empty[Option[Option[FilmDetail]]]
+    var index: VenuePageIndex = null
+    index = new VenuePageIndex(failing, _ => answered += index.answer(enricher, "http://b"))
+    index.settle()
+    index.settle()
+    answered.toSeq shouldBe Seq(Some(Some(Full)))
+  }
+
+  /** Pages a and b read into venue_pages, whose first scan fails after a: b is read only by the next. */
+  private def firstScanStopsShort(): tools.ForwardingVenuePageStore = {
+    val pages = new InMemoryVenuePageStore
+    pages.put(VenuePage(VenuePageKey(Group, "http://a"), VenuePage.Read(Full), clock.instant()))
+    pages.put(VenuePage(VenuePageKey(Group, "http://b"), VenuePage.Read(Full), clock.instant()))
+    var failNextScan = true
+    new tools.ForwardingVenuePageStore(pages) {
+      override def foreach(onPage: VenuePage => Unit): tools.ScanOutcome =
+        if (failNextScan) { failNextScan = false; pages.get(VenuePageKey(Group, "http://a")).foreach(onPage); tools.ScanOutcome.of(whole = false, "scan fails on purpose") }
+        else pages.foreach(onPage)
+    }
   }
 
   "A venue page" should "be a gap until it is read into venue_pages" in {

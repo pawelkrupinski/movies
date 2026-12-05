@@ -142,7 +142,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
       retained   = services.identitymodel.ListingRetainer.Settings(identityRetainedStore, () => identityHeldBefore(),
         configuration.identityRetentionWindow(WorkerWiring.DefaultRetentionWindow).duration),
       gate       = services.identitymodel.ModelInputGate.Settings(identityModelReadiness(pageWait), identityPendingStore))
-    identityTmdbStore.onChanged(model.filed)
+    identityTmdbStore.onChanged(model.observed)
     model
   }
   /** The model's TMDB and IMDb answers from its normalized store, and venue details from venue_pages
@@ -169,7 +169,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
     val counted = new services.lookupfill.LiveAsks.Counted(identityLookupFetch)
     new services.lookupfill.StoredFirstLookups(storedLookups(reads),
       new services.lookupfill.TmdbIdentityLookups(tmdbClientOver(counted), new services.enrichment.ImdbClient(counted), Nil), clock,
-      identityLiveAsks, reads, pool)
+      identityLiveAsks, pool)
   }
   /** Which of the model's gaps are asked live, and when one is given up on: the question memory's. */
   protected def identityLiveAsks: services.lookupfill.LiveAsks = services.lookupfill.LiveAsks.remembered(identityQuestionMemory)

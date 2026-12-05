@@ -7,15 +7,15 @@ package services.identity.vocabulary
  * exactly the questions that read it ([[changedBy]]).
  *
  * Filled while the model asks (the source that reads the store names the question -- the batch adapter's store,
- * `StoredTmdbLookups.fetch`, each question of its round in turn -- and the store's readers name the keys); a live ask
- * filing an answer, on the thread it is asked on, is named as its question's too: the question being asked is each
- * thread's own. A model batch asks each question once (`BatchAnswers`), so two asks of one question never
- * file over each other. A question read again is filed again, so a key it no longer reads is dropped
- * when its question is next asked ([[forget]]). Its fetch's position on the change feed ([[position]]) is when it is read
- * from: a change after it wakes the question, though the question's own ask came later.
+ * `StoredTmdbLookups.fetch`, each question of its round in turn -- and the store's readers name the keys): the question
+ * being asked is each thread's own. A model batch asks each question once (`BatchAnswers`), so two asks of one question
+ * never file over each other. A question read again is filed again, so a key it no longer reads is dropped
+ * when its question is next asked ([[forget]]). Its fetch's position on the change feed ([[position]]) is the version
+ * it read: a change after it wakes the question, whoever filed it (the owner, 2026-12-05: "never allow a relevant fact
+ * arriving to be missed"); only a read that began at or after a change observed it.
  */
 class ObservationReads private[identity] (keysOf: java.util.concurrent.ConcurrentHashMap[Question, ObservationReads.Asked]) {
-  import ObservationReads.{Asked, Change, Readers}
+  import ObservationReads.{Asked, Readers}
   def this() = this(new java.util.concurrent.ConcurrentHashMap[Question, ObservationReads.Asked]())
   private val asking  = new ThreadLocal[Option[Question]] { override def initialValue() = None }
   // Each key's readers under ONE string of it: the stores build a key afresh on every read (`TmdbStore.keyOf`, a venue
@@ -84,11 +84,10 @@ class ObservationReads private[identity] (keysOf: java.util.concurrent.Concurren
       if (held != null) { held.remove(question); readers.computeIfPresent(key, ObservationReads.DropEmpty) }
     })
 
-  /** New content was filed (under the key the caller pairs it with), now: by the question this thread is asking, if it
-   *  is asking one. */
-  def changed(): Change = Change(ticks.incrementAndGet(), asking.get, filed = asking.get.isDefined)
-  /** New content, now, filed by no question's ask: a venue page read, a sweep's re-fetch. */
-  def announced(): Change = Change(ticks.incrementAndGet(), None, filed = false)
+  /** New content was filed (under the key the caller pairs it with), now: its position on the change feed. Its content
+   *  is in place before it is announced, so a read beginning at or after the position reads it. Two changes of one key
+   *  merge to the later position: a read between them read what the later replaced. */
+  def changed(): Long = ticks.incrementAndGet()
 
   /** The readers of `key` now. */
   private def readersOf(key: String): Set[Question] = Option(readers.get(key)).fold(Set.empty[Question])(_.questions)
@@ -96,20 +95,18 @@ class ObservationReads private[identity] (keysOf: java.util.concurrent.Concurren
   /** The questions whose answers new content under `keys` can change: every question that reads one. */
   def changedBy(keys: Iterable[String]): AnswersChanged = answersOf(keys.flatMap(readersOf).toSet)
 
-  /** The questions whose answers each change can have changed: those that read its key and whose fetch began before it,
-   *  but not the one that filed its newest content -- it has read what the key holds -- unless the model still `holdsOpen` it
-   *  (holds it unanswered: [[IncrementalResolver.holdsOpen]]), and, for a change no question filed, every reader. The
-   *  model holds a question's answer in more than one place: a family's resolve asks a film's record for itself
-   *  (`CandidateGeneration.records`) while the corpus holds the record it read before, and the family's live ask filing
-   *  it left the corpus's gap open for good -- every later filing of it the same content, announced to no one (Main
-   *  #2712, #2716, #2717: 359 UK records, the 2013 "Catching Fire" among them, never read after a TMDB outage). A question
-   *  the model holds open is woken whatever its position: its read here can be newer than the model's copy (the batch
-   *  adapter reads a gap back after its live ask filed it, `StoredFirstLookups.fetch`; Main #3325). */
-  def changedBy(changes: Map[String, Change], holdsOpen: Question => Boolean = _ => false): AnswersChanged =
-    answersOf(changes.toSeq.flatMap { case (key, change) =>
-      readersOf(key).filter(question =>
-        !change.filed || holdsOpen(question) ||
-          (Option(keysOf.get(question)).forall(_.at < change.at) && !change.newestFiler.contains(question)))
+  /** The questions whose answers each change (a key, and its position: [[changed]]) can have changed: every question
+   *  that read its key, unless its read began at or after the change -- it read that version. Who filed the change
+   *  excuses no one: a question's own live ask filed what it read only if it read it back after (the batch adapter's
+   *  read-back, `StoredFirstLookups.fetch`); a filing after that read-back (a slow ask, a retry) wakes it. And a question
+   *  the model `holdsOpen` (holds unanswered: [[IncrementalResolver.holdsOpen]]) is woken whatever its position: the
+   *  model holds a question's answer in more than one place -- a family's resolve asks a film's record for itself
+   *  (`CandidateGeneration.records`) while the corpus holds the record it read before -- and the index one position a
+   *  question, its latest read's, which the corpus's unanswered copy never read (Main #2712, #2716, #2717, #3325: the 2013
+   *  "Catching Fire" left on Sunrise on the Reaping after a TMDB outage). */
+  def changedBy(changes: Map[String, Long], holdsOpen: Question => Boolean = _ => false): AnswersChanged =
+    answersOf(changes.toSeq.flatMap { case (key, at) =>
+      readersOf(key).filter(question => holdsOpen(question) || !Option(keysOf.get(question)).exists(_.at >= at))
     }.toSet)
 
   private def answersOf(questions: Set[Question]): AnswersChanged =
@@ -157,15 +154,6 @@ object ObservationReads {
     def keys: Set[String] = held.get
     def reads(key: String): Boolean = held.get.contains(key)
     def add(key: String): Unit = { var was = held.get; while (!was(key) && !held.compareAndSet(was, was + key)) was = held.get }
-  }
-
-  /** A key's change: announced at `at` (the latest of several merged), its newest content filed by `newestFiler`'s own
-   *  ask, when every announcement of it was `filed` by a question; a change anyone else announced wakes every reader.
-   *  Merged, only the newer filing's filer is kept: an earlier filer read content the newer filing replaced, so it is
-   *  woken like any other reader (Main #2716: excusing every filer left one holding a superseded search). */
-  final case class Change(at: Long, newestFiler: Option[Question], filed: Boolean) {
-    def merge(other: Change): Change =
-      Change(at max other.at, if (other.at >= at) other.newestFiler else newestFiler, filed && other.filed)
   }
 
   /** An index of the searches alone (`agreement.SearchFilings`): a record or a page asked under it names nothing. */

@@ -54,9 +54,9 @@ object AnswerChanges { val Unknown: AnswerChanges = _ => None }
  * The one feed answers are announced on, whichever store filed them: a key per filing (a TMDB document's
  * `<collection>:<id>`, a family answer's `<family>|<kind>|<text>`, a venue page's detail key). Each store decides what
  * counts as a filing — the TMDB store a document whose value moved, the family store every answer it files, the venue
- * page index a page whose answer moved at a settle — and publishes it here. Readers subscribe (called on the publishing
- * thread, in order: what the model reads of the asking thread, `ObservationReads.changed`, is that thread's), or count
- * the keys they read through a [[AnswerFeed.View]] of their own.
+ * page index a page whose answer moved at a settle — and publishes it here, once its content is in place. Readers
+ * subscribe (called on the publishing thread, in order: the model's change position, `ObservationReads.changed`, is
+ * taken after the filing), or count the keys they read through a [[AnswerFeed.View]] of their own.
  */
 trait AnswerFeed {
   /** Announces a filing under `key`: counted by every view accepting it, then handed to every subscriber, on this thread. */

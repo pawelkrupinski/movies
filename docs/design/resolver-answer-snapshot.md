@@ -515,6 +515,11 @@ simplicity, easy to reason is paramount" (CLAUDE.md, Design rules, "Simplicity f
   when any of them changes; before 2026-12-05 the reported years and venue titles were missing from that list
   (`MergeRetriggerSpec`). The record #232 case (six PL films gaining IMDb ids on day 2) was the recording's own gap: its
   legs ran without TMDB's `external_ids` answers (746cba7030); prod holds all six ids.
+  **No arriving fact is missed** (the owner, 2026-12-05: "as a rule never allow a relevant fact arriving to be missed -
+  for it not to kick off reevaluation"): a change to anything a decision read wakes that decision unless the decision
+  already read that exact version -- the change's position on the feed is at or below the position its read observed.
+  Only "already seen this version" suppresses a wake-up; origin never does (same round, same asker, same thread). Held
+  by `ObservationReads.changedBy` (step D below).
 
 ### Items 1-8 against stages 5a-c, under R2
 
@@ -726,6 +731,37 @@ Left for (b)-(c): `ObservationReads.asking` itself (the thread-local now lives i
 ask only: the stores still name keys through `read`, so the snapshot does not yet carry each question's keys),
 `StoredTmdbLookups`' prefetch holding (kept for the replays' memo, `tools.MemoLookups`, which compiles into older refs),
 `LiveAsks` as a trait, and the agreement stage's blind waits naming their questions (R1, every wait ends).
+
+### Step D: the round is the unit; a wake is suppressed only by the version read (2026-12-05)
+
+The owner's "D: make the round the unit", with its gap fixed. `ObservationReads` did two jobs through its thread-local:
+it named each store read as the asking question's (the read side), and it named the question whose live ask filed a
+change (`changed()` read the thread-local), which `changedBy` then excused. The second is gone: a change is a POSITION
+on the feed, nothing more, and a reader of its key is woken unless its read began at or after that position (or the
+model holds it open, below). The round's batched read-back (`StoredFirstLookups.fetch`, `// reread:`) begins after
+every filing of its live asks, so it observed them: no self-loop, and no cross-gap wake either -- a gap reading what a
+neighbour of its round filed read it after that filing (TmdbStoreSpec, "a round whose gaps' live asks file what each
+other reads", 0 families resolved again). A filing after the read-back (a slow ask, a retry) wakes the question, whoever
+filed it (ObservationReadsSpec; under the filer tag it was excused, and missed unless the corpus held it open).
+
+Gone: `ObservationReads.Change` (its `newestFiler`, its `filed` flag and the merge rule Main #2716 needed), `announced()`
+apart from `changed()` (a venue page read and a TMDB filing are one kind of change), `IdentityModelService.filed` beside
+`observed`, and the live asks' `asking` wrappers in `StoredFirstLookups` with its `reads` parameter. A reader no longer
+holds who filed what, which merge keeps which filer, or which changes wake every reader regardless of position.
+
+Kept, and why:
+- **A question the model holds open is woken whatever its position** (5b2ca1662b, Main #3325). It is the same rule, not
+  an exception to it: the model keeps one question's answer in more than one place (the corpus's records beside a
+  family's own `CandidateGeneration.records`), but the index keeps ONE position per question, the latest read's. A
+  family's round reading a record back after filing it does not refresh the corpus's `Failed` copy, which never read
+  that version; "held open" is that copy saying so. TmdbStoreSpec's "a record given up on in an outage and filed by
+  another round once TMDB is back" fails without it.
+- **The read side's thread-local** (`asking` / `read`). Carrying each question's keys in the snapshot instead threads key
+  lists through `StoredTmdbLookups`' readers, the venue page reader (`VenuePageDetailEnricher`, whose key the store does
+  not know) and the agreement's `AskedSearches` (the 2b analysis): more parameters and places to look for one
+  thread-local fewer. Not done.
+- `VenuePageIndex.rescan` now swaps its answers in before announcing what moved, as `rereadOne` always did: a read at or
+  after a change's position must see its content, or the position rule would excuse a read of the old answer.
 
 ### Step 2c: the blind waits name their questions (2026-12-05)
 

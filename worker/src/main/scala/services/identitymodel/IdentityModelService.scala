@@ -108,7 +108,8 @@ final class IdentityModelService(
 ) extends Logging {
 
   private val venues       = new ConcurrentHashMap[String, Seq[Listing]]()
-  private val observations = new ConcurrentHashMap[String, ObservationReads.Change]()
+  /** Each changed key, at the latest position it changed at ([[ObservationReads.changed]]). */
+  private val observations = new ConcurrentHashMap[String, java.lang.Long]()
   private var model: Option[IncrementalResolver] = scala.None
   /** The model's input gate (fix 1): the listings whose newest version is held on their own questions, read and moved on
    *  the model's thread. */
@@ -119,15 +120,12 @@ final class IdentityModelService(
    *  — and the measurement, replaying recordings, could not tell which prod held). */
   def venueScraped(venue: String, listings: Seq[Listing]): Unit = { venues.put(venue, listings); wake() }
 
-  /** New content was filed under `key` (the venue page index, the proposal index): every question that reads it is
-   *  asked again. */
-  def observed(key: String): Unit = queue(key, reads.announced())
-  /** New content was filed under `key` in the TMDB store, by whichever question's ask fetched it, if one did: that
-   *  question has read what it filed, and the questions asked since read it too, so only those asked before it are
-   *  asked again ([[ObservationReads.changedBy]]). A take-up over an empty store files every answer it asks for, and
-   *  each woke its own question: its first drain resolved every family a second time (Germany sample, 2026-10-14). */
-  def filed(key: String): Unit = queue(key, reads.changed())
-  private def queue(key: String, change: ObservationReads.Change): Unit = { observations.merge(key, change, (held, now) => held.merge(now)); wake() }
+  /** New content was filed under `key` (the TMDB store, the venue page index): every question that read it before now
+   *  is asked again, whoever filed it; one whose read began after it read it ([[ObservationReads.changedBy]]). A round's
+   *  live asks file, then the round reads its gaps back (`StoredFirstLookups.fetch`), so a take-up over an empty store
+   *  wakes none of its own questions by its filings (Germany sample, 2026-10-14: each woke its own, and the first drain
+   *  resolved every family a second time). */
+  def observed(key: String): Unit = { observations.merge(key, reads.changed(), (held, now) => math.max(held, now)); wake() }
 
   /** Drain soon: `quiet` after the last event of a burst, never more than `settle` after its first — so a burst several
    *  venues land in is resolved together, as the fixed `settle` period batched it, and an event alone is taken in within
@@ -265,7 +263,7 @@ final class IdentityModelService(
   private def drainAt(now: Long): Option[ModelBatch] = model.flatMap { engine =>
     settlePages()
     val scraped = venues.keySet.asScala.toSeq.flatMap(venue => Option(venues.remove(venue)).map(venue -> _))
-    val changes = observations.keySet.asScala.toSeq.flatMap(key => Option(observations.remove(key)).map(key -> _)).toMap
+    val changes = observations.keySet.asScala.toSeq.flatMap(key => Option(observations.remove(key)).map(key -> _.longValue)).toMap
     admit(engine, scraped)
     val (gated, promoted) = inputGate.admit(engine, scraped, now)
     Option.when(IdentityModelService.worthResolving(scraped.size, changes.size, promoted.size))(
@@ -274,7 +272,7 @@ final class IdentityModelService(
 
   /** The batch a drain resolves: the listings `scrapedSeen` the model takes in and those it lets go, and the changed observations. */
   private def resolveBatch(engine: IncrementalResolver, scraped: Seq[(String, Seq[Listing])],
-                           changes: Map[String, ObservationReads.Change], scrapedSeen: Seq[Listing], now: Long): ModelBatch = {
+                           changes: Map[String, Long], scrapedSeen: Seq[Listing], now: Long): ModelBatch = {
     val started = tools.Stopwatch.start()
     val before  = engine.familiesResolved
     // a held listing's stand-in (its version under the key its venue billed it by before) stays until it is taken in

@@ -178,14 +178,10 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val titles   = services.movies.SingleCountryNormalizer.titleNormalizer
     val listings = Listing.distinct(Listing.all(Seq(Multikino -> Seq(CinemaMovie(Movie("Lalka", releaseYear = Some(2025)), Multikino, None,
       Some("Multikino/Lalka"), None, Nil, Nil, Seq(Showtime(java.time.LocalDateTime.of(2026, 10, 1, 18, 0), None))))), titles))
-    var model  = Option.empty[IncrementalResolver]
-    val service = new IdentityModelService(
-      () => { val m = new IncrementalResolver(new TrackedLookups(new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, reads), reads), titles, IdentityCalibration.resolver); model = Some(m); m },
-      reads, () => listings, titles, scala.concurrent.duration.Duration(1, "second"), java.util.concurrent.Executors.newSingleThreadScheduledExecutor(), clock = _root_.tools.SpecClock.Pinned)
-    w.store.onChanged(service.observed)
+    val (service, model) = modelOver(w, reads, listings, new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, reads))
     service.takeUp()
-    model.get.decisions.flatMap(_.film) shouldBe empty
-    val gaps = model.get.gaps
+    model().decisions.flatMap(_.film) shouldBe empty
+    val gaps = model().gaps
     gaps.queries should not be empty
 
     // The fill: each gap asked of TMDB, the answers normalized in as they arrive.
@@ -204,7 +200,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     }
     fill(popularity = 12.4)
     service.drain() shouldBe defined
-    model.get.decisions.flatMap(_.film) shouldBe Seq(2)
+    model().decisions.flatMap(_.film) shouldBe Seq(2)
     fill(popularity = 13.1)                                                    // tomorrow's re-fetch: same bucket
     service.drain() shouldBe None
   }
@@ -224,13 +220,9 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
       Some("Multikino/Lalka"), None, Nil, Nil, Seq(Showtime(java.time.LocalDateTime.of(2026, 10, 1, 18, 0), None))))), titles))
     val (search, records) = lalka(popularity = 12.4).partition(_._1.contains("/search/"))
     search.foreach { case (u, b) => w.normalizer.filed("GET", u, Success(b)) }   // the search answered, no record yet
-    var model  = Option.empty[IncrementalResolver]
-    val service = new IdentityModelService(
-      () => { val m = new IncrementalResolver(new TrackedLookups(new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, reads), reads), titles, IdentityCalibration.resolver); model = Some(m); m },
-      reads, () => listings, titles, scala.concurrent.duration.Duration(1, "second"), java.util.concurrent.Executors.newSingleThreadScheduledExecutor(), clock = _root_.tools.SpecClock.Pinned)
-    w.store.onChanged(service.filed)   // as WorkerWiring wires the model
+    val (service, model) = modelOver(w, reads, listings, new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, reads))
     service.takeUp()
-    model.get.gaps.films shouldBe Set(1, 2)
+    model().gaps.films shouldBe Set(1, 2)
     // each record asked and filed by its own question's ask -- as a family's resolve asks it, the store first, then live
     // -- not by the corpus's
     val family = new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, reads)
@@ -241,8 +233,52 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
       }
     }
     service.drain()
-    model.get.gaps.films shouldBe empty
-    model.get.decisions.flatMap(_.film) shouldBe Seq(2)
+    model().gaps.films shouldBe empty
+    model().decisions.flatMap(_.film) shouldBe Seq(2)
+  }
+
+  /** Main #3325's shape: TMDB down through the take-up, so the model's corpus reads both records `Failed` (given up on);
+   *  TMDB back, a family's round asks them live for itself (`CandidateGeneration.records`), its own filings -- and reads
+   *  them back after those filings. The corpus still holds `Failed`: the drain must read the records the round filed. */
+  "a record given up on in an outage and filed by another round once TMDB is back" should "reach the model's take" in {
+    import models.{Movie, CinemaMovie, Multikino, Showtime}
+    val w        = new World
+    val reads    = new ObservationReads
+    val titles   = services.movies.SingleCountryNormalizer.titleNormalizer
+    val listings = Listing.distinct(Listing.all(Seq(Multikino -> Seq(CinemaMovie(Movie("Lalka", releaseYear = Some(2025)), Multikino, None,
+      Some("Multikino/Lalka"), None, Nil, Nil, Seq(Showtime(java.time.LocalDateTime.of(2026, 10, 1, 18, 0), None))))), titles))
+    val (search, records) = lalka(popularity = 12.4).partition(_._1.contains("/search/"))
+    search.foreach { case (u, b) => w.normalizer.filed("GET", u, Success(b)) }    // the search answered before the outage
+    val down = new java.util.concurrent.atomic.AtomicBoolean(true)
+    val tmdb = new LiveTmdb(w, popularity = 12.4) {
+      override def film(tmdbId: Int): Answer[Option[Film]] =
+        if (down.get) Answer.Unknown
+        else { records.filter(_._1.contains(s"/movie/$tmdbId?")).foreach { case (u, b) => w.normalizer.filed("GET", u, Success(b)) }; w.lookups.film(tmdbId) }
+    }
+    val memory = new services.tmdb.QuestionMemory(new InMemoryTmdbDocuments, language)
+    val (service, model) = modelOver(w, reads, listings, new StoredFirstLookups(new StoredTmdbLookups(w.store, language,
+        UnansweredTmdbLookups, reads), tmdb, w.clock, services.lookupfill.LiveAsks.remembered(memory, _ => down.get)))
+    service.takeUp()
+    model().gaps.films shouldBe Set(1, 2)                                        // Failed: held open, not asked again in its backoff
+    down.set(false)
+    new StoredFirstLookups(new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, reads), tmdb, w.clock)
+      .fetch(AnswerSource.Questions(records = Seq(1, 2))).records.values.forall(_.isAnswered) shouldBe true
+    service.drain() shouldBe defined
+    model().gaps.films shouldBe empty
+    model().decisions.flatMap(_.film) shouldBe Seq(2)
+  }
+
+  /** A model of `listings` over `lookups`, told of every store filing as the worker wires it (`IdentityModelWiring`):
+   *  the service, and the model its take-up built. */
+  private def modelOver(w: World, reads: ObservationReads, listings: Seq[Listing], lookups: IdentityLookups): (IdentityModelService, () => IncrementalResolver) = {
+    var model = Option.empty[IncrementalResolver]
+    val titles = services.movies.SingleCountryNormalizer.titleNormalizer
+    val service = new IdentityModelService(
+      () => { val m = new IncrementalResolver(new TrackedLookups(lookups, reads), titles, IdentityCalibration.resolver); model = Some(m); m },
+      reads, () => listings, titles, scala.concurrent.duration.Duration(1, "second"), java.util.concurrent.Executors.newSingleThreadScheduledExecutor(),
+      clock = _root_.tools.SpecClock.Pinned)
+    w.store.onChanged(service.observed)
+    (service, () => model.get)
   }
 
   /** What TMDB answers for "Lalka": its search, and both films' two responses each. */
@@ -259,7 +295,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   }
   /** TMDB asked live for the model's gaps, as a hermetic convergence boot over an empty store asks it: each answer filed
    *  into the store as it is fetched (`NormalizingHttpFetch`), and answered with the RAW popularity TMDB states. */
-  private final class LiveTmdb(w: World, popularity: Double) extends IdentityLookups {
+  private class LiveTmdb(w: World, popularity: Double) extends IdentityLookups {
     val asked = new java.util.concurrent.atomic.AtomicInteger()
     private def fetched(): Unit = { asked.incrementAndGet(); lalka(popularity).foreach { case (u, b) => w.normalizer.filed("GET", u, Success(b)) } }
     def hasDetail(listing: Listing): Boolean = false
@@ -320,7 +356,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   }
 
   // A question is read from the change feed's position its round began at: a filing between the round's batched store
-  // read and the question's answer (another region's live ask, on another thread) wakes it, as it read the older content.
+  // read and the question's answer (another region's live ask, on another thread) wakes it, as it read the older content;
+  // a filing before the round, whoever filed it, it read (the owner, 2026-12-05: only "already seen" excuses a wake).
   it should "file every document a question read under that question, read from the round's start" in {
     val w       = new World
     val text    = "Lalka"
@@ -328,13 +365,13 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
       Success("""{"results":[{"id":101,"title":"Lalka","original_title":"Lalka","release_date":"2025-01-01","popularity":5.0}]}"""))
     val reads   = new ObservationReads
     val query   = CandidateQuery.Title(text)
-    val filedAt = reads.position()
+    val before  = reads.changed()                                       // filed before the round: its read observed it
     new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, reads).fetch(AnswerSource.Questions(searches = Seq(query)))
     val searchKey = TmdbStore.keyOf(TmdbKind.Query, TmdbStore.questionId(language, query))
     reads.changedBy(Seq(searchKey)).queries shouldBe Set(query)
     reads.changedBy(Seq(TmdbStore.keyOf(TmdbKind.Film, "101"))).queries shouldBe Set(query)
-    reads.changedBy(Map(searchKey -> ObservationReads.Change(filedAt + 1, None, filed = true))).queries shouldBe Set(query)
-    reads.changedBy(Map(searchKey -> ObservationReads.Change(filedAt, None, filed = true))).queries shouldBe empty  // filed before it
+    reads.changedBy(Map(searchKey -> reads.changed())).queries shouldBe Set(query)
+    reads.changedBy(Map(searchKey -> before)).queries shouldBe empty
   }
 
   /** A title credit's walk — its suggestions, the director's person search, his people, their films — is read in the
@@ -461,15 +498,39 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val titles   = services.movies.SingleCountryNormalizer.titleNormalizer
     val listings = Listing.distinct(Listing.all(Seq(Multikino -> Seq(CinemaMovie(Movie("Lalka", releaseYear = Some(2025)), Multikino, None,
       Some("Multikino/Lalka"), None, Nil, Nil, Seq(Showtime(java.time.LocalDateTime.of(2026, 10, 1, 18, 0), None))))), titles))
-    var model  = Option.empty[IncrementalResolver]
-    val service = new IdentityModelService(
-      () => { val m = new IncrementalResolver(new TrackedLookups(new StoredFirstLookups(new StoredTmdbLookups(w.store, language,
-        UnansweredTmdbLookups, reads), new LiveTmdb(w, popularity = 12.4), w.clock, reads = reads), reads),
-        titles, IdentityCalibration.resolver); model = Some(m); m },
-      reads, () => listings, titles, scala.concurrent.duration.Duration(1, "second"), java.util.concurrent.Executors.newSingleThreadScheduledExecutor(), clock = _root_.tools.SpecClock.Pinned)
-    w.store.onChanged(service.filed)   // as WorkerWiring wires the model
+    val (service, model) = modelOver(w, reads, listings, new StoredFirstLookups(new StoredTmdbLookups(w.store, language,
+        UnansweredTmdbLookups, reads), new LiveTmdb(w, popularity = 12.4), w.clock))
     service.takeUp()
-    model.get.decisions.flatMap(_.film) shouldBe Seq(2)
+    model().decisions.flatMap(_.film) shouldBe Seq(2)
+    service.drain().map(_.familiesResolved).getOrElse(0) shouldBe 0
+  }
+
+  /** Two gaps of one round naming one film ("Lalka" and "The Doll", both naming films 1 and 2): the first live ask files
+   *  the films, the second reads them back after that filing. Each answer the round hands the model was read after
+   *  every filing of the round, so no filing of the round wakes a question of it. */
+  "a round whose gaps' live asks file what each other reads" should "leave its first drain nothing to resolve again" in {
+    import models.{Movie, CinemaMovie, Multikino, CinemaCity, Showtime}
+    val w        = new World
+    val reads    = new ObservationReads
+    val titles   = services.movies.SingleCountryNormalizer.titleNormalizer
+    def showing(title: String, cinema: models.Cinema) = cinema -> Seq(CinemaMovie(Movie(title, releaseYear = Some(2025)), cinema, None,
+      Some(s"${cinema.displayName}/$title"), None, Nil, Nil, Seq(Showtime(java.time.LocalDateTime.of(2026, 10, 1, 18, 0), None))))
+    val listings = Listing.distinct(Listing.all(Seq(showing("Lalka", Multikino), showing("The Doll", CinemaCity)), titles))
+    val (results, records) = (lalka(12.4).head._2, lalka(12.4).tail)
+    val live = new LiveTmdb(w, popularity = 12.4) {
+      override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = query match {
+        case CandidateQuery.Title(text) if Set("Lalka", "The Doll")(text) =>
+          w.normalizer.filed("GET", s"https://api.themoviedb.org/3/search/movie?language=$language&include_adult=false&query=${java.net.URLEncoder.encode(text, "UTF-8")}",
+            Success(results))
+          records.foreach { case (u, b) => w.normalizer.filed("GET", u, Success(b)) }
+          w.lookups.candidates(query)
+        case _ => Answer.Known(Nil)
+      }
+    }
+    val (service, model) = modelOver(w, reads, listings, new StoredFirstLookups(new StoredTmdbLookups(w.store, language,
+        UnansweredTmdbLookups, reads), live, w.clock))
+    service.takeUp()
+    model().decisions.flatMap(_.film).distinct shouldBe Seq(2)
     service.drain().map(_.familiesResolved).getOrElse(0) shouldBe 0
   }
 
