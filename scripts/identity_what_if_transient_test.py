@@ -47,6 +47,16 @@ class TransientTest(unittest.TestCase):
         self.assertIn(["served-none-area", "3", "3"], rows)
         self.assertIn(["new", "V\x1eT", "none -> tmdb:1 -> tmdb:2"], rows)
 
+    def test_the_takes_checks_texts_are_judged_only_when_both_sides_wrote_one(self) -> None:
+        base = "kind\tcountry\tkey\tvalue\ttakes\nnone\tpl\t1\t3\t\n"
+        head = base + "unsteady\tpl\tV\x1eT\tnone -> tmdb:1 -> tmdb:2\tline\n"
+        self.assertIsNone(t.judged_texts("pl", "", head))
+        self.assertEqual([], t.verdict_lines(None, "::error::"))
+        judged = t.judged_texts("pl", base, head)
+        self.assertTrue(judged is not None and judged.failed)
+        failed = [line for line in t.verdict_lines(judged, "::error::pl: ") if "TRANSIENT FAILED" in line]
+        self.assertEqual(["::error::pl: TRANSIENT FAILED pl: 1 listing(s)"], [line[:len("::error::pl: TRANSIENT FAILED pl: 1 listing(s)")] for line in failed])
+
     def test_a_ratchet_transient_file_is_read_per_country_and_its_figures_are_json(self) -> None:
         lines = ["kind\tcountry\tkey\tvalue\ttakes", "none\tes\t1\t3\t", "none\tes\t2\t0\t", "none\tpl\t1\t9\t",
                  "unsteady\tes\tV\x1eT\tnone -> tmdb:1 -> tmdb:2\tline", "unsteady\tpl\tOther\tnone -> tmdb:5 -> tmdb:6\tline"]

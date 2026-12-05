@@ -12,8 +12,8 @@ and this judges the head against the base, per country:
 
   UNSTEADY       listings changing more than once, at each side; NEW = unsteady at the head, steady at the base.
                  The verdict FAILS on any new one (`transient-failed`: no stamp carries it). One already unsteady at the
-                 base is reported, not failed: main serves a Pending take's provisional film until R1 (branch r1-waits)
-                 lands -- once the base has none, "no new one" is "none at the head".
+                 base is reported, not failed. The takes rows' verdict judges their cold starts the same way
+                 (judged_texts; scripts/ci/identity_takes_check_verdict.py), at 0 on both sides since R1.
   SERVED NONE    the series' peak, its area (listing-applies) and the applies until it reaches the settled count (0).
                  FLAGGED, never failed, when the head's peak or area exceeds the base's by more than 5% + 10: R1 trades
                  a wrong film for no film by design, so more waiting is a cost to see, not an error; the 5% absorbs live
@@ -132,6 +132,20 @@ def figures(j: Judged) -> Dict[str, object]:
 def side_of(unsteady_lines: List[str], series_lines: List[str]) -> Side:
     """A side's transient from its files' lines, headers first (`unsteady.tsv`, `transient.tsv`)."""
     return side(_rows(unsteady_lines), _rows(series_lines))
+
+
+def judged_texts(cc: str, base_text: str, head_text: str) -> Optional[Judged]:
+    """`cc`'s cold starts judged from both sides' `ratchet-transient.tsv` texts (the takes check's); None when a side wrote
+    none (empty: a base from before `--transient`, takes that could not move)."""
+    if not (base_text and head_text):
+        return None
+    return judge(cc, side_of_ratchet(base_text, cc), side_of_ratchet(head_text, cc), None)
+
+
+def verdict_lines(judged: Optional[Judged], error: str) -> List[str]:
+    """`judged` rendered for a verdict, its failure line prefixed `error` (a workflow annotation); none when unjudged."""
+    lines = render(judged) if judged else []
+    return [error + line if line.startswith("TRANSIENT FAILED") else line for line in lines]
 
 
 def _rows(lines: List[str]) -> List[Dict[str, str]]:
