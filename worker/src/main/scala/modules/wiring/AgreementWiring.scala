@@ -105,9 +105,9 @@ trait AgreementWiring { self: WorkerWiring =>
    *  read off its stored TMDB record when its posters are filed (a lookup made for the one filing, none kept). */
   lazy val posterAnswerStore: services.agreementasks.PosterAnswerStore = new services.agreementasks.PosterAnswerStore(familyAnswerStore, clock,
     released = tmdbId => storedLookups().film(tmdbId).answered.flatten.flatMap(_.released))
-  /** The venue film pages whose catalogue links the catalogue take reads, each through the fetch its client scrapes with. */
+  /** The venue film pages whose catalogue links the catalogue take reads, each through the fetch its client scrapes with (Flicks': its stored pages only). */
   lazy val catalogueLinkReader: services.agreementasks.CatalogueLinkReader = new services.agreementasks.CatalogueLinkReader(Seq(
-    services.cinemas.common.FlicksClient.CatalogueLinkPages -> flicksFetch,
+    services.cinemas.common.FlicksClient.CatalogueLinkPages -> cinemaScraperCatalog.flicksStoredPages,
     services.cinemas.pl.KinotekaClient.CatalogueLinkPages   -> httpFetch,
     services.cinemas.us.AlamoDrafthouseClient.CatalogueLinkPages -> cinemaScraperCatalog.alamoDetailHttp))
   /** The catalogue ids' mappings and the venue pages' catalogue links, filed among the families' answers. */
