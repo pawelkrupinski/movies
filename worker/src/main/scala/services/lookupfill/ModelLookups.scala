@@ -74,37 +74,31 @@ final class StoredFirstLookups(stored: IdentityLookups, live: IdentityLookups, c
     val due = gaps.filter(asks.due(gaps.toSet, now))
     if (due.isEmpty) AnswerSnapshot.Empty
     else {
+      val queries  = due.collect { case Question.Candidate(query) => query }
+      val ids      = due.collect { case Question.FilmRecord(id) => id }
       val at       = reads.position()
-      val answered = IdentityLookups.onPool(pool, due)(question => reads.asking(question, at)(LiveAsks.read(ask(question))))
-      val refiled  = stored.fetch(AnswerSource.Questions(
-        searches = due.collect { case Question.Candidate(query) => query }, records = due.collect { case Question.FilmRecord(id) => id }))
+      val searched = IdentityLookups.onPool(pool, queries)(query => reads.asking(Question.Candidate(query), at)(LiveAsks.read(live.candidates(query))))
+      val recorded = IdentityLookups.onPool(pool, ids)(id => reads.asking(Question.FilmRecord(id), at)(LiveAsks.read(live.film(id))))
+      val refiled  = stored.fetch(AnswerSource.Questions(searches = queries, records = ids)) // reread: each gap as the store holds it once its live ask filed it
       val read = refiled.copy(
-        searches = refiled.searches.map { case (query, answer) => query -> answer.orElse(answered(Question.Candidate(query)).answer.asInstanceOf[Answer[Seq[Hit]]]) },
-        records  = refiled.records.map { case (id, answer) => id -> answer.orElse(answered(Question.FilmRecord(id)).answer.asInstanceOf[Answer[Option[Film]]]) })
-      due.foreach { question =>
-        val asked = answered(question)
-        if (!answerOf(read, question).isAnswered) asks.unanswered(question, asked.failed, asked.failedHost, now)
-      }
+        searches = refiled.searches.map { case (query, answer) => query -> answer.orElse(searched(query).answer) },
+        records  = refiled.records.map { case (id, answer) => id -> answer.orElse(recorded(id).answer) })
+      searched.foreach { case (query, asked) => remembered(Question.Candidate(query), read.searches(query), asked, now) }
+      recorded.foreach { case (id, asked) => remembered(Question.FilmRecord(id), read.records(id), asked, now) }
       read
     }
   }
+
+  /** A gap asked live and left unanswered, remembered at `now`: a durable non-answer, or a read that failed -- against
+   *  the host its read went to ([[LiveAsks.LiveRead.failedHost]]: an IMDb suggestion's is IMDb's), whose recovery
+   *  releases it. */
+  private def remembered(question: Question, answer: Answer[?], asked: LiveAsks.LiveRead[?], now: java.time.Instant): Unit =
+    if (!answer.isAnswered) asks.unanswered(question, asked.failed, asked.failedHost, now)
 
   /** A question asked alone: the store's answer -- a replay's memo announced its round to the store's holding -- and on
    *  a gap, a round of one asked live. */
   private def alone[A](question: Question, fromStore: Answer[A])(in: AnswerSnapshot => Option[Answer[A]]): Answer[A] =
     unlessGivenUp(question, if (fromStore.isAnswered) fromStore else in(askedLive(Seq(question))).getOrElse(fromStore))
-
-  private def ask(question: Question): Answer[?] = question match {
-    case Question.Candidate(query) => live.candidates(query)
-    case Question.FilmRecord(id)   => live.film(id)
-    case other                     => throw new IllegalArgumentException(s"$other is never asked live")
-  }
-
-  private def answerOf(read: AnswerSnapshot, question: Question): Answer[?] = question match {
-    case Question.Candidate(query) => read.searches(query)
-    case Question.FilmRecord(id)   => read.records(id)
-    case _                         => Answer.Unknown
-  }
 
   /** `read`, each question still unanswered that the memory has GIVEN UP on (failed its kind's give-up count in a row)
    *  `Failed`: decided on as no evidence, never awaited (docs/design/identity-structural-fixes.md fix 4b; the owner,
