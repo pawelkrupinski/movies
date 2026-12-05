@@ -116,7 +116,7 @@ class IndyClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     formats should contain noneOf ("Christmas", "Reserved Seating", "Saver Seats From £4.95.")
   }
 
-  // 2026-12-04 captures of seven more venues, each matched to its site id by the API's own `currentSite { id name hostname }` (168 Winter Garden Cinema
+  // 2026-12-04 captures of seven more venues and (2026-12-05) 131 Grosvenor Picture Theatre, Glasgow,, each matched to its site id by the API's own `currentSite { id name hostname }` (168 Winter Garden Cinema
   // wintergardencinemabute.co.uk, 26 LAS tickets.lasportrigh.co.uk, 135 The Northern Light Cinema Sale, 132 The Scotsman Picturehouse, 148 Rex Cinema Wilmslow,
   // 133 Perth Playhouse, 149 Savoy Cinema Heaton Moor): two requests a venue, every day the platform lists.
   private val more = Seq(
@@ -126,7 +126,8 @@ class IndyClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     ("scotsman-picturehouse-edinburgh", "132", "https://www.scotsmanpicturehouse.co.uk", "ScotsmanPicturehouseEdinburgh", LocalDate.of(2027, 2, 18)),
     ("rex-wilmslow", "148", "https://rexcinemawilmslow.com", "RexWilmslow", LocalDate.of(2027, 5, 30)),
     ("perth-playhouse", "133", "https://www.theperthplayhouse.co.uk", "PlayhouseCinemaPerth", LocalDate.of(2027, 6, 5)),
-    ("savoy-heaton-moor", "149", "https://savoycinemaheatonmoor.com", "SavoyHeatonMoor", LocalDate.of(2027, 5, 25)))
+    ("savoy-heaton-moor", "149", "https://savoycinemaheatonmoor.com", "SavoyHeatonMoor", LocalDate.of(2027, 5, 25)),
+    ("grosvenor-glasgow", "131", "https://www.grosvenorpicturetheatre.co.uk", "GrosvenorCinemaGlasgow", LocalDate.of(2027, 5, 30)))
 
   "the venues wired from their Indy site" should "read two requests and every listed day, to the last day each platform lists" in {
     more.foreach { case (slug, site, origin, venue, last) =>
@@ -135,7 +136,7 @@ class IndyClientSpec extends AnyFlatSpec with Matchers with OptionValues {
       withClue(slug)(api.requests should have size 2)
       withClue(slug)(films.map(_.cinema).toSet shouldBe Set(UkRoster(venue)))
       withClue(slug)(films.flatMap(_.showtimes).map(_.dateTime.toLocalDate).max shouldBe last)
-      withClue(slug)(films.size shouldBe Map("winter-garden-rothesay" -> 10, "las-port-righ-portree" -> 12, "northern-light-sale" -> 47, "scotsman-picturehouse-edinburgh" -> 20, "rex-wilmslow" -> 37, "perth-playhouse" -> 43, "savoy-heaton-moor" -> 34)(slug))
+      withClue(slug)(films.size shouldBe Map("winter-garden-rothesay" -> 10, "las-port-righ-portree" -> 12, "northern-light-sale" -> 47, "scotsman-picturehouse-edinburgh" -> 20, "rex-wilmslow" -> 37, "perth-playhouse" -> 43, "savoy-heaton-moor" -> 34, "grosvenor-glasgow" -> 35)(slug))
     }
   }
 

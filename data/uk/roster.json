@@ -188,7 +188,7 @@
    {"object": "CineworldSilverburnGlasgow", "displayName": "Cineworld (Silverburn) Glasgow", "pillName": "Cineworld (Silverburn) Glasgow", "flicks": "cineworld-silverburn-glasgow", "primary": ["cineworld", "x0vq1-cineworld-cinema-glasgow-silverburn"]},
    {"object": "EverymanCinemaGlasgow", "displayName": "Everyman Cinema Glasgow", "pillName": "Everyman Glasgow", "flicks": "everyman-cinema-glasgow", "primary": ["everyman", "X11DQ"]},
    {"object": "GlasgowFilmTheatre", "displayName": "Glasgow Film Theatre", "pillName": "Glasgow Film Theatre", "flicks": "glasgow-film-theatre-glasgow", "primary": ["indy", "103", "https://www.glasgowfilm.org"]},
-   {"object": "GrosvenorCinemaGlasgow", "displayName": "Grosvenor Cinema Glasgow", "pillName": "Grosvenor Glasgow", "flicks": "grosvenor-cinema-glasgow"},
+   {"object": "GrosvenorCinemaGlasgow", "displayName": "Grosvenor Cinema Glasgow", "pillName": "Grosvenor Glasgow", "flicks": "grosvenor-cinema-glasgow", "primary": ["indy", "131", "https://www.grosvenorpicturetheatre.co.uk"]},
    {"object": "IMAXAtGlasgowScienceCentre", "displayName": "IMAX at Glasgow Science Centre", "pillName": "IMAX at Glasgow Science Centre", "flicks": "imax-glasgow"},
    {"object": "LanternhouseCinema", "displayName": "Lanternhouse Cinema", "pillName": "Lanternhouse", "flicks": "cumbernauld-theatre-at-lanternhouse", "primary": ["spektrix", "cumbernauldtheatretrust"]},
    {"object": "OdeonLuxeEastKilbride", "displayName": "Odeon Luxe East Kilbride", "pillName": "Odeon Luxe East Kilbride", "flicks": "odeon-luxe-east-kilbride", "primary": ["odeon", "923"]},
@@ -684,7 +684,7 @@
    {"object": "OdeonCinemaBelfast", "displayName": "Odeon Cinema Belfast", "pillName": "Odeon Belfast", "flicks": "odeon-cinema-belfast", "primary": ["odeon", "600"]},
    {"object": "OmniplexBelfast", "displayName": "Omniplex Belfast", "pillName": "Omniplex Belfast", "flicks": "omniplex-belfast", "primary": ["omniplex", "https://www.omniplexcinemas.co.uk/cinema/showtimes/kennedy-centre"]},
    {"object": "OmniplexLisburn", "displayName": "Omniplex Lisburn", "pillName": "Omniplex Lisburn", "flicks": "omniplex-lisburn", "primary": ["omniplex", "https://www.omniplexcinemas.co.uk/cinema/showtimes/lisburn"]},
-   {"object": "QueenSFilmTheatreBelfast", "displayName": "Queen's Film Theatre Belfast", "pillName": "Queen's Film Theatre Belfast", "flicks": "queen-s-film-theatre-belfast"},
+   {"object": "QueenSFilmTheatreBelfast", "displayName": "Queen's Film Theatre Belfast", "pillName": "Queen's Film Theatre Belfast", "flicks": "queen-s-film-theatre-belfast", "primary": ["qftBelfast", "https://queensfilmtheatre.com"]},
    {"object": "StrandArtsCentreBelfast", "displayName": "Strand Arts Centre Belfast", "pillName": "Strand Arts Centre Belfast", "flicks": "strand-arts-centre-belfast", "primary": ["jacroSite", "https://strandartscentre.com"]},
    {"object": "TheAvenueCinemaBelfast", "displayName": "The Avenue Cinema Belfast", "pillName": "The Avenue Belfast", "flicks": "the-avenue-cinema-belfast"}
   ]},

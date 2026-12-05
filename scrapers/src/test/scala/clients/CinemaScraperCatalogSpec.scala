@@ -363,7 +363,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 101
+    retired should have size 99
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -437,11 +437,11 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   // venue, its days and all their showings (`IndyClientSpec`).
   it should "read the Indy Systems venues off the platform's API, no longer awaiting a source" in {
     val indy = catalog().all.collect { case client: IndyClient => client }
-    indy should have size 28
+    indy should have size 29
     indy.foreach(_.awaitingSource shouldBe false)
-    indy.flatMap(_.sourceUrl).distinct should have size 28
+    indy.flatMap(_.sourceUrl).distinct should have size 29
     indy.flatMap(_.scrapeHosts).toSet should contain ("api-uk.indy.systems")
-    indy.flatMap(_.scrapeHosts).toSet - "api-uk.indy.systems" should have size 28
+    indy.flatMap(_.scrapeHosts).toSet - "api-uk.indy.systems" should have size 29
     indy.find(_.cinema == UkRoster("JamJarCinema")).value.sourceUrl.value shouldBe "https://www.jamjarcinema.com/"
   }
 
@@ -465,7 +465,8 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
       (UkRoster("LeighFilmFactory"), "LeighFilmFactoryClient", "www.leighfilmfactory.com"),
       (UkRoster("SherborneCinemaGloucester"), "SherborneCinemaClient", "www.sherbornecinema.co.uk"),
       (UkRoster("Peckhamplex"), "PeckhamplexClient", "www.peckhamplex.london"),
-      (UkRoster("TheNickelLondon"), "NickelLondonClient", "thenickel.co.uk"))
+      (UkRoster("TheNickelLondon"), "NickelLondonClient", "thenickel.co.uk"),
+      (UkRoster("QueenSFilmTheatreBelfast"), "QftBelfastClient", "queensfilmtheatre.com"))
     ownSites.foreach { case (cinema, clientName, host) =>
       val client = catalog().all.find(_.cinema == cinema).value
       client.getClass.getSimpleName shouldBe clientName

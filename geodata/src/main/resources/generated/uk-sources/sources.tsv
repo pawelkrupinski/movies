@@ -149,7 +149,7 @@ VueCinemasWestThurrock	vue	10045	vue-cinemas-west-thurrock
 CineworldSilverburnGlasgow	cineworld	x0vq1-cineworld-cinema-glasgow-silverburn	cineworld-silverburn-glasgow
 EverymanCinemaGlasgow	everyman	X11DQ	everyman-cinema-glasgow
 GlasgowFilmTheatre	indy	103|https://www.glasgowfilm.org	glasgow-film-theatre-glasgow
-GrosvenorCinemaGlasgow	flicks	grosvenor-cinema-glasgow	
+GrosvenorCinemaGlasgow	indy	131|https://www.grosvenorpicturetheatre.co.uk	grosvenor-cinema-glasgow
 IMAXAtGlasgowScienceCentre	flicks	imax-glasgow	
 LanternhouseCinema	spektrix	cumbernauldtheatretrust	cumbernauld-theatre-at-lanternhouse
 OdeonLuxeEastKilbride	odeon	923	odeon-luxe-east-kilbride
@@ -579,7 +579,7 @@ MovieHouseCitySideBelfast	admitOnePanels	https://moviehouse.co.uk/cityside-belfa
 OdeonCinemaBelfast	odeon	600	odeon-cinema-belfast
 OmniplexBelfast	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/kennedy-centre	omniplex-belfast
 OmniplexLisburn	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/lisburn	omniplex-lisburn
-QueenSFilmTheatreBelfast	flicks	queen-s-film-theatre-belfast	
+QueenSFilmTheatreBelfast	qftBelfast	https://queensfilmtheatre.com	queen-s-film-theatre-belfast
 StrandArtsCentreBelfast	jacroSite	https://strandartscentre.com	strand-arts-centre-belfast
 TheAvenueCinemaBelfast	flicks	the-avenue-cinema-belfast	
 CineworldPlymouth	cineworld	x12iu-cineworld-cinema-plymouth	cineworld-plymouth

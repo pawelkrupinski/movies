@@ -109,6 +109,8 @@ object UkFeed {
   final case class EventsCalendarCinema(origin: String) extends FilmPageSite
   /** A venue on the newer Admit One site template: its home page's films and each film's details page ([[AdmitOneDetailsClient]]). */
   final case class AdmitOneDetails(origin: String) extends FilmPageSite
+  /** Queen's Film Theatre Belfast's own site: its all-films page and each film's page ([[QftBelfastClient]]). */
+  final case class QftBelfast(origin: String) extends FilmPageSite
   /** A venue on Veezi's own sessions pages: Veezi's origin and the venue's site tokens, comma-separated ([[VeeziSessionsClient]]). */
   final case class VeeziSessions(origin: String, siteTokens: String) extends FilmPageSite
   /** A CINEsync cinema site (`<venue>.co.uk`): its sitemap and the film pages' JSON-LD ([[CinesyncClient]]). */
@@ -181,6 +183,7 @@ object UkFeed {
     "bridlingtonForum" -> (BridlingtonForum(_)),
     "eventsCalendarCinema" -> (EventsCalendarCinema(_)),
     "admitOneDetails" -> (AdmitOneDetails(_)),
+    "qftBelfast" -> (QftBelfast(_)),
     "stamfordArts" -> (StamfordArts(_)),
     "capitolHorsham" -> (CapitolHorsham(_)),
     "saffronScreen" -> (SaffronScreen(_)),

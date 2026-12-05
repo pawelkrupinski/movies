@@ -48,6 +48,7 @@ PRIMARY_ARGS = {
     "bridlingtonForum": ("origin",),
     "eventsCalendarCinema": ("origin",),
     "admitOneDetails": ("origin",),
+    "qftBelfast": ("origin",),
     "omniplex": ("origin",),
     "imc": ("origin",),
     "stamfordArts": ("origin",),
