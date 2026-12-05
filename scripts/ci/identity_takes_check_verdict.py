@@ -9,19 +9,26 @@ TAKES_SKIP_SAMPLE_EVERY-th such commit (by its name, default 10), or while the d
 
 THE VERDICT: the model's takes and the final ones diffed (identity_takes_diff.py), the corpus shape's findings
 (corpus_shape_diff.py), the verdict's first line the commit status's description. A move or a new finding anywhere
-fails (1); failing that, a half that could not run is no verdict (2), never a pass. THE A/A SELF-TEST compares the head
+fails (1); failing that, a half that could not run is no verdict (2), never a pass. THE TRANSIENT (held since
+2026-12-05): each side's cold start (runs.TRANSIENT) judged by the what-if's one judge (identity_what_if_transient.py):
+a listing the head newly serves more than one value on the way to its settled take fails (1); a side that wrote none
+(a base from before `--transient`, takes that could not move) is not judged. THE A/A SELF-TEST compares the head
 with itself (harness_aa.py takes): any difference is the harness's fault."""
 from __future__ import annotations
 
 import datetime
 import os
 import shutil
+import sys
 from typing import Callable, List, Optional
 
 import identity_takes_check_context as ctx_module
 import identity_takes_check_runs as runs
 import identity_takes_check_sides as sides
 import tool_process
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import identity_what_if_transient as transient  # noqa: E402
 
 Context = ctx_module.Context
 
@@ -154,7 +161,21 @@ class Verdict:
             else:
                 self.ctx.tee(f"::error::{self.ctx.label}: the corpus-shape specs wrote no findings (their log: "
                              f"{self.ctx.out}/*/shape.log)", self.part)
+        self.s.transient = self.judge_transient()
         self.close()
+
+    def judge_transient(self) -> int:
+        """THE TRANSIENT: 1 when the head newly serves a listing more than one value on the way; 0 otherwise, or unjudged."""
+        sides_read = []
+        for side in ("base", "head"):
+            path = self.ctx.path(side, runs.TRANSIENT)
+            if not os.path.isfile(path):
+                return 0
+            sides_read.append(transient.side_of_ratchet(ctx_module.read(path), self.ctx.cc))
+        judged = transient.judge(self.ctx.cc, sides_read[0], sides_read[1], None)
+        for line in transient.render(judged):
+            self.ctx.tee(f"::error::{self.ctx.label}: {line}" if line.startswith("TRANSIENT FAILED") else line, self.part)
+        return 1 if judged.failed else 0
 
     def shadow(self) -> int:
         """THE SHADOW: the gate's answer held against the takes it was asked about; a SKIP where one moved fails (1)."""
@@ -186,7 +207,7 @@ class Verdict:
                                     f"{'agree' if agree else 'DISAGREE'}"], self.ctx.seconds("IDENTITY_TAKES_GH_TIMEOUT", "120"))
 
     def code(self) -> int:
-        results = (self.s.model, self.s.final, self.s.shape)
+        results = (self.s.model, self.s.final, self.s.shape, self.s.transient)
         if 1 in results:
             return 1
         return 2 if any(r != 0 for r in results) else 0
