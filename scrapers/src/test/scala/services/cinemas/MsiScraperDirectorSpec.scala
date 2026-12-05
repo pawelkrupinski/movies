@@ -130,4 +130,12 @@ class MsiScraperDirectorSpec extends AnyFlatSpec with Matchers {
     MsiScraper.descriptionExcerpt("") shouldBe None
     MsiScraper.descriptionExcerpt("...") shouldBe None
   }
+
+  // Recorded 2026-12-05: `GET https://bilety.pokis.pl/MSI/mvc/pl?sort=Name&date=2026-12` (Kino za Rogiem, Płock). Its
+  // Description opens "Reżyseria: Magdalena Juszczyk | Scenariusz: Piotr Dmitrowicz<br>…": the director ran on through the
+  // pipe into the screenwriter's credit (CinemaSlotInvariants' person-carries-credit-label, run 47511710417).
+  it should "end the director at a pipe that joins the next credit" in {
+    val html = clients.tools.FixtureFile.read("test/resources/fixtures/msi-production/bilety.pokis.pl/month-2026-12.html")
+    MsiScraper.metaByName(html, "https://bilety.pokis.pl")("On będzie miasto // KF").director shouldBe Seq("Magdalena Juszczyk")
+  }
 }

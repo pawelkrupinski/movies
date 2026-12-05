@@ -78,4 +78,10 @@ class KinoZakClientSpec extends AnyFlatSpec with Matchers with OptionValues {
       name should fullyMatch regex """\D+"""
     }
   }
+
+  "a credits line joined by spaced hyphens" should "credit the director alone, the year after him" in {
+    // captured 2026-12-05: "reż. Vincent Munier - dokument - Francja - 2025 - 93 min." (the director was the whole line to the next comma)
+    val text = org.jsoup.Jsoup.parse(new clients.tools.FakeHttpFetch("kino-zak").get("https://klubzak.com.pl/pl/kalendarz/Pieni-lasu~z3997")).text()
+    services.cinemas.pl.KinoZakClient.parseCredits(text) shouldBe (Seq("Vincent Munier"), Some(2025))
+  }
 }

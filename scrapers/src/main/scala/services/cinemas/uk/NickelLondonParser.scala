@@ -21,7 +21,7 @@ object NickelLondonParser {
 
   private final case class Slot(card: Element, title: String, dateTime: LocalDateTime, booking: Option[String], format: List[String]) extends BookedScreening
 
-  private val Credits = """\(\s*(\d{4})\s*,\s*([^,]*?)\s*,\s*(.*?)\s*\)""".r
+  private val Credits = """\(\s*(\d{4})\s*,\s*(.*?)\s*\)""".r
   private val Day     = """(\w+)\s+(\d{1,2})/(\d{1,2})""".r
   private val Minutes = """Runtime:\s*(\d+)""".r
 
@@ -46,19 +46,30 @@ object NickelLondonParser {
 
   private def movie(title: String, card: Element, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
     val credits = Option(card.selectFirst("p.italic")).flatMap(p => Credits.findFirstMatchIn(p.text))
+    val (countries, directors) = credits.fold((Seq.empty[String], Seq.empty[String]))(m => countriesAndDirectors(m.group(2)))
     CinemaMovie(
       movie     = Movie(
         title          = title,
         runtimeMinutes = Minutes.findFirstMatchIn(card.text).map(_.group(1).toInt).filter(_ > 0),
         releaseYear    = credits.map(_.group(1).toInt),
-        countries      = credits.toSeq.flatMap(_.group(2).split("/").toSeq.map(_.trim).filter(_.nonEmpty))),
+        countries      = countries),
       cinema    = cinema,
       posterUrl = Option(card.selectFirst("img[src]")).map(_.attr("abs:src")).filter(_.nonEmpty),
       filmUrl   = bookingOf(card),
       synopsis  = Option(card.selectFirst("div.whitespace-pre-wrap")).map(_.wholeText.collapsedSpaces).filter(_.nonEmpty),
-      director  = credits.toSeq.flatMap(_.group(3).split(" and |, ").toSeq.map(_.trim).filter(_.nonEmpty)),
+      director  = directors,
       showtimes = showtimes,
       ageRating = card.select("div").asScala.map(_.ownText).find(_.startsWith("Certificate:")).map(_.stripPrefix("Certificate:").trim).flatMap(AgeRating.normalize))
+  }
+
+  /** The credits after the year: the countries ("Japan/USA", or a co-production's "France, Belgium, Luxembourg"), then
+   *  the directors ("Kenji Misumi and Robert Houston"). The first field is always the countries; each next one is too
+   *  while every name in it is a country. */
+  private def countriesAndDirectors(credits: String): (Seq[String], Seq[String]) = {
+    val fields = credits.split(",").toSeq.map(_.trim).filter(_.nonEmpty)
+    val names  = (field: String) => field.split("/").toSeq.map(_.trim).filter(_.nonEmpty)
+    val countryFields = fields.take(1) ++ fields.drop(1).takeWhile(field => names(field).forall(CountryNames.isCountry))
+    (countryFields.flatMap(names), fields.drop(countryFields.size).mkString(", ").split(" and |, ").toSeq.map(_.trim).filter(_.nonEmpty))
   }
 
   /** "Friday 4/12" as the first such date from `today` on whose weekday it is. */

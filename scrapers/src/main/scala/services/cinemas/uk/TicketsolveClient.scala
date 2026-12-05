@@ -166,18 +166,69 @@ object TicketsolveClient {
       format     = if (isSubtitled(category, event)) List("SUB") else Nil))
 
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
-      val show = group.head.show
+      val show        = group.head.show
+      val name        = child(show, "name")
+      val description = child(show, "description").map(Description.read(_, name.getOrElse(title)))
+      val credit      = description.flatMap(_.credit)
       CinemaMovie(
-        movie       = Movie(title, rawTitle = child(show, "name").filterNot(_ == title)),
+        movie       = Movie(title, rawTitle = name.filterNot(_ == title), runtimeMinutes = credit.flatMap(_.runtime),
+                            releaseYear = credit.flatMap(_.year), countries = credit.toSeq.flatMap(_.countries)),
         cinema      = cinema,
         posterUrl   = Option(show.selectFirst("images url[size=large]")).map(_.text.trim).filter(_.nonEmpty),
         filmUrl     = child(show, "url"),
-        synopsis    = child(show, "description").map(Jsoup.parse(_).text.trim).filter(_.nonEmpty),
+        synopsis    = description.flatMap(_.synopsis),
+        director    = credit.toSeq.flatMap(_.director),
+        cast        = description.toSeq.flatMap(_.cast),
         showtimes   = showtimes,
         externalIds = Option(show.attr("id")).filter(_.nonEmpty).map("ticketsolve" -> _).toMap,
         trailerUrl  = properties(show).collectFirst { case (_, value) if Video.findFirstIn(value).isDefined => value },
         ageRating   = group.flatMap(_.certificate).headOption.orElse(propertyCertificate(show)).flatMap(AgeRating.normalize)
       )
+    }
+  }
+
+  /** A show's description: the credits block a client heads it with, read and taken off, and the prose left as the
+   *  synopsis. The Guildhall Cinema Gloucester (2026-12-05) opens each film's on the title as a heading, then
+   *  "Dir: Anton Corbijn | UK, USA, Switzerland, Italy | 2026 | 106 mins" ("Directed by: Frank Capra | USA | 1946 | 130 mins")
+   *  and "Cast | Helen Mirren, Alden Ehrenreich, …"; each relay's on its role list ("Cast: Floria Tosca ALEKSANDRA KURZAK, …")
+   *  and creatives ("Music GIACOMO PUCCINI, Conductor …", "Creatives: …", "Choreography …"). A role list names no film
+   *  cast and a stage director no film director, so a relay's block is only taken off. */
+  private[uk] final case class Description(synopsis: Option[String], credit: Option[Credit], cast: Seq[String])
+  private[uk] final case class Credit(director: Seq[String], countries: Seq[String], year: Option[Int], runtime: Option[Int])
+
+  private[uk] object Description {
+    // "Music"/"Choreography" head a block only before a name in capitals: "Music lovers will …" is prose.
+    private val CreditsParagraph =
+      """(?u)^(?:(?i:dir(?:ected by)?\s*:|cast\s*[:|]|creatives\s*:)|(?:Music|Choreography)\s+\p{Lu}{2})""".r
+    private val DirectorLine     = """(?iu)^dir(?:ected by)?\s*:\s*(.+)$""".r
+    private val CastLine         = """(?iu)^cast\s*\|\s*(.+)$""".r
+    private val Minutes          = """(?iu)^(\d{2,3})\s*mins?\b.*$""".r
+    private val Year             = """(?:18|19|20)\d{2}"""
+
+    def read(html: String, name: String): Description = {
+      val doc     = Jsoup.parse(html)
+      val heading = (text: String) => text.equalsIgnoreCase(name.collapsedSpaces)
+      val credits = doc.select("p, h1, h2, h3, h4, h5, h6").asScala.toSeq
+        .map(block => block -> block.text.replace('\u00a0', ' ').collapsedSpaces)
+        .filter(_._2.nonEmpty)
+        .takeWhile { case (_, text) => heading(text) || CreditsParagraph.findFirstIn(text).isDefined }
+      credits.foreach(_._1.remove())
+      val lines = credits.map(_._2)
+      Description(
+        synopsis = Some(doc.text.trim).filter(_.nonEmpty),
+        credit   = lines.collectFirst { case DirectorLine(line) => credit(line) },
+        cast     = lines.collectFirst { case CastLine(names) => ScraperParse.commaItems(names) }.getOrElse(Nil))
+    }
+
+    /** "Anton Corbijn | UK, USA, Switzerland, Italy | 2026 | 106 mins": the director's names, then the facts in any order. */
+    private def credit(line: String): Credit = {
+      val segments = line.split("\\|").iterator.map(_.trim).filter(_.nonEmpty).toSeq
+      val items    = segments.drop(1).flatMap(ScraperParse.commaItems)
+      Credit(
+        director  = segments.headOption.toSeq.flatMap(ScraperParse.commaItems),
+        countries = items.filter(CountryNames.isCountry),
+        year      = items.find(_.matches(Year)).map(_.toInt),
+        runtime   = items.collectFirst { case Minutes(minutes) => minutes.toInt })
     }
   }
 

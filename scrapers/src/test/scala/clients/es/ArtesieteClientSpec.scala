@@ -69,6 +69,16 @@ class ArtesieteClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     ArtesieteParser.formatTokens("Hora Silenciosa") shouldBe Nil
   }
 
+  "a film page's '-' placeholder" should "read as no cast and no trailer, never a cast member named '-'" in {
+    val fan     = SpanishRoster.theaterIdByCinema.keys.find(_.displayName == "Artesiete Fan").value
+    // captured 2026-12-05: the ballet relay's sheet sends "Interpretes":"-"
+    val romeo = new ArtesieteClient(new FakeHttpFetch("artesiete", strict = true), "https://fan.artesiete.es/Cine/4/Artesiete-Fan", fan).fetch()
+      .find(_.movie.title == "ROMEO Y JULIETA (BALLET LIVE)").value
+    romeo.cast shouldBe empty
+    romeo.trailerUrl shouldBe None
+    romeo.synopsis.value should startWith ("Ballet en directo")
+  }
+
   "films" should "fail a page that carries no sessions prop, and read an empty one as nothing on sale" in {
     an[IllegalStateException] should be thrownBy ArtesieteParser.films("<html>mantenimiento</html>", "https://x.artesiete.es", LaTorre)
     ArtesieteParser.films("<div :fullsessionsinfo='[]'></div>", "https://x.artesiete.es", LaTorre) shouldBe empty

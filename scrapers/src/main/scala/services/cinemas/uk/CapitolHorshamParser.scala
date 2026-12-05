@@ -64,15 +64,24 @@ object CapitolHorshamParser {
       filmUrl    = Some(url),
       synopsis   = Some(synopsis(doc)).filter(_.nonEmpty),
       cast       = lines.find(_.startsWith("CAST ")).toSeq.flatMap(_.stripPrefix("CAST ").split(",").toSeq).map(_.trim).filter(_.nonEmpty),
-      director   = lines.find(_.startsWith("DIRECTOR ")).toSeq.flatMap(_.stripPrefix("DIRECTOR ").split(",").toSeq).map(_.trim).filter(_.nonEmpty),
+      director   = lines.collectFirst { case DirectorLine(names) => names }.toSeq.flatMap(_.split(",").toSeq).map(_.trim).filter(_.nonEmpty),
       showtimes  = showtimes,
       trailerUrl = Trailer.findFirstIn(html),
       ageRating  = rating)
   }
 
-  /** The event's description without its trailer prompt, its cast block and its runtime line. */
+  /** A relay's "DIRECTOR Ivo van Hove" line, or a Horsham Film Society screening's "Director: Kleber Mendonça Filho". */
+  private val DirectorLine = """(?:DIRECTOR |Director:\s*)(.+)""".r
+
+  /** What a description holds besides the film's own prose: the trailer prompt, a relay's cast block and runtime line, and a
+   *  Horsham Film Society screening's credits and the society's notes after the prose (2026-12-05: "Director: …",
+   *  "Language: …", "All films are shown in the original language…", "For more details on becoming a Member…"). */
+  private val NotProse = Seq("Watch the official trailer", "CAST ", "ESTIMATED RUNTIME", "DIRECTOR ", "Director:", "Language:",
+    "All films are shown in the original language", "For more details on becoming a Member")
+
+  /** The event's description, its prose only. */
   private def synopsis(doc: Document): String =
     doc.select("article div.entry-content p").asScala.toSeq
-      .filterNot(p => p.text.startsWith("Watch the official trailer") || p.text.startsWith("CAST ") || p.text.startsWith("ESTIMATED RUNTIME"))
+      .filterNot(p => NotProse.exists(p.text.startsWith))
       .map(_.text.collapsedSpaces).filter(_.nonEmpty).mkString("\n\n")
 }

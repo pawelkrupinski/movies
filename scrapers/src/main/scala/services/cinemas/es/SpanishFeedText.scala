@@ -14,12 +14,13 @@ private[es] object SpanishFeedText {
   def fold(s: String): String = TextNormalization.deburr(s.toLowerCase(Locale.ROOT))
 
   /** A field's text, trimmed — a number the feed sends unquoted read as its digits,
-   *  a blank one as none. */
+   *  a blank one, or a placeholder with no letter or digit in it ("-" for no cast or trailer, Artesiete Fan's ballet
+   *  relay, 2026-12-05), as none. */
   def field(js: JsValue, key: String): Option[String] =
     (js \ key).toOption.collect {
       case JsString(s) => s.trim
       case JsNumber(n) => n.toString
-    }.filter(_.nonEmpty)
+    }.filter(_.exists(_.isLetterOrDigit))
 
   /** The certificate the way SensaCine prints it: "+12" for "M-12", "+16" and "NO
    *  RECOMENDADA PARA MENORES DE 16 AÑOS", "+7" for "Mayores de 7 años" and Catalan "7 anys"; "APTA" for

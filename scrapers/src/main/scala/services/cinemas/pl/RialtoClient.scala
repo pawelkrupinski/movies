@@ -12,7 +12,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{ScrapeClock, ScrapeRuntime, ScraperParse}
 import services.cinemas.common.SlotsToMovies
-import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages}
+import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages, VenueCredits}
 import tools.{HttpFetch, HttpRead}
 
 class RialtoClient(http: HttpFetch
@@ -58,6 +58,7 @@ class RialtoClient(http: HttpFetch
     posterUrl:      Option[String],
     synopsis:       Option[String],
     director:       Seq[String],
+    cast:           Seq[String],
     runtimeMinutes: Option[Int]     = None,
     releaseYear:    Option[Int]     = None,
     countries:      Seq[String]     = Seq.empty
@@ -86,6 +87,7 @@ class RialtoClient(http: HttpFetch
           filmUrl   = Some(primary.eventUrl),
           synopsis  = primary.synopsis,
           director  = primary.director,
+          cast      = primary.cast,
           showtimes = allShowtimes
         ))
     }
@@ -108,7 +110,7 @@ class RialtoClient(http: HttpFetch
       val fullText = span.map(_.text()).getOrElse("")
       FilmDetail(
         synopsis       = RialtoClient.synopsisOf(lines),
-        cast           = Seq.empty,
+        cast           = RialtoClient.castOf(lines),
         director       = RialtoClient.directorsOf(lines),
         runtimeMinutes = RialtoClient.runtimeIn(fullText),
         releaseYear    = RialtoClient.yearIn(fullText),
@@ -137,7 +139,7 @@ class RialtoClient(http: HttpFetch
         val fullText = lines.mkString(" ")
 
         FilmEntry(title, eventUrl, posterUrl, RialtoClient.synopsisOf(lines), RialtoClient.directorsOf(lines),
-          RialtoClient.runtimeIn(fullText), RialtoClient.yearIn(fullText), RialtoClient.countriesOf(lines))
+          RialtoClient.castOf(lines), RialtoClient.runtimeIn(fullText), RialtoClient.yearIn(fullText), RialtoClient.countriesOf(lines))
       }.filterNot(e => isNonFilmEntry(e.title))
     }
 
@@ -175,20 +177,46 @@ object RialtoClient {
   // before the first 4-digit year is the production country (or comma-separated countries).
   private val CountriesPat = """(?s)^(.+?)\s*,?\s+(?:19|20)\d{2}\b""".r
 
-  /** A film's `span.text` description as its `<br>`-separated lines, each as plain text: the director line
-   *  (`Reż. ...`), the countries-year-runtime line, then after a blank line the synopsis. */
+  /** A film's `span.text` description as its `<br>`-separated lines, each as plain text. Most open on a head paragraph --
+   *  the quoted title, the director line (`Reż. ...`), the countries-year-runtime line -- and after a blank line the
+   *  synopsis. GAZELLE's (2026-12-05) opens on the synopsis instead, then a paragraph of labelled credits ("Reżyseria: …",
+   *  "Obsada: …", "Czas trwania: 100 minut"), then "***" and the same again in English. */
   private def textLines(span: Element): Array[String] =
     span.html().split("(?i)<br\\s*/?>").map(l => Jsoup.parseBodyFragment(l).body().text().trim)
 
-  /** Every non-blank line after the first blank one. */
+  /** The description's paragraphs, the runs of lines between blank ones, up to a "***" divider: what follows one
+   *  repeats the description in another language. */
+  private def paragraphs(lines: Array[String]): Seq[Seq[String]] =
+    lines.toSeq.takeWhile(_ != "***").foldLeft(Vector(Vector.empty[String])) { (acc, line) =>
+      if (line.isEmpty) acc :+ Vector.empty else acc.init :+ (acc.last :+ line)
+    }.filter(_.nonEmpty)
+
+  /** A synopsis line runs on; no head or credit line is this long. */
+  private val ProseLine    = 150
+  private val LabelledLine = """^[\p{L} ]{3,30}:\s*\S""".r
+
+  private def isProse(paragraph: Seq[String]): Boolean   = paragraph.exists(_.length >= ProseLine)
+  private def isCredits(paragraph: Seq[String]): Boolean = paragraph.forall(LabelledLine.findFirstIn(_).isDefined)
+
+  /** The prose paragraphs, past a head that is not prose and leaving out a paragraph of labelled credits. */
   private def synopsisOf(lines: Array[String]): Option[String] = {
-    val emptyIndex = lines.indexWhere(_.isEmpty)
-    val synopsisLines = if (emptyIndex >= 0) lines.drop(emptyIndex + 1) else Array.empty[String]
-    Option(synopsisLines.filter(_.nonEmpty).mkString("\n").trim).filter(_.nonEmpty)
+    val body = paragraphs(lines) match {
+      case head +: rest if !isProse(head) => rest
+      case all                            => all
+    }
+    Option(body.filterNot(isCredits).flatten.mkString("\n").trim).filter(_.nonEmpty)
   }
 
+  /** The lines of the paragraphs that are no prose: the head and the labelled credits. */
+  private def creditLines(lines: Array[String]): Seq[String] = paragraphs(lines).filterNot(isProse).flatten
+
   private def directorsOf(lines: Array[String]): Seq[String] =
-    lines.find(_.startsWith("Reż. ")).toSeq.flatMap(l => ScraperParse.commaItems(l.stripPrefix("Reż. ")))
+    lines.find(_.startsWith("Reż. ")).toSeq.flatMap(l => ScraperParse.commaItems(l.stripPrefix("Reż. "))) match {
+      case Seq() => VenueCredits.parse(creditLines(lines)).director
+      case names => names
+    }
+
+  private def castOf(lines: Array[String]): Seq[String] = VenueCredits.parse(creditLines(lines)).cast
 
   /** The countries before the year on the first line naming a year that is not the director line; the optional
    *  trailing comma of the "..Niemcy, 2026" form dropped. */

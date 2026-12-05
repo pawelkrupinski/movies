@@ -273,4 +273,26 @@ class TicketsolveClientSpec extends AnyFlatSpec with Matchers with OptionValues 
     monmouth("Ebenezer").showtimes.head.dateTime shouldBe LocalDateTime.of(2026, 12, 18, 16, 30)
     monmouth("Ebenezer").posterUrl.value should startWith ("https://")
   }
+
+  // A 2026-12-05 capture of the Guildhall Cinema Gloucester's feed, cut to four shows: each description opens on a credits
+  // block -- the title heading, "Dir: … | countries | year | 106 mins", "Cast | …", or a relay's role list and creatives --
+  // which the synopsis kept whole (CinemaSlotInvariants' synopsis-is-credits, run 47511710417).
+  "A description that opens on a credits block" should "read the film's credits off it and keep only the prose as its synopsis" in {
+    val guildhall = new TicketsolveClient(new FakeHttpFetch("ticketsolve"), "gloucesterguildhall", UkRoster("GuildhallCinemaGloucester"), onDec5)
+      .fetch().map(cm => cm.movie.title -> cm).toMap
+    val murder = guildhall("A TALENT FOR MURDER")
+    murder.director shouldBe Seq("Anton Corbijn")
+    murder.cast shouldBe Seq("Helen Mirren", "Alden Ehrenreich", "Olivia Cooke", "Juliet Stevenson")
+    murder.movie.countries shouldBe Seq("UK", "USA", "Switzerland", "Italy")
+    murder.movie.releaseYear shouldBe Some(2026)
+    murder.movie.runtimeMinutes shouldBe Some(106)
+    murder.synopsis.value should startWith ("Oscar winner Helen Mirren")
+    val capra = guildhall("It's A Wonderful Life")
+    (capra.director, capra.movie.releaseYear, capra.movie.runtimeMinutes) shouldBe (Seq("Frank Capra"), Some(1946), Some(130))
+    capra.synopsis.value should startWith ("The quintessential Christmas film")
+    // a relay's role list names no film credit, so the synopsis drops it and nothing is read as a cast
+    guildhall("The Royal Opera: Tosca").synopsis.value should startWith ("Floria")
+    guildhall("The Royal Opera: Tosca").cast shouldBe empty
+    guildhall("The Royal Ballet: The Nutcracker (Revival)").synopsis.value should startWith ("At a cosy Christmas party")
+  }
 }

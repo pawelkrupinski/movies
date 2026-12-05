@@ -9816,6 +9816,7 @@ services.cinemas.uk.CapitolHorshamClient
 services.cinemas.uk.CapitolHorshamClient$
 services.cinemas.uk.CapitolHorshamParser
 services.cinemas.uk.CapitolHorshamParser$
+services.cinemas.uk.CapitolHorshamParser$$anon$1
 services.cinemas.uk.CapitolHorshamParser$Slot
 services.cinemas.uk.CapitolHorshamParser$Slot$
 services.cinemas.uk.CastleCinemaClient
@@ -10031,6 +10032,14 @@ services.cinemas.uk.TicketsolveClient
 services.cinemas.uk.TicketsolveClient$
 services.cinemas.uk.TicketsolveClient$$anon$1
 services.cinemas.uk.TicketsolveClient$$anon$2
+services.cinemas.uk.TicketsolveClient$$anon$5
+services.cinemas.uk.TicketsolveClient$Credit
+services.cinemas.uk.TicketsolveClient$Credit$
+services.cinemas.uk.TicketsolveClient$Description
+services.cinemas.uk.TicketsolveClient$Description$
+services.cinemas.uk.TicketsolveClient$Description$$anon$2
+services.cinemas.uk.TicketsolveClient$Description$$anon$3
+services.cinemas.uk.TicketsolveClient$Description$$anon$4
 services.cinemas.uk.TicketsolveClient$Programme
 services.cinemas.uk.TicketsolveClient$Programme$
 services.cinemas.uk.TicketsolveClient$Programme$Filed$

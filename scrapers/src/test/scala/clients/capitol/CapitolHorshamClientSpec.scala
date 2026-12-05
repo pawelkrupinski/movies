@@ -67,4 +67,15 @@ class CapitolHorshamClientSpec extends AnyFlatSpec with Matchers with OptionValu
     val shell = new FakeHttpFetch("capitol") { override def get(url: String): String = "[]" }
     an[IllegalArgumentException] should be thrownBy new CapitolHorshamClient(shell, origin, UkRoster("CapitolHorsham"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
   }
+
+  "a Horsham Film Society screening" should "read its 'Director:' line as the director and keep only the prose as the synopsis" in {
+    // captured 2026-12-05; its one session (2027-05-10) is read from a day within the horizon of it
+    val page   = new FakeHttpFetch("capitol").get(s"$origin/events/hfs-the-secret-agent-o-agente-secreto/")
+    val agent  = services.cinemas.uk.CapitolHorshamParser.film(page, s"$origin/events/hfs-the-secret-agent-o-agente-secreto/", UkRoster("CapitolHorsham"),
+      java.time.LocalDate.of(2027, 5, 1)).value
+    agent.director shouldBe Seq("Kleber Mendonça Filho")
+    agent.synopsis.value shouldBe ("Brazil, 1977. An academic is on the run from mercenaries after being targeted by a dictator amid a ruthless, " +
+      "political tumult. With help from the underground resistance, he tries to flee the country with his young son, but soon discovers " +
+      "that Recife during Carnival is not a safe haven.")
+  }
 }

@@ -178,18 +178,19 @@ object KinoZakClient {
     if (url.startsWith("http")) url
     else "https://klubzak.com.pl" + (if (url.startsWith("/")) url else "/" + url)
 
-  /** Director(s) after the literal "reż.", up to the first en-dash, comma, or
+  /** Director(s) after the literal "reż.", up to the first en-dash, spaced hyphen, comma, or
    *  the literal "obsada" — so "reż. Carla Simón – obsada: …" yields just
-   *  ["Carla Simón"]. Co-directors before that delimiter split on a comma. */
+   *  ["Carla Simón"], and "reż. Vincent Munier - dokument - Francja - 2025 - 93 min." just
+   *  ["Vincent Munier"]. Co-directors before that delimiter split on a comma. */
   private val DirectorAfterRez =
-    """reż\.\s*([^–,]+?)(?=\s*(?:–|,|obsada|$))""".r
+    """reż\.\s*([^–,]+?)(?=\s*(?:–|\s-\s|,|obsada|$))""".r
   /** A standalone four-digit production year (1900s/2000s). */
   private val ProductionYear = """(?<!\d)((?:19|20)\d{2})(?!\d)""".r
 
   /** Pull the director list and production year out of a detail page's plain
    *  text (the `reż. <name> – … – <year> – … min.` credits line). Pure so it's
    *  unit-testable without HTML. */
-  private[cinemas] def parseCredits(text: String): (Seq[String], Option[Int]) =
+  def parseCredits(text: String): (Seq[String], Option[Int]) =
     DirectorAfterRez.findFirstMatchIn(text) match {
       case None => (Seq.empty, None)
       case Some(m) =>

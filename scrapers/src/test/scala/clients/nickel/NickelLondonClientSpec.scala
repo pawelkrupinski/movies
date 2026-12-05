@@ -61,6 +61,12 @@ class NickelLondonClientSpec extends AnyFlatSpec with Matchers with OptionValues
     shogun.posterUrl.value should startWith ("https://")
   }
 
+  it should "read a co-production's comma-listed countries as countries, not directors" in {
+    val conann = films.find(_.movie.title == "SHE IS CONANN").value
+    conann.movie.countries shouldBe Seq("France", "Belgium", "Luxembourg")
+    conann.director shouldBe Seq("Bertrand Mandico")
+  }
+
   it should "fail the scrape on a page without screening cards" in {
     val shell = new FakeHttpFetch("nickel") { override def get(url: String): String = "<html><body>challenge</body></html>" }
     an[IllegalArgumentException] should be thrownBy new NickelLondonClient(shell, "https://thenickel.co.uk", UkRoster("TheNickelLondon"), () => at).fetch()

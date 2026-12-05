@@ -176,7 +176,7 @@ runtimeMinutes:    185
 releaseYear:       2026
 countries:         Niemcy
 posterUrl:         https://image.bilety24.pl/sf_api_thumb_400/dealer-default/235/ar2026-vm-poster-b1-pl.jpg
-synopsis.length:   —
+synopsis.length:   2343
 cast:              —
 director:          —
 tmdbId:            —
@@ -3118,7 +3118,7 @@ runtimeMinutes:    139
 releaseYear:       1965
 countries:         Włochy, Francja, RFN
 posterUrl:         https://www.kinomuza.pl/content/uploads/2026/05/csm_Giulietta_Poster_45456e2738-566x800.jpg
-synopsis.length:   1007
+synopsis.length:   1221
 cast:              Giulietta Masina, Mario Pisu, Sandra Milo, Valentina Cortese, Caterina Boratto, Lou Gilbert, Sylva Koscina
 director:          Federico Fellini
 tmdbId:            19120

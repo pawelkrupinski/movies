@@ -2,6 +2,7 @@ package clients.rialto
 
 import clients.tools.FakeHttpFetch
 import org.scalatest.matchers.should.Matchers
+import org.scalatest.LoneElement
 import org.scalatest.flatspec.AnyFlatSpec
 import models.{Rialto, Showtime}
 import services.cinemas.pl.RialtoClient
@@ -9,7 +10,7 @@ import services.cinemas.pl.RialtoClient
 import java.time.LocalDateTime
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-class RialtoClientSpec extends AnyFlatSpec with Matchers {
+class RialtoClientSpec extends AnyFlatSpec with Matchers with LoneElement {
 
   private val client  = new RialtoClient(new FakeHttpFetch("rialto"))
   // casing is applied centrally now (TitleNormalizer.recase); apply it here so assertions read display titles
@@ -270,5 +271,18 @@ class RialtoClientSpec extends AnyFlatSpec with Matchers {
       Showtime(LocalDateTime.of(2026, 5, 25, 20, 20), Some("https://www.kinorialto.poznan.pl/b24-do-miejsc-numerowanych-i-nienumerowanych/?id=927728"), None, Nil),
       Showtime(LocalDateTime.of(2026, 5, 26, 20, 15), Some("https://www.kinorialto.poznan.pl/b24-do-miejsc-numerowanych-i-nienumerowanych/?id=927731"), None, Nil),
     )
+  }
+
+  // A 2026-12-05 capture of GAZELLE's repertoire block and event page: its description opens on the Polish synopsis, then a
+  // paragraph of labelled credits ("Reżyseria: …", "Obsada: …"), then "***" and all of it again in English. The synopsis was
+  // the credits and the English (CinemaSlotInvariants' synopsis-is-credits, run 47511710417), the director and cast unread.
+  "A description that opens on its synopsis" should "keep the synopsis and read the labelled credits after it" in {
+    val gazelle = new RialtoClient(new FakeHttpFetch("rialto-gazelle")).fetch().loneElement
+    gazelle.synopsis.get should startWith ("Jak długo można żyć nadzieją")
+    gazelle.synopsis.get should endWith ("Industry Choice Award na Dances With Films.")
+    gazelle.director shouldBe Seq("Nadir Sarıbacak", "Samy Pioneer")
+    gazelle.cast shouldBe Seq("Nadir Sarıbacak", "Salem Hadeed", "Faysal Ahmed", "Abraham Taylor", "Ayhan Hulagu")
+    gazelle.movie.runtimeMinutes shouldBe Some(100)
+    gazelle.showtimes should not be empty
   }
 }

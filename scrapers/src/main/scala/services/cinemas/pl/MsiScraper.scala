@@ -100,8 +100,9 @@ private[cinemas] object MsiScraper {
   // segment so a mid-sentence mention can't match. Accepts the label variants
   // the portals actually emit: `REŻYSERIA:`, `REŻYSERIA ` (no colon) and the
   // `Reżysera` genitive typo. The Polish genitive/instrumental "reżyserii"/
-  // "reżyserią" end past `(?:ia|a)` so prose like "w reżyserii X" won't match.
-  private val DirectorLinePat = """(?iu)(?:^|<br>)\s*re[żz]yser(?:ia|a)\s*:?\s*([^<]+)""".r
+  // "reżyserią" end past `(?:ia|a)` so prose like "w reżyserii X" won't match. The names end at the segment's
+  // `<br>` or at a pipe joining the next credit: "Reżyseria: Magdalena Juszczyk | Scenariusz: Piotr Dmitrowicz".
+  private val DirectorLinePat = """(?iu)(?:^|<br>)\s*re[żz]yser(?:ia|a)\s*:?\s*([^<|]+)""".r
 
   // The "production line" parenthetical the art-house portals (Zamek/…) emit in
   // a Description: `( [OriginalTitle, ] Country[, /Country…] YEAR [, runtime'] )`.
