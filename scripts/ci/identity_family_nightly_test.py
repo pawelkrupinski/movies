@@ -61,6 +61,7 @@ class IdentityFamilyNightlyTest(cli_harness.ToolCase):
         self.fakes.clear()
         for name in ("sbt-calls", "calls"):
             self.write(name, "")
+        self.write("fixtures/corpus/cinema-scrapes-de.json.gz", "")  # only its presence is read
 
     def night(self, **extra: str) -> int:
         """One night's walk of de into out/; the exit code. sbt's last argument lands in sbt-calls, gh's in calls."""
@@ -69,7 +70,7 @@ class IdentityFamilyNightlyTest(cli_harness.ToolCase):
                 os.remove(self.path(name))
         for name in ("sbt-calls", "calls"):
             self.write(name, "")
-        env: Dict[str, Optional[str]] = {"WORK": self.work, "RUNNER_TEMP": self.work, "GH_RELEASE_RETRY_DELAY": "0",
+        env: Dict[str, Optional[str]] = {"FAMILY_FIXTURES": self.path("fixtures"), "WORK": self.work, "RUNNER_TEMP": self.work, "GH_RELEASE_RETRY_DELAY": "0",
                                          "GITHUB_SHA": SHA}
         env.update(extra)
         done = self.run_tool("de", self.path("out"), env=env)

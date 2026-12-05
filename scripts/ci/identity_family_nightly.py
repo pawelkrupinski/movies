@@ -16,7 +16,7 @@ hold. The cache and its commit are stored only after a walk that finished, so a 
   scripts/ci/identity-family-nightly.sh <cc> <out dir>
   env: FAMILY_SHARD (`i/N`, default 1/1), FAMILY_LEVELS (default 1), FAMILY_ORDERS (the sampled tier's arrival orders,
        default 8) and FAMILY_ORDER_SALT (default 0: the week's number), FAMILY_STORE, HEAP (sbt -Xmx, default 6g),
-       GITHUB_SHA (the commit walked, default HEAD), GH_TOKEN.
+       GITHUB_SHA (the commit walked, default HEAD), GH_TOKEN, FAMILY_FIXTURES (the fixtures directory, default the checkout's).
 Writes <out>/family-flips-<cc>.tsv and family-walks-<cc>.tsv (the walks' seconds a family), sbt.log, report.txt, reach.txt.
 Exit: 0 walked, 2 it could not run. The workflow runs it by its shell name; tested by identity_family_nightly_test.py."""
 from __future__ import annotations
@@ -160,7 +160,7 @@ class Walk:
         sys.stdout.flush()
 
     def sbt(self, reach: str) -> int:
-        n, fixtures = self.night, FIXTURES
+        n, fixtures = self.night, fixtures_of(self.env)
         run_main = (f"worker/Test/runMain services.identity.FamilyConvergence --corpus {n.cc} --recording {fixtures} "
                     f"--families {fixtures}/identity-unmatched/{n.cc}.json.gz --shard {n.shard} --levels {n.levels} "
                     f"--orders {n.orders} --order-salt {n.salt} --costs {fixtures}/family-costs-{n.cc}.tsv "
@@ -198,12 +198,18 @@ class Walk:
         return 0
 
 
-def refusal(cc: str, shard: str) -> Optional[str]:
+def fixtures_of(env: Mapping[str, str]) -> str:
+    """The fixtures directory the walk reads: the checkout's, or FAMILY_FIXTURES (the test's scratch one: no corpus is
+    checked in since 0aa6acab77, so a local run has none)."""
+    return env.get("FAMILY_FIXTURES") or FIXTURES
+
+
+def refusal(cc: str, shard: str, fixtures: str) -> Optional[str]:
     """Why the night cannot run, or None."""
     if not re.fullmatch(r"[0-9]+/[0-9]+", shard):
         return f"family explorer ({cc}): FAMILY_SHARD '{shard}' is not i/N"
-    if not os.path.isfile(os.path.join(FIXTURES, "corpus", f"cinema-scrapes-{cc}.json.gz")):
-        return f"family explorer ({cc}): no recorded corpus in {FIXTURES}/corpus"
+    if not os.path.isfile(os.path.join(fixtures, "corpus", f"cinema-scrapes-{cc}.json.gz")):
+        return f"family explorer ({cc}): no recorded corpus in {fixtures}/corpus"
     return None
 
 
@@ -219,7 +225,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     cc, out = argv[0], argv[1]
     runner = tool_process.SubprocessRunner()
     os.makedirs(out, exist_ok=True)
-    why = refusal(cc, env.get("FAMILY_SHARD") or "1/1")
+    why = refusal(cc, env.get("FAMILY_SHARD") or "1/1", fixtures_of(env))
     if why:
         print(why, file=sys.stderr)
         return 2
