@@ -47,6 +47,24 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
     CatalogueLinks.of("""<a href="https://www.imdb.com/title/tt1/">a</a> <a href="https://www.imdb.com/title/tt2/">b</a>""", Set("imdb")) shouldBe Nil
   }
 
+  it should "read a Flicks page from the store as evidence, and answer one not stored with no links and no request" in {
+    val network = new RoutingHttpFetch(Nil)
+    def flicksOver(stored: tools.HttpFetch) = new CatalogueLinkReader(Seq(FlicksClient.CatalogueLinkPages -> stored, KinotekaClient.CatalogueLinkPages -> network))
+    flicksOver(venues).links(empire) shouldBe Seq(CatalogueId("letterboxd", "empire-of-the-sun"), CatalogueId("rt", "empire_of_the_sun"))
+    flicksOver(tools.StoredOnlyFetch).links(empire) shouldBe Nil
+    network.calls shouldBe Nil
+    val s = store()
+    s.filePage(empire, flicksOver(tools.StoredOnlyFetch).links(empire))
+    s.linked(empire) shouldBe Answer.Known(Nil)
+  }
+
+  it should "still fetch a page of a host that is not a stored-only one" in {
+    val network = new RoutingHttpFetch(Seq("/film/2046/" -> recorded("kinoteka/kinoteka.pl/film/2046")))
+    new CatalogueLinkReader(Seq(FlicksClient.CatalogueLinkPages -> tools.StoredOnlyFetch, KinotekaClient.CatalogueLinkPages -> network))
+      .links(wongKarWai) shouldBe Seq(CatalogueId("imdb", "tt0212712"))
+    network.calls shouldBe Seq("GET" -> wongKarWai)
+  }
+
   it should "link none when gone for good, and be no question at all on a host no client declares" in {
     reader().links("https://www.flicks.us/movie/gone/") shouldBe Nil
     val s = store()
