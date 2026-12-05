@@ -112,9 +112,6 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("common/src/main/scala/services/UptimeSync.scala", "storedBucket",
       "Try(document.getList(\"errors\", classOf[String])).toOption.fold(Seq.empty[String])(_.asScala.toSeq),") ->
       "an optional field's default while decoding one document: absent on documents written before the field existed",
-    ("worker/src/main/scala/services/sharecards/ShareCardBackfill.scala", "topUp",
-      "else Try(queue.waitingCount(TaskType.RenderShareCard)).toOption.fold(0) { backlog =>") ->
-      "0 is the number of renders ENQUEUED, not the backlog: an unreadable backlog admits nothing until the next finished render or prune pass (eebd3eef9's rule)",
     ("common/src/main/scala/services/UptimeSync.scala", "storedBucket",
       "Try(document.get(\"durationSumMs\").map(_.asNumber().longValue()).getOrElse(0L)).getOrElse(0L),") ->
       "an optional field's default while decoding one document: absent on documents written before the field existed",
