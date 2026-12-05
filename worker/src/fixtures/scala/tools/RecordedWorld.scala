@@ -8,7 +8,9 @@ import services.identity.vocabulary.Question
  * when the recording was made, and one it holds no answer to is given up on, never waited on (RecordedCorpus.settled).
  * A replay runs no TaskWorker, so read through the question memory as production reads it, the agreement's questions
  * would never be asked again and every take touching one would wait for good -- no film at all. The fixture boots
- * (FixtureTestWiring) and the fetch replays (FetchReplayWiring: the hard clusters, the query coverage gate) share it.
+ * (FixtureTestWiring) and every archive replay (ArchiveReplayWiring: the convergence legs, hermetic and recording -- a
+ * recording's world is the recording it makes, each gap asked live once -- and through it FetchReplayWiring's hard
+ * clusters and query coverage gate) share it.
  * A question given up on is still asked again on its backoff, so a replay of a TMDB outage still recovers.
  */
 trait RecordedWorld extends WorkerWiring {

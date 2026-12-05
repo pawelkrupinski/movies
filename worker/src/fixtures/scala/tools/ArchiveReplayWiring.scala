@@ -57,22 +57,14 @@ class ArchiveReplayWiring(
   // [[SharedJsonBodies]] for every pass of an order-independence replay, so each body is parsed once
   // between them rather than once per pass; production's per-thread handoff otherwise.
   tmdbBodies:       JsonBodies = new JsonBodies
-) extends WorkerWiring(replayCountry, env = environment) with TestWiring {
+) extends WorkerWiring(replayCountry, env = environment) with TestWiring with RecordedWorld {
   // A convergence leg replays a recording: it writes no identity history (IdentityHistory.Override.Unwritten).
   override protected def identityHistoryOverrides: Set[services.tmdb.IdentityHistory.Override] =
     Set(services.tmdb.IdentityHistory.Override.Unwritten)
 
-  // A hermetic leg's world is its recording, as a fixture boot's is (RecordedCorpus.settled, FixtureTestWiring): every
-  // question had its one try when it was recorded, and one it holds no answer to is given up on, never waited on. The
-  // leg runs no TaskWorker, so read through the question memory such a question would wait for good, and R1 serves every
-  // take behind it no film (Identity model convergence #1687). A recording run asks live and keeps the memory's reads.
-  override protected def questionAttempted: services.identity.vocabulary.Question => Boolean =
-    if (hermetic.isDefined) RecordedCorpus.settled else super.questionAttempted
-  override protected def questionGivenUp: services.identity.vocabulary.Question => Boolean =
-    if (hermetic.isDefined) RecordedCorpus.settled else super.questionGivenUp
-  override protected def identityLiveAsks: services.lookupfill.LiveAsks =
-    if (hermetic.isDefined) services.lookupfill.LiveAsks.remembered(identityQuestionMemory, RecordedCorpus.settled)
-    else super.identityLiveAsks
+  // The question memory's reads are RecordedWorld's (R1): no convergence leg runs a TaskWorker to ask a question again,
+  // so through production's memory every take waiting on one would show no film for good (Identity model convergence
+  // #1687 for the hermetic legs; Record scrape fixtures #232/#233 for the recording runs, which ask every gap live once).
 
   private def live(fetch: HttpFetch): HttpFetch = sharedLive.fold(fetch)(_.over(fetch))
 

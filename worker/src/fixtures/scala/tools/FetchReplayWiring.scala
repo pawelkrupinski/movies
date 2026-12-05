@@ -26,7 +26,7 @@ object FetchReplayWiring {
     // The tree is never reached (every answer comes from `fetch`); it is named only because the
     // wiring requires one.
     new ArchiveReplayWiring(country, storage.archive, None, storage, s"enrichment-${country.code}", fixtureRoot,
-      environment = environment) with RecordedWorld {
+      environment = environment) {
       override lazy val clock: java.time.Clock = fixed
       override def recordedRetained: Seq[services.identity.measures.Listing] = retained
       // Ordering, not timing: the whole cascade on the calling thread, so the only

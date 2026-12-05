@@ -353,11 +353,13 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     recording.imdbIdResolver.retriesFailures shouldBe true
   }
 
-  // R1 serves a waiting take its last settled film or none, and a hermetic leg runs no TaskWorker to ask a question
-  // again: read through the question memory, a question the recording holds no answer to would wait for good, and every
-  // take behind one would show no film (Identity model convergence #1687: tmdbId 9.4% of prod's in the UK). Its world is
-  // the recording, as a fixture boot's is (RecordedCorpus.settled); a recording run, which asks live, keeps the memory.
-  it should "read every question attempted and given up on, where a recording reads the question memory" in {
+  // R1 serves a waiting take its last settled film or none, and no convergence leg runs a TaskWorker to ask a question
+  // again: read through the question memory, a question it holds no answer to would wait for good, and every take behind
+  // one would show no film (Identity model convergence #1687: tmdbId 9.4% of prod's in the UK). A hermetic leg's world is
+  // its recording, as a fixture boot's is (RecordedCorpus.settled); a recording run's is the recording it is making, every
+  // gap asked live once (the memory's `due`, still read) -- read through the memory it lost the same films (Record scrape
+  // fixtures #232/#233: tmdbId 7.0% of prod's in the US, "decided OwnMatch, but the record holds no id").
+  it should "read every question attempted and given up on, hermetic and recording alike" in {
     final class Exposed(missing: Option[MissingFixtures])
         extends ArchiveReplayWiring(Country.Poland, new InMemoryScrapeArchiveRepository, None, new FetchOnlyStorage, fixtureTree,
           settings.FixtureRoot.RepositoryRelative, missing) {
@@ -372,8 +374,8 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     useFreshTree()
     val recording = new Exposed(None)
     stoppedAtEnd += recording.imdbIdResolver
-    withClue("a recording reads the question memory, where a question never asked is not attempted: ") {
-      recording.reads(question)._1 shouldBe false
+    withClue("a recording runs no TaskWorker either: a question read through the memory would wait for good: ") {
+      recording.reads(question) shouldBe ((true, true, true))
     }
   }
 
