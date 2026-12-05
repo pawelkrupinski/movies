@@ -170,7 +170,7 @@ def render(path: str, rows: Sequence[ClassRow], top: int) -> str:
 
 
 def main(argv: Sequence[str], files: Files) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description="A class histogram of an HPROF heap dump, largest first.")
     parser.add_argument("--top", type=int, default=40)
     parser.add_argument("dumps", nargs="+")
     args = parser.parse_args(argv)
