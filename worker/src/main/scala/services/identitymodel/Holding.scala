@@ -73,6 +73,13 @@ object Holding {
     Reported(inTime.map(_.heldSeconds), bounded.map(_.heldSeconds))
   }
 
+  /** The warning for the listings taken in past the bound, each named by venue and raw title (the first 20): the alert
+   *  `IdentityInputGateWaitsLong` points here to say WHICH listings waited. */
+  def boundedLine(late: Seq[Promoted], bound: String): String =
+    s"identity model: ${late.size} held listing(s) taken in past the $bound bound: " +
+      late.take(20).map(p => s"${ModelInputGate.described(p.listing.key)} (${p.heldSeconds.round}s)").mkString("; ") +
+      (if (late.size > 20) s"; and ${late.size - 20} more" else "")
+
   /** A listing held pending in a stored row when the worker stopped, as the take-up reads it: the `listing` it is taken
    *  up as, whether its row is `released`, how long it waited when taken in at boot (`bootPromoted`) or past the bound
    *  (`bounded`), and the `hold` to take up again. */

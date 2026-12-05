@@ -79,6 +79,18 @@ class HoldingSpec extends AnyFlatSpec with Matchers {
       Holding.Reported(Seq(1.0), Seq(9.0))
   }
 
+  "the bound's warning" should "name each listing taken in past it, so the alert's reader can find them" in {
+    val line = Holding.boundedLine(Seq(Holding.Promoted(listing(2), late = true, 9.4)), "10 min")
+    line should startWith("identity model: 1 held listing(s) taken in past the 10 min bound: ")
+    line should include(ModelInputGate.described(listing(2).key))
+    line should include("(9s)")
+  }
+
+  it should "name the first 20 and count the rest" in {
+    val line = Holding.boundedLine((1 to 22).map(i => Holding.Promoted(listing(i), late = true, 1.0)), "10 min")
+    line should endWith("; and 2 more")
+  }
+
   "a take-up of a held row" should "take in a listing nothing is awaited of, counting its wait at boot" in {
     val row = Pending(listing(1).key, None, 1000L)
     Holding.resumed(listing(1), row, Set.empty, late = false, now = 61000L) shouldBe

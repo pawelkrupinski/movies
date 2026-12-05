@@ -243,6 +243,47 @@ class EveryAlertNamesItsDomain(unittest.TestCase):
         self.assertEqual([], bad, "every alert needs `domain:` one of %s (alertmanager.yaml routes on it)" % sorted(DOMAINS))
 
 
+# Identity alerts whose subject IS an aggregate or an infrastructure fact, so no listing, cluster or question tripped them.
+# Each is (alert, why); a new Identity alert that names nothing either carries a query or a label, or is added here with a reason.
+IDENTITY_ALERTS_WITHOUT_A_SUBJECT = {
+    "IdentityAgreementBackfillGaugeAbsent": "the gauge is not scraped at all: there is no subject to name",
+    "IdentityAgreementBackfillStalled": "a backlog COUNT of clusters; the projection line's agreement phase says whether it moves",
+    "IdentityKeptListingsHigh": "a ratio of two country-wide counts (kept vs billed listings): the retention window's cost",
+    "IdentityProjectionSlower": "a week-over-week wall-clock comparison: the builds deployed between name the cause",
+    "IdentityAgreementCostRegression": "a week-over-week phase-time comparison: the builds deployed between name the cause",
+    "IdentityAgreementAllocationRegression": "a week-over-week allocation comparison: the builds deployed between name the cause",
+    "IdentityRetainedArchiveLarge": "a collection's size on disk: the collection is named in the alert",
+    "IdentityRetainedSizeAbsent": "the exporter's series is missing: there is no subject to name",
+    "IdentityListingFlipsAbsent": "the regression watch's textfile lacks a gauge: there is no subject to name",
+    "IdentityRegressionWatchStale": "the monitoring-1 timer stopped: the unit is named in the alert",
+    "IdentityLiveDriftStale": "the nightly job did not run: the workflow is named in the alert",
+}
+LOG_QUERY = re.compile(r"VictoriaLogs\s+`|logs\.kinowo\.net|journalctl|scripts/[a-z-]+")
+SUBJECT_LABEL = re.compile(r"\{\{\s*\$labels\.(?!country\b|build\b)\w+")
+
+
+class EveryIdentityAlertNamesWhatTrippedIt(unittest.TestCase):
+    """`IdentityAgreementValidationDrifted` fired for days and nobody could say which answer drifted (2026-12-05). An
+    Identity alert's annotations now owe the on-call reader a way to the listing, cluster, question or venue that tripped
+    it: a VictoriaLogs query (or a script) that lists them, or a label of the alert naming the subject. An alert with no
+    subject by nature is listed above with its reason."""
+
+    def identity_alerts(self):
+        return {name: rule for name, (_, rule) in prometheus_alerts().items() if name.startswith("Identity")}
+
+    def test_every_identity_alert_names_what_tripped_it_or_says_it_has_no_subject(self):
+        unnamed = []
+        for name, rule in sorted(self.identity_alerts().items()):
+            text = " ".join(str(v) for v in rule.get("annotations", {}).values())
+            if name not in IDENTITY_ALERTS_WITHOUT_A_SUBJECT and not (LOG_QUERY.search(text) or SUBJECT_LABEL.search(text)):
+                unnamed.append(name)
+        self.assertEqual([], unnamed, "these Identity alerts' annotations point to no VictoriaLogs query, script or subject label: add one "
+                         "(the log line at the metric's increment names the subject), or list the alert in IDENTITY_ALERTS_WITHOUT_A_SUBJECT with why")
+
+    def test_the_subjectless_list_names_only_alerts_that_exist(self):
+        self.assertEqual([], sorted(set(IDENTITY_ALERTS_WITHOUT_A_SUBJECT) - set(self.identity_alerts())))
+
+
 class LongHoldsSurviveAWorkerRestart(unittest.TestCase):
 
     def test_the_check_follows_a_recorded_series_to_its_raw_gauge(self):

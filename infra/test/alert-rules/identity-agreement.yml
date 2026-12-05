@@ -41,11 +41,11 @@ tests:
           - exp_labels: { domain: identity, severity: warning, country: uk }
             exp_annotations:
               summary: "uk: the identity model's input gate holds listings too long or too many (1500)"
-              description: "Listings whose newest version waits on its own questions are held past the gate's 10-minute bound (ModelInputGate.MaxHold), or over a thousand are held. Their questions are AskQuestion tasks claimed at 0, venue-page reads and poster hashes; the worker diagnostics dashboard's \"Identity input gate\" panel draws the held count, the oldest wait and the promotions. The one switch: IdentityModelService.NewWhilePending."
+              description: "Listings whose newest version waits on its own questions are held past the gate's 10-minute bound (ModelInputGate.MaxHold), or over a thousand are held. Their questions are AskQuestion tasks claimed at 0, venue-page reads and poster hashes; the worker diagnostics dashboard's \"Identity input gate\" panel draws the held count, the oldest wait and the promotions. Which listings are held, on which questions: each is logged when it is first held, \"identity model: held <venue> | <title> on N question(s) of its own (<ids>)\" (VictoriaLogs `country:<cc> \"identity model: held\" | sort by (_time desc)`). The one switch: IdentityModelService.NewWhilePending."
           - exp_labels: { domain: identity, severity: warning, country: de }
             exp_annotations:
               summary: "de: the identity model's input gate holds listings too long or too many (4200)"
-              description: "Listings whose newest version waits on its own questions are held past the gate's 10-minute bound (ModelInputGate.MaxHold), or over a thousand are held. Their questions are AskQuestion tasks claimed at 0, venue-page reads and poster hashes; the worker diagnostics dashboard's \"Identity input gate\" panel draws the held count, the oldest wait and the promotions. The one switch: IdentityModelService.NewWhilePending."
+              description: "Listings whose newest version waits on its own questions are held past the gate's 10-minute bound (ModelInputGate.MaxHold), or over a thousand are held. Their questions are AskQuestion tasks claimed at 0, venue-page reads and poster hashes; the worker diagnostics dashboard's \"Identity input gate\" panel draws the held count, the oldest wait and the promotions. Which listings are held, on which questions: each is logged when it is first held, \"identity model: held <venue> | <title> on N question(s) of its own (<ids>)\" (VictoriaLogs `country:<cc> \"identity model: held\" | sort by (_time desc)`). The one switch: IdentityModelService.NewWhilePending."
       - eval_time: 9m
         alertname: IdentityInputGateStuck
         exp_alerts: []
@@ -55,11 +55,11 @@ tests:
           - exp_labels: { domain: identity, severity: warning, country: uk }
             exp_annotations:
               summary: "uk: the identity model's input gate holds listings too long or too many (1500)"
-              description: "Listings whose newest version waits on its own questions are held past the gate's 10-minute bound (ModelInputGate.MaxHold), or over a thousand are held. Their questions are AskQuestion tasks claimed at 0, venue-page reads and poster hashes; the worker diagnostics dashboard's \"Identity input gate\" panel draws the held count, the oldest wait and the promotions. The one switch: IdentityModelService.NewWhilePending."
+              description: "Listings whose newest version waits on its own questions are held past the gate's 10-minute bound (ModelInputGate.MaxHold), or over a thousand are held. Their questions are AskQuestion tasks claimed at 0, venue-page reads and poster hashes; the worker diagnostics dashboard's \"Identity input gate\" panel draws the held count, the oldest wait and the promotions. Which listings are held, on which questions: each is logged when it is first held, \"identity model: held <venue> | <title> on N question(s) of its own (<ids>)\" (VictoriaLogs `country:<cc> \"identity model: held\" | sort by (_time desc)`). The one switch: IdentityModelService.NewWhilePending."
           - exp_labels: { domain: identity, severity: warning, country: de }
             exp_annotations:
               summary: "de: the identity model's input gate holds listings too long or too many (4800)"
-              description: "Listings whose newest version waits on its own questions are held past the gate's 10-minute bound (ModelInputGate.MaxHold), or over a thousand are held. Their questions are AskQuestion tasks claimed at 0, venue-page reads and poster hashes; the worker diagnostics dashboard's \"Identity input gate\" panel draws the held count, the oldest wait and the promotions. The one switch: IdentityModelService.NewWhilePending."
+              description: "Listings whose newest version waits on its own questions are held past the gate's 10-minute bound (ModelInputGate.MaxHold), or over a thousand are held. Their questions are AskQuestion tasks claimed at 0, venue-page reads and poster hashes; the worker diagnostics dashboard's \"Identity input gate\" panel draws the held count, the oldest wait and the promotions. Which listings are held, on which questions: each is logged when it is first held, \"identity model: held <venue> | <title> on N question(s) of its own (<ids>)\" (VictoriaLogs `country:<cc> \"identity model: held\" | sort by (_time desc)`). The one switch: IdentityModelService.NewWhilePending."
   # PL holds a few for seconds to minutes; its worker restarts at minute 15 and seeds both gauges NaN until the gate
   # measures them; a scrape's burst of 800 is taken in within ten minutes. ES's oldest is always one taken in at the
   # bound (599 s): the bound working, not stuck.
@@ -98,7 +98,7 @@ tests:
           - exp_labels: { domain: identity, severity: warning, country: de }
             exp_annotations:
               summary: "de: 5 listings waited the input gate's full 10 minutes in the last hour"
-              description: "The identity model's input gate took listings in at its 10-minute bound, their questions unanswered. The worker logs \"held listing(s) taken in past the 10 min bound\" (VictoriaLogs `country:<cc> \"past the\"`); the questions are in identity_family_answers and the AskQuestion tasks. Look for the family, host or poster that stopped answering."
+              description: "The identity model's input gate took listings in at its 10-minute bound, their questions unanswered. The worker logs \"held listing(s) taken in past the 10 min bound\" with each listing's venue and title (VictoriaLogs `country:<cc> \"past the\"`), and \"held <venue> | <title> on N question(s)\" when it was first held (`country:<cc> \"identity model: held\"`); the questions are in identity_family_answers and the AskQuestion tasks. Look for the family, host or poster that stopped answering."
       - eval_time: 79m
         alertname: IdentityInputGateWaitsLong
         exp_alerts: []
@@ -122,7 +122,7 @@ tests:
           - exp_labels: { domain: identity, severity: warning, country: de }
             exp_annotations:
               summary: "de: full validation found 1 kept agreement verdicts drifted in the last hour"
-              description: "The agreement stage's full validation read again kept verdicts the dirty index called standing and found their receipts moved: an answer changed with no filing reaching the verdict. The verdicts were decided again; the route is the bug. Look for the answer kind in the receipts (identity_agreements on the mirror) and how its store files it (FamilyAnswerStore.agreementKeyOf; a TMDB search's documents by the searches that read them, FamilyAnswerStore.searchFilingsOf); docs/design/identity-no-drift.md, docs/design/search-filing-ids.md."
+              description: "The agreement stage's full validation read again kept verdicts the dirty index called standing and found their receipts moved: an answer changed with no filing reaching the verdict. The verdicts were decided again; the route is the bug. Which answer: the worker logs \"identity agreement validation drifted: country= verdict= kind= question= recorded= reread=\" per verdict (VictoriaLogs `country:<cc> \"identity agreement validation drifted\"`); `kind` says the answer kind. Look for it in the receipts (identity_agreements on the mirror) and how its store files it (FamilyAnswerStore.agreementKeyOf; a TMDB search's documents by the searches that read them, FamilyAnswerStore.searchFilingsOf); docs/design/identity-no-drift.md, docs/design/search-filing-ids.md."
       - eval_time: 95m
         alertname: IdentityAgreementValidationDrifted
         exp_alerts: []

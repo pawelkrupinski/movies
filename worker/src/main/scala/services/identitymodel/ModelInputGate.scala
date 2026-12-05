@@ -163,14 +163,14 @@ final class ModelInputGate(
     val taken = Holding.candidates(pending.values.asScala.toSeq, skip).flatMap(promoted(_, now))
     val told  = Holding.reported(taken)
     if (told.inTime.nonEmpty) metrics.promoted(told.inTime, atBoot = false)
-    if (told.bounded.nonEmpty) boundedTold(told.bounded)
+    if (told.bounded.nonEmpty) boundedTold(told.bounded, taken.filter(_.late))
     taken.map(_.listing)
   }
 
   /** Held listings taken in past the bound: counted and warned of. */
-  private def boundedTold(heldSeconds: Seq[Double]): Unit = {
+  private def boundedTold(heldSeconds: Seq[Double], late: Seq[Holding.Promoted]): Unit = {
     metrics.bounded(heldSeconds)
-    logger.warn(s"identity model: ${heldSeconds.size} held listing(s) taken in past the ${maxHold.toMinutes} min bound")
+    logger.warn(Holding.boundedLine(late, s"${maxHold.toMinutes} min"))
   }
 
   /** `held` taken in when its questions were all attempted or it is overdue -- its stand-in released -- else
