@@ -55,7 +55,7 @@ class MemoSpec extends AnyFlatSpec with Matchers {
     w.memo.verified("k", w.memo.get("k").get, w.now) shouldBe Memo.Validation(1, 0)
     w.answers(record) = 3L   // filed with no announcement: the index cannot know
     w.memo.clean("k", 7L, w.version, w.filedSince) shouldBe true
-    w.memo.verified("k", w.memo.get("k").get, w.now) shouldBe Memo.Validation(1, 1)
+    w.memo.verified("k", w.memo.get("k").get, w.now) shouldBe Memo.Validation(1, 1, Seq(Memo.Moved("k", record, 2L, Some(3L))))
     w.memo.isChecked("k") shouldBe false
   }
 
