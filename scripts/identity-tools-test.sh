@@ -244,6 +244,19 @@ check "a checkout with other tool files gets a tree of its own, the first one's 
   "$(cat "$base/tool.txt") $(cat "$variant/tool.txt") $([ "$base" != "$variant" ] && echo yes || echo no)"
 check "...and the same tool files again reach the first tree" "$base" "$(tools identity_tree HEAD tool.txt)"
 check "...whose tool file stayed the first's" "v1" "$(cat "$base/tool.txt")"
+# A new variant seeds its compile from the ref's own tree (0 files apart), its build definition's classes included, even
+# with no classpath kept there (main.yml's old-ref compile deletes them all first). Seeded from this checkout instead (another
+# sbt's project/), the old ref recompiled its build definition, which needs the Scala 2.12 compiler bridge's sources, and
+# the old-ref compile runs offline (Main #3325, #3326)
+rm -rf "$work/cache/refs"
+echo v1 > "$repo/tool.txt"
+base=$(tools identity_tree HEAD tool.txt)
+mkdir -p "$base/project/target"
+echo meta > "$base/project/target/built"
+echo v3 > "$repo/tool.txt"
+variant=$(tools identity_tree HEAD tool.txt)
+check "a ref's new variant tree is seeded from the ref's own compiled tree, its build definition's classes too" "meta" \
+  "$(cat "$variant/project/target/built" 2>/dev/null)"
 rm -f "$repo/tool.txt"
 rm -rf "$work/cache/refs"
 

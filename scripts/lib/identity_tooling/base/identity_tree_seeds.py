@@ -5,7 +5,8 @@ only what it changed instead of all 1,766 sources (108 s idle and ~10 min with f
 
   seeds.distance(tree, sha) -> the source files the compiled <tree> differs from <sha> by (this checkout: its HEAD's);
                                None for a commit this clone lacks (another clone's tree): never a failed diff read as none
-  seeds.nearest(sha)        -> this checkout, or one of the cache's most recently compiled refs, whichever differs from
+  seeds.nearest(sha, target) -> for a variant tree of <sha> (other tool files), the ref's own tree; else this checkout,
+                               or one of the cache's most recently compiled refs, whichever differs from
                                <sha> by the fewest source files; "" when none is compiled
   classpath_lock(tree)      -> the name of the lock a tree's compile holds"""
 from __future__ import annotations
@@ -52,7 +53,14 @@ class Seeds:
         lock = os.path.join(self.ctx.cache, "locks", classpath_lock(tree) + ".flock")
         return os.path.isfile(lock) and os.path.getsize(lock) > 0 and lock_busy(lock)
 
-    def nearest(self, sha: str) -> str:
+    def nearest(self, sha: str, target: str = "") -> str:
+        own = os.path.join(self.ctx.cache, "refs", sha)
+        if target and target != own:
+            # a variant of the ref: its own tree is 0 files apart, laid out before any variant (Trees.claimed), and its
+            # build definition's classes are the ref's -- where any other tree's sbt made the old ref recompile its build
+            # definition, which needs the Scala 2.12 bridge's sources (offline in main.yml's old-ref compile: Main #3325).
+            # Not nearest's pick: it wants a kept classpath, which that job deletes first.
+            return own
         best, best_n = "", None
         for tree in self.candidates():
             if os.path.basename(tree) == sha or self.compiling(tree):

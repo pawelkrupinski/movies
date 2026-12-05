@@ -151,8 +151,12 @@ class Trees:
         os.rename(part, directory)
 
     def seeded(self, part: str, directory: str, sha: str) -> None:
-        """Seed the compile from the nearest compiled code (APFS clones, no copy): sbt recompiles only what the ref changed."""
-        seed = self.seeds.nearest(sha)
+        """Seed the compile from the nearest compiled code (APFS clones, no copy): sbt recompiles only what the ref changed.
+        A variant tree (other tool files) seeds from its ref's own tree first, 0 files apart: its build definition's
+        classes are this ref's, where another tree's (another sbt's project/) made the old ref recompile its build
+        definition -- which needs the Scala 2.12 compiler bridge's sources, and main.yml's old-ref compile runs offline
+        (Main #3325)."""
+        seed = self.seeds.nearest(sha, directory)
         if not seed:
             shutil.rmtree(os.path.join(part, TOOLS_DIR), ignore_errors=True)
             return

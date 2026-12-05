@@ -533,6 +533,11 @@ jobs:
             # resolving them offline is the proof the entry holds it all.
             - name: Make every floor's build resolve
               run: '[ ! -d "$RUNNER_TEMP/kinowo-identity/refs" ] || find "$RUNNER_TEMP/kinowo-identity/refs" -path "*/target/identity-tools/classpath" -delete'
+            # A variant tree (refs/<sha>-t<hash>, another run's tool files) is laid out again, seeded from its ref's own
+            # tree (identity_tree_seeds.nearest): one kept from before may hold another sbt's project/target, or none
+            # compiled, and its old build then compiled from nothing, offline, red (Main 3325/3326).
+            - name: Drop the variant trees of other runs' tool files
+              run: '[ ! -d "$RUNNER_TEMP/kinowo-identity/refs" ] || find "$RUNNER_TEMP/kinowo-identity/refs" -mindepth 1 -maxdepth 1 -name "*-t*" -exec rm -rf {} +'
 
             - name: identity-slice's tool files still compile into a ref from before them
               id: old-ref-verdict
