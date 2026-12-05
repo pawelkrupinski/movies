@@ -167,7 +167,7 @@ class InMemoryScrapeArchiveRepository extends VersionedScrapeArchive {
   def enabled: Boolean = true
 
   protected def storeSuccess(cinema: Cinema, city: Option[String], scrape: SuccessfulScrape): Unit =
-    byCinema.modify(rows => (filed(rows, cinema.displayName, ArchivedScrape(cinema, city, Some(scrape), lastBarren = None)), ()))
+    byCinema.update(filed(_, cinema.displayName, ArchivedScrape(cinema, city, Some(scrape), lastBarren = None)))
 
   def replaceListingIf(expected: Long, cinema: Cinema, city: Option[String], scrape: SuccessfulScrape): VersionedWrite =
     byCinema.modify { rows =>

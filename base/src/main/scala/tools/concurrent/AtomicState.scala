@@ -18,4 +18,7 @@ final class AtomicState[S](initial: S) {
     if ((next.asInstanceOf[AnyRef] eq current.asInstanceOf[AnyRef]) || ref.compareAndSet(current, next)) answer
     else modify(change)
   }
+
+  /** `change` of the current value applied atomically, when nothing is answered beside it; `change` may run more than once. */
+  def update(change: S => S): Unit = modify(current => (change(current), ()))
 }

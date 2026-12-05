@@ -78,7 +78,7 @@ final class ShareCardGate(ledger: ShareCardLedger, firstCardHold: ShareCardFirst
    *  still produced; a hold nothing produces was otherwise never released, and once expired it cost a
    *  read and a full re-projection of its row on every change event. */
   def dropHoldsNotProducedBy(rowId: String, produced: Set[String]): Unit =
-    state.modify(current => (current.withoutHoldsOf(rowId, produced), ()))
+    state.update(_.withoutHoldsOf(rowId, produced))
 
   /** End the hold on `card` at `now` — its share card can't be made — returning its row to project. */
   def expireNow(card: String, now: Long): Option[String] =
@@ -89,10 +89,10 @@ final class ShareCardGate(ledger: ShareCardLedger, firstCardHold: ShareCardFirst
     state.get.expiredRows(now)
 
   /** A card the read model already serves as published pending (`shareCardPending`), read at boot. */
-  def seedPending(card: String): Unit = state.modify(current => (current.withPending(card), ()))
+  def seedPending(card: String): Unit = state.update(_.withPending(card))
 
   /** `card` left the read model: no hold, no pending mark. */
-  def forget(card: String): Unit = state.modify(current => (current.without(card), ()))
+  def forget(card: String): Unit = state.update(_.without(card))
 
   /** A card was written to the read model — where a change to its inputs turns into a render. */
   def cardWritten(movie: ResolvedMovie, screened: Boolean): Unit = ledger.onProjected(movie, screened = screened)

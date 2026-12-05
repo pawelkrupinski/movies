@@ -18,10 +18,7 @@ final class OutstandingQuestions(open: () => Set[Question], memory: QuestionMemo
   /** The open questions never attempted, or failed and due again at `now`. */
   def outstanding(now: Instant): Set[Question] = {
     val asked = open().filter(_.kind.system == QuestionSystem.Agreement)
-    if (asked.isEmpty) Set.empty
-    else {
-      OutstandingQuestions.lost(asked, memory.outcomes(asked), now)
-    }
+    if (asked.isEmpty) Set.empty else OutstandingQuestions.lost(asked, memory.outcomes(asked), now)
   }
 
   /** Asks the outstanding questions again: how many there were, and what their enqueues came to. */

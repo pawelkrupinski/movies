@@ -271,7 +271,7 @@ class InMemoryUserStateRepository extends UserStateRepository {
     })
   }
 
-  def delete(userId: String): Unit = store.modify(states => (states - userId, ()))
+  def delete(userId: String): Unit = store.update(_ - userId)
 
   def close(): Unit = ()
 }

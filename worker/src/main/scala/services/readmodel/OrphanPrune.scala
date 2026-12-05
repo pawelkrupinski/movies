@@ -44,7 +44,7 @@ private[readmodel] final class OrphanPrune(projection: SweptProjection, stirred:
   private def pruneOrphanCards(reproject: Boolean, kind: String, baseline: SweepBaseline, tally: SweepTally): Unit = {
     val cardsToJudge = (if (!reproject) baseline.cards else reader.findAllMovieIdsChecked().answered).getOrElse {
       logger.warn(s"read-model $kind: the card ids could not be read — no card is pruned this tick."); Seq.empty }
-    OrphanPrune.orphans(cardsToJudge, tally.liveIds).foreach(pruneCard(_, kind, tally))
+    cardsToJudge.iterator.filterNot(tally.liveIds).foreach(pruneCard(_, kind, tally))
   }
 
   /** Delete one orphan card, guarded like every prune write -- unless the stream applied its row since the sweep began. */
@@ -104,9 +104,4 @@ private[readmodel] final class OrphanPrune(projection: SweptProjection, stirred:
     metrics.recordFilmPruned(reason, 1)
     tally.prunedFilms += 1
   }
-}
-
-private[readmodel] object OrphanPrune {
-  /** The cards of `cards` no live row projects to. */
-  def orphans(cards: Seq[String], liveIds: String => Boolean): Iterator[String] = cards.iterator.filterNot(liveIds)
 }

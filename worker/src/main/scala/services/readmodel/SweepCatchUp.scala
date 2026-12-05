@@ -65,7 +65,7 @@ private[readmodel] final class SweepCatchUp(projection: SweptProjection, overrid
      *  stale counts as caught up, and only while no delivered event still waits for its apply (`backlogApplied`).
      *  The tally of the pass, whose scans were complete or not. */
     def run()(using LatestTitleYear): CatchUpTally = {
-      val scanned = projection.movieRepository.foreachRecordUpdatedSince(floor) { row => tally.modify(t => (t.seen(row.id.value), ())); catchUp(row)(_ => true) }
+      val scanned = projection.movieRepository.foreachRecordUpdatedSince(floor) { row => tally.update(_.seen(row.id.value)); catchUp(row)(_ => true) }
         .andThen(projection.movieRepository.foreachRecordUpdatedSince(floor.minus(MovieRepository.CatchUpOverlap)) { row =>
           if (tally.get.unseen(row.id.value)) catchUp(row)(CatchUpTally.countsOverlap(_, backlogApplied))
         })
@@ -76,7 +76,7 @@ private[readmodel] final class SweepCatchUp(projection: SweptProjection, overrid
       if (row.readyToProject) {
         val written = continuing(s"read-model $kind: a row written since the change stream last delivered failed to project") {
           projection.exclusively(projection.projectRow(row, ProjectTrigger.CatchUp)) }
-        tally.modify(t => (t.projected(written.map(counted)), ()))
+        tally.update(_.projected(written.map(counted)))
       }
   }
 }

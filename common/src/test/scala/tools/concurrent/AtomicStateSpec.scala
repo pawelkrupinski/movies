@@ -12,7 +12,13 @@ class AtomicStateSpec extends AnyFlatSpec with Matchers {
     state.get shouldBe Vector(1, 2)
   }
 
-  it should "lose no update when two callers race (the loser retries over the winner's value)" in {
+  "AtomicState.update" should "keep the changed value" in {
+    val state = new AtomicState(Vector(1))
+    state.update(_ :+ 2)
+    state.get shouldBe Vector(1, 2)
+  }
+
+  "AtomicState.modify" should "lose no update when two callers race (the loser retries over the winner's value)" in {
     val pool = Executors.newFixedThreadPool(2)
     try {
       val state   = new AtomicState(0)

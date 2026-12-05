@@ -24,22 +24,16 @@ private[readmodel] final class CardStore(
    *  `drift` hears what moved. */
   def write(movie: ResolvedMovie, screenings: Seq[PlannedScreening], drift: Option[RowDriftLog]): Int = {
     val hash          = CardHash.of(movie)
-    val cardWritten   = upsertIfChanged(movie, hash, drift)
+    val moved         = upsertIfChanged(movie, hash)
+    moved.foreach(parts => drift.foreach(_.card(movie._id, parts)))
     val screeningDiff = screeningRows.diff(movie._id, screenings)
     auditTrimmed(movie._id, screeningDiff, screenings.isEmpty)
     drift.foreach(_.screenings(screeningDiff))
     // Remembered only once the screenings are written too: a throw in the screenings
     // write used to leave the card's hash "current", so the screenings were never
     // retried until the row changed again.
-    if (cardWritten > 0) remember(movie, hash, screened = screenings.nonEmpty)
-    cardWritten + screeningDiff.documents
-  }
-
-  /** Write the card when its hash moved, telling a content check's `drift` the parts that moved: the documents written. */
-  private def upsertIfChanged(movie: ResolvedMovie, hash: CardHash, drift: Option[RowDriftLog]): Int = {
-    val parts = Option.when(!lastMovie.get(movie._id).contains(hash))(upsert(movie, hash))
-    parts.foreach(moved => drift.foreach(_.card(movie._id, moved)))
-    parts.size
+    if (moved.isDefined) remember(movie, hash, screened = screenings.nonEmpty)
+    moved.size + screeningDiff.documents
   }
 
   // A card kept but some of its screening slots trimmed — routine reprojection
@@ -51,13 +45,10 @@ private[readmodel] final class CardStore(
 
   /** Rewrite a card whose own document moved, its screenings rows left as they stand: whether it was written. */
   def rewrite(movie: ResolvedMovie): Boolean = {
-    val hash    = CardHash.of(movie)
-    val changed = !lastMovie.get(movie._id).contains(hash)
-    if (changed) {
-      upsert(movie, hash)
-      remember(movie, hash, screened = lastScreenings.holdsAny(movie._id))
-    }
-    changed
+    val hash  = CardHash.of(movie)
+    val moved = upsertIfChanged(movie, hash)
+    if (moved.isDefined) remember(movie, hash, screened = lastScreenings.holdsAny(movie._id))
+    moved.isDefined
   }
 
   /** Rebuild the screenings rows of one venue-only apply, by card ([[VenuePlans]]). */
@@ -108,6 +99,10 @@ private[readmodel] final class CardStore(
     lastMovie.update(movie._id, CardHash.of(movie))
     if (movie.shareCardPending) shareCardGate.seedPending(movie._id)
   }
+
+  /** Write the card when its hash moved from what this process last wrote: the parts that moved, None when it did not. */
+  private def upsertIfChanged(movie: ResolvedMovie, hash: CardHash): Option[Set[String]] =
+    Option.when(!lastMovie.get(movie._id).contains(hash))(upsert(movie, hash))
 
   /** Write a card whose hash moved to `hash`: the parts that moved. */
   private def upsert(movie: ResolvedMovie, hash: CardHash): Set[String] = {
