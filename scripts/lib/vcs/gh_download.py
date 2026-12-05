@@ -148,17 +148,24 @@ def servable(repo: str, tag: str, name: str, dest: str, clobber: bool) -> Option
 
 
 def part_of(dest: str) -> Optional[str]:
-    """Where the fetch writes before it lands: a temporary file for stdout, else beside `dest`; None when its directory
-    cannot be made."""
+    """Where the fetch writes before it lands: a temporary file for stdout, else one of its own beside `dest` -- two
+    fetches of one asset at once (two specs reading one pinned corpus) shared `dest.part`, and the first to land renamed
+    it from under the other; None when its directory cannot be made."""
     if dest == "-":
-        fd, part = tempfile.mkstemp()
-        os.close(fd)
-        return part
+        return fresh_file(None, "")
+    directory = os.path.dirname(dest) or "."
     try:
-        os.makedirs(os.path.dirname(dest) or ".", exist_ok=True)
+        os.makedirs(directory, exist_ok=True)
+        return fresh_file(directory, os.path.basename(dest) + ".")
     except OSError:
         return None
-    return dest + ".part"
+
+
+def fresh_file(directory: Optional[str], prefix: str) -> str:
+    """A new empty file of the caller's own, in `directory` (the system's temporary one when None)."""
+    fd, part = tempfile.mkstemp(dir=directory, prefix=prefix, suffix=".part")
+    os.close(fd)
+    return part
 
 
 def public_into(env: MutableMapping[str, str], seconds: int, url: str, dest: str, what: str) -> int:
