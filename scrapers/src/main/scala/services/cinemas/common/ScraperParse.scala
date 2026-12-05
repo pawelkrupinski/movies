@@ -4,6 +4,7 @@ import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
 
+import models.CountryNames
 import org.jsoup.nodes.{Document, Element, TextNode}
 import play.api.libs.json.{JsArray, JsLookupResult, JsValue}
 import tools.JsonScalars
@@ -129,6 +130,20 @@ private[cinemas] object ScraperParse {
 
   /** The first four-digit year in `s` — a premiere date's ("24 marca 1980"), a credits line's ("…, USA, 2018"). */
   def yearIn(s: String): Option[Int] = FourDigitYear.findFirstIn(s).map(_.toInt)
+
+  /** What a box office's credit line holds: the director's names (its first segment), then the countries and the year
+   *  among the other segments, in any order; a genre or a running time among them is none of these. */
+  final case class CreditFacts(director: Seq[String], countries: Seq[String], year: Option[Int])
+
+  private val CreditYear = """(?:18|19|20)\d{2}""".r
+
+  def creditFacts(segments: Seq[String]): CreditFacts = {
+    val items = segments.drop(1).flatMap(commaItems)
+    CreditFacts(
+      director  = segments.headOption.toSeq.flatMap(commaItems),
+      countries = items.filter(CountryNames.isCountry),
+      year      = items.find(CreditYear.matches).map(_.toInt))
+  }
 
   /** A venue's `<strong>label:</strong> value<br>` film facts, as `label -> value`: the label lower-cased,
    *  whitespace-collapsed, its colon stripped; the value the text node right after the `<strong>`. The first

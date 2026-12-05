@@ -203,7 +203,6 @@ object TicketsolveClient {
     private val DirectorLine     = """(?iu)^dir(?:ected by)?\s*:\s*(.+)$""".r
     private val CastLine         = """(?iu)^cast\s*\|\s*(.+)$""".r
     private val Minutes          = """(?iu)^(\d{2,3})\s*mins?\b.*$""".r
-    private val Year             = """(?:18|19|20)\d{2}"""
 
     def read(html: String, name: String): Description = {
       val doc     = Jsoup.parse(html)
@@ -223,12 +222,9 @@ object TicketsolveClient {
     /** "Anton Corbijn | UK, USA, Switzerland, Italy | 2026 | 106 mins": the director's names, then the facts in any order. */
     private def credit(line: String): Credit = {
       val segments = line.split("\\|").iterator.map(_.trim).filter(_.nonEmpty).toSeq
-      val items    = segments.drop(1).flatMap(ScraperParse.commaItems)
-      Credit(
-        director  = segments.headOption.toSeq.flatMap(ScraperParse.commaItems),
-        countries = items.filter(CountryNames.isCountry),
-        year      = items.find(_.matches(Year)).map(_.toInt),
-        runtime   = items.collectFirst { case Minutes(minutes) => minutes.toInt })
+      val facts    = ScraperParse.creditFacts(segments)
+      Credit(facts.director, facts.countries, facts.year,
+        runtime = segments.drop(1).flatMap(ScraperParse.commaItems).collectFirst { case Minutes(minutes) => minutes.toInt })
     }
   }
 

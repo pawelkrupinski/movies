@@ -296,18 +296,11 @@ object SavoyClient {
 
   private[uk] object CreditLine {
     private val Line = """(?s)^\s*Director:\s*([^’′]*?)/\s*(\d{2,3})\s*[’′']\s*(?:/\s*Subtitles\b)?\s*(.*)$""".r
-    private val Year = """(?:18|19|20)\d{2}"""
 
     def read(synopsis: String): Option[CreditLine] = synopsis match {
       case Line(credit, minutes, rest) =>
-        val segments = credit.split("/").map(_.trim).toSeq
-        val items    = segments.drop(1).flatMap(ScraperParse.commaItems)
-        Some(CreditLine(
-          director  = segments.headOption.toSeq.flatMap(ScraperParse.commaItems),
-          countries = items.filter(CountryNames.isCountry),
-          year      = items.find(_.matches(Year)).map(_.toInt),
-          runtime   = Some(minutes.toInt),
-          rest      = rest.trim))
+        val facts = ScraperParse.creditFacts(credit.split("/").map(_.trim).toSeq)
+        Some(CreditLine(facts.director, facts.countries, facts.year, runtime = Some(minutes.toInt), rest = rest.trim))
       case _ => None
     }
   }
