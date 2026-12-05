@@ -42,8 +42,8 @@ final class SuspectTakeCount(venues: IdentityLookups, records: Seq[Int] => Map[I
 
   /** Count what is not the same as the last count was of: then remember what it was of. */
   private def countOnce(resolution: Resolution, listings: Seq[Listing]): Unit = {
-    val over = SuspectTakeCount.over(resolution, listings)
-    if (SuspectTakeCount.fresh(countedOver.get, over)) { apply(resolution, listings); countedOver.set(Some(over)) }
+    val over = (resolution.decisions.##, listings.##)
+    if (!countedOver.get.contains(over)) { apply(resolution, listings); countedOver.set(Some(over)) }
   }
 
   /** Count `resolution`'s suspect takes among `listings` (every listing it decided) and report them, on this thread. */
@@ -84,12 +84,6 @@ object SuspectTakeCount {
 
   /** The films `resolution` decided that the model itself did not: agreed by other film databases, whose records are read apart. */
   def agreedFilms(resolution: Resolution): Seq[Int] = resolution.decisions.iterator.flatMap(_.film).filterNot(resolution.films.contains).distinct.toSeq
-
-  /** What a count is of: the hashes of the decisions and of the listings. */
-  def over(resolution: Resolution, listings: Seq[Listing]): (Int, Int) = (resolution.decisions.##, listings.##)
-
-  /** Whether a count over `over` is one to make, `last` having been counted over (none yet: it is). */
-  def fresh(last: Option[(Int, Int)], over: (Int, Int)): Boolean = !last.contains(over)
 
   /** The corpus counted in the screening `year`: each take's judgement (`judgements`), the billings still suspected among the
    *  unjudged, those judged wrong. */

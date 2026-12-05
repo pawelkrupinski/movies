@@ -149,11 +149,12 @@ final class PosterHashing(download: PosterDownload, shrinker: PosterShrinker, im
 
   /** `question`'s poster hashed, or a film's posters — those `filed` already reused by their path. */
   def of(question: PosterQuestion, filed: Seq[HashedPoster] = Nil): Seq[HashedPoster] = question match {
-    case PosterQuestion.Venue(url)   => venue(url).map(HashedPoster(url, _)).toSeq
+    case PosterQuestion.Venue(url)   => venue(url).toSeq
     case PosterQuestion.Film(tmdbId) => film(tmdbId, filed)
   }
 
-  def venue(url: String): Option[PosterHash] = models.SlotFields.url(url).flatMap(hash)
+  /** The venue's poster at `url`, hashed. */
+  def venue(url: String): Option[HashedPoster] = models.SlotFields.url(url).flatMap(hash).map(HashedPoster(url, _))
 
   /** The film's posters TMDB keeps now, each path hashed once: a path `filed` already is its hash (a TMDB path names one
    *  image), so asking a film again downloads only the posters TMDB added since. */

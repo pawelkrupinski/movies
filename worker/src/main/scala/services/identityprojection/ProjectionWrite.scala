@@ -36,7 +36,7 @@ final class ProjectionWrite(cache: MovieCache, filmIds: FilmIdCounterStore, anno
     val before    = stored.map(r => r.id -> r).toMap
     val drafted   = ProjectionWrite.wholeWhereUnsafe(plan.films, movedElsewhere, cache.holdsSlotsLean)
     // The map first: a film written under a fresh id must be numbered before anything can see it.
-    ProjectionWrite.numbered(plan).foreach(filmIds.insert)
+    filmIds.insert(plan.counterAdditions) // none added: nothing written
     val moved = ProjectionWrite.movedFrom(before, normalizer)
     // Compared again once complete: a venue whose lean slot differs from the stored one is built in full from its rows,
     // and a film whose built slots are the ones stored moved nothing. Written, every hourly projection rewrote it as it
@@ -96,9 +96,6 @@ private[services] object ProjectionWrite {
    *  showtimes in the record (`holdsSlotsLean`: false): an untouched slot drafted lean is not the one it holds. */
   def wholeWhereUnsafe(films: Seq[ProjectedFilm], movedElsewhere: Set[String], holdsSlotsLean: Boolean): Seq[ProjectedFilm] =
     films.map(f => if (f.touched.isDefined && (movedElsewhere(f.id.value) || !holdsSlotsLean)) f.copy(touched = None) else f)
-
-  /** The FilmId counters the plan adds, none when it adds none. */
-  def numbered(plan: ProjectionPlan): Option[Seq[FilmIdCounter]] = Option.when(plan.counterAdditions.nonEmpty)(plan.counterAdditions)
 
   /** Whether a film differs from the stored one: under another key, or in what it holds (a lean film only where it touched). */
   def movedFrom(before: Map[FilmId, StoredMovieRecord], normalizer: TitleNormalizer): ProjectedFilm => Boolean =

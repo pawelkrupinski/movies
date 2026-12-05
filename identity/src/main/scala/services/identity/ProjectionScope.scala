@@ -151,9 +151,9 @@ object ProjectionScope {
 
   /** `scope` closed again over the stored films outside it under a plain key one of its films is drafted under
    *  (`filmKeys`) or stored under, or one its changes `freed` — their keys are decided with the scope's films' — or none
-   *  when no stored film outside it holds one. */
+   *  when no stored film outside it holds one -- as for the whole corpus, which has nothing outside it. */
   def widened(now: ProjectionIndex, scope: ProjectionScope, filmKeys: Iterable[String], freed: Set[String],
-              normalizer: TitleNormalizer): Option[ProjectionScope] = {
+              normalizer: TitleNormalizer): Option[ProjectionScope] = if (scope.whole) None else {
     val keys    = filmKeys.iterator.map(plainKey).toSet ++
       scope.films.iterator.flatMap(now.storedById.get).map(r => plainKey(r.key(normalizer))) ++ freed
     val holders = keys.flatMap(now.storedByPlainKey.getOrElse(_, Nil)).filterNot(scope.films)

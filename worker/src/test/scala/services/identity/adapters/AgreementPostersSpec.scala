@@ -52,7 +52,7 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
 
   "a venue's poster" should "match the film it is of, and name it against the namesake the families took" in {
     val h       = hashing()
-    val venue   = h.venue(patria).toSeq
+    val venue   = h.venue(patria).map(_.hash).toSeq
     val broken  = h.film(1483477).map(_.hash)
     val wajda   = h.film(95269).map(_.hash)
     (broken.size, wajda.size) shouldBe ((3, PosterEvidence.FilmPosters))

@@ -101,6 +101,12 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
   }
 
   "the drafter's scope" should "widen only a scope short of the whole corpus, and say what its slot memo reused" in {
+    val holder = StoredMovieRecord("f", Some(2020), MovieRecord(), FilmId("held"))
+    val index  = ProjectionIndex(Map.empty, Map("held" -> holder), Map.empty, Map.empty, FilmIdCounters.empty, Nil, Map.empty,
+      Map.empty)(normalizer)
+    val scoped = ProjectionScope(whole = false, Set.empty, Set.empty, Set.empty)
+    ProjectionScope.widened(index, scoped, Seq("f|2020"), Set.empty, normalizer).map(_.films) shouldBe Some(Set("held"))
+    ProjectionScope.widened(index, ProjectionScope.Whole, Seq("f|2020"), Set.empty, normalizer) shouldBe None
     ProjectionDrafter.slotNotes((3, 4), (1, 2, 3), ProjectionScope.Whole) shouldBe
       Seq("venue slots reused 3, built 4 (rows moved 1, priors moved 2, new 3)")
     ProjectionDrafter.slotNotes((3, 4), (1, 2, 3), ProjectionScope(whole = false, Set("a"), Set.empty, Set.empty)).size shouldBe 2
@@ -112,12 +118,6 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
     ProjectionWrite.wholeWhereUnsafe(Seq(lean), Set("f"), holdsSlotsLean = true).head.touched shouldBe None
     ProjectionWrite.wholeWhereUnsafe(Seq(lean), Set.empty, holdsSlotsLean = false).head.touched shouldBe None
     ProjectionWrite.wholeWhereUnsafe(Seq(film("g")), Set("g"), holdsSlotsLean = false).head shouldBe film("g")
-  }
-
-  it should "number the plan's counters only when it adds some" in {
-    val plan = ProjectionPlan(Nil, Nil, Seq(FilmIdCounter("f|2020", 3L)), Regroupings(0, 0, 0, 0, 0))
-    ProjectionWrite.numbered(plan) shouldBe Some(plan.counterAdditions)
-    ProjectionWrite.numbered(plan.copy(counterAdditions = Nil)) shouldBe None
   }
 
   it should "see a film as moved when it is new, or its key or record differs, and patch only a scoped projection's kept key" in {
@@ -148,11 +148,5 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
   "the recorded fingerprints" should "move by what was added and what was dropped, and not at all when none was" in {
     RecordedSlotFingerprints.moved(Set(1L, 2L), Set(2L, 3L)) shouldBe Some((Set(3L), Set(1L)))
     RecordedSlotFingerprints.moved(Set(1L), Set(1L)) shouldBe None
-  }
-
-  "a suspect count" should "be made unless it is over the same decisions and listings as the last" in {
-    SuspectTakeCount.fresh(None, (1, 2)) shouldBe true
-    SuspectTakeCount.fresh(Some((1, 2)), (1, 2)) shouldBe false
-    SuspectTakeCount.fresh(Some((1, 2)), (1, 3)) shouldBe true
   }
 }
