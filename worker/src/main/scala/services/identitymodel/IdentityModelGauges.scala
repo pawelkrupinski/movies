@@ -25,6 +25,9 @@ import io.prometheus.metrics.model.registry.PrometheusRegistry
  *  - `kinowo_worker_identity_questions_settled_unavailable_total{reason}` — questions given up on as unavailable
  *    (`failed` / `turned-away`, their kind's give-up count in a row, [[services.tmdb.QuestionMemory]]): each ends the
  *    waits on it, the takes decided without it (R1: every wait ends);
+ *  - `kinowo_worker_identity_store_unread_total` — documents and hits the model's rounds read from the TMDB store in their
+ *    batches that no answer read (`StoredTmdbLookups.fetch`; docs/design/resolver-answer-snapshot.md, item 8): what the
+ *    batches fetch for nothing. A measurement, never alerted;
  *  - the model's input gate (docs/design/identity-structural-fixes.md, fix 1), which no replay runs:
  *    `kinowo_worker_identity_model_held_listings` — listings whose newest version it holds on their own questions;
  *    `kinowo_worker_identity_model_held_oldest_seconds` — how long the oldest of them has waited (0 with none: something
@@ -61,6 +64,15 @@ final class IdentityModelGauges(countryCodes: Seq[String], registry: PrometheusR
     .help("Identity history entries dropped because its writer's queue was full (the history is diagnostic: never back-pressure).")
     .labelNames("country")
     .register(registry)
+
+  private val storeUnread: Counter = Counter.builder()
+    .name("kinowo_worker_identity_store_unread_total")
+    .help("Documents and hits the identity model's rounds read from the TMDB store in their batches that no answer read.")
+    .labelNames("country")
+    .register(registry)
+
+  /** Count `n` documents a round's batched store read fetched and no answer read, for `country`. */
+  def storeUnread(country: String)(n: Long): Unit = if (n > 0) storeUnread.labelValues(country).inc(n.toDouble)
 
   /** Count `n` history entries dropped for `country` ([[services.tmdb.AsyncIdentityHistory]]). */
   def historyDropped(country: String)(n: Long): Unit = historyDropped.labelValues(country).inc(n.toDouble)
@@ -181,6 +193,7 @@ final class IdentityModelGauges(countryCodes: Seq[String], registry: PrometheusR
     Seq("drain", "boot", "bound").foreach(promoted.labelValues(c, _))
     Seq("drain", "boot").foreach(twinsDeleted.labelValues(c, _))
     services.tmdb.QuestionMemory.Unavailable.Reasons.foreach(settledUnavailable.labelValues(c, _))
+    storeUnread.labelValues(c)
     holdSeconds.labelValues(c)
   }
 

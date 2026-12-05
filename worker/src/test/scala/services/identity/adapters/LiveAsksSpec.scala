@@ -45,6 +45,35 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     live.asked shouldBe 2
   }
 
+  // The batch adapter (docs/design/resolver-answer-snapshot.md, plan step 2): a round's gaps are one unit of work -- asked
+  // live in the round's fetch, the clock read once for all of their due checks and the non-answers they leave, and a gap
+  // given up on read `Failed` there -- so the decision reading the snapshot asks nothing and reads no clock. At the
+  // base each gap read the clock for itself, inside its own ask.
+  "a round's gaps" should "be asked live in the round's fetch, the clock read once for the round" in {
+    val moving  = new MutableClock(Instant.parse("2026-10-24T12:00:00Z")).movingEachReadBy(Duration.ofMinutes(1))
+    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
+    val live    = new Live(Answer.Known(Nil))
+    val lookups = new StoredFirstLookups(UnansweredTmdbLookups, live, moving, LiveAsks.remembered(memory))
+    val asked   = Seq(lalka, CandidateQuery.Title("Faraon"), CandidateQuery.Title("Potop"))
+    val before  = moving.readCount
+    val read    = lookups.fetch(AnswerSource.Questions(searches = asked))
+    moving.readCount - before shouldBe 1
+    live.asked shouldBe 3
+    asked.map(read.searches) shouldBe Seq.fill(3)(Answer.Known(Nil))
+  }
+
+  it should "leave every one unanswered to the fill at the round's one instant" in {
+    val started = Instant.parse("2026-10-24T12:00:00Z")
+    val moving  = new MutableClock(started).movingEachReadBy(Duration.ofDays(1))
+    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
+    val asked   = Set(lalka, CandidateQuery.Title("Faraon"))
+    new StoredFirstLookups(UnansweredTmdbLookups, new Live(Answer.Unknown), moving, LiveAsks.remembered(memory))
+      .fetch(AnswerSource.Questions(searches = asked.toSeq.sorted))
+    val gaps = AnswersChanged(asked, Set.empty)
+    memory.due(gaps, started.plus(Duration.ofHours(23))) shouldBe AnswersChanged.Empty
+    memory.due(gaps, started.plus(Duration.ofHours(25))) shouldBe gaps
+  }
+
   // Read once (CLAUDE.md): a live ask is one unit of work, the wait it checks and the non-answer it marks one instant. With a
   // clock moving a day on every read, a second read would mark the question a day late, and it would still be held at 25 h.
   it should "read the clock once a question, the wait it checks and the non-answer it marks one instant" in {

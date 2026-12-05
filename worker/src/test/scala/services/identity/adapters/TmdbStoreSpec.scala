@@ -180,8 +180,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
       Some("Multikino/Lalka"), None, Nil, Nil, Seq(Showtime(java.time.LocalDateTime.of(2026, 10, 1, 18, 0), None))))), titles))
     var model  = Option.empty[IncrementalResolver]
     val service = new IdentityModelService(
-      () => { val m = new IncrementalResolver(new TrackedLookups(new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, reads), reads,
-        Some(java.util.concurrent.Executors.newFixedThreadPool(2))), titles, IdentityCalibration.resolver); model = Some(m); m },
+      () => { val m = new IncrementalResolver(new TrackedLookups(new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, reads), reads), titles, IdentityCalibration.resolver); model = Some(m); m },
       reads, () => listings, titles, scala.concurrent.duration.Duration(1, "second"), java.util.concurrent.Executors.newSingleThreadScheduledExecutor(), clock = _root_.tools.SpecClock.Pinned)
     w.store.onChanged(service.observed)
     service.takeUp()
@@ -227,8 +226,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     search.foreach { case (u, b) => w.normalizer.filed("GET", u, Success(b)) }   // the search answered, no record yet
     var model  = Option.empty[IncrementalResolver]
     val service = new IdentityModelService(
-      () => { val m = new IncrementalResolver(new TrackedLookups(new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, reads), reads,
-        Some(java.util.concurrent.Executors.newFixedThreadPool(2))), titles, IdentityCalibration.resolver); model = Some(m); m },
+      () => { val m = new IncrementalResolver(new TrackedLookups(new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, reads), reads), titles, IdentityCalibration.resolver); model = Some(m); m },
       reads, () => listings, titles, scala.concurrent.duration.Duration(1, "second"), java.util.concurrent.Executors.newSingleThreadScheduledExecutor(), clock = _root_.tools.SpecClock.Pinned)
     w.store.onChanged(service.filed)   // as WorkerWiring wires the model
     service.takeUp()
@@ -301,6 +299,42 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
       Success("""{"results":[{"id":77,"name":"Ulrich Schamoni","known_for_department":"Directing"}]}"""))
     w.normalizer.filed("GET", "https://api.themoviedb.org/3/person/77/movie_credits",
       Success("""{"crew":[{"id":133035,"title":"Es","original_title":"Es","release_date":"1966-03-17","popularity":0.76,"department":"Directing","job":"Director"}]}"""))
+  }
+
+  // The never-read counter (docs/design/resolver-answer-snapshot.md, item 8): what a round's batched store read fetched
+  // that no answer read. A director's walk fetches the hits of every film his people directed AND wrote, and reads the
+  // written ones only for a person who directed none: each written film here is fetched for nothing. (At the base the
+  // person search's own ids, its people, were fetched as films' hits too: found by this counter, 2 then.)
+  "a round's batched store read" should "count what it fetched and no answer read" in {
+    val w = new World
+    w.normalizer.filed("GET", "https://api.themoviedb.org/3/search/person?query=Ulrich%20Schamoni",
+      Success("""{"results":[{"id":77,"name":"Ulrich Schamoni","known_for_department":"Directing"}]}"""))
+    w.normalizer.filed("GET", "https://api.themoviedb.org/3/person/77/movie_credits",
+      Success("""{"crew":[{"id":133035,"title":"Es","original_title":"Es","release_date":"1966-03-17","popularity":0.76,"department":"Directing","job":"Director"},
+                |{"id":133036,"title":"Chapeau Claque","original_title":"Chapeau Claque","release_date":"1974-01-01","popularity":0.5,"department":"Writing","job":"Screenplay"}]}""".stripMargin))
+    val unread  = new java.util.concurrent.atomic.AtomicLong()
+    val lookups = new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, new ObservationReads, n => { unread.addAndGet(n); () })
+    val query   = CandidateQuery.Director("Ulrich Schamoni")
+    lookups.fetch(AnswerSource.Questions(searches = Seq(query))).searches(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(133035))
+    unread.get shouldBe 1                                                     // the written film's hit
+  }
+
+  // A question is read from the change feed's position its round began at: a filing between the round's batched store
+  // read and the question's answer (another region's live ask, on another thread) wakes it, as it read the older content.
+  it should "file every document a question read under that question, read from the round's start" in {
+    val w       = new World
+    val text    = "Lalka"
+    w.normalizer.filed("GET", s"https://api.themoviedb.org/3/search/movie?language=$language&include_adult=false&query=$text",
+      Success("""{"results":[{"id":101,"title":"Lalka","original_title":"Lalka","release_date":"2025-01-01","popularity":5.0}]}"""))
+    val reads   = new ObservationReads
+    val query   = CandidateQuery.Title(text)
+    val filedAt = reads.position()
+    new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, reads).fetch(AnswerSource.Questions(searches = Seq(query)))
+    val searchKey = TmdbStore.keyOf(TmdbKind.Query, TmdbStore.questionId(language, query))
+    reads.changedBy(Seq(searchKey)).queries shouldBe Set(query)
+    reads.changedBy(Seq(TmdbStore.keyOf(TmdbKind.Film, "101"))).queries shouldBe Set(query)
+    reads.changedBy(Map(searchKey -> ObservationReads.Change(filedAt + 1, None, filed = true))).queries shouldBe Set(query)
+    reads.changedBy(Map(searchKey -> ObservationReads.Change(filedAt, None, filed = true))).queries shouldBe empty  // filed before it
   }
 
   /** A title credit's walk — its suggestions, the director's person search, his people, their films — is read in the
@@ -430,7 +464,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     var model  = Option.empty[IncrementalResolver]
     val service = new IdentityModelService(
       () => { val m = new IncrementalResolver(new TrackedLookups(new StoredFirstLookups(new StoredTmdbLookups(w.store, language,
-        UnansweredTmdbLookups, reads), new LiveTmdb(w, popularity = 12.4), w.clock), reads, Some(java.util.concurrent.Executors.newFixedThreadPool(2))),
+        UnansweredTmdbLookups, reads), new LiveTmdb(w, popularity = 12.4), w.clock, reads = reads), reads),
         titles, IdentityCalibration.resolver); model = Some(m); m },
       reads, () => listings, titles, scala.concurrent.duration.Duration(1, "second"), java.util.concurrent.Executors.newSingleThreadScheduledExecutor(), clock = _root_.tools.SpecClock.Pinned)
     w.store.onChanged(service.filed)   // as WorkerWiring wires the model
@@ -453,14 +487,21 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
                    |{"id":${200 + i},"title":"$text","original_title":"$text","release_date":"1990-01-01","popularity":1.0}]}""".stripMargin))
     }
     val reads   = new ObservationReads
-    val lookups = new TrackedLookups(new StoredTmdbLookups(store, language, UnansweredTmdbLookups, reads), reads,
-      Some(java.util.concurrent.Executors.newFixedThreadPool(4)))
+    val lookups = new TrackedLookups(new StoredTmdbLookups(store, language, UnansweredTmdbLookups, reads), reads)
     val queries = titles.map(CandidateQuery.Title(_))
 
     val fetched = lookups.fetch(AnswerSource.Questions(searches = queries)).searches
     queries.map(fetched).map(_.answered.map(_.map(_.tmdbId).toSet)) shouldBe
       titles.indices.map(i => Some(Set(100 + i, 200 + i)))
     gets.get should be <= 4
+    unreadOf(store, queries) shouldBe 0                                       // every document fetched, an answer read
+  }
+
+  private def unreadOf(store: TmdbStore, queries: Seq[CandidateQuery]): Long = {
+    val unread = new java.util.concurrent.atomic.AtomicLong()
+    new StoredTmdbLookups(store, language, UnansweredTmdbLookups, new ObservationReads, n => { unread.addAndGet(n); () })
+      .fetch(AnswerSource.Questions(searches = queries))
+    unread.get
   }
 
   /** …and holds the documents no longer than the asks that read them. Kept until the next
@@ -476,7 +517,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val (gets, store) = w.countingStore()
     val reads   = new ObservationReads
     val stored  = new StoredTmdbLookups(store, language, UnansweredTmdbLookups, reads)
-    val lookups = new TrackedLookups(stored, reads, Some(java.util.concurrent.Executors.newFixedThreadPool(2)))
+    val lookups = new TrackedLookups(stored, reads)
     val queries = titles.map(CandidateQuery.Title(_))
 
     lookups.fetch(AnswerSource.Questions(searches = queries))

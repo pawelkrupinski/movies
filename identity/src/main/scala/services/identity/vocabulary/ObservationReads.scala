@@ -158,6 +158,17 @@ object ObservationReads {
       Change(at max other.at, if (other.at >= at) other.newestFiler else newestFiler, filed && other.filed)
   }
 
-  /** Reads nothing: a reader nobody tracks. */
-  val Untracked: ObservationReads = new ObservationReads { override def read(key: String): Unit = () }
+  /** An index of the searches alone (`agreement.SearchFilings`): a record or a page asked under it names nothing. */
+  def ofSearches(): ObservationReads = new ObservationReads {
+    override def asking[A](question: Question, at: Long)(body: => A): A = question match {
+      case _: Question.Candidate => super.asking(question, at)(body)
+      case _                     => body
+    }
+  }
+
+  /** Reads nothing: a reader nobody tracks -- nor any question it asks, whose keys would be held for no one. */
+  val Untracked: ObservationReads = new ObservationReads {
+    override def read(key: String): Unit = ()
+    override def asking[A](question: Question, at: Long)(body: => A): A = body
+  }
 }

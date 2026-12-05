@@ -71,6 +71,21 @@ object IdentityLookups {
   val Held: Round = [Q, A] => (_: String, questions: Seq[Q], _: Seq[Q] => Unit, ask: Q => A) =>
     questions.map(question => question -> ask(question)).toMap
 
+  /** Announced together, then each asked side by side on `pool`. */
+  def sideBySide(pool: java.util.concurrent.ExecutorService): Round = [Q, A] => (_: String, questions: Seq[Q], announce: Seq[Q] => Unit, ask: Q => A) =>
+    if (questions.isEmpty) Map.empty[Q, A] else { announce(questions); onPool(Some(pool), questions)(ask) }
+
+  /** `ask` of each of `questions`, side by side on `pool` (one after another without one, or for one question), a
+   *  failed ask's error thrown here. */
+  def onPool[Q, A](pool: Option[java.util.concurrent.ExecutorService], questions: Seq[Q])(ask: Q => A): Map[Q, A] =
+    pool.filter(_ => questions.size > 1).fold(questions.map(question => question -> ask(question)).toMap) { threads =>
+      import scala.jdk.CollectionConverters._
+      val tasks = questions.map(question => (() => ask(question)): java.util.concurrent.Callable[A])
+      questions.zip(threads.invokeAll(tasks.asJava).asScala).map { case (question, future) =>
+        question -> (try future.get() catch { case e: java.util.concurrent.ExecutionException if e.getCause != null => throw e.getCause })
+      }.toMap
+    }
+
   /** A round of `questions` as one snapshot: pages (where `announcing`'s venues publish one, each page once), then
    *  searches, then records, each kind announced to `announcing` and asked through `detail`, `candidates` and `film` as
    *  `round` asks them. */

@@ -79,7 +79,7 @@ class BatchAnswersSpec extends AnyFlatSpec with Matchers {
         super.candidates(q)
       }
     }
-    val lookups = new BatchAnswers(new TrackedLookups(store, reads))
+    val lookups = new BatchAnswers(new TrackedLookups(new AskedSearches(store, reads), reads))
     val regions = Executors.newFixedThreadPool(2)
     try {
       val first = regions.submit(() => lookups.candidates(query))
