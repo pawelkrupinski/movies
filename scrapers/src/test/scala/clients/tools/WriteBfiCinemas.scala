@@ -28,8 +28,9 @@ object WriteBfiCinemas {
     val live   = new RealHttpFetch()
     val http   = if (record) new RecordingHttpFetch("bfi", live) else live
     val programme = new BfiProgramme(http)
+    val clock     = VenueClock.system
     Seq("BfiLondonSouthbank" -> BfiCinemasClient.Site.Southbank, "BfiLondonImax" -> BfiCinemasClient.Site.Imax).foreach { case (venue, site) =>
-      val movies = new BfiCinemasClient(programme, UkRoster(venue), site, () => VenueClock.system.instant, VenueClock.system.today(TimeZones.UnitedKingdom)).fetch()
+      val movies = new BfiCinemasClient(programme, UkRoster(venue), site, () => clock.instant, clock.today(TimeZones.UnitedKingdom)).fetch()
       val times  = movies.flatMap(_.showtimes)
       movies.foreach(m => println(s"FILM\t${m.movie.title}\t${m.showtimes.size}\t${m.showtimes.flatMap(_.room).distinct.mkString(",")}"))
       println(s"MEASURE\t${UkRoster(venue).displayName}\t${movies.size}\t${times.size}\t${times.map(_.dateTime.toLocalDate).maxOption.getOrElse("")}")
