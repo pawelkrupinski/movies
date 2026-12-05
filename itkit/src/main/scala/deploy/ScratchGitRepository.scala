@@ -79,7 +79,10 @@ object ScratchGitRepository {
    *  no repository needs a `git config` of its own and no developer's ~/.gitconfig decides. */
   private val Configuration = Seq(
     "user.name" -> "Spec", "user.email" -> "spec@example.test",
-    "commit.gpgsign" -> "false", "tag.gpgsign" -> "false", "init.defaultBranch" -> "main")
+    "commit.gpgsign" -> "false", "tag.gpgsign" -> "false", "init.defaultBranch" -> "main",
+    // a commit spawns a detached `git maintenance` that creates and removes objects/maintenance.lock: [[copy]]'s walk of
+    // the tree raced it (NoSuchFileException, 2026-12-05), so a scratch repository runs none
+    "gc.auto" -> "0", "maintenance.auto" -> "false")
 
   /** `environment` (a child process's, about to start) stripped of every inherited GIT_*
    *  variable, with the developer's global and the system config switched off and the scratch

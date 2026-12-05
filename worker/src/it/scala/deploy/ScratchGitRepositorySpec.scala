@@ -37,6 +37,12 @@ class ScratchGitRepositorySpec extends AnyFlatSpec with Matchers with ScratchDir
     scratch.git("log", "-1", "--format=%s %an") shouldBe "scratch Spec"
   }
 
+  it should "run no background maintenance, which races a walk of the repository's files" in {
+    val repo = new ScratchGitRepository(tempDirectory)
+    repo.git("config", "--get", "maintenance.auto") shouldBe "false"
+    repo.git("config", "--get", "gc.auto") shouldBe "0"
+  }
+
   it should "not read the developer's global git config" in {
     val repo = new ScratchGitRepository(tempDirectory)
     repo.process(Seq("git", "config", "--global", "--list")).lazyLines_!.toSeq shouldBe empty
