@@ -1,5 +1,6 @@
 package deploy
 
+import testsupport.SourceTrees
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -44,8 +45,8 @@ class LiveSitesWorkflowSpec extends AnyFlatSpec with Matchers {
   // A tag filters tests, not suites: every other suite is still constructed, and a Mongo one aborts where the job has no
   // MONGODB_URI. The live run selects its suites by name, so the set must be exactly the tagged specs.
   it should "select exactly the @LiveSites specs by name, so no Mongo-backed suite is constructed" in {
-    val tagged = RepoFile.listed("worker/src/it/scala")(_.getName.endsWith(".scala"))
-      .filter(f => RepoFile.read(f.getPath).contains("\n@LiveSites\n")).map(_.getName.stripSuffix(".scala")).toSet
+    val tagged = SourceTrees("worker/src/it").scalaFiles
+      .filter(f => java.nio.file.Files.readString(f).contains("\n@LiveSites\n")).map(_.getFileName.toString.stripSuffix(".scala")).toSet
     val suites = build.substring(build.indexOf("lazy val LiveSiteSuites"), build.indexOf("lazy val liveSitesSettings"))
     val named  = """"integration\.(\w+)"""".r.findAllMatchIn(suites).map(_.group(1)).toSet
     tagged should not be empty
