@@ -128,6 +128,12 @@ class FailBeforeTest(cli_harness.ToolCase):
         done = self.fail_before("--", "test ! -f worker/src/page/scala/PageSpec.sh || bash worker/src/page/scala/PageSpec.sh")
         self.assertEqual("yes", line(done.stdout, "FAIL-BEFORE: "), done.output)
 
+    def test_a_test_support_modules_src_main_is_test_side_without_files(self) -> None:
+        self.write_commit({"testkit/src/main/scala/Guard.sh": "exit 1\n", "worker/src/main/scala/A.sh": "a=old\n"}, "a guard")
+        self.write_commit({"testkit/src/main/scala/Guard.sh": "exit 0\n", "worker/src/main/scala/A.sh": "a=new\n"}, "its change")
+        done = self.fail_before("--", "bash testkit/src/main/scala/Guard.sh && grep -q a=new worker/src/main/scala/A.sh")
+        self.assertEqual("0 yes yes", self.verdict(done), "testkit's guard is laid onto the parent; worker's code stays\n" + done.output)
+
     def test_a_configuration_extending_test_through_another_and_a_source_directory_override_are_test_side(self) -> None:
         self.write_commit({"build.sbt": 'lazy val Slow = config("slow") extend Quick\nlazy val Quick = config("quick") extend(Test)\n'
                                         'Slow / scalaSource := baseDirectory.value / "src" / "heavy"\n'}, "a build")

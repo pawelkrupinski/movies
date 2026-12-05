@@ -17,7 +17,8 @@ scripts/lane-handback-check reads); 1 otherwise; 2 for a usage or setup error, o
 TEST-SIDE FILES (the only ones copied into BEFORE): the source and resource directories of the build's TEST
 configurations, *_test.py, *-test.sh, test/resources/**, .claude/**. Which src/ directories are test-side is read
 from <commit>'s build.sbt, not listed here: `Test` and every `config(...)` extending it (src/test, src/it,
-src/page, or the directory its `scalaSource`/`resourceDirectory` names). A configuration extending `Compile` --
+src/page, or the directory its `scalaSource`/`resourceDirectory` names), plus the `src/main` of every test-support module
+(testkit, itkit: scripts/lib/code_tools/production_scala.py's TEST_SUPPORT_MODULES). A configuration extending `Compile` --
 src/fixtures, the replay wirings and fixture-archive code the tests drive -- is code under test and stays at the
 parent: copied, a fix living there met its test in BEFORE and proved nothing. --files <glob> (repeatable; a shell
 `case` pattern over the repo-relative path, `*` crosses `/`) replaces that default list.
@@ -63,6 +64,7 @@ from processes import machine  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
+from code_tools import production_scala  # noqa: E402
 from seams import tool_files  # noqa: E402
 
 PURPOSE = "Proves the commit gate: a test that fails before the change and passes after it"
@@ -152,7 +154,7 @@ def test_paths(repo: tool_git.GitRepo, sha: str, patterns: Sequence[str]) -> Lis
     """The commit's own test-side files (added, modified; the selection): those `patterns` match, or -- none given --
     those under its build.sbt's test directories (`*/src/<d>/*`) and DEFAULT_PATTERNS. Died when it changes none."""
     wanted = list(patterns) or [f"*/src/{d}/*" for d in test_directories(repo.show(sha, "build.sbt") or "")] + \
-        list(DEFAULT_PATTERNS)
+        [f"{m}/src/main/*" for m in production_scala.TEST_SUPPORT_MODULES] + list(DEFAULT_PATTERNS)
     paths = [p for p in repo.changed_in(sha, "AMCR") if any(fnmatch.fnmatchcase(p, pat) for pat in wanted)]
     if not paths:
         raise Died(f"{sha} changes no test-side file (see --files): nothing to prove")

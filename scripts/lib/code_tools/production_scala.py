@@ -5,6 +5,9 @@ and whether a path is one of their Scala sources, as the tools that measure or j
 from __future__ import annotations
 
 PRODUCTION_MODULES = ("geodata", "base", "http", "common", "identity", "scrapers", "worker", "web")
+# The test-support modules: their `src/main` is test code (fakes, guards, helpers) that ships nowhere, so a tool judging a
+# commit's tests (scripts/fail-before) counts it as test-side.
+TEST_SUPPORT_MODULES = ("testkit", "itkit")
 
 
 def is_production(path: str) -> bool:
