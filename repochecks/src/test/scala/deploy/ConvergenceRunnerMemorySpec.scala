@@ -67,13 +67,19 @@ class ConvergenceRunnerMemorySpec extends AnyFlatSpec with Matchers {
   // Germany's recording holds the boot AND its three order passes in one JVM (`order: ''`, the whole `convergenceGermany`),
   // where a hermetic leg splits them into rows: at 4g it thrashed in GC and died in the passes' first projection (runs 322,
   // 408, and Record scrape fixtures #168, an override of 8g having been left empty since Forgejo).
-  "Germany's recording" should "have the heap its whole boot and order passes need, and fit the runner with it" in {
-    val recording = RepoFile.read(".github/workflows/record-scrape-fixtures.yml")
-    val heap = """country: germany,[^}]*\bheap: (\d+g)""".r.findFirstMatchIn(recording).map(_.group(1)).getOrElse(fail("no germany row"))
-    gb(heap) should be >= 8.0
-    gb(heap) + defaultCacheGb.max + OverheadGb should be <= RunnerGb.toDouble
-    withClue("the row's heap reaches the leg as written: ")(recording should include ("heap: ${{ matrix.heap }}"))
-  }
+  //
+  // The United Kingdom's recording splits its order passes into a row of their own (`order: convergenceUkOrder`), but that
+  // row still holds all THREE passes in one JVM (they share one live answer per request, SharedLiveAnswers): at 4g it ran
+  // at the ceiling every night (2-6 full collections from 2026-11-23 on) and died of OutOfMemoryError in Record scrape
+  // fixtures #232, whose passes sat 30 minutes in live fallbacks. The row's heap is the country's, so its boot row gets it too.
+  for (country <- Seq("germany", "united-kingdom"))
+    s"the $country recording" should "have the heap three order passes in one JVM need, and fit the runner with it" in {
+      val recording = RepoFile.read(".github/workflows/record-scrape-fixtures.yml")
+      val heap = s"""country: $country,[^}]*\\bheap: (\\d+g)""".r.findFirstMatchIn(recording).map(_.group(1)).getOrElse(fail(s"no $country row"))
+      gb(heap) should be >= 8.0
+      gb(heap) + defaultCacheGb.max + OverheadGb should be <= RunnerGb.toDouble
+      withClue("the row's heap reaches the leg as written: ")(recording should include ("heap: ${{ matrix.heap }}"))
+    }
 
   "the convergence runner" should "cap mongod's WiredTiger cache rather than let it size for the whole box" in {
     withClue("`docker run … mongo` in convergence-setup must name --wiredTigerCacheSizeGB; " +
