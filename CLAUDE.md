@@ -646,7 +646,9 @@ shards); the rest of the landing check and every measurement run on ci-runner.
 **Resolver rules** (the owner, 2026-12-04; binding on every identity change, `docs/design/resolver-answer-snapshot.md`
 section 7): (R1) **no temporary wrong resolves** -- missing data never produces a take the full data would not: on a gap
 the listing keeps its previous take or stays undecided until the data is there, and a change touching gaps proves it with
-a test. (R2) **pure and simple**, as "Pure and simple" (Design rules) says: decisions stay pure; a step adding passes, rounds,
+a test; a listing JOINING a cluster with a settled take is served that take with the whole cluster until the agreement
+settles, every listing then changing once (the owner, 2026-12-05: "keep current take for everyone including new one until
+it changes"; `StandingTakes`). (R2) **pure and simple**, as "Pure and simple" (Design rules) says: decisions stay pure; a step adding passes, rounds,
 allocation or a layer over the old one is redesigned to a simpler shape; where the two conflict, simple wins, and a dropped purity carries that justification in the commit.
 
 **Writing a workflow (WorkflowPlanSpec):** inputs, refs, run ids and skip decisions are evaluated in ONE plan job (a

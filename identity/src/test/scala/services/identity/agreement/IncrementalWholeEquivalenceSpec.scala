@@ -201,9 +201,18 @@ object IncrementalWholeEquivalenceSpec {
       .map(d => (d.members.sorted(using ListingKey.ordering), d.film, d.fallback.map(f => f.source -> f.id), d.basis))
       .sortBy(_._1.head)(using ListingKey.ordering)
 
-  /** The first takes two resolutions differ on, named. */
-  def difference(incremental: Resolution, whole: Resolution): Option[String] = {
-    val (a, b) = (takes(incremental), takes(whole))
+  /** The listings of each take of `resolution` Pending on its cluster's last settled film as `on` served it
+   *  ([[StageWaits.standing]]): kept while the cluster waits, for a listing that joined too (the owner, 2026-12-05, "keep
+   *  current take for everyone including new one until it changes"), where a whole resolve -- or a restart, which keeps
+   *  nothing ([[StandingTakes]]) -- waits with no film. */
+  def standingIn(resolution: Resolution, on: AgreementStage): Set[Seq[ListingKey]] =
+    resolution.decisions.iterator.filter(on.waits.standing).map(_.members.sorted(using ListingKey.ordering)).toSet
+
+  /** The first takes two resolutions differ on, named: over the listings of `standing`, only that both wait. */
+  def difference(incremental: Resolution, whole: Resolution, standing: Set[Seq[ListingKey]] = Set.empty): Option[String] = {
+    def waiting(t: (Seq[ListingKey], Option[Int], Option[(String, String)], ResolverDecision.Basis)) =
+      if (standing(t._1)) (t._1, None, None, None) else (t._1, t._2, t._3, Some(t._4))
+    val (a, b) = (takes(incremental).map(waiting), takes(whole).map(waiting))
     Option.when(a != b) {
       val only = (a.toSet -- b).toSeq.sortBy(_._1.head)(using ListingKey.ordering).take(2)
       val want = (b.toSet -- a).toSeq.sortBy(_._1.head)(using ListingKey.ordering).take(2)
@@ -413,11 +422,14 @@ object IncrementalWholeEquivalenceSpec {
 
     /** The whole resolve of the inputs now: the model's resolve of the listings held, a fresh stage applied to it — once,
      *  or (`settled`) until it waits on nothing not attempted yet. */
-    private def whole(settled: Boolean): Resolution = {
+    private def whole(settled: Boolean): Resolution = wholeOn(settled)._1
+
+    /** [[whole]], and the fresh stage it was applied on. */
+    private def wholeOn(settled: Boolean): (Resolution, AgreementStage) = {
       val resolution = IdentityResolver.resolveWith(held.values, world.lookups, normalizer, calibration, IdentityResolver.Mutation.None,
         decorations = TitleDecorations.None)
       val fresh = newStage(new InMemoryAgreementVerdicts, new InMemoryAgreementKeys, Int.MaxValue)
-      if (settled) settle(fresh, resolution) else fresh.apply(resolution, listingOf, world.round)
+      (if (settled) settle(fresh, resolution) else fresh.apply(resolution, listingOf, world.round)) -> fresh
     }
 
     /** `on` applied to `resolution` until it has no backlog and waits on nothing that is not attempted. */
@@ -522,16 +534,18 @@ object IncrementalWholeEquivalenceSpec {
         val modelled = model.resolution.decisions.iterator.flatMap(d => d.members.map(_ -> servedOf(d))).toMap
         val early = now.decisions.iterator.flatMap { d =>
           val pending = stage.waits.outcomeOf(d).isInstanceOf[services.identity.measures.TakeOutcome.Pending]
+          // its cluster's settled film, kept for a listing that joined it too (the owner, 2026-12-05)
+          val standing = stage.waits.standing(d) && d.members.exists(settled.get(_).contains(servedOf(d)))
           d.members.flatMap { key =>
             if (!pending) { settled(key) = servedOf(d); None }
             else {
               if (servedOf(d) == "none" && modelled.get(key).exists(_ != "none")) withheld()
-              Option.when(servedOf(d) != "none" && !settled.get(key).contains(servedOf(d)))(
+              Option.when(servedOf(d) != "none" && !standing && !settled.get(key).contains(servedOf(d)))(
                 s"${key.venue} | ${key.rawTitle} served ${servedOf(d)} while Pending, last settled ${settled.getOrElse(key, "none")}")
             }
           }
         }.toSeq
-        early.headOption.orElse(difference(now, whole(settled = false))).map(d => s"seed $seed, step $step ($label): $d")
+        early.headOption.orElse(difference(now, whole(settled = false), standingIn(now, stage))).map(d => s"seed $seed, step $step ($label): $d")
       }.nextOption()
     }
 
@@ -539,19 +553,22 @@ object IncrementalWholeEquivalenceSpec {
     def settledEnd(steps: Int = 30): Option[String] = {
       Iterator.range(0, steps).foreach { _ => event(); applied() }
       finish()
-      difference(settle(stage, model.resolution), whole(settled = true)).map(d => s"seed $seed, settled: $d")
+      val settled = settle(stage, model.resolution)
+      difference(settled, whole(settled = true), standingIn(settled, stage)).map(d => s"seed $seed, settled: $d")
     }
 
     /** Every restart alone — no input moved — hands back the takes the stage had before it, its first apply reading no
-     *  model take afresh (a deploy's budget spent on what moved). */
+     *  model take afresh (a deploy's budget spent on what moved): but for a cluster's settled film standing while it
+     *  waits, which a restart keeps not ([[StandingTakes]]), the cluster waiting on after it. */
     def restartsAlone(steps: Int = 30): Option[String] =
       Iterator.range(0, steps).flatMap { step =>
         if (rnd.nextInt(4) == 0) {
-          val before = takes(settle(stage, model.resolution))
+          val settled  = settle(stage, model.resolution)
+          val standing = standingIn(settled, stage)
           restart(Budget.Spent.perApply)
-          val after = takes(applied())
+          val after = applied()
           stage = newStage(verdicts, keys, budget.perApply)
-          Option.when(after != before)(s"seed $seed, step $step: a restart moved ${(after.toSet -- before).take(2).mkString("; ")}")
+          difference(after, settled, standing).map(d => s"seed $seed, step $step: a restart moved $d")
         } else { event(); applied(); None }
       }.nextOption()
 
@@ -600,17 +617,20 @@ object IncrementalWholeEquivalenceSpec {
       val (incremental, wholly) = (new TakeFlips, new TakeFlips)
       val last  = mutable.Map.empty[ListingKey, String]
       var moves = false
-      def served(resolution: Resolution) =
+      // a Pending take, its cluster's settled film standing (TakeFlips.Served.standing) or none, is no take
+      def served(resolution: Resolution, waits: StageWaits) =
         resolution.decisions.filter(_.members.nonEmpty).flatMap { d =>
-          val film = d.film.map(id => s"tmdb:$id").orElse(d.fallback.map(f => s"${f.source}:${f.id}")).getOrElse(TakeFlips.NoFilm)
-          d.members.map(_ -> TakeFlips.Served(film, d.basis.toString))
+          val film    = d.film.map(id => s"tmdb:$id").orElse(d.fallback.map(f => s"${f.source}:${f.id}")).getOrElse(TakeFlips.NoFilm)
+          val pending = waits.outcomeOf(d).isInstanceOf[services.identity.measures.TakeOutcome.Pending]
+          d.members.map(_ -> TakeFlips.Served(film, d.basis.toString, pending, waits.standing(d)))
         }
       (Iterator.range(0, steps).map(_ => event()) ++ Iterator(()).map(_ => finish())).zipWithIndex.foreach { case (label, step) =>
         val inputsMoved: ListingKey => Boolean = _ => label != "restart" && label != "tick"
-        val now = served(applied())
+        val now = served(applied(), stage.waits)
         now.foreach { case (key, take) => moves ||= last.get(key).exists(was => was != take.film && was != TakeFlips.NoFilm); last(key) = take.film }
         incremental.record(s"$step $label", now, inputsMoved)
-        wholly.record(s"$step $label", served(whole(settled = false)), inputsMoved)
+        val (w, on) = wholeOn(settled = false)
+        wholly.record(s"$step $label", served(w, on.waits), inputsMoved)
       }
       val alsoWhole = wholly.flips.map(_.key).toSet
       if (moves) moved()

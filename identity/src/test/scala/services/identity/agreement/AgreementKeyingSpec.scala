@@ -70,9 +70,17 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     s.tried = false
     val joined = s.apply(ModelResolution.of(unmatched(first, second)), version = 2).head
     s.stage.keyOf(joined) shouldBe s.stage.keyOf(settled)
-    // RT's question for the joined cluster not attempted: it waits, as a whole resolve's does, the model's take standing
-    Seq(joined.film) shouldBe whole(ModelResolution.of(unmatched(first, second)))
+    // RT's question for the joined cluster not attempted: it waits, as a whole resolve's does, its settled film standing
+    // for both listings meanwhile, the one that joined included (the owner, 2026-12-05: "keep current take for everyone
+    // including new one until it changes"), where the whole resolve has none
     s.stage.waits.waitingOn(joined).settled shouldBe false
+    (joined.members, joined.film) shouldBe ((Seq(first.key, second.key), Some(913760)))
+    s.stage.waits.standing(joined) shouldBe true
+    whole(ModelResolution.of(unmatched(first, second))) shouldBe Seq(None)
+    // once RT's is attempted, decided as the whole resolve with it decides it: its past settle no input
+    s.tried = true
+    s.apply(ModelResolution.of(unmatched(first, second)), version = 3).map(_.film) shouldBe
+      new Stage().apply(ModelResolution.of(unmatched(first, second)), version = 3).map(_.film)
   }
 
   "a merge" should "keep the older key, told to the staging screen, and take on none of the younger's memories" in {

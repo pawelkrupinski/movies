@@ -42,6 +42,12 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
       }
     }
 
+  /** Whether `decision`, as the last [[AgreementStage.apply]] served it, is Pending on its cluster's last settled film
+   *  ([[StandingTakes.stands]]): what a waiting cluster serves every listing in it, one that joined since included. */
+  def standing(decision: ResolverDecision): Boolean =
+    decision.members.nonEmpty && (decision.film.isDefined || decision.fallback.isDefined) &&
+      standingTakes.stands(keyOf(decision), decision) && outcomeOf(decision).isInstanceOf[services.identity.measures.TakeOutcome.Pending]
+
   /** What `decision` comes to as the last [[AgreementStage.apply]] served it, typed: its film, or no film -- Pending while
    *  the model or the stage still waits on something ([[ResolverDecision.awaits]], [[waitingOn]]: a verdict's or a
    *  correction's questions unanswered, a fill's TMDB answers), NoFilm when nothing is. Read, never stored: the served
