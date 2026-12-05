@@ -41,12 +41,15 @@ from vcs import tool_github  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
 
+from code_tools import production_scala  # noqa: E402
 import fail_before  # noqa: E402  (this directory: the script's own, first on sys.path)
 
-PRODUCTION = re.compile(r"(^|/)src/main/|^build\.sbt$|^project/")
-TEST_SIDE = re.compile(r"(^|/)src/(test|it|page)/|_test\.py$|-test\.sh$|^test/resources/")
+# A test-support module's src/main (testkit, itkit) is test code, never production (production_scala.TEST_SUPPORT_MODULES).
+_SUPPORT = "|".join(production_scala.TEST_SUPPORT_MODULES)
+PRODUCTION = re.compile(rf"^(?!(?:{_SUPPORT})/)(?:.*/)?src/main/|^build\.sbt$|^project/")
+TEST_SIDE = re.compile(rf"(^|/)src/(test|it|page)/|^(?:{_SUPPORT})/src/main/|_test\.py$|-test\.sh$|^test/resources/")
 # The sources a fail-before test lives in: a commit touching only baselines or other generated test/resources files is no test commit.
-TEST_SOURCE = re.compile(r"(^|/)src/(test|it|fixtures|page)/|_test\.py$|-test\.sh$")
+TEST_SOURCE = re.compile(rf"(^|/)src/(test|it|fixtures|page)/|^(?:{_SUPPORT})/src/main/|_test\.py$|-test\.sh$")
 COUNTRIES = ("pl", "de", "uk", "es", "us")
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 # The summaries the repo's runners print (scripts/sbt-warm, a module's own sbt, the ci-sbt measure lane, each once a module of

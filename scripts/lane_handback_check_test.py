@@ -96,6 +96,21 @@ class LaneHandbackCheckTest(cli_harness.ToolCase):
         self.head = self.commit_tree(self.checkout, "Bar, untested")
         self.assertMissing(self.check(), "no commit touches a test source")
 
+    def test_a_test_support_modules_src_main_is_a_test_source_not_production(self) -> None:
+        self.git(self.checkout, "reset", "-q", "--hard", "origin/main")
+        self.write("repo/web/src/main/Bar.scala", "object Bar\n")
+        self.write("repo/testkit/src/main/scala/Guard.scala", "object Guard\n")
+        self.head = self.commit_tree(self.checkout, "Bar, its guard in testkit")
+        self.write("proven.tsv", self.head + "\n")
+        done = self.check()
+        self.assertEqual(0, done.code, done.output)
+        os.remove(self.path("proven.tsv"))
+        self.git(self.checkout, "reset", "-q", "--hard", "origin/main")
+        self.write("repo/testkit/src/main/scala/Guard2.scala", "object Guard2\n")
+        self.head = self.commit_tree(self.checkout, "a guard alone")
+        done = self.check()
+        self.assertEqual(0, done.code, "no production code, so no fail-before owed\n" + done.output)
+
     def test_identity_paths_without_a_what_if_verdict_are_missing(self) -> None:
         self.write("repo/.impact", "")
         self.assertMissing(self.check(), "no identity-what-if verdict is recorded")
