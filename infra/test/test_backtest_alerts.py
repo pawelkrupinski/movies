@@ -9,12 +9,16 @@ are noisy or dead -- is pure, and is pinned here so bin/check can run it offline
 Run: python3 infra/test/test_backtest_alerts.py
 """
 
+import argparse
+import contextlib
 import importlib.machinery
 import importlib.util
+import io
 import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -535,6 +539,84 @@ class SourceSwitch(unittest.TestCase):
     def test_live_asks_production_through_the_tunnel(self):
         self.assertEqual(bt.main(["--source", "live", "--prometheus", "http://p:9090", "--socks", "s:1"]), 2)
         self.assertEqual(self.constructed, [("http://p:9090", "s:1")])
+
+
+DAY = 86400.0
+NOW = 1795000000.0
+
+
+class FakeSource(object):
+    """A source whose history ends `behind` days before NOW; its rules are never read by these cases."""
+
+    def __init__(self, behind):
+        self.end = NOW - behind * DAY
+
+    def latest(self):
+        return self.end
+
+    def floor(self):
+        return self.end - 15 * DAY
+
+
+class FixedClock(object):
+    def now(self):
+        return NOW
+
+
+class Freshness(unittest.TestCase):
+    """What a snapshot's age does to a run: nothing, a warning, or the tool's error (exit 2)."""
+
+    def run_it(self, behind, **args):
+        out = io.StringIO()
+        namespace = argparse.Namespace(**{"days": 14, "end": None, "alert": ["NoSuchAlert"], "group": [],
+                                          "from_log": None, **args})
+        with contextlib.redirect_stdout(out):
+            try:
+                code = bt.run_backtest(namespace, None, FakeSource(behind), FixedClock())
+            except Exception as err:  # past the freshness check the run needs a Prometheus: it got none
+                code = type(err).__name__
+        return code, out.getvalue()
+
+    def test_a_fresh_snapshot_says_nothing(self):
+        self.assertEqual(bt.freshness(NOW - DAY, NOW, 14), (None, None))
+
+    def test_a_snapshot_older_than_two_days_warns_and_the_run_goes_on(self):
+        code, out = self.run_it(5)
+        self.assertIn("WARNING -- the snapshot ends", out)
+        self.assertNotEqual(code, 2 if "TOOL ERROR" in out else None)
+        self.assertNotIn("cannot cover", out)
+
+    def test_a_snapshot_that_ends_before_the_window_starts_is_the_tool_s_error(self):
+        code, out = self.run_it(20)
+        self.assertEqual(code, 2)
+        self.assertIn("TOOL ERROR -- the snapshot ends", out)
+        self.assertIn("cannot cover the last 14 days", out)
+
+    def test_an_explicit_end_is_a_replay_of_the_past_and_never_stale(self):
+        code, out = self.run_it(20, end="2026-11-20T00:00:00Z")
+        self.assertNotIn("cannot cover", out)
+        self.assertNotIn("WARNING", out)
+
+
+class ACrashIsTheToolsError(unittest.TestCase):
+    def test_an_unexpected_exception_exits_2_with_its_summary(self):
+        real = bt._replayed
+        bt._replayed = lambda args: (_ for _ in ()).throw(ModuleNotFoundError("No module named 'processes'"))
+        out, err = io.StringIO(), io.StringIO()
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = bt.main([])
+        finally:
+            bt._replayed = real
+        self.assertEqual(code, 2)
+        self.assertIn("TOOL ERROR -- ModuleNotFoundError: No module named 'processes'", out.getvalue())
+        self.assertIn("Traceback", err.getvalue())
+
+    def test_a_verdict_over_budget_is_still_1(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(sys.modules["backtest_run"]._failure(["HostDown: fired 90% of the window"]), 1)
+        self.assertIn("FAILED -- 1 problem(s)", out.getvalue())
 
 
 class MetricNamesFromTheSnapshot(unittest.TestCase):

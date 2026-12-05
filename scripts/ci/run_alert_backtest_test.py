@@ -48,7 +48,7 @@ class BacktestTest(unittest.TestCase):
 
     def test_the_summary_carries_the_headlines_and_the_diff_against_the_baseline(self) -> None:
         _, files, _, _ = self.run_it()
-        self.assertEqual("### Alert backtest\n```\nbacktesting 3 rules\nreplay window 7d\n  - rule_a: fired\nok\n```\n"
+        self.assertEqual("### Alert backtest: ok\n```\nbacktesting 3 rules\nreplay window 7d\n  - rule_a: fired\nok\n```\n"
                          "### Against the checked-in baseline\n```\n infra/test/alert-backtest.json | 2 +-\n```\n",
                          files.read_text("/summary"))
 
@@ -58,8 +58,31 @@ class BacktestTest(unittest.TestCase):
         self.assertIn("FAILED rule_b", files.read_text("/summary"))
 
     def test_a_venv_that_cannot_be_made_fails_the_step_before_any_backtest(self) -> None:
-        with self.assertRaises(SystemExit):
-            self.run_it(venv=(2, ""))
+        with self.assertRaises(SystemExit) as raised:
+            self.run_it(venv=(1, ""))
+        self.assertEqual(2, raised.exception.code)
+
+    def test_over_budget_is_exit_1_and_the_summary_says_so(self) -> None:
+        code, files, _, _ = self.run_it(status=1, lines=["FAILED -- 1 problem(s):"])
+        self.assertEqual(1, code)
+        self.assertTrue(files.read_text("/summary").startswith("### Alert backtest: OVER BUDGET"))
+
+    def test_a_tool_error_is_exit_2_the_summary_says_so_and_no_result_is_offered(self) -> None:
+        code, files, _, _ = self.run_it(status=2, lines=["TOOL ERROR -- no usable snapshot"])
+        self.assertEqual(2, code)
+        summary = files.read_text("/summary")
+        self.assertTrue(summary.startswith("### Alert backtest: TOOL ERROR"))
+        self.assertIn("TOOL ERROR -- no usable snapshot", summary)
+        self.assertIsNone(files.disk.kind("/tmp/r/alert-backtest.json"))
+
+    def test_any_other_status_of_the_tool_is_a_tool_error(self) -> None:
+        self.assertEqual(2, self.run_it(status=137, lines=[])[0])
+
+    def test_a_crash_is_exit_2_not_a_verdict(self) -> None:
+        def crashes() -> int:
+            raise ModuleNotFoundError("No module named 'processes'")
+        self.assertEqual(2, rab.crash_is_tool_error(crashes))
+        self.assertEqual(0, rab.crash_is_tool_error(lambda: 0))
 
     def test_a_log_with_no_headline_still_gets_a_summary(self) -> None:
         self.assertIn("```\n```\n### Against", rab.summary("nothing\n", ""))

@@ -244,3 +244,20 @@ def verdict(stats: Stats, budget: Mapping[str, Any], allow: Mapping[str, Any], m
     if stats.get("days", budget["days"]) < budget.get("min_judged_days", 0):
         return "young", None
     return "noisy", "; ".join(problems)
+
+
+STALE_AFTER_DAYS = 2  # ci-runner's pull is nightly: two nights without one means the copy lags the fleet
+
+
+def freshness(latest: float, now: float, days: float) -> Tuple[Optional[str], Optional[str]]:
+    """(warning, error) for a replay whose history ends at `latest`, read at `now`, over `days` days. A copy that ends
+    before the window even starts (`now - days`) cannot cover it: an error. One that ends more than STALE_AFTER_DAYS
+    behind now covers it, but the newest days are missing, so what the backtest proves is narrower: a warning."""
+    behind = (now - latest) / 86400
+    if behind > days:
+        return None, ("the snapshot ends %s, %.1f days ago: it cannot cover the last %g days (the nightly pull on ci-runner "
+                      "has stopped?)" % (iso(latest), behind, days))
+    if behind > STALE_AFTER_DAYS:
+        return ("the snapshot ends %s, %.1f days ago: the last %.1f days are not replayed (is the nightly pull on "
+                "ci-runner running?)" % (iso(latest), behind, behind)), None
+    return None, None

@@ -18,7 +18,7 @@ from backtest_checks import (backtest, check_incidents, conditional_metrics_to_c
 from backtest_prometheus import Prometheus
 from backtest_rules import (ALLOWLIST, BASELINE, HERE, INCIDENTS, Rule, expand_recordings, load_recordings, load_rules,
                             load_yaml, select_alerts, stale_recordings)
-from backtest_series import Stats, iso, noisy_episodes, parse_time, snap_up, verdict
+from backtest_series import Stats, freshness, iso, noisy_episodes, parse_time, snap_up, verdict
 
 from promql_selectors import metric_names  # noqa: E402  (infra/test, put on the path by backtest_checks)
 
@@ -374,10 +374,16 @@ def _conclude(args: argparse.Namespace, prom: Prometheus, ready: Prepared, repor
 def run_backtest(args: argparse.Namespace, prom: Prometheus, source: Source, clock: Clock = SYSTEM) -> int:
     """The backtest proper, against `prom`, with what was deployed and the window from `source`."""
     started = clock.now()
+    warning, error = (None, None) if args.end else freshness(source.latest(), started, args.days)
+    if error:
+        print("TOOL ERROR -- %s" % error)
+        return 2
+    if warning:
+        print("WARNING -- %s" % warning)
     try:
         ready = _prepare(args, prom, source)
     except Refused as refusal:
-        print(refusal)
+        print("TOOL ERROR -- %s" % refusal)
         return 2
     inputs, window = ready.inputs, ready.window
     watched, rollouts, problems = _rollouts(prom, ready, args.jobs)

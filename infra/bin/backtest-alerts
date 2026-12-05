@@ -25,7 +25,13 @@ An alert over a RECORDING rule would read what Prometheus recorded from the DEPL
 recording changed in this tree (or new, or reading one that is) is inlined as written: `name`
 becomes its expression, `name offset D` a one-point subquery D ago (expand_recordings).
 
-It fails (exit 1) when
+EXIT CODES: 0 ok; 1 the verdict is over budget (the `FAILED -- N problem(s)` block); 2 the TOOL could not judge --
+no usable snapshot, an unreachable Prometheus, a refused selection, a snapshot too old to cover the window, or an
+unexpected exception (printed as `TOOL ERROR -- ...` with its traceback). .github/workflows/alert-backtest.yml's summary
+(scripts/ci/run_alert_backtest.py) says which. A snapshot that ends more than 2 days before now only WARNS (the newest
+days are not replayed); one that ends before the window starts is a 2.
+
+The verdict is over budget (exit 1) when
 
   * NOISY -- an alert fires more than `max_firing_fraction` of the window or more than
     `max_episodes_per_week` distinct times, not counting firing inside a catalogued incident it
@@ -81,6 +87,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import traceback
 from typing import List, Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -96,12 +103,12 @@ from backtest_replay import LiveSource, Replay, Snapshot, replay_arguments  # no
 from backtest_rules import (ALLOWLIST, INCIDENTS, alerts_named_in_log, expand_recordings, grafana_as_prometheus,  # noqa: E402
                             load_recordings, load_rules, load_yaml, select_alerts, stale_recordings)
 from backtest_run import refresh_metric_names, run_backtest  # noqa: E402
-from backtest_series import (episodes, firing_steps, grid_of, iso, noisy_episodes, parse_time,  # noqa: E402
+from backtest_series import (episodes, firing_steps, freshness, grid_of, iso, noisy_episodes, parse_time,  # noqa: E402
                              rollout_start, seconds, summarise, verdict)
 
 __all__ = ["ALLOWLIST", "INCIDENTS", "LiveSource", "Prometheus", "QueryTimeout", "Replay", "Snapshot", "alerts_named_in_log",
            "backtest", "check_incidents", "conditional_metrics_to_check", "episodes", "excused_windows",
-           "expand_recordings", "fetch_range", "firing_steps", "grafana_as_prometheus", "grid_of", "is_query_timeout",
+           "expand_recordings", "fetch_range", "firing_steps", "freshness", "grafana_as_prometheus", "grid_of", "is_query_timeout",
            "iso", "load_recordings", "load_rules", "load_yaml", "main", "metric_names", "metric_rollouts",
            "noisy_episodes", "observed_fraction", "parse_time", "refresh_metric_names", "replay_arguments",
            "rollout_queries", "rollout_start", "run_backtest", "seconds", "select_alerts", "stale_conditional_metrics",
@@ -142,7 +149,7 @@ def _parser() -> argparse.ArgumentParser:
 def _live(args: argparse.Namespace) -> int:
     prom = Prometheus(args.prometheus, args.socks)
     if not prom.ready():
-        print("Prometheus at %s is unreachable%s. Open the tunnel with: ssh -f -N kinowo-fleet"
+        print("TOOL ERROR -- Prometheus at %s is unreachable%s. Open the tunnel with: ssh -f -N kinowo-fleet"
               % (args.prometheus, " via SOCKS " + args.socks if args.socks else ""))
         return 2
     return run_backtest(args, prom, LiveSource(prom))
@@ -152,7 +159,7 @@ def _replayed(args: argparse.Namespace) -> int:
     try:
         snapshot = Snapshot(args.snapshot)
     except (OSError, ValueError, KeyError) as err:
-        print("no usable snapshot at %s (%s). It exists on ci-runner: copy what a run needs and run it here with\n"
+        print("TOOL ERROR -- no usable snapshot at %s (%s). It exists on ci-runner: copy what a run needs and run it here with\n"
               "  infra/bin/backtest-alerts-local --alert <name>\nor run it there with\n"
               "  gh workflow run alert-backtest.yml --ref <branch>"
               % (args.snapshot, err))
@@ -161,7 +168,7 @@ def _replayed(args: argparse.Namespace) -> int:
         with Replay(snapshot, args.prometheus_binary, args.jobs) as prom:
             return run_backtest(args, prom, snapshot)
     except (OSError, RuntimeError) as err:
-        print("could not start the replay: %s" % err)
+        print("TOOL ERROR -- could not start the replay: %s" % err)
         return 2
 
 
@@ -169,7 +176,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = _parser().parse_args(argv)
     if args.jobs is None:
         args.jobs = 16 if args.source == "snapshot" else 6
-    return _live(args) if args.source == "live" else _replayed(args)
+    try:
+        return _live(args) if args.source == "live" else _replayed(args)
+    except Exception as err:  # the composition root: a crash is the tool's error (2), never a verdict (1)
+        traceback.print_exc()
+        print("TOOL ERROR -- %s: %s" % (type(err).__name__, err))
+        return 2
 
 
 if __name__ == "__main__":
