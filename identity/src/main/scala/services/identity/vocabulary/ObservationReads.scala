@@ -6,9 +6,10 @@ package services.identity.vocabulary
  * value changed: `TmdbStore.onChanged`; or a venue page read anew: the worker's `services.identityvenuepages.VenuePageIndex`), the model re-reads
  * exactly the questions that read it ([[changedBy]]).
  *
- * Filled while the model asks ([[TrackedLookups]] names the question, the store's readers name the
- * keys) — on the model's thread, or on the threads a fetch's round asks on: the question being asked is
- * each thread's own. A model batch asks each question once (`BatchAnswers`), so two asks of one question never
+ * Filled while the model asks (the source that reads the store names the question -- the batch adapter's store,
+ * `StoredTmdbLookups.fetch`, each question of its round in turn -- and the store's readers name the keys); a live ask
+ * filing an answer, on the thread it is asked on, is named as its question's too: the question being asked is each
+ * thread's own. A model batch asks each question once (`BatchAnswers`), so two asks of one question never
  * file over each other. A question read again is filed again, so a key it no longer reads is dropped
  * when its question is next asked ([[forget]]). Its fetch's position on the change feed ([[position]]) is when it is read
  * from: a change after it wakes the question, though the question's own ask came later.

@@ -23,15 +23,18 @@ import services.identity.vocabulary.{Answer, BsonFields, CandidateQuery, Hit, Ob
  * Venue detail pages are `details`' (the venue page index's): every question but TMDB's and IMDb's is forwarded there.
  *
  * Every document a question reads is filed with `reads` under its [[TmdbStore.keyOf]] key, so a
- * document that changes re-asks exactly the questions that read it. A [[prefetch]] loads a slice's
- * documents in a few batched reads — questions, then the people and finds they name, then their films.
+ * document that changes re-asks exactly the questions that read it. A round ([[fetch]]) loads its
+ * documents in a few batched reads — questions, then the people and finds they name, then their films —
+ * as its own value, names each question's reads as that question's, and counts what it fetched and no
+ * answer read (`unread`).
  */
 final class StoredTmdbLookups(store: TmdbStore, language: String, details: IdentityLookups, reads: ObservationReads,
                               unread: Long => Unit = _ => ())
     extends ForwardingIdentityLookups(details) {
   import StoredTmdbLookups._
 
-  // What the latest prefetch holds: each prefetch fills a holding of its OWN and puts it in place of the last, and a
+  // What the latest prefetch holds, for a caller announcing a round and asking it one by one (a replay's memo); a round
+  // asked through [[fetch]] holds its own and never reads this. Each prefetch fills a holding of its OWN and puts it in place of the last, and a
   // release puts an empty one in place -- never clears one a prefetch may be filling. One instance is asked from two
   // threads (the live agreement stage's: its apply on the projection's, `questionsOf` on the model's input gate), and
   // the release one made cleared the maps the other's prefetch was loading: an id it had just held was gone by the

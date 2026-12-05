@@ -28,8 +28,9 @@ trait IdentityLookups extends AnswerSource {
   def inResolve[A](body: => A): A = body
   /** A round of questions answered together ([[AnswerSource]]): announced at once ([[prefetch]], one kind a prefetch as
    *  a store's phases expect: pages, then searches, then records), then each asked once, in the order given, through
-   *  this source's own asks -- a wrapper changing a few answers changes them here too. A source that can ask them side
-   *  by side does (`TrackedLookups`); a model batch's holds every answer for the batch (`BatchAnswers`). */
+   *  this source's own asks -- a wrapper changing a few answers changes them here too. The model's store reads a round in
+   *  one batch per kind and asks its gaps live side by side (`StoredTmdbLookups`, `StoredFirstLookups`: the batch
+   *  adapter); a model batch's holds every answer for the batch (`BatchAnswers`). */
   def fetch(questions: AnswerSource.Questions): AnswerSnapshot =
     IdentityLookups.fetched(questions, this, IdentityLookups.OneByOne)(detail, candidates, film)
   /** The venue's own detail page for the listing. */
@@ -58,7 +59,7 @@ trait IdentityLookups extends AnswerSource {
 }
 
 object IdentityLookups {
-  /** How a round's questions of one kind (its name, as `TrackedLookups.Kinds` names it) are asked: announced through
+  /** How a round's questions of one kind (its name, as [[Kinds]] names it) are asked: announced through
    *  the function given, then each asked through the other. */
   type Round = [Q, A] => (String, Seq[Q], Seq[Q] => Unit, Q => A) => Map[Q, A]
 
