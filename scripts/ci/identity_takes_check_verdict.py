@@ -166,16 +166,10 @@ class Verdict:
 
     def judge_transient(self) -> int:
         """THE TRANSIENT: 1 when the head newly serves a listing more than one value on the way; 0 otherwise, or unjudged."""
-        sides_read = []
-        for side in ("base", "head"):
-            path = self.ctx.path(side, runs.TRANSIENT)
-            if not os.path.isfile(path):
-                return 0
-            sides_read.append(transient.side_of_ratchet(ctx_module.read(path), self.ctx.cc))
-        judged = transient.judge(self.ctx.cc, sides_read[0], sides_read[1], None)
-        for line in transient.render(judged):
-            self.ctx.tee(f"::error::{self.ctx.label}: {line}" if line.startswith("TRANSIENT FAILED") else line, self.part)
-        return 1 if judged.failed else 0
+        judged = transient.judged_texts(self.ctx.cc, *(ctx_module.read(self.ctx.path(side, runs.TRANSIENT)) for side in ("base", "head")))
+        for line in transient.verdict_lines(judged, f"::error::{self.ctx.label}: "):
+            self.ctx.tee(line, self.part)
+        return int(bool(judged and judged.failed))
 
     def shadow(self) -> int:
         """THE SHADOW: the gate's answer held against the takes it was asked about; a SKIP where one moved fails (1)."""
