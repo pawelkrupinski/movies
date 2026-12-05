@@ -218,22 +218,24 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     def readableGroups: Set[String] = detailEnrichers.map(_.detailGroup).toSet
   }
 
-  // Cineworld is a UK-only chain (see CineworldClient), so its chain-wide
-  // DetailEnricher must be wired for the UK's own worker only. Before this,
-  // `detailEnrichers` was built off `cinemaScraperCatalog.all` — the catalog
-  // spanning EVERY country — so Poland's (and every other country's) worker
-  // ALSO wired a `CineworldClient` DetailEnricher, enqueuer and reaper entry,
-  // and independently recorded chain-wide detail-fetch outcomes under the
-  // shared "Cineworld Enrichment" service name: confirmed live via
-  // kinowo.net's own /metrics reporting real successes/failures for that
-  // service tagged `country="pl"`, and the /uptime page showing it failing on
-  // Poland's own page even though no Polish cinema is a Cineworld venue.
+  // `detailEnrichers` is scoped to the worker's own country (not `cinemaScraperCatalog.all`, which spans every
+  // country): Poland's worker once recorded a UK chain's detail fetches under its own /uptime. Cinema City is the
+  // Polish chain-wide enricher, and a Polish worker holds it only.
   "detailEnrichers" should "exclude another country's chain-wide enricher" in {
-    new DetailProbe(Country.Poland).detailEnricherClassNames should not contain "CineworldClient"
+    new DetailProbe(Country.UnitedKingdom).detailEnricherClassNames should not contain "CinemaCityScraper"
   }
 
   it should "include it for the country that actually has that chain" in {
-    new DetailProbe(Country.UnitedKingdom).detailEnricherClassNames should contain ("CineworldClient")
+    new DetailProbe(Country.Poland).detailEnricherClassNames should contain ("CinemaCityScraper")
+  }
+
+  // Cineworld's film details come with its listing (the platform's batched `movies?ids=`); cineworld.co.uk is never
+  // asked for a film's details again, by a task, the reaper or the identity (the owner, 2026-12-05).
+  it should "hold no Cineworld enricher: the chain's details come with its listing" in {
+    val uk = new DetailProbe(Country.UnitedKingdom)
+    uk.detailEnricherClassNames should not contain "CineworldClient"
+    uk.readableGroups should not contain "cineworld"
+    uk.fetchingGroups should not contain "cineworld"
   }
 
   // flicks.co.uk is retired: its venues' stored film pages stay readable to the identity (`detailEnrichers`), but no
@@ -244,7 +246,6 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     uk.readableGroups should contain (flicks)
     uk.fetchingGroups should not contain flicks
     uk.detailEnrichersByGroup.keySet should not contain flicks
-    uk.fetchingGroups should contain ("cineworld")
   }
 
   // The phase split: cinema-site HTTP (`httpFetch`) and third-party metadata/rating

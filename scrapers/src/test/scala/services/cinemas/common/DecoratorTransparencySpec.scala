@@ -87,7 +87,7 @@ class DecoratorTransparencySpec extends AnyFlatSpec with Matchers {
     classOf[SecondFeedFacts] -> ((d: CinemaScraper) => new SecondFeedFacts(d, PreScrapedCinemaScraper.of(d, () => Seq.empty), _ => scala.util.Success(Nil)), Set.empty[String]),
     // A client composing its listing scrape (handed in by the catalog): the venue, its hosts and its public page are
     // the listing's (its source key derives from that page, as for any client); everything else is the client's own.
-    classOf[services.cinemas.uk.CineworldClient] -> ((d: CinemaScraper) => new services.cinemas.uk.CineworldClient(new clients.tools.ScriptedByUrlHttpFetch(_ => ""), d),
+    classOf[services.cinemas.uk.CineworldClient] -> ((d: CinemaScraper) => new services.cinemas.uk.CineworldClient(d),
       Set("sourceKey", "listingFeed", "maxFetchAttempts", "chainVenueId", "chunkedScraper", "listingStructure", "emptyListing",
         "clientName", "sourceUrlResolving", "awaitingSource")),
     // A venue whose only source was retired: never scheduled, so whether it awaits one, its single attempt and its

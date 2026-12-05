@@ -61,17 +61,6 @@ class VenueReplaySpec extends AnyFlatSpec with Matchers {
     o.text should include("scraped again by KinoheldClient on 2026-10-11")
   }
 
-  "a detail-enricher venue" should "re-read every detail page from the recording's tree" in {
-    val o = replay(recorded("cineworld-barnsley", "uk") ++ Seq("--venue", "cineworld barnsley")*)
-    o.misses shouldBe empty
-    o.rows.map(row => row.toMap.apply("detail")).distinct shouldBe Seq("detail page re-read")
-    val michael = listing(o, "(4DX Rewind) Michael")
-    michael("clean") shouldBe "(4DX Rewind) Michael"
-    michael("search") shouldBe "Michael"
-    michael("director") shouldBe "Antoine Fuqua"
-    michael("runtime") shouldBe "128"
-  }
-
   "--prod" should "show the venue's current prod row from the mirror's export, read by the same code" in {
     val o = replay(recorded("teatr-ziemi-rybnickiej", "pl") ++ Seq("--venue", "ziemi rybnickiej", "--title", "trzy",
       "--fixtures", "test/resources/fixtures/teatr-ziemi-rybnickiej", "--prod", s"$Cases/teatr-ziemi-rybnickiej/prod-mirror.json")*)

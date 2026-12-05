@@ -338,7 +338,7 @@ worker:scripts.IdentityDriftSpec	test/resources/fixtures/* worker/src/test/resou
 worker:scripts.IdentitySliceEmitCaseSpec	test/resources/fixtures/identity-unmatched/*
 worker:scripts.IdentityUnifiedFitSpec	-	reads the identity resources (identity/src/main/resources/, an identity path) through their loaders: the identity area's test-impact selection runs it
 worker:scripts.RatingGateArtefactSpec	-	reads the identity resources (identity/src/main/resources/, an identity path) through their loaders: the identity area's test-impact selection runs it
-worker:scripts.VenueReplaySpec	test/resources/fixtures/kinoheld/next-live.kinoheld.de/* test/resources/fixtures/venue-replay/cineworld-barnsley/enrichment-uk/www.cineworld.co.uk/api/gatsby-source-boxofficeapi/* worker/src/test/resources/logback-test.xml test/resources/fixtures/kinoheld/* test/resources/fixtures/teatr-ziemi-rybnickiej/* test/resources/fixtures/venue-replay/*
+worker:scripts.VenueReplaySpec	test/resources/fixtures/kinoheld/next-live.kinoheld.de/* worker/src/test/resources/logback-test.xml test/resources/fixtures/kinoheld/* test/resources/fixtures/teatr-ziemi-rybnickiej/* test/resources/fixtures/venue-replay/*
 worker:services.closure.ClosureSweepSpec	worker/src/test/resources/fixtures/venue-websites/acme_screening_room_open_with_programme.html worker/src/test/resources/logback-test.xml
 worker:services.enrichment.scraping.JsonLdScanSpec	test/resources/fixtures/*
 worker:services.identity.SiblingReachedRunnerUpSpec	test/resources/fixtures/drift-slices/de/cineplex-neustadt-es-37a64e0d/* worker/src/test/resources/logback-test.xml

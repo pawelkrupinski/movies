@@ -5,9 +5,12 @@ import models.UkRoster
 import org.scalatest.{LoneElement, OptionValues}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.uk.{CineworldClient, CineworldParser}
+import services.cinemas.common.{DetailEnricher, GatsbyBoxOfficeParser}
+import services.cinemas.uk.CineworldClient
+import tools.HttpFetch
 
 import java.time.{LocalDate, LocalDateTime}
+import scala.util.chaining.*
 
 /**
  * Replays Cineworld Barnsley (`G01HN`) through [[CineworldClient]] entirely
@@ -22,7 +25,7 @@ import java.time.{LocalDate, LocalDateTime}
  *   - `api/gatsby-source-boxofficeapi/schedule.ec33ebc2.json` — the ONE call
  *     covering the client's whole 730-day horizon
  *   - four `api/gatsby-source-boxofficeapi/movies.*.json` — single-film
- *     detail responses for the `fetchFilmDetail` cases below
+ *     `movies?ids=` responses, the shape the listing's details request is answered in
  *
  * The listing half of this (catalogue + schedule join, tag → format tokens,
  * expired-session dropping) is [[services.cinemas.common.GatsbyBoxOfficeClient]]'s
@@ -30,8 +33,7 @@ import java.time.{LocalDate, LocalDateTime}
  * Showcase — this spec's listing tests exist to confirm CineworldClient wires
  * that shared client correctly (right theaterId derived from the slug, right
  * base URL, right venue path), not to re-prove the shared parser. The DETAIL
- * tests below are what's actually new to Cineworld: nothing else on this
- * platform has a `fetchFilmDetail`.
+ * tests below pin that the film details come with the listing and that no per-film page is asked for.
  */
 class CineworldClientSpec extends AnyFlatSpec with Matchers with OptionValues with LoneElement {
 
@@ -39,8 +41,18 @@ class CineworldClientSpec extends AnyFlatSpec with Matchers with OptionValues wi
   private val Barnsley = "g01hn-cineworld-cinema-barnsley"
   private val fake    = new FakeHttpFetch("cineworld")
 
-  private def client(http: tools.HttpFetch = fake) =
-    new CineworldClient(http, CineworldClient.listing(http, Barnsley, UkRoster("CineworldBarnsley"), today = Today))
+  private def client(http: HttpFetch = fake) =
+    new CineworldClient(CineworldClient.listing(http, Barnsley, UkRoster("CineworldBarnsley"), today = Today))
+
+  /** The recorded `movies?ids=` answer for one film (Cineworld's id `313481`, "How to Train Your Dragon"). */
+  private def movies(id: String) = fake.get(s"https://www.cineworld.co.uk/api/gatsby-source-boxofficeapi/movies?basic=false&castingLimit=10&ids=$id")
+
+  /** `fake` answering the listing's batched details request with `details`, and noting every URL asked. */
+  private final class Asked(details: String) extends HttpFetch {
+    val urls = new java.util.concurrent.ConcurrentLinkedQueue[String]()
+    override def get(url: String): String = { urls.add(url); if (url.contains("/movies?")) details else fake.get(url) }
+    override def post(url: String, body: String, contentType: String): String = fake.post(url, body, contentType)
+  }
 
   private lazy val films = client().fetch()
   private def film(title: String) = films.find(_.movie.title == title).value
@@ -58,7 +70,7 @@ class CineworldClientSpec extends AnyFlatSpec with Matchers with OptionValues wi
       "https://www.cineworld.co.uk/cinemas/g01hn-cineworld-cinema-barnsley/"
   }
 
-  it should "carry the catalogue's poster, film page and genres, with no synopsis/cast/certificate off the listing" in {
+  it should "carry the catalogue's poster, film page and genres" in {
     val dragon = film("How to Train Your Dragon")
     dragon.posterUrl.value shouldBe
       "https://all.web.img.acsta.net/img/cb/c1/cbc10fab7a11505fc74ff8546e3d458e.jpg"
@@ -66,12 +78,28 @@ class CineworldClientSpec extends AnyFlatSpec with Matchers with OptionValues wi
       "https://www.cineworld.co.uk/films/313481-how-to-train-your-dragon"
     dragon.movie.genres shouldBe Seq("Adventure", "Fantasy", "Action")
     dragon.externalIds shouldBe Map("boxoffice" -> "313481")
-    // The listing/catalogue never carries these on ANY brand this platform
-    // serves (see class doc) — Cineworld's detail fetch fills them in later.
-    dragon.synopsis shouldBe None
-    dragon.cast shouldBe empty
-    dragon.director shouldBe empty
-    dragon.ageRating shouldBe None
+  }
+
+  it should "carry synopsis, cast, director, runtime and certificate off the listing's own details request" in {
+    val dragon = new Asked(movies("313481")).pipe(h => client(h).fetch()).find(_.movie.title == "How to Train Your Dragon").value
+    dragon.cast shouldBe Seq(
+      "Mason Thames", "Gerard Butler", "Nico Parker", "Nick Frost", "Gabriel Howell",
+      "Julian Dennison", "Bronwyn James", "Harry Trevaldwyn", "Ruth Codd", "Peter Serafinowicz")
+    dragon.director shouldBe Seq("Dean DeBlois")
+    dragon.movie.runtimeMinutes.value shouldBe 125   // 7500 seconds on the wire
+    dragon.ageRating.value shouldBe "PG"
+    dragon.synopsis.value should include("rugged isle of Berk")
+  }
+
+  it should "ask for no film page: the schedule, the catalogue and the batched details are its whole scrape" in {
+    val asked = new Asked(movies("313481"))
+    client(asked).fetch()
+    val paths = asked.urls.toArray.map(u => java.net.URI.create(u.toString).getPath).toSet
+    paths shouldBe Set("/page-data/sq/d/3836549025.json", "/api/gatsby-source-boxofficeapi/schedule", "/api/gatsby-source-boxofficeapi/movies")
+  }
+
+  it should "not be a detail enricher, which would ask cineworld.co.uk for each film's details once more" in {
+    client() should not be a [DetailEnricher]
   }
 
   it should "translate the new premium-format tags this platform's Cineworld deployment adds (4DX, ScreenX, Infinity Vision, 4K)" in {
@@ -94,71 +122,15 @@ class CineworldClientSpec extends AnyFlatSpec with Matchers with OptionValues wi
       .format shouldBe List("2D", "LASER", "SUB", "HINDI")
   }
 
-  // ── the detail fetch: the ONE thing genuinely new to Cineworld here ───────
+  // ── the details, as the listing reads the recorded `movies?ids=` answers ──
 
-  "fetchFilmDetail" should "read synopsis, cast, director, runtime and certificate off the movies endpoint" in {
-    val detail = client().fetchFilmDetail("https://www.cineworld.co.uk/films/313481-how-to-train-your-dragon").value
-    detail.cast shouldBe Seq(
-      "Mason Thames", "Gerard Butler", "Nico Parker", "Nick Frost", "Gabriel Howell",
-      "Julian Dennison", "Bronwyn James", "Harry Trevaldwyn", "Ruth Codd", "Peter Serafinowicz")
-    detail.director shouldBe Seq("Dean DeBlois")
-    detail.runtimeMinutes.value shouldBe 125   // 7500 seconds on the wire
-    detail.ageRating.value shouldBe "PG"
-    detail.synopsis.value should include("rugged isle of Berk")
+  "the film details" should "read a different film's certificate off the same endpoint shape" in {
+    GatsbyBoxOfficeParser.parseDetails(movies("34193"))("34193").certificate.value shouldBe "15"
   }
 
-  it should "read a different film's certificate off the same endpoint shape" in {
-    client().fetchFilmDetail("https://www.cineworld.co.uk/films/34193-donnie-darko").value
-      .ageRating.value shouldBe "15"
-  }
-
-  it should "leave ageRating/runtime unset for a film the platform hasn't rated or timed yet" in {
-    val detail = client()
-      .fetchFilmDetail("https://www.cineworld.co.uk/films/1000050581-dune-part-three-the-imax-experience").value
-    detail.ageRating shouldBe None
+  it should "leave certificate and runtime unset for a film the platform hasn't rated or timed yet" in {
+    val detail = GatsbyBoxOfficeParser.parseDetails(movies("1000050581"))("1000050581")
+    detail.certificate shouldBe None
     detail.runtimeMinutes shouldBe None
-  }
-
-  it should "return an empty FilmDetail (not None) for an id the platform doesn't recognise" in {
-    // The endpoint answers an unknown id with 200 + `[]`, not a 404 — a real
-    // recorded response, not a synthesised one. A LOADED, well-formed "no
-    // match" answer is `Fetched`, not `Failed`: `None` here would never be
-    // stamped, so `DetailReaper` would re-enqueue this same id every tick
-    // forever (see class doc / DetailEnricherDurableFailureSpec).
-    client().fetchFilmDetail("https://www.cineworld.co.uk/films/999999999-does-not-exist") shouldBe
-      Some(services.cinemas.common.FilmDetail())
-  }
-
-  "movieIdOf" should "read the numeric id off a listing's filmUrl" in {
-    CineworldClient.movieIdOf("https://www.cineworld.co.uk/films/313481-how-to-train-your-dragon") shouldBe "313481"
-  }
-
-  it should "fall back to SOME id for a ref that doesn't match the expected shape, rather than short-circuit" in {
-    // See the doc on `movieIdOf`: a fetch is still attempted (and so a real
-    // HTTP failure still surfaces) rather than every unexpected ref silently
-    // becoming None before ever reaching the network.
-    CineworldClient.movieIdOf("https://example.test/film") shouldBe "film"
-  }
-
-  "movieDetailUrl" should "build the endpoint URL with a fixed casting limit" in {
-    CineworldClient.movieDetailUrl(CineworldClient.BaseUrl, "313481") shouldBe
-      "https://www.cineworld.co.uk/api/gatsby-source-boxofficeapi/movies?basic=false&castingLimit=10&ids=313481"
-  }
-
-  // ── the pure detail parser, against the same recorded shape ───────────────
-
-  "CineworldParser.parseMovieDetail" should "drop an unrecognised certificate rather than leak it onto a card" in {
-    CineworldParser.parseMovieDetail(
-      """[{"id":"1","title":"x","synopsis":null,"casting":[],"direction":[],"coDirection":[],
-        |"runtime":null,"certificate":"TBC"}]""".stripMargin
-    ).value.ageRating shouldBe None
-  }
-
-  it should "return an empty FilmDetail, not None, for an empty array (a loaded, well-formed 'no match')" in {
-    CineworldParser.parseMovieDetail("[]") shouldBe Some(services.cinemas.common.FilmDetail())
-  }
-
-  it should "return None for an unparseable body rather than throw" in {
-    CineworldParser.parseMovieDetail("<!doctype html><html></html>") shouldBe None
   }
 }

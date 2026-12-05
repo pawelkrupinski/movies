@@ -52,7 +52,7 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
   // `vueFetch` (host-sticky, for its token cookie), Odeon and Curzon via `vistaFetch`.
   // Showcase/Everyman still reach the origin directly, so they use `http`.
   private def chainScraper(feed: UkFeed.Chain, cinema: Cinema): CinemaScraper = feed match {
-    case UkFeed.Cineworld(slug) => new CineworldClient(flicksFetch, CineworldClient.listing(flicksFetch, slug, cinema, today))
+    case UkFeed.Cineworld(slug) => new CineworldClient(CineworldClient.listing(flicksFetch, slug, cinema, today))
     case UkFeed.Vue(id) => new VueCinemasPlatformClient(vueFetch, VueCinemasPlatformClient.MyVueBaseUrl, id, cinema)
     case UkFeed.Showcase(id) =>
       new GatsbyBoxOfficeClient(http, GatsbyBoxOfficeClient.ShowcaseBaseUrl, id, cinema, today = today)

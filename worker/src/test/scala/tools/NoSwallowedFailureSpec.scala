@@ -268,9 +268,6 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("scrapers/src/main/scala/services/cinemas/pl/HeliosRest.scala", "parseApiMovieBody",
       "Try(Json.parse(body)).toOption.flatMap { js =>") ->
       "per-film REST metadata enriching films the NUXT listing already carries; a malformed body loses those fields, not the film",
-    ("scrapers/src/main/scala/services/cinemas/uk/CineworldParser.scala", "parseMovieDetail",
-      "Try(Json.parse(json)).toOption") ->
-      "a deferred detail read: None is DetailFetchOutcome.Failed, which retries the detail next tick; it is never stored as 'no fields'",
     ("scrapers/src/main/scala/services/cinemas/us/AmcParser.scala", "items",
       "val parsed = Try(Json.parse(json)).getOrElse(") ->
       "not a swallow: the getOrElse THROWS (\"AMC response was not JSON\"), turning a parse failure into a named failed read",
