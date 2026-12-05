@@ -9802,6 +9802,8 @@ services.cinemas.uk.BridlingtonForumParser
 services.cinemas.uk.BridlingtonForumParser$
 services.cinemas.uk.BridlingtonForumParser$Card
 services.cinemas.uk.BridlingtonForumParser$Card$
+services.cinemas.uk.BridlingtonForumParser$Listed
+services.cinemas.uk.BridlingtonForumParser$Listed$
 services.cinemas.uk.BridlingtonForumParser$Page
 services.cinemas.uk.BridlingtonForumParser$Page$
 services.cinemas.uk.CapitolHorshamClient
