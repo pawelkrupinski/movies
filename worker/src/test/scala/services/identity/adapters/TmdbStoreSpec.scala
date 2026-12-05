@@ -554,7 +554,9 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val w = new World
     val observed = new NormalizingHttpFetch(new FakeHttpFetch("08-06-2026", strict = true), w.normalizer)
     new HttpTmdbClient(observed, apiKey = Some(settings.TmdbApiKey("k"))).identityRecord(film) shouldBe defined
-    val lookups = w.lookups
+    // untracked: naming each ask's reads to an index is the tracking's own cost (TrackedLookups' before the batch
+    // adapter, the same per ask), not the record's
+    val lookups = new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, ObservationReads.Untracked)
     lookups.prefetch(Nil, Seq(film), Nil)
     val first = lookups.film(film).answered.flatten.get
     lookups.film(film).answered.flatten.get should be theSameInstanceAs first

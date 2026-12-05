@@ -28,8 +28,8 @@ final class VenueDetailLookups(details: VenueDetails) extends IdentityLookups {
  * from the store in one batch per kind; its gaps are checked against the question memory at ONE instant, the clock read
  * once there; the gaps due are asked live side by side on `pool` (each filed as its question's, `reads`), read back from
  * the store in one batch, and those left unanswered remembered at that instant; a gap given up on reads `Failed`. The
- * decision that reads the snapshot it returns asks nothing, reads no clock and files nothing. A question asked alone is a
- * round of one.
+ * decision that reads the snapshot it returns asks nothing, reads no clock and files nothing. A question asked alone is
+ * read off the store, a gap a round of one.
  *
  * Eager for what is new, the rest the fill's (docs/design/identity-questions.md, step 3): a question asked
  * live and left unanswered is remembered (`asks`, the one [[QuestionMemory]]), and while it waits out
@@ -40,13 +40,12 @@ final class StoredFirstLookups(stored: IdentityLookups, live: IdentityLookups, c
                                reads: ObservationReads = ObservationReads.Untracked,
                                pool: Option[java.util.concurrent.ExecutorService] = None)
     extends ForwardingIdentityLookups(stored) {
-  /** A page is never asked live: read through a round of one where its venue publishes one (its read named as its
-   *  question's), else as the store answers it. */
+  /** A page is never asked live, only read off venue_pages as its reader files it. */
   override def detail(listing: Listing): Answer[Option[DetailFacts]] =
-    fetch(AnswerSource.Questions(pages = Seq(listing))).page(listing).flatten
-      .getOrElse(unlessGivenUp(Question.VenuePage(listing.key), stored.detail(listing)))
-  override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = fetch(AnswerSource.Questions(searches = Seq(query))).searches(query)
-  override def film(tmdbId: Int): Answer[Option[Film]]             = fetch(AnswerSource.Questions(records = Seq(tmdbId))).records(tmdbId)
+    unlessGivenUp(Question.VenuePage(listing.key), stored.detail(listing))
+  override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
+    alone(Question.Candidate(query), stored.candidates(query))(_.search(query))
+  override def film(tmdbId: Int): Answer[Option[Film]] = alone(Question.FilmRecord(tmdbId), stored.film(tmdbId))(_.record(tmdbId))
   /** The store's day of a record it holds — `Unknown` for one it holds dated by its year alone, which the agreement
    *  stage asks TMDB to read again (`agreement.AgreementStage.wanted`, its `Question.Record`s) — else the day of the record asked live. */
   override def releaseDay(tmdbId: Int): Answer[Option[java.time.LocalDate]] = film(tmdbId) match {
@@ -89,6 +88,11 @@ final class StoredFirstLookups(stored: IdentityLookups, live: IdentityLookups, c
       read
     }
   }
+
+  /** A question asked alone: the store's answer -- a replay's memo announced its round to the store's holding -- and on
+   *  a gap, a round of one asked live. */
+  private def alone[A](question: Question, fromStore: Answer[A])(in: AnswerSnapshot => Option[Answer[A]]): Answer[A] =
+    unlessGivenUp(question, if (fromStore.isAnswered) fromStore else in(askedLive(Seq(question))).getOrElse(fromStore))
 
   private def ask(question: Question): Answer[?] = question match {
     case Question.Candidate(query) => live.candidates(query)

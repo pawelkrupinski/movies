@@ -12,7 +12,7 @@ import services.identity.*
 import services.identity.measures.*
 import services.identity.measures.Film
 import services.identity.vocabulary.toAnswer
-import services.identity.vocabulary.{Answer, BsonFields, CandidateQuery, Hit, ObservationReads, ProseWords, Question}
+import services.identity.vocabulary.{Answer, BsonFields, CandidateQuery, DetailFacts, Hit, ObservationReads, ProseWords, Question}
 
 /**
  * The identity model's TMDB and IMDb questions answered from [[TmdbStore]]'s normalized documents
@@ -111,7 +111,11 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
   /** Its films are TMDB's (a fallback source's aside, [[FallbackIds]]), however `details` numbers its own. */
   override def numbersFilmsByTmdbId: Boolean = true
 
-  override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = candidatesIn(holdingNow.get, query)
+  // A question asked alone reads the latest prefetch's holding, its reads named as its own.
+  override def detail(listing: Listing): Answer[Option[DetailFacts]] =
+    reads.asking(Question.VenuePage(listing.key))(details.detail(listing))
+  override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
+    reads.asking(Question.Candidate(query))(candidatesIn(holdingNow.get, query))
 
   /** `query`'s films as `holding`, else the store, holds its documents. */
   private def candidatesIn(holding: Holding, query: CandidateQuery): Answer[Seq[Hit]] = {
@@ -156,7 +160,7 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
       }).map(_.flatten.distinctBy(_.tmdbId))
     }
 
-  override def film(tmdbId: Int): Answer[Option[Film]] = filmIn(holdingNow.get, tmdbId)
+  override def film(tmdbId: Int): Answer[Option[Film]] = reads.asking(Question.FilmRecord(tmdbId))(filmIn(holdingNow.get, tmdbId))
 
   private def filmIn(now: Holding, tmdbId: Int): Answer[Option[Film]] =
     if (FallbackIds.isFallback(tmdbId)) fallbackFilm(now, tmdbId)
