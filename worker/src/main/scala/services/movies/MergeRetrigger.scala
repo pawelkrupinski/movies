@@ -92,6 +92,8 @@ object MergeRetrigger {
     val CinemaDirectors      = Input("cinema directors", (r, _) => r.evidence.directors)
     val CinemaOriginalTitles = Input("cinema original titles", (r, _) => r.evidence.originalTitles)
     val CinemaYears          = Input("cinema years", (r, _) => r.evidence.years)
+    // The titles the venues list the film under: the IMDb-id lookup asks again under each (`ImdbIdQuery.venueTitles`).
+    val VenueTitles          = Input("venue titles", (r, _) => r.evidence.titles)
   }
   import Input._
 
@@ -117,7 +119,11 @@ object MergeRetrigger {
       val moved = inputs.filter(changed)
       if (moved.nonEmpty) kinds.foreach(kind => builder.update(kind, builder.getOrElse(kind, Set.empty) ++ moved))
     }
-    kick(Seq(RetriggerKind.ResolveImdbId), Seq(TmdbId, TmdbNoMatch, SearchTitle, TitleOrYear, Director, ResolverOriginalTitles),
+    // Every fact the IMDb-id lookup asks with (`ImdbIdQuery.of`: its search title and year, every year a cinema reports,
+    // the directors, the venues' titles): a no-match is kept only until one of them changes (the owner, 2026-12-05: "new
+    // facts should always update identity"). A Filmweb page re-asks it itself (`FilmwebRatings.pageTaken`).
+    kick(Seq(RetriggerKind.ResolveImdbId),
+      Seq(TmdbId, TmdbNoMatch, SearchTitle, TitleOrYear, Director, ResolverOriginalTitles, ReportedYears, VenueTitles),
       (after.tmdbId.isDefined || after.tmdbNoMatch) && after.imdbId.isEmpty)
     // A row with NO TMDB id holds an IMDb id only as good as the facts it was searched by: looked up before
     // a sibling's year or director merged in, US "Volcanoes" took IMDb's first "Volcanoes" (2009), after
