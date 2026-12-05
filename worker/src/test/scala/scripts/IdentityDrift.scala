@@ -619,6 +619,8 @@ object IdentityDrift {
     private var projections = 0
     /** Every listing's served take at each projection, and the ones that flip-flop ([[TakeFlips]]). */
     val flips = new TakeFlips
+    /** The film the store shows each listing on, TMDB or a fallback, as the last projection wrote it: kept across a deploy. */
+    private var shown = Map.empty[ListingKey, BlankHolds.Shown]
     /** What happened since the last projection (`scrape`, `fill`, `deploy`, ...): its step's name. */
     private var events = Vector.empty[String]
     /** The events that change every listing's deciding inputs: answers filed, the rules. */
@@ -666,7 +668,13 @@ object IdentityDrift {
       val standing = r.decisions.iterator.filter(d => stage.waits.standing(d)).flatMap(_.members).toSet
       lastPending = pending
       pendingSpans.record(projections, clock.instant(), held.size, pending)
-      val served  = takesOf(r)
+      // what the site shows: the projection's served value, a waiting take of no film of a cluster not settled since the
+      // worker started held on the film the store showed, a TMDB film or a fallback (BlankHolds, the worker's own rule);
+      // the store outlives a deploy
+      val shownNow = BlankHolds.held(r.decisions, stage.unsettledSinceBoot, shown.get)
+      val served   = takesOf(r.copy(decisions = shownNow))
+      shown = shownNow.iterator.filter(d => d.film.isDefined || d.fallback.isDefined)
+        .flatMap(d => d.members.iterator.map(_ -> BlankHolds.Shown(d.film, d.fallback))).toMap
       // each provisional take, for the pending tally: how often it differs from the final one, by what it awaits
       pendingServed ++= awaiting.iterator.map { case (key, kinds) => PendingServed(key, served.get(key).fold(TakeFlips.NoFilm)(_.film), kinds) }
       // each listing's receipt: what its stage verdict read, answer by answer -- an answer filed inline at a scrape (another
@@ -788,8 +796,6 @@ object IdentityDrift {
   final case class ModelCluster(members: Int, film: String)
   /** The events that move the listings the model holds — and with them the corpus every family reads ([[CorpusContext]]). */
   val ListingEvents: Set[String] = Set("boot", "scrape", "gone", "admit")
-  /** Whether a step (`<n> <event>+<event> (<checkpoint>)`) restarted the worker: a deploy, its rules changed or not. */
-  def restarted(step: String): Boolean = step.split(' ').lift(1).exists(_.split('+').exists(_.startsWith("deploy")))
   /** Whether a step (`<n> <event>+<event> (<checkpoint>)`, [[Worker.project]]) moved no listing: what it changed was answers,
    *  the rules or nothing -- a take it moved, answers alone moved ([[TakeFlips.wrongTakes]]). */
   def byAnswers(step: String): Boolean = !step.split(' ').lift(1).exists(_.split('+').exists(ListingEvents))
@@ -1178,13 +1184,13 @@ object IdentityDrift {
       fs.distinctBy(_._2.key).sortBy { case (_, f) => (f.key.rawTitle, f.key.venue) }.take(6).foreach { case (seed, f) => println(s"      ${f.line} [seed $seed]${cause(seed, f)}") }
     }
     // THE IN-BETWEEN VALUES (the owner, 2026-12-04, with R1), HELD since 2026-12-05: a value served in between on the way
-    // to the settled take fails, whatever the base did; a wait with no film a deploy began is counted, the one known cause
-    // (TakeFlips.Unsteady.inBetween)
-    val inBetween = findings.unsteady.filter(_._2.inBetween(restarted))
+    // to the settled take fails, whatever the base did, a deploy's too (the projection holds a waiting cluster's no film
+    // until it settles, BlankHolds); only a cluster's settled film standing while it waits is counted (TakeFlips.Unsteady.inBetween)
+    val inBetween = findings.unsteady.filter(_._2.inBetween)
     println(s"## ${country.code} unsteady: ${findings.unsteady.size} served film(s) changed more than once while only answers came in " +
       s"(${findings.unsteady.map(_._2.key).distinct.size} listings; TakeFlips.unsteady), ${findings.unsteady.size - inBetween.size} " +
-      "only by a cluster's settled film standing or a wait with no film a deploy began (known: StandingTakes keeps nothing over a restart)")
-    findings.unsteady.filterNot(_._2.inBetween(restarted)).distinctBy(_._2.key).take(3).foreach { case (seed, u) => println(s"      waits: ${u.line} [seed $seed]") }
+      "only by a cluster's settled film standing while it waits")
+    findings.unsteady.filterNot(_._2.inBetween).distinctBy(_._2.key).take(3).foreach { case (seed, u) => println(s"      standing: ${u.line} [seed $seed]") }
     println(s"## ${country.code} in-between: ${inBetween.size} value(s) served in between on the way to the settled take " +
       s"(${inBetween.map(_._2.key).distinct.size} listings)")
     inBetween.distinctBy(_._2.key).take(6).foreach { case (seed, u) => println(s"      ${u.line} [seed $seed]") }

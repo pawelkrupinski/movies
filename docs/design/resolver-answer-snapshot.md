@@ -637,11 +637,31 @@ R1 (UK Keighley's "The Ladykillers (1955)" joins Nerve Centre's 2004 cluster and
 5506): `TakeFlips.Served.standing` marks a take Pending on its cluster's settled film, which neither the R1 audit
 (`wrongTakes`) nor the in-between rule (`Unsteady.inBetween`) counts.
 
-The in-between gate now fails a wait with no film too, but for one known cause, `Unsteady.inBetween(restarted)`: a wait
-a RESTART began (a deploy, `IdentityDrift.restarted`), since `StandingTakes` is memory and keeps nothing over a restart
-(film -> none from the deploy -> film). Over the drift slices that is every in-between case left (1158 at
-`deploy-rules`, 6 at `deploy`); keeping the take over a deploy needs the settled takes to outlive the process (a store,
-or seeding from the projection at boot), identity design still open, owner `identity`.
+The in-between gate fails a wait with no film too. Until 2026-12-05 it let one known cause pass, a wait a RESTART
+began (film -> none from the deploy -> film: `StandingTakes` keeps nothing over a restart; 1158 cases at `deploy-rules`,
+6 at `deploy` over the drift slices). The next section closes it, and the exception is gone: only a cluster's settled
+film standing while it waits is not counted (`Unsteady.inBetween`).
+
+### A deploy holds only the blanking writes, per cluster (2026-12-05)
+
+After a worker deploy, listings that showed a film were blanked on the site: in three days of prod logs
+(`trigger:deploy event:=unplaced`) 614 UK, 75 PL, 75 US, 33 DE and 10 ES listings still published moved off their
+stored film onto none, 299 in one UK tick (2026-12-04T06:54, build 85126cf5), nearly all `basis OwnMatch, decided_by
+accept:joined`, and back once their clusters re-settled. The chain: `StandingTakes` holds no settled take after a
+restart, a rules-stamp bump outrules every family (`IncrementalResolver`) and re-keys every verdict
+(`AgreementPipeline`), so many clusters wait; R1 serves a waiting cluster with no settled take no film
+(`StandingTakes.undecided`), and the projection wrote that none over the film the site showed.
+
+The owner, 2026-12-05, option 2, "hold only the blanking writes, per cluster": after boot the projection never writes
+"film to none" for a listing whose cluster has not settled since the worker started. The read model is the memory: no
+new store, no seeding. `StandingTakes.settledSinceBoot` (a `ConcurrentHashMap` key set) marks each cluster served a take
+with nothing open since boot; `AgreementStage.unsettledSinceBoot` asks it of a take the stage served (a hand
+judgement's withdrawal is none). The projection's index (`LiveProjectionIndex.update`) clusters the served takes through
+`BlankHolds.held`: a take of no film of an unsettled cluster keeps each listing on the TMDB film the store shows it on,
+a listing on none staying on none. New listings, other films, new screenings, removed listings and a settled none are
+written as before, so each listing changes at most once, from the old film straight to the re-settled take. The drift
+replay judges what users see the same way (`IdentityDrift.Worker.project` serves through `BlankHolds.held` over the
+films its store showed, kept across a deploy).
 
 ### Step 1 audited: not a deletion, folded into step 2 (2026-12-05)
 

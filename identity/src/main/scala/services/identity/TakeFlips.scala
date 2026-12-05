@@ -162,24 +162,13 @@ object TakeFlips {
     /** Whether a VALUE came in between -- a film, or no film -- the stretch changing more than once but for two things.
      *  A cluster's settled film standing while it waits ([[Served.standing]]) is kept by the owner's decision
      *  (2026-12-05, "keep current take for everyone including new one until it changes"), for a listing that joined too.
-     *  And a wait with no film a RESTART began (`restarted`, its step: a deploy), the waits on from it included, is the
-     *  one known cause the gates let pass: [[agreement.StandingTakes]] keeps nothing over a restart (A -> none -> A),
-     *  identity design, owner `identity`. Every other in-between value fails. */
-    def inBetween(restarted: String => Boolean): Boolean = {
-      var kept = Vector(takes.head)
-      var restartWait = false
-      var i = 1   // a loop, not a fold or foreach: a lambda here is compiled into TakeFlips' object and would weigh it as logic
-      while (i < takes.size) {
-        val t = takes(i)
-        restartWait = t.served.waiting && (restartWait || restarted(t.step))
-        if (!t.served.standing && !restartWait) kept :+= t
-        i += 1
-      }
-      Unsteady.films(kept).size > 2
-    }
-    /** [[inBetween]] with every wait with no film let pass: what a ref before 2026-12-05 asks (the what-if lays this file
-     *  into every ref it compiles, scripts/identity_what_if_cli_context.py's TOOL_FILES). */
-    def inBetween: Boolean = inBetween(_ => true)
+     *  Every other in-between value fails, a deploy's included: the projection holds a waiting cluster's no film over
+     *  the film the site shows until it settles ([[BlankHolds]]; the owner, 2026-12-05, "hold only the blanking writes,
+     *  per cluster"), so a restart serves none in between no more than any other step. */
+    def inBetween: Boolean = Unsteady.films(takes.head +: takes.tail.filterNot(_.served.standing)).size > 2
+    /** [[inBetween]], for a ref whose drift harness still names its restarts (the what-if lays this file into every ref
+     *  it compiles, scripts/identity_what_if_cli_context.py's TOOL_FILES): judged by the same rule, restarts and all. */
+    def inBetween(restarted: String => Boolean): Boolean = { val _ = restarted; inBetween }
   }
 
   /** `films` with each film that repeats the one before it dropped. */

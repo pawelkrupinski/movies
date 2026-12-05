@@ -20,8 +20,9 @@ scripts/ci/drift_seeds.py), and judge two things:
   3. VALUES SERVED IN BETWEEN (the owner, 2026-12-04; held since 2026-12-05) -- a listing whose served value, while only
      answers come in, changes more than once on the way to its settled take with a FILM, or a decided none, in between
      (services.identity.TakeFlips.Unsteady.inBetween: the replay's `## <cc> in-between: N` line) -- fail the head outright,
-     as divergences do. R1's waits with no film alone (a cluster a listing joined mid-wait shows none until it settles:
-     agreement.StandingTakes holds no take across a change of its listings) are the one known cause: counted, not failed.
+     as divergences do, a restart's included (the projection holds a waiting cluster's no film over the film the site shows
+     until it settles: services.identity.BlankHolds). Only a cluster's settled film standing while it waits is counted,
+     not failed.
 
 THE BASE, per seed (identity_drift_check_base.py): the newest first-parent ancestor (DRIFT_BASE_DEPTH, 60) whose result
 for that seed main STORED GREEN -- so a flip a red commit added stays the change's until it is fixed -- else the parent

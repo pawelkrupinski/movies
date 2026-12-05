@@ -63,10 +63,10 @@ abstract class IdentityDriftSlicesShard(shard: Int) extends AnyFlatSpec with Mat
       withClue("temporary wrong takes (R1): ")(outcome.findings.wrong.map { case (seed, w) => s"${w.line} [seed $seed; ${again(seed.toLong)}]" }
         .distinct shouldBe empty)
       // the served value changes at most once, straight to the settled take, with no value in between (TakeFlips.unsteady,
-      // the one rule the what-if's cold start judges too): held, but for a wait with no film a deploy began, the one known
-      // cause (TakeFlips.Unsteady.inBetween), counted
-      val (inBetween, waits) = outcome.findings.unsteady.partition(_._2.inBetween(IdentityDrift.restarted))
-      if (waits.nonEmpty) info(s"standing films and waits a deploy began: ${waits.size} served film(s) changed more than once only by those")
+      // the one rule the what-if's cold start judges too): held, a deploy's included (BlankHolds), but for a cluster's
+      // settled film standing while it waits (TakeFlips.Unsteady.inBetween), counted
+      val (inBetween, standing) = outcome.findings.unsteady.partition(_._2.inBetween)
+      if (standing.nonEmpty) info(s"standing films: ${standing.size} served film(s) changed more than once only by those")
       withClue("values served in between: ")(inBetween.map { case (seed, u) => s"${u.line} [seed $seed; ${again(seed.toLong)}]" }
         .distinct shouldBe empty)
     }
