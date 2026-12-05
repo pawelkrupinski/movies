@@ -187,6 +187,9 @@ object HttpWiring {
     // How callers meet a host's pause (`hostWaitFor`); a process with no task pool around it parks for it.
     val hostWait = waits.getOrElse(HostWait.parked(sleep))
     val pace = PacedHttpFetch.configuredInterval(configuration.hostPace)
+    // The fleet's slot is turned back past its horizon only where a task pool can defer the request to it (`waits` given);
+    // a process with none (a fill, a what-if) has nowhere to defer to, so a turned-back request would just fail: it parks.
+    val fleetWait = waits.fold(hostWait)(_ => HostWait.deferredPast(PacedHttpFetch.FleetHorizon, sleep))
     new PacedHttpFetch(
       new ThrottledHttpFetch(
         // a timeout, a lost connection or a server error asked again on the spot, each try through the breaker
@@ -197,6 +200,6 @@ object HttpWiring {
           sleep),
         paceFor = pace, clock = clock, hostWait = hostWait),
       fleetHostPace, PacedHttpFetch.configuredFleetInterval(configuration.hostPace),
-      HostWait.deferredPast(PacedHttpFetch.FleetHorizon, sleep), clock, paceName = "the fleet's pace")
+      fleetWait, clock, paceName = "the fleet's pace")
   }
 }

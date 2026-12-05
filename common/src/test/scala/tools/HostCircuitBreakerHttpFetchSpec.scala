@@ -73,6 +73,22 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
     }
   }
 
+  // A pacer wired inside the breaker turns a request back with a CircuitOpenException (HostWait.deferredPast): our own
+  // queue, no word from the host. Counted as a failure it opened the breaker on a host that had not failed once
+  // (run 47441897331's Wikidata asks).
+  it should "not count our own pace's turned-back request as the host failing, yet still open on real failures" in {
+    val paceRefusal: String => String = _ => throw new CircuitOpenException(hostA, 5000L, Some("the pace for this host"))
+    val delegate = new RequestLoggingHttpFetch(paceRefusal)
+    val cb = breaker(delegate)
+    (1 to 10).foreach(_ => a[CircuitOpenException] should be thrownBy cb.get(urlA))
+    delegate.calls shouldBe 10
+    cb.openRemainingMillis(hostA) shouldBe 0L
+    delegate.respond = timeout
+    (1 to 4).foreach(_ => a[HttpTimeoutException] should be thrownBy cb.get(urlA))
+    cb.openRemainingMillis(hostA) should be > 0L
+    delegate.calls shouldBe 14
+  }
+
   // A call its CALLER abandoned (AdaptiveTimeoutScraper interrupting an overrun scrape) is no answer from the host
   // either. Taken as one, it cleared the failures already counted, and an interrupted half-open probe closed the
   // breaker on a host that had not answered at all.
