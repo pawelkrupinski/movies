@@ -106,11 +106,10 @@ in
     # one fails the switch (ExecReload). A restart is still a host's own `restartableUnits` call.
     fleet.autoApply.reloadableUnits = [ "prometheus.service" ];
 
-    # The TSDB is 0750 prometheus:prometheus, readable by the group's only other member, the block-export
-    # pull account (prometheus-block-export.nix, which asserts this rule); the alert silences stay 0700. Nothing
-    # else on the box reads either, which on this host includes a k3s control plane and whatever it runs.
+    # 0700 and owned by the service user: the TSDB and the alert silences are not readable by
+    # anything else on the box, which on this host includes a k3s control plane and whatever it runs.
     systemd.tmpfiles.rules = [
-      "d ${cfg.dataDir} 0750 prometheus prometheus -"
+      "d ${cfg.dataDir} 0700 prometheus prometheus -"
       "d ${cfg.alertmanagerDataDir} 0700 alertmanager alertmanager -"
     ];
 

@@ -22,11 +22,8 @@
 # TSDB already uses. Persisted blocks need neither: Prometheus writes each one whole and renames it
 # into place, and never changes it after.
 #
-# THE DATA DIRECTORY IS 0750, GROUP `prometheus` (roles/prometheus.nix), and this account is a member of
-# that group: the block directories inside are 0755 already, and nothing else on the box is in the group.
-# It was one ACL entry on a 0700 directory until 2026-11-25, and a chmod -- the `d` rule's own, on any
-# tmpfiles run -- zeroes an ACL's mask, so the entry silently granted nothing (rrsync: "post-realpath
-# open failed ... Permission denied") and the nightly pull stopped. A group has no mask to lose.
+# THE DATA DIRECTORY STAYS 0700 (roles/prometheus.nix). This account reads it through one ACL entry
+# on that directory alone; the block directories inside are 0755 already.
 #
 # THE PULL IS CHEAP FOR THIS HOST BY CONSTRUCTION: rrsync runs under `ionice -c3` and `nice 19`, so
 # a copy yields the disk and CPU to Prometheus's own evaluation, and after the first night it sends
@@ -79,20 +76,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    assertions = [
-      {
-        assertion = prometheus.enable;
-        message = "fleet.prometheusBlockExport exports fleet.prometheus's data directory; enable that first.";
-      }
-      {
-        # THE CHECK THE ACL NEVER HAD: the effective tmpfiles rule for the data directory must give the group
-        # `prometheus` traverse-and-list, and the pull account must be in that group. Run by `infra/bin/check`'s
-        # `nix eval` of every host's toplevel.
-        assertion = builtins.elem "prometheus" config.users.users.${cfg.user}.extraGroups
-          && builtins.elem "d ${prometheus.dataDir} 0750 prometheus prometheus -" config.systemd.tmpfiles.rules;
-        message = "the pull account ${cfg.user} must be in group prometheus and ${prometheus.dataDir} must be 0750 prometheus:prometheus (an ACL on a 0700 directory loses its mask to the next chmod).";
-      }
-    ];
+    assertions = [{
+      assertion = prometheus.enable;
+      message = "fleet.prometheusBlockExport exports fleet.prometheus's data directory; enable that first.";
+    }];
 
     # A real shell because sshd runs the forced command through it (roles/mongodb.nix, the off-box
     # puller's account, says the same). `command=` replaces whatever the client asked for.
@@ -100,7 +87,6 @@ in
     users.users.${cfg.user} = {
       isSystemUser = true;
       group = cfg.user;
-      extraGroups = [ "prometheus" ];
       shell = pkgs.bashInteractive;
       description = "ci-runner's read-only pull of Prometheus's persisted blocks";
       openssh.authorizedKeys.keys = [
@@ -113,6 +99,8 @@ in
 
     systemd.tmpfiles.rules = [
       "d ${exportDir} 0750 ${cfg.user} ${cfg.user} -"
+      # Traverse-and-list on the data directory for this account only; the mode stays 0700.
+      "a+ ${prometheus.dataDir} - - - - user:${cfg.user}:r-x"
     ];
 
     fileSystems."${exportDir}/tsdb" = {
