@@ -106,7 +106,8 @@ class MeasureTest(unittest.TestCase):
     def test_a_listing_the_head_newly_serves_more_than_one_value_is_not_landable_and_the_numbers_are_written(self):
         self.quiet_artifact()
         self.transient("pl", "base", [5, 0], [("Old", "none -> tmdb:2 -> tmdb:3")])
-        self.transient("pl", "head", [5, 0], [("Old", "none -> tmdb:2 -> tmdb:3"), ("Fresh", "none -> tmdb:7 -> tmdb:8")])
+        # a real key: venue and title apart by \x1e (ListingKey.serialised), which str.splitlines() reads as a line end
+        self.transient("pl", "head", [5, 0], [("Old", "none -> tmdb:2 -> tmdb:3"), ("Muza\x1eFresh", "none -> tmdb:7 -> tmdb:8")])
         numbers = os.path.join(self.dir, "transient.json")
         code, out = self.run_measure("--countries", "pl", "--transient-out", numbers)
         self.assertEqual(1, code, out)
@@ -116,7 +117,7 @@ class MeasureTest(unittest.TestCase):
         with open(numbers) as f:
             written = json.load(f)["pl"]
         self.assertEqual({"base": 1, "head": 2}, written["measures"]["unsteady"])
-        self.assertEqual({"Fresh": "none -> tmdb:7 -> tmdb:8"}, written["new"])
+        self.assertEqual({"Muza\x1eFresh": "none -> tmdb:7 -> tmdb:8"}, written["new"])
         self.assertNotIn("lines", written)
 
     def test_base_equal_to_head_has_no_new_unsteady_listing_and_is_landable(self):
