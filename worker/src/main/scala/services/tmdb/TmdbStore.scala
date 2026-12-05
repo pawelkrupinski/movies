@@ -387,6 +387,8 @@ object TmdbStore {
   // Question ids, by the parameters that decide their answer.
   def titleSearchId(language: String, query: String): String = s"movie|$language|$query"
   def personSearchId(query: String): String                  = s"person|$query"
+  /** Is question id `id` a person search's ([[personSearchId]]), whose ids are people? */
+  def isPersonSearch(id: String): Boolean                    = id.startsWith("person|")
   def findId(imdbId: String): String                         = s"find|$imdbId"
   def imdbTitlesId(imdbId: String): String                   = s"imdbtitles|$imdbId"
   def imdbRecordId(imdbId: String): String                   = s"imdbrecord|$imdbId"

@@ -6,9 +6,10 @@ package services.identity.vocabulary
  * value changed: `TmdbStore.onChanged`; or a venue page read anew: the worker's `services.identityvenuepages.VenuePageIndex`), the model re-reads
  * exactly the questions that read it ([[changedBy]]).
  *
- * Filled while the model asks ([[TrackedLookups]] names the question, the store's readers name the
- * keys) — on the model's thread, or on the threads a fetch's round asks on: the question being asked is
- * each thread's own. A model batch asks each question once (`BatchAnswers`), so two asks of one question never
+ * Filled while the model asks (the source that reads the store names the question -- the batch adapter's store,
+ * `StoredTmdbLookups.fetch`, each question of its round in turn -- and the store's readers name the keys); a live ask
+ * filing an answer, on the thread it is asked on, is named as its question's too: the question being asked is each
+ * thread's own. A model batch asks each question once (`BatchAnswers`), so two asks of one question never
  * file over each other. A question read again is filed again, so a key it no longer reads is dropped
  * when its question is next asked ([[forget]]). Its fetch's position on the change feed ([[position]]) is when it is read
  * from: a change after it wakes the question, though the question's own ask came later.
@@ -34,6 +35,12 @@ class ObservationReads private[identity] (keysOf: java.util.concurrent.Concurren
 
   /** Run `body` as the asking of `question`, its fetch begun now: every key this thread reads meanwhile is that question's. */
   def asking[A](question: Question)(body: => A): A = asking(question, ticks.incrementAndGet())(body)
+
+  /** [[asking]] of a search, a film's record or a venue's page, from the feed's position `at` (by default the fetch
+   *  beginning now): the questions a source names by what they ask, not by [[Question]]. */
+  def askingSearch[A](query: CandidateQuery, at: Long = ticks.incrementAndGet())(body: => A): A = asking(Question.Candidate(query), at)(body)
+  def askingRecord[A](tmdbId: Int, at: Long = ticks.incrementAndGet())(body: => A): A          = asking(Question.FilmRecord(tmdbId), at)(body)
+  def askingPage[A](page: models.ListingKey, at: Long = ticks.incrementAndGet())(body: => A): A = asking(Question.VenuePage(page), at)(body)
 
   /** Run `body` as the asking of `question`, read from the feed's position `at` ([[position]], taken as its fetch began):
    *  every key this thread reads meanwhile is that question's, and a change announced after `at` wakes it. */
@@ -161,6 +168,17 @@ object ObservationReads {
       Change(at max other.at, if (other.at >= at) other.newestFiler else newestFiler, filed && other.filed)
   }
 
-  /** Reads nothing: a reader nobody tracks. */
-  val Untracked: ObservationReads = new ObservationReads { override def read(key: String): Unit = () }
+  /** An index of the searches alone (`agreement.SearchFilings`): a record or a page asked under it names nothing. */
+  def ofSearches(): ObservationReads = new ObservationReads {
+    override def asking[A](question: Question, at: Long)(body: => A): A = question match {
+      case _: Question.Candidate => super.asking(question, at)(body)
+      case _                     => body
+    }
+  }
+
+  /** Reads nothing: a reader nobody tracks -- nor any question it asks, whose keys would be held for no one. */
+  val Untracked: ObservationReads = new ObservationReads {
+    override def read(key: String): Unit = ()
+    override def asking[A](question: Question, at: Long)(body: => A): A = body
+  }
 }

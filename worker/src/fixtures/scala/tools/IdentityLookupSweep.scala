@@ -1,9 +1,9 @@
 package tools
 
-import services.identity.{IdentityCalibration, IdentityLookups, IdentityResolver, ModelRead, ResolveInputs, TrackedLookups}
+import services.identity.{AnswerSnapshot, AnswerSource, IdentityCalibration, IdentityLookups, IdentityResolver, ModelRead, ResolveInputs}
 import services.identity.measures.Listing
 import services.identity.measures.Film
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ObservationReads}
+import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit}
 import services.lookupfill.TmdbIdentityLookups
 import services.titles.TitleNormalizer
 
@@ -61,19 +61,19 @@ object IdentityLookupSweep {
   def run(listings: Seq[Listing], lookups: IdentityLookups, normalizer: TitleNormalizer,
           onLookup: String => Unit = _ => (), calibration: IdentityCalibration = IdentityCalibration.resolver,
           pool: Option[java.util.concurrent.ExecutorService] = None): Summary = {
-    // Named UNDER the pool: a resolve's rounds are `fetch`es, which `TrackedLookups` asks side by side, each ask
-    // reaching `Named` (and `onLookup`) on the pool thread that made it.
-    val named = new Named(lookups, onLookup)
-    val asked = pool.fold[IdentityLookups](named)(threads => new TrackedLookups(named, ObservationReads.Untracked, Some(threads)))
-    val r = IdentityResolver.resolve(listings, asked, normalizer, ResolveInputs.Unpinned.copy(calibration = calibration))
+    // A resolve's rounds are `fetch`es, which `Named` asks side by side on the pool, each ask reaching `onLookup` on the
+    // pool thread that made it.
+    val named = new Named(lookups, onLookup, pool)
+    val r = IdentityResolver.resolve(listings, named, normalizer, ResolveInputs.Unpinned.copy(calibration = calibration))
     Summary(listings.size, named.details.get, r.unknownDetails, r.queries.size, r.unknownQueries, r.filmLookups, r.unknownFilms)
   }
 
   /** `inner`, announcing each lookup by name once it returns, on the thread that asked it (a pool's, under
-   *  [[run]]'s `TrackedLookups`). A resolve's [[IdentityLookups.prefetch]] is passed on with a detail page several
+   *  `pool`, a round's asks side by side). A resolve's [[IdentityLookups.prefetch]] is passed on with a detail page several
    *  listings share named once — the resolver reads such a page for the first of them
    *  (`CandidateGeneration.detailOf`), which is the one kept. */
-  private final class Named(inner: IdentityLookups, onLookup: String => Unit) extends IdentityLookups {
+  private final class Named(inner: IdentityLookups, onLookup: String => Unit, pool: Option[java.util.concurrent.ExecutorService])
+      extends IdentityLookups {
     val details = new java.util.concurrent.atomic.AtomicInteger()
     private def named[A](name: String)(answer: => Answer[A]): Answer[A] = { val a = answer; onLookup(name); a }
     override def hasDetail(l: Listing): Boolean = inner.hasDetail(l)
@@ -85,6 +85,8 @@ object IdentityLookupSweep {
     }
     override def candidates(q: CandidateQuery): Answer[Seq[Hit]] = named(Named.query(q))(inner.candidates(q))
     override def film(id: Int): Answer[Option[Film]] = named(Named.film(id))(inner.film(id))
+    override def fetch(questions: AnswerSource.Questions): AnswerSnapshot =
+      IdentityLookups.fetched(questions, this, pool.fold(IdentityLookups.OneByOne)(IdentityLookups.sideBySide))(detail, candidates, film)
   }
 
   /** Each lookup's name, one per line of the marker. */

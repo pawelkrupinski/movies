@@ -118,7 +118,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
       newModel   = () => {
         // the one builder of a resolve's inputs, the drift checks' and the identity slice's too
         val inputs = ResolveInputs.of(pinStore.all())
-        val lookupsNow = new TrackedLookups(cutoverLookups(identityReads), identityReads, Some(identityPrefetchPool), new BatchReads)
+        val lookupsNow = new TrackedLookups(cutoverLookups(identityReads, Some(identityPrefetchPool)), identityReads, new BatchReads)
         tracked.set(Some(lookupsNow))
         inputs.incremental(lookupsNow, titleNormalizer,
           store = mongoConnection.database.fold[IdentityModelStore](new InMemoryIdentityModelStore)(new MongoIdentityModelStore(_)),
@@ -148,7 +148,8 @@ trait IdentityModelWiring { self: WorkerWiring =>
   /** The model's TMDB and IMDb answers from its normalized store, and venue details from venue_pages
    *  ([[venuePageIndex]]) — what the model reads first ([[cutoverLookups]]). */
   def storedLookups(reads: services.identity.vocabulary.ObservationReads = services.identity.vocabulary.ObservationReads.Untracked): services.identity.IdentityLookups =
-    new services.lookupfill.StoredTmdbLookups(identityTmdbStore, country.language.toLanguageTag, venueDetailLookups(reads), reads)
+    new services.lookupfill.StoredTmdbLookups(identityTmdbStore, country.language.toLanguageTag, venueDetailLookups(reads), reads,
+      workerMetrics.identityModel.storeUnread(country.code))
   /** What the venues' own detail pages state of their listings ([[venuePageIndex]]). */
   def venueDetailLookups(reads: services.identity.vocabulary.ObservationReads = services.identity.vocabulary.ObservationReads.Untracked): services.lookupfill.VenueDetailLookups =
     new services.lookupfill.VenueDetailLookups(services.identityvenuepages.VenuePageDetails.of(detailEnrichers, venuePageIndex, reads))
@@ -160,13 +161,15 @@ trait IdentityModelWiring { self: WorkerWiring =>
     identityProjectionTrigger.request(); identityFillTrigger.request()
   }
 
-  /** A cut-over model's lookups: [[storedLookups]] first, and a TMDB or IMDb question the store has no
-   *  answer to asked live through `identityLookupFetch`, which files the answer into the store. */
-  def cutoverLookups(reads: services.identity.vocabulary.ObservationReads = services.identity.vocabulary.ObservationReads.Untracked): services.identity.IdentityLookups = {
+  /** A cut-over model's lookups, the batch adapter ([[services.lookupfill.StoredFirstLookups]]): [[storedLookups]] first,
+   *  and a TMDB or IMDb question the store has no answer to asked live through `identityLookupFetch` -- side by side on
+   *  `pool` -- which files the answer into the store. */
+  def cutoverLookups(reads: services.identity.vocabulary.ObservationReads = services.identity.vocabulary.ObservationReads.Untracked,
+                     pool: Option[java.util.concurrent.ExecutorService] = None): services.identity.IdentityLookups = {
     val counted = new services.lookupfill.LiveAsks.Counted(identityLookupFetch)
     new services.lookupfill.StoredFirstLookups(storedLookups(reads),
       new services.lookupfill.TmdbIdentityLookups(tmdbClientOver(counted), new services.enrichment.ImdbClient(counted), Nil), clock,
-      identityLiveAsks)
+      identityLiveAsks, reads, pool)
   }
   /** Which of the model's gaps are asked live, and when one is given up on: the question memory's. */
   protected def identityLiveAsks: services.lookupfill.LiveAsks = services.lookupfill.LiveAsks.remembered(identityQuestionMemory)
