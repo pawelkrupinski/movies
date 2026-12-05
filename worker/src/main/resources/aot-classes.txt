@@ -8661,6 +8661,7 @@ services.cinemas.CinemaScraperCatalog$Filed$
 services.cinemas.PolishScraperCatalog
 services.cinemas.UkScraperCatalog
 services.cinemas.UkScraperCatalog$
+services.cinemas.UkScraperCatalog$$anon$1
 services.cinemas.common.AdaptiveTimeoutScraper
 services.cinemas.common.AdaptiveTimeoutScraper$
 services.cinemas.common.AdaptiveTimeoutScraper$$anon$1
@@ -9836,6 +9837,8 @@ services.cinemas.uk.CineworldParser$
 services.cinemas.uk.CurzonClient
 services.cinemas.uk.CurzonParser
 services.cinemas.uk.CurzonParser$
+services.cinemas.uk.CurzonSharedOcapi
+services.cinemas.uk.CurzonSharedOcapi$
 services.cinemas.uk.DiaryProgrammeClient
 services.cinemas.uk.DiaryProgrammeClient$
 services.cinemas.uk.DiaryProgrammeParser
@@ -10191,6 +10194,7 @@ services.cinemas.uk.VistaChain$Curzon$
 services.cinemas.uk.VistaChain$Odeon$
 services.cinemas.uk.VistaClient
 services.cinemas.uk.VistaClient$
+services.cinemas.uk.VistaOcapi
 services.cinemas.uk.VistaParser
 services.cinemas.uk.VistaParser$
 services.cinemas.uk.VistaParser$$anon$1
@@ -10199,6 +10203,8 @@ services.cinemas.uk.VistaParser$RawShowtime$
 services.cinemas.uk.VistaParser$RelatedData
 services.cinemas.uk.VistaParser$VistaSite
 services.cinemas.uk.VistaParser$VistaSite$
+services.cinemas.uk.VistaSource
+services.cinemas.uk.VistaSource$
 services.cinemas.uk.WixEventsCinemaClient
 services.cinemas.uk.WixEventsCinemaParser
 services.cinemas.uk.WixEventsCinemaParser$
