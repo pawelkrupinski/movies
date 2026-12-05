@@ -17,6 +17,11 @@ scripts/ci/drift_seeds.py), and judge two things:
      failed -- it is the backlog's (test/resources/fixtures/identity-flip-backlog.tsv), burnt down by its owner, and
      found by the nightly explorer (.github/workflows/identity-drift-explorer.yml), not a red on whichever commit
      replays its seed. A newborn check's TEMPORARY rows on identity-flips-allow.tsv still pass its own head-only flips.
+  3. VALUES SERVED IN BETWEEN (the owner, 2026-12-04; held since 2026-12-05) -- a listing whose served value, while only
+     answers come in, changes more than once on the way to its settled take with a FILM, or a decided none, in between
+     (services.identity.TakeFlips.Unsteady.inBetween: the replay's `## <cc> in-between: N` line) -- fail the head outright,
+     as divergences do. R1's waits with no film alone (a cluster a listing joined mid-wait shows none until it settles:
+     agreement.StandingTakes holds no take across a change of its listings) are the one known cause: counted, not failed.
 
 THE BASE, per seed (identity_drift_check_base.py): the newest first-parent ancestor (DRIFT_BASE_DEPTH, 60) whose result
 for that seed main STORED GREEN -- so a flip a red commit added stays the change's until it is fixed -- else the parent
@@ -47,9 +52,10 @@ usage: identity-drift-check.sh <cc> <out dir>   (this file is its logic; the .sh
        DRIFT_EXPLORE (the explorer: the head alone, never red, <out>/explore-<cc>.tsv; DRIFT_EXPLORE_REF names the output).
 Writes <out>/drift-<cc>.tsv and <out>/flips-<cc>.tsv (the head's), <out>/base/ (each seed's base flips and how it was
 had), <out>/diff.txt, <out>/new-<seed>.tsv, <out>/seed (a red one first), <out>/reproduce.txt, <out>/report.txt,
-<out>/scenario*.txt|tsv and <out>/verdict.txt: one line naming the divergences and the flips the change adds apart
-(agentctl and the ::error read it: "... N flip(s) on the way ..."; a scenario mismatch: "harness error: ...").
-Exit: 0 no divergence and no flip the change adds, 1 some, 2 it could not run or head and base met different scenarios.
+<out>/scenario*.txt|tsv and <out>/verdict.txt: one line naming the divergences, the values served in between and the
+flips the change adds apart (agentctl and the ::error read it: "... N flip(s) on the way ..."; a scenario mismatch:
+"harness error: ..."). Exit: 0 no divergence, no value in between and no flip the change adds, 1 some, 2 it could not
+run or head and base met different scenarios.
 Tested by identity_drift_check_test.py."""
 from __future__ import annotations
 
@@ -59,7 +65,7 @@ import os
 import re
 import sys
 import tarfile
-from typing import List, Mapping, Optional
+from typing import List, Mapping, Optional, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
@@ -73,6 +79,7 @@ import tool_process  # noqa: E402
 SUMMARY = re.compile(r"^## [a-z]+: ")
 FLIPS = re.compile(r"^## [a-z]+ flips: ")
 FLIPS_ANY = re.compile(r"^## [a-z]* flips: ")
+IN_BETWEEN = re.compile(r"^## [a-z]+ in-between: ([0-9]+) ")
 REPORTED = re.compile(r"^(## |  [0-9]+ listing|      )")
 
 
@@ -129,9 +136,10 @@ class Check:
     def judged(self) -> int:
         self.head_code = self.keys.code_of("HEAD")
         self.head_replay()
-        open_divergences = self.read_report()
-        if open_divergences is None:
+        found = self.read_report()
+        if found is None:
             return 2
+        open_divergences, in_between = found
         if self.env.get("DRIFT_EXPLORE"):
             return self.explore()
         self.bases.choose(self.seeds, self.head_code)
@@ -140,12 +148,12 @@ class Check:
         code, result = self.judge.differential(self.seeds, self.seed_said)
         if code:
             return code
-        self.judge.conclude(open_divergences, result, self.seed_said)
+        self.judge.conclude(open_divergences, in_between, result, self.seed_said)
         if self.env.get("DRIFT_TWICE", "false") == "true":
             twice = self.twice()
             if twice:
                 return twice
-        red = open_divergences + result.new
+        red = open_divergences + in_between + result.new
         if red == 0 and self.env.get("GITHUB_REF", "") == "refs/heads/main":
             self.keep_green()
         return 1 if red else 0
@@ -195,8 +203,9 @@ class Check:
     def wrote_tsvs(self, directory: str) -> bool:
         return all(os.path.isfile(os.path.join(directory, f"{k}-{self.cc}.tsv")) for k in ("drift", "flips"))
 
-    def read_report(self) -> Optional[int]:
-        """The head's report checked and printed up to its flips; its open divergences (None: no verdict, said)."""
+    def read_report(self) -> Optional[Tuple[int, int]]:
+        """The head's report checked and printed up to its flips, and its in-between line; its open divergences and its
+        values served in between (None: no verdict, said). A replay from before the in-between line serves none."""
         report = [line for line in read(self.path("sbt.log")).split("\n") if REPORTED.match(line)]
         with open(self.path("report.txt"), "w") as f:
             f.write("".join(line + "\n" for line in report))
@@ -213,7 +222,10 @@ class Check:
         before = report[:next(n for n, line in enumerate(report) if FLIPS_ANY.match(line))]
         sys.stdout.write("".join(line + "\n" for line in before))
         self.say(re.sub(r", [0-9]+ known$", "", flips))
-        return found - allowed
+        in_between = IN_BETWEEN.match(first(IN_BETWEEN, report))
+        if in_between:
+            self.say(in_between.string)
+        return found - allowed, int(in_between.group(1)) if in_between else 0
 
     def no_verdict_why(self, summary: str, flips: str) -> str:
         if not self.wrote_tsvs(self.out):
