@@ -97,6 +97,11 @@ takes() { # <gaps read as unknown: 1 or empty>
   printf 'country\tvenue\trawTitle\tstatus\tfilm\ttitle\tbasis\npl\tv\tt\tRIGHT\ttmdb:1\tF\tb\n' > target/identity-unmatched/ratchet-takes.tsv
   # the cold start's rows, written by a ratchet run with --transient (TRANSIENT_FLAG: the flag's value)
   [ -z "${TRANSIENT_FLAG:-}" ] || printf 'kind\tcountry\tkey\tvalue\ttakes\nnone\tpl\t1\t3\t\n' > target/identity-unmatched/ratchet-transient.tsv
+  # STUB_UNSTEADY: the head's cold start serves a listing more than one value on the way (the base's never does)
+  case "$(pwd -P)" in *identity-takes-base*) ;; *)
+    [ -z "${TRANSIENT_FLAG:-}" ] || [ -z "${STUB_UNSTEADY:-}" ] ||
+      printf 'unsteady\tpl\tKino Muza\036Siostry\tnone -> tmdb:2 -> tmdb:3\tline\n' >> target/identity-unmatched/ratchet-transient.tsv ;;
+  esac
 }
 traced() { local t; t=$(flag --trace); [ -z "$t" ] || echo "{\"tool\":\"$1\"}" | gzip > "$t"; }
 run_one() {
@@ -219,6 +224,10 @@ class TakesCase(cli_harness.ToolCase):
                             'object UnmatchedClustersRatchet // "trace" "transient"\n'})
         self.push()
         self.clone_job()
+        self.store_fixture_files()
+
+    def store_fixture_files(self) -> None:
+        """The judgements and the check's own tools, laid in the job's checkout."""
         self.write("job/test/resources/fixtures/identity-judgements.tsv",
                    "country\tvenue\trawTitle\tfilm\tverdict\tstate\tscope\tfilmTitle\treason\tjudged\tevidence\n")
         for f in glob.glob(os.path.join(CI, "identity_*.py")) + [
@@ -226,6 +235,7 @@ class TakesCase(cli_harness.ToolCase):
                                               "corpus_shape_diff.py")]:
             os.makedirs(self.path("job/scripts/ci"), exist_ok=True)
             shutil.copy(f, self.path("job/scripts/ci"))
+        shutil.copy(os.path.join(cli_harness.ROOT, "scripts/identity_what_if_transient.py"), self.path("job/scripts"))  # the transient's judge
         for n in ("tool_git.py", "tool_process.py", "seams/tool_files.py", "atomic.py"):  # what harness_aa.py and identity_judgements.py import
             os.makedirs(os.path.dirname(self.path("job/scripts/lib/" + n)), exist_ok=True)
             shutil.copy(os.path.join(cli_harness.ROOT, "scripts/lib", n), self.path("job/scripts/lib/" + n))
@@ -474,6 +484,19 @@ class StoreTest(TakesCase):
         code = self.store_run(5)
         self.assertEqual((0, 0), (code, self.head_calls()), self.log)
         self.assertEqual(rows, self.out("head/ratchet-transient.tsv"), "a reused final takes brings its cold start's rows")
+
+    def test_a_listing_the_head_newly_serves_more_than_one_value_on_the_way_fails(self) -> None:
+        self.commit(6, {"common/src/main/Identity.scala": "6\n"})
+        self.push()
+        self.clone_job()
+        self.store_fixture_files()
+        self.assertEqual(0, self.store_run(6, base=5), self.log)
+        self.assertEqual(1, self.count("^TRANSIENT OK pl$", self.out("verdict.txt")), self.out("verdict.txt"))
+        self.clear_release()  # the stand-in's cold start differs under the same inputs: nothing stored is reused
+        self.assertEqual(1, self.store_run(6, {"STUB_UNSTEADY": "1"}, base=5), self.log)
+        verdict = self.out("verdict.txt")
+        self.assertEqual(1, self.count(r"TRANSIENT FAILED pl: 1 listing\(s\) the head serves more than one value", verdict), verdict)
+        self.assertEqual(1, self.count(r"NEW unsteady: none -> tmdb:2 -> tmdb:3  \[Kino Muza \| Siostry\]", verdict), verdict)
 
     def test_stored_results_are_reused_under_their_key_and_only_it(self) -> None:
         self.store_run(5)
