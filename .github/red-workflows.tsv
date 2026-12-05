@@ -9,12 +9,17 @@
 #                    and at head (the fix) BEFORE landing and lands only on base=FAIL head=PASS. `{run}` is replaced
 #                    by the red's failing run id. The command ends with a `Fix-Replay: ... base=X head=Y` line.
 #   why              what the replay costs / why there is none
+#   on_missing_data  `-`, or the workflow agentctl dispatches (a NEW run, once per 6 h, never while one runs) when a red
+#                    run of this workflow lacked data: its hermetic replay named requests it had no recorded answer for
+#                    ("HERMETIC: no recorded fixture ...", "missed N requests"). A test failing on complete data is no
+#                    such red. Read by agentctl's redmissingdata.py; an absent column reads as `-`.
 #
 # A workflow with no row has no replay and IS dispatched to verify, as its fix lands (agentctl, VERIFY PROMPTLY BY
 # DEFAULT, the owner 2026-11-21): a costly one opts out here with `no` and why.
-workflow	verify_dispatch	replay	why
+workflow	verify_dispatch	replay	why	on_missing_data
 Alert backtest	yes	infra/bin/backtest-alerts-replay --local --from-run {run}	scoped to the alerts the red run named, replayed on the laptop over its cached copy of ci-runner's nightly Prometheus blocks (infra/bin/backtest-alerts-local; minutes once warm), no paid service
 Record scrape fixtures	no	-	scrapes every cinema through paid proxies: wait for the nightly
 Nightly stress	no	-	~76 runner-minutes a run (median of 3, 2026-11-21): wait for the night
 Identity drift explorer	no	-	~225 runner-minutes a full run (2026-11-21): wait for the nightly
 Identity family explorer	no	-	~254 runner-minutes a full run (2026-11-21): wait for the nightly
+Verify scrape recording	yes	-	the owner, 2026-12-05 (decision bf6a6cd2728f): "just kick off the recording whenever we're missing data, make it automatic if possible" -- a missing-data verify red is answered by a fresh recording (its chained verify proves the fix), never by replaying the same recording (#71 on re-verified one broken recording 47441897331 and failed identically each time)	Record scrape fixtures
