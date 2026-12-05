@@ -29,7 +29,6 @@ import tools.Whitespace.collapsedSpaces
 object ReelJacroParser {
 
   private val DayClass = """nowshowingslider_(\d{8})""".r
-  private val Formats  = Map("3D" -> "3D", "Subtitled" -> "Subtitled")
 
   /** The what's-on window's films with their showtimes within the horizon of `today`. */
   def whatsOn(html: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
@@ -44,7 +43,7 @@ object ReelJacroParser {
       cinema    = cinema,
       posterUrl = Option(box.selectFirst(".reel_picture img[src]")).map(_.attr("abs:src")).filter(_.nonEmpty),
       filmUrl   = filmUrlOf(box),
-      showtimes = box.select("a.show_time_in[href]").asScala.toSeq.flatMap(screening(_, day)),
+      showtimes = box.select("a.show_time_in[href]").asScala.toSeq.flatMap(JacroFilmPage.screening(_, day)),
       ageRating = rating(box.selectFirst(".reel_title img[alt]")))
     SlotsToMovies.mergeMovies(days, _.movie.title)
   }
@@ -71,17 +70,10 @@ object ReelJacroParser {
    *  page states ([[JacroFilmPage]]: running time, rating, synopsis, director, cast, genre, trailer) where the listing
    *  states none. */
   def withFilmPage(film: CinemaMovie, html: String, today: LocalDate): CinemaMovie = {
-    val page   = Jsoup.parse(html, film.filmUrl.getOrElse(""))
     val detail = JacroFilmPage.parse(html)
-    val showtimes = for {
-      row     <- page.select("div.date-row").asScala.toSeq
-      day      <- Option(row.selectFirst("span")).flatMap(label => AdmitOneScheduleParser.dayOf(label.text.replace(",", ""), today)).toSeq if ScrapeHorizon.includes(today)(day)
-      button   <- row.select("a.show_time_in[href]").asScala.toSeq
-      showtime <- screening(button, day)
-    } yield showtime
     film.copy(
       movie      = film.movie.copy(runtimeMinutes = film.movie.runtimeMinutes.orElse(detail.runtimeMinutes), genres = detail.genres),
-      showtimes  = showtimes,
+      showtimes  = JacroFilmPage.showtimes(Jsoup.parse(html, film.filmUrl.getOrElse("")), today),
       ageRating  = film.ageRating.orElse(detail.ageRating),
       synopsis   = detail.synopsis,
       director   = detail.director,
@@ -112,13 +104,6 @@ object ReelJacroParser {
 
   private def runtime(element: Element): Option[Int] = ScraperParse.minutesIn(element.text)
 
-
-  /** A time button as the day's screening, with the format its label names. */
-  private def screening(button: Element, day: LocalDate): Option[Showtime] =
-    ScrapeClock.atClock(day, button.text).map { start =>
-      val label = Option(button.parent).flatMap(wrap => Option(wrap.selectFirst(".show_time_label"))).map(_.text.trim)
-      Showtime(dateTime = start, bookingUrl = Some(button.attr("abs:href")), format = label.flatMap(Formats.get).toList)
-    }
 
   /** A coming-soon card's row ("Fri 04 Dec", "14:35", Book Now). */
   private def listed(column: Element, today: LocalDate): Option[Showtime] = {

@@ -5,7 +5,7 @@ import java.time.LocalDate
 import models.*
 import tools.HttpFetch
 import services.cinemas.common.{CinemaScraper, FlicksClient, GatsbyBoxOfficeClient, RetiredSourceScraper, SourceRetired, VueCinemasPlatformClient}
-import services.cinemas.uk.{WooCommerceCinemaClient, WixEventsCinemaClient, AdmitOneClient, BfiSouthbankClient, CapitolHorshamClient, CastleCinemaClient, CinesyncClient, CineworldClient, CurzonClient, DiaryProgrammeClient, ElectricCinemaClient, FullartonClient, GlitterfishGuideClient, ImcCinemasClient, IndyClient, KinoDigitalClient, LeighFilmFactoryClient, NickelLondonClient, NovaCinemaClient, OdeonClient, OmniplexClient, PeckhamplexClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, ReelJacroClient, SaffronScreenClient, SavoyClient, ScottCinemasClient, SherborneCinemaClient, SjtScarboroughClient, SpektrixClient, SquarespaceCinemaClient, StamfordArtsClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources, WtwCinemasClient}
+import services.cinemas.uk.{WooCommerceCinemaClient, WixEventsCinemaClient, AdmitOneClient, BfiSouthbankClient, CapitolHorshamClient, CastleCinemaClient, CinesyncClient, CineworldClient, CurzonClient, DiaryProgrammeClient, ElectricCinemaClient, FullartonClient, GlitterfishGuideClient, ImcCinemasClient, IndyClient, KinoDigitalClient, LeighFilmFactoryClient, NickelLondonClient, NovaCinemaClient, OdeonClient, OmniplexClient, PeckhamplexClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, GwynHallClient, JacroSiteClient, LewesDepotClient, ReelJacroClient, SaffronScreenClient, SavoyClient, ScottCinemasClient, SherborneCinemaClient, SjtScarboroughClient, SpektrixClient, SquarespaceCinemaClient, StamfordArtsClient, TaposProgrammeClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources, WtwCinemasClient}
 
 /**
  * Every UK venue's scraper, as [[CinemaScraperCatalog]] files them: the chains' own sites and the
@@ -90,8 +90,17 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.KinoDigital(origin)  => new KinoDigitalClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.StamfordArts(origin) => new StamfordArtsClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.CapitolHorsham(origin) => new CapitolHorshamClient(http, origin, cinema, () => venueClock.instant)
+    case pages: UkFeed.FilmPageSite    => filmPageScraper(pages, cinema)
     case html: UkFeed.HtmlSite         => htmlSiteScraper(html, cinema)
     case ticketed: UkFeed.TicketedSite => ticketedSiteScraper(ticketed, cinema)
+  }
+
+  // An own site read from one page per film, each listing every screening.
+  private def filmPageScraper(site: UkFeed.FilmPageSite, cinema: Cinema): CinemaScraper = site match {
+    case UkFeed.JacroSite(origin)      => new JacroSiteClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.TaposProgramme(origin) => new TaposProgrammeClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.GwynHall(origin)       => new GwynHallClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.LewesDepot(origin)     => new LewesDepotClient(http, origin, cinema, () => venueClock.instant)
   }
 
   // An own site read from its HTML pages.

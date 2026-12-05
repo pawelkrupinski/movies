@@ -57,6 +57,8 @@ object UkFeed {
   final case class WooCommerceCinema(origin: String) extends HtmlSite
   /** An own site that sells through TicketSource, which is blocked to us: its pages are the programme and the booking links stay TicketSource's. */
   sealed trait TicketedSite extends OwnSite
+  /** An own site read from one page per film, each listing every screening (East Coast, Strand, the Avenue, Rex, Roxy, Keighley, Gwyn Hall, the Depot). */
+  sealed trait FilmPageSite extends OwnSite
   /** A Glitterfish cinema site (The Light Cinemas, Parkway Cinemas) ([[GlitterfishGuideClient]]). */
   final case class Glitterfish(origin: String) extends OriginSite
   /** An IMC Cinemas venue's full-schedule page on the chain's site (`imc.ie/Schedule/<Town>/`) ([[ImcCinemasClient]]). */
@@ -91,6 +93,14 @@ object UkFeed {
   final case class SherborneCinema(origin: String) extends TicketedSite
   /** A Reel Cinemas Jacro site (`reelcinemas.co.uk/<town>`) ([[ReelJacroClient]]). */
   final case class ReelJacro(origin: String) extends OriginSite
+  /** A cinema on its own Jacro-plugin site (East Coast Cinema, Strand Belfast, The Avenue Minehead): the plugin's full schedule and each film's page ([[JacroSiteClient]]). */
+  final case class JacroSite(origin: String) extends FilmPageSite
+  /** A venue on Tapos's own cinema site template (Rex Elland, Roxy Ulverston, Picture House Keighley): its programme pages and each film's page ([[TaposProgrammeClient]]). */
+  final case class TaposProgramme(origin: String) extends FilmPageSite
+  /** Gwyn Hall, Neath: its events plugin's REST list, and each event's page afterwards ([[GwynHallClient]]). */
+  final case class GwynHall(origin: String) extends FilmPageSite
+  /** The Depot, Lewes: its listings and each film's page ([[LewesDepotClient]]). */
+  final case class LewesDepot(origin: String) extends FilmPageSite
   /** A CINEsync cinema site (`<venue>.co.uk`): its sitemap and the film pages' JSON-LD ([[CinesyncClient]]). */
   final case class Cinesync(origin: String) extends OriginSite
   /** A Scott Cinemas site (`<town>.scottcinemas.co.uk`): its `/nowshowing` page ([[ScottCinemasClient]]). */
@@ -151,6 +161,10 @@ object UkFeed {
     "admitOneTimes"    -> (AdmitOneTimes(_)),
     "glitterfish"    -> (Glitterfish(_)),
     "reelJacro"      -> (ReelJacro(_)),
+    "jacroSite"      -> (JacroSite(_)),
+    "taposProgramme" -> (TaposProgramme(_)),
+    "gwynHall"       -> (GwynHall(_)),
+    "lewesDepot"     -> (LewesDepot(_)),
     "stamfordArts" -> (StamfordArts(_)),
     "capitolHorsham" -> (CapitolHorsham(_)),
     "saffronScreen" -> (SaffronScreen(_)),

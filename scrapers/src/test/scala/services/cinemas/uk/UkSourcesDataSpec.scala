@@ -19,7 +19,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
       s"SRC $c|${c.displayName}|${c.pillName}|${c.opening}|${c.hashCode}|${c.slug}|${v.primary}|${v.flicksFallback}"
     }.mkString("\n")
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(dump.getBytes(StandardCharsets.UTF_8))
-    digest.map("%02x".format(_)).mkString shouldBe "2bd5270dee957800985b26e47fbfe3128e9ed646ceebdc03f46282fdb0799fd2"
+    digest.map("%02x".format(_)).mkString shouldBe "1d853bd2e88ea7ce4d790c978f7f0eacb0aa18af707d9e78da3eb73b96975a7c"
   }
 
   it should "hold the roster's own venue instances, each once" in {
@@ -41,6 +41,10 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
     UkFeed.parse("cinesync", Seq("https://www.x.co.uk")) shouldBe UkFeed.Cinesync("https://www.x.co.uk")
     UkFeed.parse("scottCinemas", Seq("https://x.scottcinemas.co.uk")) shouldBe UkFeed.ScottCinemas("https://x.scottcinemas.co.uk")
     UkFeed.parse("wtwCinemas", Seq("https://wtwcinemas.co.uk/x")) shouldBe UkFeed.WtwCinemas("https://wtwcinemas.co.uk/x")
+    UkFeed.parse("jacroSite", Seq("https://eastcoastcinema.co.uk")) shouldBe UkFeed.JacroSite("https://eastcoastcinema.co.uk")
+    UkFeed.parse("taposProgramme", Seq("https://www.rexelland.co.uk")) shouldBe UkFeed.TaposProgramme("https://www.rexelland.co.uk")
+    UkFeed.parse("gwynHall", Seq("https://gwynhall.com")) shouldBe UkFeed.GwynHall("https://gwynhall.com")
+    UkFeed.parse("lewesDepot", Seq("https://lewesdepot.org")) shouldBe UkFeed.LewesDepot("https://lewesdepot.org")
     UkFeed.parse("curzon", Seq("SOH1")) shouldBe UkFeed.Curzon("SOH1")
     UkFeed.parse("indy", Seq("10", "https://www.jamjarcinema.com")) shouldBe UkFeed.Indy("10", "https://www.jamjarcinema.com")
     UkFeed.parse("admitOneLatinPanels", Seq("https://x.example/whatson")) shouldBe UkFeed.AdmitOneLatinPanels("https://x.example/whatson")

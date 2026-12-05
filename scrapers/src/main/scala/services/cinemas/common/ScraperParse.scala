@@ -100,6 +100,9 @@ private[cinemas] object ScraperParse {
    *  Luc Dardenne"). */
   def commaItems(s: String): Seq[String] = s.split(",").iterator.map(_.trim).filter(_.nonEmpty).toSeq
 
+  /** A credit list the Tapos-ticketed sites print with commas ("A, B") or bars ("A|B", "A | B"), in order. */
+  def creditItems(s: String): Seq[String] = s.split("[,|]").iterator.map(_.trim).filter(_.nonEmpty).toSeq
+
   private val MinutesText = """(\d+)\s*min""".r
 
   /** The first "<n> min(s/utes)" in `text` ("105 mins", "158 minutes"): a running time, positive or none. */

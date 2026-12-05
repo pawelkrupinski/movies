@@ -12,7 +12,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.cinemas.common.{CinemaScraper, FlicksClient, FlicksMarket, GatsbyBoxOfficeClient, MultiListingScraper, SecondFeedFacts}
 import services.cinemas.pl._
 import services.cinemas.us.{AlamoDrafthouseClient, CinemaPlusClient, MitchellTheatresClient, SquarespaceEventsClient, UsChainVenues}
-import services.cinemas.uk.{AdmitOneClient, GlitterfishGuideClient, IndyClient, BfiSouthbankClient, CineworldClient, CurzonClient, CinesyncClient, NovaCinemaClient, OmniplexClient, ImcCinemasClient, KinoDigitalClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient, WtwCinemasClient}
+import services.cinemas.uk.{AdmitOneClient, GlitterfishGuideClient, GwynHallClient, JacroSiteClient, LewesDepotClient, TaposProgrammeClient, IndyClient, BfiSouthbankClient, CineworldClient, CurzonClient, CinesyncClient, NovaCinemaClient, OmniplexClient, ImcCinemasClient, KinoDigitalClient, QuadDerbyClient, ReelJacroClient, SavoyClient, SpektrixClient, TicketsolveClient, ScottCinemasClient, WtwCinemasClient}
 import services.cinemas.us.{AmcClient, RegalClient}
 import _root_.tools.{CachingDetailFetch, HttpFetch}
 import services.freshness.{Freshness, FreshnessKind}
@@ -363,7 +363,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 130
+    retired should have size 122
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -537,6 +537,25 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     wtw.flatMap(_.sourceUrl).distinct should have size 4
     wtw.flatMap(_.scrapeHosts).toSet shouldBe Set("wtwcinemas.co.uk")
     wtw.find(_.cinema == UkRoster("WTWPlazaTruro")).value.sourceUrl.value shouldBe "https://wtwcinemas.co.uk/truro/"
+  }
+
+  // Eight more were Jacro and Tapos family venues, each read off its own site: three Jacro-plugin sites (East Coast Lowestoft,
+  // Strand Belfast, The Avenue Minehead: `JacroSiteClientSpec`), three on Tapos's own template (Rex Elland, Roxy Ulverston,
+  // Picture House Keighley: `TaposProgrammeClientSpec`), Gwyn Hall Neath (`GwynHallClientSpec`) and the Depot Lewes
+  // (`LewesDepotClientSpec`).
+  it should "read the Jacro and Tapos family venues off their own sites, no longer awaiting a source" in {
+    val all = catalog().all
+    val jacro = all.collect { case client: JacroSiteClient => client }
+    jacro should have size 3
+    jacro.flatMap(_.scrapeHosts).toSet shouldBe Set("eastcoastcinema.co.uk", "strandartscentre.com", "sandbcinemas.co.uk")
+    jacro.find(_.cinema == UkRoster("TheAvenueCinemaMinehead")).value.sourceUrl.value shouldBe "https://sandbcinemas.co.uk/minehead/"
+    val tapos = all.collect { case client: TaposProgrammeClient => client }
+    tapos should have size 3
+    tapos.flatMap(_.scrapeHosts).toSet shouldBe Set("www.rexelland.co.uk", "roxyulverston.co.uk", "picturehousekeighley.co.uk")
+    val others = all.filter(c => c.isInstanceOf[GwynHallClient] || c.isInstanceOf[LewesDepotClient])
+    others should have size 2
+    (jacro ++ tapos ++ others).foreach(_.awaitingSource shouldBe false)
+    others.flatMap(_.scrapeHosts).toSet shouldBe Set("gwynhall.com", "lewesdepot.org")
   }
 
   // Phoenix East Finchley never had a showtime from Flicks; its own Savoy Systems box

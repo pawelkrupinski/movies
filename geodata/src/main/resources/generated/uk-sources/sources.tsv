@@ -29,7 +29,7 @@ KeswickAlhambra	savoy	https://keswickalhambra.co.uk/KeswickAlhambra.dll/	alhambr
 LonsdaleAlhambraPenrith	savoy	https://penrithcinema.co.uk/LonsdalePenrith.dll/	lonsdale-alhambra-penrith
 ParkwayWorkington	glitterfish	https://workington.parkwaycinemas.co.uk	plaza-workington
 ReelCinemaMorecambe	admitOneAdvance	https://morecambe.reelcinemas.co.uk/morecambe/whatson	reel-cinema-morecambe
-RoxyUlverston	flicks	roxy-ulverston	
+RoxyUlverston	taposProgramme	https://roxyulverston.co.uk	roxy-ulverston
 RoyaltyBownessOnWindemere	flicks	royalty-bowness-on-windemere	
 TheRitzCinemaWorkington	savoy	https://theritzcinema.co.uk/TheRitzWorkington.dll/	the-ritz-cinema-workington
 VueCinemasBarrow	vue	10078	vue-cinemas-barrow
@@ -170,7 +170,7 @@ PlazaCinemaWestonSuperMare	admitOneSchedule	https://wsm.merlincinemas.co.uk/	pla
 RitzBurnhamOnSea	flicks	ritz-burnham-on-sea	
 ScottCinemasBridgwater	scottCinemas	https://bridgwater.scottcinemas.co.uk	scott-bridgwater
 TauntonBrewhouse	spektrix	brewhousetaunton	taunton-brewhouse
-TheAvenueCinemaMinehead	flicks	the-avenue-cinema-minehead	
+TheAvenueCinemaMinehead	jacroSite	https://sandbcinemas.co.uk/minehead	the-avenue-cinema-minehead
 TheWellsFilmCentre	flicks	the-wells-film-centre	
 WestwayCinemaFrome	flicks	westway-frome	
 CineworldNewportIsleOfWight	cineworld	x07ad-cineworld-cinema-isle-of-wight	cineworld-newport-isle-of-wight
@@ -436,7 +436,7 @@ OmniplexLarne	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/larne	
 ArcCinemaGreatYarmouth	admitOnePanels	https://greatyarmouth.arccinema.co.uk/	arc-cinema-at-the-royalty-great-yarmouth
 CentralCinemaFakenham	cinesync	https://www.fakenhamcinema.co.uk	central-fakenham
 CornExchangeCinemaKingSLynn	flicks	corn-exchange-cinema-king-s-lynn	
-EastCoastCinemaLowestoft	flicks	east-coast-cinema-lowestoft	
+EastCoastCinemaLowestoft	jacroSite	https://eastcoastcinema.co.uk	east-coast-cinema-lowestoft
 LittleTheatreSheringham	ticketsolve	sheringhamlittletheatre	little-theatre-sheringham
 MajesticKingSLynn	admitOneAllFilms	https://www.majestic-cinema.co.uk/whatson/all	majestic-king-s-lynn
 MarinaTheatreLowestoft	spektrix	marinatheatre	marina-theatre-lowestoft
@@ -449,7 +449,7 @@ TheLightThetford	glitterfish	https://thetford.thelight.co.uk	the-light-cinemas-t
 VueCinemasNorwich	vue	10014	vue-cinemas-norwich
 CineworldBrighton	cineworld	x079b-cineworld-cinema-brighton	cineworld-brighton
 CineworldEastbourne	cineworld	x129j-cineworld-cinema-eastbourne-at-the-beacon	cineworld-eastbourne
-DepotLewes	flicks	depot-lewes	
+DepotLewes	lewesDepot	https://lewesdepot.org	depot-lewes
 DukeOfYorkSPicturehouseBrighton	picturehouse	008	duke-of-york-s-picturehouse
 DukeSAtKomediaPicturehouse	picturehouse	019	duke-s-at-komedia-picturehouse
 ElectricPalaceHastings	savoy	https://electricpalacecinema.com/ElectricPalaceHastings.dll/	electric-palace-hastings
@@ -580,7 +580,7 @@ OdeonCinemaBelfast	odeon	600	odeon-cinema-belfast
 OmniplexBelfast	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/kennedy-centre	omniplex-belfast
 OmniplexLisburn	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/lisburn	omniplex-lisburn
 QueenSFilmTheatreBelfast	flicks	queen-s-film-theatre-belfast	
-StrandArtsCentreBelfast	flicks	strand-arts-centre-belfast	
+StrandArtsCentreBelfast	jacroSite	https://strandartscentre.com	strand-arts-centre-belfast
 TheAvenueCinemaBelfast	flicks	the-avenue-cinema-belfast	
 CineworldPlymouth	cineworld	x12iu-cineworld-cinema-plymouth	cineworld-plymouth
 FilmhouseNewlyn	savoy	https://newlynfilmhouse.com/NewlynFilmhouse.dll/	filmhouse-newlyn
@@ -692,11 +692,11 @@ IlkleyCinema	savoyBoxOffice	https://book.ilkleycinema.co.uk/IlkleyCinema.dll/	il
 OdeonCinemaHuddersfield	odeon	953	odeon-cinema-huddersfield
 OdeonLuxeLeedsThorpePark	odeon	860	odeon-luxe-leeds
 OdeonLuxeLeedsBradford	odeon	484	odeon-luxe-bradford
-PictureHouseKeighley	flicks	picturehouse-keighley	
+PictureHouseKeighley	taposProgramme	https://picturehousekeighley.co.uk	picturehouse-keighley
 PicturevilleScienceAndMediaMuseumBradford	flicks	national-science-and-media-museum-bradford	
 PlazaSkipton	flicks	plaza-skipton	
 ReelCinemaWakefield	reelJacro	https://reelcinemas.co.uk/wakefield	reel-cinema-wakefield
-RexElland	flicks	rex-elland	
+RexElland	taposProgramme	https://www.rexelland.co.uk	rex-elland
 ShowcaseDeLuxLeeds	showcase	X06JK	showcase-cinema-leeds
 TheLightBradford	glitterfish	https://bradford.thelight.co.uk	the-light-cinemas-bradford
 VueCinemasCastleford	vue	20002	cineworld-castleford
@@ -822,7 +822,7 @@ ShowcaseDeLuxCoventry	showcase	X06JI	cinema-de-lux-coventry
 VueCinemasLeamingtonSpa	vue	10079	vue-cinemas-leamington-spa
 WarwickArtsCentreCoventry	spektrix	warwickartscentre	warwick-arts-centre-coventry
 ColiseumTheatreAberdare	flicks	coliseum-theatre-aberdare	
-GwynHallNeath	flicks	gwyn-hall-neath	
+GwynHallNeath	gwynHall	https://gwynhall.com	gwyn-hall-neath
 MinersWelfareAndCommunityHallYstradgynlais	ticketsolve	ystradgynlais	miners-welfare-and-community-hall-ystradgynlais
 OdeonCinemaBridgend	odeon	546	odeon-cinema-bridgend
 OdeonCinemaSwansea	odeon	920	odeon-cinema-swansea
