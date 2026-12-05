@@ -115,6 +115,11 @@ if env.get("FAKE_FLIPS") == "none":
 out("## pl flips: 9 flip(s) (1 listings), 0 allow-listed, 0 known")
 out("  1 listing(s)  flip: back to a film it left")
 out("      Head Row | Not The Verdict: tmdb:1 [1 boot] -> tmdb:2 [2 x] [seed 1]")
+if env.get("FAKE_IN_BETWEEN"):
+    out("## pl unsteady: 5 served film(s) changed more than once while only answers came in (5 listings; TakeFlips.unsteady), "
+        "3 only R1's waits with no film (known: StandingTakes holds no take across a change of its listings)")
+    out(f"## pl in-between: {env['FAKE_IN_BETWEEN']} value(s) served in between on the way to the settled take (2 listings)")
+    out("      Kino Muza | Siostry: none [start] -> tmdb:2 [8 fill] -> tmdb:3 [14 settle] [seed 1]")
 exit(0)
 '''
 # gh keeping the store in a directory: `view --jq` answered through jq over it (createdAt: the files' age order), an
@@ -230,13 +235,21 @@ class IdentityDriftCheckTest(cli_harness.ToolCase):
         self.corpus()
         self.assertEqual(0, self.drift(), self.said)
         self.assertEqual(1, self.drift(FAKE_FOUND="3"))
-        self.assertEqual("3 divergence(s) from a whole resolve and 0 flip(s) on the way the change adds over its base, "
-                         "beyond the allow-lists; 0 pre-existing (backlog) flip(s) not failed -- seed(s) 1 2\n",
-                         self.out("verdict.txt"))
+        self.assertEqual("3 divergence(s) from a whole resolve, 0 value(s) served in between on the way to a settled take, "
+                         "and 0 flip(s) on the way the change adds over its base, beyond the allow-lists; 0 pre-existing "
+                         "(backlog) flip(s) not failed -- seed(s) 1 2\n", self.out("verdict.txt"))
         self.assertEqual(1, self.count("incremental-only take", self.out("report.txt")))
         self.assertEqual(0, self.drift(FAKE_FOUND="3", FAKE_ALLOWED="3"))
         self.assertEqual(2, self.drift(FAKE_REPORT="none"))
         self.assertEqual(2, self.drift(FAKE_FLIPS="none"))
+
+    def test_a_value_served_in_between_fails_whatever_the_base_did_and_waits_alone_pass(self) -> None:
+        self.corpus()
+        self.assertEqual(1, self.drift(FAKE_IN_BETWEEN="2"), self.said)
+        self.assertIn(" 2 value(s) served in between on the way to a settled take, and 0 flip(s)", self.out("verdict.txt"))
+        self.assertEqual(1, self.count(r"^## pl in-between: 2 value\(s\)", self.out("report.txt")))
+        self.assertEqual(1, self.count(r"^      Kino Muza \| Siostry: none \[start\]", self.out("report.txt")))
+        self.assertEqual(0, self.drift(FAKE_IN_BETWEEN="0"), self.said)  # R1's waits with no film alone: counted, passed
 
     def test_a_replay_the_memory_guard_ends_is_no_verdict(self) -> None:
         self.corpus()
@@ -278,9 +291,9 @@ class IdentityDriftCheckTest(cli_harness.ToolCase):
         self.assertEqual(0, self.drift(FAKE_HEAD_FLIPS=STRANGER, FAKE_BASE_FLIPS=STRANGER))
         self.assertEqual("head 1,2 base 1 base 2", self.calls())
         self.assertEqual(1, self.count(r"pre-existing \(backlog\): Riverside \| The Stranger \[seed 1\]"))
-        self.assertEqual("0 divergence(s) from a whole resolve and 0 flip(s) on the way the change adds over its base, "
-                         "beyond the allow-lists; 2 pre-existing (backlog) flip(s) not failed -- seed(s) 1 2\n",
-                         self.out("verdict.txt"))
+        self.assertEqual("0 divergence(s) from a whole resolve, 0 value(s) served in between on the way to a settled take, "
+                         "and 0 flip(s) on the way the change adds over its base, beyond the allow-lists; 2 pre-existing "
+                         "(backlog) flip(s) not failed -- seed(s) 1 2\n", self.out("verdict.txt"))
         self.assertEqual(1, self.drift(FAKE_HEAD_FLIPS=f"{STRANGER};{NEW}", FAKE_BASE_FLIPS=STRANGER))
         self.assertEqual(2, self.count(r"^      Kino Muza \| New Film: tmdb:1 \[3 scrape\] -> tmdb:2 \[4 answer\] -> "
                                        r"tmdb:1 \[9 scrape\] \[seed [12]\]$"))
