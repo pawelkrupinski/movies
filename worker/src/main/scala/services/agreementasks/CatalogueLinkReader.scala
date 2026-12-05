@@ -12,9 +12,15 @@ final class CatalogueLinkReader(readers: Seq[(CatalogueLinkPages, HttpFetch)]) {
   def links(page: String): Seq[CatalogueId] =
     CatalogueLinks.pagesOf(page, pages).flatMap(declared => readers.find(_._1 == declared)).fold(Seq.empty[CatalogueId]) { case (declared, fetch) =>
       try CatalogueLinks.of(HttpRead.page(fetch, declared.readAt(page)), declared.sources)
-      catch {
-        case e: HttpStatusException if HttpStatusException.isDurable(e.code) => Nil
-        case _: PageNotStored                                                => Nil
-      }
+      catch { case e: RuntimeException if CatalogueLinkReader.unavailable(e) => Nil }
     }
+}
+
+object CatalogueLinkReader {
+  /** A page that answers nothing more however often it is asked: gone for good, or not in the store. */
+  def unavailable(failure: Throwable): Boolean = failure match {
+    case e: HttpStatusException => HttpStatusException.isDurable(e.code)
+    case _: PageNotStored       => true
+    case _                      => false
+  }
 }
