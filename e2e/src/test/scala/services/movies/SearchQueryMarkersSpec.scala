@@ -74,12 +74,24 @@ class SearchQueryMarkersSpec extends CorpusShapeSpec {
       "an illustrated talk billed with a film: an event plus a film matches neither (the double-bill rule)",
     AllowedListing.anywhere("21 i 22 Jump Street – podwójny seans") -> "a double bill: it matches neither film, by design",
     AllowedListing.anywhere("Sekretny pokaz") -> s"Cinema City's secret screening, its film undisclosed: $NoFilmToFind",
-    AllowedListing("Cinexx", "OmU Ebenezer: Eine Weihnachtsgeschichte") ->
-      "TODO(rule): a version bare in front of the film with no separator — one listing across the five corpora of 2026-10-13, too rare for a rule of its own",
+    // The 2026-12-05 recording (run 47511710417, the convergence pin since Verify scrape recording #90):
+    AllowedListing("Kino Iskra", "Pokaz kulinarny Tawerny Fisza + Przepis na święta") -> s"a tavern's cookery show: $NoFilmToFind",
+    AllowedListing("Kino Paradox", "Pokaz filmów nagrodzonych podczas 33. MFF Etiuda Anima cz.2") ->
+      s"a festival's programme of award-winning shorts, none named: $NoFilmToFind",
+    AllowedListing("KinoPort", "Pokaz i spotkanie z twórcami") -> s"a screening and meeting with the makers, no film named: $NoFilmToFind",
+    AllowedListing("Lumiere Romford", "Parent & Baby Sound Bath") -> s"a sound-bath session for parents and babies: $NoFilmToFind",
+    AllowedListing("Filmwerk Gutersloh", "Klassiker_Sneak mit Filmquiz!") -> s"a classics sneak with a film quiz, its film undisclosed: $NoFilmToFind",
+    AllowedListing("Klick Kino", "KLICK sneak") -> s"a sneak branded with the venue's name: $NoFilmToFind",
+    AllowedListing("GO KINO Oława", "NARODZENIE KRÓLA. ZERO A.D. 2D LEKTOR A.D. 2D NAPISY") ->
+      ("the venue's feed glued its two versions' names into one billing (the film's 'Zero A.D.' repeated between them): the source's " +
+        "own garble, no rule can tell the title's 'A.D.' from the repeat"),
+    AllowedListing("Kino Kinematograf", "Pikkuli i Świąteczny Renifer reż. Metsämarja Aittokoski 2026), 80’") ->
+      "the venue's billing lost the '(' of its '(Finlandia 2026), 80’' credit tail, which the reż. rule reads only bracketed: the source's own typo",
   ) ++ DroppedByTheClients.keys.map(_ -> DroppedOnReRecord)
 
   override protected val allowedShapes: Seq[(scala.util.matching.Regex, String)] = Seq(
-    BlindScreening -> s"a blind screening whose film is undisclosed, billed anew each month (Forum, Kino Wisła): $NoFilmToFind")
+    BlindScreening -> s"a blind screening whose film is undisclosed, billed anew each month (Forum, Kino Wisła): $NoFilmToFind",
+    AdventScreening -> s"Kino Światowid's numbered Advent screenings, their films undisclosed (2026-12-05 recording): $NoFilmToFind")
 
   /** Listings the German clients drop as no screening at all since the 2026-10-12 recording was made
    *  (`NonMovieEventClassifier.isNonScreening`: a sneak billed with no film, a day pass): a re-record stops carrying them. */
@@ -117,6 +129,8 @@ class SearchQueryMarkersSpec extends CorpusShapeSpec {
     }
     allowedByShape("Seanse w ciemnościach") shouldBe empty
     allowedByShape("Lalka - Seans w ciemno") shouldBe empty
+    allowedByShape("ADWENTOWY SEANS FILMOWY #3") shouldBe defined
+    allowedByShape("Adwentowy seans filmowy: Kevin sam w domu") shouldBe empty
   }
 
   "a listing billing several films" should "be held to no marker: it matches none of them, whatever it searches" in {
@@ -138,6 +152,8 @@ object SearchQueryMarkersSpec {
 
   /** "Seans w ciemno_11.26", "Seans w ciemno: 29.10.2026": the blind screening Forum and Kino Wisła bill each month. */
   private val BlindScreening = """(?iu)Seans\s+w\s+ciemno(?![\p{L}\p{N}]).*""".r
+  /** "ADWENTOWY SEANS FILMOWY #2": Kino Światowid's Advent screening, numbered anew each week. */
+  private val AdventScreening = """(?iu)Adwentowy\s+seans\s+filmowy\s+#\d+""".r
 
   private val DroppedOnReRecord = "no screening, which the German clients now drop (NonMovieEventClassifier.isNonScreening) — the recording predates the drop"
 

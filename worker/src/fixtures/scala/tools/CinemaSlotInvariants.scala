@@ -19,8 +19,8 @@ object CinemaSlotInvariants {
   private val Runtime        = """(?i)^\d{1,3}\s*(?:['’′]|min\.?|minut\w*|mins?)$""".r
   private val DateOrNumber   = """^[\d\s./:-]+$""".r
   /** A title ending on a separator or a conjunction / preposition. Polish "i" only lower-case: a capital "I" is a
-   *  numeral or a pronoun ("Part I", "Withnail & I", "zestaw bajek I"); a spaced "Q & A" ends a title on a word. */
-  private val DanglingEnd    = """(?u)(?:[,;:/–—-]|(?<!(?i:\bQ\s?&))\s(?i:oraz|and|und|y|et|w|z|of|the|a)|\si)$""".r
+   *  numeral or a pronoun ("Part I", "Withnail & I", "zestaw bajek I"); a spaced "Q & A" or "Q and A" ends a title on a word. */
+  private val DanglingEnd    = """(?u)(?:[,;:/–—-]|(?<!(?i:\bQ\s?&|\bQ\sand))\s(?i:oraz|and|und|y|et|w|z|of|the|a)|\si)$""".r
   /** A person carrying the next credit's label ("Maciej Kawalski aktorzy: Marcin Dorociński") or a production
    *  line's year ("Maria Dębska Polska 2026"): the credits line read whole into one field. */
   private val CreditLabel    =

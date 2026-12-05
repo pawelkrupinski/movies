@@ -55,6 +55,39 @@ class CinemaSlotInvariantsSpec extends CorpusShapeSpec {
       "Shaun The Sheep: The Beast of Mossy Bottom").map { listing =>
       AllowedListing("Theatr Gwaun Fishguard", listing) ->
         s"a 'Director: …/UK/2026/88’' credit line heading the synopsis, 2026-10-13 (run 38326582997): $RecordedBeforeFix (SavoyClient.CreditLine reads it into the film's record)"
+    } ++
+    Seq("Colours of Time (La Venue de L’Avenir)", "It Was Just an Accident (Yek Tasadof-e Sadeh)", "My Father’s Shadow",
+      "Soundtrack to a Coup d’Etat", "The Secret Agent (O Agente Secreto)", "Two Prosecutors (Zwei Staatsanwälte)").map { film =>
+      AllowedListing("Capitol Horsham", s"HFS: $film") ->
+        (s"a Horsham Film Society page's 'Director: …' and 'Language: …' paragraphs and the society's notes in the synopsis, 2026-12-05 " +
+          s"(run 47511710417): $RecordedBeforeFix (CapitolHorshamParser reads the 'Director:' line and keeps only the prose)")
+    } ++
+    Seq("BLOOD BEAT", "LAST NIGHT", "SHE IS CONANN", "THE GIRL ON A MOTORCYCLE").map { film =>
+      AllowedListing("The Nickel London", film) ->
+        (s"a co-production's comma-listed countries read as directors, 2026-12-05 (run 47511710417): $RecordedBeforeFix " +
+          "(NickelLondonParser takes each field after the year that names only countries as countries)")
+    } ++ Map(
+    AllowedListing("Artesiete Fan", "ROMEO Y JULIETA (BALLET LIVE)") ->
+      s"the feed's '-' placeholder kept as a cast member, 2026-12-05 (run 47511710417): $RecordedBeforeFix (SpanishFeedText.field reads a placeholder as none)",
+    AllowedListing("Bałtyk", "35 lat Śląskiego Oddziału Straży Granicznej + spotkanie z") ->
+      (s"the title cut at 'reż. A. Szczypińskim', the guest the meeting is with, taken for a director's credit, 2026-12-05 (run 47511710417): " +
+        s"$RecordedBeforeFix (TitleFacts keeps a credit a preposition governs)"),
+    AllowedListing("Kino Żak", "Pieśni lasu") ->
+      (s"the director read to the next comma across a 'reż. … - dokument - Francja - 2025 - 93 min.' line, 2026-12-05 (run 47511710417): " +
+        s"$RecordedBeforeFix (KinoZakClient ends the credit at a spaced hyphen)"),
+    AllowedListing("Kino Rialto", "GAZELLE - pokaz specjalny | wersja turecko-angielska") ->
+      (s"the labelled credits after the synopsis, then '***' and the English, kept as the synopsis, 2026-12-05 (run 47511710417): " +
+        s"$RecordedBeforeFix (RialtoClient keeps the prose paragraphs up to the '***' and reads the credits as director and cast)"),
+    AllowedListing("Kino za Rogiem", "On będzie miasto // KF") ->
+      (s"the director read on through a pipe into 'Scenariusz: …', 2026-12-05 (run 47511710417): $RecordedBeforeFix " +
+        "(MsiScraper ends the director line at a pipe)")) ++
+    Seq("It's A Wonderful Life (U)", "The Metropolitan Opera: LA FANCIULLA DEL WEST",
+      "The Royal Ballet: Alice's Adventures in Wonderland (Revival)", "The Royal Ballet: Romeo and Juliet (Revival)",
+      "The Royal Ballet: The Nutcracker (Revival)", "The Royal Opera: COSÌ FAN TUTTE", "The Royal Opera: GÖTTERDÄMMERUNG",
+      "The Royal Opera: Tosca").map { show =>
+      AllowedListing("Guildhall Cinema Gloucester", show) ->
+        (s"the description's credits block ('Directed by: … | USA | 1946 | 130 mins', 'Cast | …', a relay's role list and creatives) " +
+          s"kept as the synopsis, 2026-12-05 (run 47511710417): $RecordedBeforeFix (TicketsolveClient reads the block off the description)")
     }
 
   override protected val awaitingReRecord: Set[AllowedListing] = recordedBeforeFix.keySet
@@ -77,6 +110,11 @@ class CinemaSlotInvariantsSpec extends CorpusShapeSpec {
       "TODO(parser): the checked-in 2026-07-29 corpus has Rialto's 'Reż.' line glued to its production line (director " +
         "'Caroline Origer Belgia', 'Francja', … '85 minut'); the event page has left the programme (not in the 2026-10-04 " +
         "recording), so the parser cannot be re-checked against it — parked"),
+    // The 2026-12-05 recording (run 47511710417, the convergence pin since Verify scrape recording #90):
+    AllowedListing.anywhere("Objet a") -> "Ann Oren's 2026 film 'Objet a' (Lacan's object of desire) ends on its own 'a', not a cut-off phrase",
+    AllowedListing.anywhere("OBJET A") -> "Ann Oren's 2026 film 'Objet a', billed in capitals, ends on its own 'a', not a cut-off phrase",
+    AllowedListing("Harmonie in Sachsenhausen", "Blood Money (teilweise untertitelt auf Deutsch & A") ->
+      "cineamo cuts the venue's name at 50 characters (as 'Lieblingsmenschen … von A' above) and serves no longer one: the source's own spelling",
   ) ++ recordedBeforeFix
 
   "the invariants" should "catch each wrong-node read the clients shipped" in {
@@ -91,6 +129,8 @@ class CinemaSlotInvariantsSpec extends CorpusShapeSpec {
     violations(SourceData(title = Some("Duch i"))) shouldBe Seq("title-ends-mid-phrase: Duch i")
     violations(SourceData(title = Some("Cantona: Flower of Evil with Q & A"))) shouldBe Seq.empty // "Q & A" is a word, not a dangling article
     violations(SourceData(title = Some("Withnail & A"))) shouldBe Seq("title-ends-mid-phrase: Withnail & A")
+    violations(SourceData(title = Some("Würdevoll mit Regiegespräch/q and a"))) shouldBe Seq.empty // "Q and A" too
+    violations(SourceData(title = Some("Duch and a"))) shouldBe Seq("title-ends-mid-phrase: Duch and a")
     violations(SourceData(runtimeMinutes = Some(0))) shouldBe Seq("runtime-implausible: 0")
     violations(SourceData(runtimeMinutes = Some(1250))) shouldBe Seq("runtime-implausible: 1250")
     violations(SourceData(runtimeMinutes = Some(6000))) shouldBe Seq("runtime-implausible: 6000")
