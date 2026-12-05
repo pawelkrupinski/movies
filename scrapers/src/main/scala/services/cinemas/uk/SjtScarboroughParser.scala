@@ -6,7 +6,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{AgeRating, BookedSlot, ScrapeHorizon, SlotsToMovies}
+import services.cinemas.common.{AgeRating, BookedSlot, ScrapeHorizon}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -56,7 +56,7 @@ object SjtScarboroughParser {
       day  <- scala.util.Try(LocalDate.parse(link.attr("data-analytics-showing-date"))).toOption.toSeq if ScrapeHorizon.includes(today)(day)
       time <- scala.util.Try(LocalTime.parse(link.attr("data-analytics-showing-time"))).toOption.toSeq
     } yield BookedSlot(day.atTime(time), Some(link.attr("abs:href")).filter(_.nonEmpty))
-    SlotsToMovies.oneFilm(slots, card.title)(movie(card, doc, url, _, cinema))
+    BookedSlot.oneFilm(slots, card.title)(movie(card, doc, url, _, cinema))
   }
 
   private def movie(card: Card, doc: org.jsoup.nodes.Document, url: String, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {

@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{AgeRating, BookedSlot, ScrapeClock, ScrapeDates, ScrapeHorizon, ScraperParse, SlotsToMovies}
+import services.cinemas.common.{AgeRating, BookedSlot, ScrapeClock, ScrapeDates, ScrapeHorizon, ScraperParse}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -53,7 +53,7 @@ object QftBelfastParser {
       link <- row.select("a.timeTag").asScala
       time <- ScrapeClock.meridiemClockIn(link.text).toSeq
     } yield BookedSlot(day.atTime(time), Some(link.attr("abs:href")).filter(_.nonEmpty))
-    SlotsToMovies.oneFilm(slots, card.title)(movie(card, doc, _, cinema))
+    BookedSlot.oneFilm(slots, card.title)(movie(card, doc, _, cinema))
   }
 
   private def movie(card: Card, doc: Document, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
