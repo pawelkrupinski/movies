@@ -9812,6 +9812,10 @@ services.cinemas.uk.BfiCinemasClient$Site$
 services.cinemas.uk.BfiCinemasClient$Site$$anon$1
 services.cinemas.uk.BfiCinemasClient$Slot
 services.cinemas.uk.BfiCinemasClient$Slot$
+services.cinemas.uk.BfiProgramme
+services.cinemas.uk.BfiProgramme$
+services.cinemas.uk.BfiProgramme$Read
+services.cinemas.uk.BfiProgramme$Read$
 services.cinemas.uk.BridlingtonForumClient
 services.cinemas.uk.BridlingtonForumClient$
 services.cinemas.uk.BridlingtonForumParser

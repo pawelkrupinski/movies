@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.OptionValues
 import clients.tools.{FakeHttpFetch, FixtureFile}
 import models.UkRoster
-import services.cinemas.uk.BfiCinemasClient
+import services.cinemas.uk.{BfiCinemasClient, BfiProgramme}
 
 import java.time.{LocalDate, LocalDateTime}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
@@ -22,7 +22,10 @@ import tools.SpecTimeouts
 class BfiCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private val today   = LocalDate.of(2026, 10, 12)
-  private def scrape(on: LocalDate) = new BfiCinemasClient(new FakeHttpFetch("bfi"), UkRoster("BfiLondonSouthbank"), BfiCinemasClient.Site.Southbank, on).fetch()
+  private val noon    = java.time.Instant.parse("2026-10-12T11:00:00Z")
+  private def bfi(programme: BfiProgramme, venue: String, site: BfiCinemasClient.Site, on: LocalDate) =
+    new BfiCinemasClient(programme, UkRoster(venue), site, () => noon, on)
+  private def scrape(on: LocalDate) = bfi(new BfiProgramme(new FakeHttpFetch("bfi")), "BfiLondonSouthbank", BfiCinemasClient.Site.Southbank, on).fetch()
   private val results = scrape(today)
   private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
 
@@ -100,7 +103,7 @@ class BfiCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
       override def get(url: String): String = read(url, replay.get(url))
       override def get(url: String, headers: Map[String, String]): String = read(url, replay.get(url, headers))
     }
-    new BfiCinemasClient(gated, UkRoster("BfiLondonSouthbank"), BfiCinemasClient.Site.Southbank, today).fetch().size shouldBe 118
+    bfi(new BfiProgramme(gated), "BfiLondonSouthbank", BfiCinemasClient.Site.Southbank, today).fetch().size shouldBe 118
     peak.get should be >= 8
   }
 
@@ -109,8 +112,8 @@ class BfiCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   private def shows(page: String) =
     FixtureFile.read(s"test/resources/fixtures/bfi/shows-sections/$page.html")
 
-  private def imax(http: tools.HttpFetch = new FakeHttpFetch("bfi")) =
-    new BfiCinemasClient(http, UkRoster("BfiLondonImax"), BfiCinemasClient.Site.Imax, today).fetch()
+  private def imax(programme: BfiProgramme = new BfiProgramme(new FakeHttpFetch("bfi"))) =
+    bfi(programme, "BfiLondonImax", BfiCinemasClient.Site.Imax, today).fetch()
 
   "The BFI IMAX's client" should "read the Waterloo screen's performances off the same site, which sold them all along" in {
     val films = imax()
@@ -147,14 +150,27 @@ class BfiCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     imax().flatMap(_.showtimes).flatMap(_.room).filter(_.startsWith("NFT")) shouldBe empty
   }
 
-  it should "ask the BFI for nothing the Southbank's scrape already read, as the two share one cache of the site's pages" in {
-    val asked  = new java.util.concurrent.ConcurrentLinkedQueue[String]
-    val shared = new _root_.tools.CachingDetailFetch(new FakeHttpFetch("bfi") { override def get(url: String): String = { asked.add(url); super.get(url) } }, 3.minutes)
-    new BfiCinemasClient(shared, UkRoster("BfiLondonSouthbank"), BfiCinemasClient.Site.Southbank, today).fetch()
+  it should "ask the BFI for nothing the Southbank's scrape already read, as the two share one programme held in memory" in {
+    val asked     = new java.util.concurrent.ConcurrentLinkedQueue[String]
+    val programme = new BfiProgramme(new FakeHttpFetch("bfi") { override def get(url: String): String = { asked.add(url); super.get(url) } })
+    bfi(programme, "BfiLondonSouthbank", BfiCinemasClient.Site.Southbank, today).fetch()
     val afterSouthbank = asked.size
     afterSouthbank should be > 100
-    imax(shared).flatMap(_.showtimes) should not be empty
+    imax(programme).flatMap(_.showtimes) should have size 55
     asked.size shouldBe afterSouthbank
+  }
+
+  it should "read the programme anew once it is older than its time to live, or for another day" in {
+    val asked     = new java.util.concurrent.atomic.AtomicInteger
+    val programme = new BfiProgramme(new FakeHttpFetch("bfi") { override def get(url: String): String = { asked.incrementAndGet(); super.get(url) } })
+    programme.read(noon, today)
+    val once = asked.get
+    programme.read(noon.plusSeconds(60), today)
+    asked.get shouldBe once
+    programme.read(noon.plusSeconds(BfiProgramme.Ttl.toSeconds + 1), today)
+    asked.get shouldBe 2 * once
+    programme.read(noon.plusSeconds(BfiProgramme.Ttl.toSeconds + 2), today.plusDays(1))
+    asked.get shouldBe 3 * once
   }
 
   "BfiCinemasClient.formatsOf" should "name the projection formats the site lists, and none of a restoration note" in {

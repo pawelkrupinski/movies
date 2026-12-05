@@ -5,7 +5,7 @@ import java.time.LocalDate
 import models.*
 import tools.HttpFetch
 import services.cinemas.common.{CinemaScraper, FlicksClient, GatsbyBoxOfficeClient, RetiredSourceScraper, SourceRetired, VueCinemasPlatformClient}
-import services.cinemas.uk.{QftBelfastClient, AdmitOneDetailsClient, EventsCalendarCinemaClient, BridlingtonForumClient, HolyheadCinemaClient, WooCommerceCinemaClient, WixEventsCinemaClient, AdmitOneClient, BfiCinemasClient, CapitolHorshamClient, CastleCinemaClient, CinesyncClient, CineworldClient, CurzonClient, CurzonSharedOcapi, DiaryProgrammeClient, ElectricCinemaClient, FullartonClient, GlitterfishGuideClient, ImcCinemasClient, IndyClient, KinoDigitalClient, LeighFilmFactoryClient, NickelLondonClient, NovaCinemaClient, OdeonClient, OmniplexClient, PeckhamplexClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, GwynHallClient, JacroSiteClient, LewesDepotClient, ReelJacroClient, SaffronScreenClient, SavoyClient, ScottCinemasClient, SherborneCinemaClient, SjtScarboroughClient, SpektrixClient, SquarespaceCinemaClient, StamfordArtsClient, TaposProgrammeClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources, VeeziSessionsClient, VistaChain, VistaOcapi, WtwCinemasClient}
+import services.cinemas.uk.{QftBelfastClient, AdmitOneDetailsClient, EventsCalendarCinemaClient, BridlingtonForumClient, HolyheadCinemaClient, WooCommerceCinemaClient, WixEventsCinemaClient, AdmitOneClient, BfiCinemasClient, BfiProgramme, CapitolHorshamClient, CastleCinemaClient, CinesyncClient, CineworldClient, CurzonClient, CurzonSharedOcapi, DiaryProgrammeClient, ElectricCinemaClient, FullartonClient, GlitterfishGuideClient, ImcCinemasClient, IndyClient, KinoDigitalClient, LeighFilmFactoryClient, NickelLondonClient, NovaCinemaClient, OdeonClient, OmniplexClient, PeckhamplexClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, GwynHallClient, JacroSiteClient, LewesDepotClient, ReelJacroClient, SaffronScreenClient, SavoyClient, ScottCinemasClient, SherborneCinemaClient, SjtScarboroughClient, SpektrixClient, SquarespaceCinemaClient, StamfordArtsClient, TaposProgrammeClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources, VeeziSessionsClient, VistaChain, VistaOcapi, WtwCinemasClient}
 
 /**
  * Every UK venue's scraper, as [[CinemaScraperCatalog]] files them: the chains' own sites and the
@@ -20,9 +20,9 @@ import services.cinemas.uk.{QftBelfastClient, AdmitOneDetailsClient, EventsCalen
  * falls back to Flicks.
  */
 final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flicks: (String, Cinema) => FlicksClient,
-                            picturehouseFilmPages: HttpFetch, glitterfishFilmPages: HttpFetch, scottFilmPages: HttpFetch,
-                            bfiPages: HttpFetch) {
+                            picturehouseFilmPages: HttpFetch, glitterfishFilmPages: HttpFetch, scottFilmPages: HttpFetch) {
   private val http           = egress.direct
+  private val bfiProgramme   = new BfiProgramme(http)
   private val flicksFetch    = egress.flicks
   private val vueFetch       = egress.vue
   private val vistaFetch     = egress.vista
@@ -143,8 +143,8 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.Spektrix(client, building, wholeProgramme) => new SpektrixClient(http, client, cinema, today = today, building, wholeProgramme)
     case UkFeed.Ticketsolve(client, programme) => new TicketsolveClient(http, client, cinema, today = today, programme)
     case UkFeed.QuadDerby => new QuadDerbyClient(http, today = today) // built for Derby QUAD, which it names itself
-    case UkFeed.BfiSouthbank => new BfiCinemasClient(bfiPages, cinema, BfiCinemasClient.Site.Southbank, today)
-    case UkFeed.BfiImax => new BfiCinemasClient(bfiPages, cinema, BfiCinemasClient.Site.Imax, today)
+    case UkFeed.BfiSouthbank => new BfiCinemasClient(bfiProgramme, cinema, BfiCinemasClient.Site.Southbank, () => venueClock.instant, today)
+    case UkFeed.BfiImax => new BfiCinemasClient(bfiProgramme, cinema, BfiCinemasClient.Site.Imax, () => venueClock.instant, today)
     case UkFeed.NovaCinema => new NovaCinemaClient(http, cinema, today)
     case UkFeed.TheOldCourt => new TheOldCourtClient(http, cinema, today)
   }

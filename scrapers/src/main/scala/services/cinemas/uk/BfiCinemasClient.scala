@@ -11,10 +11,9 @@ import scala.util.matching.Regex
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ListingPages, OnlyMovieEventsFilter, SlotsToMovies, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{OnlyMovieEventsFilter, SlotsToMovies, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
 import services.titles.BbfcCertificate
 import tools.Whitespace.collapsedSpaces
-import tools.{HttpFetch, HttpRead}
 
 /**
  * The BFI's two London venues on its cinemas site — BFI Southbank's four NFT screens and the BFI IMAX at Waterloo
@@ -50,14 +49,15 @@ import tools.{HttpFetch, HttpRead}
  * ahead), the film pages read [[BfiCinemasClient.FilmPagesAtOnce]] at a time; one that
  * fails drops only its film and leaves the listing incomplete. One site sells both venues (and the talks in the
  * Reuben Library), so each client keeps only the performances whose venue is its [[BfiCinemasClient.Site]], on one of
- * that venue's screens; the two read the site through one cache of its pages (`UkScraperCatalog`'s `bfiPages`), so a
- * round's second venue asks the BFI for nothing. A performance's format is the site's `data-ga-show-format`
+ * that venue's screens; the two read the site through one [[BfiProgramme]] (held in memory, parsed, a few minutes), so a
+ * round's second venue asks the BFI for nothing and nothing is written to the database. A performance's format is the site's `data-ga-show-format`
  * ([[BfiCinemasClient.formatsOf]]).
  */
 class BfiCinemasClient(
-  http:  HttpFetch,
+  programme: BfiProgramme,
   override val cinema: Cinema,
   site:  BfiCinemasClient.Site,
+  clock: () => java.time.Instant,
   today: => LocalDate
 ) extends SingleSiteScraper with OnlyMovieEventsFilter {
 
@@ -66,17 +66,9 @@ class BfiCinemasClient(
   protected def siteUrl: String = s"$BaseUrl/whats-on"
 
   protected def fetchUnfiltered(): Seq[CinemaMovie] = {
-    val day   = today
-    val cards = listCards()
-    val pages = ListingPages.readMore("bfi-films", cards.map(_.slug), filmUrl, maxConcurrent = FilmPagesAtOnce)(url =>
-      FilmPage.of(HttpRead.page(http, url), day, site)).toMap
-    films(cards, pages, cinema)
+    val read = programme.read(clock(), today)
+    films(read.cards, read.pages(site), cinema)
   }
-
-  /** Every film card, page by page until one adds no card ([[moreCards]]). Page 1 failing fails the
-   *  scrape; a later one failing ends the walk with the listing marked incomplete. */
-  private def listCards(): Vector[Card] =
-    newCards(ListingPages.walk(page => parseCards(HttpRead.page(http, listUrl(page))))(moreCards))
 }
 
 object BfiCinemasClient {
@@ -91,8 +83,6 @@ object BfiCinemasClient {
 
   val BaseUrl = "https://cinemas.bfi.org.uk"
 
-  /** How long a page of the site is kept for the other venue: the round's two scrapes land within minutes of each other. */
-  val PageTtl: scala.concurrent.duration.FiniteDuration = scala.concurrent.duration.DurationInt(3).minutes
 
   def listUrl(page: Int): String = s"$BaseUrl/whats-on/show-list-page.partial?page=$page"
   def filmUrl(slug: String): String = s"$BaseUrl/whats-on/$slug"
@@ -202,7 +192,11 @@ object BfiCinemasClient {
   final case class FilmPage(showtimes: Seq[Showtime], facts: FilmFacts)
 
   object FilmPage {
-    def of(html: String, today: LocalDate, site: Site): FilmPage = FilmPage(performances(html, today, site), filmFacts(html))
+    /** A film page read for every venue the site sells. */
+    def ofEach(html: String, today: LocalDate): Map[Site, FilmPage] = {
+      val facts = filmFacts(html)
+      Site.values.map(site => site -> FilmPage(performances(html, today, site), facts)).toMap
+    }
   }
 
   /** What a film page says of the film, beside its performances: the facts block ("Year", "Director", "Cast", "Country"),
