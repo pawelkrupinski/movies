@@ -139,9 +139,10 @@ def _rows(lines: List[str]) -> List[Dict[str, str]]:
     return [dict(zip(table[0], cols)) for cols in table[1:]]
 
 
-def side_of_ratchet(lines: List[str], cc: str) -> Side:
-    """`cc`'s side from a `ratchet-transient.tsv` (the takes check's cold start, UnmatchedClustersRatchet --transient): rows of
-    kind, country, key, value, takes -- `none` rows the served-none series (key: the apply), `unsteady` rows the listings."""
-    table = [r for r in _rows(lines) if r["country"] == cc]
+def side_of_ratchet(text: str, cc: str) -> Side:
+    """`cc`'s side from a `ratchet-transient.tsv`'s text (the takes check's cold start, UnmatchedClustersRatchet --transient):
+    rows of kind, country, key, value, takes -- `none` rows the served-none series (key: the apply), `unsteady` rows the
+    listings. Split at newlines only: a listing's key holds \x1e, which str.splitlines() reads as a line end."""
+    table = [r for r in _rows(text.split("\n")) if r["country"] == cc]
     return Side({r["key"]: r["value"] for r in table if r["kind"] == "unsteady"},
                 [int(r["value"]) for r in table if r["kind"] == "none"])
