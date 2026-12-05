@@ -501,6 +501,17 @@ simplicity, easy to reason is paramount" (CLAUDE.md, Design rules, "Simplicity f
   paths, easier tests, and no extra passes, rounds or allocation, with no new layer left over an old one. Each step's
   report gives lines, classes and paths removed and its `scripts/ratchet-diff` rows; a step that fails this is
   redesigned or dropped, whatever `mixed` rows it would take down.
+- **R3: new facts always update identity** (the owner, 2026-12-05: "new facts should always update identity"). A fact
+  that arrives after a question was answered "not found", or given up on, reaches the take. Audited 2026-12-05: every
+  identity question (`Question`, remembered by `QuestionMemory`) is keyed by the parameters that decide its answer (a
+  search's text and language, a director's name, an IMDb or TMDB id, a family's question), so a new director, original
+  title or id forms a NEW question, due at once with its own budget (8 failures / 24 h of turn-aways for settling, its
+  kind's waits for asking); a fact that does not change a question's answer (a better year: searches are yearless) needs
+  no re-ask, as the decision re-scores the answers it holds on every resolve. The one lookup reading facts outside a
+  key, the IMDb-id ladder (`ImdbIdQuery`: every reported year, the venues' titles), is re-asked by `MergeRetrigger`
+  when any of them changes; before 2026-12-05 the reported years and venue titles were missing from that list
+  (`MergeRetriggerSpec`). The record #232 case (six PL films gaining IMDb ids on day 2) was the recording's own gap: its
+  legs ran without TMDB's `external_ids` answers (746cba7030); prod holds all six ids.
 
 ### Items 1-8 against stages 5a-c, under R2
 

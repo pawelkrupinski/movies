@@ -79,6 +79,23 @@ class MergeRetriggerSpec extends AnyFlatSpec with Matchers {
     decide(before, k("Foo"), after, k("Foo")) should contain (ResolveImdbId)
   }
 
+  // The owner, 2026-12-05: "new facts should always update identity". The IMDb-id lookup (`ImdbIdQuery.of`) anchors its
+  // search on every year a cinema reports and asks again under every venue title: a no-match asked before such a fact
+  // arrived was kept, the lookup never asked with it.
+  it should "re-kick IMDb-id resolution when a cinema reports a new year for a TMDB-resolved but imdbId-less row" in {
+    val before = rec(tmdbId = Some(7)).copy(data = Map(models.Kinoteka -> SourceData(title = Some("Foo"))))
+    val after  = before.copy(data = Map(models.Kinoteka -> SourceData(title = Some("Foo"), releaseYear = Some(2025))))
+    decide(before, k("Foo"), after, k("Foo")) should contain (ResolveImdbId)
+  }
+
+  it should "re-kick IMDb-id resolution when a venue lists a TMDB-resolved but imdbId-less row under a new title" in {
+    val before = rec(tmdbId = Some(7)).copy(data = Map(models.Kinoteka -> SourceData(title = Some("Foo"))))
+    val after  = before.copy(data = before.data + (models.KinoMuranow -> SourceData(title = Some("Foo: The Original Cut"))))
+    decide(before, k("Foo"), after, k("Foo")) should contain (ResolveImdbId)
+    // the same facts: nothing to ask again
+    decide(after, k("Foo"), after, k("Foo")) should not contain ResolveImdbId
+  }
+
   it should "NOT re-kick IMDb-id resolution when director changes but the row already has an imdbId" in {
     val beforeRec = rec(tmdbId = Some(7), imdbId = Some("tt1"))
     val afterRec  = beforeRec.copy(data = Map(Tmdb -> SourceData(director = Seq("Jan Nowak"))))

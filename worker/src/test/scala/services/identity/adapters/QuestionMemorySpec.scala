@@ -32,6 +32,21 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
     memory.due(gaps, clock.instant()) shouldBe gaps
   }
 
+  // The owner, 2026-12-05: "new facts should always update identity". A question is keyed by what it asks with (a search's
+  // text, a director's name, an IMDb id, a family's question): a new fact is a new question, never held back by an old
+  // one's non-answer or give-up -- each with its own bounded budget.
+  it should "ask a question formed from a new fact at once, however the question it replaces was left" in {
+    val clock    = at
+    val memory   = this.memory()
+    val (almodovar, original) = (CandidateQuery.Director("Pedro Almodóvar"), CandidateQuery.Title("Amarga Navidad"))
+    val (gorzkie, find)       = (CandidateQuery.Title("Gorzkie święta"), Question.Find("tt28088049"))
+    memory.unanswered(Seq(Question.Candidate(gorzkie)), clock.instant())                          // not found
+    (1 to QuestionPolicies.SettleGiveUpFailures).foreach(_ => memory.failed(Seq(imdbLalka, Question.Find("tt0000001")), clock.instant()))
+    memory.givenUp(imdbLalka) shouldBe true                                                         // given up on
+    val fresh = Set(Question.Candidate(almodovar), Question.Candidate(original), find, Question.Family(VoterFamily.Imdb, "director|Pedro Almodóvar"))
+    memory.due(fresh + Question.Candidate(gorzkie) + imdbLalka, clock.instant()) shouldBe fresh
+  }
+
   // Markers live in their own collection since 2026-10-24; one left in tmdb_queries from before still holds its question
   // back until the sweep's grace deletes it, so the move asks nothing again early.
   it should "keep its markers apart from the answers, under the ids they had, and still honour one kept with them before the move" in {
