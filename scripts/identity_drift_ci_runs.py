@@ -91,7 +91,8 @@ class Runs:
 
 
 def open_findings(verdict: str) -> str:
-    """Divergences plus flips beyond the allow-lists (identity-drift-check's verdict line); empty when unreadable."""
+    """Divergences, values served in between and flips beyond the allow-lists (identity-drift-check's verdict line);
+    empty when unreadable."""
     try:
         with open(verdict) as f:
             lines = f.read().splitlines()
@@ -100,7 +101,8 @@ def open_findings(verdict: str) -> str:
     for line in lines:
         found = re.match(r"^([0-9]+) divergence\(s\).* ([0-9]+) flip\(s\)", line)
         if found:
-            return str(int(found.group(1)) + int(found.group(2)))
+            in_between = re.search(r" ([0-9]+) value\(s\) served in between", line)
+            return str(int(found.group(1)) + int(found.group(2)) + (int(in_between.group(1)) if in_between else 0))
     return ""
 
 

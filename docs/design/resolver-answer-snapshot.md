@@ -595,6 +595,26 @@ decision, with at most one explicit second read where a key depends on an answer
   to, the family record that must not contradict the listings, TMDB's find of its IMDb id), past the one second read
   this step allows, and it is already decided over held keys (`CatalogueKeys.decidedOver`) with no IO in `Catalogue.take`.
 
+### The in-between values, held (2026-12-05)
+
+The owner, 2026-12-04: a listing's served value changes at most once on the way to its settled take, with no value in
+between (`TakeFlips.unsteady`). Measured on the drift legs' seed group 2 (pl 2, us 2, uk 37, de 64+581, es 2+47; Identity
+takes 47399692495 before R1, 47449987865 after): 236 unsteady listings before R1 (pl 3, us 66, uk 84, de 81, es 2), 206
+after (pl 3, us 5, uk 5, de 1, es 192); the convergence takes rows' cold starts 0 at both sides in every country; the
+drift slices 1511 (seed x listing). After R1 every one has the same shape: a film, then NO FILM while waiting (Pending),
+then the same film again -- not one serves a film in between. So the gates now HOLD the rule, but for that shape
+(`TakeFlips.Unsteady.inBetween`): the drift slices (`IdentityDriftSlicesSpec`) and legs (`identity-drift-check.sh`) fail
+on any value served in between -- a film, or a decided none -- whatever the base did, and the takes rows fail on a
+listing the head newly serves more than one value at all (the what-if's judge, `identity_what_if_transient.py`).
+
+The shape left is R1's own gap, identity design, owner `identity`: `StandingTakes` holds a settled take only over the
+same listings, so when a listing joins a cluster mid-wait (the input gate admitting it at a settle, `admit+settle`;
+es "Cars: 20 aniversario" over ~190 Abc venues, pl "Pojedynek" when Helios Jurowiecka joins) the whole cluster shows
+no film until it settles, the listings that had the film included. Holding the film for those listings alone needs the
+stage to serve a cluster's listings apart (the newcomer none, the others their settled film), since serving the grown
+cluster its settled film would give the newcomer a film the full data may not take (R1). One deploy case (de Metropolis
+"NUR EINE FRAU") is the same rule's other edge: a restart holds nothing.
+
 ### Step 1 audited: not a deletion, folded into step 2 (2026-12-05)
 
 Step 1 assumed the fill jobs already ask every gap a decision leaves, so the live path was "a second way to get the same
