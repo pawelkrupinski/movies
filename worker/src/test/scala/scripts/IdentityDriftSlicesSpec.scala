@@ -62,10 +62,13 @@ abstract class IdentityDriftSlicesShard(shard: Int) extends AnyFlatSpec with Mat
       // or waits with no film, never another film than the full data's
       withClue("temporary wrong takes (R1): ")(outcome.findings.wrong.map { case (seed, w) => s"${w.line} [seed $seed; ${again(seed.toLong)}]" }
         .distinct shouldBe empty)
-      // the in-between values change at most once, straight to the settled take (TakeFlips.unsteady, the one rule the
-      // what-if's cold start judges too): measured beside R1, held with its fix
-      if (outcome.findings.unsteady.nonEmpty) info(s"in-between: ${outcome.findings.unsteady.size} served film(s) changed more than once: " +
-        outcome.findings.unsteady.map { case (seed, u) => s"${u.line} [seed $seed]" }.mkString("; "))
+      // the served value changes at most once, straight to the settled take, with no value in between (TakeFlips.unsteady,
+      // the one rule the what-if's cold start judges too): held, but for R1's waits with no film, the one known cause
+      // (TakeFlips.Unsteady.inBetween), counted
+      val (inBetween, waits) = outcome.findings.unsteady.partition(_._2.inBetween)
+      if (waits.nonEmpty) info(s"R1's waits with no film: ${waits.size} served film(s) changed more than once only by waiting")
+      withClue("values served in between: ")(inBetween.map { case (seed, u) => s"${u.line} [seed $seed; ${again(seed.toLong)}]" }
+        .distinct shouldBe empty)
     }
   }
 }
