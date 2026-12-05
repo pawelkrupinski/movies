@@ -213,9 +213,19 @@ lazy val itRowSettings = rowSettings("IT_ROW", IntegrationTest, Seq("identity" -
 // nightly live-sites.yml, which opens an issue and gates nothing). LiveSitesTaggedSpec fails a spec reaching a live
 // probe without the tag. Excluding a tag nothing carries (web's `it` tree) is harmless.
 lazy val LiveSitesTag = "integration.LiveSites"
-lazy val liveSitesSettings = Seq(
-  IntegrationTest / testOptions += Tests.Argument(TestFrameworks.ScalaTest,
-    if (sys.env.get("LIVE_SITES").exists(_.nonEmpty)) "-n" else "-l", LiveSitesTag))
+// The tag filters TESTS, not suites: ScalaTest still constructs every other suite, and a Mongo-backed one aborts on
+// construction where the job has no MONGODB_URI (live-sites.yml failed nightly from 2026-11-26 on that). So the live
+// run also selects the tagged suites BY NAME; LiveSitesWorkflowSpec holds this set equal to the `@LiveSites` specs.
+lazy val LiveSiteSuites = Set(
+  "integration.EnrichmentIntegrationSpec",
+  "integration.FilmwebIntegrationSpec",
+  "integration.MovieSitesIntegrationSpec")
+lazy val liveSitesSettings =
+  if (sys.env.get("LIVE_SITES").exists(_.nonEmpty)) Seq(
+    IntegrationTest / testOptions += Tests.Argument(TestFrameworks.ScalaTest, "-n", LiveSitesTag),
+    IntegrationTest / testOptions += Tests.Filter(LiveSiteSuites))
+  else Seq(
+    IntegrationTest / testOptions += Tests.Argument(TestFrameworks.ScalaTest, "-l", LiveSitesTag))
 
 // The worker's ~6,300 unit tests on one runner were CPU-bound too (409 s of suites at 4 cores, 2026-10-15), split into
 // rows. THE HEAVY ROWS (2026-10-28, the owner: the suites that replay whole recordings or captures "don't belong in a

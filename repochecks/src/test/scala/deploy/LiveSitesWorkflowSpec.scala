@@ -15,7 +15,9 @@ class LiveSitesWorkflowSpec extends AnyFlatSpec with Matchers {
 
   "build.sbt" should "leave the LiveSites tag out of every integration run, and select it only under LIVE_SITES" in {
     build should include("""lazy val LiveSitesTag = "integration.LiveSites"""")
-    build should include("""get("LIVE_SITES").exists(_.nonEmpty)) "-n" else "-l", LiveSitesTag""")
+    build should include("""get("LIVE_SITES").exists(_.nonEmpty)) Seq(""")
+    build should include("""Tests.Argument(TestFrameworks.ScalaTest, "-n", LiveSitesTag)""")
+    build should include("""Tests.Argument(TestFrameworks.ScalaTest, "-l", LiveSitesTag)""")
     build.linesIterator.count(_.contains(".settings(itReportSettings, itRowSettings, liveSitesSettings)")) shouldBe 2
     build should include("""addCommandAlias("itAll", "all web/IntegrationTest/test worker/IntegrationTest/test")""")
   }
@@ -37,5 +39,17 @@ class LiveSitesWorkflowSpec extends AnyFlatSpec with Matchers {
     RepoFile.read(".github/workflows/main.yml") should not include "itLive"
     RepoFile.read(".github/workflows/ci.yml") should not include "itLive"
     RepoFile.read(".github/workflows/ci.yml") should not include "LIVE_SITES"
+  }
+
+  // A tag filters tests, not suites: every other suite is still constructed, and a Mongo one aborts where the job has no
+  // MONGODB_URI. The live run selects its suites by name, so the set must be exactly the tagged specs.
+  it should "select exactly the @LiveSites specs by name, so no Mongo-backed suite is constructed" in {
+    val tagged = RepoFile.listed("worker/src/it/scala")(_.getName.endsWith(".scala"))
+      .filter(f => RepoFile.read(f.getPath).contains("\n@LiveSites\n")).map(_.getName.stripSuffix(".scala")).toSet
+    val suites = build.substring(build.indexOf("lazy val LiveSiteSuites"), build.indexOf("lazy val liveSitesSettings"))
+    val named  = """"integration\.(\w+)"""".r.findAllMatchIn(suites).map(_.group(1)).toSet
+    tagged should not be empty
+    named shouldBe tagged
+    build should include("Tests.Filter(LiveSiteSuites)")
   }
 }
