@@ -1,7 +1,7 @@
 # UNIT TESTS FOR THE AGREEMENT STAGE ALERTS.
 #
-# IdentityAgreementBackfillStalled fires for DE's 510 incomplete clusters held six hours across a worker restart, and
-# stays quiet for ES's backlog that drained. The cost regressions fire for DE's periodic agreement phase going from 30 s
+# IdentityAgreementBackfillStalled fires for PL's 43 incomplete clusters not falling in three hours, and stays quiet for
+# DE's backfill falling 500 an apply and UK's 0 from boot. The cost regressions fire for DE's periodic agreement phase going from 30 s
 # and 1.5 GB a projection to 85 s and 6 GB, and stay quiet for the same move in the hour after a worker start.
 # IdentityStagingEventsDropped fires for PL dropping three events and stays quiet for UK, seeded at 0.
 # IdentityInputGateStuck fires for DE's oldest held listing past the 10-minute bound and for UK holding 1,500, both across
@@ -126,24 +126,37 @@ tests:
       - eval_time: 95m
         alertname: IdentityAgreementValidationDrifted
         exp_alerts: []
-  # DE never drains its backlog, the worker restarting at minute 120; ES drains its in under two hours.
-  - interval: 1m
+  # IdentityAgreementBackfillStalled: DE's backfill falling by 500 an apply is quiet, as is UK at 0 from boot; PL stuck at
+  # 43 for the whole window fires.
+  - interval: 30m
     input_series:
-      - series: 'kinowo_worker_identity_agreement_clusters{job="kinowo-worker",instance="kinowo-worker-de",country="de",state="incomplete"}'
-        values: '510x120 stale _x2 510x300'
-      - series: 'kinowo_worker_identity_agreement_clusters{job="kinowo-worker",instance="kinowo-worker-es",country="es",state="incomplete"}'
-        values: '50x100 0x322'
+      - series: 'kinowo_worker_identity_agreement_clusters{country="de",state="incomplete",instance="w1"}'
+        values: '1597 1097 597 97 0 0 0 0 0 0 0 0'
+      - series: 'kinowo_worker_identity_agreement_clusters{country="uk",state="incomplete",instance="w1"}'
+        values: '0x11'
+      - series: 'kinowo_worker_identity_agreement_clusters{country="pl",state="incomplete",instance="w1"}'
+        values: '43x11'
+    alert_rule_test:
+      - eval_time: 5h
+        alertname: IdentityAgreementBackfillStalled
+        exp_alerts:
+          - exp_labels: { domain: identity, severity: warning, country: pl, instance: w1, state: incomplete }
+            exp_annotations:
+              summary: "pl: 43 agreement verdicts still to decide again, none in 3 hours"
+              description: "The agreement backfill after a rules change decides a budget of stored verdicts an apply, and the count of those left has not fallen in three hours. Worker diagnostics, the agreement panels; is the projection running (IdentityProjectionStale), and does the worker log an agreement apply error?"
+
+  # IdentityAgreementBackfillStalled stays quiet while a backfill is going on: DE still above 0 every sample of the
+  # window but falling 500 an apply (the delta clause holds it), and UK at 0 from boot (the min clause holds it).
+  - interval: 30m
+    input_series:
+      - series: 'kinowo_worker_identity_agreement_clusters{country="de",state="incomplete",instance="w1"}'
+        values: '6000-500x11'
+      - series: 'kinowo_worker_identity_agreement_clusters{country="uk",state="incomplete",instance="w1"}'
+        values: '0x11'
     alert_rule_test:
       - eval_time: 5h
         alertname: IdentityAgreementBackfillStalled
         exp_alerts: []
-      - eval_time: 6h30m
-        alertname: IdentityAgreementBackfillStalled
-        exp_alerts:
-          - exp_labels: { domain: identity, severity: warning, country: de }
-            exp_annotations:
-              summary: "de: 510 agreement clusters have stayed incomplete for 6 hours"
-              description: "The agreement stage has had clusters with unread verdicts for six hours without draining them. Its per-projection progress is in VictoriaLogs `country:<cc> \"agreement\"`; the worker diagnostics dashboard draws the clusters by state."
 
   # A projection every 10 minutes: a day at 30 s / 1.5 GB (the (20,40] and (1e9,2e9] buckets), then 4 hours at
   # 85 s / 6 GB ((60,90] and (4e9,8e9]). The worker has run since epoch 0.

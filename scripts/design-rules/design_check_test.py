@@ -28,6 +28,7 @@ import exemptions  # noqa: E402
 import extractors  # noqa: E402
 from code_tools import js_quality_tools  # noqa: E402
 import tool_git  # noqa: E402
+import mobile_quality_ratchet  # noqa: E402
 import naming  # noqa: E402
 import optional_booleans  # noqa: E402
 import packages  # noqa: E402
@@ -104,6 +105,30 @@ class OptionalBooleanTest(unittest.TestCase):
                   "def d(x: bool, y: Optional[str], z: int | None, w: bool | int): ...\n"
                   "# def e(x: Optional[bool])\nNOTE = 'bool | None'\n")
         self.assertEqual(5, py("tools/t.py", source).optional_booleans)
+
+    def test_swift_counts_bool_question_and_optional_bool_but_not_comments_or_strings(self) -> None:
+        text = ('struct A {\n  var a: Bool?\n  var b: Optional< Bool > = nil\n  func c() -> [String: Bool?] { [:] }\n'
+                '  // var d: Bool?\n  /* var e: Bool? */\n  let f = "Bool?"\n  let g = """\n  Bool?\n  """\n'
+                '  var h: Bool = true\n  var i: Int?\n  var j: Bool?\n}\n')
+        self.assertEqual(4, optional_booleans.swift_count(text))
+
+    def test_kotlin_counts_boolean_question_but_not_comments_or_strings(self) -> None:
+        text = ('data class A(\n  val a: Boolean? = null,\n  val b: List<Boolean?>,\n  val c: Boolean,\n  val d: Int?,\n'
+                '  // val e: Boolean?\n  /** [f] is a Boolean? */\n  val g: String = "Boolean?",\n  val h: Boolean?\n)\n')
+        self.assertEqual(3, optional_booleans.kotlin_count(text))
+
+    def test_the_mobile_files_are_the_mobile_quality_ratchets_production_code(self) -> None:
+        for language, suffix in (("swift", ".swift"), ("kotlin", ".kt")):
+            for path in ("ios/Kinowo/A", "ios/Tests/A", "ios/KinowoUITests/A", "android/app/src/main/j/A", "android/app/src/test/j/A",
+                         "android/app/src/tuning/j/A", "android/app/src/noTuning/j/A", "android/app/src/androidTest/j/A"):
+                self.assertEqual(mobile_quality_ratchet.held(language, path + suffix), extractors.mobile_held(language, path + suffix),
+                                 (language, path))
+
+    def test_swift_and_kotlin_files_are_rows_of_their_own_language(self) -> None:
+        self.assertEqual("swift", extractors.language_of("ios/Kinowo/A.swift"))
+        self.assertEqual("kotlin", extractors.language_of("android/app/src/main/j/A.kt"))
+        self.assertIn(("optional-boolean", "ios/Kinowo/Models/Film.swift"), exemptions.keys(ROOT))
+        self.assertIn(("optional-boolean", "android/app/src/main/java/pl/kinowo/model/Film.kt"), exemptions.keys(ROOT))
 
     def test_a_file_with_one_is_a_row_and_a_clean_one_is_none(self) -> None:
         dirty = py("tools/t.py", "def a(x: bool | None): ...\n")

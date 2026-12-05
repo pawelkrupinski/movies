@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
 import imports  # noqa: E402
 import python_facts  # noqa: E402
 import report as py_quality  # noqa: E402  (scripts/py-quality/report.py: the measured files and their parse)
+import optional_booleans  # noqa: E402
 import scala_names  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
@@ -87,15 +88,36 @@ def js_modules(git: tool_git.Git, added: Set[str], modules_json: str = "") -> Mo
         return read_js(os.path.join(out, "modules.json"), added)
 
 
+def read_source(root: str, path: str) -> str:
+    with open(os.path.join(root, path), encoding="utf-8", errors="replace") as f:
+        return f.read()
+
+
 def scala_modules(root: str, added: Set[str]) -> Modules:
-    out: Modules = {}
-    for path in scala_names.sources(root):
-        with open(os.path.join(root, path), encoding="utf-8", errors="replace") as f:
-            out[path] = scala_names.module(path, f.read(), path in added)
-    return out
+    return {path: scala_names.module(path, read_source(root, path), path in added) for path in scala_names.sources(root)}
 
 
-LANGUAGES = ("scala", "py", "js")
+MOBILE_COUNTS = {"swift": optional_booleans.swift_count, "kotlin": optional_booleans.kotlin_count}
+# The production Swift and Kotlin: scripts/ci/mobile_quality_ratchet.py's `held` (design_check_test pins the two together).
+MOBILE_PRODUCTION = {"swift": ("ios/Kinowo/",), "kotlin": ("/src/main/", "/src/tuning/", "/src/noTuning/")}
+MOBILE_SUFFIX = {"swift": ".swift", "kotlin": ".kt"}
+
+
+def mobile_held(language: str, path: str) -> bool:
+    roots = MOBILE_PRODUCTION[language]
+    inside = path.startswith(roots) if language == "swift" else path.startswith("android/") and any(r in path for r in roots)
+    return inside and path.endswith(MOBILE_SUFFIX[language])
+
+
+def mobile_modules(git: tool_git.Git, language: str, added: Set[str]) -> Modules:
+    """The production Swift or Kotlin files, each with only what the optional-boolean rule reads: the other general rules
+    measure no mobile code (the mobile quality ratchet holds its limits)."""
+    return {path: Module(language=language, path=path, package=os.path.dirname(path), new=path in added,
+                         optional_booleans=MOBILE_COUNTS[language](read_source(git.root, path)))
+            for path in git.lines("ls-files") if mobile_held(language, path)}
+
+
+LANGUAGES = ("scala", "py", "js", "swift", "kotlin")
 
 
 def language_of(part: str) -> str:
@@ -103,6 +125,10 @@ def language_of(part: str) -> str:
     path = part.split("->", 1)[0].split(":", 1)[0]
     if path.endswith(".scala"):
         return "scala"
+    if path.endswith(".swift"):
+        return "swift"
+    if path.endswith(".kt"):
+        return "kotlin"
     if path.startswith(JS_ROOTS):
         return "js"
     return "py"
@@ -112,7 +138,8 @@ def by_language(git: tool_git.Git, languages: Set[str], ranges: List[str], modul
     """Each asked language's modules."""
     added = added_files(git, ranges)
     readers = {"scala": lambda: scala_modules(git.root, added), "py": lambda: python_modules(git.root, added),
-               "js": lambda: js_modules(git, added, modules_json)}
+               "js": lambda: js_modules(git, added, modules_json),
+               "swift": lambda: mobile_modules(git, "swift", added), "kotlin": lambda: mobile_modules(git, "kotlin", added)}
     return {language: readers[language]() for language in LANGUAGES if language in languages}
 
 

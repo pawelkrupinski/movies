@@ -593,7 +593,7 @@
     },
     "IdentityAgreementBackfillStalled": {
       "episodes": 0,
-      "file": "identity-matching.rules",
+      "file": "identity-agreement.rules",
       "firing_fraction": 0.0,
       "for": "0s",
       "observed_firing_fraction": 0.0,

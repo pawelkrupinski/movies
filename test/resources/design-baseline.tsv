@@ -3,7 +3,7 @@
 # general rule (test/resources/design-rules.tsv), frozen:
 #   suffix / abbreviation <file>:<name>                 Naming:
 #   effect / state / import-io <file>, effect <file>:<files|storage|network>, mixed <file>:<function>,
-#   optional-boolean <file> (`Option[Boolean]`, `bool | None`, `boolean | null`)   Design:
+#   optional-boolean <file> (`Option[Boolean]`, `bool | None`, `boolean | null`, `Bool?`, `Boolean?`)   Design:
 #   fanout <file>, databag <file>:<type>, datafanout <file>, distance / unplaced / dircycle <directory>,
 #   layer <from>-><to>                                  Coupling:
 # A row may only fall (update records it, no trailer); a row added or raised lands only with its kind's trailer.
@@ -1337,6 +1337,8 @@ mixed	scripts/unmatched_census.py:write_clusters	6
 mixed	scripts/venue_replay.py:Options.word	8
 mixed	scripts/venue_replay.py:Replay.prod	6
 mixed	scripts/venue_replay.py:Replay.replay	8
+optional-boolean	android/app/src/main/java/pl/kinowo/deeplink/DeepLink.kt	1
+optional-boolean	android/app/src/main/java/pl/kinowo/model/ClientSupport.kt	1
 optional-boolean	common/src/main/scala/models/MovieRecord.scala	1
 optional-boolean	common/src/main/scala/services/titles/YearWindow.scala	3
 optional-boolean	common/src/main/scala/tools/Versioned.scala	1
@@ -1351,6 +1353,9 @@ optional-boolean	infra/nix/files/nixos_auto_apply/applier_verdict.py	1
 optional-boolean	infra/version-dashboard/src/mobile-release/plan.ts	1
 optional-boolean	infra/version-dashboard/src/mobile-release/release.ts	1
 optional-boolean	infra/version-dashboard/src/shared/exec.ts	1
+optional-boolean	ios/Kinowo/ContentView.swift	1
+optional-boolean	ios/Kinowo/Models/ClientSupport.swift	1
+optional-boolean	ios/Kinowo/Models/DeepLink.swift	1
 optional-boolean	scripts/ci/archive_recording.py	1
 optional-boolean	scripts/ci/drift_debounce.py	2
 optional-boolean	scripts/ci/identity_takes_check_runs.py	1

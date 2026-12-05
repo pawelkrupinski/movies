@@ -30,21 +30,28 @@ groups:
 
   - name: identity-agreement
     rules:
-      # THE BACKFILL HAS LEFT CLUSTERS INCOMPLETE FOR SIX HOURS. A healthy backlog drains within a few projections;
-      # one that never reaches 0 is a stage reading nothing (an answer store refusing, a budget spent every time).
-      # `last_over_time(...[10m])` bridges a worker restart's scrape gap, which would otherwise reset the hold.
+      # THE AGREEMENT BACKFILL STOPPED SHORT OF 0.
+      #
+      # `kinowo_worker_identity_agreement_clusters{state="incomplete"}` (worker IdentityAgreementMetrics) is the number of
+      # stored agreement verdicts decided under other rules and still to decide again after a deploy that moved
+      # `AgreementStage.RulesVersion`. The stage decides `BackfillPerApply` (500) of them an apply, so it falls every
+      # projection until 0, and stays at 0 once done (the series is exported at 0 from boot). Above 0 and not lower
+      # than three hours ago is a backfill that is not going on: the verdicts stand as they were, with their
+      # incomplete receipts.
       - alert: IdentityAgreementBackfillStalled
-        expr: max by (country) (last_over_time(kinowo_worker_identity_agreement_clusters{state="incomplete"}[10m])) > 0
-        for: 6h
+        expr: |
+          min_over_time(kinowo_worker_identity_agreement_clusters{state="incomplete"}[3h]) > 0
+          and
+          delta(kinowo_worker_identity_agreement_clusters{state="incomplete"}[3h]) >= 0
         labels:
           severity: warning
           domain: identity
         annotations:
-          summary: "{{ $labels.country }}: {{ $value }} agreement clusters have stayed incomplete for 6 hours"
+          summary: "{{ $labels.country }}: {{ $value }} agreement verdicts still to decide again, none in 3 hours"
           description: >-
-            The agreement stage has had clusters with unread verdicts for six hours without draining them. Its
-            per-projection progress is in VictoriaLogs `country:<cc> "agreement"`; the worker diagnostics
-            dashboard draws the clusters by state.
+            The agreement backfill after a rules change decides a budget of stored verdicts an apply, and the count of
+            those left has not fallen in three hours. Worker diagnostics, the agreement panels; is the projection
+            running (IdentityProjectionStale), and does the worker log an agreement apply error?
 
       # THE MODEL'S INPUT GATE IS STUCK. A held listing waits on its own family questions, venue page and posters, asked
       # ahead of the agreement's queue: seconds to minutes (11-07..11-11: the oldest under 300 s, the hour's p99 under

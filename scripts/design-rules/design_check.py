@@ -19,7 +19,7 @@ fall; a new row, or a frozen row rising, fails unless its commit carries the kin
 Scala's own fan-out, distance, layers, cycles and data guard stay project/Coupling.scala's (read from the class files);
 Scala is held here for its names and its `mixed` functions (scala_names.py reads both from the text).
 
-  design_check.py check  [--root DIR] [--range A..B]... [--languages scala,py,js] [--js-modules FILE]
+  design_check.py check  [--root DIR] [--range A..B]... [--languages scala,py,js,swift,kotlin] [--js-modules FILE]
       the asked languages' rows held (each pre-push check holds its own); exit 1 on a violation, 2 on an error
   design_check.py update [--root DIR] [--js-modules FILE]                     the baseline rewritten from the measure
 The blocking permutation rule and the action-name warning are naming_lint.py's, over the same modules."""
@@ -63,7 +63,7 @@ HEADER = """# THE DESIGN BASELINE (scripts/design-rules/design_check.py update w
 # general rule (test/resources/design-rules.tsv), frozen:
 #   suffix / abbreviation <file>:<name>                 Naming:
 #   effect / state / import-io <file>, effect <file>:<files|storage|network>, mixed <file>:<function>,
-#   optional-boolean <file> (`Option[Boolean]`, `bool | None`, `boolean | null`)   Design:
+#   optional-boolean <file> (`Option[Boolean]`, `bool | None`, `boolean | null`, `Bool?`, `Boolean?`)   Design:
 #   fanout <file>, databag <file>:<type>, datafanout <file>, distance / unplaced / dircycle <directory>,
 #   layer <from>-><to>                                  Coupling:
 # A row may only fall (update records it, no trailer); a row added or raised lands only with its kind's trailer."""
@@ -80,6 +80,8 @@ Row = Tuple[str, str, float]
 
 def language_rows(language: str, modules: Dict[str, Module], rules: rules_table.Rules) -> List[Row]:
     out = naming.rows(modules.values(), rules) + optional_booleans.rows(modules.values())
+    if language in ("swift", "kotlin"):  # no other general rule measures mobile code (the mobile quality ratchet holds its limits)
+        return out
     if language == "scala":  # its coupling, data, mixed and other design measures are the build's (project/Coupling.scala,
         return out           # project/MixedEffects.scala with the quality module: scala-mixed-baseline.tsv)
     collaborating = collaborators.collaborators(modules, rules)

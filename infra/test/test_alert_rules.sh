@@ -117,8 +117,9 @@ done
 # ones that matter (every alert has a firing and a quiet case; a long hold over a worker gauge
 # rides out a restart) and whether every label matcher, here and on the dashboards, names the
 # label values the fleet really produces (test_label_shapes.py, against label-values.json), and
-# whether every metric name they read exists (test_metric_names.py, against metric-names.json).
-for check in test_alert_rule_coverage.py test_label_shapes.py test_metric_names.py; do
+# whether every metric name they read exists (test_metric_names.py, against metric-names.json), and
+# whether every alert name is defined once across the rule files (test_alert_rule_names.py).
+for check in test_alert_rule_coverage.py test_alert_rule_names.py test_label_shapes.py test_metric_names.py; do
   if out="$(python3 "$here/$check" 2>&1)"; then
     echo "  ok  $check"
     # A check may pass with a warning (a stale snapshot): surface its GitHub annotation.
