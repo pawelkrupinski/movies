@@ -63,5 +63,15 @@ that is at most 1 in 183 links, and the what-if below found no such take moved.
 
 ## What-if
 
-See the commit message and the published `identity-what-if-verdicts` asset for this change: every moved take with its
-judgement.
+`scripts/identity-what-if --base 295e435ca4 --head ac61617033 --all pl us uk de es` (2026-12-06, the mirror's UK listings
+carrying Indy ids: 445 films at 25 venues; published as `what-if-verdict-f13356e1a8a074527a97d08626367e53.json`): PL,
+US, DE, ES 0 takes moved; UK 4 model takes, 2 final, no transient. Every final move is a cure:
+
+- Regent Street Cinema London's and Scotsman Picturehouse Edinburgh's "Miracle on 34th Street", 10510 (the 1994 remake,
+  prod's take) -> 11881 (the 1947 original): Indy links 11881 at both, and both pages credit George Seaton, Edmund Gwenn
+  and Maureen O'Hara at 97 and 92 minutes (the remake runs 114). The link had been overruled by the remake's backers
+  among the title's other venues.
+- Model only (the final take unchanged): Scotsman's "Festive Fizz & Flick: Miracle On 34th Street" gains 11881 (prod's
+  take); Empire Theatre Halstead's "Miracle on 34th Street 1947" moves 11881 -> none in the model, its final take kept.
+
+Nuisance Bear does not move: Grosvenor keeps 1595210, as the spec says.
