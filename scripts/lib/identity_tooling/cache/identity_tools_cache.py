@@ -2,6 +2,7 @@
 every command reads through: `Tools` holds the collaborators of one call and the stream its answer is written to."""
 from __future__ import annotations
 
+import os
 from typing import List, TextIO
 
 from identity_tooling.cache.identity_captures import Captures
@@ -12,6 +13,9 @@ from identity_tooling.cache.identity_recordings import Recordings
 from identity_tooling.base.identity_tree_seeds import Seeds
 from identity_tooling.cache.identity_trees import Trees, tools_hash
 from governor.jvm_gate import compose_gate
+from seams.tool_clock import SystemClock
+from seams.tool_locks import KernelLockFiles, Locks as UseLocks
+from identity_tooling.cache.identity_tree_eviction import TreeEviction
 
 
 class Tools:
@@ -22,7 +26,10 @@ class Tools:
         self.locks = Locks(ctx)
         self.seeds = Seeds(ctx)
         self.captures = Captures(ctx, self.locks)
-        self.trees = Trees(ctx, self.locks, self.seeds)
+        refs = os.path.join(ctx.cache, "refs")
+        use_locks = UseLocks(KernelLockFiles.at(os.path.join(ctx.cache, "locks")))
+        self.trees = Trees(ctx, self.locks, self.seeds, TreeEviction(ctx.files, use_locks, refs, ctx.tree_keep,
+                                                                      ctx.tree_grace, SystemClock()))
         self.classpaths = Classpaths(ctx, self.locks, lambda: compose_gate(ctx.env, lambda: ctx.repo, ctx.say, ctx.cache))
         self.recordings = Recordings(ctx, self.locks)
 

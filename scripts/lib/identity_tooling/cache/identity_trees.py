@@ -7,6 +7,7 @@ compile would be a mix, and each would run the other's code): the first set of t
 (target/identity-tools/tools-hash); a checkout with other tool files gets refs/<sha>-t<hash of its tool files>.
 
   Trees(ctx, locks, seeds).tree(ref, files) -> the tree holding exactly this checkout's tool files
+  (every tree laid out is used, and the cache kept to KINOWO_IDENTITY_TREE_KEEP trees: identity_tree_eviction.py)
   Trees.tree_judgements(sha, tree)          the ref's judgements in <tree> (a tree laid out before they were, too): the
                                             worker's build bundles them as a resource (build.sbt) and fails to compile
                                             without them
@@ -25,6 +26,7 @@ from processes import machine
 from identity_tooling.base.identity_context import JUDGEMENTS, Context, Failed
 from identity_tooling.base.identity_lock import Locks
 from identity_tooling.base.identity_tree_seeds import Seeds
+from identity_tooling.cache.identity_tree_eviction import LAST_USED, TreeEviction
 
 MARK = ".identity-tree-whole"
 TOOLS_DIR = os.path.join("target", "identity-tools")
@@ -45,8 +47,8 @@ def tools_hash(repo: str, files: Sequence[str]) -> str:
 
 
 class Trees:
-    def __init__(self, ctx: Context, locks: Locks, seeds: Seeds) -> None:
-        self.ctx, self.locks, self.seeds = ctx, locks, seeds
+    def __init__(self, ctx: Context, locks: Locks, seeds: Seeds, eviction: TreeEviction) -> None:
+        self.ctx, self.locks, self.seeds, self.eviction = ctx, locks, seeds, eviction
 
     @staticmethod
     def whole(directory: str) -> bool:
@@ -65,9 +67,13 @@ class Trees:
             return self.claimed(ref, sha, directory, files)
 
     def laid_out(self, ref: str, sha: str, directory: str, lock: str) -> None:
-        if not self.whole(directory):
+        built = not self.whole(directory)
+        if built:
             with self.locks.held(lock):
                 self.layout(ref, sha, directory)
+        self.eviction.use(os.path.basename(directory))
+        if built:  # outside the layout's lock: removing the oldest trees is IO of its own
+            self.eviction.evict(os.path.basename(directory))
         self.tree_judgements(sha, directory)
 
     def claimed(self, ref: str, sha: str, directory: str, files: Sequence[str]) -> str:
@@ -147,6 +153,7 @@ class Trees:
         self.archive_into(part, sha, EXCLUDED)
         self.tree_judgements(sha, part)
         self.seeded(part, directory, sha)
+        self.ctx.files.write_text(os.path.join(part, LAST_USED), "")  # used now: no eviction before its first user claims it
         self.ctx.files.write_text(os.path.join(part, MARK), "")
         os.rename(part, directory)
 

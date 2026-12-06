@@ -19,6 +19,7 @@ replacement) or `InMemoryDisk` (a dict), held alike by tool_files_test.py's cont
   files.read_bytes(path) -> bytes / files.size(path) -> int
   with files.scratch(prefix) as directory:        a new empty directory, removed with all below it after the block
   files.mtime(path) -> float                      seconds since the epoch; FileNotFoundError when there is none
+  files.remove_tree(path)                         a directory and all below it; nothing there is fine
   files.make_directories(path)                    the directory and those above it
   files.rename(source, target) -> bool            renamed whole (a directory too; a file replaces a file); False when
                                                   it could not be (onto a filled directory, a kind onto the other: rename(2))
@@ -325,6 +326,10 @@ class Files:
 
     def mtime(self, path: str) -> float:
         return self.disk.mtime(self.path(path))
+
+    def remove_tree(self, path: str) -> None:
+        """A directory and all below it; nothing there is fine."""
+        self.disk.remove_tree(self.path(path))
 
     def make_directories(self, path: str) -> None:
         self.disk.make_directories(self.path(path))

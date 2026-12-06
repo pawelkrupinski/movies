@@ -131,6 +131,14 @@ class Contract:
                 self.f.write_text(f"{one}/deep/x.txt", "x")
             self.assertFalse(self.f.exists(one) or self.f.exists(two))
 
+        def test_remove_tree_takes_a_directory_with_all_below_it_and_nothing_is_fine(self) -> None:
+            self.f.write_text("tree/deep/x.txt", "x")
+            self.f.write_text("treehouse/y.txt", "y")
+            self.f.remove_tree("tree")
+            self.f.remove_tree("tree")
+            self.assertFalse(self.f.exists("tree"))
+            self.assertTrue(self.f.is_file("treehouse/y.txt"))
+
         def test_mtime_is_a_written_files(self) -> None:
             self.f.write_text("a.txt", "x")
             self.assertIsInstance(self.f.mtime("a.txt"), float)

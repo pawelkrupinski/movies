@@ -260,6 +260,30 @@ check "a ref's new variant tree is seeded from the ref's own compiled tree, its 
 rm -f "$repo/tool.txt"
 rm -rf "$work/cache/refs"
 
+# the ref trees' cache is kept to KINOWO_IDENTITY_TREE_KEEP: after a layout the least recently used trees go, never one
+# a live process holds a use lock of, never the one just built (a cache that only grew filled a disk, 2026-12-06)
+rm -rf "$work/cache/refs"
+scratch_git "$repo" commit -q --allow-empty -m "third"
+third=$(scratch_git "$repo" rev-parse HEAD)
+scratch_git "$repo" commit -q --allow-empty -m "fourth"
+fourth=$(scratch_git "$repo" rev-parse HEAD)
+second=$(scratch_git "$repo" rev-list --reverse HEAD | sed -n 2p)
+trees_kept() { find "$work/cache/refs" -mindepth 1 -maxdepth 1 | sed 's|.*/||' | sort | tr '\n' ' '; }
+capped() { ( export KINOWO_IDENTITY_TREE_KEEP=2 KINOWO_IDENTITY_TREE_GRACE_SECONDS=0; tools identity_tree "$1" > /dev/null ); }
+capped "$legacy"; capped "$second"
+python3 -c 'import sys, time; sys.path.insert(0, sys.argv[1]); from seams.tool_locks import KernelLockFiles
+assert KernelLockFiles.at(sys.argv[2]).hold("use-" + sys.argv[3] + "-1"); print("held", flush=True); time.sleep(120)' \
+  "$REPO_ROOT/scripts/lib" "$work/cache/locks" "$legacy" > "$work/holder.out" &
+holder=$!
+until grep -q held "$work/holder.out" 2>/dev/null; do sleep 0.1; done
+capped "$third"
+check "past its budget the oldest unused tree goes, the one a live process uses stays, and so does the new one" \
+  "$(printf '%s %s ' "$legacy" "$third" | tr ' ' '\n' | sort | tr '\n' ' ')" "$(trees_kept)"
+kill "$holder"; wait "$holder" 2>/dev/null
+capped "$fourth"
+check "...and once nothing uses it, the next build removes it" "$(printf '%s\n%s\n' "$third" "$fourth" | sort | tr '\n' ' ')" "$(trees_kept)"
+rm -rf "$work/cache/refs"
+
 # identity_capture: an artifact lacking the country's capture is a failure, not an empty directory
 mkdir -p "$work/artifacts/identity-capture-uk"
 cat > "$work/bin/gh" <<'STUB'
