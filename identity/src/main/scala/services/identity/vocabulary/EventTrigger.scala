@@ -81,12 +81,12 @@ final class EventTrigger(run: () => Boolean, debounce: MovieChangeStream.Debounc
   /** The run `change` scheduled: the bursts it gathers cleared, the pending run its own no longer. A run that throws is
    *  logged and tried again as one that did not settle: thrown into the scheduler, nothing would ever run it again. */
   private def fire(change: Long): Unit = {
-    state.modify(s => (s.copy(bursts = Map.empty), ()))
+    state.update(_.copy(bursts = Map.empty))
     pending.updateAndGet(p => if (p.change == change) p.copy(future = None) else p)
     val settled =
       try run()
       catch { case scala.util.control.NonFatal(e) => logger.warn("event trigger: the run failed; trying it again", e); false }
-    if (settled) state.modify(s => (s.copy(backoff = RetryAfter), ())) else retry()
+    if (settled) state.update(_.copy(backoff = RetryAfter)) else retry()
   }
 }
 

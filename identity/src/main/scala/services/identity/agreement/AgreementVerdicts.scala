@@ -81,7 +81,7 @@ final class InMemoryAgreementVerdicts extends AgreementVerdicts {
   def all(): Seq[StoredVerdict] = kept.get.values.toSeq
   def replace(removed: Set[String], added: Seq[StoredVerdict]): Unit = {
     val written = added.map(v => v.id -> stored(v))
-    kept.modify(held => (held -- removed ++ written, ()))
+    kept.update(held => held -- removed ++ written)
   }
 }
 

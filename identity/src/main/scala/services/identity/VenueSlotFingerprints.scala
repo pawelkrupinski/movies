@@ -31,7 +31,7 @@ final class InMemoryVenueSlotFingerprints extends VenueSlotFingerprints {
   def all(): Set[Long] = kept.get
   def update(added: Set[Long], removed: Set[Long]): Unit = {
     val written = added.map(stored)
-    kept.modify(held => (held -- removed ++ written, ()))
+    kept.update(held => held -- removed ++ written)
   }
 }
 

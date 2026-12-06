@@ -52,7 +52,7 @@ final class InMemoryIdentityModelStore extends IdentityModelStore {
   def families(): Seq[StoredFamily] = kept.get.values.toSeq
   def replace(removed: Set[String], added: Seq[StoredFamily]): Unit = {
     val written = added.map(f => f.id -> stored(f))
-    kept.modify(held => (held -- removed ++ written, ()))
+    kept.update(held => held -- removed ++ written)
   }
   def rulesVersion: Option[String] = rules.get()
   def recordRulesVersion(version: String): Unit = rules.set(Some(version))

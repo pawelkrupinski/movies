@@ -173,7 +173,7 @@ private[identity] final class CoalescedTraceWrites(write: (Set[String], Iterator
   /** Drops what waits, keeps nothing handed over later, and stops the writer thread -- interrupting a write under way --
    *  waiting for it to end, so nothing writes through a connection closed after this. */
   def close(): Unit = {
-    held.modify(_ => (Waiting.Closed, ()))
+    held.update(_ => Waiting.Closed)
     writer.shutdownNow()
     writer.awaitTermination(CoalescedTraceWrites.CloseWithin.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
     ()
