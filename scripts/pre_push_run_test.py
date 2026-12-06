@@ -329,6 +329,39 @@ class PyqualityTest(PushCase):
             self.assertIn("unknown option", done.stderr)
 
 
+class MetricAlertsTest(PushCase):
+    """metricalerts holds the generated absent-metric alerts current too (infra/test/app_metrics_absent.py): an alert
+    over an app metric changed without re-running its `--write` is refused before landing (Stage NixOS closures #207,
+    2026-12-06: ScrapeSourceBlocked landed with app-metrics-absent.rules stale, red only after landing)."""
+
+    def range_of(self, absent_exit: str) -> str:
+        head = self.change("an alerting rule", {
+            "scripts/python-venv": '#!/usr/bin/env bash\necho "$PWD/venv-bin"\n',
+            "scripts/pyyaml-requirements.txt": "PyYAML\n",
+            "infra/test/test_metric_alert_coverage.py": "print('coverage ok')\n",
+            "infra/test/app_metrics_absent.py":
+                f"import sys\nprint('stale: infra/nix/files/monitoring/rules/app-metrics-absent.rules')\n"
+                f"sys.exit({absent_exit})\n",
+            "infra/nix/files/monitoring/rules/a.rules": "groups: []\n"})
+        return f"{self.base}..{head}"
+
+    def run_metricalerts(self, absent_exit: str) -> Done:
+        return self.hook("--range", self.range_of(absent_exit),
+                         env={"PREPUSH_ONLY": "metricalerts", "PREPUSH_SKIP": "redgate"})
+
+    def test_stale_generated_absent_alerts_block(self):
+        done = self.run_metricalerts("1")
+        self.assertEqual(1, done.code, done.output)
+        self.assertIn("stale: infra/nix/files/monitoring/rules/app-metrics-absent.rules", done.stderr)
+        self.assertIn("app_metrics_absent.py --write", done.stderr)
+        self.assertIn("metricalerts FAILED", done.stderr)
+
+    def test_current_generated_absent_alerts_pass(self):
+        done = self.run_metricalerts("0")
+        self.assertEqual(0, done.code, done.output)
+        self.assertRegex(plain(done.stdout), r"pre-push metricalerts ok " + SECONDS)
+
+
 class ScriptTestsTest(PushCase):
     """The scripttests check: how it calls scripts/run-script-tests, natively, under the floor bash and on Linux."""
 

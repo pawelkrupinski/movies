@@ -123,7 +123,8 @@
 #                 an alert or has a row (metric, reason, owner) in test/resources/metrics-without-alerts.tsv; on a change
 #                 to the rule files, the Grafana alerts, the metric catalogue (what a new registration regenerates), a
 #                 metrics source (`*/src/main/*etrics*`), a fleet exporter (an infra/nix *.sh/*.nix or scripts/ci/*.py
-#                 echoing `# TYPE kinowo_`) or the TSV. Its PyYAML comes from the pinned venv scripts/python-venv builds
+#                 echoing `# TYPE kinowo_`) or the TSV; and infra/test/app_metrics_absent.py, the generated absent-metric alerts
+#                 current with the alerts they guard. Its PyYAML comes from the pinned venv scripts/python-venv builds
 #                 once (about a second)
 #   `catalogue`   scripts/tool_catalogue.py --check (about 2 s), on a change to any file docs/tools.md is rendered from -- a tool,
 #                 a workflow, a git hook, CLAUDE.md, a skill, scripts/tool-catalogue/ or the page itself: the paths are the
