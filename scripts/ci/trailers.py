@@ -214,7 +214,7 @@ def refusal(text: str, repo: Optional[tool_git.GitRepo] = None) -> str:
     lines = [f"commit-msg: {explain(m)}" for m in found]
     lines.append("Fixed shape: the trailers are the LAST paragraph, beside Co-Authored-By, no blank line between:")
     lines += ["    <subject>", "", "    <why, in prose>", "", *[f"    {m.text}" for m in found], "    Co-Authored-By: ..."]
-    return "\n".join(lines)
+    return "\n".join(lines) + "\n"
 
 
 def lint_arguments(argv: List[str]) -> bool:
@@ -225,9 +225,8 @@ def lint_arguments(argv: List[str]) -> bool:
 def main(argv: List[str]) -> int:
     if len(argv) == 2 and argv[0] == "check-message":
         said = refusal(Files.here().read_text(argv[1]))
-        if said:
-            print(said, file=sys.stderr)
-        return 1 if said else 0
+        print(said, end="", file=sys.stderr)
+        return int(bool(said))
     if not lint_arguments(argv):
         print("usage: trailers.py lint --range A..B [--range ...] | check-message FILE", file=sys.stderr)
         return 2
