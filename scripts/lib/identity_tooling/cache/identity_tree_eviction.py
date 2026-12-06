@@ -1,11 +1,11 @@
 """THE REF TREES' CACHE KEPT TO A BUDGET (scripts/lib; refs/<sha> of identity_trees.py): a laid-out tree is a built git
 ref (~740 MB, 43k files), and nothing removed one until 2026-12-06, when 872 of them (~600 GB) had filled the disk. After
-each layout the least recently USED trees go, until at most KINOWO_IDENTITY_TREE_KEEP (24) remain.
+each layout the least recently USED trees go, until at most KINOWO_IDENTITY_TREE_KEEP (24) remain, and one used within KINOWO_IDENTITY_TREE_GRACE_SECONDS (3600) is spared.
 
 A keep-N, not a size cap: trees are alike in size, so N is a size cap without walking 43k files a tree to measure it.
 
   to_evict(trees, in_use, built, keep, now, grace)   PURE: the names to remove, least recently used first
-  TreeEviction(files, locks, refs, keep, grace, clock)
+  TreeEviction.at(cache, files, env) / TreeEviction(files, locks, refs, keep, grace, clock)
     .use(name)     this process uses the tree for as long as it runs: a `use-<name>-<pid>` lock the kernel frees when
                    the process ends, and the tree's `.last-used` marker touched
     .evict(built)  the trees to_evict names, each moved aside whole, checked once more for a user, then removed
@@ -14,18 +14,21 @@ Never removed: a half (`<name>.part`, a layout or an eviction under way), the tr
 `use`s, and one used within the grace (a shell caller of `identity-tools tree` uses the path after the process ended)."""
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
-from typing import AbstractSet, List, Sequence, Set
+from typing import AbstractSet, List, Mapping, Sequence, Set
 
-from seams.tool_clock import Clock
+from seams.tool_clock import Clock, SystemClock
 from seams.tool_files import Files
-from seams.tool_locks import Locks
+from seams.tool_locks import KernelLockFiles, Locks
 from processes import machine
 
 LAST_USED = ".last-used"
 USE_LOCK = re.compile(r"use-(.+)-\d+")
 LOCKS = "locks"
+KEEP = ("KINOWO_IDENTITY_TREE_KEEP", 24)
+GRACE = ("KINOWO_IDENTITY_TREE_GRACE_SECONDS", 3600)
 HALF = (".part", )
 
 
@@ -51,6 +54,13 @@ class TreeEviction:
     def __init__(self, files: Files, locks: Locks, refs: str, keep: int, grace: int, clock: Clock) -> None:
         self.files, self.locks, self.refs, self.keep, self.grace, self.clock = files, locks, refs, keep, grace, clock
         self.own: Set[str] = set()
+
+    @staticmethod
+    def at(cache: str, files: Files, env: Mapping[str, str]) -> "TreeEviction":
+        """The cache's own: its use locks beside the other locks, the budget from the environment, the real clock."""
+        locks = Locks(KernelLockFiles.at(os.path.join(cache, LOCKS)))
+        keep, grace = (int(env.get(name) or default) for name, default in (KEEP, GRACE))
+        return TreeEviction(files, locks, os.path.join(cache, "refs"), keep, grace, SystemClock())
 
     def use(self, name: str) -> None:
         self.own.add(name)

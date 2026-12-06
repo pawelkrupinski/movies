@@ -43,8 +43,6 @@ class Context:
         self.gh_read = int(env.get("KINOWO_IDENTITY_GH_TIMEOUT") or 60)
         self.gh_download = int(env.get("KINOWO_IDENTITY_DOWNLOAD_TIMEOUT") or 1800)
         self.lock_wait = int(env.get("KINOWO_IDENTITY_LOCK_WAIT") or 3600)
-        self.tree_keep = int(env.get("KINOWO_IDENTITY_TREE_KEEP") or 24)
-        self.tree_grace = int(env.get("KINOWO_IDENTITY_TREE_GRACE_SECONDS") or 3600)
 
     @classmethod
     def from_environment(cls, env: MutableMapping[str, str], repo: str) -> "Context":

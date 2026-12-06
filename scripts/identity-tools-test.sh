@@ -271,11 +271,11 @@ second=$(scratch_git "$repo" rev-list --reverse HEAD | sed -n 2p)
 trees_kept() { find "$work/cache/refs" -mindepth 1 -maxdepth 1 | sed 's|.*/||' | sort | tr '\n' ' '; }
 capped() { ( export KINOWO_IDENTITY_TREE_KEEP=2 KINOWO_IDENTITY_TREE_GRACE_SECONDS=0; tools identity_tree "$1" > /dev/null ); }
 capped "$legacy"; capped "$second"
-python3 -c 'import sys, time; sys.path.insert(0, sys.argv[1]); from seams.tool_locks import KernelLockFiles
-assert KernelLockFiles.at(sys.argv[2]).hold("use-" + sys.argv[3] + "-1"); print("held", flush=True); time.sleep(120)' \
+python3 -c 'import signal, sys; sys.path.insert(0, sys.argv[1]); from seams.tool_locks import KernelLockFiles
+assert KernelLockFiles.at(sys.argv[2]).hold("use-" + sys.argv[3] + "-1"); print("held", flush=True); signal.pause()' \
   "$REPO_ROOT/scripts/lib" "$work/cache/locks" "$legacy" > "$work/holder.out" &
 holder=$!
-until grep -q held "$work/holder.out" 2>/dev/null; do sleep 0.1; done
+wait_until "the holder took the use lock" grep -q held "$work/holder.out"
 capped "$third"
 check "past its budget the oldest unused tree goes, the one a live process uses stays, and so does the new one" \
   "$(printf '%s %s ' "$legacy" "$third" | tr ' ' '\n' | sort | tr '\n' ' ')" "$(trees_kept)"
