@@ -8,7 +8,6 @@ import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.common.FilmDetail
 import services.cinemas.uk.CinemaCloudClient
 
 import scala.jdk.CollectionConverters.*
@@ -31,8 +30,11 @@ class CinemaCloudClientSpec extends AnyFlatSpec with Matchers with OptionValues 
 
   private def film(title: String): CinemaMovie = olympic.find(_.movie.title == title).value
 
-  "Olympic Barnes" should "be one request, never one per day" in {
-    asked.asScala.toSeq shouldBe Seq(s"$barnes/whats-on")
+  "Olympic Barnes" should "be the days' page once, then each film's page once, never a request per day" in {
+    val requests = asked.asScala.toSeq
+    requests.head shouldBe s"$barnes/whats-on"
+    requests.tail should contain theSameElementsAs olympic.flatMap(_.filmUrl)
+    requests.tail.distinct should have size 23
   }
 
   it should "cover every day its DATE tab prints, to the last one on sale in January" in {
@@ -95,40 +97,35 @@ class CinemaCloudClientSpec extends AnyFlatSpec with Matchers with OptionValues 
   // ── the film page ──
 
   "A film's page" should "give every detail the listing lacks" in {
-    val detail = client(barnes, "OlympicCinemaBarnes").fetchFilmDetail(s"$barnes/film/Home-Alone").value
-    detail.synopsis.value should startWith ("Eight-year-old Kevin McCallister makes the most of the situation")
-    detail.synopsis.value should endWith ("before Christmas Day.")
-    detail.director shouldBe Seq("Chris Columbus")
-    detail.cast shouldBe Seq("Joe Pesci", "Macaulay Culkin", "Daniel Stern", "John Heard")
-    detail.runtimeMinutes shouldBe Some(103)
-    detail.releaseYear shouldBe Some(1990)
-    detail.countries shouldBe Seq("United States")
-    detail.genres shouldBe Seq("Comedy", "Family")
-    detail.ageRating shouldBe Some("PG")
-    detail.trailerUrl.value shouldBe "https://www.youtube.com/watch?v=jEDaVHmw7r4"
-    detail.posterUrl.value shouldBe "https://m.cinemacloud.co.uk/imageFilm/86_7_2.jpg"
+    val homeAlone = film("Home Alone")
+    homeAlone.synopsis.value should startWith ("Eight-year-old Kevin McCallister makes the most of the situation")
+    homeAlone.synopsis.value should endWith ("before Christmas Day.")
+    homeAlone.director shouldBe Seq("Chris Columbus")
+    homeAlone.cast shouldBe Seq("Joe Pesci", "Macaulay Culkin", "Daniel Stern", "John Heard")
+    homeAlone.movie.runtimeMinutes shouldBe Some(103)
+    homeAlone.movie.countries shouldBe Seq("United States")
+    homeAlone.movie.genres shouldBe Seq("Comedy", "Family")
+    homeAlone.ageRating shouldBe Some("PG")
+    homeAlone.trailerUrl.value shouldBe "https://www.youtube.com/watch?v=jEDaVHmw7r4"
+    homeAlone.posterUrl.value shouldBe "https://m.cinemacloud.co.uk/imageFilm/86_7_2.jpg"
   }
 
-  it should "never read the year of a film opening this year as its release year, nor an event recording's" in {
-    client(barnes, "OlympicCinemaBarnes").fetchFilmDetail(s"$barnes/film/focker-in-law").value.releaseYear shouldBe None
-    val hayFever = client(barnes, "OlympicCinemaBarnes").fetchFilmDetail(s"$barnes/film/nt-live-hay-fever").value
-    hayFever.releaseYear shouldBe None
-    hayFever.runtimeMinutes shouldBe Some(120)
+  it should "give the badge year as an upper bound only, never as the release year: it may be a re-release or an opening" in {
+    film("Home Alone").movie.releaseYearUpperBound shouldBe Some(1990)
+    film("NT Live: Hay Fever").movie.releaseYearUpperBound shouldBe Some(2027)
+    film("Focker-In-Law").movie.releaseYearUpperBound shouldBe Some(2026)
+    olympic.map(_.movie.releaseYear).distinct shouldBe Seq(None)
+    olympic.flatMap(_.movie.releaseYearUpperBound) should have size 23
   }
 
-  it should "carry no synopsis from a venue's Info note, nor people a venue's page for a film it does not show lacks" in {
-    val unshown = client(barnes, "OlympicCinemaBarnes").fetchFilmDetail(s"$barnes/film/love-actually").value
-    unshown.synopsis shouldBe None
-    unshown.cast shouldBe Nil
-    unshown.runtimeMinutes shouldBe None
-    unshown.releaseYear shouldBe Some(2003)
+  it should "read an event recording's running time off its badge" in {
+    film("NT Live: Hay Fever").movie.runtimeMinutes shouldBe Some(120)
   }
 
-  it should "be read at the venue's own host, once for the film, and nothing for a link off its own site" in {
+  it should "be read at the venue's own host" in {
     asked.clear()
-    val station = client(this.station, "TheCinemaInThePowerStation")
-    station.fetchFilmDetail(s"${this.station}/film/focker-in-law").value.director shouldBe Seq("Michael Lerman", "John Hamburg", "Mike Gunther")
-    asked.asScala.toSeq shouldBe Seq(s"${this.station}/film/focker-in-law")
-    station.fetchFilmDetail("https://www.flicks.co.uk/movie/behemoth/") shouldBe Some(FilmDetail())
+    val powerStation = client(station, "TheCinemaInThePowerStation").fetch()
+    powerStation.find(_.movie.title == "Focker-In-Law").value.director shouldBe Seq("Michael Lerman", "John Hamburg", "Mike Gunther")
+    asked.asScala.toSeq.tail.foreach(_ should startWith (s"$station/film/"))
   }
 }
