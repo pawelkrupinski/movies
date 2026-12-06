@@ -9875,6 +9875,8 @@ services.cinemas.uk.EventsCalendarCinemaClient
 services.cinemas.uk.EventsCalendarCinemaClient$
 services.cinemas.uk.EventsCalendarCinemaParser
 services.cinemas.uk.EventsCalendarCinemaParser$
+services.cinemas.uk.EventsCalendarCinemaParser$FilmTitle
+services.cinemas.uk.EventsCalendarCinemaParser$FilmTitle$
 services.cinemas.uk.EventsCalendarCinemaParser$Screening
 services.cinemas.uk.EventsCalendarCinemaParser$Screening$
 services.cinemas.uk.FullartonClient
@@ -9895,6 +9897,10 @@ services.cinemas.uk.GulbenkianClient
 services.cinemas.uk.GulbenkianClient$
 services.cinemas.uk.GulbenkianParser
 services.cinemas.uk.GulbenkianParser$
+services.cinemas.uk.GulbenkianParser$$anon$1
+services.cinemas.uk.GulbenkianParser$$anon$2
+services.cinemas.uk.GulbenkianParser$Listed
+services.cinemas.uk.GulbenkianParser$Listed$
 services.cinemas.uk.GwynHallClient
 services.cinemas.uk.GwynHallClient$
 services.cinemas.uk.GwynHallParser
@@ -9952,6 +9958,10 @@ services.cinemas.uk.NorthamptonFilmhouseClient
 services.cinemas.uk.NorthamptonFilmhouseClient$
 services.cinemas.uk.NorthamptonFilmhouseParser
 services.cinemas.uk.NorthamptonFilmhouseParser$
+services.cinemas.uk.NorthamptonFilmhouseParser$$anon$1
+services.cinemas.uk.NorthamptonFilmhouseParser$$anon$2
+services.cinemas.uk.NorthamptonFilmhouseParser$TicketLink
+services.cinemas.uk.NorthamptonFilmhouseParser$TicketLink$
 services.cinemas.uk.NovaCinemaClient
 services.cinemas.uk.NovaCinemaClient$
 services.cinemas.uk.NovaCinemaClient$Slot
@@ -10096,6 +10106,8 @@ services.cinemas.uk.TivoliWimborneClient
 services.cinemas.uk.TivoliWimborneClient$
 services.cinemas.uk.TivoliWimborneParser
 services.cinemas.uk.TivoliWimborneParser$
+services.cinemas.uk.TivoliWimborneParser$$anon$1
+services.cinemas.uk.TivoliWimborneParser$$anon$2
 services.cinemas.uk.TivoliWimborneParser$Event
 services.cinemas.uk.TivoliWimborneParser$Event$
 services.cinemas.uk.UkFeed
@@ -10249,6 +10261,8 @@ services.cinemas.uk.UltimatePicturePalaceClient
 services.cinemas.uk.UltimatePicturePalaceClient$
 services.cinemas.uk.UltimatePicturePalaceParser
 services.cinemas.uk.UltimatePicturePalaceParser$
+services.cinemas.uk.UltimatePicturePalaceParser$$anon$1
+services.cinemas.uk.UltimatePicturePalaceParser$$anon$2
 services.cinemas.uk.UltimatePicturePalaceParser$Listed
 services.cinemas.uk.UltimatePicturePalaceParser$Listed$
 services.cinemas.uk.VeeziSessionsClient
@@ -10281,6 +10295,8 @@ services.cinemas.uk.WhitbyPavilionClient
 services.cinemas.uk.WhitbyPavilionClient$
 services.cinemas.uk.WhitbyPavilionParser
 services.cinemas.uk.WhitbyPavilionParser$
+services.cinemas.uk.WhitbyPavilionParser$Listed
+services.cinemas.uk.WhitbyPavilionParser$Listed$
 services.cinemas.uk.WixEventsCinemaClient
 services.cinemas.uk.WixEventsCinemaClient$
 services.cinemas.uk.WixEventsCinemaParser

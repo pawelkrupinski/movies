@@ -1,6 +1,7 @@
 package services.cinemas.uk
 
 import java.time.{LocalDate, LocalDateTime}
+import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
 
@@ -48,7 +49,7 @@ object NorthamptonFilmhouseParser {
       if showtimes.nonEmpty
     } yield {
       val lines   = Option(page.selectFirst("div.production-section__content div.content, section.production-section__content div.content")).toSeq.flatMap(_.children.asScala)
-      val credits = lines.flatMap(line => Credit.findFirstMatchIn(line.text.collapsedSpaces)).map(m => m.group(1).toLowerCase -> CreditList.split(m.group(2)).toSeq.map(_.trim).filter(_.nonEmpty))
+      val credits = lines.flatMap(line => Credit.findFirstMatchIn(line.text.collapsedSpaces)).map(m => m.group(1).toLowerCase(Locale.ROOT) -> CreditList.split(m.group(2)).toSeq.map(_.trim).filter(_.nonEmpty))
       val facts   = Option(page.selectFirst("div.film-meta-inner"))
       CinemaMovie(
         movie     = Movie(title = title, releaseYear = facts.flatMap(year), genres = page.select("div.film-meta-inner span.film-cats a").asScala.map(_.text.trim).filter(Genres.contains).toSeq,
@@ -79,7 +80,7 @@ object NorthamptonFilmhouseParser {
   /** The screenings the film's text links to a ticket page of their own, by their start: a bold line of links, "Captioned: Wed 9 December 5:20pm". */
   private def ticketLinks(page: Document, today: LocalDate): Map[LocalDateTime, TicketLink] =
     page.select("div.content p > strong").asScala.toSeq.flatMap { line =>
-      val captioned = line.ownText.trim.toLowerCase.startsWith("captioned")
+      val captioned = line.ownText.trim.toLowerCase(Locale.ROOT).startsWith("captioned")
       line.select("a[href]").asScala.toSeq.flatMap { link =>
         UkPrintedDay.slot(link.text.collapsedSpaces, today).map { case (day, time) => day.atTime(time) -> TicketLink(link.attr("abs:href"), captioned) }
       }
