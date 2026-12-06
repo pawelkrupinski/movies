@@ -13,12 +13,22 @@ private[identity] object SearchMeasures {
   /** The title searches a listing's evidence issues: every title shape and its original title,
    *  each asked WITHOUT a year (TMDB dates a film by first release, a venue by production or
    *  re-release). ONE definition: the calibration's candidate pools, the resolver's queries and
-   *  the recording sweep all read it. */
+   *  the recording sweep all read it. A single letter is searched only as a whole title ([[singleLetterPiece]]). */
   def searchQueries(l: MeasuredListing): Seq[String] = {
     val asked = l.shapes ++ l.originalTitle ++ seasonProductionQueries(l) ++ stageWorkQueries(l) ++ MultiFilmBill.billedWorks(l) ++ uncredited(l) ++
       IdentityMeasures.shapes(RelayStage.shortYearCut(l))
-    (asked ++ asked.flatMap(beforeItsYear)).map(_.trim).filter(_.nonEmpty).distinct
+    (asked ++ asked.flatMap(beforeItsYear)).map(_.trim).filter(_.nonEmpty).distinct.filterNot(singleLetterPiece(l, _))
   }
+
+  /** Is `query` a SINGLE LETTER a split cut from a longer title — no other letter or digit beside it? It names no film:
+   *  PL Kino Wisła's "24. Festiwal TERRA - NOWA ZELANDIA - W POSZUKIWANIU KIWI" searched the preposition "W", whose first
+   *  hit is Oliver Stone's "W." (2008), and took it (Verify scrape recording #96). A title that is the letter and nothing
+   *  more — "M", "X", "W.", "M (1931)", an original title "M" — is the film's own, searched as billed
+   *  (docs/design/single-letter-search.md). */
+  private def singleLetterPiece(l: MeasuredListing, query: String): Boolean =
+    query.count(_.isLetterOrDigit) == 1 && query.exists(_.isLetter) && !(l.ownTitles ++ l.originalTitle).exists { title =>
+      (Seq(title, services.titles.billing.BillingParse(title).uncertified) ++ beforeItsYear(title)).exists(_.trim == query)
+    }
 
   /** A stage broadcast a venue bills with no season but with its year — DE "Royal Ballet & Opera im Kino: Manon"
    *  [2026] — searched as its work's name and that year ("Manon 2026"): the house's season record carries both, while

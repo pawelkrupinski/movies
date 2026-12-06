@@ -64,6 +64,8 @@ Every script, action and workflow, with its purpose, callers, self-test and migr
 - [design/search-filing-ids.md](design/search-filing-ids.md) — SWITCHED (2026-12-03): a filing id per TMDB search in
   place of the shared one, whose one filing re-read every kept receipt's searches (~8.9k a DE tick); the
   document -> searches index, the shadow and replay proofs, the expected saving, the rollout and what watches it.
+- [design/single-letter-search.md](design/single-letter-search.md) — a single letter is searched only as a whole
+  title (PL "… - W POSZUKIWANIU KIWI" took "W.", Verify #96), and the next-day test reports takes crossing a denial.
 - [design/identity-rollout.md](design/identity-rollout.md) — observability-first rollout of prod-behaviour identity
   changes: gauges before behaviour (pre-push `driftguards`), `scripts/deploy-watch`, and the one-country canary.
 - [design/identity-structural-fixes.md](design/identity-structural-fixes.md) — the owner's four structural fixes of

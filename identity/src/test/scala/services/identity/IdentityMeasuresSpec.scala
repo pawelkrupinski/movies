@@ -285,6 +285,21 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
     IdentityMeasures.searchQueries(MeasuredListing("Sweet Sixteen (16)")) should contain ("Sweet Sixteen (16)")
   }
 
+  // PL Kino Wisła's "24. Festiwal TERRA - NOWA ZELANDIA - W POSZUKIWANIU KIWI" (Verify scrape recording #96): the case
+  // split cut the Polish preposition "W" off as a piece, and TMDB ranks Oliver Stone's "W." (2008) first for it
+  "a single letter cut from a longer title" should "be no title search" in {
+    val terra = MeasuredListing("24. Festiwal TERRA - Nowa zelandia - w poszukiwaniu kiwi",
+      rawTitle = Some("24. Festiwal TERRA - NOWA ZELANDIA - W POSZUKIWANIU KIWI"))
+    IdentityMeasures.searchQueries(terra) should not contain "W"
+    IdentityMeasures.searchQueries(terra) should contain ("W POSZUKIWANIU KIWI")
+    // a title that is one letter and nothing more is searched as billed: "M", "X", "W.", "M (1931)"
+    Seq("M" -> "M", "X" -> "X", "W." -> "W.", "M (1931)" -> "M").foreach { case (title, query) =>
+      withClue(title)(IdentityMeasures.searchQueries(MeasuredListing(title)) should contain (query))
+    }
+    // a digit is no letter: "9" is still searched
+    IdentityMeasures.searchQueries(MeasuredListing("9")) shouldBe Seq("9")
+  }
+
   // PL Kino Fenix's Konwicki retrospective (review answer): "Konwicki Salto", "Konwicki Ostatni dzień lata" — the
   // director's surname heads each title, and no field credits him
   "a director's surname heading a title" should "credit the film's director whose surname it is, when the rest names the film" in {

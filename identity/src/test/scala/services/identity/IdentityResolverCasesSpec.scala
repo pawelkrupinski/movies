@@ -1501,6 +1501,25 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     withClue(shipped(Seq(dated), charlotte).decisionOf(dated.key).render)(shipped(Seq(dated), charlotte).decisionOf(dated.key).film shouldBe Some(844135))
   }
 
+  "A single letter a title's split leaves" should "find no film; a title of one letter alone still names its own" in {
+    // PL Kino Wisła's "24. Festiwal TERRA - NOWA ZELANDIA - W POSZUKIWANIU KIWI" took Oliver Stone's "W." (2008) on day one
+    // of the recording behind Verify scrape recording #96: the case split cut the preposition "W" off, and TMDB ranks "W."
+    // first for it
+    val stone = F(10523, "W.", 2008, "Oliver Stone", 129, 12)
+    val terra = listing(models.KinoWisla, "24. Festiwal TERRA - Nowa zelandia - w poszukiwaniu kiwi")
+      .copy(rawTitle = "24. Festiwal TERRA - NOWA ZELANDIA - W POSZUKIWANIU KIWI")
+    val d = shipped(Seq(terra), Seq(stone)).decisionOf(terra.key)
+    withClue(d.render)(d.film shouldBe None)
+    // a film whose title is one letter, billed by it alone, is still its film: DE Schlosstheater Münster's "M", PL KinoPort's "X"
+    val lang = F(832, "M", 1931, "Fritz Lang", 117, 15)
+    val west = F(760104, "X", 2022, "Ti West", 105, 40)
+    Seq(listing(KinoMuza, "M") -> lang, listing(KinoMuza, "M (1931)") -> lang, listing(KinoMuza, "X") -> west,
+        listing(KinoMuza, "W.", Some(2008)) -> stone).foreach { case (l, film) =>
+      val own = shipped(Seq(l), Seq(lang, west, stone)).decisionOf(l.key)
+      withClue(own.render)(own.film shouldBe Some(film.id))
+    }
+  }
+
   "A capitalised tag a venue bills beside many different titles" should "not name a film, whatever TMDB's ranking says" in {
     // PL Kino Amondo bills the Ukrainian Film Festival's screenings "Alim | UFF", "Atlantyda | UFF", "Odblask | UFF": the
     // festival's tag is a whole pipe-delimited piece, and "Uff" (2020) is an Indian film's title — TMDB's first hit for
