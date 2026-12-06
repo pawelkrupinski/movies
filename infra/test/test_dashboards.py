@@ -222,7 +222,7 @@ class AgentctlBoardReadsTheEventsAgentctlShips(unittest.TestCase):
     (the agentctl repository, lib/agentctl/checkevents.py and queueevents.py). A record name typed here that agentctl does not
     ship draws an empty panel that reads as a quiet pipeline, so the names are held to the ones it documents."""
 
-    SHIPPED = {"agentctl.check", "agentctl.check_followup", "agentctl.drift_red", "agentctl.change_lead",
+    SHIPPED = {"agentctl.check", "agentctl.check_followup", "agentctl.check_escape", "agentctl.drift_red", "agentctl.change_lead",
                "agentctl.queue_segment", "agentctl.queue_depth"}
 
     def test_every_record_a_panel_names_is_one_agentctl_ships_and_every_one_is_charted(self):

@@ -53,7 +53,7 @@
       "id": 1,
       "type": "table",
       "title": "Check verdict: which checks find bugs",
-      "description": "One row per landing check (job:*), pre-push step (hook:*) and fast-precheck step (precheck:*) over the dashboard's range, the same count as `agentctl analyze --type check --verdict` (which reads these very events). catches_per_100: refusals the change was then fixed for by code or tests, or dropped, per 100 changes checked in the scope. flake_rate: refusals the same sha later passed. main_reds_per_week: catches a Main job would see as a red were the check removed (covered=main); silent_per_week: catches nothing else would see (covered=none). hours_per_week: runner time of the job rows (hook steps overlap their job and show none). A check with high hours, no catches and covered=main is a candidate to move after landing.",
+      "description": "One row per landing check (job:*), pre-push step (hook:*) and fast-precheck step (precheck:*) over the dashboard's range, the same count as `agentctl analyze --type check --verdict` (which reads these very events). catches_per_100: refusals the change was then fixed for by code or tests, or dropped, per 100 changes checked in the scope. flake_rate: refusals the same sha later passed. main_reds_per_week: catches a Main job would see as a red were the check removed (covered=main); silent_per_week: catches nothing else would see (covered=none). hours_per_week: runner time of the job rows (hook steps overlap their job and show none). A check with high hours, no catches and covered=main is a candidate to move after landing. tree_flakes: of the refusals cleared, those a pass on another commit with the same git tree answered (no code change).",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victorialogs"
@@ -71,7 +71,7 @@
             "type": "victoriametrics-logs-datasource",
             "uid": "victorialogs"
           },
-          "expr": "source:agentctl _time:${__range_s}s scope:in(landing,laptop) record:in(agentctl.check,agentctl.check_followup) | stats by (ckey, scope, covered) count() if (record:agentctl.check) runs, count() if (record:agentctl.check_followup) refusals, count() if (record:agentctl.check_followup outcome:in(fix_code,dropped)) catches, count() if (record:agentctl.check_followup outcome:cleared) flakes, count() if (record:agentctl.check_followup outcome:in(fix_code,dropped) covered:main) main_catches, count() if (record:agentctl.check_followup outcome:in(fix_code,dropped) covered:none) silent_catches, sum(duration_s) if (record:agentctl.check level:job) run_s | join by (scope) (source:agentctl _time:${__range_s}s record:agentctl.check scope:in(landing,laptop) | stats by (scope) count_uniq(change) changes) | math catches*100/changes as catches_per_100, flakes/refusals as flake_rate, main_catches*604800/${__range_s} as main_reds_per_week, silent_catches*604800/${__range_s} as silent_per_week, run_s/3600*604800/${__range_s} as hours_per_week | fields ckey, covered, runs, changes, catches, catches_per_100, flake_rate, main_reds_per_week, silent_per_week, hours_per_week | sort by (hours_per_week desc)",
+          "expr": "source:agentctl _time:${__range_s}s scope:in(landing,laptop) record:in(agentctl.check,agentctl.check_followup) | stats by (ckey, scope, covered) count() if (record:agentctl.check) runs, count() if (record:agentctl.check_followup) refusals, count() if (record:agentctl.check_followup outcome:in(fix_code,dropped)) catches, count() if (record:agentctl.check_followup outcome:cleared) flakes, count() if (record:agentctl.check_followup cleared_by:tree) tree_flakes, count() if (record:agentctl.check_followup outcome:in(fix_code,dropped) covered:main) main_catches, count() if (record:agentctl.check_followup outcome:in(fix_code,dropped) covered:none) silent_catches, sum(duration_s) if (record:agentctl.check level:job) run_s | join by (scope) (source:agentctl _time:${__range_s}s record:agentctl.check scope:in(landing,laptop) | stats by (scope) count_uniq(change) changes) | math catches*100/changes as catches_per_100, flakes/refusals as flake_rate, main_catches*604800/${__range_s} as main_reds_per_week, silent_catches*604800/${__range_s} as silent_per_week, run_s/3600*604800/${__range_s} as hours_per_week | fields ckey, covered, runs, changes, catches, catches_per_100, flake_rate, tree_flakes, main_reds_per_week, silent_per_week, hours_per_week | sort by (hours_per_week desc)",
           "queryType": "instant",
           "maxLines": 200
         }
@@ -545,6 +545,48 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "type": "table",
+      "title": "Escapes: Main reds a landing check also runs",
+      "description": "One row per landing check (ckey) and outcome over the dashboard's range: a red job of Main, Identity takes or the convergence that this check runs too and that a later commit fixed. moved: the job went red after the check left the landing path (the move let it through); missed: the check was still on the landing path. fix_p50_s: median seconds from the red job's end to the passing one's (agentctl.check_escape, `agentctl analyze --type check --verdict`).",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victorialogs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 63,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victorialogs"
+          },
+          "expr": "source:agentctl _time:${__range_s}s record:agentctl.check_escape | stats by (ckey, outcome) count() escapes, quantile(0.5, fixed_after_s) fix_p50_s | sort by (escapes desc)",
+          "queryType": "instant",
+          "maxLines": 200
+        }
+      ],
+      "options": {
+        "sortBy": [
+          {
+            "displayName": "escapes",
+            "desc": true
+          }
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 2
         },
         "overrides": []
       }
