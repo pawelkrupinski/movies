@@ -11,6 +11,24 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from script_tests.script_tests_linux import (alternate_targets, answer, from_hub, git_mounts,  # noqa: E402
                                              metadata_tar, mirror_lost)
+from script_tests.tree_slots import chosen_base, idle_slots, retired_bases  # noqa: E402
+
+
+class TreeSlotsTest(unittest.TestCase):
+    def test_the_base_is_the_override_then_the_mounted_volume_then_the_home(self) -> None:
+        home, vol = "/h", {"RUN_SCRIPT_TESTS_LINUX_VOLUME": "/v"}
+        self.assertEqual("/o", chosen_base({"RUN_SCRIPT_TESTS_LINUX_TREE": "/o", **vol}, home, True))
+        self.assertEqual("/v/movies-linux-tree", chosen_base(vol, home, True))
+        self.assertEqual("/Volumes/kinowo-cache/movies-linux-tree", chosen_base({}, home, True))
+        self.assertEqual("/h/.cache/movies-linux-tree", chosen_base(vol, home, False))
+        self.assertEqual(["/h/.cache/movies-linux-tree"], retired_bases("/v/movies-linux-tree", home))
+        self.assertEqual([], retired_bases("/h/.cache/movies-linux-tree", home))
+
+    def test_only_a_slot_idle_two_days_goes_the_oldest_first(self) -> None:
+        day = 24 * 3600
+        used = {"a": 100 * day, "b": 98 * day, "c": 97 * day - 1, "d": 90 * day}
+        self.assertEqual(["d", "c", "b"], idle_slots(used, 100 * day))
+        self.assertEqual([], idle_slots({"a": 99 * day + 1}, 100 * day))
 
 
 class AlternatesTest(unittest.TestCase):

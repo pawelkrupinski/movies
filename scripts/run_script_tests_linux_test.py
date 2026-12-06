@@ -41,7 +41,8 @@ class LinuxTest(ScriptTestsCase):
     def linux(self, *args: str, root: Optional[str] = None, env: Optional[Dict[str, str]] = None) -> cli_harness.Done:
         self.write("docker-calls", "")
         return self.runner("--linux", *args, root=root, env={
-            "HOME": self.path("home"), "PATH": self.path("docker-bin") + os.pathsep + self.env()["PATH"],
+            "HOME": self.path("home"),
+            "RUN_SCRIPT_TESTS_LINUX_VOLUME": self.path("no-volume"), "PATH": self.path("docker-bin") + os.pathsep + self.env()["PATH"],
             "DOCKER_CALLS": self.path("docker-calls"), "DOCKER_STDIN": self.path("docker-stdin"), **(env or {})})
 
     def calls(self, pattern: str) -> int:
@@ -95,6 +96,36 @@ class LinuxTest(ScriptTestsCase):
         self.linux("scripts/ci/b_test.py", root=worktree)
         self.assertLessEqual({"config", "worktrees/wt/HEAD", "worktrees/wt/commondir", "worktrees/wt/gitdir"},
                              set(self.snapshot()))
+
+    def tree_bytes(self, base: str) -> int:
+        return sum(os.path.getsize(os.path.join(d, n)) for d, _, names in os.walk(base) for n in names)
+
+    def test_the_slots_do_not_grow_across_runs_and_an_idle_one_is_removed(self) -> None:
+        self.linux("scripts/ci/b_test.py")
+        first = self.tree_bytes(self.slots)
+        self.linux("scripts/ci/b_test.py")
+        self.assertEqual(first, self.tree_bytes(self.slots))
+        self.put("scratch.txt", "x" * 5000)  # the slot takes the checkout's growth, then shrinks back
+        self.linux("scripts/ci/b_test.py")
+        os.remove(os.path.join(self.tree, "scratch.txt"))
+        self.linux("scripts/ci/b_test.py")
+        self.assertEqual(first, self.tree_bytes(self.slots))
+        os.makedirs(f"{self.slots}/slot-2")
+        with open(f"{self.slots}/slot-2/stale", "w") as f:
+            f.write("old copy")
+        with open(f"{self.slots}/slot-2.lock", "w"):
+            pass
+        old = os.path.getmtime(f"{self.slots}/slot-2.lock") - 3 * 24 * 3600
+        os.utime(f"{self.slots}/slot-2.lock", (old, old))
+        done = self.linux("scripts/ci/b_test.py")
+        self.assertFalse(os.path.exists(f"{self.slots}/slot-2"), done.output)
+        self.assertTrue(os.path.isdir(f"{self.slots}/slot-0"))
+
+    def test_the_slots_live_where_the_override_says(self) -> None:
+        volume = self.path("volume")
+        self.linux("scripts/ci/b_test.py", env={"RUN_SCRIPT_TESTS_LINUX_TREE": f"{volume}/t"})
+        self.assertTrue(os.path.isdir(f"{volume}/t/slot-0"))
+        self.assertFalse(os.path.exists(self.slots))
 
     def test_the_objects_it_borrows_are_mounted_too(self) -> None:
         mirror = self.repo("mirror.git", "--bare")

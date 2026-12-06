@@ -20,6 +20,7 @@ from typing import IO, Callable, List, Optional, Sequence, Tuple
 
 from processes import machine
 from processes import tool_python
+from script_tests import tree_slots
 
 GIT_ENTRIES = ("config", "config.worktree", "HEAD", "ORIG_HEAD", "FETCH_HEAD", "commondir", "gitdir", "index",
                "packed-refs", "refs", "shallow", "info")
@@ -43,6 +44,9 @@ class Container:
     scratch: str  # the run's own directory: the build's log
     slots: int = 4
     wait: int = 1800
+    tree_base: str = ""  # where the slots live (tree_slots.chosen_base)
+    retired: Sequence[str] = ()  # bases no longer used, their idle slots removed too
+    now: float = 0.0  # the run's one reading of the wall clock
 
 
 def runnable(path: str) -> bool:
@@ -138,7 +142,7 @@ def bounded_tool() -> str:
 
 
 class Slot:
-    """THE TREE SLOT: the first of $RUN_SCRIPT_TESTS_LINUX_SLOTS (4) copies under ~/.cache/movies-linux-tree no other
+    """THE TREE SLOT: the first of $RUN_SCRIPT_TESTS_LINUX_SLOTS (4) copies under the tree base (tree_slots: the cache volume, else ~/.cache/movies-linux-tree) no other
     run holds (its flock), synced to the checkout; all held, waited for (said each half minute) up to
     $RUN_SCRIPT_TESTS_LINUX_WAIT seconds (1800). The lock is let go when the run ends, however it ends."""
 
@@ -148,13 +152,14 @@ class Slot:
         self.tree = ""
 
     def take(self) -> Optional[str]:
-        base = os.path.join(self.c.home, ".cache/movies-linux-tree")
+        base = self.c.tree_base
         slots, wait = self.c.slots, self.c.wait
         os.makedirs(base, exist_ok=True)
         deadline, said = machine.monotonic() + wait, 0
         while True:
             tree = self.first_free(base, slots)
             if tree is not None:
+                self.evict_idle(tree)
                 return tree or None
             if machine.monotonic() >= deadline:
                 self.say(f"run-script-tests: every Linux tree slot is busy ({slots} under {base}, "
@@ -165,6 +170,18 @@ class Slot:
             said += 1
             self.sleep(2)
 
+    def evict_idle(self, own: str) -> None:
+        """Every other slot tree (of the base and the retired ones) idle for two days removed, each under its own lock."""
+        lockfiles = [os.path.join(b, f"slot-{n}.lock") for b in (self.c.tree_base, *self.c.retired)
+                     for n in range(self.c.slots)]
+        used = {p[:-len(".lock")]: os.stat(p).st_mtime for p in lockfiles if os.path.exists(p)}
+        for tree in tree_slots.idle_slots({p: t for p, t in used.items() if p != own and os.path.isdir(p)}, self.c.now):
+            lock = locked(tree + ".lock")
+            if lock is not None:
+                shutil.rmtree(tree, ignore_errors=True)
+                self.say(f"run-script-tests: removed the idle Linux tree {tree}")
+                lock.close()
+
     def first_free(self, base: str, slots: int) -> Optional[str]:
         return next((t for t in (self.try_slot(base, n) for n in range(slots)) if t is not None), None)
 
@@ -174,6 +191,7 @@ class Slot:
         if lock is None:
             return None
         self.held = lock
+        os.utime(lock.name)  # the slot's last use, read by evict_idle
         tree = self.tree = os.path.join(base, f"slot-{n}")
         return tree if self.synced(tree) else ""
 
@@ -184,7 +202,7 @@ class Slot:
 
 def locked(path: str) -> Optional[IO[str]]:
     """The lock file `path`, held exclusively; None when another holds it."""
-    lock = open(path, "w")
+    lock = open(path, "a")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
@@ -207,7 +225,7 @@ def git_dirs(root: str) -> Tuple[str, str]:
 def passwd_mount(c: Container) -> List[str]:
     """/etc/passwd with this user in it, as on CI's runner: the image knows root only, and a uid it lacks makes
     pwd.getpwuid raise (identity_dispatch's branch name, no_network_test)."""
-    path = os.path.join(c.home, ".cache/movies-linux-tree", f"passwd-{os.getuid()}")
+    path = os.path.join(c.tree_base, f"passwd-{os.getuid()}")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     user = getpass.getuser()
     with open(path, "w") as f:
