@@ -135,6 +135,10 @@ class GatsbyBoxOfficeClient(
 
 object GatsbyBoxOfficeClient {
 
+  /** An independent cinema on the platform's own host: its own source, no chain's fallback shadowed. */
+  def independent(http: HttpFetch, baseUrl: String, theaterId: String, cinema: Cinema, today: => LocalDate): GatsbyBoxOfficeClient =
+    new GatsbyBoxOfficeClient(http, baseUrl, theaterId, cinema, today = today, feed = ListingFeed.OwnSource)
+
   val ShowcaseBaseUrl = "https://www.showcasecinemas.co.uk"
   val EverymanBaseUrl = "https://www.everymancinema.com"
 

@@ -149,7 +149,7 @@ object UkFeed {
   final case class Ticketsolve(client: String, programme: TicketsolveClient.Programme = TicketsolveClient.Programme.Filed) extends BoxOffice
   /** An independent cinema on Webedia's Gatsby box office (the platform Cineworld, Showcase and Everyman run on), by its own host and the
    *  platform's venue id ([[services.cinemas.common.GatsbyBoxOfficeClient]]). */
-  final case class GatsbyBoxOffice(origin: String, theaterId: String) extends BoxOffice
+  final case class GatsbyBoxOffice(origin: String, theaterId: String) extends OwnSite
   /** Derby QUAD's Spektrix with its own detail pages ([[QuadDerbyClient]], built for that one venue). */
   case object QuadDerby extends BoxOffice
   /** One of the BFI's two London venues on its cinemas site ([[BfiCinemasClient]]). */

@@ -4,7 +4,7 @@ import java.time.LocalDate
 
 import models.*
 import tools.HttpFetch
-import services.cinemas.common.{CinemaScraper, FlicksClient, GatsbyBoxOfficeClient, ListingFeed, RetiredSourceScraper, SourceRetired, VueCinemasPlatformClient}
+import services.cinemas.common.{CinemaScraper, FlicksClient, GatsbyBoxOfficeClient, RetiredSourceScraper, SourceRetired, VueCinemasPlatformClient}
 import services.cinemas.uk.{QftBelfastClient, AdmitOneDetailsClient, EventsCalendarCinemaClient, BridlingtonForumClient, HolyheadCinemaClient, WooCommerceCinemaClient, WixEventsCinemaClient, WixEventsCinemaParser, KinoTeatrClient, ChiddingfoldCinemaClient, AdmitOneClient, BfiCinemasClient, BfiProgramme, CapitolHorshamClient, CastleCinemaClient, CinesyncClient, CineworldClient, CurzonClient, CurzonSharedOcapi, DiaryProgrammeClient, ElectricCinemaClient, FullartonClient, GlitterfishGuideClient, ImcCinemasClient, IndyClient, KinoDigitalClient, LeighFilmFactoryClient, NickelLondonClient, NovaCinemaClient, OdeonClient, OmniplexClient, PeckhamplexClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, GwynHallClient, JacroSiteClient, LewesDepotClient, ReelJacroClient, SaffronScreenClient, SavoyClient, ScottCinemasClient, SherborneCinemaClient, SjtScarboroughClient, SpektrixClient, SquarespaceCinemaClient, StamfordArtsClient, TaposProgrammeClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources, VeeziSessionsClient, VistaChain, VistaOcapi, WtwCinemasClient}
 
 /**
@@ -90,6 +90,7 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
 
   // A venue's (or a small platform's) own site, read by a client of its own.
   private def ownSiteScraper(site: UkFeed.OwnSite, cinema: Cinema): CinemaScraper = site match {
+    case UkFeed.GatsbyBoxOffice(origin, theaterId) => GatsbyBoxOfficeClient.independent(http, origin, theaterId, cinema, today)
     case UkFeed.Imc(origin)          => new ImcCinemasClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.KinoDigital(origin)  => new KinoDigitalClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.StamfordArts(origin) => new StamfordArtsClient(http, origin, cinema, () => venueClock.instant)
@@ -143,7 +144,6 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case site: UkFeed.AdmitOne => new AdmitOneClient(http, site.url, site.layout, cinema, () => venueClock.instant)
     case site: UkFeed.OriginSite => originScraper(site, cinema)
     case host: UkFeed.SavoyHost => new SavoyClient(http, host.dllBase, cinema, today = today, host.listing)
-    case UkFeed.GatsbyBoxOffice(origin, theaterId) => new GatsbyBoxOfficeClient(http, origin, theaterId, cinema, today = today, feed = ListingFeed.OwnSource)
     case UkFeed.Spektrix(client, building, wholeProgramme) => new SpektrixClient(http, client, cinema, today = today, building, wholeProgramme)
     case UkFeed.Ticketsolve(client, programme) => new TicketsolveClient(http, client, cinema, today = today, programme)
     case UkFeed.QuadDerby => new QuadDerbyClient(http, today = today) // built for Derby QUAD, which it names itself

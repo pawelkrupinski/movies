@@ -7,7 +7,7 @@ import models.UkRoster
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.common.GatsbyBoxOfficeClient
+import services.cinemas.common.{GatsbyBoxOfficeClient, ListingFeed}
 
 /**
  * The Waterfront Cinema, Greenock, moved off the retired flicks.co.uk onto its own host of Webedia's box office (theater `X077J`),
@@ -17,12 +17,17 @@ import services.cinemas.common.GatsbyBoxOfficeClient
 class WaterfrontGreenockSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private val origin = "https://www.waterfrontcinema.co.uk"
-  private val films = new GatsbyBoxOfficeClient(new FakeHttpFetch("waterfront-greenock"), origin, "X077J",
-    UkRoster("WaterfrontGreenock"), today = LocalDate.of(2026, 12, 6)).fetch()
+  private val client = GatsbyBoxOfficeClient.independent(new FakeHttpFetch("waterfront-greenock"), origin, "X077J",
+    UkRoster("WaterfrontGreenock"), LocalDate.of(2026, 12, 6))
+  private val films = client.fetch()
 
   private def film(title: String) = films.find(_.movie.title == title).value
 
-  "the Waterfront's box office" should "give each scheduled film once with every screening, to the last day it sells" in {
+  "the Waterfront's box office" should "be its own source, not a chain's feed that Filmweb's fallback must leave alone" in {
+    client.listingFeed shouldBe ListingFeed.OwnSource
+  }
+
+  it should "give each scheduled film once with every screening, to the last day it sells" in {
     films.map(_.movie.title) should contain theSameElementsAs Seq("Ebenezer", "Behemoth!", "Die Hard", "Royal Ballet and Opera: Tosca", "Dune: Part Three")
     film("Behemoth!").showtimes should have size 21
     film("Die Hard").showtimes.map(_.dateTime) shouldBe Seq(LocalDateTime.of(2026, 12, 19, 19, 45), LocalDateTime.of(2026, 12, 22, 19, 45))
