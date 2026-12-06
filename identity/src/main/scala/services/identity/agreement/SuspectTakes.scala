@@ -77,8 +77,6 @@ object SuspectTakes {
   /** How many years a venue's stated year may stand from the film's: a festival's or a print's year beside the
    *  release's ("Podglądacz" 1957 for Powell's 1960 film). */
   val StatedYearSlack = 3
-  /** A listing running at least this many minutes runs feature length. */
-  val FeatureMinutes = 60
   /** The fewest words of the billing, outside the film's title and every decoration, that make it a fragment. */
   val FragmentRest = 2
 
@@ -297,7 +295,7 @@ object SuspectTakes {
       Some(Suspicion(Signal.Runtime, s"a ${runs.max}-minute short taken for a title $venues venues bill"))
     else stated.filter(_ => runs.nonEmpty).flatMap { stated =>
       if (stated <= ShortFilms.MaxMinutes) None // a venue billing a short: its programme, not the film's running time
-      else if (ShortFilms.isShort(film) && stated >= FeatureMinutes)
+      else if (ShortFilms.featureLengthFor(film, stated))
         Some(Suspicion(Signal.Runtime, s"a ${runs.max}-minute short taken for a listing running $stated minutes"))
       // only a listing running SHORTER than every cut: a longer one is the venue's slot — the film with its wine, its Q&A,
       // its adverts ("Psycho with wine" 170 minutes), right on every judged take (2026-10-28: 17 of 17, none wrong)

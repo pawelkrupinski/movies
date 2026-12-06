@@ -18,11 +18,15 @@ import services.identity.vocabulary.{CatalogueId, CatalogueSources}
  *  - [[Trust.Decide]]: the fact rules a film in or out on its own — a venue's year vetoes another film's record;
  *  - [[Trust.Support]]: it corroborates a take other evidence reaches, never alone — one vote however many venues carry
  *    it, one dissent rather than a veto, a link taken only once something the feed did not copy confirms it;
+ *  - [[Trust.StandsUnlessContradicted]]: a [[Fact.Link]] read as Support everywhere but [[FeedLink]]'s overrule, where it
+ *    stands against rivals other sources back and falls only to the venue's own facts — its year, director or running
+ *    time against the linked film — or a title naming another film exactly ([[FeedLinkOverrule]]); never a veto of
+ *    another film, never a link taken with no title agreement;
  *  - [[Trust.Ignore]]: no evidence at all.
  */
 object SourceReliability {
 
-  enum Trust { case Decide, Support, Ignore }
+  enum Trust { case Decide, StandsUnlessContradicted, Support, Ignore }
 
   /** The facts a source states, and who reads each. */
   enum Fact {
@@ -107,10 +111,13 @@ object SourceReliability {
    *  Cineamo's is, its link the film's ([[FeedLink]]) and its facts the picked record's, which the platform fills the
    *  venue's page from. */
   val Indy: Source = Source(CatalogueSources.Indy, Recognition.Ids(Set(CatalogueSources.Indy)), rules(
-    (Fact.Link, Trust.Support, "the venue operator's pick from TMDB: 182 of the 183 films carrying one over every UK Indy venue " +
-      "named the right film (2026-12-06), re-releases included; the one wrong, a ballet relay linked to the house's older " +
-      "recording of the work, is why a relay's listing carries none (IndyShowingsParser). Still a HINT the title's other " +
-      "sources may overrule (FeedLink), as Cineamo's")) ++
+    (Fact.Link, Trust.StandsUnlessContradicted, "the venue operator's pick from TMDB: 182 of the 183 films carrying one over " +
+      "every UK Indy venue named the right film (2026-12-06), re-releases included; the one wrong, a ballet relay linked to " +
+      "the house's older recording of the work, is why a relay's listing carries none (IndyShowingsParser). Against prod's " +
+      "takes 1 real disagreement in 499 (Nuisance Bear, linked to Osio Vanden and Weisman's 2021 short, whose 2026 feature " +
+      "prod serves: the venue's own 89 minutes overrule it); 99.0% right (94.6-99.8) on the mirror against Cineamo's 98.6% " +
+      "(97.9-99.0). So it stands against rivals other sources back and falls only to the venue's own facts or a title " +
+      "naming another film exactly (the owner, 2026-12-06; docs/design/indy-feed-link-trust.md)")) ++
     rules(copied(Fact.Year, Fact.Directors, Fact.Runtime)*) ++ rules(CopiedOriginalTitle, EntrysPoster, EntrysText),
     tmdbFilm = _.toIntOption)
 
@@ -180,6 +187,9 @@ object SourceReliability {
   def linkOf(id: CatalogueId): Source = byId(id).getOrElse(Venue)
   /** May the id name the film on its own ([[Fact.Link]] Decide), or only once something the feed did not copy confirms it? */
   def linkDecides(id: CatalogueId): Boolean = linkOf(id).decides(Fact.Link)
+  /** Does the id's link stand against rivals other sources back, falling only to the venue's own facts
+   *  ([[Trust.StandsUnlessContradicted]])? */
+  def linkStandsUnlessContradicted(id: CatalogueId): Boolean = linkOf(id).trust(Fact.Link) == Trust.StandsUnlessContradicted
 
   /** The TMDB film a TMDB-keyed feed linked `listing` to, with the id that links it. */
   def tmdbLinked(listing: Listing): Option[(CatalogueId, Int)] =

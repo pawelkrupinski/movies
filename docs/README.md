@@ -47,6 +47,9 @@ Every script, action and workflow, with its purpose, callers, self-test and migr
   frozen answer snapshot instead of lazy lookups: the problem with evidence (answers moving under a decision, Main
   #2712/#2716/#2717; 82 of 107 identity `mixed` rows; the prefetch machinery's bugs; repeats measured at 2.1%), question
   rounds, equivalence plan and six staged steps (design, 2026-11-30).
+- [design/indy-feed-link-trust.md](design/indy-feed-link-trust.md) — the UK Indy venues' TMDB link stands unless the
+  venue's own year, director or running time contradicts it (`Trust.StandsUnlessContradicted`): meaning, why only
+  Indy, the measurement, Nuisance Bear and the risk (2026-12-06).
 - [design/mongo-store-abstraction.md](design/mongo-store-abstraction.md) — one keyed store (`tools.KeyedStore`) over
   Mongo and memory: segregated reader/writer/once/bulk/counter interfaces, TTL and counter semantics, migration order.
 - [design/identity-resolver.md](design/identity-resolver.md) — the identity resolver: §1–18 historical design and

@@ -2,7 +2,7 @@ package services.identity
 
 import scala.collection.mutable
 
-import services.identity.measures.{Candidate, Evidence, EvidenceNode, IdentityMeasures, MeasuredListing, SourceReliability}
+import services.identity.measures.{Candidate, Evidence, EvidenceNode, FactRelations, IdentityMeasures, MeasuredListing, SourceReliability}
 import services.identity.vocabulary.{CatalogueId, ScreeningDays}
 
 /** A family's feed links ([[FeedLink]]) read against its pool ([[FamilyScope]]): the TMDB film a node's TMDB-keyed feed
@@ -36,6 +36,13 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
   def evidenceOf(node: EvidenceNode): Evidence = if (overruled(node).isEmpty) node.evidence else node.evidence.titlesOnly
 
   private def overrule(node: EvidenceNode): Option[FeedLink] = linked(node).flatMap { case (id, film) =>
+    if (SourceReliability.linkStandsUnlessContradicted(id))
+      contradiction(node, film).map(fact => FeedLink(id, film, rival = film, sources = 0, venueFact = Some(fact)))
+        .orElse(titledRival(node, film).map(rival => FeedLink(id, film, rival, FeedLink.TitledRival)))
+    else overruleBySources(node, id, film)
+  }
+  /** A Support link ([[FeedLink]]) overruled by the title's other sources, a current release or the film the title names. */
+  private def overruleBySources(node: EvidenceNode, id: CatalogueId, film: Int): Option[FeedLink] = {
     val listing = node.evidence.measured
     // whose claim the link is: the node's present listings' -- a kept one sharing its evidence is no claim of the link's
     val own     = SourceReliability.claimOf(node.listings.find(Authority.of(_) != Authority.Provenance.Kept).getOrElse(node.listings.head))
@@ -87,6 +94,18 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
       case Seq(rival) => Some(rival)
       case _          => None
     }
+  }
+  /** The venue's own fact the linked `film` contradicts, for a link that stands unless contradicted: a year more than one
+   *  apart, another director, or a feature's running time where the film is a short ([[ShortFilms.featureLengthFor]]; a
+   *  short's slot is a programme's, never against a feature). Read off the listing whoever states it: a fact the feed
+   *  copied agrees with its entry by construction, so a disagreement is the venue's own (UK Grosvenor's "Nuisance Bear"
+   *  [89′], linked to the 14-minute 2021 short). */
+  private def contradiction(node: EvidenceNode, film: Int): Option[String] = pool.candidates.find(_.tmdbId == film).flatMap { linked =>
+    val listing = node.evidence.measured
+    val record  = linked.film
+    if (FactRelations.yearsApart(record.year, listing.statedYear)) listing.statedYear.map(year => s"year $year")
+    else if (FactRelations.otherPeople(listing.directors, record.directors.getOrElse(Nil))) Some(s"director ${listing.directors.mkString(", ")}")
+    else listing.statedRuntime.filter(ShortFilms.featureLengthFor(record, _)).map(stated => s"running time $stated′")
   }
   /** The title groups whose venues back `candidate` for `listing`, by the one title relation ([[TitleRelation.backingGroups]]). */
   private def backingGroups(listing: MeasuredListing, candidate: Candidate): Seq[String] =
