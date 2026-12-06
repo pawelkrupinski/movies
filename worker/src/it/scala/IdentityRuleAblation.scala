@@ -89,7 +89,7 @@ object IdentityRuleAblation {
     val cc       = c.country.code
     val w        = wiring(target, c, storages, root, configuration.env)
     val lookups  = new Memo(new TmdbIdentityLookups(new clients.HttpTmdbClient(c.fetch, apiKey = Some(settings.TmdbApiKey(StubTmdbKey)),
-      language = c.country.language), new services.enrichment.ImdbClient(c.fetch), w.detailEnrichers,
+      language = c.country.language), new services.enrichment.ImdbClient(c.fetch), w.identityPageReaders,
       c.gaps))
     val every    = (TitleRules.all ++ ExtraTitleRules.all).filter(_.appliesTo(c.country))
     def resolve(config: Config): (Seq[Listing], Map[ListingKey, Take], Resolution) = {
