@@ -340,7 +340,8 @@ class MetricAlertsTest(PushCase):
             "scripts/pyyaml-requirements.txt": "PyYAML\n",
             "infra/test/test_metric_alert_coverage.py": "print('coverage ok')\n",
             "infra/test/app_metrics_absent.py":
-                f"import sys\nprint('stale: infra/nix/files/monitoring/rules/app-metrics-absent.rules')\n"
+                "import sys\nprint('FAIL: stale: infra/nix/files/monitoring/rules/app-metrics-absent.rules -- re-run '\n"
+                "      '`python3 infra/test/app_metrics_absent.py --write` and commit')\n"
                 f"sys.exit({absent_exit})\n",
             "infra/nix/files/monitoring/rules/a.rules": "groups: []\n"})
         return f"{self.base}..{head}"

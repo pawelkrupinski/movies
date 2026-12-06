@@ -260,17 +260,11 @@ def metricalerts(c: Check) -> int:
                          "scripts/python-venv (it builds the pinned venv; its error is above)")
     log = c.tmp("metricalerts.log")
     path = {"PATH": f"{yaml_bin.rstrip(chr(10))}:{c.repo.env.get('PATH', '')}"}
-    code = 0
-    if c.logged(["python3", "infra/test/test_metric_alert_coverage.py"], log, path) != 0:
-        c.shown(from_to_end(c.log_text(log), FAILURES)[:60])
-        code = 1
-    # the generated absent-metric alerts follow the alerts they guard (Stage NixOS closures #207 caught one after landing)
-    absent = c.tmp("metricalerts-absent.log")
-    if c.logged(["python3", "infra/test/app_metrics_absent.py"], absent, path) != 0:
-        c.shown(c.log_text(absent)[:20]
-                + ["re-run `python3 infra/test/app_metrics_absent.py --write` and commit the files it writes"])
-        code = 1
-    return code
+    for test in ("test_metric_alert_coverage.py", "app_metrics_absent.py"):  # the lint, then the generated alerts current
+        if c.logged(["python3", f"infra/test/{test}"], log, path) != 0:
+            c.shown(from_to_end(c.log_text(log), FAILURES)[:60])
+            return 1
+    return 0
 
 
 def actionlint(c: Check) -> int:

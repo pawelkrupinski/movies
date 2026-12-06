@@ -251,5 +251,6 @@ if __name__ == "__main__":
         sys.exit(0)
     out_of_date = stale()
     for path in out_of_date:
-        print("stale:", os.path.relpath(path))
+        print("FAIL: stale:", os.path.relpath(path),
+              "-- re-run `python3 infra/test/app_metrics_absent.py --write` and commit")
     sys.exit(1 if out_of_date else 0)

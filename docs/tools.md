@@ -779,7 +779,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `infra/nix/files/scheduled_dispatch_parts/dispatch_slot.py` | One slot, settled: did GitHub run it, must it be dispatched, and the late duplicate cancelled. | `imported` | 1 tool | - | Python |
 | `infra/nix/files/scheduled_dispatch_parts/dispatch_workflows.py` | The workflows' own `on.schedule` crons: reading them, the generated schedule file, and the drift check. | `imported` | 2 tools | - | Python |
 | `infra/nix/files/synthetic_probe_targets.py` | FINDS ONE LIVE FILM PAGE AND ITS SHARE CARD PER COUNTRY, FOR THE BLACKBOX PROBES TO FETCH. | `infra/nix/files/synthetic_probe_targets.py` | by hand | synthetic_probe_targets_test.py | Python |
-| `infra/test/app_metrics_absent.py` | The absent-series alerts for every application metric an alert reads, GENERATED from the alerts themselves. | `python3 infra/test/app_metrics_absent.py` | 2 tools | - | Python |
+| `infra/test/app_metrics_absent.py` | The absent-series alerts for every application metric an alert reads, GENERATED from the alerts themselves. | `python3 infra/test/app_metrics_absent.py` | hook pre-push; 3 tools | - | Python |
 | `infra/test/app_metrics_catalogue.py` | The application metric catalogue: every worker and web metric family as the code declares it at boot. | `imported` | 2 tools | - | Python |
 | `infra/test/case-check.sh` | The pass/fail counters and `check name expected actual` of the infra spec scripts (sourced by them) | `sourced` | by hand | - | - |
 | `infra/test/city_dark_history_suite.py` | Writes test/alert-rules/city-dark-history.yml: CityDarkInBothTiers with and without the hourly history. | `python3 infra/test/city_dark_history_suite.py` | by hand | - | Python |
