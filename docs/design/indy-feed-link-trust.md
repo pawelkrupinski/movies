@@ -10,7 +10,7 @@ everywhere (no reader compares against it but one), except in `FeedLinkOverrule.
 
 - **stands** against rivals other sources back: no `OverrulingSources` count, no current release billed at more
   venues (`FeedLinkOverrule.overruleBySources` is the Support path, unchanged);
-- **falls** only to the venue's own facts against the linked TMDB film (`FeedLinkOverrule.contradiction`): a year more
+- **falls** only to the venue's own facts against the linked TMDB film (`FeedLink.contradiction`): a year more
   than one apart (`FactRelations.yearsApart`, the listing's field or its title's bracket), another director
   (`FactRelations.otherPeople`), or a feature-length running time where the linked film is a short
   (`ShortFilms.featureLengthFor`, the same line SuspectTakes' runtime signal reads); or to a title naming another film

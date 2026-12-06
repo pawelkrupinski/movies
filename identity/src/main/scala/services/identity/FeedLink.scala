@@ -1,6 +1,6 @@
 package services.identity
 
-import services.identity.measures.{IdentityMeasures, Listing, MeasuredListing, SourceReliability}
+import services.identity.measures.{FactRelations, Film, IdentityMeasures, Listing, MeasuredListing, SourceReliability}
 import services.identity.vocabulary.CatalogueId
 
 /** A TMDB-keyed feed's link of a node to one film ([[SourceReliability.tmdbLinked]]: Cineamo's or an Indy venue's [[SourceReliability.Fact.Link]]) that the title's other sources OVERRULE.
@@ -37,7 +37,7 @@ import services.identity.vocabulary.CatalogueId
  *
  *  A link that stands unless contradicted ([[SourceReliability.Trust.StandsUnlessContradicted]]: an Indy venue's) is never
  *  overruled by the sources backing a rival, only by the titled rival above or by the venue's own fact against the linked
- *  film (`venueFact`: its year, director or running time — `FeedLinkOverrule.contradiction`). */
+ *  film (`venueFact`: its year, director or running time — [[FeedLink.contradiction]]). */
 private[identity] final case class FeedLink(id: CatalogueId, film: Int, rival: Int, sources: Int, venues: Int = 0, venueFact: Option[String] = None) {
   private def because: String =
     if (sources == FeedLink.TitledRival) s"its title names $rival exactly and $film not at all"
@@ -66,6 +66,17 @@ private[identity] object FeedLink {
   /** Did the feed copy an original title the venue bills no title of — a title the link added, not the venue's? */
   def copiesAnotherTitle(listing: MeasuredListing): Boolean =
     listing.originalTitle.exists(copied => !(listing.rawTitle.toSeq :+ listing.title).map(IdentityMeasures.key).contains(IdentityMeasures.key(copied)))
+
+  /** The venue's own fact the linked film's `record` contradicts, for a link that stands unless contradicted
+   *  ([[SourceReliability.Trust.StandsUnlessContradicted]]): a year more than one apart, another director, or a feature's
+   *  running time where the film is a short ([[ShortFilms.featureLengthFor]]; a short's slot is a programme's, never
+   *  against a feature). Read off the listing whoever states it: a fact the feed copied agrees with its entry by
+   *  construction, so a disagreement is the venue's own (UK Grosvenor's "Nuisance Bear" [89′], linked to the 14-minute
+   *  2021 short). */
+  def contradiction(listing: MeasuredListing, record: Film): Option[String] =
+    if (FactRelations.yearsApart(record.year, listing.statedYear)) listing.statedYear.map(year => s"year $year")
+    else if (FactRelations.otherPeople(listing.directors, record.directors.getOrElse(Nil))) Some(s"director ${listing.directors.mkString(", ")}")
+    else listing.statedRuntime.filter(ShortFilms.featureLengthFor(record, _)).map(stated => s"running time $stated′")
 
   /** The one TMDB film the TMDB-keyed feeds link `listings` to, with the id that links it — the one definition every
    *  reader of a node's or a cluster's link reads. A listing no such feed lists is silent, not a dissent (a cluster spans
