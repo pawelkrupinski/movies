@@ -234,12 +234,13 @@ class GovernorTest(Case):
 
 
 class BlockingCommands(FakeCommands):
-    """A governor whose admit waits `hold` seconds (its queue), or until the caller's bound ends it (124)."""
+    """A governor whose admit waits until `queue` is set or `hold` seconds pass (its queue), or until the caller's
+    bound ends it (124). Unset by default: the wait is the governor's queue, bounded."""
 
-    def __init__(self, hold: float) -> None:
+    def __init__(self, hold: float, queue: Optional[threading.Event] = None) -> None:
         super().__init__()
         self.hold = hold
-        self.queue = threading.Event()  # never set: its wait is the governor's queue, bounded
+        self.queue = queue or threading.Event()
 
     def status(self, argv: Sequence[str], pass_fds: Sequence[int] = (), quiet: bool = False,
                out_to_err: bool = False, timeout: Optional[float] = None) -> int:
@@ -253,12 +254,29 @@ class BlockingCommands(FakeCommands):
         return 0
 
 
+class Notices(List[str]):
+    """The lines said; `enough` is set once `want` of them contain `about`. A queue that ends on it ends on what was
+    said, not on a race between the notice thread and the clock (a starved runner gave it 2 turns in 0.4 s: #876)."""
+
+    def __init__(self, about: str, want: int) -> None:
+        super().__init__()
+        self.about, self.want = about, want
+        self.enough = threading.Event()
+
+    def append(self, line: str) -> None:
+        super().append(line)
+        if sum(self.about in said for said in self) >= self.want:
+            self.enough.set()
+
+
 class WaitTest(Case):
     def test_a_ticket_wait_says_what_it_waits_for_every_interval_and_that_it_is_by_design(self) -> None:
         self.governed()
         self.env["KINOWO_GOV_WAIT_SAY_SECONDS"] = "0.05"
-        self.assertTrue(self.gate(BlockingCommands(0.4)).hold("sbt-warm", "compile"))
-        waits = [line for line in self.said if "still waiting for the governor's ticket for sbt-warm" in line]
+        about = "still waiting for the governor's ticket for sbt-warm"
+        self.said = Notices(about, 3)
+        self.assertTrue(self.gate(BlockingCommands(30, queue=self.said.enough)).hold("sbt-warm", "compile"))
+        waits = [line for line in self.said if about in line]
         self.assertGreaterEqual(len(waits), 3, self.said)
         self.assertIn("the governor admits by cores and memory, so this is its queue, not a hang", waits[0])
 
