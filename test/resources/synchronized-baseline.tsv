@@ -54,7 +54,6 @@ thread-new	worker/src/test/scala/services/tasks/TaskWorkerSpec.scala	1
 thread-new	worker/src/test/scala/tools/AdaptiveParallelSpec.scala	2
 thread-new	worker/src/test/scala/tools/CachingEnrichmentFetchSpec.scala	1
 thread-new	worker/src/test/scala/tools/DaemonExecutorsSpec.scala	3
-thread-new	worker/src/test/scala/tools/JsonBodiesSpec.scala	1
 thread-new	worker/src/test/scala/tools/MemoLookupsSpec.scala	2
 thread-new	worker/src/test/scala/tools/PosterDecodeSpec.scala	2
 thread-new	worker/src/test/scala/tools/ResidentialProxyProbeSpec.scala	1
@@ -73,4 +72,3 @@ thread-local	worker/src/fixtures/scala/tools/RecordedCorpus.scala	1
 thread-local	worker/src/fixtures/scala/tools/SliceHttp.scala	1
 thread-local	worker/src/main/scala/services/lookupfill/LookupGaps.scala	1
 thread-local	worker/src/main/scala/services/lookupfill/ModelLookups.scala	2
-thread-local	worker/src/main/scala/tools/JsonBodies.scala	1
