@@ -222,7 +222,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/runner_scheduling/readings.py` | The host's live readings (read_readings): its memory and ci.slice's, each class's slice's headroom and limit, bitcashier's | `imported` | skill identity-investigation; 20 tools | - | Python |
 | `scripts/ci/runner_scheduling/stops.py` | The idle runners a tick stops, pure (decide's first step): bitcashier saturated, past max_slots or memory short of | `imported` | wf convergence-bisect, convergence-fill, country-convergence-leg +5; hook pre-commit; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 61 tools | - | Python |
 | `scripts/ci/sbt-deps-resolve.sh` | Resolve every dependency of the sbt build once (`sbt update` over the root aggregate | `scripts/ci/sbt-deps-resolve.sh` | wf ci; 2 tools | sbt-deps-resolve-test.sh | KEEP |
-| `scripts/ci/sbt-guard/sbt` | The one way CI runs sbt: every sbt setup on CI puts this wrapper first on the PATH | `scripts/ci/sbt-guard/sbt` | wf ci, country-convergence-leg, country-fixture-artifact +20; hook lint-registry-missing, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 182 tools | - | KEEP |
+| `scripts/ci/sbt-guard/sbt` | The one way CI runs sbt: every sbt setup on CI puts this wrapper first on the PATH | `scripts/ci/sbt-guard/sbt` | wf ci, country-convergence-leg, country-fixture-artifact +20; hook lint-registry-missing, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 183 tools | - | KEEP |
 | `scripts/ci/sbt-invalidate-exporters.sh` | Delete the compiled classes of every Scala source holding a wildcard export (`export X.*`, `export x.{a as _, *}`) | `scripts/ci/sbt-invalidate-exporters.sh` | skill CLAUDE.md; 2 tools | sbt-invalidate-exporters-test.sh | KEEP |
 | `scripts/ci/sbt-sources-key.sh` | The hash an sbt build cache is keyed by: the content of the sources a job compiles | `scripts/ci/sbt-sources-key.sh` | wf ci; 1 tool | sbt-sources-key-test.sh | KEEP |
 | `scripts/ci/sbt_guard.py` | The one way CI runs sbt: every sbt setup on CI puts this wrapper first on the PATH (scripts/ci/sbt-guard/sbt) | `scripts/ci/sbt_guard.py` | 2 tools | sbt_guard_test.py | Python |
@@ -315,7 +315,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/py-quality/imports.py` | THE PYTHON MODULE GRAPH (scripts/py-quality/report.py): which of the measured files each one imports, as | `imported` | wf identity-drift-debounce, identity-model-convergence; skill CLAUDE.md, identity-investigation, test-layers; 44 tools | - | Python |
 | `scripts/py-quality/migrated.py` | THE MIGRATED TOOLS (scripts/py-quality/report.py; the owner, 2026-11-23): the files of the shell-to-Python migration's | `imported` | hook pre-push; skill CLAUDE.md; 9 tools | - | Python |
 | `scripts/py-quality/pyright.py` | STRICT PYRIGHT, PINNED (scripts/py-quality/report.py's `pyright` rows): the type checker of scripts/py-quality's | `imported` | hook pre-push; skill CLAUDE.md; 8 tools | - | Python |
-| `scripts/py-quality/report.py` | THE PYTHON QUALITY REPORT (scripts/py-quality-report): the Scala and JS/TS code-quality measures (CLAUDE.md, "Code | `scripts/py-quality/report.py` | wf alert-backtest, android, ci +33; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 162 tools | report_test.py | Python |
+| `scripts/py-quality/report.py` | THE PYTHON QUALITY REPORT (scripts/py-quality-report): the Scala and JS/TS code-quality measures (CLAUDE.md, "Code | `scripts/py-quality/report.py` | wf alert-backtest, android, ci +33; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 163 tools | report_test.py | Python |
 | `scripts/quality-report` | The code-quality report (CLAUDE.md, "Code quality ratchets"): the production code's method complexity, length and duplication (pmd cpd) | `scripts/quality-report` | wf quality-hotspots; hook pre-push; agentctl; skill CLAUDE.md, test-layers; 3 tools | - | KEEP |
 | `scripts/ratchet-diff` | The ratchet diff (CLAUDE.md, the coupling and code-quality ratchets): every frozen row that changed between two refs (a name for ratchet_diff_cli.py) | `scripts/ratchet-diff` | agentctl; skill CLAUDE.md, agent-ops; 7 tools | - | KEEP |
 | `scripts/ratchet_diff_cli.py` | The ratchet diff (CLAUDE.md, the coupling and code-quality ratchets): every frozen row that changed between two refs | `scripts/ratchet_diff_cli.py` | 1 tool | ratchet_diff_cli_test.py | Python |
@@ -819,7 +819,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (186)
+## Dev (189)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -944,6 +944,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/vcs/tool_dispatch.py` | DISPATCHING A WORKFLOW and finding the run it made, the one way the tools do it (scripts/lib; it took over the | `imported` | wf identity-model-convergence, main; 12 tools | tool_dispatch_test.py | Python |
 | `scripts/lib/vcs/tool_github.py` | GITHUB THROUGH `gh`, the one way the Python tools ask it (scripts/lib): every call bounded (a hung API read is no | `imported` | skill CLAUDE.md; 29 tools | tool_github_test.py | Python |
 | `scripts/lib/web_templates/twirl_scripts.py` | THE INLINE `<script>` OF A TWIRL TEMPLATE, read as the production JavaScript it is (the owner's 2026-11-28 decision: | `imported` | skill CLAUDE.md; 2 tools | twirl_scripts_test.py | Python |
+| `scripts/lib/worktree_place.py` | WHERE A LANE'S WORKTREE GOES (the owner, 2026-12-06): on the no-log APFS volume /Volumes/kinowo-cache, where FSEvents | `imported` | 1 tool | - | Python |
 | `scripts/linux-tree-sync.py` | Copy a checkout's files (tracked and untracked, never ignored) into DEST, and keep DEST in step with it. | `scripts/linux-tree-sync.py` | 2 tools | linux_tree_sync_test.py | Python |
 | `scripts/listing_mirror.py` | WHAT THE LOCAL PROD MIRROR HOLDS of a listing (scripts/listing_history.py): the mongosh query over its identity | `imported` | 1 tool | - | Python |
 | `scripts/log.sh` | The four coloured output helpers long-running scripts print through (sourced) | `scripts/log.sh` | wf android; 5 tools | - | KEEP |
@@ -1005,6 +1006,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/venue_replay.py` | ONE venue's listings as the code at one or two git refs reads them, from a recording — never the network. Answers | `python3 scripts/venue_replay.py` | 2 tools | venue_replay_test.py | Python |
 | `scripts/venue_replay_diff.py` | scripts/venue-replay with two refs: every listing either ref alone reads, and every field the two read differently. | `imported` | 1 tool | - | Python |
 | `scripts/wait_for.py` | Wait for a line in a file -- the one way an agent waits on its own long run (a slice batch, a local measure, an sbt | `scripts/wait_for.py` | 5 tools | wait_for_test.py | Python |
+| `scripts/worktree-new` | Make a lane's worktree on the no-log volume (~/projects/wt/<clone>-<name>), ensuring the symlinks; falls back to a sibling path when the volume is absent | `scripts/worktree-new` | hook pre-commit; skill CLAUDE.md, agent-ops; 2 tools | - | - |
+| `scripts/worktree_new_cli.py` | scripts/worktree-new: make a lane's worktree on the no-log volume, ensuring the symlinks first. | `scripts/worktree_new_cli.py` | 1 tool | worktree_new_cli_test.py | Python |
 | `scripts/zinc_orphans.py` | Delete the class files in a checkout's sbt output that its own Zinc analysis never produced. | `python3 scripts/zinc_orphans.py` | 4 tools | zinc_orphans_test.py | Python |
 | `tools/devpanel/build.sh` | Compile DevPanel into a .app bundle under build/ and (unless --no-open) launch it | `tools/devpanel/build.sh` | 1 tool | - | KEEP |
 | `tools/devpanel/scripts/devpanel.py` | DevPanel actions: one entry point per panel button. | `python3 tools/devpanel/scripts/devpanel.py` | 3 tools | - | Python |

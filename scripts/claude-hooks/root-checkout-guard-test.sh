@@ -34,6 +34,17 @@ check "an ignored file of the root checkout is allowed" 0 "$(edit "$root/local.j
 check "a file under an ignored directory of the root checkout is allowed" 0 "$(edit "$root/target/x/y.class")"
 check "a file of a linked worktree is allowed" 0 "$(edit "$wt/a.txt")"
 check "a file of a worktree nested under the root (.claude/worktrees) is allowed" 0 "$(edit "$root/.claude/worktrees/agent/a.txt")"
+# the lane convention: ../wt/<clone>-<name>, `wt` a symlink to a directory of the no-log volume (git lists the REAL path)
+mkdir -p "$testroot/volume/worktrees"; ln -s "$testroot/volume/worktrees" "$testroot/wt"
+scratch_git "$root" worktree add -q -b lane "$testroot/wt/clone-lane"
+edit_in() { # <repo the hook runs in> <file path> -> the edit guard's exit code
+  printf '{"session_id":"s1","tool_name":"Write","tool_input":{"file_path":"%s"}}' "$2" | python3 "$guard" edit --repo "$1" 2>/dev/null; echo $?
+}
+check "a file of a worktree under wt/, through the symlink, is allowed" 0 "$(edit_in "$testroot/wt/clone-lane" "$testroot/wt/clone-lane/a.txt")"
+check "...by its real path" 0 "$(edit_in "$testroot/wt/clone-lane" "$testroot/volume/worktrees/clone-lane/a.txt")"
+check "...a new file in a new directory of it" 0 "$(edit_in "$testroot/wt/clone-lane" "$testroot/wt/clone-lane/web/New.scala")"
+check "the root checkout is still denied, hooked from a wt/ worktree" 2 "$(edit_in "$testroot/wt/clone-lane" "$root/a.txt")"
+check "the root checkout is still denied, hooked from the root itself" 2 "$(edit_in "$root" "$root/a.txt")"
 check "a file outside every checkout is allowed" 0 "$(edit "$testroot/elsewhere/notes.md")"
 other="$testroot/other"; scratch_repo "$other"
 check "another repository's main checkout is left alone" 0 "$(edit "$other/x.txt")"

@@ -2,7 +2,7 @@
 """Audit, and safely clean up after, the agents working this repository in parallel.
 
 WHY IT EXISTS. Many agents share one Mac: one root checkout, a worktree per change under
-.claude/worktrees/agent-*, sibling ~/projects/movies-* checkouts. One session found 69 leaked sbt servers
+.claude/worktrees/agent-*, ~/projects/wt/movies-* (the no-log volume, behind a symlink: git lists the real path) and older sibling ~/projects/movies-* checkouts. One session found 69 leaked sbt servers
 (load 479), an agent's `pkill -f identity-slice` killing other agents' batches, and finished agents' worktrees
 holding commits nobody knew were unmerged. Auditing that by hand (ps, lsof cwd, git cherry per worktree) is
 the job of this tool; killing by process-name pattern is never the answer, because other agents' processes

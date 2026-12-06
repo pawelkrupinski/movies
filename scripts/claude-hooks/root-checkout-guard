@@ -38,7 +38,7 @@ from cli import hook_event  # noqa: E402
 from cli import shell_words  # noqa: E402
 
 ADVICE = (
-    "Work in a worktree of your own: `git worktree add -b <branch> ../movies-<name> origin/main`, then edit "
+    "Work in a worktree of your own: `git worktree add -b <branch> ../wt/movies-<name> origin/main`, then edit "
     "there and `cd` into it in every command (CLAUDE.md: \"don't work in the root checkout\")."
 )
 
@@ -122,7 +122,7 @@ def guard_session_start(event, repo):
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": (
             "This session started in the shared ROOT checkout (%s). Edits to its files are denied and commits "
             "refused. Before changing anything, make a worktree of your own -- `git worktree add -b <branch> "
-            "../movies-<name> origin/main` -- and `cd` into it in every command." % root)}}))
+            "../wt/movies-<name> origin/main` -- and `cd` into it in every command." % root)}}))
     return 0
 
 

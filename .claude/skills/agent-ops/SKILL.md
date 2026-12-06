@@ -11,8 +11,16 @@ The rules themselves are in `CLAUDE.md`; this skill holds the mechanics. Dated i
 ## Worktree and landing flow
 
 - **Work in your own worktree, never the root checkout** (`/Users/pawel/projects/movies`, branch `main`, shared,
-  must end every session clean). A worktree may be a sibling directory or under `.claude/worktrees/` (gitignored):
-  `git worktree add -b <branch> ../movies-<branch> origin/main` (from local `main` while GitHub is unreachable).
+  must end every session clean). **Lane worktrees go on the no-log volume** (the owner, 2026-12-06: the sbt `target/`
+  churn of ~20 worktrees fed fseventsd; FSEvents logging and Spotlight are off on `/Volumes/kinowo-cache`), run from
+  the root checkout: `git worktree add -b <branch> ../wt/movies-<name> origin/main` (from local `main` while GitHub is
+  unreachable). `~/projects/wt` is a symlink to `/Volumes/kinowo-cache/worktrees` (and agentctl's `~/bin-wt` one to
+  `/Volumes/kinowo-cache/bin-wt`); `scripts/worktree-new <name>` creates the links and target directories (idempotent)
+  and makes the worktree, and with the volume NOT mounted falls back to the old sibling `../movies-<name>` (the fallback,
+  not a refusal: a detached disk must not wedge every lane). Worktrees made before 2026-12-06 finish where they are
+  (siblings, or under `.claude/worktrees/`, gitignored); never move a live one. git lists a worktree by its REAL path
+  (`/Volumes/kinowo-cache/worktrees/movies-x`) while you reach it through the link: a tool comparing paths takes
+  `realpath` of both sides (`worktree_place.same_place`).
   Tool calls start in the root checkout: `cd` into your worktree in **every** command.
 - Enforced: `.claude/settings.json` runs `scripts/claude-hooks/root-checkout-guard`, which denies an Edit/Write to
   any non-ignored root path and reports a Bash command that dirties the root or switches its branch;

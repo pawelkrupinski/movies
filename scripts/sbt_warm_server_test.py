@@ -135,6 +135,16 @@ class StopAndStatusTest(SbtWarmCase):
         self.wait_gone(mine, "this checkout's own server")
         self.assertFalse(self.gone(theirs))
 
+    def test_a_worktree_reached_through_a_symlink_is_its_real_checkout(self) -> None:
+        """The lane worktrees live on a volume behind `~/projects/wt` (a symlink): git, the server marks and the
+        state key all name the REAL path, so a call from the link is the same checkout, not a second one."""
+        real = self.worktree("volumed")
+        link = self.path("wtlink")
+        os.symlink(os.path.dirname(real), link)
+        status = self.warm(os.path.join(link, "volumed"), "--status")
+        self.assertEqual(0, status.code, status.output)
+        self.assertIn(f"this checkout ({os.path.realpath(real)}): no server", status.stdout)
+
     def test_stop_in_the_root_checkout_is_refused_unless_root_is_given(self) -> None:
         roots = self.fake_server(self.main)
         done = self.warm(self.main, "--stop")
