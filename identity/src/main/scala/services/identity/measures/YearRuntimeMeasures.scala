@@ -164,7 +164,7 @@ private[identity] object YearRuntimeMeasures {
    *  TMDB dates a release of the film's edition in ([[Film.editionYear]]: Prince Charles's "Apocalypse Now", 2019, is
    *  its 2019 Final Cut)? */
   private def billsAnEdition(l: MeasuredListing, f: Film, country: Option[String]): Boolean =
-    DecorationWords.billsAnEdition(l.ownTitles, f.titles) || l.year.exists(f.editionYear(_, country))
+    DecorationWords.editionBilled(l.editionWords, f.titleWords) || l.year.exists(f.editionYear(_, country))
 
   private[identity] def absDelta(a: Option[Int], b: Option[Int]): Measure = delta(a, b) match {
     case Number(d) => Number(math.abs(d))

@@ -79,7 +79,7 @@ object ListingShape {
    *  venue screens (UK "CBeebies Panto: Treasure Island" beside TMDB's "Cbeebies Panto: Treasure Island", 1785679; the
    *  user's review 10-21). Read by the acceptance rules and [[BilledPiece]] alike. */
   def showsOwnRecord(billed: String, film: Film, venueWord: String => Boolean = _ => false): Boolean =
-    film.titles.exists(title => TitleContainment.tokens(title).exists(ShowWords)) &&
+    film.titleWords.exists(ShowWords) &&
       TitleContainment.tokens(billed).exists(word => ShowWords(word) && !venueWord(word))
 
   /** Does the listing bill a house, a relay or a season ("OPERA-MAKBET - retransmisja", "Met Opera 2026/27: …"), or a

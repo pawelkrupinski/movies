@@ -36,10 +36,10 @@ object DecorationWords {
    *  ("Extended Edition", "Director's Cut", "Redux") its titles carry and the film's do not? TMDB keeps one record for a
    *  film and its cuts, so an edition can run longer than every runtime the record states (`IdentityMeasures`' runtime
    *  delta reads it). */
-  def billsAnEdition(titles: Seq[String], filmTitles: Seq[String]): Boolean = {
-    val filmWords = filmTitles.iterator.flatMap(TitleContainment.tokens).toSet
-    // its edition words read off each title's tokens in place ([[editionWordsOf]]'s reading), not a parse built per title
-    // and dropped: the runtime measure asks this per listing and film (`ResolverAllocationSpec`'s measures budget)
-    titles.iterator.flatMap(TitleContainment.tokens).exists(word => EditionWords(word) && !filmWords(word))
-  }
+  def billsAnEdition(titles: Seq[String], filmTitles: Seq[String]): Boolean =
+    editionBilled(titles.iterator.flatMap(TitleContainment.tokens), filmTitles.iterator.flatMap(TitleContainment.tokens).toSet)
+  /** [[billsAnEdition]] over words already folded: the billing's (or only its edition words, [[editionWordsOf]]) and every
+   *  word of the film's titles. The runtime measure asks it per listing and film with each side's words read once. */
+  def editionBilled(words: IterableOnce[String], filmWords: Set[String]): Boolean =
+    words.iterator.exists(word => EditionWords(word) && !filmWords(word))
 }

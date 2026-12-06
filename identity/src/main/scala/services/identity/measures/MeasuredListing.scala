@@ -1,7 +1,7 @@
 package services.identity.measures
 
 import services.identity.vocabulary.{ListingDating, TitleDecorations}
-import services.titles.billing.{BillingParse, BillingPieces}
+import services.titles.billing.{BillingParse, BillingPieces, DecorationWords}
 import services.titles.{TitleContainment, TitleSeason}
 
 /** What one venue published about one film. `decorations`: the venue decorations learned around
@@ -100,6 +100,11 @@ final case class MeasuredListing(title: String, rawTitle: Option[String] = None,
    *  "Tschaikowsky - Genie und Wahnsinn (35mm)" is Ken Russell's film's whole title, not a piece of it. */
   private[identity] lazy val printless: Seq[String] =
     titles.filter(IdentityMeasures.billsAPrint).map(BillingParse(_).formatless).filter(_.nonEmpty)
+  /** The works its titles name ([[WorkMeasures.ListingWorks]]), once per listing: every candidate asks them. */
+  private[identity] lazy val titleWorks: WorkMeasures.ListingWorks = WorkMeasures.ListingWorks.of(ownTitles, originalTitle)
+  /** The edition words its own titles bill ([[DecorationWords.editionWordsOf]]: "Extended Edition", "Redux"), once per
+   *  listing: the runtime measure reads them against every candidate's title words. */
+  private[identity] lazy val editionWords: Seq[String] = ownTitles.flatMap(DecorationWords.editionWordsOf)
   /** How many years an anniversary the title or original title bills celebrates ("30th Anniversary"), once per listing. */
   private[identity] lazy val anniversary: Option[Int] = IdentityMeasures.anniversaryOf(ownTitles ++ originalTitle)
   /** The year the film of an anniversary the title bills was released, when the listing states no year of its own: the

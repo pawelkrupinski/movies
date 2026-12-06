@@ -91,6 +91,9 @@ final case class Film(title: String, originalTitle: Option[String] = None, alter
   /** Its titles' [[IdentityMeasures.key]]s — worked out once, not per listing weighed against it ([[searchGroups]]): a
    *  film's alternative titles can run to dozens, keyed again for every listing of every family it is a candidate of. */
   private[identity] lazy val titleKeys: Set[String] = titles.map(IdentityMeasures.key).toSet
+  /** The works its titles name ([[WorkMeasures.FilmWorks]]), once per record: every listing of every family it is a candidate
+   *  of asks them. */
+  private[identity] lazy val titleWorks: WorkMeasures.FilmWorks = WorkMeasures.FilmWorks.of(titles, ownTitles)
   /** Its own title's and original title's tokens: what a director credited by a house name is read against. */
   private[identity] lazy val ownTitleTokens: Seq[Seq[String]] = ownTitles.map(TitleContainment.tokens)
   /** Every word of its titles, the stage works and houses they name, and their keys ([[StageRelays.Relay]]), once per record:
