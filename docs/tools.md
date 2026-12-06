@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (318)
+## Landing and CI (319)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -87,6 +87,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/cgroup-sampler.sh` | The job's own memory and disk writes, read from its cgroup | `scripts/ci/cgroup-sampler.sh` | wf country-convergence-leg; 6 tools | cgroup_sampler_test.py | KEEP |
 | `scripts/ci/cgroup_sampler.py` | The job's own memory and disk writes, read from its cgroup (the job container's, which holds the job's dockerd and | `scripts/ci/cgroup_sampler.py` | 1 tool | cgroup_sampler_test.py | Python |
 | `scripts/ci/check-security-headers.py` | Assert the live sites' security headers, and exit non-zero naming every one that is wrong. | `scripts/ci/check-security-headers.py` | wf security-headers; 2 tools | check_security_headers_test.py | Python |
+| `scripts/ci/check_commit_message.py` | Commit-msg helper: read a commit message FILE and refuse (exit 1) a misplaced known-trailer line | `scripts/ci/check_commit_message.py` | hook commit-msg; 1 tool | - | Python |
 | `scripts/ci/checkout_commit.py` | CHECK OUT THE RUN'S COMMIT, a stalled fetch asked again (.github/workflows/country-convergence-leg.yml, "Check out the commit"; | `python3 scripts/ci/checkout_commit.py` | wf country-convergence-leg | checkout_commit_test.py | Python |
 | `scripts/ci/ci-row-scope.sh` | Can this push move ci.yml's slow rows? Prints true when a changed path can change what they test | `scripts/ci/ci-row-scope.sh` | wf ci; skill identity-investigation; 2 tools | ci_row_scope_test.py | KEEP |
 | `scripts/ci/ci-timings` | Where CI's time goes across runs: report, trend, compare, collect | `scripts/ci/ci-timings` | wf alert-backtest, android, archive-recording +43; 8 tools | ci_timings_test.py | KEEP |
@@ -241,7 +242,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/stress-races.sh` | Run the race / concurrency harnesses many times over, to surface the interleavings a single CI run almost never meets | `scripts/ci/stress-races.sh` | wf nightly-stress; 1 tool | stress_races_test.py | KEEP |
 | `scripts/ci/stress_races.py` | Run the race / concurrency harnesses many times over, to surface the interleavings a single CI run almost never meets. | `scripts/ci/stress_races.py` | 1 tool | stress_races_test.py | Python |
 | `scripts/ci/timings_poller.py` | Report every completed GitHub Actions run's timings to Prometheus from outside Actions (monitoring-1's timer) | `scripts/ci/timings_poller.py` | wf identity-drift-explorer; 3 tools | timings_poller_test.py | Python |
-| `scripts/ci/trailers.py` | THE TRAILER PLACEMENT RULE: git reads a `Key: value` line as a trailer only in the message's final trailer block -- | `python3 scripts/ci/trailers.py` | hook commit-msg, post-commit, pre-push; skill CLAUDE.md; 38 tools | trailers_test.py | Python |
+| `scripts/ci/trailers.py` | THE TRAILER PLACEMENT RULE: git reads a `Key: value` line as a trailer only in the message's final trailer block -- | `python3 scripts/ci/trailers.py` | hook commit-msg, post-commit, pre-push; skill CLAUDE.md; 39 tools | trailers_test.py | Python |
 | `scripts/ci/tree-unchanged.sh` | A test run must leave every checked-in file exactly as it found it | `scripts/ci/tree-unchanged.sh` | wf ci, discover-cinemas | - | KEEP |
 | `scripts/ci/trend_events.py` | A run as flat JSON events for VictoriaLogs and back (scripts/ci/ci_trends.py's `export`; the schema is in | `imported` | 3 tools | - | Python |
 | `scripts/ci/trend_export.py` | The collector (scripts/ci/ci_trends.py `export`, run on ci-runner every few minutes): every completed run of the | `imported` | 1 tool | - | Python |
@@ -283,7 +284,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/gov_parallel.py` | THE GOVERNED FAN-OUT FOR A SHELL (the owner, 2026-11-25: "fix structurally" -- load 103 on 18 cores while `agentctl | `scripts/gov_parallel.py` | 2 tools | - | Python |
 | `scripts/gov_run.py` | The governor for one command: <command> run under a governor ticket (the gate's hold, `agentctl gov`, | `scripts/gov_run.py` | skill agent-ops; 4 tools | gov_run_test.py | Python |
 | `scripts/hooks/amend-guard` | Amend guard: refuses `git commit --amend` of a commit already handed to the landing queue or on origin | `scripts/hooks/amend-guard` | hook pre-commit | amend-guard-test.sh | - |
-| `scripts/hooks/commit-msg` | Commit-msg: refuse a commit whose message has a known trailer (Design:, Coupling:, ...) outside the final block | `scripts/hooks/commit-msg` | 2 tools | commit-msg-test.sh | - |
+| `scripts/hooks/commit-msg` | Commit-msg: refuse a commit whose message has a known trailer (Design:, Coupling:, ...) outside the final block | `scripts/hooks/commit-msg` | 3 tools | commit-msg-test.sh | - |
 | `scripts/hooks/lint-registry-missing` | The repo-reading specs the lint registry (scripts/hooks/lint-registry.tsv) has no row for, as `<module>:<package.Spec>`, one a line | `scripts/hooks/lint-registry-missing` | 2 tools | - | KEEP |
 | `scripts/hooks/post-commit` | Post-commit: the commit rules the landing checks judge, run over the commit just made | `scripts/hooks/post-commit` | 1 tool | post-commit-test.sh | KEEP |
 | `scripts/hooks/pre-commit` | Pre-commit: no commit is made in the root checkout (the clone's main worktree) | `scripts/hooks/pre-commit` | wf precommit-check; hook amend-guard; agentctl; skill CLAUDE.md, agent-ops; 5 tools | pre-commit-test.sh | KEEP |
@@ -314,7 +315,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/py-quality-report` | The Python quality report and its ratchet (entry; the measure is scripts/py-quality/report.py) | `scripts/py-quality-report` | hook pre-push; skill CLAUDE.md; 4 tools | - | KEEP |
 | `scripts/py-quality/clones.py` | THE PYTHON CLONE GROUPS (scripts/py-quality/report.py): the clone groups (scripts/lib/code_tools/clone_groups.py) of | `imported` | wf ios; hook pre-push; skill CLAUDE.md, test-layers; 14 tools | - | Python |
 | `scripts/py-quality/functions.py` | THE PYTHON FUNCTION MEASURES (scripts/py-quality/report.py), from the source's own syntax tree (stdlib `ast`): | `imported` | wf ci; hook pre-push; skill CLAUDE.md; 28 tools | - | Python |
-| `scripts/py-quality/imports.py` | THE PYTHON MODULE GRAPH (scripts/py-quality/report.py): which of the measured files each one imports, as | `imported` | wf identity-drift-debounce, identity-model-convergence; skill CLAUDE.md, identity-investigation, test-layers; 44 tools | - | Python |
+| `scripts/py-quality/imports.py` | THE PYTHON MODULE GRAPH (scripts/py-quality/report.py): which of the measured files each one imports, as | `imported` | wf identity-drift-debounce, identity-model-convergence; skill CLAUDE.md, identity-investigation, test-layers; 45 tools | - | Python |
 | `scripts/py-quality/migrated.py` | THE MIGRATED TOOLS (scripts/py-quality/report.py; the owner, 2026-11-23): the files of the shell-to-Python migration's | `imported` | hook pre-push; skill CLAUDE.md; 9 tools | - | Python |
 | `scripts/py-quality/pyright.py` | STRICT PYRIGHT, PINNED (scripts/py-quality/report.py's `pyright` rows): the type checker of scripts/py-quality's | `imported` | hook pre-push; skill CLAUDE.md; 8 tools | - | Python |
 | `scripts/py-quality/report.py` | THE PYTHON QUALITY REPORT (scripts/py-quality-report): the Scala and JS/TS code-quality measures (CLAUDE.md, "Code | `scripts/py-quality/report.py` | wf alert-backtest, android, ci +33; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 163 tools | report_test.py | Python |
