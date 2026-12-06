@@ -83,7 +83,6 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.Omniplex(origin)    => new OmniplexClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.Cinesync(origin)    => new CinesyncClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.ScottCinemas(origin) => new ScottCinemasClient(http, origin, cinema, () => venueClock.instant, scottFilmPages)
-    case UkFeed.CinemaCloud(origin) => new CinemaCloudClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.WtwCinemas(origin)  => new WtwCinemasClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.ElectricCinema(cinemaId, origin) => new ElectricCinemaClient(http, cinemaId, origin, cinema, () => venueClock.instant)
     case UkFeed.Indy(siteId, origin) => new IndyClient(http, siteId, origin, cinema, () => venueClock.instant)
@@ -123,6 +122,7 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.WooCommerceCinema(origin) => new WooCommerceCinemaClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.NickelLondon(origin) => new NickelLondonClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.QftBelfast(origin) => new QftBelfastClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.CinemaCloud(origin) => new CinemaCloudClient(http, origin, cinema, () => venueClock.instant)
   }
 
   // An own site of a venue that sells through TicketSource (blocked to us), read off its own pages.

@@ -125,7 +125,7 @@ object UkFeed {
   /** A Scott Cinemas site (`<town>.scottcinemas.co.uk`): its `/nowshowing` page ([[ScottCinemasClient]]). */
   final case class ScottCinemas(origin: String) extends OriginSite
   /** A CinemaCloud cinema site (Olympic Barnes, the Power Station, Selfridges): its `/whats-on` page ([[CinemaCloudClient]]). */
-  final case class CinemaCloud(origin: String) extends OriginSite
+  final case class CinemaCloud(origin: String) extends HtmlSite
   /** A WTW Cinemas site (`wtwcinemas.co.uk/<town>`): its full schedule from the Jacro plugin's AJAX answer ([[WtwCinemasClient]]). */
   final case class WtwCinemas(origin: String) extends OriginSite
   /** An Indy Systems venue, by its site id on the platform's API and its own site's origin ([[IndyClient]]). */
