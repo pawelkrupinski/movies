@@ -944,7 +944,6 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/vcs/tool_dispatch.py` | DISPATCHING A WORKFLOW and finding the run it made, the one way the tools do it (scripts/lib; it took over the | `imported` | wf identity-model-convergence, main; 12 tools | tool_dispatch_test.py | Python |
 | `scripts/lib/vcs/tool_github.py` | GITHUB THROUGH `gh`, the one way the Python tools ask it (scripts/lib): every call bounded (a hung API read is no | `imported` | skill CLAUDE.md; 29 tools | tool_github_test.py | Python |
 | `scripts/lib/web_templates/twirl_scripts.py` | THE INLINE `<script>` OF A TWIRL TEMPLATE, read as the production JavaScript it is (the owner's 2026-11-28 decision: | `imported` | skill CLAUDE.md; 2 tools | twirl_scripts_test.py | Python |
-| `scripts/lib/worktree_place.py` | WHERE A LANE'S WORKTREE GOES (the owner, 2026-12-06): on the no-log APFS volume /Volumes/kinowo-cache, where FSEvents | `imported` | 1 tool | - | Python |
 | `scripts/linux-tree-sync.py` | Copy a checkout's files (tracked and untracked, never ignored) into DEST, and keep DEST in step with it. | `scripts/linux-tree-sync.py` | 2 tools | linux_tree_sync_test.py | Python |
 | `scripts/listing_mirror.py` | WHAT THE LOCAL PROD MIRROR HOLDS of a listing (scripts/listing_history.py): the mongosh query over its identity | `imported` | 1 tool | - | Python |
 | `scripts/log.sh` | The four coloured output helpers long-running scripts print through (sourced) | `scripts/log.sh` | wf android; 5 tools | - | KEEP |
@@ -1008,6 +1007,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/wait_for.py` | Wait for a line in a file -- the one way an agent waits on its own long run (a slice batch, a local measure, an sbt | `scripts/wait_for.py` | 5 tools | wait_for_test.py | Python |
 | `scripts/worktree-new` | Make a lane's worktree on the no-log volume (~/projects/wt/<clone>-<name>), ensuring the symlinks; falls back to a sibling path when the volume is absent | `scripts/worktree-new` | hook pre-commit; skill CLAUDE.md, agent-ops; 2 tools | - | - |
 | `scripts/worktree_new_cli.py` | scripts/worktree-new: make a lane's worktree on the no-log volume, ensuring the symlinks first. | `scripts/worktree_new_cli.py` | 1 tool | worktree_new_cli_test.py | Python |
+| `scripts/worktree_place.py` | WHERE A LANE'S WORKTREE GOES (the owner, 2026-12-06): on the no-log APFS volume /Volumes/kinowo-cache, where FSEvents | `imported` | 1 tool | - | Python |
 | `scripts/zinc_orphans.py` | Delete the class files in a checkout's sbt output that its own Zinc analysis never produced. | `python3 scripts/zinc_orphans.py` | 4 tools | zinc_orphans_test.py | Python |
 | `tools/devpanel/build.sh` | Compile DevPanel into a .app bundle under build/ and (unless --no-open) launch it | `tools/devpanel/build.sh` | 1 tool | - | KEEP |
 | `tools/devpanel/scripts/devpanel.py` | DevPanel actions: one entry point per panel button. | `python3 tools/devpanel/scripts/devpanel.py` | 3 tools | - | Python |

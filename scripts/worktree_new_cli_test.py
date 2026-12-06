@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/worktree-new, black-box (cli_harness), and the pure decisions of scripts/lib/worktree_place.py: a worktree
+"""scripts/worktree-new, black-box (cli_harness), and the pure decisions of scripts/worktree_place.py: a worktree
 goes to <projects>/wt/<clone>-<name> through the symlink `wt` -> <volume>/worktrees when the volume is there, to the old
 sibling path when it is not; the links are made once (idempotent) and never replace a directory; and git's REAL path of
 the worktree and the symlinked one an agent uses name one place (same_place).

@@ -9,7 +9,7 @@
 `~/projects/wt` -> /Volumes/kinowo-cache/worktrees and `~/bin-wt` -> /Volumes/kinowo-cache/bin-wt are created when
 missing (idempotent; a real directory or another link at either path is reported and left alone). With the volume
 absent or read-only the worktree goes to the old sibling path `<projects>/<clone>-<name>`, saying so on stderr: nothing
-else needs the volume. KINOWO_WT_VOLUME names another volume (tests). The decisions: scripts/lib/worktree_place.py.
+else needs the volume. KINOWO_WT_VOLUME names another volume (tests). The decisions: scripts/worktree_place.py.
 Exit: git's; 64 usage."""
 from __future__ import annotations
 
@@ -19,8 +19,7 @@ import subprocess
 import sys
 from typing import Optional
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
-import worktree_place  # noqa: E402
+import worktree_place
 
 
 def kind_of(path: str) -> Optional[str]:
