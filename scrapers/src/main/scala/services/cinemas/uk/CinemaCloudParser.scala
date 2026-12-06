@@ -1,6 +1,7 @@
 package services.cinemas.uk
 
 import java.time.LocalDate
+import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
 
@@ -58,5 +59,5 @@ object CinemaCloudParser {
 
   /** What the button says besides its time, but not whether seats are left. */
   private def formatOf(button: Element): List[String] =
-    button.select("span.opacity-7").asScala.map(_.text.plain).filter(label => label.nonEmpty && !Availability.contains(label.toLowerCase)).toList
+    button.select("span.opacity-7").asScala.map(_.text.plain).filter(label => label.nonEmpty && !Availability.contains(label.toLowerCase(Locale.ROOT))).toList
 }

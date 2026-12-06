@@ -9851,6 +9851,16 @@ services.cinemas.uk.ChiddingfoldCinemaParser$
 services.cinemas.uk.ChiddingfoldCinemaParser$$anon$1
 services.cinemas.uk.ChiddingfoldCinemaParser$Card
 services.cinemas.uk.ChiddingfoldCinemaParser$Card$
+services.cinemas.uk.CinemaCloudClient
+services.cinemas.uk.CinemaCloudFilmPage
+services.cinemas.uk.CinemaCloudFilmPage$
+services.cinemas.uk.CinemaCloudFilmPage$$anon$1
+services.cinemas.uk.CinemaCloudFilmPage$$anon$2
+services.cinemas.uk.CinemaCloudParser
+services.cinemas.uk.CinemaCloudParser$
+services.cinemas.uk.CinemaCloudParser$$anon$1
+services.cinemas.uk.CinemaCloudParser$Slot
+services.cinemas.uk.CinemaCloudParser$Slot$
 services.cinemas.uk.CinesyncClient
 services.cinemas.uk.CinesyncParser
 services.cinemas.uk.CinesyncParser$
@@ -10111,6 +10121,8 @@ services.cinemas.uk.UkFeed$CastleCinema$
 services.cinemas.uk.UkFeed$Chain
 services.cinemas.uk.UkFeed$ChiddingfoldCinema
 services.cinemas.uk.UkFeed$ChiddingfoldCinema$
+services.cinemas.uk.UkFeed$CinemaCloud
+services.cinemas.uk.UkFeed$CinemaCloud$
 services.cinemas.uk.UkFeed$Cinesync
 services.cinemas.uk.UkFeed$Cinesync$
 services.cinemas.uk.UkFeed$Cineworld

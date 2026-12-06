@@ -1,7 +1,5 @@
 package services.cinemas.uk
 
-import java.time.LocalDate
-
 import scala.jdk.CollectionConverters.*
 
 import org.jsoup.Jsoup
@@ -17,7 +15,7 @@ import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
  * Formats" are the venue's, not the film's: neither is carried. A film the venue does not show has a page too, with the badges and
  * no synopsis or people.
  *
- * The badge year is the film's own only for a film released before `today`'s year and no event recording: a year of the
+ * The badge year is the film's own only for a film released before `thisYear`, the year of the read, and no event recording: a year of the
  * current or a later one is a film's opening (or an event's night), which is never `releaseYear` (a detail has no upper-bound
  * field to carry it into), and an event recording's year is the broadcast's.
  */
@@ -27,7 +25,7 @@ object CinemaCloudFilmPage {
   private val Runtime   = """(?i)^\d+\s*h(?:r|rs|ours?)?(?:\s*\d+\s*m(?:in|ins|inutes?)?)?$|^\d+\s*m(?:in|ins|inutes?)?$""".r
   private val Certified = """(?i)^BBFC Cert (U|PG|12A?|15|18|R18)$""".r
 
-  def parse(html: String, today: LocalDate): FilmDetail = {
+  def parse(html: String, thisYear: Int): FilmDetail = {
     val page   = Jsoup.parse(html, "https://cinemacloud.invalid/")
     val badges = page.select(".movie-badges .badge").asScala.map(_.text.plain).filter(_.nonEmpty).toSeq
     val facts  = factsOf(page)
@@ -38,7 +36,7 @@ object CinemaCloudFilmPage {
       cast           = facts.get("Starring").toSeq.flatMap(ScraperParse.commaItems),
       director       = facts.get("Director").toSeq.flatMap(ScraperParse.commaItems),
       runtimeMinutes = facts.get("Duration").orElse(badges.find(Runtime.matches)).flatMap(_.hoursAndMinutes),
-      releaseYear    = year.filter(_ < today.getYear).filter(_ => events.isEmpty),
+      releaseYear    = year.filter(_ < thisYear).filter(_ => events.isEmpty),
       countries      = facts.get("Country").toSeq.flatMap(ScraperParse.commaItems),
       genres         = facts.get("Genre").toSeq.flatMap(ScraperParse.commaItems),
       posterUrl      = Option(page.selectFirst(".page-header picture source[media*=max-width]")).map(_.attr("srcset")).filter(_.nonEmpty),

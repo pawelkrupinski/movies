@@ -35,7 +35,7 @@ class CinemaCloudClient(
 
   /** `ref` is the listing's `filmUrl`; a ref off the venue's own site has no detail ([[OriginSiteClient.ownSiteDetail]]). */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] = {
-    val today = LocalDate.ofInstant(clock(), TimeZones.UnitedKingdom)
-    ownSiteDetail(ref)(CinemaCloudFilmPage.parse(_, today))
+    val thisYear = clock().atZone(TimeZones.UnitedKingdom).getYear
+    ownSiteDetail(ref)(CinemaCloudFilmPage.parse(_, thisYear))
   }
 }
