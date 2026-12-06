@@ -321,7 +321,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/quality-report` | The code-quality report (CLAUDE.md, "Code quality ratchets"): the production code's method complexity, length and duplication (pmd cpd) | `scripts/quality-report` | wf quality-hotspots; hook pre-push; agentctl; skill CLAUDE.md, test-layers; 3 tools | - | KEEP |
 | `scripts/ratchet-diff` | The ratchet diff (CLAUDE.md, the coupling and code-quality ratchets): every frozen row that changed between two refs (a name for ratchet_diff_cli.py) | `scripts/ratchet-diff` | agentctl; skill CLAUDE.md, agent-ops; 7 tools | - | KEEP |
 | `scripts/ratchet_diff_cli.py` | The ratchet diff (CLAUDE.md, the coupling and code-quality ratchets): every frozen row that changed between two refs | `scripts/ratchet_diff_cli.py` | 1 tool | ratchet_diff_cli_test.py | Python |
-| `scripts/run-script-tests` | Every script self-test, found by its name and run in parallel: the one way CI, the pre-push hook and a person at a terminal run them | `scripts/run-script-tests` | wf tool-self-tests; hook pre-push; agentctl; skill CLAUDE.md, agent-ops, test-layers; 46 tools | run_script_tests_test.py | Python |
+| `scripts/run-script-tests` | Every script self-test, found by its name and run in parallel: the one way CI, the pre-push hook and a person at a terminal run them | `scripts/run-script-tests` | wf tool-self-tests; hook pre-push; agentctl; skill CLAUDE.md, agent-ops, test-layers; 47 tools | run_script_tests_test.py | Python |
 | `scripts/sbt-warm` | sbt for agents, warm: one sbt server per checkout, kept between calls | `scripts/sbt-warm` | wf tool-self-tests; hook pre-push; agentctl; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 59 tools | sbt_warm_test.py | Python |
 | `scripts/sbt_warm_fixture.py` | The fixture scripts/sbt-warm's black-box tests share (sbt_warm_test.py, sbt_warm_cache_test.py, | `imported` | 1 tool | - | Python |
 | `scripts/sbt_warm_stall_fixture.py` | The fixture scripts/sbt_warm_stall_test.py, sbt_warm_progress_test.py and sbt_warm_serve_test.py share (on top of | `imported` | by hand | - | Python |
@@ -822,7 +822,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/mobile-version-check.sh` | Assert the Xcode project carries the shared mobile version: every MARKETING_VERSION in project.pbxproj equals mobile-version.txt | `scripts/mobile-version-check.sh` | wf ios | - | KEEP |
 | `scripts/tag-mobile-release.sh` | Force-tags the commit that actually produced a shipped mobile store build | `scripts/tag-mobile-release.sh` | wf android; 1 tool | tag-mobile-release-test.sh | KEEP |
 
-## Dev (191)
+## Dev (192)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -934,7 +934,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/script_tests/select/script_tests_found.py` | THE SELF-TESTS scripts/run-script-tests finds, and what each says of itself in its first 40 lines: a `# script-test: | `imported` | 1 tool | - | Python |
 | `scripts/lib/script_tests/select/script_tests_select.py` | WHAT A RUN OF scripts/run-script-tests SELECTS: its options, and the self-tests they pick -- by tag and filter, and | `imported` | by hand | - | Python |
 | `scripts/lib/script_tests/select/script_tests_tree.py` | THE TREE IS LEFT AS FOUND (scripts/run-script-tests): the checkout's state (`git status --porcelain --ignored`: what | `imported` | by hand | - | Python |
-| `scripts/lib/script_tests/tree_slots.py` | Where --linux keeps its tree slots and which of them to drop (pure: values in, values out). | `imported` | 1 tool | - | Python |
+| `scripts/lib/script_tests/tree_slots.py` | Where --linux keeps its tree slots and which of them to drop (pure: values in, values out). | `imported` | 2 tools | - | Python |
 | `scripts/lib/seams/tool_clock.py` | THE CLOCK, INJECTED (scripts/lib; CLAUDE.md, "Design rules": the clock is an injected effect): a poll or wait loop | `imported` | by hand | tool_clock_test.py | Python |
 | `scripts/lib/seams/tool_files.py` | FILES, INJECTED (scripts/lib; CLAUDE.md, "Design rules": files are an injected effect since 2026-11-27): a tool | `imported` | skill CLAUDE.md; 38 tools | tool_files_test.py | Python |
 | `scripts/lib/seams/tool_http.py` | HTTP, INJECTED (scripts/lib; CLAUDE.md, "Design rules": the network is an injected effect since 2026-11-27): a tool | `imported` | skill CLAUDE.md; 5 tools | tool_http_test.py | Python |
@@ -948,6 +948,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/vcs/tool_dispatch.py` | DISPATCHING A WORKFLOW and finding the run it made, the one way the tools do it (scripts/lib; it took over the | `imported` | wf identity-model-convergence, main; 12 tools | tool_dispatch_test.py | Python |
 | `scripts/lib/vcs/tool_github.py` | GITHUB THROUGH `gh`, the one way the Python tools ask it (scripts/lib): every call bounded (a hung API read is no | `imported` | skill CLAUDE.md; 29 tools | tool_github_test.py | Python |
 | `scripts/lib/web_templates/twirl_scripts.py` | THE INLINE `<script>` OF A TWIRL TEMPLATE, read as the production JavaScript it is (the owner's 2026-11-28 decision: | `imported` | skill CLAUDE.md; 2 tools | twirl_scripts_test.py | Python |
+| `scripts/linux-tree-slots.py` | choose where run-script-tests --linux keeps its tree slots and remove the idle ones; prints the base | `scripts/linux-tree-slots.py` | 2 tools | - | Python |
 | `scripts/linux-tree-sync.py` | Copy a checkout's files (tracked and untracked, never ignored) into DEST, and keep DEST in step with it. | `scripts/linux-tree-sync.py` | 2 tools | linux_tree_sync_test.py | Python |
 | `scripts/listing_mirror.py` | WHAT THE LOCAL PROD MIRROR HOLDS of a listing (scripts/listing_history.py): the mongosh query over its identity | `imported` | 1 tool | - | Python |
 | `scripts/log.sh` | The four coloured output helpers long-running scripts print through (sourced) | `scripts/log.sh` | wf android; 5 tools | - | KEEP |
