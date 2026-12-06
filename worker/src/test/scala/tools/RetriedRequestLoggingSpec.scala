@@ -92,7 +92,7 @@ class RetriedRequestLoggingSpec extends AnyFlatSpec with Matchers {
       }
       val events =
         try logged(url)(an[HttpStatusException] should be thrownBy new RetryingHttpFetch(hop, sleep = _ => ()).get(url))
-        finally { pool.shutdown(); pool.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS) }
+        finally { pool.shutdown(); pool.awaitTermination(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) }
       warnings(events).size shouldBe 1
     }
 

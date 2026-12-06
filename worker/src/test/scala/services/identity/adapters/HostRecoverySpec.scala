@@ -10,7 +10,7 @@ import services.identity.agreement.{SourceHit, SourceRecord}
 import services.identity.vocabulary.VoterFamily
 import services.tasks.{HandlerOutcome, InMemoryTaskQueue}
 import tools.HostCircuitBreakerHttpFetch.Transition
-import tools.{CircuitOpenException, HostCircuitBreakerHttpFetch, HttpFetch, HttpStatusException, MutableClock}
+import tools.{CircuitOpenException, HostCircuitBreakerHttpFetch, HttpFetch, HttpStatusException, MutableClock, SpecTimeouts}
 
 import java.time.{Duration, Instant}
 import scala.concurrent.duration._
@@ -156,7 +156,7 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
     val asker = AgreementAskers.over(new FamilyAnswerStore(new InMemoryTmdbDocuments, world.clock), world.clock)(
       sources = Map(VoterFamily.Imdb -> source), memory = world.memory)
     try asker.handle(AgreementAskers.task(imdb)()) shouldBe HandlerOutcome.Done
-    finally { pool.shutdown(); pool.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS) }
+    finally { pool.shutdown(); pool.awaitTermination(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) }
     world.memory.outcome(imdb).collect { case QuestionMemory.Outcome.Failed(1, _, host) => host } shouldBe Some(Some(imdbHost))
   }
 
