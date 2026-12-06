@@ -8,6 +8,7 @@ A keep-N, not a size cap: trees are alike in size, so N is a size cap without wa
   TreeEviction.at(cache, files, env) / TreeEviction(files, locks, refs, keep, grace, clock)
     .use(name)     this process uses the tree for as long as it runs: a `use-<name>-<pid>` lock the kernel frees when
                    the process ends, and the tree's `.last-used` marker touched
+    .borrow(tree)  the same for a tree only READ (a seed a layout clones from): False when it is already gone
     .evict(built)  the trees to_evict names, each moved aside whole, checked once more for a user, then removed
 
 Never removed: a half (`<name>.part`, a layout or an eviction under way), the tree just built, a tree some process
@@ -71,6 +72,20 @@ class TreeEviction:
         self.own.add(name)
         self.locks.take(f"use-{name}-{machine.own_pid()}")
         self.files.write_text(self.files.path(self.refs, name, LAST_USED), "")
+
+    def borrow(self, tree: str) -> bool:
+        """<tree> held for this process, or False when it is gone. The lock goes first, then the look: an eviction that
+        decided before the lock moved the tree aside (nothing left to read, said here) or sees the lock when it checks
+        once more and puts it back. A path outside the cache (this checkout) is nobody's to evict."""
+        name = os.path.basename(tree)
+        if self.files.path(self.refs, name) != tree:
+            return True
+        self.own.add(name)
+        self.locks.take(f"use-{name}-{machine.own_pid()}")
+        if not self.files.is_dir(tree):
+            return False
+        self.files.write_text(self.files.path(tree, LAST_USED), "")
+        return True
 
     def evict(self, built: str) -> List[str]:
         now = self.clock.wall()
