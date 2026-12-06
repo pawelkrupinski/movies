@@ -748,7 +748,8 @@ classes, each a value-in, value-out step.
   one waste at once: a person search's own ids, its people, were fetched as films' hits; they are not any more.
 
 Left for (b)-(c): `ObservationReads.asking` itself (the thread-local now lives inside the store's fetch and the live
-ask only: the stores still name keys through `read`, so the snapshot does not yet carry each question's keys),
+ask only: the stores still name keys through `read`, so the snapshot does not yet carry each question's keys; gone
+2026-12-06, "Step 2a, the reading handed down"),
 `StoredTmdbLookups`' prefetch holding (kept for the replays' memo, `tools.MemoLookups`, which compiles into older refs),
 `LiveAsks` as a trait, and the agreement stage's blind waits naming their questions (R1, every wait ends).
 
@@ -776,12 +777,44 @@ Kept, and why:
   family's round reading a record back after filing it does not refresh the corpus's `Failed` copy, which never read
   that version; "held open" is that copy saying so. TmdbStoreSpec's "a record given up on in an outage and filed by
   another round once TMDB is back" fails without it.
-- **The read side's thread-local** (`asking` / `read`). Carrying each question's keys in the snapshot instead threads key
-  lists through `StoredTmdbLookups`' readers, the venue page reader (`IndexedPageReader`, whose key the store does
-  not know) and the agreement's `AskedSearches` (the 2b analysis): more parameters and places to look for one
-  thread-local fewer. Not done.
+- ~~**The read side's thread-local** (`asking` / `read`).~~ Gone 2026-12-06 ("Step 2a, the reading handed down", below).
 - `VenuePageIndex.rescan` now swaps its answers in before announcing what moved, as `rereadOne` always did: a read at or
   after a change's position must see its content, or the position rule would excuse a read of the old answer.
+
+### Step 2a, the reading handed down (2026-12-06)
+
+The leftover (a) of step 2: `ObservationReads.asking`, the thread-local naming each store read as the question this
+thread was asking (dynamic scope: a read filed under whatever ask was open around it, nested asks saving and restoring
+the outer one). Now the reader begins a reading of the question it answers (`reads.reading(question, at)`, or
+`readingSearch` / `readingRecord`: forgets what the question read before, records the feed position) and gets back a
+`Reading` (`String => Unit`) naming each key it reads, filed at once as before --
+so a filing in the middle of an ask still finds its reader (the agreement's `SearchFilings` asks the index on the filing
+thread, at once). `StoredTmdbLookups` passes its reading beside its holding to each document reader; a venue page's
+key is named by `VenueDetails.detail`, which knows the listing and its enricher's detail group (the page reader
+`IndexedPageReader` no longer takes `reads`). Gone with it: `AskedSearches` (a second, outer asking of a search
+the store's own lookups already read into the same index), `askingSearch` / `askingRecord` / `askingPage`, and the
+anonymous `ofSearches` / `Untracked` overrides (a `Keeps` enum: every question, searches, nothing; a page reader asks
+`keepsPages` before it builds the page's question and key, or an untracked reader's page reads cost DE +1 MB a tick).
+A reader no longer holds which ask is open on which thread, or why a search is asked twice. Measured on the DE mirror
+(`AgreementSearchFilingCost`, 30 ticks, base vs head back to back): quiet tick 24.4 vs 24.3 MB, search filed 22.6 vs
+22.5 MB.
+
+### Steps 2b, 2c-fold and 3: judged, not done (2026-12-06)
+
+- **(b) `StoredTmdbLookups`' prefetch holding stays.** The adapter's `fetch` does not make it redundant: the replays'
+  memo (`tools.MemoLookups`, a tool file compiled into older refs, which have no `fetch`) announces each round through
+  `prefetch` and then asks one by one, and `PrefetchedRecords` and `CorrectionRecords.titledFilms` do the same. Without
+  the holding every one of those asks is a single store read (against "batch reads"); moving them onto `fetch` first needs
+  the memo off older refs.
+- **(c) `LiveAsks` stays a trait.** Folding it into `StoredFirstLookups` swaps a three-method port for the concrete
+  `QuestionMemory`, and it leaves the hidden state that matters untouched: the per-thread failure count behind
+  `LiveAsks.read` / `Counted`, which the agreement's asks share (`AgreementQuestions.hostsNoted`). There is nothing for a
+  reader to drop.
+- **Step 3 (item 4), one round engine: already done.** `HeldAnswers.rounds` is the one round loop, with one held map
+  (its receipt). `HeldRoundLookups` is already the shared base of `HeldLookups` and `FamilyLookups`, and
+  `FamilyLookups`' numbering and `worthReading` are domain logic. `KeySource` is the source side, not a second engine.
+  A further fold deletes about 26 lines and adds about as many back as `fetch` / `prefetch` overrides, plus a hop. Its
+  one wart, `KeySource.read` calling `HeldLookups.fetched`, is not worth a landing on its own.
 
 ### Step 2c: the blind waits name their questions (2026-12-05)
 
