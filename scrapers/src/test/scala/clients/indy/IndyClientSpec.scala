@@ -165,6 +165,26 @@ class IndyClientSpec extends AnyFlatSpec with Matchers with OptionValues {
       "National Theatre Live: Hay Fever", "Exhibition On Screen: Renoir And Love", "The Royal Opera: Tosca")
   }
 
+  // 2026-12-06 captures (Filmhouse Edinburgh site 110, Regent Street Cinema site 85), asked with `tmdbId`: Filmhouse's
+  // "The Gruffalo + The Gruffalo's Child" carries 28118 (The Gruffalo, 2009 only); Regent Street's "<film> + Live Organ" carry
+  // the one film's own id.
+  private val capturedDay = LocalDate.of(2026, 12, 6)
+  private def captured(venue: String, cinema: String) = IndyShowingsParser.films(
+    Files.readString(tree.resolve(s"$venue.showings.json")), "https://example.test", UkRoster(cinema), capturedDay)
+
+  "a film's tmdbId" should "be dropped from a double bill: the id names one of its films, never the bill" in {
+    val filmhouse = captured("filmhouse-edinburgh", "FilmhouseEdinburgh")
+    film(filmhouse, "The Gruffalo + The Gruffalo's Child").externalIds shouldBe empty
+    filmhouse.filter(_.externalIds.nonEmpty) should not be empty
+  }
+
+  it should "be kept on a film billed with an organ, a talk or an introduction: no second film" in {
+    val regent = captured("regent-street-london", "RegentStreetCinemaLondon")
+    film(regent, "The Lion in Winter + Live Organ").externalIds shouldBe Map(CatalogueSources.Indy -> "18988")
+    film(regent, "The Bridge on the River Kwai + Live Organ").externalIds shouldBe Map(CatalogueSources.Indy -> "826")
+    film(regent, "What Ever Happened to Baby Jane? + Live Organ").externalIds shouldBe Map(CatalogueSources.Indy -> "10242")
+  }
+
   "the parser" should "drop an unpublished showing, a day past and one beyond the horizon" in {
     def answer(day: String, published: Boolean) =
       s"""{"data":{"d0":{"data":[{"id":"9","time":"${day}T18:00:00Z","published":$published,"screen":{"name":"Screen 1"},"showingBadges":[],
