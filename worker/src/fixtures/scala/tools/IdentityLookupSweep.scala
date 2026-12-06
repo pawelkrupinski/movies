@@ -31,7 +31,7 @@ object IdentityLookupSweep {
 
   def enabledIn(harness: settings.HarnessConfiguration): Boolean = harness.identityLookupSweep.value
 
-  /** The sweep over a booted replay wiring: its archived listings, its venues' detail enrichers,
+  /** The sweep over a booted replay wiring: its archived listings, its page readers (the market-wide ones and its venues' own),
    *  its TMDB client and an IMDb suggestion client over the TMDB client's fetch, all fetching
    *  through the wiring's recording chain — which is what files the answers into the leg's tree.
    *  `onLookup` hears each logical lookup's name as soon as the resolver has asked it -- with `threads` above one, on
@@ -46,7 +46,7 @@ object IdentityLookupSweep {
    *  requests to lookups. */
   def over(w: ArchiveReplayWiring, onLookup: String => Unit = _ => (), threads: Int = 1): Summary = {
     val normalizer = w.movieCache.normalizer
-    val lookups    = new TmdbIdentityLookups(w.tmdbClient, new services.enrichment.ImdbClient(w.identityLookupFetch), w.detailEnrichers)
+    val lookups    = new TmdbIdentityLookups(w.tmdbClient, new services.enrichment.ImdbClient(w.identityLookupFetch), w.identityPageReaders)
     val pool = Option.when(threads > 1)(DaemonExecutors.boundedPool(
       s"identity-sweep-${w.country.code}", threads, queueCapacity = Int.MaxValue, WhenFull.WaitForRoom))
     try run(ModelRead.corpus(w.archivedListings, normalizer), lookups, normalizer, onLookup, pool = pool)

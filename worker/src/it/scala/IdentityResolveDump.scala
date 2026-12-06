@@ -73,7 +73,7 @@ object IdentityResolveDump {
     val w        = wiring(target, c, storages, root, configuration.env)
     val listings = listingsOf(w, c.normalizer)
     val lookups  = new Memo(new TmdbIdentityLookups(new clients.HttpTmdbClient(c.fetch, apiKey = Some(settings.TmdbApiKey(StubTmdbKey)),
-      language = c.country.language), new services.enrichment.ImdbClient(c.fetch), w.detailEnrichers,
+      language = c.country.language), new services.enrichment.ImdbClient(c.fetch), w.identityPageReaders,
       c.gaps))
     // as the worker projects them: each take a hand judgement calls wrong withdrawn from its own listing
     val (resolved, seconds) = timed(IdentityResolver.resolve(listings, lookups, c.normalizer, ResolveInputs.Unpinned))

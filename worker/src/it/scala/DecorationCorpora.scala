@@ -26,7 +26,7 @@ final class DecorationCorpora(configuration: settings.ProcessConfiguration, stor
     .map { c =>
       val w = IdentityShadow.wiring(target, c, storages, harness.fixtureRoot, configuration.env)
       val lookups = new IdentityShadow.Memo(new TmdbIdentityLookups(new clients.HttpTmdbClient(c.fetch, apiKey = Some(settings.TmdbApiKey(IdentityShadow.StubTmdbKey)),
-        language = c.country.language), new services.enrichment.ImdbClient(c.fetch), w.detailEnrichers, c.gaps))
+        language = c.country.language), new services.enrichment.ImdbClient(c.fetch), w.identityPageReaders, c.gaps))
       Loaded(c, IdentityShadow.listingsOf(w, c.normalizer), lookups)
     }
 
