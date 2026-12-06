@@ -11,6 +11,9 @@
 #      commits the queue's picks make of these: identity_stamp_carry.py, "THE QUEUE REWRITES").
 #      Bounded by 900 s. $KINOWO_LAND_STAMP_CARRY_SECONDS changes the bound -- and, set, is a BYPASS the land prints and
 #      a lane names in its report, like PREPUSH_SKIP: a bound too short to finish skips the carry, and its stamps bump.
+#   2. THE TOOL CATALOGUE: scripts/regenerate_tool_catalogue.py -- docs/tools.md is a pure function of the tree, and another
+#      lane's tool landing on main while this one waited leaves it stale after the rebase; a changed page is committed as
+#      "docs/tools.md regenerated after rebase" (the pre-push `catalogue` check still refuses a stale page on a hand push).
 set -uo pipefail
 conventions="$(dirname "$0")/tool-conventions"
 case "${1:-}" in -h|--help|"") "$conventions" usage-from-header "$0"; exit 0 ;; esac
@@ -20,5 +23,6 @@ started=$SECONDS
     echo "land-before-queue: BYPASS KINOWO_LAND_STAMP_CARRY_SECONDS=$KINOWO_LAND_STAMP_CARRY_SECONDS (the stamp carry's bound, not 900 s: name it in your report)"
 rc=0; "$conventions" bounded "${KINOWO_LAND_STAMP_CARRY_SECONDS:-900}" "$(dirname "$0")/identity-stamp-carry" auto "$1..$2" || rc=$?
 [ "$rc" = 0 ] || echo "land-before-queue: the stamp carry did not finish (exit $rc): the push goes as it was, its stamps bump" >&2
+python3 -I -B "$(dirname "$0")/regenerate_tool_catalogue.py" || echo "land-before-queue: the tool catalogue step failed: the push goes as it was" >&2
 echo "land-before-queue: $((SECONDS - started)) s"
 exit 0
