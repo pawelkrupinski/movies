@@ -94,21 +94,22 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
   "a change at exactly the position a read began from" should "not wake it, and one position later wakes it" in {
     val reads = new ObservationReads
     val from  = reads.position()
-    reads.asking(Question.Candidate(earlier), from)(reads.read("k"))
+    reads.reading(Question.Candidate(earlier), from)("k")
     reads.changedBy(Map("k" -> from)).queries shouldBe empty
     reads.changedBy(Map("k" -> (from + 1))).queries shouldBe Set(earlier)
   }
 
-  // A different asker on the same thread: a question asked inside another's ask files under its own name, and the
-  // outer question, which read the key before the inner one filed, is woken by that filing.
-  "a filing by a question asked inside another's ask" should "wake the outer question that read the key before it" in {
+  // A different asker in flight at once: a question reading while another's reading is open files under its own name,
+  // and the outer question, which read the key before the inner one filed, is woken by that filing.
+  "a filing by a question asked while another's reading is open" should "wake the outer question that read the key before it" in {
     val reads = new ObservationReads
-    val change = reads.asking(Question.Candidate(earlier)) {
-      reads.read("k")
-      reads.asking(Question.Candidate(filer)) { reads.read("k"); reads.changed() }
-    }
+    val outer = reads.reading(Question.Candidate(earlier))
+    outer("k")
+    val inner = reads.reading(Question.Candidate(filer))
+    inner("k")
+    val change = reads.changed()
     reads.changedBy(Map("k" -> change)).queries shouldBe Set(earlier, filer)
-    reads.asking(Question.Candidate(filer), reads.position())(reads.read("k")) // the inner one reads it back
+    reads.reading(Question.Candidate(filer), reads.position())("k") // the inner one reads it back
     reads.changedBy(Map("k" -> change)).queries shouldBe Set(earlier)
   }
 
