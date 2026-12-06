@@ -17,8 +17,8 @@
 #             every change in it passed its own full checks (the owner, 2026-10-27: "when waiting is rebuilt, just run very
 #             basic checks like compile and the fast tests"). Every test config compiled, the lint and structure specs;
 #             target 3 min warm. No area tests.
-#   identity  the `identity` check -- AFTER LANDING, ON MAIN since 2026-12-03 (the owner): never selected unless
-#             PREPUSH_AFTER_LANDING names it, Main's worker-identity / heavy rows running these specs after landing --
+#   identity  the `identity` check -- back before landing since 2026-12-06 (the owner; Main's worker-identity / heavy rows
+#             run these specs too) --
 #             on a change to the hook's identity paths (is_identity_path) -- narrowed to the specs
 #             the change can reach, over the countries it can reach (scripts/ci/identity_impact.py: the hook's
 #             select_identity_tests), each class once; every line when the change reaches the build or an unknown reader

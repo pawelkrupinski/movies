@@ -1,4 +1,4 @@
-# Purpose: The landing check: the pre-push hook's checks of an agentctl-queued change, in one job (the identity area runs on Main)
+# Purpose: The landing check: the pre-push hook's checks of an agentctl-queued change, in two shards (rest, sbt: the identity area and the integration rows ride the sbt share since 2026-12-06)
 name: Pre-commit check
 
 # REMOTE CHECKS (agentctl's land queue, ~/bin/AGENTCTL.md "remote checks"; the owner, 2026-10-27): while the laptop is
@@ -13,8 +13,9 @@ name: Pre-commit check
 # WHERE IT RUNS: with the repository variable MOVIES_CI_RUNNERS=self-hosted, on ci-runner's slots
 # (infra nix/hosts/ci-runner/movies-runners.nix: one ephemeral hosted-Ubuntu container per job), so it never queues
 # Main for GitHub Free's 20 hosted runners; unset, on GitHub's hosted runners as before -- the fallback while ci-runner
-# is down. (The identity shards, which ran on GitHub's hosted runners either way since 2026-11-21, are gone: the
-# identity area runs after landing, on Main, since 2026-12-03.) (SelfHostedRunnersSpec)
+# is down. (The identity shards, which ran on GitHub's hosted runners either way since 2026-11-21, are gone since
+# 2026-12-03; the identity area and the integration rows are back before landing since 2026-12-06, in the `sbt` share.)
+# (SelfHostedRunnersSpec)
 # A GATE-RED FIX'S CHECK (agentctl pushes it to check/red-<entry>) asks for movies-check-red-fix, the check lane ci-runner's
 # scheduler serves first (runner_scheduling CHECK_LANES), so its jobs never queue behind other landings' (2026-11-17:
 # a red fix still checking 41 min after it was queued).
@@ -108,6 +109,19 @@ jobs:
                   checks="$(scripts/ci/precommit-share.sh checks "$SHARE")"
                   echo "this job's checks: ${checks:-none}"
                   echo "checks=$checks" >> "$GITHUB_OUTPUT"
+                  # the integration rows run against a throwaway MongoDB, started now in the background
+                  if tr ' ' '\n' <<< "$checks" | grep -qxE 'itrest|itidentity'; then echo "mongo=true"; else echo "mongo=false"; fi >> "$GITHUB_OUTPUT"
+            - name: Start MongoDB (single-node replica set, for change streams), for the heavy rows
+              if: steps.share.outputs.mongo == 'true'
+              uses: ./.github/actions/pull-pinned-image
+              with:
+                  image: mongo
+                  then: scripts/ci/start-mongo-replset.sh
+                  background: mongo-start
+                  dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
+                  dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
+              env:
+                  MONGO_MAJORITY_JOURNAL: 'false'
             # sbt, the JDK and main's landing-check build cache, restored only: a check's tree is no main build to save
             - uses: ./.github/actions/setup-sbt-build
               if: steps.share.outputs.checks != ''
@@ -128,6 +142,9 @@ jobs:
               uses: ./.github/actions/hook-tools
               with:
                   checks: ${{ steps.share.outputs.checks }}
+            - name: Wait for MongoDB, started in the background above
+              if: steps.share.outputs.mongo == 'true'
+              run: scripts/ci/in-background.sh wait mongo-start 240
             # THE SCRIPT SELF-TESTS BESIDE THE REST (scripts/ci/hook-beside.sh): `scripttests` (143-186 s) and then `sbt`
             # (96-385 s) ran one after the other in 5 of 5 sampled runs (2026-11-18), sharing nothing; the hook runs twice
             # at once, scripttests alone beside every other check of the share ($CHECKS), and the job needs both.
@@ -137,6 +154,9 @@ jobs:
                   TMPDIR: ${{ runner.temp }}/hook
                   SHARE: ${{ matrix.share }}
                   CHECKS: ${{ steps.share.outputs.checks }}
+                  # the heavy rows' MongoDB, theirs alone (the hook's heavy_row): the basic e2e specs run with none, as Main's
+                  PREPUSH_HEAVY_MONGODB_URI: mongodb://127.0.0.1:27017/kinowo?directConnection=true
+                  PREPUSH_HEAVY_MONGODB_DB: kinowo
               run: |
                   mkdir -p "$TMPDIR"
                   # inside the job's 90 minutes, so the two failure steps below still print and upload its logs: the

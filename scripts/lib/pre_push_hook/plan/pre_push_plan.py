@@ -16,16 +16,17 @@ from pre_push_hook.plan.pre_push_paths import FirstLine, matches
 ORDER = ("judgements", "allowlists", "newchecks", "schedules", "driftguards", "eslint", "jsquality", "pyquality",
          "mobilequality", "configquality", "nosync", "shellgate", "estimates", "drift", "snapshot", "dashboards", "metricalerts", "catalogue", "scripttests", "actionlint", "shellcheck", "sbt",
          "flipbacklog", "stampcarry", "identity", "ios")
+# BACK BEFORE LANDING (the owner, 2026-12-06): identity, itidentity, itrest and eslint were moved to Main on 2026-12-03 and
+# are selected again -- a week of `analyze --type check --verdict` caught 4.2 (identity), 1.3 (itidentity), 2.2 (itrest) and
+# 0.2 (eslint) per 100 changes, and ~10 Main reds escaped since the move, each holding every production landing 40-60 min.
+# They still run on Main too. The rest stays after landing:
 # AFTER LANDING, ON MAIN (the owner, 2026-12-03, from agentctl's `analyze --type check --verdict`: 0.4-1.4 real catches per
 # 100 changes, each also caught by a Main / Identity takes row -- 1.3-5.1 Main reds a week if removed, 0 silent escapes --
 # and 0 catches for drift and identitydrift): never selected for a push, a landing dry run or the landing check, as the
-# page tests and e2e (rest) since 2026-11-17 ("B1"). Main's rows run each after landing: the identity area -> test
-# (worker-identity / worker-identity-2 / heavy1 / heavy2 / rest), itrest / itidentity -> integration-test (rest) /
-# (identity), eslint -> e2e (corpus)'s `npm run lint`, snapshot / drift / actionlint -> test (heavy1)'s steps,
+# page tests and e2e (rest) since 2026-11-17 ("B1"). Main's rows run each after landing: snapshot / drift / actionlint -> test (heavy1)'s steps,
 # driftguards -> commit rules, identitydrift -> Identity takes' takes-drift rows. PREPUSH_AFTER_LANDING="<checks>" (or
 # `all`) asks for them by name, on demand: scripts/land-precheck keeps the two that cost seconds (driftguards, actionlint).
-AFTER_LANDING = ("identity", "itrest", "itidentity", "eslint", "snapshot", "driftguards", "actionlint", "drift",
-                 "identitydrift")
+AFTER_LANDING = ("snapshot", "driftguards", "actionlint", "drift", "identitydrift")
 
 
 @dataclass(frozen=True)

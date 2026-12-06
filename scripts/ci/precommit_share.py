@@ -32,12 +32,12 @@ from typing import Callable, List, Mapping, Optional, Sequence, Tuple
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 SHARES = ("rest", "sbt", "identity", "plan")
-# THE SBT SHARE'S CHECKS (the owner, 2026-12-04, landing-time item 3): every check that runs sbt -- the sbt check and the
-# heavy rows that follow it -- is the `sbt` job's; `rest` is every other check of the selection, by construction its
+# THE SBT SHARE'S CHECKS (the owner, 2026-12-04, landing-time item 3): every check that runs sbt -- the sbt check, the
+# identity area (back before landing 2026-12-06, in this share rather than shards of its own) and the heavy rows that follow -- is the `sbt` job's; `rest` is every other check of the selection, by construction its
 # complement (PREPUSH_ONLY here, PREPUSH_ELSEWHERE there), so a check runs exactly once whatever the hook selects.
 # Measured over 24 landing checks: sbt p50 183 s (max 487) against scripttests 154 s beside nosync 65 s + pyquality 52 s
 # before the split ran serially after the other lints (p50 of the hook 252 s).
-SBT_CHECKS = "sbt itrest itidentity e2ecorpus"
+SBT_CHECKS = "sbt identity itrest itidentity e2ecorpus"
 CHECKS_ONLY = "--checks-only"
 HOOK = os.path.join(os.path.dirname(HERE), "hooks", "pre-push")
 USAGE = "usage: precommit-share.sh env|checks rest|sbt|identity|plan"
@@ -62,8 +62,7 @@ def share_vars(share: str, mode: str, area_mode: str, range_: str) -> List[Tuple
     """The job's hook environment."""
     found = [("PREPUSH_MODE", area_mode), ("PREPUSH_RANGE", range_)]
     if share == "rest":
-        elsewhere = f"identity {SBT_CHECKS}" if mode == CHECKS_ONLY else SBT_CHECKS
-        return found + [("PREPUSH_HEAVY_ROWS", "1"), ("PREPUSH_ELSEWHERE", elsewhere)]
+        return found + [("PREPUSH_HEAVY_ROWS", "1"), ("PREPUSH_ELSEWHERE", SBT_CHECKS)]
     if share == "sbt":
         return found + [("PREPUSH_HEAVY_ROWS", "1"), ("PREPUSH_ONLY", SBT_CHECKS)]
     return found if share == "plan" else found + [("PREPUSH_ONLY", share)]

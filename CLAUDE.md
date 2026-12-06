@@ -27,15 +27,16 @@ CI is the safety net, not the test plan: land once the layers are green locally,
 **The page layers and e2e run after landing, on Main** (the owner, 2026-11-17, "B1": in a week of landing checks the
 page area failed 0 of 14, ~23 min each, and `e2e (rest)` 0 of 95). **So do identity-slice's old-ref compile and the
 identity area's slowest specs** (the owner, 2026-11-21: FamilyIndexCompleteness, the IdentityDriftSlices, FamilyConvergenceSlices,
-the ReadSetClosure parts; `local-tests.txt` lists them). **And, since 2026-12-03, the whole identity area, the integration
-rows, ESLint, the snapshot stamp, the roster drift, the drift guards, actionlint and the identity drift check** (the owner,
+the ReadSetClosure parts; `local-tests.txt` lists them). **And, since 2026-12-03, the snapshot stamp, the roster drift, the drift guards, actionlint and the identity drift check** (the owner,
 from agentctl's `analyze --type check --verdict`: 0.4-1.4 real catches per 100 changes, each also a Main red, 0 silent
-escapes; 0 for the last two; `pre_push_plan.AFTER_LANDING`): Main's `test (worker-identity*|heavy*|rest)`,
-`integration-test (*)`, `e2e (corpus)` (`npm run lint`), `test (heavy1)` (snapshot, roster drift, actionlint),
-`commit rules` and Identity takes' `takes-drift` rows run them. Neither the pre-push hook nor the landing check runs
-them, and landing does not require them; Main's `page-tests-*`, `e2e (*)`, worker, `integration-test (*)`, `commit rules`
+escapes; 0 for the last two; `pre_push_plan.AFTER_LANDING`): Main's `test (heavy1)` (snapshot, roster drift, actionlint),
+`commit rules` and Identity takes' `takes-drift` rows run them. **Four moved back before landing on 2026-12-06** (the
+owner: a week of `analyze --type check --verdict` caught 4.2 / 1.3 / 2.2 / 0.2 per 100 changes with `identity` /
+`itidentity` / `itrest` / `eslint`, and ~10 Main reds escaped since the move, each holding every production landing 40-60
+min): the hook plans them again (identity narrowed by `identity_impact.py`), Main's rows still run them too. Neither the pre-push hook nor the landing check runs
+those still after landing, and landing does not require them; Main's `page-tests-*`, `e2e (*)`, worker, `integration-test (*)`, `commit rules`
 and `identity-slice old-ref compile` rows are gate rows, so a failure there is a normal gate red with a fixer. On demand:
-`PREPUSH_AFTER_LANDING="identity eslint ..."` (or `all`) asks the hook for them by name; `scripts/land-precheck` asks for
+`PREPUSH_AFTER_LANDING="drift snapshot ..."` (or `all`) asks the hook for them by name; `scripts/land-precheck` asks for
 the drift guards and actionlint, seconds a change. An identity change still owes its what-if (a lane rule, below). When you change UI, still run the page layer you touched locally as cheap insurance
 (`scripts/page-tests-local`, `web/PageTest/test`) -- and the commit gate's fail-before/pass-after test for a visible
 change is still a PageTest or Playwright test you run yourself.

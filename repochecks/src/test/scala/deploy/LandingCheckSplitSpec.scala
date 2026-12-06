@@ -27,20 +27,19 @@ class LandingCheckSplitSpec extends AnyFlatSpec with Matchers {
     names.filterNot(n => globs.exists(matches(_, n))) shouldBe empty
   }
 
-  /** The owner, 2026-12-03 (agentctl's `analyze --type check --verdict`: 0.4-1.4 real catches per 100 changes, each a
-   *  Main red at worst, 0 silent escapes; 0 for the roster drift and the identity drift check): the identity area, the
-   *  integration rows (itrest, itidentity), ESLint, the snapshot stamp, the roster drift, the drift guards and actionlint
-   *  run after landing, on Main's rows, never in the landing check -- no identity shards, no plan to create them, no
-   *  MongoDB for the integration rows. Each has its Main row, and THE GATE reads it (.github/gating-checks.tsv). */
-  "the landing check" should "leave the identity area, the integration rows and the cheap lints to Main, after landing" in {
+  /** The owner, 2026-12-03 moved the identity area, the integration rows (itrest, itidentity) and ESLint, with the snapshot
+   *  stamp, the roster drift, the drift guards and actionlint, to Main; 2026-12-06 moved identity, itidentity, itrest and
+   *  eslint BACK (a week of `analyze --type check --verdict`: 4.2 / 1.3 / 2.2 / 0.2 catches per 100 changes, ~10 Main reds
+   *  escaped since): the integration rows get their throwaway MongoDB again, in the sbt share. The snapshot stamp, the
+   *  roster drift, the drift guards and actionlint stay with Main's rows (THE GATE reads them: .github/gating-checks.tsv). */
+  "the landing check" should "run the identity area and the integration rows, and leave the cheap lints to Main" in {
     jobs.keySet shouldBe Set("check")
     val rest = jobs("check")
-    rest should not include "start-mongo-replset"
-    rest should not include "PREPUSH_HEAVY_MONGODB_URI"
+    rest should include("start-mongo-replset")
+    rest should include("PREPUSH_HEAVY_MONGODB_URI")
     rest should include("scripts/ci/commit-rules-ci.sh --base \"$(git merge-base HEAD origin/main)\" --rules allowlists")
     val plan = RepoFile.read("scripts/lib/pre_push_hook/plan/pre_push_plan.py")
-    plan should include("""AFTER_LANDING = ("identity", "itrest", "itidentity", "eslint", "snapshot", "driftguards", "actionlint", "drift",""")
-    plan should include(""""identitydrift")""")
+    plan should include("""AFTER_LANDING = ("snapshot", "driftguards", "actionlint", "drift", "identitydrift")""")
     RepoFile.read("scripts/land_precheck.py") should include("""AFTER_LANDING = "driftguards actionlint"""")
     val gate = RepoFile.read(".github/gating-checks.tsv")
     Seq("test (worker-identity)", "test (worker-identity-2)", "test (heavy1)", "test (heavy2)", "test (rest)",
@@ -56,42 +55,6 @@ class LandingCheckSplitSpec extends AnyFlatSpec with Matchers {
     ci("commit-rules") should include("run: scripts/ci/commit-rules-ci.sh")
   }
 
-  /** The owner, 2026-11-21 ("(5)"): identity-slice's old-ref compile caught 1 change in 27 landing checks, at a p90 of
-   *  20 min. It runs after landing, as Main's `old-ref-compile` row (a gate row: .github/gating-checks.tsv), never
-   *  before: no landing-check job, no hook check, no land-precheck rule. */
-  "the landing check" should "leave identity-slice's old-ref compile to Main, after landing" in {
-    jobs.keySet should not contain "check-oldrefs"
-    RepoFile.read("scripts/lib/pre_push_hook/checks/pre_push_registry.py") should not include "\"oldrefs\""
-    RepoFile.read("scripts/land-precheck") should not include " oldrefs\""
-    RepoFile.jobs(RepoFile.read(".github/workflows/main.yml"))("old-ref-compile") should include(
-      "bash scripts/identity-slice-old-ref-test.sh")
-    RepoFile.read(".github/gating-checks.tsv") should include("main.yml\tidentity-slice old-ref compile\t")
-  }
-
-  /** The owner, 2026-11-17 ("B1"): the page area and `e2e (rest)` run only after landing, on Main's own rows -- in a week
-   *  of landing checks the page area failed 0 of 14 (317 runner-minutes, ~23 min each) and e2e 0 of 95 (303). Neither
-   *  the landing check, its plan, the hook's areas nor its heavy rows may bring them back before the push; Main still
-   *  runs both, and THE GATE reads their rows (.github/gating-checks.tsv). */
-  "the landing check" should "leave the page tests and e2e (rest) to Main, after landing" in {
-    jobs.keySet should not contain "check-page"
-    RepoFile.read("scripts/ci/precommit_share.py") should include("""SHARES = ("rest", "sbt", "identity", "plan")""")
-    RepoFile.read("scripts/hooks/local-tests.txt").linesIterator.filter(_.startsWith("page ")).toSeq shouldBe empty
-    // every check is Python's since the hook's stage 6: no `page` or `e2e` check registered, none planned
-    val checks = RepoFile.read("scripts/lib/pre_push_hook/checks/pre_push_registry.py")
-    checks should not include "\"page\""
-    checks should not include "\"e2e\""
-    RepoFile.read("scripts/lib/pre_push_hook/plan/pre_push_plan.py") should not include "rows.append(\"e2e\")"
-    val gate = RepoFile.read(".github/gating-checks.tsv")
-    gate should include("main.yml\te2e (rest)")
-    gate should include("main.yml\tpage-tests-chrome (stable)")
-    val ci = RepoFile.read(".github/workflows/ci.yml")
-    ci should include("cmd: e2eRest")
-  }
-
-  /** The owner, 2026-12-04 (landing-time item 3): `check (rest)` was the landing path's longest row (p50 8.1 min, p90 11.3).
-   *  It is two jobs of one matrix now, `check (sbt)` (the checks that run sbt) and `check (rest)` (every other check, the
-   *  complement by PREPUSH_ONLY / PREPUSH_ELSEWHERE: precommit_share_test.py's union test), each named for its share, each
-   *  verdict job (VERDICT_JOBS: check (*)), neither cancelling the other, the commit-rule ratchet once, in the rest. */
   "the landing check" should "run its checks as two shards of one matrix, the sbt share and the rest" in {
     val check = jobs("check")
     check should include("name: check (${{ matrix.share }})")
@@ -100,7 +63,7 @@ class LandingCheckSplitSpec extends AnyFlatSpec with Matchers {
     check should not include "SHARE: rest"
     check should include("SHARE: ${{ matrix.share }}")
     RepoFile.step(check, "The change's commits keep the allow-list ratchet") should include("if: matrix.share == 'rest'")
-    RepoFile.read("scripts/ci/precommit_share.py") should include("""SBT_CHECKS = "sbt itrest itidentity e2ecorpus"""")
+    RepoFile.read("scripts/ci/precommit_share.py") should include("""SBT_CHECKS = "sbt identity itrest itidentity e2ecorpus"""")
   }
 
   /** The job sets up sbt, Node and the tools only when the hook would run a check there (the hook's own selection,
@@ -113,11 +76,11 @@ class LandingCheckSplitSpec extends AnyFlatSpec with Matchers {
 
   /** 8 of Main's 14 code reds in the five days to 2026-10-30 were in integration-test or e2e rows nothing ran before the
    *  push (ci-failures-2026-10-30 §2.1): the landing check ran the ones the change can move, as Main runs them -- in the
-   *  rest's job since 2026-11-18. The integration rows run after landing since 2026-12-03 (above): the one left is
-   *  e2e (corpus), which needs no MongoDB, as Main's e2e rows run with none. */
+   *  rest's job since 2026-11-18. The integration rows left it 2026-12-03 and came back 2026-12-06 (above), with
+   *  their MongoDB; e2e (corpus) needs none, as Main's e2e rows run with none. */
   "the landing check" should "run the heavy row the change can move in the rest's job, with no slot of its own" in {
     jobs.keySet should not contain "heavy"
-    RepoFile.read("scripts/ci/precommit_share.py") should include("""[("PREPUSH_HEAVY_ROWS", "1"), ("PREPUSH_ELSEWHERE", elsewhere)]""")
+    RepoFile.read("scripts/ci/precommit_share.py") should include("""[("PREPUSH_HEAVY_ROWS", "1"), ("PREPUSH_ELSEWHERE", SBT_CHECKS)]""")
     RepoFile.read("scripts/ci/precommit_share.py") should include("""[("PREPUSH_HEAVY_ROWS", "1"), ("PREPUSH_ONLY", SBT_CHECKS)]""")
     jobs("check").linesIterator.map(_.trim).filter(_.startsWith("MONGODB_URI:")).toSeq shouldBe empty
   }

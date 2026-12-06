@@ -18,7 +18,7 @@ from seams.tool_files import Files, LocalDisk  # noqa: E402
 
 ROOT = cli_harness.ROOT
 HOOK = "scripts/hooks/pre-push"
-# The checks that run after landing, on Main (the owner, 2026-12-03: pre_push_plan.AFTER_LANDING), asked for by name in
+# The checks that still run after landing, on Main (the owner, 2026-12-03: pre_push_plan.AFTER_LANDING), asked for by name in
 # every case, which holds their selection; AfterLandingTest unsets it (None) to hold the default: none selected.
 ASK_ALL = {"PREPUSH_AFTER_LANDING": "all"}
 # What the hook runs from its own tree, copied into every scratch checkout (globs from the repository root)

@@ -142,29 +142,40 @@ class PlanTest(PlanCase):
 
 
 class AfterLandingTest(PlanCase):
-    """AFTER LANDING, ON MAIN (the owner, 2026-12-03): the identity area, the integration rows, ESLint, the snapshot stamp,
-    the drift guards, actionlint and the roster drift are never selected unless PREPUSH_AFTER_LANDING asks for them --
-    Main's rows run each after landing. The other cases ask for all of them (pre_push_fixture.ASK_ALL)."""
+    """AFTER LANDING, ON MAIN (the owner, 2026-12-03; identity, itidentity, itrest and eslint came BACK before landing on
+    2026-12-06): the snapshot stamp, the drift guards, actionlint, the roster drift and the identity drift check are never
+    selected unless PREPUSH_AFTER_LANDING asks for them -- Main's rows run each after landing. The other cases ask for all
+    of them (pre_push_fixture.ASK_ALL)."""
     DEFAULT = {"PREPUSH_AFTER_LANDING": None}
 
-    def test_none_is_selected_by_default(self):
+    def test_the_four_checks_back_before_landing_are_planned_by_default(self):
         heavy = {**self.DEFAULT, "PREPUSH_HEAVY_ROWS": "1"}
-        self.assertEqual(["nosync", "sbt"], self.plan("--plan", ["identity/src/main/scala/A.scala"], heavy))
-        self.assertEqual(["nosync", "sbt"], self.plan("--plan", ["worker/src/main/scala/A.scala"], heavy))
-        self.assertEqual(["jsquality", "sbt"], self.plan("--plan", ["web/src/main/assets/js/a.js"], self.DEFAULT))
-        self.assertEqual(["newchecks", "schedules", "shellgate", "catalogue", "sbt"],
-                         self.plan("--plan", [".github/workflows/x.yml"], self.DEFAULT))
-        self.assertEqual([], self.plan("--plan", ["test/resources/fixtures/08-06-2026/a.json"], self.DEFAULT))
+        # an identity-path change plans the identity area and the identity integration row
+        self.assertEqual(["nosync", "sbt", "identity", "itrest", "itidentity"],
+                         self.plan("--plan", ["identity/src/main/scala/A.scala"], heavy))
+        # an `*/src/it/` change and a change across the MovieService / MovieRepository / MovieCache seam plan itrest
+        self.assertIn("itrest", self.plan("--plan", ["worker/src/it/scala/A.scala"], heavy))
+        self.assertIn("itrest", self.plan("--plan", ["worker/src/main/scala/services/movies/MovieService.scala"], heavy))
+        # a web JS change plans eslint
+        self.assertEqual(["eslint", "jsquality", "sbt"], self.plan("--plan", ["web/src/main/assets/js/a.js"], self.DEFAULT))
+
+    def test_the_rest_stays_with_main(self):
+        # drift tooling and the other after-landing checks are still left to Main
+        self.assertEqual(["sbt"], self.plan("--plan", ["scripts/ci/generated-artefacts-drift.sh"], self.DEFAULT)[-1:])
+        self.assertNotIn("drift", self.plan("--plan", ["scripts/ci/generated-artefacts-drift.sh", "data/a.json"], self.DEFAULT))
+        self.assertNotIn("snapshot", self.plan("--plan", ["test/resources/fixtures/08-06-2026/a.json"], self.DEFAULT))
+        self.assertNotIn("actionlint", self.plan("--plan", [".github/workflows/x.yml"], self.DEFAULT))
+        self.assertNotIn("driftguards", self.plan("--plan", ["worker/src/main/scala/A.scala"], self.DEFAULT))
         self.assertEqual(["mobilequality", "nosync"],
                          self.plan("--plan", ["android/app/src/main/java/pl/kinowo/model/City.kt"], self.DEFAULT))
 
-    def test_the_identity_area_alone_brings_no_sbt_check(self):
-        self.assertEqual(["flipbacklog"], self.plan("--plan", ["test/resources/fixtures/identity-slices/a/b.tsv"], self.DEFAULT))
+    def test_an_identity_fixture_brings_the_area_and_sbt(self):
+        self.assertEqual(["sbt", "flipbacklog", "identity"],
+                         self.plan("--plan", ["test/resources/fixtures/identity-slices/a/b.tsv"], self.DEFAULT))
 
-    def test_asked_for_by_name(self):
-        asked = {"PREPUSH_AFTER_LANDING": "identity itrest", "PREPUSH_HEAVY_ROWS": "1"}
-        self.assertEqual(["nosync", "sbt", "identity", "itrest"],
-                         self.plan("--plan", ["identity/src/main/scala/A.scala"], asked))
+    def test_the_after_landing_checks_asked_for_by_name(self):
+        asked = {"PREPUSH_AFTER_LANDING": "drift snapshot", "PREPUSH_HEAVY_ROWS": "1"}
+        self.assertIn("drift", self.plan("--plan", ["data/a.json"], asked))
         self.assertEqual(["eslint"], self.plan("--plan", ["package.json"], {"PREPUSH_AFTER_LANDING": "eslint nonsense"}))
 
 
