@@ -266,6 +266,6 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
       val answers = Seq.fill(20)(Seq(read, unread)).flatten.map(listing => pool.submit(() => listing -> lookups.detail(listing))).map(_.get)
       answers.collect { case (listing, answer) if listing eq unread => answer }.distinct shouldBe Seq(Answer.Unknown)
       answers.collect { case (listing, answer) if listing eq read => answer.isAnswered }.distinct shouldBe Seq(true)
-    } finally { pool.shutdown(); pool.awaitTermination(10, SECONDS): Unit }
+    } finally { pool.shutdown(); pool.awaitTermination(tools.SpecTimeouts.Io.toMillis, MILLISECONDS): Unit }
   }
 }
