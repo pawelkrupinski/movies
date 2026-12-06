@@ -35,6 +35,11 @@ def decide(exit_code: int, unchanged: bool) -> Outcome:
     return Outcome.FAILED if exit_code != 0 else Outcome.CURRENT if unchanged else Outcome.STALE
 
 
+def describe(outcome: Outcome, committed: bool) -> str:
+    """The line a land prints: the outcome, or that a stale page could not be committed."""
+    return f"could not commit {CATALOGUE}: the push goes as it was" if outcome is Outcome.STALE and not committed else outcome.value
+
+
 def commit_page(git: tool_git.Git) -> bool:
     """Commit the regenerated page alone, unsigned (a land's own commit): whether it did."""
     return git.ok("add", "--", CATALOGUE) and git.call(
@@ -46,9 +51,7 @@ def regenerate(git: tool_git.Git, runner: tool_process.Runner) -> str:
     tool = os.path.join(git.root, "scripts", "tool_catalogue.py")
     code = runner.capture(tool_process.Command(tool_python.isolated(tool, python=sys.executable), git.env, cwd=git.root)).code
     outcome = decide(code, git.ok("diff", "--quiet", "--", CATALOGUE, quiet=True))
-    if outcome is Outcome.STALE and not commit_page(git):
-        return f"could not commit {CATALOGUE}: the push goes as it was"
-    return outcome.value
+    return describe(outcome, outcome is Outcome.STALE and commit_page(git))
 
 
 def main() -> int:
