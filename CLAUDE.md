@@ -738,6 +738,11 @@ or codec; a what-if never carries `venue-slot`. A PURE MOVE through the drift ha
 `Drift-Harness-Refactor:` rule is unchanged). A carried stamp means no re-resolve on boot; a bumped one, the partial
 re-resolve of what the change can reach.
 
+**An ad-hoc heavy command runs under `scripts/gov-run --job <name> --mem <GB> -- <command>`** (the owner, 2026-12-06: two `python3
+jfr_collapse.py` runs, each loading a whole JFR recording, grew to 199 and 175 GB of footprint and filled the 80 GB swap: a command
+that never asks the governor is never charged): so it is charged and sized. agentctl's memory guard ends any agent-descended process past
+24 GB of footprint (its ticket's memory when more) or the top consumer while swap is 85% full, and tells you (`agent-ops` skill).
+
 **Heavy identity work runs on CI, not the laptop** (the user, 2026-10-21): measure with
 `scripts/identity-measure --base X --head Y` (pushes a `measure/<user>/…` branch the run deletes itself); any other
 heavy sbt command over a cached recording (a resolve dump, an ablation, a simulation, a replay sweep) with

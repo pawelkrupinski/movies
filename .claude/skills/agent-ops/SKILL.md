@@ -180,6 +180,13 @@ header of `scripts/hooks/pre-push`. Run it without pushing: `scripts/hooks/pre-p
   wait -- and runs the command holding the ticket, which a gated child rides; off the Mac, with `KINOWO_GOVERNOR=0`, in
   a check's hook or under a parent's ticket it runs at once. `run-script-tests`, `page-tests-local`'s Playwright rows,
   `backtest-alerts-local` and the mirror's seed take theirs themselves.
+  **AN AD-HOC HEAVY COMMAND TAKES A TICKET TOO, WITH ITS MEMORY** (the owner, 2026-12-06: two `python3 jfr_collapse.py` an agent
+  typed, each loading a whole JFR recording, grew to 199 and 175 GB of footprint and filled the 80 GB swap, because a command that
+  never asks the governor is never charged or capped): anything that may load a recording, a corpus or a dump whole -- a script
+  over a `.jfr`, a heap dump or a big TSV, a notebook, a one-off Python -- runs as `scripts/gov-run --job <name> --mem <GB> --
+  <command>`, the GB being what it may use. agentctl's memory guard (watchdog invariant WG, ~/bin/AGENTCTL.md) ENDS any process
+  descended from an agent session that passes 24 GB of footprint (compressed and swapped pages included; the memory of its
+  ticket when that is more), or that is the machine's top consumer while swap is 85% full, and tells the owner and your session.
   This is the "heavy-run" the older docs named: there is no `heavy-run` command. `identity-measure-local`,
   `identity-measure --footprint` and `identity-landing-check --local` (via sbt-warm / it-local.sh) take their slot
   themselves, so run them directly; never route around the gate.
