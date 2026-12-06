@@ -7,7 +7,7 @@ import scala.concurrent.duration.*
 import models.{CacheKey, FilmId, StoredMovieRecord}
 import org.bson.conversions.Bson
 import org.mongodb.scala.bson.BsonDateTime
-import org.mongodb.scala.MongoCollection
+import org.mongodb.scala.{MongoCollection, ObservableFuture}
 import org.mongodb.scala.model.Filters
 import services.evidence.LatestTitleYear
 import services.titles.TitleNormalizer
@@ -66,6 +66,30 @@ final class MongoMovieReads(
 
   def findById(id: FilmId)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
     findOneChecked(Filters.eq("_id", id.value), s"findById($id)")
+
+  /** One `_id $in` read for all of `ids`, stitched in one pair of side reads — each id's outcome as [[findById]]'s: the
+   *  row, absent when no document holds it, failed when the read or its side reads failed (a failed batch fails every id). */
+  def findMany(ids: Seq[FilmId])(using LatestTitleYear): Seq[tools.ReadOutcome[StoredMovieRecord]] = {
+    val what = s"findMany(${ids.size} ids)"
+    (coll, ids) match {
+      case (_, Seq()) => Seq.empty
+      case (None, _)  => ids.map(id => tools.ReadOutcome.none(s"film $id"))
+      case (Some(c), _) =>
+        tools.MongoRead(10.seconds)(c.find(Filters.in("_id", ids.map(_.value)*)).batchSize(tools.MongoReplies.Films).toFuture()) match {
+          case tools.ReadOutcome.Answered(dtos) =>
+            val decoded = stitch.decodeMany(dtos)
+            ids.map(id => decoded.get(id.value).fold[tools.ReadOutcome[StoredMovieRecord]](tools.ReadOutcome.none(s"film $id")) {
+              _.fold[tools.ReadOutcome[StoredMovieRecord]](
+                tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new IllegalStateException(s"$what: a side-collection read failed for $id"))))(tools.ReadOutcome.Answered(_))
+            })
+          case absent: tools.ReadOutcome.Absent => ids.map(_ => absent)
+          case failed @ tools.ReadOutcome.Failed(cause) =>
+            logger.warn(s"MovieRepository.$what failed: ${cause.explain}")
+            pages.countIfUndecodable(cause.exception)
+            ids.map(_ => failed)
+        }
+    }
+  }
 
   def findByIdWithSlots(id: FilmId)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
     findOneChecked(Filters.eq("_id", id.value), s"findByIdWithSlots($id)", withShowtimes = false)

@@ -73,6 +73,13 @@ trait MovieRepositoryReader {
   def findByIdChecked(id: FilmId)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
     findAll().find(_.id == id).fold[tools.ReadOutcome[StoredMovieRecord]](tools.ReadOutcome.none(s"film $id"))(tools.ReadOutcome.Answered(_))
 
+  /** [[findByIdChecked]] for every id of `ids` as ONE read: the outcome of each, in `ids`' order, exactly what
+   *  `findByIdChecked` answers for it (absent for a missing film, failed for one that could not be read; a failed
+   *  read of the whole batch fails each id). The default asks one by one — the in-memory store has no round trip to
+   *  save, and a subclass overriding [[findByIdChecked]] is thereby followed; `MongoMovieRepository` reads them with
+   *  one `_id $in` and one pair of side reads. */
+  def findManyChecked(ids: Seq[FilmId])(using LatestTitleYear): Seq[tools.ReadOutcome[StoredMovieRecord]] = ids.map(findByIdChecked)
+
   /** [[findByIdChecked]] stitching the cinema slots but NOT the showtimes — the by-id
    *  counterpart of [[foreachRecordWithSlots]], with the same caveat: `.data` is complete,
    *  `.showtimes` is empty. For a re-projection of CARDS only (a derivation change that moved

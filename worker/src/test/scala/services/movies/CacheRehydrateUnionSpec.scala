@@ -196,6 +196,23 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
     cache.entries.head._2.cinemaData.values.map(ShowtimesDigest.slotShowtimeCount).toSeq shouldBe Seq(2)
   }
 
+  it should "read every collided document in ONE batched read, not one read per id" in {
+    val rows = Vector(showingAt("Takie jest życie/Kino Cafe", Multikino, Seq(evening(1, "https://book/a"))),
+                      showingAt("Takie jest życie", Multikino, Seq(evening(2, "https://book/b"))))
+    val repository = new BatchCountingRepository(rows)
+    new CaffeineMovieCache(repository, clock = _root_.tools.SpecClock.Pinned,
+      normalizer = new TitleNormalizer(TitleRuleSet(services.titles.rules.TitleRules.all :+ kinoCafeRule)))
+    repository.batches.get shouldBe Vector(2)
+  }
+
+  /** A store that notes the size of each batched read; its single reads are the default's. */
+  private final class BatchCountingRepository(rows: Seq[StoredMovieRecord]) extends StoredRowsRepository(rows, titleNormalizer) {
+    val batches = new java.util.concurrent.atomic.AtomicReference(Vector.empty[Int])
+    override def findManyChecked(ids: Seq[models.FilmId])(using services.evidence.LatestTitleYear): Seq[tools.ReadOutcome[StoredMovieRecord]] = {
+      batches.updateAndGet(_ :+ ids.size); super.findManyChecked(ids)
+    }
+  }
+
   /** A store that notes the year each read hands it to cap titles by, over rows a late rule collides. */
   private final class YearNotingRepository(rows: Seq[StoredMovieRecord]) extends StoredRowsRepository(rows, titleNormalizer) {
     val years = scala.collection.mutable.ListBuffer.empty[Int]

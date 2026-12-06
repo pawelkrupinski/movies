@@ -221,12 +221,16 @@ private[movies] final class CorpusHydrate(
    *  when one of them could not be read: a union of what could be read would drop the rest's
    *  showtimes, the loss the union exists to prevent. A document deleted since the scan is no
    *  longer part of the film. */
-  private def unionCollided(collided: Seq[(CacheKey, Seq[FilmId])])(using LatestTitleYear): Option[Seq[(CacheKey, MovieRecord)]] =
+  private def unionCollided(collided: Seq[(CacheKey, Seq[FilmId])])(using LatestTitleYear): Option[Seq[(CacheKey, MovieRecord)]] = {
+    // ONE batched read of every collided document, then each key's slice of it.
+    val allIds = collided.flatMap(_._2)
+    val read   = allIds.zip(repository.findManyChecked(allIds)).toMap
     collided.foldLeft(Option(Vector.empty[(CacheKey, MovieRecord)])) { case (acc, (key, ids)) =>
       acc.flatMap { done =>
-        CorpusHydrate.unionOf(ids.map(repository.findByIdChecked(_))).map(_.fold(done)(whole => done :+ (key -> asHeld(whole))))
+        CorpusHydrate.unionOf(ids.map(read)).map(_.fold(done)(whole => done :+ (key -> asHeld(whole))))
       }
     }
+  }
 }
 
 private[movies] object CorpusHydrate {
