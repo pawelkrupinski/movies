@@ -100,6 +100,10 @@ class MongoMovieRepository(
   override def findByIdChecked(id: FilmId)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
     reads.findById(id)
 
+  /** One `_id $in` read for all of `ids` — see the trait. */
+  override def findManyChecked(ids: Seq[FilmId])(using LatestTitleYear): Seq[tools.ReadOutcome[StoredMovieRecord]] =
+    reads.findMany(ids)
+
   /** The indexed `_id` lookup without the `screenings` read — see the trait. */
   override def findByIdWithSlotsChecked(id: FilmId)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
     reads.findByIdWithSlots(id)

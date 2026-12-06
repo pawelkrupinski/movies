@@ -101,6 +101,21 @@ final class MovieSideStitch(
     read.both.map { case (slotRows, showtimeRows) => row(StoredMovieDto.toDomain(dto, normalizer), showtimeRows, slotRows) }
   }
 
+  /** [[decode]] for many rows at once: the slots and the showtimes of all `dtos` read in ONE `filmId $in` each, not one
+   *  pair per row. Each row's answer is [[decode]]'s: `None` when the slot or the screenings read failed (a failed batch
+   *  read fails every row of it), keyed by the row's `_id`. */
+  def decodeMany(dtos: Seq[StoredMovieDto])(using LatestTitleYear): Map[String, Option[StoredMovieRecord]] = {
+    val ids         = dtos.map(_._id).toSet
+    val storedSlots = slotRowsOf(ids)
+    // Only read once the slots were, as in [[decode]].
+    val showtimes   = storedSlots.flatMap(_ => screeningRowsOf(ids))
+    dtos.map { dto =>
+      val read = MovieSideStitch.SideRead(storedSlots.map(_.getOrElse(dto._id, Map.empty)), showtimes.map(_.getOrElse(dto._id, Map.empty)))
+      read.skipReason(dto._id).foreach(logger.warn(_))
+      dto._id -> read.both.map { case (slotRows, showtimeRows) => row(StoredMovieDto.toDomain(dto, normalizer), showtimeRows, slotRows) }
+    }.toMap
+  }
+
   /** The slot rows of the films `ids`, by film — None when the read failed. */
   def slotRowsOf(ids: Set[String]): Option[Map[String, Map[String, SourceData]]] =
     MovieSideStitch.read(slots)(_.findForFilmsChecked(ids))
