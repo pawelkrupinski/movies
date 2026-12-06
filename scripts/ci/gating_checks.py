@@ -388,9 +388,10 @@ def main(argv: list[str]) -> int:
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as e:
         print(f"gating-checks: cannot read the run's jobs or the registry: {e}", file=sys.stderr)
         return 2
+    workflow = os.path.basename(args["--workflow-file"])  # rows name the file, not its path
     if cmd == "prove":
-        return _prove_command(rows, args["--workflow-file"], jobs, args)
-    only, why = report_only(rows, args["--workflow-file"], jobs)
+        return _prove_command(rows, workflow, jobs, args)
+    only, why = report_only(rows, workflow, jobs)
     print(why)
     return 0 if only else 1
 

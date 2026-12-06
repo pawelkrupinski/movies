@@ -276,6 +276,20 @@ class Prove(unittest.TestCase):
         self.assertNotIn("leg (germany) / takes-drift-aa (germany)", names)
         self.assertEqual(next(r for r in rows if r["name"] == "takes-drift-aa (germany)")["proven"], "1010")
 
+    def test_a_workflow_path_proves_the_same_rows_as_its_file_name(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, ".github"))
+            reg = os.path.join(d, ".github/gating-checks.tsv")
+            open(reg, "w").write(REGISTRY)
+            jobs = os.path.join(d, "jobs.json")
+            json.dump({"jobs": [{"name": "commit rules", "conclusion": "success"}]}, open(jobs, "w"))
+            rc = g.main(["prove", "--root", d, "--workflow-file", ".github/workflows/main.yml", "--jobs-json", jobs,
+                         "--number", "2800"])
+            self.assertEqual(rc, 0)
+            rows = g.load(reg)
+            self.assertEqual([r["workflow"] for r in rows if r["name"] == "commit rules"], ["main.yml"])
+            self.assertEqual(next(r for r in rows if r["name"] == "commit rules")["proven"], "2800")
+
 
 if __name__ == "__main__":
     unittest.main()
