@@ -3,7 +3,9 @@
 own at the checked tree after the run's state as JSON (the changed paths, ranges, shas, temp dir, ...), so the
 watchdog's marks and the known-red output capture work for it. Each runs under the stall watchdog
 (scripts/stall-watch) and is said as the shell hook said it: `▸ pre-push <c> ok (Ns)`, `! pre-push <c> FAILED
-(Ns)`, `pre-push STALLED: <c> ...` (agentctl land parses them)."""
+(Ns)`, `pre-push STALLED: <c> ...` (agentctl land parses them). Each step is also bracketed by `▸ pre-push STEP <c> START
+<epoch>` and `▸ pre-push STEP <c> END <epoch> <ok|FAILED|STALLED>`: agentctl's check sync reads a step's own start and end
+from them (STATS QUALITY (b), the owner 2026-12-03), so a step's time is measured from the log, never placed."""
 from __future__ import annotations
 
 import json
@@ -108,8 +110,14 @@ def admit_bound(loop: Loop) -> str:
     return str(int(float(loop.stall_seconds) * 0.9)) if loop.stall_seconds.replace(".", "", 1).isdigit() else ""
 
 
+def step_mark(loop: Loop, check: str, edge: str, epoch: float, verdict: str = "") -> None:
+    """`STEP <check> START <epoch>` / `STEP <check> END <epoch> <verdict>` (the step markers of the module's header)."""
+    loop.say.log(f"STEP {check} {edge} {epoch:.1f}" + (f" {verdict}" if verdict else ""))
+
+
 def run_one(loop: Loop, check: str) -> None:
     started = machine.monotonic()
+    step_mark(loop, check, "START", machine.wall())
     stall, progress = f"{loop.tmp}/stalled.{check}", f"{loop.tmp}/progress.{check}"
     marks = {"KINOWO_PROGRESS_FILE": progress, "KINOWO_STALL_FILE": stall, "KINOWO_GOV_ADMIT_SECONDS": admit_bound(loop)}
     dog = watchdog(loop, check, stall, progress)
@@ -119,16 +127,20 @@ def run_one(loop: Loop, check: str) -> None:
     if output:
         loop.say.raw(loop.files.read_text_or(output, ""))
     took = int(machine.monotonic() - started)
+    ended = machine.wall()
     if code == 0:
         loop.say.log(f"{check} ok ({took}s)")
+        step_mark(loop, check, "END", ended, "ok")
     elif loop.files.read_text_or(stall, ""):
         said = ";".join(loop.files.read_text_or(stall, "").rstrip("\n").split("\n"))
         loop.say.raw(f"pre-push STALLED: {check} (no progress for {loop.stall_seconds}s: {said}; ended after "
                      f"{took}s)\n")
         loop.failed.append(check)
         loop.stalled.append(check)
+        step_mark(loop, check, "END", ended, "STALLED")
     else:
         failed(loop, check, took, output)
+        step_mark(loop, check, "END", ended, "FAILED")
     if dog is not None:
         stop_watchdog(dog)
 

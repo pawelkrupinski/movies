@@ -176,6 +176,21 @@ class RunTest(PushCase):
         head = self.git(self.checkout, "rev-parse", "HEAD")
         self.assertEqual(f"check {head}\n", self.read("snapshot.ran"))
 
+    def test_each_step_is_bracketed_by_start_and_end_markers_with_the_epoch(self):
+        # STATS QUALITY (b): agentctl's check sync reads a step's start and end from these lines, never estimates them
+        done = self.hook("--range", self.range_of(), env={"PREPUSH_SKIP": "redgate"})
+        out = plain(done.stdout)
+        start = re.search(r"▸ pre-push STEP snapshot START (\d+\.\d+)", out)
+        end = re.search(r"▸ pre-push STEP snapshot END (\d+\.\d+) ok", out)
+        self.assertTrue(start and end, done.output)
+        self.assertLessEqual(float(start.group(1)), float(end.group(1)))
+        self.assertLess(out.index("STEP snapshot START"), out.index("snapshot ok"))
+        self.assertLess(out.index("snapshot ok"), out.index("STEP snapshot END"))
+
+    def test_a_failing_step_ends_with_its_failure_in_the_end_marker(self):
+        done = self.hook("--range", self.range_of(), env={"STUB_SNAPSHOT_EXIT": "1", "PREPUSH_SKIP": "redgate"})
+        self.assertRegex(plain(done.stdout + done.stderr), r"pre-push STEP snapshot END \d+\.\d+ FAILED")
+
     def test_a_failing_check_blocks(self):
         done = self.hook("--range", self.range_of(), env={"STUB_SNAPSHOT_EXIT": "1", "PREPUSH_SKIP": "redgate"})
         self.assertEqual(1, done.code, done.output)
