@@ -60,7 +60,6 @@ thread-new	worker/src/test/scala/tools/ResidentialProxyProbeSpec.scala	1
 thread-new	worker/src/test/scala/tools/SharedJsonBodiesSpec.scala	1
 thread-local	base/src/main/scala/tools/HttpPath.scala	1
 thread-local	base/src/main/scala/tools/concurrent/KeyedSerial.scala	1
-thread-local	http/src/main/scala/tools/OutcomeLoggedAbove.scala	1
 thread-local	identity/src/main/scala/services/identity/measures/CreditRelation.scala	1
 thread-local	identity/src/test/scala/services/identity/agreement/FamilyVerdictsSpec.scala	1
 thread-local	scrapers/src/main/scala/services/cinemas/common/ListingReads.scala	1

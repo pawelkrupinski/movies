@@ -48,7 +48,9 @@ class RetriedRequestLoggingSpec extends AnyFlatSpec with Matchers {
   private def warnings(events: Seq[ILoggingEvent]): Seq[String] =
     events.filter(_.getLevel.isGreaterOrEqual(Level.WARN)).map(_.getFormattedMessage)
 
-  private def retrying = new RetryingHttpFetch(new RealHttpFetch(), sleep = _ => ())
+  /** The wire as `HttpWiring` builds it under its retry. */
+  private def underRetry = new RealHttpFetch(getFailures = GetFailures.WarnedByRetryAbove)
+  private def retrying = new RetryingHttpFetch(underRetry, sleep = _ => ())
 
   "a request failing every attempt" should "warn once, naming its attempts, and keep each attempt at DEBUG" in
     withServer(500) { url =>
@@ -74,6 +76,29 @@ class RetriedRequestLoggingSpec extends AnyFlatSpec with Matchers {
   "a request no retry layer reports" should "still warn its own server error" in
     withServer(500) { url =>
       val events = logged(url)(an[HttpStatusException] should be thrownBy new RealHttpFetch().get(url))
+      warnings(events).size shouldBe 1
+    }
+
+  // Told when it is built, not by the thread it runs on: an attempt the retry hands to another thread keeps its line at
+  // DEBUG as well (a per-thread depth saw no retry there, and warned every attempt).
+  "a retried request whose attempts run on another thread" should "still warn once" in
+    withServer(500) { url =>
+      val pool  = java.util.concurrent.Executors.newSingleThreadExecutor()
+      val leaf  = underRetry
+      val hop   = new GetOnlyHttpFetch {
+        def get(url: String): String =
+          try pool.submit(() => leaf.get(url)).get()
+          catch { case e: java.util.concurrent.ExecutionException => throw e.getCause }
+      }
+      val events =
+        try logged(url)(an[HttpStatusException] should be thrownBy new RetryingHttpFetch(hop, sleep = _ => ()).get(url))
+        finally { pool.shutdown(); pool.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS) }
+      warnings(events).size shouldBe 1
+    }
+
+  "a POST through a wire built under a retry" should "still warn its own server error: a POST is never retried" in
+    withServer(500) { url =>
+      val events = logged(url)(an[HttpStatusException] should be thrownBy retrying.post(url, "{}", "application/json"))
       warnings(events).size shouldBe 1
     }
 }

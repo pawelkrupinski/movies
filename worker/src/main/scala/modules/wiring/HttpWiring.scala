@@ -4,7 +4,7 @@ import clients.{HttpTmdbClient, TmdbClient}
 import services.MonitoringHttpFetch
 import services.enrichment.{FilmwebClient, ImdbClient, ImdbSearch, LetterboxdClient, LetterboxdIdResolver, MetacriticClient, MongoOmdbBudget, OMDbClient, OmdbBudget, RottenTomatoesClient, WikidataClient}
 import services.metrics.worker.WorkerHttpMetrics
-import tools.{CircuitBreakerMeter, CountingHttpFetch, FleetHostPace, HostCircuitBreakerHttpFetch, HostWait, HttpFetch, InMemoryFleetHostPace, MongoFleetHostPace, MongoUnrecoveredHosts, PacedHttpFetch, RealHttpFetch, RetryingHttpFetch, ThrottledHttpFetch, TlsTrust, UnrecoveredHosts}
+import tools.{CircuitBreakerMeter, CountingHttpFetch, FleetHostPace, GetFailures, HostCircuitBreakerHttpFetch, HostWait, HttpFetch, InMemoryFleetHostPace, MongoFleetHostPace, MongoUnrecoveredHosts, PacedHttpFetch, RealHttpFetch, RetryingHttpFetch, ThrottledHttpFetch, TlsTrust, UnrecoveredHosts}
 
 /** The two phase-labelled HTTP chains over ONE wire leaf, and the third-party
  *  metadata / rating / resolution clients that draw from the `enrich` one.
@@ -58,7 +58,8 @@ trait HttpWiring { self: WorkerWiring =>
   // session cache.
   lazy val tlsContext: javax.net.ssl.SSLContext = TlsTrust.newContext()
 
-  protected def realHttpLeaf: HttpFetch = new RealHttpFetch(tls = tlsContext)
+  // Built under `pacedWire`'s retry, which logs a GET's recoverable failure once for the call (GetFailures).
+  protected def realHttpLeaf: HttpFetch = new RealHttpFetch(tls = tlsContext, getFailures = GetFailures.WarnedByRetryAbove)
   private lazy val sharedRealHttpLeaf: HttpFetch = realHttpLeaf
   // `protected`, not private: the archive-replay wiring rebuilds the enrich-phase
   // chain to hang its own cache OUTSIDE it (a cache hit must not be metered,

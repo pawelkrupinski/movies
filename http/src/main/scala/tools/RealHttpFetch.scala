@@ -23,7 +23,9 @@ class RealHttpFetch(
   connectTimeoutFor: String => Duration = HostPolicies.connectTimeoutFor,
   // Which of a host's addresses the JVM connects to (AddressFailover): the JVM's resolver consults this one instance,
   // so a connect failure reported here moves the next connect onto the host's next address.
-  addresses: AddressFailover = FailoverAddressResolverProvider.failover
+  addresses: AddressFailover = FailoverAddressResolverProvider.failover,
+  // Who logs a GET's recoverable failure as its call's outcome: this leaf, unless it is built under a retry (GetFailures).
+  getFailures: GetFailures = GetFailures.WarnedHere
 ) extends HttpFetch with Logging {
   /** The clients this fetch sends on and how one exchange goes out: redirects, address failover, its deadline
    *  ([[HttpTransport]]), logged under this class's logger. */
@@ -35,7 +37,7 @@ class RealHttpFetch(
 
   /** What an exchange's reply or failure becomes -- a body, a typed status failure -- and the line it is logged as,
    *  under this class's logger. */
-  private[tools] val replies = new HttpReplies(logger, requestTimeoutFor, connectTimeoutFor)
+  private[tools] val replies = new HttpReplies(logger, requestTimeoutFor, connectTimeoutFor, getFailures)
 
   override def get(url: String): String = get(url, Map.empty)
 
