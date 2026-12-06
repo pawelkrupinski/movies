@@ -310,8 +310,7 @@ bare() { PATH="$work/bare" "$work/bare/bash" -c '"$@"' _ "$conventions" "$@"; }
 check "without timeout(1) (stock macOS) bounded still ends it, 124" "124" "$(bare bounded 1 sleep 20; echo $?)"
 check "...and hands back a command's own status" "3" "$(bare bounded 5 bash -c 'exit 3'; echo $?)"
 bare bounded 1 bash -c 'sleep 30 & echo $! > "$1"; wait' _ "$work/grandchild" > /dev/null
-check "...ending its whole process group: what it started too" "gone" \
-  "$(if kill -0 "$(cat "$work/grandchild")" 2>/dev/null; then echo alive; kill "$(cat "$work/grandchild")"; else echo gone; fi)"
+check "...ending its whole process group: what it started too" "0" "$(spec_still_running "$work/grandchild")"
 # Ctrl-C: the terminal signals bounded itself (GNU timeout leaves the terminal's group, and a Ctrl-C never reached
 # what it ran): it ends the command's group and is ended by the signal, as the caller expects.
 rm -f "$work/grandchild" "$work/command"
@@ -320,8 +319,8 @@ caller=$!
 wait_until "the command and its grandchild recorded their pids" '[ -s "$work/command" ] && [ -s "$work/grandchild" ]'
 kill -INT "$(ps -o ppid= -p "$(cat "$work/command")" | tr -d ' ')"
 wait "$caller"; status=$?
-check "a Ctrl-C to bounded ends the command's whole group, the caller seeing the interrupt" "gone 130" \
-  "$(if kill -0 "$(cat "$work/grandchild")" 2>/dev/null; then echo alive; kill "$(cat "$work/grandchild")"; else echo gone; fi) $status"
+check "a Ctrl-C to bounded ends the command's whole group, the caller seeing the interrupt" "0 130" \
+  "$(spec_still_running "$work/grandchild") $status"
 printf '#!/usr/bin/env bash\n#\n# Do one thing.\n#   -x  extra\nset -euo pipefail\necho body\n' > "$work/tool"
 check "usage-from-header prints the header comment, unprefixed" "Do one thing.|  -x  extra" \
   "$("$conventions" usage-from-header "$work/tool" | paste -sd'|' -)"

@@ -112,15 +112,21 @@ spec_copy_conventions() {
   done < "$_spec_dir/tool-conventions-files.txt"
 }
 
-# spec_still_running <pid file> -> how many of the pids it lists are alive after a grace of up to 10 s each (a TERM
-# being delivered); each one still alive is killed, so a failing case strands nothing
+# spec_running <pid> -> 0 while the pid runs: it answers `kill -0` and is no zombie (ended, its status not yet collected
+# by a parent that may never reap it -- a container's PID 1, a runner's subreaper: Tool self-tests #918)
+spec_running() {
+  kill -0 "$1" 2>/dev/null && [ "$(ps -o stat= -p "$1" 2>/dev/null | cut -c1)" != Z ]
+}
+
+# spec_still_running <pid file> -> how many of the pids it lists are running after a grace of up to 10 s each (a TERM
+# being delivered); each one still running is killed, so a failing case strands nothing
 spec_still_running() {
   local pid left=0 _
   [ -f "$1" ] || { echo 0; return 0; }
   while read -r pid; do
     [ -n "$pid" ] || continue
-    for _ in $(seq 1 100); do kill -0 "$pid" 2>/dev/null || break; command sleep 0.1; done
-    kill -0 "$pid" 2>/dev/null && { left=$((left + 1)); kill -KILL "$pid" 2>/dev/null; }
+    for _ in $(seq 1 100); do spec_running "$pid" || break; command sleep 0.1; done
+    spec_running "$pid" && { left=$((left + 1)); kill -KILL "$pid" 2>/dev/null; }
   done < "$1"
   echo "$left"
 }

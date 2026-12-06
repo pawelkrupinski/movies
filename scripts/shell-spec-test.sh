@@ -31,4 +31,19 @@ check "wait_until: a deadline reached is a failure, counted" "status=1 fails=$((
 check "wait_until: ...and names what it waited for, and on what" "named on" \
   "$(grep -q 'a file never made: not within 0s' <<< "$out" && printf named) $(grep -q 'waited on: \[ -e' <<< "$out" && printf on)"
 
+# spec_still_running: a pid that ended but was not yet waited for -- a zombie, which still answers `kill -0` -- has
+# ended. A parent that never reaps (a container's PID 1, a runner's subreaper under load) left Tool self-tests #918's
+# grandchild a zombie, read as alive after bounded had ended its whole group.
+python3 -c 'import os, sys, time
+child = os.fork()
+if child == 0:
+    os._exit(0)
+open(sys.argv[1], "w").write("%d\n" % child)
+time.sleep(60)' "$work/zombie" &
+parent=$!
+wait_until "the zombie's pid recorded" '[ -s "$work/zombie" ]'
+wait_until "the child ended, not reaped" '[ "$(ps -o stat= -p "$(cat "$work/zombie")" | cut -c1)" = Z ]'
+check "spec_still_running: a zombie (ended, not yet reaped) is not running" "0" "$(spec_still_running "$work/zombie")"
+kill "$parent" 2> /dev/null
+
 spec_summary
