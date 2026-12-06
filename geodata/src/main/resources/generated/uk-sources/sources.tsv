@@ -150,7 +150,7 @@ CineworldSilverburnGlasgow	cineworld	x0vq1-cineworld-cinema-glasgow-silverburn	c
 EverymanCinemaGlasgow	everyman	X11DQ	everyman-cinema-glasgow
 GlasgowFilmTheatre	indy	103|https://www.glasgowfilm.org	glasgow-film-theatre-glasgow
 GrosvenorCinemaGlasgow	indy	131|https://www.grosvenorpicturetheatre.co.uk	grosvenor-cinema-glasgow
-IMAXAtGlasgowScienceCentre	flicks	imax-glasgow	
+IMAXAtGlasgowScienceCentre	ticketTailor	https://www.tickettailor.com/events/gscimax	imax-glasgow
 LanternhouseCinema	spektrix	cumbernauldtheatretrust	cumbernauld-theatre-at-lanternhouse
 OdeonLuxeEastKilbride	odeon	923	odeon-luxe-east-kilbride
 OdeonLuxeGlasgow	odeon	530	odeon-luxe-glasgow
@@ -457,7 +457,7 @@ KinoRye	kinoDigital	https://www.kinodigital.co.uk/rye	kino-rye
 KinoTeatr	kinoTeatr	https://www.kino-teatr.co.uk	kino-teatr-st-leonards-on-sea
 OdeonCinemaBrighton	odeon	824	odeon-cinema-brighton
 OdeonCinemaHastings	odeon	124	odeon-cinema-hastings
-PavilionHailsham	flicks	pavilion-hailsham	
+PavilionHailsham	hailshamPavilion	https://hailshampavilion.co.uk	pavilion-hailsham
 PictureHouseUckfield	spektrix	uckfieldpicturehouse	picturehouse-uckfield
 TownerEastbourneCinema	spektrix	townereastbourne	towner-eastbourne-cinema
 BuxtonCinemaPavilionArtsCentre	spektrix	buxtonoperahouse|Pavilion Arts Centre	buxton-cinema
@@ -490,7 +490,7 @@ OdeonEdinburghLothianRoad	odeon	750	odeon-cinema-edinburgh-lothian-road
 OdeonLuxeEdinburghEdinburghWest	odeon	841	odeon-luxe-edinburgh-edinburgh-west
 ScotsmanPicturehouseEdinburgh	indy	132|https://www.scotsmanpicturehouse.co.uk	scotsman-picturehouse-edinburgh
 TheCameoPicturehouse	picturehouse	005	the-cameo-picturehouse
-TheFraserCentreTranent	flicks	the-fraser-centre-tranent	
+TheFraserCentreTranent	fraserCentre	https://www.thefrasercentre.com	the-fraser-centre-tranent
 VueCinemasLivingston	vue	10001	vue-cinemas-livingston
 VueEdinburghOceanTerminal	vue	10010	vue-ocean-terminal-edinburgh
 VueEdinburghOmniCentre	vue	10038	vue-omni-centre-edinburgh
@@ -530,7 +530,7 @@ OdeonCinemaRochdale	odeon	843	odeon-cinema-rochdale
 ReelCinemaBlackburn	reelJacro	https://reelcinemas.co.uk/blackburn	reel-cinema-blackburn
 ReelCinemaChorley	reelJacro	https://reelcinemas.co.uk/chorley	reel-cinema-chorley
 ReelCinemasBurnley	reelJacro	https://reelcinemas.co.uk/burnley	reel-cinema-burnley
-RegentBlackpool	flicks	regent-blackpool	
+RegentBlackpool	regentBlackpool	https://theregentblackpool.co.uk	regent-blackpool
 TheDukesLancaster	spektrix	dukeslancaster	the-dukes-lancaster
 TheIslandLythamStAnnes	admitOneAllFilms	https://www.theislandcinema.com/whatson/all	island-cinemas-lytham-st-annes
 TheLightBolton	glitterfish	https://bolton.thelight.co.uk	the-light-cinemas-bolton
