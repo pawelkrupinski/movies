@@ -146,7 +146,7 @@ class FilmwebClient(http: HttpFetch) {
     // re-spells `minSpelling`→`displayTitle` no longer changes which fixture is hit.
     // A 404 here is Filmweb saying "nothing matches", which is the same answer as
     // an empty result list; anything else is a failed read and propagates.
-    api(s"$ApiBase/live/search?query=${urlEncode(deburr(title))}") { (url, js) =>
+    api(s"$ApiBase/live/search?query=${urlEncode(withinQueryLimit(deburr(title)))}") { (url, js) =>
       if ((js \ "searchHits").asOpt[JsArray].isDefined) ReadOutcome.Answered(searchHitsOf(js))
       else ReadOutcome.unexpectedBody(url, "no searchHits", js.toString)
     }.getOrElse(Seq.empty)
@@ -473,6 +473,21 @@ object FilmwebClient {
   private val UrlYearPat = """-(\d{4})-\d+/?$""".r
 
   private def urlEncode(s: String): String = URLEncoder.encode(s, StandardCharsets.UTF_8)
+
+  /** The longest `live/search` query Filmweb accepts: 120 characters answer, 121 or more answer HTTP 400 (probed
+   *  2026-12-06). An event title past it ("Female Landscape: Krwawa hrabina (po filmie spotkanie z ...)") failed
+   *  every rating fetch, so its film never had a Filmweb rating run. */
+  private val MaxQueryLength = 120
+
+  /** `query` cut to the whole words that fit in [[MaxQueryLength]]: the film's name leads an event title, and the
+   *  pick still checks title, year and director, so a cut tail costs no wrong match. */
+  private def withinQueryLimit(query: String): String =
+    if (query.length <= MaxQueryLength) query
+    else {
+      val head      = query.take(MaxQueryLength + 1)
+      val lastSpace = head.lastIndexOf(' ')
+      (if (lastSpace > 0) head.take(lastSpace) else query.take(MaxQueryLength)).trim
+    }
 
   /** A sequel number after a title word and its period ("skarpetek 4. Do roboty"), not an edition ordinal ("| 26. Festiwal"). */
   private val NumberedSubtitle = """(?<=\p{L}\s)(\d{1,2})\.\s+(?=\p{Lu})""".r

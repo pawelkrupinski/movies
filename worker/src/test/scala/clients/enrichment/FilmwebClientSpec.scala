@@ -51,6 +51,25 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
     queryUrlFor("SŁODKIE ŻYCIE") shouldBe queryUrlFor("Słodkie Życie")
   }
 
+  it should "cut a query past Filmweb's 120 characters at a word, since a longer one answers HTTP 400" in {
+    // Probed 2026-12-06: `live/search?query=` answers 200 to a 120-character query and 400 to 121 or more. This
+    // event title's every rating fetch failed so, and the PL film (tmdb 8316) never had a Filmweb rating run for
+    // ten days (RatingFetchNeverRuns, Alert backtest #57).
+    val title = "Female Landscape: Krwawa hrabina (po filmie spotkanie z Aleksandrą Staszko, Aleksandrą Dlutowską, " +
+      "Marzeną Wojciechowską i Sophie Peters)"
+    val queries = scala.collection.mutable.ListBuffer.empty[String]
+    val filmweb = new FilmwebClient(new ScriptedByUrlHttpFetch(url => {
+      val query = java.net.URLDecoder.decode(url.substring(url.indexOf("query=") + 6), "UTF-8")
+      queries += query
+      if (query.length > 120) throw new tools.HttpStatusException(400, "GET", url, None)
+      """{"searchHits":[{"id":30880,"type":"film","matchedTitle":"Krwawa hrabina"}]}"""
+    }))
+    filmweb.search(title) shouldBe Seq(SearchHit(30880, "film"))
+    // The longest run of whole words within 120 characters: the next word, "i", would make it 121.
+    queries.head shouldBe "female landscape: krwawa hrabina (po filmie spotkanie z aleksandra staszko, aleksandra dlutowska, " +
+      "marzena wojciechowska"
+  }
+
   // ── parseSearch ─────────────────────────────────────────────────────────────
 
   "parseSearch" should "extract film- and serial-type ids in the order Filmweb returned them, skipping persons / users" in {
