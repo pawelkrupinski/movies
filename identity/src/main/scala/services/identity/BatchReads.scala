@@ -60,6 +60,12 @@ object BatchReads {
   final class Reading private[BatchReads] (batch: Option[Open], resolve: Option[java.util.Set[Question]]) {
     /** An ask of `question`, answered `answer`: `served` from a prefetch, else asked one by one. */
     def read(question: => Question, answer: Answer[?], served: Boolean): Unit = batch.foreach(_.read(question, answer, served, resolve))
+    /** What a round of `questions` served (`snapshot`): each search, record and venue page it answered, as `served`. */
+    def served(questions: AnswerSource.Questions, snapshot: AnswerSnapshot): Unit = {
+      snapshot.searches.foreach { case (query, answer) => read(Question.Candidate(query), answer, served = true) }
+      snapshot.records.foreach { case (id, answer) => read(Question.FilmRecord(id), answer, served = true) }
+      questions.pages.foreach(listing => snapshot.page(listing).flatten.foreach(answer => read(Question.VenuePage(listing.key), answer, served = true)))
+    }
     /** One resolve of this batch: its repeats are its own. */
     def inResolve: Reading = if (batch.isEmpty) this else new Reading(batch, Some(ConcurrentHashMap.newKeySet[Question]()))
   }

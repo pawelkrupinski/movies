@@ -56,9 +56,7 @@ final class TrackedLookups(inner: IdentityLookups, reads: ObservationReads,
     override def inResolve[A](body: IdentityLookups => A): A = body(new Counted(reading.inResolve))
     override def fetch(questions: AnswerSource.Questions): AnswerSnapshot = {
       val read = TrackedLookups.this.fetch(questions)
-      read.searches.foreach { case (query, answer) => reading.read(Question.Candidate(query), answer, served = true) }
-      read.records.foreach { case (id, answer) => reading.read(Question.FilmRecord(id), answer, served = true) }
-      questions.pages.foreach(listing => read.page(listing).flatten.foreach(answer => reading.read(Question.VenuePage(listing.key), answer, served = true)))
+      reading.served(questions, read)
       read
     }
     private def counted[A](question: => Question, answer: Answer[A], served: Boolean): Answer[A] = {

@@ -12,7 +12,9 @@ import services.identity.measures.{DecisionTrace, IdentityMeasures, Scored}
  *  ([[AcceptanceTitleRules]]: the title, bills and vetoes; [[AcceptanceFactRules]]: the facts and the calibrated rules;
  *  [[AcceptanceStageRules]]: stage relays); this class only runs the table. */
 private[identity] final class Acceptance(private[identity] val calibration: IdentityCalibration,
-                                         private[identity] val ablation: RuleAblation = RuleAblation.None) {
+                                         private[identity] val ablation: RuleAblation) {
+  /** Every rule on ([[RuleAblation.None]]): every acceptance but an ablation run's. */
+  def this(calibration: IdentityCalibration) = this(calibration, RuleAblation.None)
 
   val weights = new EvidenceWeights(calibration)
   import weights.own

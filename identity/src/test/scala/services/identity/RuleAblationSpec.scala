@@ -13,7 +13,7 @@ class RuleAblationSpec extends AnyFlatSpec with Matchers {
 
   private val lynch = Seq(F(1018, "Mulholland Drive", 2001, "David Lynch", 146), F(2, "Mulholland Falls", 1996, "Lee Tamahori", 107, 4))
   private def resolve(listings: Seq[Listing], films: Seq[F] = lynch, off: Set[String] = Set.empty) =
-    IdentityResolver.resolveAblated(listings, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned, RuleAblation(off))
+    IdentityResolver.resolve(listings, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned, RuleAblation(off))
 
   "a rule name" should "switch off that rule alone, or a family of them by a trailing *" in {
     val ablation = RuleAblation(Set("veto:a-b", "accept:c*"))
@@ -31,7 +31,7 @@ class RuleAblationSpec extends AnyFlatSpec with Matchers {
     accepted should have size 1
     val lookups = new FilmTable(lynch, normalizer)
     val ablated = Regions.inOrder(Seq(credited, credited), threads = 2)(listing =>
-      IdentityResolver.resolveAblated(Seq(listing), lookups, normalizer, ResolveInputs.Unpinned, RuleAblation(accepted.toSet)))
+      IdentityResolver.resolve(Seq(listing), lookups, normalizer, ResolveInputs.Unpinned, RuleAblation(accepted.toSet)))
     ablated.foreach(resolution => resolution.decisionOf(credited.key).trace.rulesOf(credited.key) should not contain accepted.head)
     resolve(Seq(credited)).decisionOf(credited.key).trace.rulesOf(credited.key) should contain (accepted.head)
   }

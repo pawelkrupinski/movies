@@ -1609,7 +1609,7 @@ services.identity.ResolveStages	collaborator
 services.identity.ResolverDecisionBson	collaborator
 services.identity.ResolverDecisions	collaborator
 services.identity.ResolverRun	collaborator
-services.identity.RuleAblation	collaborator
+services.identity.RuleAblation	data
 services.identity.RuleContract	collaborator
 services.identity.ScopeDrafting	collaborator
 services.identity.ScrapeLanding	collaborator
@@ -1903,7 +1903,6 @@ services.lookupfill.LookupFillMetrics	collaborator
 services.lookupfill.LookupFillRound	data
 services.lookupfill.LookupFillSchedule	collaborator
 services.lookupfill.LookupGap	data
-services.lookupfill.LookupGaps	collaborator
 services.lookupfill.NormalizingHttpFetch	collaborator
 services.lookupfill.StoredFirstLookups	collaborator
 services.lookupfill.StoredTmdbLookups	collaborator
