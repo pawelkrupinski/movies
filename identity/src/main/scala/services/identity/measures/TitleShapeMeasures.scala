@@ -224,9 +224,10 @@ private[identity] object TitleShapeMeasures {
     if (!title.exists(_.isLower) || !title.exists(_.isUpper)) Nil
     else {
       val words = CaseWord.findAllMatchIn(title).toVector
+      val inRun = words.indices.map(i => inCapitalsRun(words(i)) || headsCapitals(title, words, i))
       // a closing run of capitals, then an opening one
-      val closing = words.reverseIterator.takeWhile(inCapitalsRun).size
-      val opening = words.iterator.takeWhile(inCapitalsRun).size
+      val closing = inRun.reverseIterator.takeWhile(identity).size
+      val opening = inRun.iterator.takeWhile(identity).size
       val tailRun = Option.when(runSplits(closing, words.takeRight(closing), words.dropRight(closing), words.size))(words.size - closing)
         .flatMap(caseSplitAt(title, words, _, capitalsHead = false))
       val headRun = Option.when(runSplits(opening, words.take(opening), words.drop(opening), words.size))(opening)
@@ -240,6 +241,16 @@ private[identity] object TitleShapeMeasures {
   /** Does a word continue a run of capitals: a word in capitals, or one with no letter at all? */
   private def inCapitalsRun(word: scala.util.matching.Regex.Match): Boolean =
     inCapitals(word.matched) || !word.matched.exists(_.isLetter)
+  /** Does the word at `at`, ONE capital letter, head the words in capitals after it — PL "w", "z", "i", "a", "o", "u", EN
+   *  "A", "I" in a run billed in capitals: PL Kino Wisła's "… - NOWA ZELANDIA - W POSZUKIWANIU KIWI", "Misiowe Poranki: W
+   *  KRAINIE DZIADKA DO ORZECHÓW". It does when a word in capitals follows it and it opens the billing, follows a word of
+   *  the run, or a stop parts it from the word before. A letter a bare space ties to a word in lower case is that title's
+   *  own — a numeral ("Rocky V"), a name's ("Malcolm X", "Plan B"), a one-letter title ("Langa M") — and stays outside. */
+  private def headsCapitals(title: String, words: Vector[scala.util.matching.Regex.Match], at: Int): Boolean = {
+    val word = words(at).matched
+    word.length == 1 && word.head.isUpper && words.lift(at + 1).exists(next => inCapitals(next.matched)) &&
+      (at == 0 || inCapitalsRun(words(at - 1)) || title.substring(words(at - 1).end, words(at).start).exists(!_.isWhitespace))
+  }
   /** Does a run of `run` words (`inRun`) split the billing: two words or more, not all of them, two in capitals, and a word in
    *  lower case among the `rest`? */
   private def runSplits(run: Int, inRun: => Vector[scala.util.matching.Regex.Match], rest: => Vector[scala.util.matching.Regex.Match], words: Int): Boolean =

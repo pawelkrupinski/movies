@@ -27,8 +27,7 @@ billing that is the letter alone names the film it is the title of.
   is still reached by its director's filmography, its original title, the IMDb lookups of the whole title, and
   any other piece. Prod held no such listing on 2026-12-06.
 - A digit is no letter: "9" is still searched.
-- Not changed: the case split itself. It still cuts at a one-letter word in capitals. Whether such a word should
-  continue a run of capitals is a separate change, with its own what-if.
+- The case split's own cut at a one-letter word is fixed at its root by the follow-up below.
 
 ## Rule 3: the next-day test reports takes that cross a denial
 
@@ -40,3 +39,30 @@ printed and counted. Before, it was either churn (#96, red) or hidden by the "le
 It is a report, not a check. A denial threshold (`TagSpread`, `BannerSpread`) is a fact about the corpus, and a new
 day may cross it either way. The red stays reserved for what the code adds (convergence-fixture-fill.md, "Capture,
 then verify").
+
+## Follow-up: a one-letter word heading words in capitals is the run's (2026-12-06)
+
+Rule 1 stopped the bare letter from being searched, but the case split still cut the billing in the wrong place. It
+searched "24. Festiwal TERRA - NOWA ZELANDIA - W" and "POSZUKIWANIU KIWI", and for PL "Misiowe Poranki: W KRAINIE DZIADKA
+DO ORZECHÓW" it searched "Misiowe Poranki: W" and "KRAINIE DZIADKA DO ORZECHÓW". None of these pieces is a title of the
+billing, and a film titled by one of them whole would be taken (`IdentityResolverCasesSpec`, "A one-letter word heading a
+billing's words in capitals").
+
+`TitleShapeMeasures.caseSplit` now counts ONE capital letter as part of a run of capitals (`headsCapitals`) when a word in
+capitals follows it and either of these holds:
+- it opens the billing, or follows a word of the run ("NOWA ZELANDIA - W POSZUKIWANIU", "KUBUŚ PUCHATEK I PRZYJACIELE");
+- a stop parts it from the word before ("Misiowe Poranki: W KRAINIE", "Lalka. W DRODZE", "Gwiezdne wojny. A NEW HOPE").
+
+Then the TERRA billing holds a programme's parts in its run and is not split, as "24. Festiwal TERRA - BANGLADESZ - …"
+already was. The Misiowe billing's run starts right after its colon, which the case split leaves to `SearchTitles`.
+
+What stays ambiguous, and how it is read:
+- **Polish and Czech one-letter words** (W, Z, I, A, O, U) and **English "A" and "I"** heading a run are the run's, by the
+  rule above.
+- **Roman numerals and a name's letter.** A one-letter numeral or initial that a bare space ties to a word in lower case
+  belongs to the title before it: "Rocky V NEW RESTORATION", "Malcolm X …" and "Plan B …" still split after the letter.
+  The rule never asks whether a letter is a numeral, only where it stands.
+- **One-letter titles** ("M", "X", "W."). A billing that is only the letter has no lower case and is never case-split.
+  One billed after a word in lower case ("Retrospektywa Langa M NEW RESTORATION") stays with that word, as above.
+- **A letter followed by lower case** ("UK PREMIERE A Film about Love") opens no run, so "A Film about Love" stays whole.
+

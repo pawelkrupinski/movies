@@ -102,6 +102,21 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
     IdentityMeasures.caseSplit("FREI~QUENZ Anniversary") shouldBe empty
     // a case change inside a bracket is the note's: no split leaves a bracket open
     IdentityMeasures.caseSplit("KADR JUNIOR (6-12 lat): Baranek Shaun i kudłata bestia") shouldBe empty
+    // a one-letter word heading words in capitals is the run's own (PL "w", "z", "i", "a", "o", "u"; EN "A", "I"): the split
+    // cut PL Kino Wisła's "… - W POSZUKIWANIU KIWI" at "POSZUKIWANIU" and left the bare preposition "W" searched
+    IdentityMeasures.caseSplit("24. Festiwal TERRA - NOWA ZELANDIA - W POSZUKIWANIU KIWI") shouldBe empty
+    IdentityMeasures.caseSplit("Misiowe Poranki: W KRAINIE DZIADKA DO ORZECHÓW") shouldBe empty
+    IdentityMeasures.caseSplit("Lalka. W DRODZE NA FESTIWAL") shouldBe Seq("Lalka", "W DRODZE NA FESTIWAL")
+    IdentityMeasures.caseSplit("Kino dzieci. KUBUŚ PUCHATEK I PRZYJACIELE") shouldBe Seq("Kino dzieci", "KUBUŚ PUCHATEK I PRZYJACIELE")
+    IdentityMeasures.caseSplit("Gwiezdne wojny. A NEW HOPE") shouldBe Seq("Gwiezdne wojny", "A NEW HOPE")
+    IdentityMeasures.caseSplit("A QUIET PLACE Seans dla seniorów") shouldBe Seq("A QUIET PLACE", "Seans dla seniorów")
+    // but a letter a bare space ties to the word before it is that title's: a numeral, a name's letter, a one-letter title
+    IdentityMeasures.caseSplit("Rocky V NEW RESTORATION") should contain("Rocky V")
+    IdentityMeasures.caseSplit("Malcolm X NEW RESTORATION") should contain("Malcolm X")
+    IdentityMeasures.caseSplit("Plan B NEW RESTORATION") should contain("Plan B")
+    IdentityMeasures.caseSplit("Retrospektywa Langa M NEW RESTORATION") should contain("Retrospektywa Langa M")
+    // nor does a letter followed by words in lower case open a run: "UK PREMIERE A Film" keeps "A Film" whole
+    IdentityMeasures.caseSplit("UK PREMIERE A Film about Love") should contain("A Film about Love")
     // what follows the stop must be an edition's words only
     shapes("Dune: Part Two") should not contain "Dune"
     IdentityMeasures.shapes(Seq("Dune: Part One Reissue")) should not contain "Dune"

@@ -1520,6 +1520,23 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  "A one-letter word heading a billing's words in capitals" should "stay with them, so no piece cut after it names a film" in {
+    // PL Kino Wisła's "24. Festiwal TERRA - NOWA ZELANDIA - W POSZUKIWANIU KIWI" and "Misiowe Poranki: W KRAINIE DZIADKA DO
+    // ORZECHÓW": the case split read the preposition "W" as no word in capitals and cut the run after it, searching
+    // "POSZUKIWANIU KIWI" and "KRAINIE DZIADKA DO ORZECHÓW" — pieces no title of the billing is, each naming a film whose
+    // title is those words whole
+    val kiwi  = F(990001, "Poszukiwaniu kiwi", 2019, "Jan Nowak", 90, 20)
+    val kraina = F(990002, "Krainie dziadka do orzechów", 2018, "Anna Kowalska", 80, 20)
+    val terra = listing(models.KinoWisla, "24. Festiwal TERRA - Nowa zelandia - w poszukiwaniu kiwi")
+      .copy(rawTitle = "24. Festiwal TERRA - NOWA ZELANDIA - W POSZUKIWANIU KIWI")
+    val misie = listing(models.KinoWisla, "Misiowe Poranki: W krainie dziadka do orzechów")
+      .copy(rawTitle = "Misiowe Poranki: W KRAINIE DZIADKA DO ORZECHÓW")
+    Seq(terra, misie).foreach { l =>
+      val d = shipped(Seq(l), Seq(kiwi, kraina)).decisionOf(l.key)
+      withClue(d.render)(d.film shouldBe None)
+    }
+  }
+
   "A capitalised tag a venue bills beside many different titles" should "not name a film, whatever TMDB's ranking says" in {
     // PL Kino Amondo bills the Ukrainian Film Festival's screenings "Alim | UFF", "Atlantyda | UFF", "Odblask | UFF": the
     // festival's tag is a whole pipe-delimited piece, and "Uff" (2020) is an Indian film's title — TMDB's first hit for
