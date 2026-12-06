@@ -9,7 +9,6 @@ import sys
 from typing import List
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import trailers  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
