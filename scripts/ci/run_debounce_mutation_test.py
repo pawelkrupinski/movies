@@ -39,7 +39,12 @@ MUTANTS: dict[str, tuple[str, str]] = {
 def load(text: str) -> types.ModuleType:
     mutant = types.ModuleType("run_debounce_mutant")
     mutant.__file__ = SOURCE
-    exec(compile(text, SOURCE, "exec"), mutant.__dict__)
+    # registered while it loads: a dataclass with string annotations looks its module up there (Python 3.14 does)
+    sys.modules[mutant.__name__] = mutant
+    try:
+        exec(compile(text, SOURCE, "exec"), mutant.__dict__)
+    finally:
+        del sys.modules[mutant.__name__]
     mutant.Coverage = spec.run_debounce.Coverage  # one enum: the tests compare by identity
     return mutant
 
