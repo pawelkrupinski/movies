@@ -148,7 +148,7 @@ object Coupling {
    *  - a class holding a collaborator (a field of its type), reading an object that reads the world (itself, or through
    *    an object it reads: a `MODULE$` read), or extending one that is a collaborator by itself (not merely as the
    *    parent of a collaborator sibling). Reading an object that only keeps private state -- a memo of a pure function
-   *    (`TitleTextMeasures.Qualifiers`' memo, `CreditRelation`'s thread-local transliterator) -- passes nothing on: the
+   *    (`TitleTextMeasures.Qualifiers`' memo, `CreditRelation`'s pool of transliterators) -- passes nothing on: the
    *    reader's results stay a function of its inputs, and a class calling that object directly counts it.
    *
    * Every other type is DATA: immutable, effect-free, and holding only data -- case classes and case objects, enums,
