@@ -1819,6 +1819,17 @@ abstract class CountryConvergenceBehaviour(
       val ownUnchangedIds = ownUnchanged.iterator.map(_.id).toSet
       val movedFamilies = before.filterNot(r => ownUnchangedIds(r.id)).flatMap(familiesOf).toSet
       val unchanged     = ownUnchanged.filter(r => (familiesOf(r) & movedFamilies).isEmpty)
+      // ...nor when what its family LEARNED from the corpus around it moved: a piece of its title recurring across
+      // fewer titles, a banner's house. The model wakes a family on exactly that ([[IncrementalResolver.contextSliceOf]]),
+      // and a sibling billed under its banner that leaves is a new day's fact like a family member that leaves. Run
+      // 47597446111: three of Kino Wisła's five "24. Festiwal TERRA - …" titles ended on day one, the banner no longer
+      // recurred, and the untouched "NOWA ZELANDIA - W POSZUKIWANIU KIWI" lost the film its title named only by a tag.
+      def listingKeysOf(r: StoredMovieRecord) = r.record.data.toSeq.flatMap { case (source, slot) => models.ListingKey.ofSource(source, slot) }
+      def learnedAround(records: Seq[StoredMovieRecord]) =
+        w.identityModel.caughtUp(5.minutes)(engine => records.map(r => r.id -> listingKeysOf(r).map(key =>
+          engine.contextSliceOf(key).map(s => (s.wholeTitles, s.bannerSegments, s.recurringSegments, s.repeatedSegments, s.houses)))).toMap)
+          .getOrElse(fail("the identity model could not be read for what the next day's families learned"))
+      val learnedOnDayOne = learnedAround(unchanged)
       val leaving = before.filter(r => r.record.data.keysIterator.forall {
         case models.CinemaShowing(c, key) => !failing.contains(c) && !reported.getOrElse(c, Nil).exists(cm => keyOf(c, cm) == key)
         case _                            => true
@@ -1942,7 +1953,12 @@ abstract class CountryConvergenceBehaviour(
       def lessArrivedNetwork(next: StoredMovieRecord, first: StoredMovieRecord) =
         next.copy(record = next.record.copy(data = next.record.data.filterNot { case (source, _) =>
           NextDayListings.isNetworkSlot(source) && !first.record.data.contains(source) }))
-      val rewritten = unchanged.filterNot(r => afterBy.get(r.id).map(a => undated(lessArrivedNetwork(a, r))).contains(undated(r)))
+      val learnedMoved = { val now = learnedAround(unchanged); unchanged.filter(r => now.get(r.id) != learnedOnDayOne.get(r.id)) }
+      info(s"${country.displayName}: ${learnedMoved.size} untouched film(s) whose family's learned corpus moved, not held to the churn check" +
+        learnedMoved.sortBy(_.title).take(10).map(r => s"'${r.title}'").mkString(": ", ", ", ""))
+      val learnedMovedIds = learnedMoved.iterator.map(_.id).toSet
+      val rewritten = unchanged.filterNot(r => learnedMovedIds(r.id))
+        .filterNot(r => afterBy.get(r.id).map(a => undated(lessArrivedNetwork(a, r))).contains(undated(r)))
       val churn = Option.when(rewritten.nonEmpty)(
         s"${rewritten.size} film(s) whose listings did not change were rewritten or lost:\n" +
           CorpusDiff.records(unchanged.sortBy(_.title), unchanged.flatMap(r => afterBy.get(r.id)).sortBy(_.title),

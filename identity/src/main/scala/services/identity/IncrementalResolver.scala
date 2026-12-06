@@ -187,6 +187,10 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
   def decisions: Seq[ResolverDecision] = families.values.flatMap(_.resolved.decisions).toSeq.sortBy(_.members.head)(using ListingKey.ordering)
   /** Each listing's family. */
   def familyOf: Map[ListingKey, Int] = byKey.collect { case (key, k) if k.family >= 0 => key -> k.family }.toMap
+  /** What the family holding `key` read of the corpus's learned context ([[staleOf]] wakes it when that moves), with the
+   *  slice of the context it reads now; `None` for a listing no family holds. A reader on the model's thread (`caughtUp`)
+   *  tells by it a take moved because the corpus around a listing moved -- a sibling under its banner leaving -- from churn. */
+  def contextSliceOf(key: ListingKey): Option[CorpusContext.Slice] = familyOf(key).map(id => corpus.slice(families(id).resolved.reads))
   /** Each family's candidate questions, with its decisions: what the fill picks aged questions from. */
   def familyQuestions: Seq[(Set[CandidateQuery], Seq[ResolverDecision])] =
     families.values.toSeq.map(f => (f.resolved.queries, f.resolved.decisions))

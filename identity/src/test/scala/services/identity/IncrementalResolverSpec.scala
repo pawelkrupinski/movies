@@ -392,6 +392,24 @@ class IncrementalResolverSpec extends AnyFlatSpec with Matchers with LoneElement
     model.decisions.find(_.listings(carmen.key)).flatMap(_.film) should not be Some(RboCarmen)
   }
 
+  "a family's learned context" should "say so when siblings billed under its banner leave and the banner stops recurring" in {
+    // Verify scrape recording #97 (run 47597446111): Kino Wisła's "24. Festiwal TERRA - …" titles, three of five ending
+    // on day one. The untouched one's family read the banner as recurring; the next day it does not, and its take may move.
+    import FilmTable.{F, listing}
+    import models.Multikino
+    val model = new IncrementalResolver(new FilmTable(Seq(F(1, "W.", 2008, "Oliver Stone", 129)), normalizer), normalizer, calibration,
+      decorations = TitleDecorations.None)
+    val festival = Seq("Japonia - dwie dekady później", "Kilimandżaro - góra marzeń", "Nowa zelandia - w poszukiwaniu kiwi",
+      "Wiślada").map(rest => listing(Multikino, s"24. Festiwal TERRA - $rest"))
+    model.batch(seen = festival)
+    val kiwi     = festival(2).key
+    val dayOne   = model.contextSliceOf(kiwi).map(_.recurringSegments)
+    dayOne.toSeq.flatten should not be empty
+    model.batch(gone = Seq(festival(1).key, festival(3).key))
+    model.contextSliceOf(kiwi).map(_.recurringSegments) should not equal dayOne
+    model.contextSliceOf(listing(Multikino, "Nothing held").key) shouldBe None
+  }
+
   "a family's size" should "name its busiest nodes by their published titles, readable in a log line" in {
     val size = IncrementalResolver.FamilySize(3, 2, 4, Seq("Pressure\u0000Pressure\u0000\u0000Anthony Maras\u0000100" -> 2, "Pressure" -> 1))
     size.render shouldBe "3 listings / 2 nodes / 4 keys (Pressure×2, Pressure×1)"
