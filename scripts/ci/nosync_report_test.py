@@ -18,7 +18,7 @@ import nosync_report as report  # noqa: E402
 
 
 def rows(counts: Dict[str, int]) -> baseline_ratchet.Rows:
-    current: baseline_ratchet.Rows = {("limit", "sync-use"): 0, ("limit", "lock-use"): 0, ("limit", "volatile-use"): 0, ("limit", "sleep-use"): 0, ("limit", "thread-new"): 0}
+    current: baseline_ratchet.Rows = {("limit", "sync-use"): 0, ("limit", "lock-use"): 0, ("limit", "volatile-use"): 0, ("limit", "sleep-use"): 0, ("limit", "thread-new"): 0, ("limit", "thread-local"): 0}
     current.update({("sync-use", path): float(n) for path, n in counts.items()})
     return current
 

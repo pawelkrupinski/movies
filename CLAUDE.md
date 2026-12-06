@@ -566,7 +566,9 @@ mechanical `synchronized` -> `ReentrantLock` swap. Never hold any lock across IO
 counts per file, comments and strings ignored, kinds in `test/resources/synchronized-baseline.tsv`, all only falling
 (a fall is recorded in its push: `scripts/nosync-report --update`): `sync-use` (`synchronized`, `@Synchronized`, `wait` /
 `notify`), a rise refused whatever the commit says, no trailer; and, each needing `Design: <why>` for a rise (for a lock,
-why an atomic structure doesn't fit), `lock-use` (locks constructed), `volatile-use` and `thread-new` (`new Thread(`).
+why an atomic structure doesn't fit), `lock-use` (locks constructed), `volatile-use`, `thread-new` (`new Thread(`) and `thread-local` (`ThreadLocal`, `DynamicVariable`; Python's `threading.local` and
+`ContextVar` are `design-baseline.tsv` rows). **No thread locals** (the owner, 2026-12-06): a hidden per-thread argument
+is passed down as a value (a parameter, or a field of the request or round value).
 **THE ONE SLEEP RULE** (2026-12-02; the same `nosync` check): every JVM source that sleeps -- `Thread.sleep` called or
 passed, `TimeUnit.X.sleep(…)`, in ANY tree, tests and programs too -- has a row in `test/resources/sleep-exceptions.tsv`
 (`sleep-use`, its `added` date, a SPECIFIC `<role>: <why>` linted as the exemptions are, its uses as its limit). Production

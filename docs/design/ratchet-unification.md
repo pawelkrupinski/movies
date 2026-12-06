@@ -22,7 +22,7 @@ All of them use the same row format, `kind<TAB>key<TAB>value`, and a kind's limi
 | Nix, Terraform, Twirl markup | `scripts/config-quality-report` | `nix-`, `terraform-`, `twirl-quality-baseline.tsv` | `--update` | `Length:`, `Duplication:` | `baseline_ratchet.Spec` | yes |
 | Design rules (naming, effect, state, import-io, mixed, fanout, distance, layer, dircycle, databag, datafanout) | `scripts/design-rules/` | `design-baseline.tsv` | `design_check.py update` | `Naming:`, `Design:`, `Coupling:` (+ the split credit) | `baseline_ratchet.Spec` | yes |
 | Shell gate (+ workflow `run:` blocks) | `shell_measure.py`, `workflow_runs.py` | `shell-baseline.tsv` | `shell_gate.py update` | none: no trailer admits a rise | `Spec` for violations and falls; its own growth rule (the first `run-lines` freeze) | `refused_falls` |
-| No-synchronized (`sync-use`, `lock-use`, `volatile-use`, `thread-new`) | `nosync_measure.py` | `synchronized-baseline.tsv` | `scripts/nosync-report --update` | `Design:` (no trailer admits `sync-use`) | `Spec` + its own "no trailer" rise check | yes |
+| No-synchronized (`sync-use`, `lock-use`, `volatile-use`, `thread-new`, `thread-local`) | `nosync_measure.py` | `synchronized-baseline.tsv` | `scripts/nosync-report --update` | `Design:` (no trailer admits `sync-use`) | `Spec` + its own "no trailer" rise check | yes |
 | Identity boot cost | `scripts.IdentityBootCost` | `identity-boot-cost-baseline.tsv` | `scripts/identity-boot-cost --update` | (a tolerance in percent, not a frozen row) | `scripts/identity_boot_cost.py`, its own | no (a measurement with noise) |
 
 The trailer rule is shared by all of them: `trailers.py` (`unjustified_rises`, the final-block attribution rule, and

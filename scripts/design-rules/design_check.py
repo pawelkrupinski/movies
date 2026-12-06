@@ -6,6 +6,7 @@ fall; a new row, or a frozen row rising, fails unless its commit carries the kin
 
   Naming:    suffix, abbreviation <file>:<name>          naming.py (and permutations BLOCK, action names warn)
   Design:    optional-boolean <file> (a three-state boolean: optional_booleans.py; every language);
+             thread-local <file> (`threading.local`, `contextvars.ContextVar`: thread_locals.py; Python);
              effect, state, import-io <file>; effect <file>:<files|storage|network>   design_lint.py (Python, JS/TS)
              mixed <file>:<function> (an effect and decisions in one function)    design_lint.py (every language)
   Coupling:  fanout <file> (collaborators only), databag <file>:<type>, datafanout <file>   collaborators.py
@@ -47,23 +48,25 @@ import optional_booleans  # noqa: E402
 import packages  # noqa: E402
 import rules_table  # noqa: E402
 import splits  # noqa: E402
+import thread_locals  # noqa: E402
 import tool_git  # noqa: E402
 from model import Module  # noqa: E402
 
 BASELINE = "test/resources/design-baseline.tsv"
 TRAILERS: Dict[str, Tuple[str, ...]] = {
     "Naming": ("suffix", "abbreviation"),
-    "Design": ("effect", "state", "import-io", "mixed", optional_booleans.KIND),
+    "Design": ("effect", "state", "import-io", "mixed", optional_booleans.KIND, thread_locals.KIND),
     "Coupling": ("fanout", "distance", "layer", "unplaced", "dircycle", "databag", "datafanout"),
 }
-ZERO_LIMITS = ("suffix", "abbreviation", "effect", "state", "import-io", "mixed", optional_booleans.KIND, "layer", "unplaced",
-               "dircycle")
+ZERO_LIMITS = ("suffix", "abbreviation", "effect", "state", "import-io", "mixed", optional_booleans.KIND, thread_locals.KIND, "layer",
+               "unplaced", "dircycle")
 HEADER = """# THE DESIGN BASELINE (scripts/design-rules/design_check.py update writes it; the pre-push pyquality, jsquality and
 # quality checks hold every push to it). Every module, name and directory of the Scala, Python and JS/TS past a
 # general rule (test/resources/design-rules.tsv), frozen:
 #   suffix / abbreviation <file>:<name>                 Naming:
 #   effect / state / import-io <file>, effect <file>:<files|storage|network>, mixed <file>:<function>,
-#   optional-boolean <file> (`Option[Boolean]`, `bool | None`, `boolean | null`, `Bool?`, `Boolean?`)   Design:
+#   optional-boolean <file> (`Option[Boolean]`, `bool | None`, `boolean | null`, `Bool?`, `Boolean?`),
+#   thread-local <file> (Python's `threading.local`, `contextvars.ContextVar`)   Design:
 #   fanout <file>, databag <file>:<type>, datafanout <file>, distance / unplaced / dircycle <directory>,
 #   layer <from>-><to>                                  Coupling:
 # A row may only fall (update records it, no trailer); a row added or raised lands only with its kind's trailer."""
@@ -79,7 +82,7 @@ Row = Tuple[str, str, float]
 
 
 def language_rows(language: str, modules: Dict[str, Module], rules: rules_table.Rules) -> List[Row]:
-    out = naming.rows(modules.values(), rules) + optional_booleans.rows(modules.values())
+    out = naming.rows(modules.values(), rules) + optional_booleans.rows(modules.values()) + thread_locals.rows(modules.values())
     if language in ("swift", "kotlin"):  # no other general rule measures mobile code (the mobile quality ratchet holds its limits)
         return out
     if language == "scala":  # its coupling, data, mixed and other design measures are the build's (project/Coupling.scala,
