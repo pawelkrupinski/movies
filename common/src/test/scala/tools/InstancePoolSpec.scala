@@ -1,4 +1,4 @@
-package tools.concurrent
+package tools
 
 import java.util.concurrent.atomic.AtomicInteger
 

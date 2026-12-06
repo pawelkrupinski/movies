@@ -1,6 +1,6 @@
 package tools
 
-import com.github.benmanes.caffeine.cache.{Cache, Caffeine}
+import com.github.benmanes.caffeine.cache.Cache
 import play.api.libs.json.{JsValue, Json}
 
 /**
@@ -15,7 +15,7 @@ import play.api.libs.json.{JsValue, Json}
  * every pass of an order-independence replay; production wires this class as it is.
  */
 open class JsonBodies {
-  private val held: Cache[String, JsValue] = Caffeine.newBuilder().weakKeys().build[String, JsValue]()
+  private val held: Cache[String, JsValue] = BoundedCache.ofSize(JsonBodies.MaxHeld).weakKeys().build[String, JsValue]()
 
   def parse(body: String): JsValue = {
     val handedOver = held.asMap.remove(body)
@@ -29,4 +29,9 @@ open class JsonBodies {
 
   /** Whether a parse is held that no reader has taken. */
   def retained: Boolean = !held.asMap.isEmpty
+}
+
+object JsonBodies {
+  /** Parses held at once, taken or not: far above the readers in flight, a bound for a body no reader ever takes. */
+  val MaxHeld: Long = 1024
 }

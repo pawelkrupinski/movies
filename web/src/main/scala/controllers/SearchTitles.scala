@@ -1,6 +1,6 @@
 package controllers
 
-import tools.concurrent.InstancePool
+import tools.InstancePool
 
 /**
  * What the listing's search matches besides a film's title: the read model's curated spellings

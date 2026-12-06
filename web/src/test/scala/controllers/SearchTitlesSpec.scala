@@ -64,7 +64,7 @@ class SearchTitlesSpec extends AnyFlatSpec with Matchers {
     val together = java.util.concurrent.Executors.newFixedThreadPool(8)
     try {
       val futures = Seq.fill(64)(together.submit(() => asked.map { case (title, original, curated) => SearchTitles.of(title, original, curated) }))
-      futures.map(_.get(30, java.util.concurrent.TimeUnit.SECONDS)).distinct shouldBe Seq(alone)
-    } finally { together.shutdown(); together.awaitTermination(30, java.util.concurrent.TimeUnit.SECONDS); () }
+      futures.map(_.get(_root_.tools.SpecTimeouts.Run.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)).distinct shouldBe Seq(alone)
+    } finally { together.shutdown(); together.awaitTermination(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); () }
   }
 }
