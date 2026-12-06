@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (316)
+## Landing and CI (317)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -240,7 +240,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/stress-races.sh` | Run the race / concurrency harnesses many times over, to surface the interleavings a single CI run almost never meets | `scripts/ci/stress-races.sh` | wf nightly-stress; 1 tool | stress_races_test.py | KEEP |
 | `scripts/ci/stress_races.py` | Run the race / concurrency harnesses many times over, to surface the interleavings a single CI run almost never meets. | `scripts/ci/stress_races.py` | 1 tool | stress_races_test.py | Python |
 | `scripts/ci/timings_poller.py` | Report every completed GitHub Actions run's timings to Prometheus from outside Actions (monitoring-1's timer) | `scripts/ci/timings_poller.py` | wf identity-drift-explorer; 3 tools | timings_poller_test.py | Python |
-| `scripts/ci/trailers.py` | THE TRAILER PLACEMENT RULE: git reads a `Key: value` line as a trailer only in the message's final trailer block -- | `python3 scripts/ci/trailers.py` | hook post-commit, pre-push; skill CLAUDE.md; 37 tools | trailers_test.py | Python |
+| `scripts/ci/trailers.py` | THE TRAILER PLACEMENT RULE: git reads a `Key: value` line as a trailer only in the message's final trailer block -- | `python3 scripts/ci/trailers.py` | hook commit-msg, post-commit, pre-push; skill CLAUDE.md; 37 tools | trailers_test.py | Python |
 | `scripts/ci/tree-unchanged.sh` | A test run must leave every checked-in file exactly as it found it | `scripts/ci/tree-unchanged.sh` | wf ci, discover-cinemas | - | KEEP |
 | `scripts/ci/trend_events.py` | A run as flat JSON events for VictoriaLogs and back (scripts/ci/ci_trends.py's `export`; the schema is in | `imported` | 3 tools | - | Python |
 | `scripts/ci/trend_export.py` | The collector (scripts/ci/ci_trends.py `export`, run on ci-runner every few minutes): every completed run of the | `imported` | 1 tool | - | Python |
@@ -282,6 +282,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/gov_parallel.py` | THE GOVERNED FAN-OUT FOR A SHELL (the owner, 2026-11-25: "fix structurally" -- load 103 on 18 cores while `agentctl | `scripts/gov_parallel.py` | 2 tools | - | Python |
 | `scripts/gov_run.py` | The governor for one command: <command> run under a governor ticket (the gate's hold, `agentctl gov`, | `scripts/gov_run.py` | skill agent-ops; 4 tools | gov_run_test.py | Python |
 | `scripts/hooks/amend-guard` | Amend guard: refuses `git commit --amend` of a commit already handed to the landing queue or on origin | `scripts/hooks/amend-guard` | hook pre-commit | amend-guard-test.sh | - |
+| `scripts/hooks/commit-msg` | Commit-msg: refuse a commit whose message has a known trailer (Design:, Coupling:, ...) outside the final block | `scripts/hooks/commit-msg` | 2 tools | commit-msg-test.sh | - |
 | `scripts/hooks/lint-registry-missing` | The repo-reading specs the lint registry (scripts/hooks/lint-registry.tsv) has no row for, as `<module>:<package.Spec>`, one a line | `scripts/hooks/lint-registry-missing` | 2 tools | - | KEEP |
 | `scripts/hooks/post-commit` | Post-commit: the commit rules the landing checks judge, run over the commit just made | `scripts/hooks/post-commit` | 1 tool | post-commit-test.sh | KEEP |
 | `scripts/hooks/pre-commit` | Pre-commit: no commit is made in the root checkout (the clone's main worktree) | `scripts/hooks/pre-commit` | wf precommit-check; hook amend-guard; agentctl; skill CLAUDE.md, agent-ops; 5 tools | pre-commit-test.sh | KEEP |
