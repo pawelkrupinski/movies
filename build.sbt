@@ -5,7 +5,7 @@
 //             `models.GeneratedTable` by small hand-written adapters (`*RosterData`, `CitySlugIndexData`,
 //             `VenueTowns`), only ever via common's typed rosters. dependsOn nothing.
 //   base    — the dependency-free helpers (package `tools`): the text folds (TextNormalization, Slugify,
-//             EditDistance, LatinScript, PersonName, ...), Stopwatch, BoundedCache, HttpPath, Digest. Read by
+//             EditDistance, LatinScript, PersonName, ...), Stopwatch, BoundedCache, Digest. Read by
 //             the resolver and by the HTTP family alike. dependsOn nothing.
 //   http    — the HTTP-fetch family (`tools.HttpFetch`, its decorators, `RealHttpFetch`, `HostPolicies`, `HttpRead`,
 //             the fallback and proxy chains, TLS trust, redirect guard). dependsOn(base). No identity-resolver
@@ -288,7 +288,7 @@ lazy val geodata = (project in file("geodata"))
 // ── Base helpers ─────────────────────────────────────────────────────────────
 //
 // The helpers that need nothing of the repository (package `tools`, as before): text folds, Stopwatch, BoundedCache,
-// HttpPath, Digest. The resolver reaches several, so a base/ edit runs the identity tests as a common/ one does.
+// Digest. The resolver reaches several, so a base/ edit runs the identity tests as a common/ one does.
 lazy val base = (project in file("base"))
   .settings(
     name := "base",

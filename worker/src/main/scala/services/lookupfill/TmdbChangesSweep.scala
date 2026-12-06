@@ -53,7 +53,7 @@ final class TmdbChangesSweep(store: TmdbStore, docs: TmdbDocuments, fetch: HttpF
    *  got through the minute's work — one TMDB overloaded or unreachable for paused it, not a completed run. Its state
    *  is the store's (the window and its cursor), and its one caller is the `tmdb-changes-sweep` task, one tick at a
    *  time: nothing is held across its requests. */
-  def tick(): Tick = tools.HttpPath.within(tools.HttpPath.Sweep) {
+  def tick(): Tick = {
     val counted = new CountingFetch(fetch)
     val client  = tmdb(counted)
     val window  = pending.orElse(nextWindow)

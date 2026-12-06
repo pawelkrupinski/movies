@@ -27,26 +27,6 @@ final class TaskDispatch(handlers: Seq[TaskHandler], settlement: TaskSettlement,
   // lands in `run`, and its task is handed back rather than left leased.
   private def runHandler(task: Task, workerId: String, stopping: => Boolean): PollResult =
     settlement.settle(task, workerId,
-      byType.get(task.taskType).map(h => stopwatch.timed(Try(tools.HttpPath.within(TaskDispatch.httpPathOf(task.taskType))(h.handle(task))))),
+      byType.get(task.taskType).map(h => stopwatch.timed(Try(h.handle(task)))),
       stopping)
-}
-
-object TaskDispatch {
-
-  /** Who a task's outbound requests are asked for ([[tools.HttpPath]], the `path` label of `kinowo_worker_http_total`):
-   *  the scrapes the scraping pipeline's, the ratings and IMDb-id resolution the pipeline's enrichment, a venue page read
-   *  `venue_page` (also what a film row's `EnrichDetails` reads, through `VenuePageReader`), the agreement's questions
-   *  `agreement`. The rest send none of their own. */
-  def httpPathOf(taskType: TaskType): String = taskType match {
-    case TaskType.ScrapeCinema | TaskType.ScrapeChunk | TaskType.ScrapeChunkReduce => tools.HttpPath.Scrape
-    case TaskType.EnrichDetails | TaskType.ResolveImdbId | TaskType.ImdbRating | TaskType.FilmwebRating |
-        TaskType.RtRating | TaskType.McRating | TaskType.RefreshAllImdb | TaskType.RefreshAllFilmweb |
-        TaskType.RefreshAllMetacritic | TaskType.RefreshAllRt | TaskType.RefreshAllOmdb => tools.HttpPath.Enrich
-    case TaskType.ReadVenuePage => tools.HttpPath.VenuePage
-    case TaskType.RefreshSource => tools.HttpPath.Refresh
-    case TaskType.AskQuestion | TaskType.AgreementQuestion | TaskType.AgreementFind | TaskType.AgreementPoster | TaskType.AgreementCatalogue =>
-      tools.HttpPath.Agreement
-    case TaskType.SettleNow | TaskType.RenderShareCard | TaskType.PruneShareCards | TaskType.ReleaseShareCardHold |
-        TaskType.RenderCityCard | TaskType.AuditReadModelContent | TaskType.AuditShareCards => tools.HttpPath.Other
-  }
 }

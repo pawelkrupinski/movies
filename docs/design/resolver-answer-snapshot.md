@@ -560,7 +560,7 @@ simplicity, easy to reason is paramount" (CLAUDE.md, Design rules, "Simplicity f
    `Gate` withholds a share of answers), assert that every intermediate take is the full data's take, the previous
    take, or undecided. It measures today's state first. A violation found is a bug fixed on its own, under "a rule
    change is identity design", before step 1.
-1. **Item 2, live asks out.** Deletes `StoredFirstLookups`, `LiveAsks`, the model's `HttpPath` for take-up asks, and the
+1. **Item 2, live asks out.** Deletes `StoredFirstLookups`, `LiveAsks`, and the
    clock read in the decision path. R1: the audit spec stays green with live asks off, and a spec shows a listing whose
    best candidate's record is a gap keeps its previous take (or is Pending), never the runner-up.
 2. **Item 3 + 8, one batch adapter (5a).** Deletes `TrackedLookups`' lock and stopwatches, `StoredTmdbLookups.Holding`,

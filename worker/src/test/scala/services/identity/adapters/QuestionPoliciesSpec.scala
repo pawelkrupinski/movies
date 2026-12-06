@@ -10,7 +10,6 @@ import org.scalatest.matchers.should.Matchers
 import services.tmdb.QuestionPolicies.{NonAnswer, Renewal, Sweep}
 import models.ListingKey
 import services.tasktypes.TaskType
-import tools.HttpPath
 
 import scala.concurrent.duration._
 import services.identity.vocabulary.{Question, QuestionKind}
@@ -141,12 +140,10 @@ class QuestionPoliciesSpec extends AnyFlatSpec with Matchers {
       ((None, None, None, None))
   }
 
-  it should "name the model's gaps a change of answers names, asked by the fill, live and the refreshes" in {
+  it should "name the model's gaps a change of answers names" in {
     val listing = ListingKey.Native("kino-muranow", "42", "Lalka")
     val gaps    = Question.ofAnswersChanged(AnswersChanged(Set(CandidateQuery.Title("Lalka")), Set(7), Set(listing)))
     gaps shouldBe Set(Question.Candidate(CandidateQuery.Title("Lalka")), Question.FilmRecord(7), Question.VenuePage(listing))
     gaps.map(_.kind.system) shouldBe Set(QuestionSystem.Model)
-    QuestionKind.Title.askers shouldBe Seq(HttpPath.Fill, HttpPath.Live, HttpPath.Refresh)
-    QuestionKind.values.flatMap(_.askers).toSet.subsetOf(HttpPath.all.toSet) shouldBe true
   }
 }

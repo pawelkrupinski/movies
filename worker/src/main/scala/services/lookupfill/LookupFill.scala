@@ -221,9 +221,9 @@ final class LookupFill(
       // a walk of every listing's questions: the model knows its gaps. A record a newly answered
       // search names is the model's gap after its next drain, and the next round's question.
       val asked = ledger.due(questions(now), now)
-      val outcomes = tools.HttpPath.within(tools.HttpPath.Fill)(
+      val outcomes =
         asked.queries.toSeq.sorted.map(q => Question.Candidate(q) -> ledger.asked(budget)(lookups.candidates(q))) ++
-          asked.films.toSeq.sorted.map(id => Question.FilmRecord(id) -> ledger.asked(budget)(lookups.film(id))))
+          asked.films.toSeq.sorted.map(id => Question.FilmRecord(id) -> ledger.asked(budget)(lookups.film(id)))
       ledger.remember(outcomes, budget, now)
       renew(lookups, client, budget, now)
       ledger.roundEnded(budget, now)
@@ -243,12 +243,12 @@ final class LookupFill(
 
   /** With what the allowance has left, the aged questions, records and people asked again ([[QuestionRenewals]]). */
   private def renew(lookups: TmdbIdentityLookups, client: TmdbClient, budget: LookupFillBudget, now: java.time.Instant): Unit =
-    tools.HttpPath.within(tools.HttpPath.Refresh)(renewals(now).iterator.takeWhile(_ => budget.remaining > 0).foreach {
+    renewals(now).iterator.takeWhile(_ => budget.remaining > 0).foreach {
       case Question.Candidate(query) => lookups.candidates(query)
       case Question.FilmRecord(id)   => LookupFill.quietly(client.filmAnswers(id))
       case Question.Person(id)       => LookupFill.quietly(client.personDirectorCredits(id))
       case _                         => ()
-    })
+    }
 
   /** Start a round in the background unless one is running. A worker's shutdown interrupts a round
    *  waiting its turn or mid-fetch: that ends it, interrupt re-asserted, rather than escaping `NonFatal` as an

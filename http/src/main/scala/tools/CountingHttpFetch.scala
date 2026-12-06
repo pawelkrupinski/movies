@@ -17,9 +17,7 @@ import java.util.concurrent.CompletableFuture
  * correctly NOT counted as a wire attempt.
  *
  * Every synchronous member is counted through the one [[ForwardingHttpFetch]] hook, into the
- * recorder [[HttpOutcomeRecorder.forRequest]] picks for the attempt's URL and
- * [[HttpOutcomeRecorder.forPath]] for the [[HttpPath]] its caller asked it for — read as the
- * attempt starts, on the caller's thread, so an async attempt completing elsewhere keeps it.
+ * recorder [[HttpOutcomeRecorder.forRequest]] picks for the attempt's URL.
  */
 class CountingHttpFetch(delegate: HttpFetch, recorder: HttpOutcomeRecorder) extends ForwardingHttpFetch {
 
@@ -44,7 +42,7 @@ class CountingHttpFetch(delegate: HttpFetch, recorder: HttpOutcomeRecorder) exte
     }
   }
 
-  private def recorderFor(url: String): HttpOutcomeRecorder = recorder.forRequest(url).forPath(HttpPath.current)
+  private def recorderFor(url: String): HttpOutcomeRecorder = recorder.forRequest(url)
 
   private def unwrap(t: Throwable): Throwable = t match {
     case _: java.util.concurrent.CompletionException | _: java.util.concurrent.ExecutionException

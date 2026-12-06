@@ -1,7 +1,6 @@
 package services.identity.vocabulary
 
 import models.ListingKey
-import tools.HttpPath
 
 /**
  * One question the identity system asks an outside source, whichever part asks it: the model's gaps (a candidate
@@ -116,29 +115,28 @@ enum QuestionSystem {
 }
 
 /**
- * A kind of [[Question]]: the unit a policy (store, freshness, non-answer memory, pacing) is set per. `askers` are the
- * [[HttpPath]]s its requests are counted under today, the asker first that asks it in the steady state.
+ * A kind of [[Question]]: the unit a policy (store, freshness, non-answer memory, pacing) is set per.
  */
-enum QuestionKind(val system: QuestionSystem, val askers: Seq[String]) {
+enum QuestionKind(val system: QuestionSystem) {
   /** Is it the model's own kind of question (a search, a film's or a person's record, a venue page:
    *  [[QuestionSystem.Model]]), not the agreement stage's? */
   def asksTheModel: Boolean = system == QuestionSystem.Model
 
-  case Title       extends QuestionKind(QuestionSystem.Model, Seq(HttpPath.Fill, HttpPath.Live, HttpPath.Refresh))
-  case Director    extends QuestionKind(QuestionSystem.Model, Seq(HttpPath.Fill, HttpPath.Live, HttpPath.Refresh))
-  case Imdb        extends QuestionKind(QuestionSystem.Model, Seq(HttpPath.Fill, HttpPath.Live, HttpPath.Refresh))
-  case ImdbTitled  extends QuestionKind(QuestionSystem.Model, Seq(HttpPath.Fill, HttpPath.Live, HttpPath.Refresh))
-  case TitleCredit extends QuestionKind(QuestionSystem.Model, Seq(HttpPath.Fill, HttpPath.Live, HttpPath.Refresh))
-  case FilmRecord  extends QuestionKind(QuestionSystem.Model, Seq(HttpPath.Fill, HttpPath.Live, HttpPath.Refresh, HttpPath.Sweep))
-  case Person      extends QuestionKind(QuestionSystem.Model, Seq(HttpPath.Fill, HttpPath.Live, HttpPath.Refresh, HttpPath.Sweep))
-  case VenuePage   extends QuestionKind(QuestionSystem.Model, Seq(HttpPath.VenuePage))
+  case Title       extends QuestionKind(QuestionSystem.Model)
+  case Director    extends QuestionKind(QuestionSystem.Model)
+  case Imdb        extends QuestionKind(QuestionSystem.Model)
+  case ImdbTitled  extends QuestionKind(QuestionSystem.Model)
+  case TitleCredit extends QuestionKind(QuestionSystem.Model)
+  case FilmRecord  extends QuestionKind(QuestionSystem.Model)
+  case Person      extends QuestionKind(QuestionSystem.Model)
+  case VenuePage   extends QuestionKind(QuestionSystem.Model)
 
-  case FamilySearch  extends QuestionKind(QuestionSystem.Agreement, Seq(HttpPath.Agreement))
-  case FamilyRecord  extends QuestionKind(QuestionSystem.Agreement, Seq(HttpPath.Agreement))
-  case FamilyShowing extends QuestionKind(QuestionSystem.Agreement, Seq(HttpPath.Agreement))
-  case Find          extends QuestionKind(QuestionSystem.Agreement, Seq(HttpPath.Agreement))
-  case Record        extends QuestionKind(QuestionSystem.Agreement, Seq(HttpPath.Agreement))
-  case Poster        extends QuestionKind(QuestionSystem.Agreement, Seq(HttpPath.Agreement))
-  case CataloguePage extends QuestionKind(QuestionSystem.Agreement, Seq(HttpPath.Agreement))
-  case CatalogueId   extends QuestionKind(QuestionSystem.Agreement, Seq(HttpPath.Agreement))
+  case FamilySearch  extends QuestionKind(QuestionSystem.Agreement)
+  case FamilyRecord  extends QuestionKind(QuestionSystem.Agreement)
+  case FamilyShowing extends QuestionKind(QuestionSystem.Agreement)
+  case Find          extends QuestionKind(QuestionSystem.Agreement)
+  case Record        extends QuestionKind(QuestionSystem.Agreement)
+  case Poster        extends QuestionKind(QuestionSystem.Agreement)
+  case CataloguePage extends QuestionKind(QuestionSystem.Agreement)
+  case CatalogueId   extends QuestionKind(QuestionSystem.Agreement)
 }

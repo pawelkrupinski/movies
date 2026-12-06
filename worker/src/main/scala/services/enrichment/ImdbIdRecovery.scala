@@ -17,7 +17,7 @@ import services.movies.MovieCache
  */
 final class ImdbIdRecovery(cache: MovieCache, ladder: ImdbIdLadder, clock: java.time.Clock) extends Logging {
 
-  def resolve(title: String, year: Option[Int], searchTitle: String): Unit = tools.HttpPath.within(tools.HttpPath.Enrich) {
+  def resolve(title: String, year: Option[Int], searchTitle: String): Unit = {
     given LatestTitleYear = LatestTitleYear.of(clock) // the recovery's one read of the year (CLAUDE.md, "Read once")
     val key = cache.keyOf(title, year)
     cache.get(key).filter(ImdbIdRecovery.recoverable).foreach { record =>

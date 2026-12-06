@@ -137,7 +137,7 @@ class MovieService(
    *  asked is read first ([[fetched]], from `existing` as it stands), then the record is built from it
    *  and `existing` alone ([[MovieService.resolved]], pure). */
   def withFilmDetails(existing: MovieRecord, tmdbId: Int): Option[MovieRecord] =
-    tools.HttpPath.within(tools.HttpPath.Enrich)(fetched(tmdbId, existing).map(MovieService.resolved(_, existing, tmdb.language)))
+    fetched(tmdbId, existing).map(MovieService.resolved(_, existing, tmdb.language))
 
   /** What TMDB answers for film `tmdbId`, the cross-reference ids falling back to `row`'s when TMDB answers that it has
    *  none. When TMDB does not answer at all (an outage, a rate limit, a timeout — not

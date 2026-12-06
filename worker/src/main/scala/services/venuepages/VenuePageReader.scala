@@ -20,7 +20,7 @@ import services.events.VenueDetailRead
 final class VenuePageReader(store: VenuePageStore, schedule: DetailSchedule, announce: VenueDetailRead => Unit, clock: Clock) {
 
   def read(enricher: DetailEnricher, page: String): VenuePageRead = {
-    val outcome = tools.HttpPath.within(tools.HttpPath.VenuePage)(enricher.fetchDetail(page))
+    val outcome = enricher.fetchDetail(page)
     val key     = VenuePageKey(enricher.detailGroup, page)
     val now     = clock.instant() // the read's one reading of the time (CLAUDE.md, "Read once")
     val filed   = VenuePage.answered(key, outcome, now).exists(file(_, now))

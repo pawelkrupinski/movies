@@ -178,11 +178,11 @@ object LiveAsks {
     }
   }
 
-  /** `ask`, read on the live path (`tools.HttpPath.Live`) through lookups built over its own [[Requests]]: its answer,
+  /** `ask`, read through lookups built over its own [[Requests]]: its answer,
    *  and what its requests came to -- whether one failed, and against which host. */
   def read[A](ask: Requests => A): LiveRead[A] = {
     val requests = new Requests
-    val answer   = tools.HttpPath.within(tools.HttpPath.Live)(ask(requests))
+    val answer   = ask(requests)
     LiveRead(answer, requests.value)
   }
 

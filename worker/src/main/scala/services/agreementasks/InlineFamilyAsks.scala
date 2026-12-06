@@ -20,7 +20,7 @@ final class InlineFamilyAsks(asker: AgreementAsker, pool: java.util.concurrent.E
       pool.submit(new Runnable {
         def run(): Unit = {
           val queued = submitted.seconds
-          try { tools.HttpPath.within(tools.HttpPath.Agreement)(asker.ask(Seq(question), announce = late.get)); () }
+          try { asker.ask(Seq(question), announce = late.get); () }
           finally metrics.inlineAsk(question.family.label, queued, submitted.seconds - queued)
         }
       })

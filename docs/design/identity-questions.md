@@ -9,7 +9,7 @@ The plan unifies the plumbing and keeps the meanings: model answers still form c
 agreement answers still vote, veto or correct a take. Steps, each landed on its own with 0 takes moved before step 4:
 
 1. **One question type and policy table** (this note; no behaviour change). `services.identity.Question` names every
-   question, `QuestionKind` its kind and the `HttpPath`s that ask it, `QuestionPolicies` (worker) what each kind is held
+   question, `QuestionKind` its kind, `QuestionPolicies` (worker) what each kind is held
    to, read from the very constants the code acts on (since C3 the table defines them). `QuestionPoliciesSpec` pins the
    table below.
 2. **One "waiting on" view**: model gaps ∪ agreement unknowns per listing and family, counted as unsettled by the drift
@@ -20,7 +20,7 @@ agreement answers still vote, veto or correct a take. Steps, each landed on its 
    agreement wait: showing it there needs the waits stored, left for when step 4 stores them.
 3. **One asker with priorities**: new film (inline, small per-tick budget) > agreement > refresh and sweep, spread
    across the day; a non-answer remembered for every kind; an age backstop for what the changes feed misses. It
-   builds on the `path` label of `kinowo_worker_http_total` (`tools.HttpPath`) and the paced changes sweep
+   builds on the paced changes sweep
    (`tmdb-changes-sweep`, in flight 2026-10-23, identity-resolver.md §19.3 once landed).
    Done so far (2026-10-24): the model's live asks are hybrid (`LiveAsks` in `StoredFirstLookups`). A question
    never asked is asked live at once, as before; one asked and left unanswered waits out its backoff, the fill's to
@@ -220,8 +220,8 @@ A take waits on a model question by the lookup fill's rounds, and on every agree
   `RefreshSource` task over the worker's `RefreshableSources`, which also holds the rating sources): `TmdbFilmRefresh` fetches their records again, then asks again every question of the
   families they reach (a decision naming the film, or a listing billing a title its record now carries), and what moved
   wakes the model as any filing does.
-- **Separate askers, separate pacing**: the fill's rate, the task queue's `Behind` and the sweep's own pace. The `path`
-  label now splits them on the counter.
+- **Separate askers, separate pacing**: the fill's rate, the task queue's `Behind` and the sweep's own pace. (The counter's `path` label
+  that once split them was dropped 2026-12-06: no dashboard or alert read it, and it rode a thread-local.)
 
 ## The staging screen (`/debug/identity/staging`, local)
 

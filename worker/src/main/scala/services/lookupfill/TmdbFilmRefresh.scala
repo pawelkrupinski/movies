@@ -5,7 +5,7 @@ import services.identity.*
 import services.identity.measures.{Film, Listing, ResolverDecision}
 import services.identity.vocabulary.{Answer, CandidateQuery}
 import services.tasks.{BulkRefreshResult, RefreshableSource, RefreshableSources}
-import tools.{HttpFetch, HttpPath}
+import tools.HttpFetch
 
 /**
  * An operator's "these TMDB films were just edited": each film's record fetched again into the model's TMDB store, then
@@ -34,7 +34,7 @@ final class TmdbFilmRefresh(fetch: HttpFetch, lookupsOver: HttpFetch => Identity
 
   def refresh(keys: Seq[String]): BulkRefreshResult = refreshFilms(keys.flatMap(_.toIntOption)).result
 
-  def refreshFilms(films: Seq[Int]): Refreshed = HttpPath.within(HttpPath.Refresh) {
+  def refreshFilms(films: Seq[Int]): Refreshed = {
     val lookups  = lookupsOver(fetch)
     val distinct = films.distinct
     val records  = distinct.map(lookups.film)
