@@ -101,9 +101,7 @@ class Publish(convergence_release.Step):
             self.say("the boot did not finish, or nothing was packed — prod-latest stays as it was")
             return 0
         marker = f"prod-latest-{code}.txt"
-        with open(marker, "w") as f:
-            f.write(f"{self.env.get('KINOWO_CONVERGENCE_CORPUS_RUN', '')} "
-                    f"{self.env.get('KINOWO_CONVERGENCE_CORPUS_RECORDED_AT', '')} {pinned}\n")
+        self.write_marker(marker, f" {pinned}")
         if not self.upload_marker(marker, "the pointer stays at the previous recording; the pinned tree is published"):
             return 0
         self.say(f"marked {pinned} as {code}'s prod-latest recording")
@@ -113,12 +111,16 @@ class Publish(convergence_release.Step):
     def green(self, code: str) -> int:
         """`corpus-green-<code>.txt`: the corpus this green leg replayed, for the next leg's provenance diff."""
         marker = f"corpus-green-{code}.txt"
-        with open(marker, "w") as f:
-            f.write(f"{self.env.get('KINOWO_CONVERGENCE_CORPUS_RUN', '')} "
-                    f"{self.env.get('KINOWO_CONVERGENCE_CORPUS_RECORDED_AT', '')}\n")
+        self.write_marker(marker, "")
         self.upload_marker(marker, "the next leg finds no last-green corpus (convergence-setup reads an absent marker as "
                                    "no diff) or diffs against an older one")
         return 0
+
+    def write_marker(self, marker: str, suffix: str) -> None:
+        """`<corpus run> <recorded at>[ <tree>]`, the format of every marker this tool writes."""
+        with open(marker, "w") as f:
+            f.write(f"{self.env.get('KINOWO_CONVERGENCE_CORPUS_RUN', '')} "
+                    f"{self.env.get('KINOWO_CONVERGENCE_CORPUS_RECORDED_AT', '')}{suffix}\n")
 
     def upload_marker(self, marker: str, consequence: str) -> bool:
         """BOOKKEEPING, never data: a marker that fails to upload (after gh-release.sh's retries) warns and leaves the leg
