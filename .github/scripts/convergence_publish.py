@@ -18,6 +18,9 @@ verify makes (verify-scrape-recording.yml). convergence-publish.sh, beside it, i
       Write prod-latest-<code>.txt naming this complete recording's pinned copy (the hermetic marker's format) WITHOUT
       making it the hermetic pair, then prune as `verified-pin` does. What `--recording prod-latest` and
       scripts/identity-repro replay.
+  convergence-publish.sh green <code>
+      Write and upload corpus-green-<code>.txt (the corpus this green leg replayed). BOOKKEEPING: a failed upload warns
+      (::warning:: and the job summary) and exits 0 -- the reader treats an absent marker as no diff. `tree` stays fatal.
   convergence-publish.sh dead <code>
       Delete the country's assets nothing reads any more: an identity overlay (`identity-overlay-<code>-<run>`, no
       longer published) whose recording's tree is not on the release, and the takes check's results
@@ -101,11 +104,30 @@ class Publish(convergence_release.Step):
         with open(marker, "w") as f:
             f.write(f"{self.env.get('KINOWO_CONVERGENCE_CORPUS_RUN', '')} "
                     f"{self.env.get('KINOWO_CONVERGENCE_CORPUS_RECORDED_AT', '')} {pinned}\n")
-        if self.release("upload", self.tag(), marker, "--clobber") != 0:
-            return 1
+        if not self.upload_marker(marker, "the pointer stays at the previous recording; the pinned tree is published"):
+            return 0
         self.say(f"marked {pinned} as {code}'s prod-latest recording")
         self.prune_pairs(code)
         return 0
+
+    def green(self, code: str) -> int:
+        """`corpus-green-<code>.txt`: the corpus this green leg replayed, for the next leg's provenance diff."""
+        marker = f"corpus-green-{code}.txt"
+        with open(marker, "w") as f:
+            f.write(f"{self.env.get('KINOWO_CONVERGENCE_CORPUS_RUN', '')} "
+                    f"{self.env.get('KINOWO_CONVERGENCE_CORPUS_RECORDED_AT', '')}\n")
+        self.upload_marker(marker, "the next leg finds no last-green corpus (convergence-setup reads an absent marker as "
+                                   "no diff) or diffs against an older one")
+        return 0
+
+    def upload_marker(self, marker: str, consequence: str) -> bool:
+        """BOOKKEEPING, never data: a marker that fails to upload (after gh-release.sh's retries) warns and leaves the leg
+        green, because the recording it describes is healthy and already published. Real data (`tree`) still fails."""
+        if self.release("upload", self.tag(), marker, "--clobber") == 0:
+            return True
+        self.say(f"::warning::could not publish {marker} -- {consequence}")
+        self.actions.summary(f"Could not publish `{marker}`: {consequence}.")
+        return False
 
     def verified_pin(self, run: str, countries: str, verdict: str, directory: str) -> int:
         return convergence_publish_pin.Pin(self, run, verdict, directory).countries(countries)
@@ -195,11 +217,12 @@ def link(source: str, target: str) -> None:
 USAGE = {"dead": convergence_release.Usage(1, 1, "dead <code>"),
          "tree": convergence_release.Usage(3, 3, "tree <code> <complete> <log>"),
          "latest": convergence_release.Usage(1, 1, "latest <code>"),
+         "green": convergence_release.Usage(1, 1, "green <code>"),
          "verified-pin": convergence_release.Usage(4, 4, "verified-pin <run> <codes> <verdict> <diagnostics dir>")}
 
 
 def main(argv: List[str]) -> int:
-    return convergence_release.main(Publish, TOOL, USAGE, "<tree <code> <complete> <log> | latest <code> | verified-pin"
+    return convergence_release.main(Publish, TOOL, USAGE, "<tree <code> <complete> <log> | latest <code> | green <code> | verified-pin"
                                     " <run> <codes> <verdict> <dir>>", argv)
 
 

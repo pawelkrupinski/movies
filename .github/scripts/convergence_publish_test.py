@@ -226,6 +226,24 @@ class ConvergencePublishTest(cli_harness.ToolCase):
         self.assertEqual(before, self.assets())
         self.assertIn("pruning nothing", self.output)
 
+    # ── bookkeeping markers: a failed upload warns, never fails a healthy leg ──────────────────
+
+    def test_green_marker(self) -> None:
+        env = dict(KINOWO_CONVERGENCE_CORPUS_RUN="8", KINOWO_CONVERGENCE_CORPUS_RECORDED_AT="2026-10-08T00:00:00Z",
+                   GH_RELEASE_ATTEMPTS="1")
+        os.makedirs(self.path("release"))
+        self.assertEqual(0, self.run_publish("green", "pl", **env), self.output)
+        self.assertEqual("8 2026-10-08T00:00:00Z\n", self.read("release/corpus-green-pl.txt"))
+        self.assertEqual(0, self.run_publish("green", "pl", STUB_UPLOAD_FAILS="1", **env), self.output)
+        self.assertIn("::warning::could not publish corpus-green-pl.txt", self.output)
+        self.assertIn("no last-green corpus", self.output, "the warning says what the reader does without it")
+
+    def test_prod_latest_marker_failure_warns(self) -> None:
+        os.makedirs(self.path("release"))
+        self.assertEqual(0, self.run_publish("latest", "pl", STUB_UPLOAD_FAILS="1", GH_RELEASE_ATTEMPTS="1",
+                                             KINOWO_PINNED_TREE="enrichment-pl-9.tar.zst", KINOWO_CONVERGENCE_CORPUS_RUN="9"), self.output)
+        self.assertIn("::warning::could not publish prod-latest-pl.txt", self.output)
+
     # ── dead ───────────────────────────────────────────────────────────────────────────────────
 
     def test_dead(self) -> None:
