@@ -1,6 +1,6 @@
 package services.identityvenuepages
 
-import services.cinemas.common.{DetailEnricher, PageReaders}
+import services.cinemas.common.{PageReader, PageReaders}
 import services.identity.*
 import services.identity.measures.Listing
 import services.tasks.TaskProducer
@@ -10,17 +10,17 @@ import services.venuepages.ReadVenuePageTasks
  *  no answer in venue_pages (`VenuePageIndex`), its page read by a `ReadVenuePage` task. A page that
  *  carries the listing's identity (`defersTmdbResolution`) is awaited until read or gone; a
  *  display-only one only until it has been tried — staging likewise lets a display-only page fail. */
-final class VenuePageWait(enrichers: Seq[DetailEnricher], index: VenuePageIndex, queue: TaskProducer,
+final class VenuePageWait(pageReaders: Seq[PageReader], index: VenuePageIndex, queue: TaskProducer,
                           freshness: services.freshness.FreshnessStore, clock: java.time.Clock)
     extends PageWait {
-  private val readers = new PageReaders(enrichers)
+  private val readers = new PageReaders(pageReaders)
 
-  private def pageOf(listing: Listing): Option[(DetailEnricher, String)] =
+  private def pageOf(listing: Listing): Option[(PageReader, String)] =
     for { page <- listing.page; enricher <- readers.of(listing.cinema, page) } yield enricher -> page
 
   /** Has a read of `page` never been tried? */
-  private def untried(enricher: DetailEnricher, page: String): Boolean =
-    freshness.lastFetchedAt(services.venuepages.EnrichDetailsTasks.pageAttempted(enricher.detailGroup, page)).isEmpty
+  private def untried(reader: PageReader, page: String): Boolean =
+    freshness.lastFetchedAt(services.venuepages.EnrichDetailsTasks.pageAttempted(reader.detailGroup, page)).isEmpty
 
   def awaiting(listing: Listing): Boolean = pageOf(listing).exists { case (enricher, page) =>
     index.unanswered(enricher, page) && (enricher.defersTmdbResolution || untried(enricher, page))

@@ -177,15 +177,24 @@ object IdentitySlice {
     val normalizer: TitleNormalizer = TitleNormalizer.forCountry(country)
     val tmdb = OlderRefs.tmdbClient(fetch, settings.TmdbApiKey(StubTmdbKey), country.language)
     private val venueClock = new models.VenueClock(clock)
-    /** The country's venue detail pages, read by its scrapers' own detail enrichers over the same fetch. Lazy, as the
-     *  answers built on them: a stage's reads (`IdentityDrift.whole` over a model handed in) never ask a venue page, and
-     *  the country's scraper catalog was a quarter of the population walk's CPU, built once per subset (2026-11-04). */
+    /** The country's venue detail pages, read by its scrapers' own detail enrichers over the same fetch, and by every
+     *  market-wide page reader (`CinemaScraperCatalog.pageReaders`, Flicks' over the recording's pages): a recorded
+     *  listing's Flicks page is read as recorded, whichever venue reads Flicks today -- none, once the last moved off it.
+     *  Lazy, as the answers built on them: a stage's reads (`IdentityDrift.whole` over a model handed in) never ask a venue
+     *  page, and the country's scraper catalog was a quarter of the population walk's CPU, built once per subset
+     *  (2026-11-04). */
     lazy val enrichers: Seq[services.cinemas.common.DetailEnricher] = {
       val catalog = new services.cinemas.CinemaScraperCatalog(fetch, venueClock, clock, normalizer)
       // filed by City since 89fc69800, by the city's slug before it: this file is dropped into refs from either side
       def filedUnder(key: Any, city: models.City) = key match { case slug: String => slug == city.slug; case other => other == city }
-      country.cities.flatMap(c => catalog.byCity.collect { case (key, scrapers) if filedUnder(key, c) => scrapers }.flatten)
+      val venues = country.cities.flatMap(c => catalog.byCity.collect { case (key, scrapers) if filedUnder(key, c) => scrapers }.flatten)
         .collect { case de: services.cinemas.common.DetailEnricher => de }.distinct
+      // the market readers since PageReader (none in an older ref): page readers, not enrichers, carried in this one Seq
+      // because an older ref's lookups take enrichers alone and this file is dropped into refs from either side; every
+      // reader of it since takes them as PageReaders
+      val markets = OlderRefs.call(catalog, "flicksFilmPages").flatMap(OlderRefs.call(catalog, "pageReaders", _)).toSeq
+        .flatMap(_.asInstanceOf[Seq[services.cinemas.common.DetailEnricher]])
+      markets ++ venues
     }
     private lazy val recorded = new TmdbIdentityLookups(tmdb, new services.enrichment.ImdbClient(fetch), enrichers, gaps)
     /** The recording's answers, and the filed ones where it has none — each filed one read noted. */

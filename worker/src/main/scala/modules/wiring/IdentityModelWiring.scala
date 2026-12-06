@@ -113,7 +113,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
     val tracked  = new java.util.concurrent.atomic.AtomicReference(Option.empty[TrackedLookups])
     // A new listing's unread venue page is asked for, read into venue_pages by a ReadVenuePage task; the model's input
     // gate takes the listing in once it is read or its read was attempted.
-    val pageWait = new services.identityvenuepages.VenuePageWait(detailEnrichers, venuePageIndex, taskQueue, freshnessStore, clock)
+    val pageWait = new services.identityvenuepages.VenuePageWait(identityPageReaders, venuePageIndex, taskQueue, freshnessStore, clock)
     val model = new IdentityModelService(
       newModel   = () => {
         // the one builder of a resolve's inputs, the drift checks' and the identity slice's too
@@ -152,7 +152,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
       workerMetrics.identityModel.storeUnread(country.code))
   /** What the venues' own detail pages state of their listings ([[venuePageIndex]]). */
   def venueDetailLookups(reads: services.identity.vocabulary.ObservationReads = services.identity.vocabulary.ObservationReads.Untracked): services.lookupfill.VenueDetailLookups =
-    new services.lookupfill.VenueDetailLookups(services.identityvenuepages.VenuePageDetails.of(detailEnrichers, venuePageIndex, reads))
+    new services.lookupfill.VenueDetailLookups(services.identityvenuepages.VenuePageDetails.of(identityPageReaders, venuePageIndex, reads))
 
   /** What a drain of the identity model sets off: the projection of what moved and the fill of the gaps it found.
    *  Neither runs on a period. */

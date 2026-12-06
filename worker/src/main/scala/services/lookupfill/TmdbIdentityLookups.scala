@@ -3,7 +3,7 @@ package services.lookupfill
 import scala.util.Try
 
 import clients.TmdbClient
-import services.cinemas.common.DetailEnricher
+import services.cinemas.common.PageReader
 import services.enrichment.ImdbClient
 import services.identity.*
 import services.identity.measures.Film
@@ -27,11 +27,11 @@ import services.lookupfill.TmdbIdentityReads.*
  * threads; the offline harness over a recorded replay (`IdentityLookupSweep`), one
  * lookup at a time or, in a convergence leg, on its pool of prefetch threads.
  */
-final class TmdbIdentityLookups(tmdb: TmdbClient, imdb: ImdbClient, enrichers: Seq[DetailEnricher],
+final class TmdbIdentityLookups(tmdb: TmdbClient, imdb: ImdbClient, pageReaders: Seq[PageReader],
                                 gaps: TmdbIdentityLookups.Gaps = TmdbIdentityLookups.NoGaps, oneReadPerTitle: Boolean = false)
     extends IdentityLookups {
 
-  private val venueDetails = new VenueDetails(enrichers, gaps)
+  private val venueDetails = new VenueDetails(pageReaders, gaps)
 
   private def answered[A](read: => A): Answer[A] = gaps.answered(read)
 

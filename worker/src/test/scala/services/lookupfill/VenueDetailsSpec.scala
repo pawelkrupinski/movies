@@ -1,37 +1,45 @@
 package services.lookupfill
 
+import java.nio.file.{Files, Path}
+import java.time.LocalDate
+
+import clients.tools.ScriptedByUrlHttpFetch
 import models.{CinemaMovie, Movie, UkRoster}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.FakeDetailEnricher
-import services.cinemas.common.FilmDetail
+import services.cinemas.common.{FilmDetail, FlicksFilmPages, FlicksMarket}
 import services.identity.measures.Listing
 import services.identity.vocabulary.Answer
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-/** A listing's page is read by its SOURCE's reader: a Flicks film page kept on (or recorded for) a listing of a venue
- *  that has since moved to its own site is still read as Flicks', never handed to the venue's new client. */
+/** A listing's page is read by its SOURCE's reader: a recorded Flicks film page on a listing of a venue that reads its own
+ *  site today is read by the market's Flicks reader -- registered though NO venue is on Flicks -- never handed to the
+ *  venue's own client. */
 class VenueDetailsSpec extends AnyFlatSpec with Matchers {
 
-  private val Grosvenor  = UkRoster("GrosvenorCinemaGlasgow")
-  private val FlicksPage = "https://www.flicks.co.uk/movie/rose-2023/"
+  private val Venue      = UkRoster("GrosvenorCinemaGlasgow")
+  private val FlicksPage = "https://www.flicks.us/movie/a-night-at-the-opera/"
   private val OwnPage    = "https://www.grosvenorpicturetheatre.co.uk/movie/rose"
+  /** The recording: the Flicks page as captured, nothing else. */
+  private val recorded   = Files.readString(Path.of("test/resources/fixtures/flicks/www.flicks.us/movie/a-night-at-the-opera.html"))
 
-  private def listingAt(page: String) = Listing.of(Grosvenor, CinemaMovie(Movie("Rose (2023)"), Grosvenor, posterUrl = None,
+  private def listingAt(page: String) = Listing.of(Venue, CinemaMovie(Movie("A Night at the Opera"), Venue, posterUrl = None,
     filmUrl = Some(page), synopsis = None, cast = Seq.empty, director = Seq.empty, showtimes = Nil), titleNormalizer)
 
   private final class World {
-    val ownSite = new FakeDetailEnricher(Grosvenor, "indy", Some(FilmDetail()))
-    val flicks  = new FakeDetailEnricher(UkRoster("CottageRoadCinemaLeeds"), "flicks|UK",
-      Some(FilmDetail(director = Seq("Niels Arden Oplev"), releaseYear = Some(2023))), sharedPages = true, sharedPrefix = "https://www.flicks.co.uk/movie/")
-    val details = new VenueDetails(Seq(ownSite, flicks), TmdbIdentityLookups.NoGaps)
+    val ownSite = new FakeDetailEnricher(Venue, "indy", Some(FilmDetail()))
+    // the market's reader over the recording; the venue's own client is the only enricher, no venue reads Flicks
+    val flicks  = new FlicksFilmPages(FlicksMarket.UnitedStates,
+      new ScriptedByUrlHttpFetch(url => if (url == FlicksPage) recorded else fail(s"asked $url")), LocalDate.of(2026, 10, 6))
+    val details = new VenueDetails(Seq(flicks, ownSite), TmdbIdentityLookups.NoGaps)
   }
 
-  "A venue's listing linking a Flicks film page" should "be read by the Flicks reader, whatever the venue reads today" in {
+  "A venue's listing linking a recorded Flicks film page" should "read the page's facts though no venue of the market is on Flicks" in {
     val world = new World; import world.*
     details.hasDetail(listingAt(FlicksPage)) shouldBe true
     details.detail(listingAt(FlicksPage)) match {
-      case Answer.Known(Some(facts)) => (facts.year, facts.directors) shouldBe (Some(2023), Seq("Niels Arden Oplev"))
+      case Answer.Known(Some(facts)) => (facts.year, facts.directors, facts.runtime) shouldBe (Some(1935), Seq("Edmund Goulding", "Sam Wood"), Some(96))
       case other                     => fail(s"read $other")
     }
     ownSite.calls shouldBe 0
@@ -43,6 +51,6 @@ class VenueDetailsSpec extends AnyFlatSpec with Matchers {
       case Answer.Known(Some(facts)) => facts.year shouldBe None
       case other                     => fail(s"read $other")
     }
-    (ownSite.calls, flicks.calls) shouldBe (1, 0)
+    ownSite.calls shouldBe 1
   }
 }

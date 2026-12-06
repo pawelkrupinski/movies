@@ -5,7 +5,7 @@ import java.time.{Instant, LocalDate}
 import models.*
 import scala.concurrent.duration.*
 
-import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingFeed}
+import services.cinemas.common.{CinemaScraper, DetailEnricher, FilmDetail, ListingFeed}
 import tools.HttpFetch
 
 /**
@@ -44,15 +44,12 @@ class PicturehouseClient(
   /** One group for the chain: a film page is the same page at every cinema (see [[PicturehouseFilmPage]]). */
   override val detailGroup: String = PicturehouseClient.DetailGroup
   override def pagesSharedAcrossVenues: Boolean = true
-  override def sharesPage(ref: String): Boolean = ref.startsWith(s"${PicturehouseClient.Domain}/movie-details/")
+  private val filmPages = new PicturehouseFilmPages(detailHttp)
   /** One /uptime row for the chain's film pages, not one per venue. */
   override def enrichmentServiceOverride: Option[String] = Some("Picturehouse Enrichment")
 
-  /** `ref` is the listing's `filmUrl`, the film page itself; a page the site no longer has is a 404, let escape as gone.
-   *  A ref off the chain's own site (the flicks.co.uk link a listing kept from the retired source) has no detail: an
-   *  empty one, not a request that cannot say anything. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.ownSitePage(detailHttp, ref, scrapeHosts)(PicturehouseFilmPage.parse)
+  /** `ref` is the listing's `filmUrl`, the film page itself ([[PicturehouseFilmPages]]). */
+  override def fetchFilmDetail(ref: String): Option[FilmDetail] = filmPages.fetchFilmDetail(ref)
 }
 
 object PicturehouseClient {

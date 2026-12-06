@@ -4,7 +4,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 import scala.jdk.CollectionConverters.*
 
-import services.cinemas.common.{DetailEnricher, FilmDetail}
+import services.cinemas.common.{FilmDetail, PageReader}
 import services.venuepages.{VenuePage, VenuePageKey, VenuePageStore}
 import tools.LookupQuery
 
@@ -21,14 +21,14 @@ import tools.LookupQuery
 final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ => ()) {
   import VenuePageIndex._
 
-  /** What `page` of `enricher`'s group said: `None` while unread; `Some(None)` when gone; `Some(Some(detail))` otherwise. */
-  def answer(enricher: DetailEnricher, page: String): Option[Option[FilmDetail]] = {
+  /** What `page` of `reader`'s group said: `None` while unread; `Some(None)` when gone; `Some(Some(detail))` otherwise. */
+  def answer(reader: PageReader, page: String): Option[Option[FilmDetail]] = {
     if (!state.get().scanned) settle()
-    state.get().answers.get((enricher.detailGroup, page))
+    state.get().answers.get((reader.detailGroup, page))
   }
 
-  /** Is `page` of `enricher`'s group still unread: no [[answer]] yet, neither a detail nor gone? */
-  def unanswered(enricher: DetailEnricher, page: String): Boolean = answer(enricher, page).isEmpty
+  /** Is `page` of `reader`'s group still unread: no [[answer]] yet, neither a detail nor gone? */
+  def unanswered(reader: PageReader, page: String): Boolean = answer(reader, page).isEmpty
 
   /** `page` of `detailGroup` was written to venue_pages: re-read it at the next [[settle]]. */
   def pageRead(detailGroup: String, page: String): Unit = { pending.add((detailGroup, page)); () }

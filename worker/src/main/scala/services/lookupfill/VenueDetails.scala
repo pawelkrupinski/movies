@@ -1,14 +1,13 @@
 package services.lookupfill
 
-import services.cinemas.common.{DetailEnricher, PageReaders}
+import services.cinemas.common.{PageReader, PageReaders}
 import services.identity.measures.Listing
 import services.identity.vocabulary.{Answer, DetailFacts}
 
-/** A listing's venue detail through the enricher that reads its page ([[PageReaders]]): the page's facts as the model
- *  reads them. */
-final class VenueDetails(enrichers: Seq[DetailEnricher], gaps: TmdbIdentityLookups.Gaps) {
-  private val readers = new PageReaders(enrichers)
-  private def readerOf(listing: Listing): Option[(DetailEnricher, String)] =
+/** A listing's venue detail through the reader of its page ([[PageReaders]]): the page's facts as the model reads them. */
+final class VenueDetails(pageReaders: Seq[PageReader], gaps: TmdbIdentityLookups.Gaps) {
+  private val readers = new PageReaders(pageReaders)
+  private def readerOf(listing: Listing): Option[(PageReader, String)] =
     listing.page.flatMap(page => readers.of(listing.cinema, page).map(_ -> page))
 
   def hasDetail(listing: Listing): Boolean = readerOf(listing).isDefined

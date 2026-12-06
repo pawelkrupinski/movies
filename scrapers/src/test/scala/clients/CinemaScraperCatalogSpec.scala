@@ -1337,6 +1337,25 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     egressReads shouldBe empty
   }
 
+  it should "register each market's page readers whatever venue is on Flicks, Flicks' reading the stored pages it is handed" in {
+    val egressReads = scala.collection.mutable.Buffer.empty[String]
+    val egress      = new clients.tools.ScriptedByUrlHttpFetch(url => { egressReads += url; "<html></html>" })
+    val built = new CinemaScraperCatalog(
+      CinemaEgress.direct(http).copy(flicks = egress), venueClock = models.VenueClock.fixedOn(LocalDate.of(2026, 6, 6)),
+      chainDetailCache = (_, h, ttl) => new CachingDetailFetch(h, ttl), titles = titleNormalizer,
+      lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread)
+    val readers = new services.cinemas.common.PageReaders(built.pageReaders(built.flicksStoredPages))
+    val ukPage  = "https://www.flicks.co.uk/movie/rose-2023/"
+    // no venue at all: the page's market reader still reads it, and only from the store
+    val flicks  = readers.market(ukPage).getOrElse(fail("no reader for a Flicks UK page"))
+    flicks.detailGroup shouldBe FlicksClient.detailGroupOf(FlicksMarket.UnitedKingdom)
+    flicks.fetchFilmDetail(ukPage) shouldBe None // not stored: no detail, and no request
+    egressReads shouldBe empty
+    readers.market("https://www.flicks.us/movie/minions-3/").map(_.detailGroup) shouldBe Some(FlicksClient.detailGroupOf(FlicksMarket.UnitedStates))
+    readers.market(services.cinemas.uk.PicturehouseClient.filmUrl("12345")).map(_.detailGroup) shouldBe Some(services.cinemas.uk.PicturehouseClient.DetailGroup)
+    readers.market("https://www.grosvenorpicturetheatre.co.uk/film/rose") shouldBe None
+  }
+
   it should "expose only bare lower-case hosts (no scheme, port or path)" in {
     catalog(biletyna = "kino-kameralne").scrapeHosts.foreach { h =>
       withClue(s"malformed host: '$h'") {

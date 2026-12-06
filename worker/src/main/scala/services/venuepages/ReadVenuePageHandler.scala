@@ -1,20 +1,20 @@
 package services.venuepages
 
 import play.api.Logging
-import services.cinemas.common.DetailEnricher
+import services.cinemas.common.{DetailEnricher, PageReader}
 import services.tasks.{EnqueueResult, HandlerOutcome, Task, TaskHandler, TaskProducer}
 import services.tasktypes.TaskType
 
 /** Asking for a venue page to be read into venue_pages, keyed by the PAGE — for a listing no film row
  *  holds yet, which `EnrichDetails` (keyed by the film row) cannot reach. */
 object ReadVenuePageTasks {
-  def payload(enricher: DetailEnricher, page: String): Map[String, String] =
-    Map(EnrichDetailsTasks.GroupKey -> enricher.detailGroup, EnrichDetailsTasks.RefKey -> page)
+  def payload(reader: PageReader, page: String): Map[String, String] =
+    Map(EnrichDetailsTasks.GroupKey -> reader.detailGroup, EnrichDetailsTasks.RefKey -> page)
 
   /** Queue the read; the queue's unique dedup key keeps one per page however often it is asked. */
-  def enqueue(queue: TaskProducer, enricher: DetailEnricher, page: String, now: java.time.Instant): Boolean =
-    queue.enqueue(TaskType.ReadVenuePage, EnrichDetailsTasks.pageDedupKey(enricher.detailGroup, page),
-      payload(enricher, page), submittedAt = now) == EnqueueResult.Added
+  def enqueue(queue: TaskProducer, reader: PageReader, page: String, now: java.time.Instant): Boolean =
+    queue.enqueue(TaskType.ReadVenuePage, EnrichDetailsTasks.pageDedupKey(reader.detailGroup, page),
+      payload(reader, page), submittedAt = now) == EnqueueResult.Added
 }
 
 /** Reads one venue page into venue_pages (`VenuePageReader`) and records it on /uptime. A page that

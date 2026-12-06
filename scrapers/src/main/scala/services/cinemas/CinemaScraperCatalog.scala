@@ -5,9 +5,9 @@ import java.time.Clock
 import scala.concurrent.duration.*
 
 import models.*
-import services.cinemas.uk.{GlitterfishGuideClient, PicturehouseClient, ScottCinemasClient}
+import services.cinemas.uk.{GlitterfishGuideClient, PicturehouseClient, PicturehouseFilmPages, ScottCinemasClient}
 import services.cinemas.common.{CineamoClient, FlicksClient, FlicksMarket, KinoheldClient, KinoprogrammClient, SecondFeedFacts, WixEventsClient}
-import services.cinemas.common.{CinemaScraper, GatsbyBoxOfficeClient, WebediaMarket, WebediaShowtimesClient}
+import services.cinemas.common.{CinemaScraper, FlicksFilmPages, GatsbyBoxOfficeClient, PageReader, WebediaMarket, WebediaShowtimesClient}
 import services.cinemas.de.{ArsenalBerlinClient, GermanFeed, GermanSources, RexSchifferstadtClient}
 import services.cinemas.es.{ArtesieteClient, OcineClient, SpanishOwnSourcesData, TaquillaClient, TaquillaVenue}
 import services.cinemas.us.{AlamoDrafthouseClient, UsChainVenues, UsIndependentVenues}
@@ -105,6 +105,14 @@ class CinemaScraperCatalog(
    *  the one URL a platform's film page is read at (`DetailFetchOutcome.ownSitePage`'s `readingHost`), so a film's page is fetched once for the platform. */
   val glitterfishFilmPages: HttpFetch = chainDetailCache("glitterfish", egress.direct, GlitterfishGuideClient.DetailTtl)
   val scottFilmPages: HttpFetch       = chainDetailCache("scott-cinemas", egress.direct, ScottCinemasClient.DetailTtl)
+  /** Every market-wide page reader ([[services.cinemas.common.PageReaders]]): each Flicks market's film pages read
+   *  through `flicksPages` -- the worker's [[flicksStoredPages]], which never fetches; a replay its recording -- and
+   *  Picturehouse's through its chain cache. Registered whatever venue reads what: a listing recorded or kept while its
+   *  venue read Flicks keeps its page's facts after every venue of the market moved off Flicks. */
+  def pageReaders(flicksPages: HttpFetch): Seq[PageReader] =
+    FlicksMarket.all.map(market => new FlicksFilmPages(market, flicksPages, venueClock.today(market.zoneId))) :+
+      new PicturehouseFilmPages(picturehouseFilmPages)
+
   /** The UK's hand-wired venues. */
   val uk: UkScraperCatalog = new UkScraperCatalog(egress, venueClock, flicks, picturehouseFilmPages, glitterfishFilmPages, scottFilmPages)
 

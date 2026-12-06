@@ -3,7 +3,7 @@ package adapters
 
 import services.movies.ProjectedRows
 
-import services.identityvenuepages.{IndexedVenuePageFacts, VenuePageDetailEnricher, VenuePageIndex}
+import services.identityvenuepages.{IndexedVenuePageFacts, IndexedPageReader, VenuePageIndex}
 import services.lookupfill.{LookupGaps, TmdbIdentityLookups}
 import services.tmdb.FiledAnswerFeed
 import services.venuepages.{EnrichDetailsHandlerOf, EnrichDetailsTasks}
@@ -248,7 +248,7 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     val enricher = new FakeDetailEnricher(KinoApollo, Group, Some(Full))
     val reads    = new ObservationReads
     val lookups  = new TmdbIdentityLookups(new clients.HttpTmdbClient(NoNetwork, apiKey = None),
-      new services.enrichment.ImdbClient(NoNetwork), Seq(new VenuePageDetailEnricher(enricher, world.index, new LookupGaps, reads)), new LookupGaps)
+      new services.enrichment.ImdbClient(NoNetwork), Seq(new IndexedPageReader(enricher, world.index, new LookupGaps, reads)), new LookupGaps)
     val listing  = Listing.of(KinoApollo, CinemaMovie(Movie("Dune"), KinoApollo, posterUrl = None, filmUrl = Some(Page),
       synopsis = None, cast = Seq.empty, director = Seq.empty, showtimes = Nil), titleNormalizer)
 

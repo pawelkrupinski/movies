@@ -148,14 +148,12 @@ class FlicksClient(
   /** One group per MARKET: a film page is the same page at every venue of it (see the class doc). */
   override val detailGroup: String = detailGroupOf(market)
   override def pagesSharedAcrossVenues: Boolean = true
-  override def sharesPage(ref: String): Boolean = ref.startsWith(s"$baseUrl/movie/")
+  private val filmPages = new FlicksFilmPages(market, detailHttp, today)
   /** One /uptime row for the market's film pages, not one per venue. */
   override def enrichmentServiceOverride: Option[String] = Some(s"Flicks ${market.label} Enrichment")
 
-  /** `ref` is the listing's `filmUrl`, the film page itself. A page Flicks no longer has is a 404, let
-   *  escape as gone. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(detailHttp, ref).map(FlicksFilmPage.parse(_, slugOf(ref), today))
+  /** `ref` is the listing's `filmUrl`, the film page itself ([[FlicksFilmPages]]). */
+  override def fetchFilmDetail(ref: String): Option[FilmDetail] = filmPages.fetchFilmDetail(ref)
 
   /** Build one film row per stable `/movie/<slug>` from a day's session slots,
    *  showtimes deduped by (time, booking) and time-ordered. */

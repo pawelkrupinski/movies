@@ -8753,6 +8753,7 @@ services.cinemas.common.FlicksFilmPage
 services.cinemas.common.FlicksFilmPage$
 services.cinemas.common.FlicksFilmPage$$anon$1
 services.cinemas.common.FlicksFilmPage$$anon$2
+services.cinemas.common.FlicksFilmPages
 services.cinemas.common.FlicksMarket
 services.cinemas.common.FlicksMarket$
 services.cinemas.common.FlicksMarket$UnitedKingdom$
@@ -8812,6 +8813,7 @@ services.cinemas.common.MultiListingScraper
 services.cinemas.common.NearTermProgramme
 services.cinemas.common.NearTermProgramme$
 services.cinemas.common.OnlyMovieEventsFilter
+services.cinemas.common.PageReader
 services.cinemas.common.PageReaders
 services.cinemas.common.PagedChunkScraper
 services.cinemas.common.PreScrapedCinemaScraper
@@ -9968,6 +9970,7 @@ services.cinemas.uk.PicturehouseClient
 services.cinemas.uk.PicturehouseClient$
 services.cinemas.uk.PicturehouseFilmPage
 services.cinemas.uk.PicturehouseFilmPage$
+services.cinemas.uk.PicturehouseFilmPages
 services.cinemas.uk.PicturehouseParser
 services.cinemas.uk.PicturehouseParser$
 services.cinemas.uk.PicturehouseParser$ScheduledFilm

@@ -1,22 +1,28 @@
 package services.identityvenuepages
 
-import services.cinemas.common.DetailEnricher
+import services.cinemas.common.{PageReader, PageReaders}
 
 /**
  * venue_pages as a venue slot is built from it ([[services.movies.VenuePageFacts]]): the index's answer for the listing's
- * page, landed as the detail enrichment lands it on the slot (`FilmDetail.landed`) — never fetched, and only for a venue
- * whose detail lands on its own slot (a chain's lands on its network source, which no listing builds).
+ * page, read by its page's reader ([[PageReaders]]: a market-wide page's whichever venue links it), landed as the detail
+ * enrichment lands it on the slot (`FilmDetail.landed`) — never fetched, and only where the read lands on the venue's own
+ * slot (a chain's lands on its network source, which no listing builds).
  */
-final class IndexedVenuePageFacts(enrichers: Seq[DetailEnricher], index: VenuePageIndex, enrichmentLanguage: java.util.Locale,
+final class IndexedVenuePageFacts(pageReaders: Seq[PageReader], index: VenuePageIndex, enrichmentLanguage: java.util.Locale,
                                   feed: services.identity.agreement.AnswerFeed)
     extends services.movies.VenuePageFacts {
-  private val ownSlot: Map[models.Cinema, DetailEnricher] =
-    enrichers.iterator.filter(e => e.detailTarget == e.cinema).map(e => e.cinema -> e).toMap
+  private val ownSlot = pageReaders.filter(_.landsOnVenueSlot)
+  private val readers = new PageReaders(ownSlot)
 
-  private val cinemasOf: Map[String, Seq[models.Cinema]] = ownSlot.toSeq.groupMap(_._2.detailGroup)(_._1)
+  /** The venues each group's page may be linked at: a venue reader's own venue; for a market-wide group, any venue a
+   *  reader names, its page being the same whichever venue links it. */
+  private val cinemasOf: Map[String, Seq[models.Cinema]] = {
+    val venues = ownSlot.flatMap(_.ownVenue).distinct
+    ownSlot.groupBy(_.detailGroup).view.mapValues(group => if (group.exists(_.ownVenue.isEmpty)) venues else group.flatMap(_.ownVenue)).toMap
+  }
 
   def of(cinema: models.Cinema, page: String): Option[models.SourceData] =
-    ownSlot.get(cinema).flatMap(index.answer(_, page)).flatten.map(_.landed(enrichmentLanguage).pageFields)
+    readers.of(cinema, page).flatMap(index.answer(_, page)).flatten.map(_.landed(enrichmentLanguage).pageFields)
 
   /** The venue pages' filings on the ONE feed every input's change comes on ([[VenuePageIndex]] files there each page
    *  whose answer a settle moved, as the model and the agreement stage read their own): the projection's view of them

@@ -20,16 +20,13 @@ class FakeDetailEnricher(
   uptimeOverride:  Option[String]     = None,
   failure:         Option[Throwable]  = None,
   defersTmdb:      Boolean            = true,
-  sharedPages:     Boolean            = false,
-  /** With `sharedPages`, the pages it shares: those opening so. */
-  sharedPrefix:    String             = ""
+  sharedPages:     Boolean            = false
 ) extends DetailEnricher {
   var calls = 0
   override def detailTarget: Source = target.getOrElse(cinema)
   override def enrichmentServiceOverride: Option[String] = uptimeOverride
   override def defersTmdbResolution: Boolean = defersTmdb
   override def pagesSharedAcrossVenues: Boolean = sharedPages
-  override def sharesPage(ref: String): Boolean = sharedPages && ref.startsWith(sharedPrefix)
   override def fetchFilmDetail(ref: String): Option[FilmDetail] = {
     calls += 1
     failure.foreach(throw _)

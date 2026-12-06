@@ -757,7 +757,7 @@ Kept, and why:
   that version; "held open" is that copy saying so. TmdbStoreSpec's "a record given up on in an outage and filed by
   another round once TMDB is back" fails without it.
 - **The read side's thread-local** (`asking` / `read`). Carrying each question's keys in the snapshot instead threads key
-  lists through `StoredTmdbLookups`' readers, the venue page reader (`VenuePageDetailEnricher`, whose key the store does
+  lists through `StoredTmdbLookups`' readers, the venue page reader (`IndexedPageReader`, whose key the store does
   not know) and the agreement's `AskedSearches` (the 2b analysis): more parameters and places to look for one
   thread-local fewer. Not done.
 - `VenuePageIndex.rescan` now swaps its answers in before announcing what moved, as `rereadOne` always did: a read at or

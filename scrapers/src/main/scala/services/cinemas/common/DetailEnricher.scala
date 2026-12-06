@@ -141,42 +141,24 @@ case class FilmDetail(
  * single network-level source so the detail is stored once and shared across
  * every venue via `MovieRecord`'s film-level merged accessors.
  */
-trait DetailEnricher {
+trait DetailEnricher extends PageReader {
   def cinema: Cinema
-  def detailGroup: String
+  final def ownVenue: Option[Cinema] = Some(cinema)
   /** The `SourceData` slot the fetched detail is merged into. Defaults to this
    *  cinema's own slot (1:1 case); a chain overrides it to a shared network
    *  source so all its venues read one detail fetch. */
   def detailTarget: Source = cinema
+  final override def landsOnVenueSlot: Boolean = detailTarget == cinema
   /** Override the /uptime enrichment-health service name. None → the per-cinema
    *  `"<cinema>|enrichment"` sub-row (the default). A chain sets a single
    *  network-level name so it reports one global entry instead of one per
    *  venue. */
   def enrichmentServiceOverride: Option[String] = None
-  /** Whether the identity model should WAIT for this cinema's detail page before resolving a listing
-   *  of it (the worker's `services.identityvenuepages.VenuePageWait`). True (the default) when the page supplies identity
-   *  hints (director / original title / production year): resolving on the listing while the page
-   *  carrying its year and director is in flight is how a guess gets made. Set false for a cinema whose
-   *  listing already carries those hints and whose page is purely display enrichment (synopsis /
-   *  poster / trailer): its listing waits only until the page has been tried. */
-  def defersTmdbResolution: Boolean = true
   /** Whether one page serves EVERY venue of the group: a listings site's film page (Flicks' `/movie/<slug>/`)
    *  is the same page at each venue it lists, so the group spans a whole market and a page is read once for all
    *  of them rather than once per venue. The enricher the handler holds is then any one of the group's, so its
    *  read lands on every venue slot of the row that names the page — never on that enricher's own venue as such. */
   def pagesSharedAcrossVenues: Boolean = false
-  /** Is `ref` one of this market-wide reader's pages ([[pagesSharedAcrossVenues]]): a page it reads whichever venue's
-   *  listing links it, the venue's own source today or not ([[PageReaders]]). */
-  def sharesPage(ref: String): Boolean = false
-  /** Fetch + parse one film's detail by the reference the listing scrape left on
-   *  the movie (its `filmUrl`). None on failure/absence, so the task stays
-   *  stale and is retried rather than recording an empty result as fresh.
-   *
-   *  A client MAY let a durable `HttpStatusException` (404/410) escape instead of
-   *  folding it into None — that is how it opts into [[DetailFetchOutcome.Gone]]
-   *  and stops the handler retrying a dead page every tick. Swallowing it stays
-   *  correct, just noisier. */
-  def fetchFilmDetail(ref: String): Option[FilmDetail]
 
   /** [[fetchFilmDetail]] as the enrichment handler needs to hear it: a failure
    *  that describes the URL (404/410) told apart from one that describes the

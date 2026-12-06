@@ -28,6 +28,11 @@ trait DetailWiring { self: WorkerWiring =>
   lazy val detailEnrichers: Seq[DetailEnricher] =
     countryScrapers.collect { case de: DetailEnricher => de }
 
+  /** What the identity reads a listing's page through ([[services.cinemas.common.PageReaders]]): every market-wide reader,
+   *  whatever venue reads what -- Flicks' over its STORED pages only, never a fetch -- and each venue's own enricher. */
+  lazy val identityPageReaders: Seq[services.cinemas.common.PageReader] =
+    cinemaScraperCatalog.pageReaders(cinemaScraperCatalog.flicksStoredPages) ++ detailEnrichers
+
   /** The enrichers that still ask for pages: every one but a retired source's (`awaitingSource`), whose pages are no
    *  longer requested (the owner, 2026-12-05, flicks.co.uk: 970 of 970 reads a Cloudflare challenge). A retired
    *  source's enricher stays in [[detailEnrichers]], which the identity reads its stored pages through. */
