@@ -52,7 +52,7 @@ class ShareCardBackfill(
   writer:     java.util.concurrent.Executor,
   maxBacklog: settings.ShareCardBackfillMaxBacklog = settings.ShareCardBackfillMaxBacklog(ShareCardBackfill.DefaultMaxBacklog)
 ) extends Logging {
-  import ShareCardBackfill.{Answer, BackfillState, Tracked}
+  import ShareCardBackfill.{Answer, BackfillState, Coverage, Tracked}
 
   // Everything the backfill remembers, as one immutable value changed by [[BackfillState]]'s pure steps; the writer
   // reads it, decides, and swaps the next value in.
@@ -166,8 +166,11 @@ class ShareCardBackfill(
   // With none on screen the sample is withdrawn, not published: left as it was, the gauge froze at whatever
   // the last film to leave had left it at; read as full coverage, a wiped or failed web_screenings read
   // (which tracks nothing either) silenced ShareCardCoverageLow and ShareCardCoverageAbsent alike.
-  private def publish(): Unit =
-    state.get.coverage.foreach(_.fold(metrics.coverageUnknown())(metrics.coverage))
+  private def publish(): Unit = state.get.coverage match {
+    case Coverage.NotSwept     => ()
+    case Coverage.NoneOnScreen => metrics.coverageUnknown()
+    case Coverage.Share(ratio) => metrics.coverage(ratio)
+  }
 }
 
 object ShareCardBackfill {
@@ -204,10 +207,18 @@ object ShareCardBackfill {
       val (retry, rest) = lacking.splitAt(math.max(room, 0))
       (copy(posterless = rest), retry)
     }
-    /** What to publish as the gauge: nothing before the first sweep, `None` (withdrawn) with no film tracked, else the share covered. */
-    def coverage: Option[Option[Double]] =
-      if (!swept) None
-      else Some(Option.when(tracked.nonEmpty)((tracked.size - uncovered.size).toDouble / tracked.size))
+    /** What the gauge shows: nothing before the first sweep, withdrawn with no film tracked, else the share covered. */
+    def coverage: Coverage =
+      if (!swept) Coverage.NotSwept
+      else if (tracked.isEmpty) Coverage.NoneOnScreen
+      else Coverage.Share((tracked.size - uncovered.size).toDouble / tracked.size)
+  }
+
+  /** The coverage gauge's reading: not published before the first sweep, withdrawn with no film on screen, else the share
+   *  of films on screen whose card is on disk. */
+  private[sharecards] enum Coverage {
+    case NotSwept, NoneOnScreen
+    case Share(ratio: Double)
   }
 
   private[sharecards] object BackfillState {

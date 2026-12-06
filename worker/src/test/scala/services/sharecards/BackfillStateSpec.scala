@@ -6,7 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.tasks.EnqueueResult
 
-import ShareCardBackfill.{Answer, BackfillState, Sweep, Tracked}
+import ShareCardBackfill.{Answer, BackfillState, Coverage, Sweep, Tracked}
 
 /** The backfill's state steps, pure: what each event leaves of what the backfill remembers. */
 class BackfillStateSpec extends AnyFlatSpec with Matchers {
@@ -18,7 +18,7 @@ class BackfillStateSpec extends AnyFlatSpec with Matchers {
   "The empty state" should "owe a sweep, expect no card and publish no coverage" in {
     BackfillState.empty.sweepDue shouldBe true
     BackfillState.empty.hasBacklogWork shouldBe false
-    BackfillState.empty.coverage shouldBe None
+    BackfillState.empty.coverage shouldBe Coverage.NotSwept
   }
 
   "A sweep" should "replace what is tracked, clear the departures and the due mark, and open the gauge" in {
@@ -27,7 +27,7 @@ class BackfillStateSpec extends AnyFlatSpec with Matchers {
     after.tracked.keySet shouldBe Set("a", "b")
     after.departed shouldBe empty
     after.sweepDue shouldBe false
-    after.coverage shouldBe Some(Some(0.5))
+    after.coverage shouldBe Coverage.Share(0.5)
   }
 
   "A prune pass" should "make a sweep due only when it is daily" in {
@@ -40,7 +40,7 @@ class BackfillStateSpec extends AnyFlatSpec with Matchers {
     after.tracked.keySet shouldBe Set("b", "c")
     after.uncovered shouldBe Set("c")
     after.departed shouldBe Map("a" -> t0.plusSeconds(1))
-    after.coverage shouldBe Some(Some(0.5))
+    after.coverage shouldBe Coverage.Share(0.5)
   }
 
   "A film re-checked" should "be uncovered exactly while its card is off the disk" in {
@@ -49,7 +49,7 @@ class BackfillStateSpec extends AnyFlatSpec with Matchers {
   }
 
   "The gauge" should "be withdrawn when no film is tracked after a sweep" in {
-    swept.retired("a", t0).retired("b", t0).retired("c", t0).coverage shouldBe Some(None)
+    swept.retired("a", t0).retired("b", t0).retired("c", t0).coverage shouldBe Coverage.NoneOnScreen
   }
 
   "The pending films" should "come off in order, only while there is room" in {
