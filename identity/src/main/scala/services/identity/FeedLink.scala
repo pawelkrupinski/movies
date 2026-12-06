@@ -33,17 +33,22 @@ import services.identity.vocabulary.CatalogueId
  *  "Lieblingsmenschen", linked to Hufnagel's 2026 "Lieblingsmenschen - Die außergewöhnliche Freundschaft von Agnes &
  *  Amir", is no 65-minute 2021 "Lieblingsmenschen"; overruled, its 95 listings took none (2026-11-14). A current
  *  release the title does not carry is overruled still: Bundesplatz-Studio's "Der Diplomat", linked to the 2025 Indian
- *  "The Diplomat" with its year copied, is the 1995 Hessel documentary. */
-private[identity] final case class FeedLink(id: CatalogueId, film: Int, rival: Int, sources: Int, venues: Int = 0) {
+ *  "The Diplomat" with its year copied, is the 1995 Hessel documentary.
+ *
+ *  A link that stands unless contradicted ([[SourceReliability.Trust.StandsUnlessContradicted]]: an Indy venue's) is never
+ *  overruled by the sources backing a rival, only by the titled rival above or by the venue's own fact against the linked
+ *  film (`venueFact`: its year, director or running time — `FeedLinkOverrule.contradiction`). */
+private[identity] final case class FeedLink(id: CatalogueId, film: Int, rival: Int, sources: Int, venues: Int = 0, venueFact: Option[String] = None) {
   private def because: String =
     if (sources == FeedLink.TitledRival) s"its title names $rival exactly and $film not at all"
     else if (venues > 0) s"$sources other source(s) back $rival, a current release, at $venues venues against an older film's link"
     else s"$sources other source(s) back $rival"
   /** What the decision's explanation says of it. */
-  def explanation: String =
-    s"feed ${id.source} ${id.id} links $film, overruled: $because and none backs $film — its copied facts set aside"
+  def explanation: String = venueFact.fold(
+    s"feed ${id.source} ${id.id} links $film, overruled: $because and none backs $film — its copied facts set aside")(fact =>
+    s"feed ${id.source} ${id.id} links $film, overruled: the venue's own $fact contradicts it — its copied facts set aside")
   /** Why the linked film is denied the node. */
-  def denial: String = s"its feed's link (${id.source} ${id.id}) overruled: $because"
+  def denial: String = s"its feed's link (${id.source} ${id.id}) overruled: " + venueFact.fold(because)(fact => s"the venue's own $fact contradicts it")
 }
 
 private[identity] object FeedLink {

@@ -24,10 +24,18 @@ class SourceReliabilitySpec extends AnyFlatSpec with Matchers {
   it should "let no feed decide a film: its link and the facts it copies only support one, its poster and text are none" in {
     SourceReliability.Others.foreach { source =>
       withClue(source.name) {
-        Seq(Fact.Link, Fact.Year, Fact.Directors, Fact.Runtime, Fact.OriginalTitle).map(source.trust) should contain only Trust.Support
+        Seq(Fact.Year, Fact.Directors, Fact.Runtime, Fact.OriginalTitle).map(source.trust) should contain only Trust.Support
+        Seq(Trust.Support, Trust.StandsUnlessContradicted) should contain (source.trust(Fact.Link))
         Seq(Fact.Poster, Fact.Names).map(source.trust) should contain only Trust.Ignore
       }
     }
+  }
+
+  it should "let only the Indy venues' link stand unless the venue's own facts contradict it, and no feed's link decide alone" in {
+    SourceReliability.Others.filter(_.trust(Fact.Link) == Trust.StandsUnlessContradicted) shouldBe Seq(SourceReliability.Indy)
+    SourceReliability.linkStandsUnlessContradicted(CatalogueId(CatalogueSources.Indy, "771")) shouldBe true
+    SourceReliability.linkStandsUnlessContradicted(CatalogueId(CatalogueSources.Cineamo, "9695m")) shouldBe false
+    SourceReliability.linkDecides(CatalogueId(CatalogueSources.Indy, "771")) shouldBe false
   }
 
   "A listing's facts" should "be the source's that linked it — by its id, its page, or a listings site's entry read" in {

@@ -20,6 +20,13 @@ private[identity] object ShortFilms {
   /** The longest running time of a short, in minutes: the Academy's "40 minutes or less". */
   val MaxMinutes = 40
 
+  /** A listing running at least this many minutes runs feature length. */
+  val FeatureMinutes = 60
+
+  /** Does a listing running `stated` minutes screen feature length where `film` is a short: its running time against the
+   *  film ([[services.identity.agreement.SuspectTakes]]' runtime signal, an Indy link's contradiction: `FeedLinkOverrule`)? */
+  def featureLengthFor(film: Film, stated: Int): Boolean = isShort(film) && stated >= FeatureMinutes
+
   /** Every running time TMDB states for `film`, and those of the cuts [[FilmCuts]] names for it. */
   def runtimesOf(film: Film): Seq[Int] = (film.runtimes ++ FilmCuts.of(film.imdbNumber).map(_.runtime)).distinct
 
