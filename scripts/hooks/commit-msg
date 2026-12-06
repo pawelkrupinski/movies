@@ -3,9 +3,9 @@
 # COMMIT-MSG: a known trailer key (scripts/ci/trailers.py KNOWN_KEYS) written in the body, or parted from
 # `Co-Authored-By:` by a blank line, is prose to git: every ratchet sees no trailer. The landing precheck refuses it
 # ~5 minutes after queueing, when the amend guard bars fixing the commit; here a plain re-commit is the fix.
-# Reuses trailers.py's parser (`check-message`). Bypass (a person, on purpose): git commit --no-verify.
+# Reuses trailers.py's parser (`scripts/ci/check_commit_message.py`). Bypass (a person, on purpose): git commit --no-verify.
 set -euo pipefail
 top="$(git rev-parse --show-toplevel)"
-tool="$top/scripts/ci/trailers.py"
+tool="$top/scripts/ci/check_commit_message.py"
 [ -f "$tool" ] && command -v python3 > /dev/null || exit 0
-exec python3 "$tool" check-message "$1"
+exec python3 "$tool" "$1"

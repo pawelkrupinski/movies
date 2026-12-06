@@ -25,10 +25,10 @@ a `Fixes-Red:` commit touching only CI or report plumbing (`plumbing_only`).
                                                            the pushed commits, and every Fixes-Red commit of plumbing
                                                            alone; always exits 0 (pre-push runs it)
 
-  scripts/ci/trailers.py check-message FILE                refuse (exit 1, stderr) a commit message FILE with a misplaced
-                                                           known-trailer line; the commit-msg hook runs it, before anything
-                                                           is queued (2026-12-06: three lanes' landings refused at the
-                                                           precheck, where amending a queued commit is barred)
+`refusal(text)` is what the commit-msg hook says of a message (scripts/ci/check_commit_message.py reads the file and calls
+it, before anything is queued: 2026-12-06, three lanes' landings refused at the precheck, where amending a queued commit is
+barred). THIS FILE IS VENDORED by agentctl (devtools/design_rules/trailers.py): it imports the standard library and the
+other vendored files only, never a movies-only package (`seams`, `scripts/lib` beyond tool_git; vendored_imports_test.py).
 
 Every reading takes the repository as a `tool_git.GitRepo` (CLAUDE.md, "Side effects live at the leaves"): the unit
 tests hand it an InMemoryGitRepo; a caller passing none reads the checkout it runs in (`repository`)."""
@@ -42,7 +42,6 @@ from typing import Callable, Iterable, List, NamedTuple, Optional, Set, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import tool_git  # noqa: E402
-from seams.tool_files import Files  # noqa: E402
 
 # Every trailer key a ratchet, commit rule, the red gate or agentctl (Rework-Of: a revert notice closed) reads.
 KNOWN_KEYS = ("Coupling", "Complexity", "Duplication", "Length", "Typing", "Pure-Move", "Fixes-Red", "Fix-Replay",
@@ -223,12 +222,8 @@ def lint_arguments(argv: List[str]) -> bool:
 
 
 def main(argv: List[str]) -> int:
-    if len(argv) == 2 and argv[0] == "check-message":
-        said = refusal(Files.here().read_text(argv[1]))
-        print(said, end="", file=sys.stderr)
-        return int(bool(said))
     if not lint_arguments(argv):
-        print("usage: trailers.py lint --range A..B [--range ...] | check-message FILE", file=sys.stderr)
+        print("usage: trailers.py lint --range A..B [--range ...]", file=sys.stderr)
         return 2
     try:
         for warning in lint(argv[2::2], tool_git.SubprocessGitRepo.here()):
