@@ -5,7 +5,7 @@ import java.time.LocalDate
 import models.*
 import tools.HttpFetch
 import services.cinemas.common.{CinemaScraper, FlicksClient, GatsbyBoxOfficeClient, RetiredSourceScraper, SourceRetired, VueCinemasPlatformClient}
-import services.cinemas.uk.{QftBelfastClient, AdmitOneDetailsClient, EventsCalendarCinemaClient, BridlingtonForumClient, HolyheadCinemaClient, WooCommerceCinemaClient, WixEventsCinemaClient, AdmitOneClient, BfiCinemasClient, BfiProgramme, CapitolHorshamClient, CastleCinemaClient, CinesyncClient, CineworldClient, CurzonClient, CurzonSharedOcapi, DiaryProgrammeClient, ElectricCinemaClient, FullartonClient, GlitterfishGuideClient, ImcCinemasClient, IndyClient, KinoDigitalClient, LeighFilmFactoryClient, NickelLondonClient, NovaCinemaClient, OdeonClient, OmniplexClient, PeckhamplexClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, GwynHallClient, JacroSiteClient, LewesDepotClient, ReelJacroClient, SaffronScreenClient, SavoyClient, ScottCinemasClient, SherborneCinemaClient, SjtScarboroughClient, SpektrixClient, SquarespaceCinemaClient, StamfordArtsClient, TaposProgrammeClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources, VeeziSessionsClient, VistaChain, VistaOcapi, WtwCinemasClient}
+import services.cinemas.uk.{QftBelfastClient, AdmitOneDetailsClient, EventsCalendarCinemaClient, BridlingtonForumClient, HolyheadCinemaClient, WooCommerceCinemaClient, WixEventsCinemaClient, WixEventsCinemaParser, KinoTeatrClient, ChiddingfoldCinemaClient, AdmitOneClient, BfiCinemasClient, BfiProgramme, CapitolHorshamClient, CastleCinemaClient, CinesyncClient, CineworldClient, CurzonClient, CurzonSharedOcapi, DiaryProgrammeClient, ElectricCinemaClient, FullartonClient, GlitterfishGuideClient, ImcCinemasClient, IndyClient, KinoDigitalClient, LeighFilmFactoryClient, NickelLondonClient, NovaCinemaClient, OdeonClient, OmniplexClient, PeckhamplexClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, GwynHallClient, JacroSiteClient, LewesDepotClient, ReelJacroClient, SaffronScreenClient, SavoyClient, ScottCinemasClient, SherborneCinemaClient, SjtScarboroughClient, SpektrixClient, SquarespaceCinemaClient, StamfordArtsClient, TaposProgrammeClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources, VeeziSessionsClient, VistaChain, VistaOcapi, WtwCinemasClient}
 
 /**
  * Every UK venue's scraper, as [[CinemaScraperCatalog]] files them: the chains' own sites and the
@@ -129,6 +129,9 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.LeighFilmFactory(origin) => new LeighFilmFactoryClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.SherborneCinema(origin) => new SherborneCinemaClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.WixEventsCinema(origin) => new WixEventsCinemaClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.WixMixedEventsCinema(origin) => new WixEventsCinemaClient(http, origin, cinema, () => venueClock.instant, WixEventsCinemaParser.Programme.Mixed)
+    case UkFeed.KinoTeatr(origin) => new KinoTeatrClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.ChiddingfoldCinema(origin) => new ChiddingfoldCinemaClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.Fullarton(origin)    => new FullartonClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.SquarespaceCinema(origin, path) => new SquarespaceCinemaClient(http, origin, path, cinema, () => venueClock.instant)
   }

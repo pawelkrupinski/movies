@@ -1,6 +1,7 @@
 package services.cinemas.common
 
 import java.time.{Instant, LocalDate, LocalDateTime, ZoneId}
+import java.time.temporal.ChronoUnit
 
 import scala.util.Try
 
@@ -52,11 +53,13 @@ object WixEventsClient {
 
   def filmTitle(title: String): String = EveningLabel.replaceFirstIn(title.trim, "").trim
 
+  /** The page's `wix-warmup-data` JSON text. A page without the block is not a Wix page any more: it throws. */
+  def warmupData(html: String): String =
+    WarmupData.findFirstMatchIn(html).map(_.group(1)).getOrElse(throw new IllegalStateException("no wix-warmup-data block: not a Wix page any more"))
+
   /** Every scheduled event the page's Wix Events widgets list. A page with no events data is a broken page, not an empty programme: it throws. */
   def scheduledEvents(html: String): Seq[JsValue] = {
-    val data = WarmupData.findFirstMatchIn(html).map(_.group(1))
-      .getOrElse(throw new IllegalStateException("no wix-warmup-data block: not a Wix page any more"))
-    val lists = (Json.parse(data) \\ "events").collect { case JsArray(items) => items.toSeq }.toSeq
+    val lists = (Json.parse(warmupData(html)) \\ "events").collect { case JsArray(items) => items.toSeq }.toSeq
     if (lists.isEmpty) throw new IllegalStateException("no Wix Events widget data on the page")
     lists.flatten.filter(e => (e \ "scheduling").isDefined)
   }
@@ -68,13 +71,20 @@ object WixEventsClient {
     SlotsToMovies.basic(slots, cinema)
   }
 
-  private def slot(event: JsValue, zone: ZoneId): Option[ScrapedSlot] = {
+  /** An event's start: its `scheduling.config.startDate`, a UTC instant, read in the venue's zone and cut to the minute (a hall's editor
+   *  can leave seconds in it, 19:00:22). None for an event with no date yet (`scheduleTbd`) or no readable start. */
+  def startOf(event: JsValue, zone: ZoneId): Option[LocalDateTime] = {
     val config = event \ "scheduling" \ "config"
+    for {
+      start <- (config \ "startDate").asOpt[String].flatMap(s => Try(Instant.parse(s)).toOption)
+      if !(config \ "scheduleTbd").asOpt[Boolean].contains(true)
+    } yield LocalDateTime.ofInstant(start, zone).truncatedTo(ChronoUnit.MINUTES)
+  }
+
+  private def slot(event: JsValue, zone: ZoneId): Option[ScrapedSlot] =
     for {
       raw   <- (event \ "title").asOpt[String]
       title  = filmTitle(raw) if title.nonEmpty
-      if !(config \ "scheduleTbd").asOpt[Boolean].contains(true)
-      start <- (config \ "startDate").asOpt[String].flatMap(s => Try(Instant.parse(s)).toOption)
-    } yield ScrapedSlot(title, LocalDateTime.ofInstant(start, zone))
-  }
+      start <- startOf(event, zone)
+    } yield ScrapedSlot(title, start)
 }

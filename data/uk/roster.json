@@ -533,7 +533,7 @@
    {"object": "DukeSAtKomediaPicturehouse", "displayName": "Duke's at Komedia Picturehouse", "pillName": "Duke's at Komedia Picturehouse", "flicks": "duke-s-at-komedia-picturehouse", "primary": ["picturehouse", "019"]},
    {"object": "ElectricPalaceHastings", "displayName": "Electric Palace Hastings", "pillName": "Electric Palace Hastings", "flicks": "electric-palace-hastings", "primary": ["savoy", "https://electricpalacecinema.com/ElectricPalaceHastings.dll/"]},
    {"object": "KinoRye", "displayName": "Kino Rye", "pillName": "Kino Rye", "flicks": "kino-rye", "primary": ["kinoDigital", "https://www.kinodigital.co.uk/rye"]},
-   {"object": "KinoTeatr", "displayName": "Kino-Teatr", "pillName": "Kino-Teatr", "flicks": "kino-teatr-st-leonards-on-sea"},
+   {"object": "KinoTeatr", "displayName": "Kino-Teatr", "pillName": "Kino-Teatr", "flicks": "kino-teatr-st-leonards-on-sea", "primary": ["kinoTeatr", "https://www.kino-teatr.co.uk"]},
    {"object": "OdeonCinemaBrighton", "displayName": "Odeon Cinema Brighton", "pillName": "Odeon Brighton", "flicks": "odeon-cinema-brighton", "primary": ["odeon", "824"]},
    {"object": "OdeonCinemaHastings", "displayName": "Odeon Cinema Hastings", "pillName": "Odeon Hastings", "flicks": "odeon-cinema-hastings", "primary": ["odeon", "124"]},
    {"object": "PavilionHailsham", "displayName": "Pavilion Hailsham", "pillName": "Pavilion Hailsham", "flicks": "pavilion-hailsham"},
@@ -838,7 +838,7 @@
    {"object": "OdeonCinemaDorchester", "displayName": "Odeon Cinema Dorchester", "pillName": "Odeon Dorchester", "flicks": "odeon-cinema-dorchester", "primary": ["odeon", "985"]},
    {"object": "PlazaCinemaDorchester", "displayName": "Plaza Cinema Dorchester", "pillName": "Plaza Dorchester", "flicks": "plaza-cinema-dorchester", "primary": ["admitOnePanels", "https://dorchester.picturedromecinemas.co.uk/whatson"]},
    {"object": "RegentChristchurch", "displayName": "Regent Christchurch", "pillName": "Regent Christchurch", "flicks": "regent-christchurch", "primary": ["spektrix", "theregentchristchurch"]},
-   {"object": "TheNewVicTisburyVillageHall", "displayName": "The New Vic, Tisbury Village Hall", "pillName": "The New Vic, Tisbury Village Hall", "flicks": "the-new-vic-tisbury-village-hall"},
+   {"object": "TheNewVicTisburyVillageHall", "displayName": "The New Vic, Tisbury Village Hall", "pillName": "The New Vic, Tisbury Village Hall", "flicks": "the-new-vic-tisbury-village-hall", "primary": ["wixMixedEventsCinema", "https://www.newvictisbury.com"]},
    {"object": "TheRexCinemaWareham", "displayName": "The Rex Cinema Wareham", "pillName": "The Rex Wareham", "flicks": "rex-wareham", "primary": ["admitOnePanels", "https://www.therex.co.uk/whatson"]},
    {"object": "TivoliTheatreWimborne", "displayName": "Tivoli Theatre Wimborne", "pillName": "Tivoli Theatre Wimborne", "flicks": "tivoli-wimborne-minster"},
    {"object": "VueCinemasPoole", "displayName": "Vue Cinemas Poole", "pillName": "Vue Poole", "flicks": "vue-poole", "primary": ["vue", "20000"]}
@@ -950,7 +950,7 @@
    {"object": "VueCinemasReading", "displayName": "Vue Cinemas Reading", "pillName": "Vue Reading", "flicks": "vue-cinemas-reading", "primary": ["vue", "10020"]}
   ]},
   {"group": "surrey", "venues": [
-   {"object": "ChiddingfoldVillageHallCinema", "displayName": "Chiddingfold Village Hall Cinema", "pillName": "Chiddingfold Village Hall", "flicks": "chiddingfold-village-hall-cinema"},
+   {"object": "ChiddingfoldVillageHallCinema", "displayName": "Chiddingfold Village Hall Cinema", "pillName": "Chiddingfold Village Hall", "flicks": "chiddingfold-village-hall-cinema", "primary": ["chiddingfoldCinema", "https://www.chiddingfoldcinema.com"]},
    {"object": "CineworldAldershot", "displayName": "Cineworld Aldershot", "pillName": "Cineworld Aldershot", "flicks": "cineworld-aldershot", "primary": ["cineworld", "x0njx-cineworld-cinema-aldershot"]},
    {"object": "EverymanCinemaOxted", "displayName": "Everyman Cinema Oxted", "pillName": "Everyman Oxted", "flicks": "everyman-cinema-oxted", "primary": ["everyman", "X070Y"]},
    {"object": "EverymanCinemaReigate", "displayName": "Everyman Cinema Reigate", "pillName": "Everyman Reigate", "flicks": "everyman-cinema-reigate", "primary": ["everyman", "X070X"]},

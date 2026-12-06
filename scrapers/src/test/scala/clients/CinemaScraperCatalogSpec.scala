@@ -363,10 +363,24 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 96
+    retired should have size 93
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
+  }
+
+  // Three more are halls on their own Wix sites, each read off its home or events page (`wixcinema` specs): Kino-Teatr's day-to-day
+  // page, Chiddingfold's film cards with their event pages, and the New Vic Tisbury's events list. The Royal Cinema Faversham, also a
+  // Wix site, keeps its programme in a Wix Data collection loaded by script and stays awaiting a source.
+  it should "read Kino-Teatr, Chiddingfold and the New Vic Tisbury off their own Wix sites, and keep the Royal Faversham awaiting a source" in {
+    val all = catalog().all
+    Seq("KinoTeatr", "ChiddingfoldVillageHallCinema", "TheNewVicTisburyVillageHall").foreach { name =>
+      all.find(_.cinema == UkRoster(name)).value.awaitingSource shouldBe false
+    }
+    all.find(_.cinema == UkRoster("KinoTeatr")).value.scrapeHosts shouldBe Set("www.kino-teatr.co.uk")
+    all.find(_.cinema == UkRoster("ChiddingfoldVillageHallCinema")).value.scrapeHosts shouldBe Set("www.chiddingfoldcinema.com")
+    all.find(_.cinema == UkRoster("TheNewVicTisburyVillageHall")).value.scrapeHosts shouldBe Set("www.newvictisbury.com")
+    all.find(_.cinema == UkRoster("RoyalCinemaFaversham")).value.awaitingSource shouldBe true
   }
 
   // Fourteen of those venues are Curzon's, read off its Vista ocapi (`CurzonClientSpec`): Curzon Chelsea has no venue

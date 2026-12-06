@@ -454,7 +454,7 @@ DukeOfYorkSPicturehouseBrighton	picturehouse	008	duke-of-york-s-picturehouse
 DukeSAtKomediaPicturehouse	picturehouse	019	duke-s-at-komedia-picturehouse
 ElectricPalaceHastings	savoy	https://electricpalacecinema.com/ElectricPalaceHastings.dll/	electric-palace-hastings
 KinoRye	kinoDigital	https://www.kinodigital.co.uk/rye	kino-rye
-KinoTeatr	flicks	kino-teatr-st-leonards-on-sea	
+KinoTeatr	kinoTeatr	https://www.kino-teatr.co.uk	kino-teatr-st-leonards-on-sea
 OdeonCinemaBrighton	odeon	824	odeon-cinema-brighton
 OdeonCinemaHastings	odeon	124	odeon-cinema-hastings
 PavilionHailsham	flicks	pavilion-hailsham	
@@ -713,7 +713,7 @@ OdeonCinemaBournemouthBH2	odeon	854	odeon-cinema-bournemouth
 OdeonCinemaDorchester	odeon	985	odeon-cinema-dorchester
 PlazaCinemaDorchester	admitOnePanels	https://dorchester.picturedromecinemas.co.uk/whatson	plaza-cinema-dorchester
 RegentChristchurch	spektrix	theregentchristchurch	regent-christchurch
-TheNewVicTisburyVillageHall	flicks	the-new-vic-tisbury-village-hall	
+TheNewVicTisburyVillageHall	wixMixedEventsCinema	https://www.newvictisbury.com	the-new-vic-tisbury-village-hall
 TheRexCinemaWareham	admitOnePanels	https://www.therex.co.uk/whatson	rex-wareham
 TivoliTheatreWimborne	flicks	tivoli-wimborne-minster	
 VueCinemasPoole	vue	20000	vue-poole
@@ -803,7 +803,7 @@ SouthHillParkArtsCentreBracknell	spektrix	southhillpark	south-hill-park-arts-cen
 TheOldCourtWindsor	theOldCourt		
 VueCinemasNewbury	vue	10070	vue-cinemas-newbury
 VueCinemasReading	vue	10020	vue-cinemas-reading
-ChiddingfoldVillageHallCinema	flicks	chiddingfold-village-hall-cinema	
+ChiddingfoldVillageHallCinema	chiddingfoldCinema	https://www.chiddingfoldcinema.com	chiddingfold-village-hall-cinema
 CineworldAldershot	cineworld	x0njx-cineworld-cinema-aldershot	cineworld-aldershot
 EverymanCinemaOxted	everyman	X070Y	everyman-cinema-oxted
 EverymanCinemaReigate	everyman	X070X	everyman-cinema-reigate

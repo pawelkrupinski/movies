@@ -87,6 +87,12 @@ object UkFeed {
   final case class SquarespaceCinema(origin: String, path: String) extends TicketedSite
   /** A cinema on a Wix site whose programme is its Wix Events list ([[WixEventsCinemaClient]]). */
   final case class WixEventsCinema(origin: String) extends TicketedSite
+  /** A hall on a Wix site whose Wix Events list holds films among other events, each sold on its event's page (the New Vic, Tisbury) ([[WixEventsCinemaClient]]). */
+  final case class WixMixedEventsCinema(origin: String) extends TicketedSite
+  /** Kino-Teatr, St Leonards: its day-to-day page, a card for each event with a film's facts line, synopsis and days ([[KinoTeatrClient]]). */
+  final case class KinoTeatr(origin: String) extends TicketedSite
+  /** Chiddingfold Village Hall Cinema: its home page's film cards and each film's Wix event page ([[ChiddingfoldCinemaClient]]). */
+  final case class ChiddingfoldCinema(origin: String) extends TicketedSite
   /** Leigh Film Factory's own site ([[LeighFilmFactoryClient]]). */
   final case class LeighFilmFactory(origin: String) extends TicketedSite
   /** The Sherborne Cinema's own site ([[SherborneCinemaClient]]). */
@@ -181,6 +187,9 @@ object UkFeed {
     "fullarton"      -> (Fullarton(_)),
     "wooCommerceCinema" -> (WooCommerceCinema(_)),
     "wixEventsCinema" -> (WixEventsCinema(_)),
+    "wixMixedEventsCinema" -> (WixMixedEventsCinema(_)),
+    "kinoTeatr" -> (KinoTeatr(_)),
+    "chiddingfoldCinema" -> (ChiddingfoldCinema(_)),
     "sherborneCinema" -> (SherborneCinema(_)),
     "peckhamplex"    -> (Peckhamplex(_)),
     "nickelLondon"   -> (NickelLondon(_))
