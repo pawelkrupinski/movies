@@ -163,7 +163,7 @@ class Trees:
         classes are this ref's, where another tree's (another sbt's project/) made the old ref recompile its build
         definition -- which needs the Scala 2.12 compiler bridge's sources, and main.yml's old-ref compile runs offline
         (Main #3325)."""
-        seed = self.seeds.nearest(sha, directory)
+        seed = self.borrowed_seed(sha, directory)
         if not seed:
             shutil.rmtree(os.path.join(part, TOOLS_DIR), ignore_errors=True)
             return
@@ -175,6 +175,15 @@ class Trees:
         machine.status(["python3", os.path.join(self.ctx.repo, "scripts", "zinc_orphans.py"), part])
         shutil.rmtree(os.path.join(part, TOOLS_DIR), ignore_errors=True)
         self.keep_classpath(seed, part, directory, apart)
+
+    def borrowed_seed(self, sha: str, directory: str) -> str:
+        """The nearest compiled tree, held against eviction for as long as this process runs: a layout reads it for
+        minutes, and another process's eviction (a tree unused for the grace, past the budget) removed one mid-copy --
+        ENOENT on its classpath, "laying out the head failed" (a what-if, 2026-12-06). One already gone is passed over."""
+        while True:
+            seed = self.seeds.nearest(sha, directory)
+            if not seed or self.eviction.borrow(seed):
+                return seed
 
     def copy_builds(self, seed: str, part: str) -> None:
         """Every module the ref has (each */src), as sbt-warm's seed reads them: a fixed list missed the scrapers and geodata."""
