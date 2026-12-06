@@ -266,7 +266,7 @@ CineworldDover	cineworld	x10r9-cineworld-cinema-dover	cineworld-dover
 CineworldRochester	cineworld	x079e-cineworld-cinema-rochester	cineworld-rochester
 CurzonCanterburyRiverside	curzon	CAN2	curzon-canterbury-riverside
 EmpireCinemaSandwich	wixEventsCinema	https://www.empiresandwich.co.uk	empire-cinema-sandwich
-GulbenkianTheatre	flicks	gulbenkian-theatre-canterbury	
+GulbenkianTheatre	gulbenkian	https://thegulbenkian.co.uk	gulbenkian-theatre-canterbury
 KavanaghCinemaHerneBay	savoy	https://kavanaghcinema.com/KavanaghCinema.dll/	kavanagh-herne-bay
 KinoHawkhurst	kinoDigital	https://www.kinodigital.co.uk/hawkhurst	kino-hawkhurst
 OdeonCinemaChatham	odeon	050	odeon-cinema-chatham
@@ -343,7 +343,7 @@ GenesisTowerHamlets	admitOneAllFilms	https://www.genesiscinema.co.uk/whatson/all
 InstituteOfContemporaryArts	spektrix	ica	institute-of-contemporary-arts
 Jw3Hampstead	spektrix	jw3	jw3-hampstead
 KilnKilburn	spektrix	tricycle	kiln-kilburn
-LeatherheadTheatreCinemaLeatherhead	flicks	leatherhead-theatre-cinema-leatherhead	
+LeatherheadTheatreCinemaLeatherhead	eventsCalendarCinema	https://theleatherheadtheatre.com|cinema	leatherhead-theatre-cinema-leatherhead
 LexiKensalRise	savoy	https://thelexicinema.co.uk/TheLexiCinema.dll/	lexi-kensal-rise
 LumiereRomford	cinesync	https://www.lumiereromford.com	lumiere-romford
 NovaCinemaWoking	novaCinema		nova-cinema-ambassadors-woking
@@ -602,7 +602,7 @@ WTWWhiteRiverCinema	wtwCinemas	https://wtwcinemas.co.uk/st-austell	white-river-s
 ArcCinemaDaventry	admitOnePanels	https://daventry.arccinema.co.uk/	arc-cinema-daventry
 CineworldRushdenLakes	cineworld	x125z-cineworld-cinema-rushden-lakes	cineworld-rushden
 ForumCinemaNorthampton	flicks	forum-northampton	
-NorthamptonFilmhouse	flicks	northampton-filmhouse-northampton	
+NorthamptonFilmhouse	northamptonFilmhouse	https://northamptonfilmhouse.com	northampton-filmhouse-northampton
 OdeonNorthampton	odeon	380	odeon-northampton
 SavoyCinemaCorby	savoy	https://savoycorby.co.uk/SavoyCorby.dll/	savoy-corby
 VueCinemasNorthampton	vue	10005	vue-cinemas-northampton
@@ -715,7 +715,7 @@ PlazaCinemaDorchester	admitOnePanels	https://dorchester.picturedromecinemas.co.u
 RegentChristchurch	spektrix	theregentchristchurch	regent-christchurch
 TheNewVicTisburyVillageHall	wixMixedEventsCinema	https://www.newvictisbury.com	the-new-vic-tisbury-village-hall
 TheRexCinemaWareham	admitOnePanels	https://www.therex.co.uk/whatson	rex-wareham
-TivoliTheatreWimborne	flicks	tivoli-wimborne-minster	
+TivoliTheatreWimborne	tivoliWimborne	https://www.tivoliwimborne.co.uk	tivoli-wimborne-minster
 VueCinemasPoole	vue	20000	vue-poole
 BakerStreetCinemaAbergavenny	jacroSite	https://abergavennycinema.co.uk	baker-street-cinema-abergavenny
 CineworldSpyttyParkNewport	cineworld	x078t-cineworld-cinema-newport-wales-spytty-park	cineworld-spytty-park-newport
@@ -735,7 +735,7 @@ EverymanCinemaYork	everyman	X06TJ	everyman-cinema-york
 HollywoodPlazaScarborough	wooCommerceCinema	https://northbayplayhouse.co.uk	hollywood-plaza-scarborough
 OdeonCinemaHarrogate	odeon	806	odeon-cinema-harrogate
 OdeonMiddlesbrough	odeon	395	odeon-middlesbrough
-PavilionCinemaWhitby	flicks	pavilion-whitby	
+PavilionCinemaWhitby	whitbyPavilion	https://whitbypavilion.co.uk	pavilion-whitby
 PocklingtonArtsCentre	ticketsolve	pocklingtonartscentre	pocklington-arts-centre
 RegentRedcar	admitOneSchedule	https://redcar.merlincinemas.co.uk/	regent-redcar
 RitzCinemaThirsk	savoy	https://ritzcinema.co.uk/RitzCinemaThirsk.dll/	ritz-thirsk
@@ -789,7 +789,7 @@ RegalPicturehouseHenley	picturehouse	011	regal-picturehouse-henley
 TheLightBanbury	glitterfish	https://banbury.thelight.co.uk	the-light-cinemas-banbury
 TheLivingRoomCinemaChippingNorton	admitOnePanels	https://thelivingroomcinemachippy.co.uk/whatson	the-living-room-cinema-chipping-norton
 TheOxfordCinemaCafe	cinesync	https://www.oxfordcinema.co.uk	cinema-oxford
-UltimatePicturePalaceOxford	flicks	ultimate-picture-palace-oxford	
+UltimatePicturePalaceOxford	uppCinema	https://uppcinema.com	ultimate-picture-palace-oxford
 VueCinemasBicester	vue	10087	vue-cinemas-bicester
 VueCinemasOxford	vue	10008	vue-cinemas-oxford
 CineworldStHelierJersey	cineworld	x06xu-cineworld-cinema-jersey	cineworld-st-helier-jersey

@@ -19,7 +19,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
       s"SRC $c|${c.displayName}|${c.pillName}|${c.opening}|${c.hashCode}|${c.slug}|${v.primary}|${v.flicksFallback}"
     }.mkString("\n")
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(dump.getBytes(StandardCharsets.UTF_8))
-    digest.map("%02x".format(_)).mkString shouldBe "abc1a4546f74aded3bfe7579d4addec2b0aeb6878cf7037e1a720ffe5edcf848"
+    digest.map("%02x".format(_)).mkString shouldBe "ae5ac87dc8c4a9793ede42385e15ce59f64f8521db18536b7a08e58dd09f6f67"
   }
 
   it should "hold the roster's own venue instances, each once" in {
@@ -38,6 +38,12 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
     primary("MalvernTheatres") shouldBe Some(UkFeed.EventsCalendarCinema("https://www.visitthemalverns.org", Some("cinema")))
     primary("AdamSmithTheatreKirkcaldy") shouldBe Some(UkFeed.Spektrix("onfife", Some("Adam Smith Theatre")))
     primary("WaterfrontGreenock") shouldBe Some(UkFeed.GatsbyBoxOffice("https://www.waterfrontcinema.co.uk", "X077J"))
+    primary("LeatherheadTheatreCinemaLeatherhead") shouldBe Some(UkFeed.EventsCalendarCinema("https://theleatherheadtheatre.com", Some("cinema")))
+    primary("TivoliTheatreWimborne") shouldBe Some(UkFeed.TivoliWimborne("https://www.tivoliwimborne.co.uk"))
+    primary("PavilionCinemaWhitby") shouldBe Some(UkFeed.WhitbyPavilion("https://whitbypavilion.co.uk"))
+    primary("UltimatePicturePalaceOxford") shouldBe Some(UkFeed.UltimatePicturePalace("https://uppcinema.com"))
+    primary("NorthamptonFilmhouse") shouldBe Some(UkFeed.NorthamptonFilmhouse("https://northamptonfilmhouse.com"))
+    primary("GulbenkianTheatre") shouldBe Some(UkFeed.Gulbenkian("https://thegulbenkian.co.uk"))
   }
 
   "UkFeed.parse" should "build each kind from its arguments, a Spektrix building optional" in {
@@ -60,6 +66,11 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
     UkFeed.parse("holyheadCinema", Seq("https://www.holyheadcinema.co.uk")) shouldBe UkFeed.HolyheadCinema("https://www.holyheadcinema.co.uk")
     UkFeed.parse("bridlingtonForum", Seq("https://www.bridforum.com")) shouldBe UkFeed.BridlingtonForum("https://www.bridforum.com")
     UkFeed.parse("veeziSessions", Seq("https://ticketing.eu.veezi.com", "a,b")) shouldBe UkFeed.VeeziSessions("https://ticketing.eu.veezi.com", "a,b")
+    UkFeed.parse("tivoliWimborne", Seq("https://x.example")) shouldBe UkFeed.TivoliWimborne("https://x.example")
+    UkFeed.parse("whitbyPavilion", Seq("https://x.example")) shouldBe UkFeed.WhitbyPavilion("https://x.example")
+    UkFeed.parse("uppCinema", Seq("https://x.example")) shouldBe UkFeed.UltimatePicturePalace("https://x.example")
+    UkFeed.parse("northamptonFilmhouse", Seq("https://x.example")) shouldBe UkFeed.NorthamptonFilmhouse("https://x.example")
+    UkFeed.parse("gulbenkian", Seq("https://x.example")) shouldBe UkFeed.Gulbenkian("https://x.example")
     UkFeed.parse("eventsCalendarCinema", Seq("https://totnescinema.co.uk/03")) shouldBe UkFeed.EventsCalendarCinema("https://totnescinema.co.uk/03")
     UkFeed.parse("eventsCalendarCinema", Seq("https://www.visitthemalverns.org", "cinema")) shouldBe UkFeed.EventsCalendarCinema("https://www.visitthemalverns.org", Some("cinema"))
     UkFeed.parse("gatsbyBoxOffice", Seq("https://www.waterfrontcinema.co.uk", "X077J")) shouldBe UkFeed.GatsbyBoxOffice("https://www.waterfrontcinema.co.uk", "X077J")
