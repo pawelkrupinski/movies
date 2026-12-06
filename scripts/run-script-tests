@@ -155,7 +155,6 @@ from governor.jvm_gate import JvmGate, compose_gate  # noqa: E402
 from script_tests.select.script_tests_found import Found, concurrency_heavy, declared_reads, discover  # noqa: E402
 from script_tests.select.script_tests_select import Options, Refused, Selection, git_in, heavy_only, select  # noqa: E402
 from script_tests import script_tests_linux as linux  # noqa: E402
-from script_tests import tree_slots  # noqa: E402
 from script_tests.script_tests_pool import Pool  # noqa: E402
 from script_tests.script_tests_run import Plan, Run, Settings, Width, govern, plan_run, provision, tools, widening  # noqa: E402
 from cli.tool_cli import header_usage  # noqa: E402
@@ -305,14 +304,11 @@ def run_on_linux(o: Options, s: Settings, env: MutableMapping[str, str], scratch
 def run_in_container(o: Options, s: Settings, env: MutableMapping[str, str], scratch: str, tests: List[str],
                      width: Width) -> int:
     inner = ["scripts/run-script-tests", "--jobs", str(width.jobs), "--timeout", o.timeout, "--stall", o.stall]
-    home = os.path.expanduser("~")
-    volume = env.get("RUN_SCRIPT_TESTS_LINUX_VOLUME") or tree_slots.CACHE_VOLUME
-    base = tree_slots.chosen_base(env, home, os.path.ismount(volume))
     c = linux.Container(o.root, LINUX_IMAGE_RECIPE, s.log_dir, inner + (["--tag", o.tag] if o.tag else []),
                         os.path.expanduser("~"), os.path.join(HERE, "linux-tree-sync.py"), scratch,
                         int(env.get("RUN_SCRIPT_TESTS_LINUX_SLOTS") or 4),
-                        int(env.get("RUN_SCRIPT_TESTS_LINUX_WAIT") or 1800), base,
-                        tree_slots.retired_bases(base, home), time.time())
+                        int(env.get("RUN_SCRIPT_TESTS_LINUX_WAIT") or 1800),
+                        os.path.join(HERE, "linux-tree-slots.py"))
     return linux.run(c, tests, say, time.sleep)
 
 

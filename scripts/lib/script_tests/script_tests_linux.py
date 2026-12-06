@@ -15,12 +15,11 @@ import os
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import IO, Callable, List, Optional, Sequence, Tuple
 
 from processes import machine
 from processes import tool_python
-from script_tests import tree_slots
 
 GIT_ENTRIES = ("config", "config.worktree", "HEAD", "ORIG_HEAD", "FETCH_HEAD", "commondir", "gitdir", "index",
                "packed-refs", "refs", "shallow", "info")
@@ -44,9 +43,8 @@ class Container:
     scratch: str  # the run's own directory: the build's log
     slots: int = 4
     wait: int = 1800
-    tree_base: str = ""  # where the slots live (tree_slots.chosen_base)
-    retired: Sequence[str] = ()  # bases no longer used, their idle slots removed too
-    now: float = 0.0  # the run's one reading of the wall clock
+    slots_tool: str = ""  # linux-tree-slots.py: chooses the slots' base and removes the idle slots
+    tree_base: str = ""  # the base it chose, set by ready()
 
 
 def runnable(path: str) -> bool:
@@ -159,7 +157,6 @@ class Slot:
         while True:
             tree = self.first_free(base, slots)
             if tree is not None:
-                self.evict_idle(tree)
                 return tree or None
             if machine.monotonic() >= deadline:
                 self.say(f"run-script-tests: every Linux tree slot is busy ({slots} under {base}, "
@@ -170,18 +167,6 @@ class Slot:
             said += 1
             self.sleep(2)
 
-    def evict_idle(self, own: str) -> None:
-        """Every other slot tree (of the base and the retired ones) idle for two days removed, each under its own lock."""
-        lockfiles = [os.path.join(b, f"slot-{n}.lock") for b in (self.c.tree_base, *self.c.retired)
-                     for n in range(self.c.slots)]
-        used = {p[:-len(".lock")]: os.stat(p).st_mtime for p in lockfiles if os.path.exists(p)}
-        for tree in tree_slots.idle_slots({p: t for p, t in used.items() if p != own and os.path.isdir(p)}, self.c.now):
-            lock = locked(tree + ".lock")
-            if lock is not None:
-                shutil.rmtree(tree, ignore_errors=True)
-                self.say(f"run-script-tests: removed the idle Linux tree {tree}")
-                lock.close()
-
     def first_free(self, base: str, slots: int) -> Optional[str]:
         return next((t for t in (self.try_slot(base, n) for n in range(slots)) if t is not None), None)
 
@@ -191,7 +176,7 @@ class Slot:
         if lock is None:
             return None
         self.held = lock
-        os.utime(lock.name)  # the slot's last use, read by evict_idle
+        os.utime(lock.name)  # the slot's last use, read by linux-tree-slots.py
         tree = self.tree = os.path.join(base, f"slot-{n}")
         return tree if self.synced(tree) else ""
 
@@ -274,6 +259,7 @@ def metadata_tar(common: str, own: str) -> List[str]:
 
 def run(c: Container, tests: Sequence[str], say: Say, sleep: Callable[[float], None]) -> int:
     """The tests in the container: its status, or 2 when no Docker, image or slot."""
+    c = replace(c, tree_base=answer(machine.output([sys.executable, c.slots_tool, c.home, str(c.slots)])))
     got = ready(c, say, sleep)
     if got is None:
         return 2
