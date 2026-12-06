@@ -143,6 +143,18 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     withClue("a frozen clock asks 40, 80, 120 … ms: ") { waits.toArray.toSeq.distinct shouldBe Seq(40L) }
   }
 
+  "a replay's page readers" should "read a recorded Flicks page whichever venue of the roster is on Flicks" in {
+    // Poland has no venue on Flicks: the market reader is the only reader of the page, and the sweep and the it tools read through these.
+    val page = "https://www.flicks.co.uk/movie/empire-of-the-sun/"
+    val html = java.nio.file.Files.readString(java.nio.file.Paths.get(
+      settings.FixtureRoot.RepositoryRelative.of("flicks/www.flicks.co.uk/movie/empire-of-the-sun.html")))
+    val leaf = new CountingLeaf { override def get(url: String): String = { super.get(url); if (url == page) html else "" } }
+    val wiring = wiringWith(None, leaf)
+    val reader = new services.cinemas.common.PageReaders(wiring.identityPageReaders).of(models.Multikino, page)
+      .getOrElse(fail("no reader for a Flicks page"))
+    reader.fetchFilmDetail(page).isDefined shouldBe true
+  }
+
   "the archive replay queue" should "answer a repeat enqueue from production's dedup cache, not the store" in {
     import services.tasks.EnqueueResult
     import services.tasktypes.TaskType
