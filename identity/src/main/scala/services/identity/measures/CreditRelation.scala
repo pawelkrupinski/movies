@@ -15,10 +15,14 @@ object CreditRelation {
     names.iterator.flatMap(_.split(",")).map(_.trim).filter(_.nonEmpty).toSeq
 
   /** A name in Latin letters: ICU's general Any-Latin transliteration, then to ASCII. Pinyin for
-   *  Han, ISO-style for Cyrillic, Greek, Georgian, …: no table of names. One instance per thread
-   *  (an ICU transliterator is not documented as safe to share). An ASCII name is its own Latin form ("Any-Latin;
-   *  Latin-ASCII" leaves it as it is): no transliteration -- ICU's, per name, was 297 of 5268 MB sampled over the agreement's
-   *  first apply of 100 clusters (2026-12-03), every name of it ASCII. */
+   *  Han, ISO-style for Cyrillic, Greek, Georgian, …: no table of names. One instance per thread, KEPT a thread-local
+   *  (2026-12-06): an ICU transliterator is not documented as safe to share, and ICU4J 79's rule-based one locks itself
+   *  per call (a `synchronized` block), so one shared instance would make the region threads take turns, and a pool
+   *  of instances is more code for the same. It holds no value of a unit of work, only a cache.
+   *
+   *  An ASCII name is its own Latin form ("Any-Latin; Latin-ASCII" leaves it as it is): no transliteration -- ICU's, per
+   *  name, was 297 of 5268 MB sampled over the agreement's first apply of 100 clusters (2026-12-03), every name of it
+   *  ASCII. */
   private val toLatin = ThreadLocal.withInitial(() => com.ibm.icu.text.Transliterator.getInstance("Any-Latin; Latin-ASCII"))
   private[identity] def latinized(name: String): String = if (isAscii(name)) name else toLatin.get.transliterate(name)
   private[identity] def isAscii(s: String): Boolean = { var i = 0; while (i < s.length && s.charAt(i) < 0x80) i += 1; i == s.length }
