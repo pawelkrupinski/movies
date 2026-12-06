@@ -133,10 +133,10 @@ check "actionlint missing: a workflow push BLOCKS, with the fix" "1 1" \
   "$(tool_push .github/workflows/x.yml actionlint PATH="$(path_without actionlint)") $(grep -c 'brew install actionlint' "$gate/err")"
 check "npm missing: the ESLint check BLOCKS, with the fix" "1 1" \
   "$(tool_push eslint.config.js eslint PATH="$(path_without npm)") $(grep -c 'npm not found' "$gate/err")"
-# ...when asked for: ESLint and actionlint run after landing, on Main (the owner, 2026-12-03; pre_push_plan.AFTER_LANDING),
-# so a push that does not ask for them by name (PREPUSH_AFTER_LANDING) needs neither tool
-check "...not asked for (after landing, on Main): npm or actionlint missing blocks nothing" "0 0 0 0" \
-  "$(tool_push eslint.config.js eslint PATH="$(path_without npm)" PREPUSH_AFTER_LANDING=) $(grep -c 'npm not found' "$gate/err") $(tool_push .github/workflows/x.yml actionlint PATH="$(path_without actionlint)" PREPUSH_AFTER_LANDING=) $(grep -c 'brew install actionlint' "$gate/err")"
+# ...when asked for: actionlint runs after landing, on Main (the owner, 2026-12-03; pre_push_plan.AFTER_LANDING; ESLint came
+# back before landing 2026-12-06), so a push that does not ask for it by name (PREPUSH_AFTER_LANDING) needs no actionlint
+check "...not asked for (after landing, on Main): actionlint missing blocks nothing" "0 0" \
+  "$(tool_push .github/workflows/x.yml actionlint PATH="$(path_without actionlint)" PREPUSH_AFTER_LANDING=) $(grep -c 'brew install actionlint' "$gate/err")"
 # timezonefinder: Homebrew's python3 has none and refuses a pip install (PEP 668); 2026-11-17 an agent skipped the drift
 # check for it. The check builds the pinned venv itself (scripts/timezonefinder-python) and blocks only when it cannot.
 . "$REPO_ROOT/scripts/timezonefinder-python-stub.sh"; timezonefinder_python_stub "$gate/notzf"

@@ -24,7 +24,7 @@ COPIED = ("scripts/hooks/pre-push", "scripts/hooks/local-tests.txt", "scripts/ho
     if line and not line.startswith("#"))
 
 
-SBT = "sbt itrest itidentity e2ecorpus"  # the sbt share's checks (precommit_share.SBT_CHECKS)
+SBT = "sbt identity itrest itidentity e2ecorpus"  # the sbt share's checks (precommit_share.SBT_CHECKS)
 
 
 class PrecommitShareTest(cli_harness.ToolCase):
@@ -76,11 +76,10 @@ class PrecommitShareTest(cli_harness.ToolCase):
         # the owner, 2026-12-06: the identity area, itrest and itidentity run before landing again (the drift guards stay on Main)
         self.change("identity/src/main/scala/services/identity/Resolver.scala")
         self.assertEqual("nosync", self.checks("rest"))
-        self.assertEqual("sbt itrest itidentity", self.checks("sbt"))
-        self.assertEqual("identity", self.checks("identity"))
+        self.assertEqual("sbt identity itrest itidentity", self.checks("sbt"))
         self.assertEqual("nosync sbt identity", self.checks("plan"))
         self.assertEqual(f"PREPUSH_MODE=--checks-only PREPUSH_RANGE={self.merge_base()}..HEAD PREPUSH_HEAVY_ROWS=1 "
-                         f"PREPUSH_ELSEWHERE=identity {SBT}", self.env_of("rest"))
+                         f"PREPUSH_ELSEWHERE={SBT}", self.env_of("rest"))
         self.assertTrue(self.env_of("identity").endswith("PREPUSH_ONLY=identity"))
 
     def test_a_batchs_fast_check_is_all_the_rests(self) -> None:
@@ -136,17 +135,16 @@ class PrecommitShareTest(cli_harness.ToolCase):
     def test_the_rest_and_the_sbt_share_run_every_check_once_between_them(self) -> None:
         # THE UNION (landing-time item 3, 2026-12-04): the two jobs of the landing check together run exactly what the one
         # job ran -- no check twice, none left out -- for a change reaching the linters, the scripts, sbt and the heavy rows
-        # (and, since 2026-12-06, the identity area: its own share)
+        # (and, since 2026-12-06, the identity area, in the sbt share)
         for path in ("docs/notes.md", "scripts/ci/x.py", "web/src/main/twirl/views/x.scala.html",
                      "worker/src/main/scala/services/movies/A.scala", "identity/src/main/scala/services/identity/Resolver.scala",
                      "build.sbt", "scripts/nosync-report", ".github/workflows/ci.yml"):
             with self.subTest(path=path):
                 self.change(path)
                 rest, sbt = self.checks("rest").split(), self.checks("sbt").split()
-                area = self.checks("identity").split()
-                self.assertEqual([], [c for c in rest if c in sbt + area], "a check in two shares")
+                self.assertEqual([], [c for c in rest if c in sbt], "a check in both shares")
                 self.assertEqual([], [c for c in sbt if c not in SBT.split()], "a share-sbt check that is no sbt check")
-                self.assertEqual(sorted(self.selection()), sorted(rest + sbt + area))
+                self.assertEqual(sorted(self.selection()), sorted(rest + sbt))
 
     def test_unknown_shares_and_commands_are_refused(self) -> None:
         for what, share in (("checks", "oldrefs"), ("checks", "page"), ("checks", "everything"), ("env", "heavy"),
