@@ -53,10 +53,8 @@ class PerformanceBudgetsSpec extends AnyFlatSpec with Matchers with ScratchDirec
   /** The failure `check` raises on `actual`, or None when it passes. The made-up figures of this spec are
    *  recorded to a temp file: the real report is what CI uploads and `adopt-ci-budgets` reads. */
   private def verdict(budget: PerformanceBudget, actual: Long): Option[String] =
-    PerformanceBudget.Report.isolated(Fixtures) {
-      try { budget.check(actual); None }
-      catch { case e: TestFailedException => Some(e.getMessage) }
-    }
+    try { budget.check(actual, report = PerformanceBudget.Report(Fixtures)); None }
+    catch { case e: TestFailedException => Some(e.getMessage) }
 
   "an allocation budget" should "fail above measured times its upper factor, as a regression" in {
     val b = bytes("path", measured = 1000)
