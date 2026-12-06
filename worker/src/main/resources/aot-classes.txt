@@ -9852,6 +9852,7 @@ services.cinemas.uk.ChiddingfoldCinemaParser$$anon$1
 services.cinemas.uk.ChiddingfoldCinemaParser$Card
 services.cinemas.uk.ChiddingfoldCinemaParser$Card$
 services.cinemas.uk.CinemaCloudClient
+services.cinemas.uk.CinemaCloudClient$
 services.cinemas.uk.CinemaCloudFilmPage
 services.cinemas.uk.CinemaCloudFilmPage$
 services.cinemas.uk.CinemaCloudFilmPage$$anon$1
