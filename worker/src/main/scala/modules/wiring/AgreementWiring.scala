@@ -39,7 +39,7 @@ trait AgreementWiring { self: WorkerWiring =>
    *  asked once through the store alone to fill the index (never live), and filed. */
   lazy val agreementSearchFilings: services.identity.agreement.SearchFilings = {
     val reads  = services.identity.vocabulary.ObservationReads.ofSearches()
-    val stored = new services.identity.AskedSearches(storedLookups(reads), reads)
+    val stored = storedLookups(reads)
     new services.identity.agreement.SearchFilings(reads, prime = query => { val _ = stored.candidates(query) },
       file = familyAnswerStore.fileSearch)
   }
@@ -87,7 +87,7 @@ trait AgreementWiring { self: WorkerWiring =>
         // the fill's resolve of a cluster alone asks what the model's whole-corpus resolve never did: read as the model
         // reads (the store, else live), never from the store alone, where those questions were gaps nothing asked
         // the live stage's searches asked into its index of what each read
-        tmdb = searchFilings.fold(cutoverLookups())(index => new services.identity.AskedSearches(cutoverLookups(index.reads), index.reads)),
+        tmdb = searchFilings.fold(cutoverLookups())(index => cutoverLookups(index.reads)),
         tmdbOf = imdbId => identityTmdbStore.foundFirst(imdbId).toAnswer, stored = stored, clock = stageClock,
         normalizer = titleNormalizer, identities = AgreementWiring.identities(country.code),
         listedOn = filmwebProgrammes.flatMap(_ => AgreementWiring.listedOn(country.code)),

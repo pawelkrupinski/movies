@@ -224,8 +224,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     TmdbStoreWrites.search(tmdb, TmdbStore.titleSearchId("en", "Swan Lake"), Seq(Hit(1702782, "Swan Lake", None, Some(2025), 1.0)))
     TmdbStoreWrites.search(tmdb, TmdbStore.titleSearchId("en", "Giselle"), Seq(Hit(1702790, "Giselle", None, Some(2025), 1.0)))
     Seq(1702782, 1702790).foreach(TmdbStoreWrites.film(tmdb, _, 2025))
-    wired(worker, reads => new services.identity.AskedSearches(
-      new services.lookupfill.StoredTmdbLookups(tmdb, "en", services.identity.UnansweredTmdbLookups, reads), reads))
+    wired(worker, reads => new services.lookupfill.StoredTmdbLookups(tmdb, "en", services.identity.UnansweredTmdbLookups, reads))
     // the replay: the recording's answers, each search asked through the harness's own reads
     val replay = new FamilyAnswerStore(new InMemoryTmdbDocuments, clock)
     wired(replay, reads => new IdentityDrift.SearchReads(swanLakeLookups(), reads, "en"))

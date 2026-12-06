@@ -6,18 +6,25 @@ package services.identity.vocabulary
  * value changed: `TmdbStore.onChanged`; or a venue page read anew: the worker's `services.identityvenuepages.VenuePageIndex`), the model re-reads
  * exactly the questions that read it ([[changedBy]]).
  *
- * Filled while the model asks (the source that reads the store names the question -- the batch adapter's store,
- * `StoredTmdbLookups.fetch`, each question of its round in turn -- and the store's readers name the keys): the question
- * being asked is each thread's own. A model batch asks each question once (`BatchAnswers`), so two asks of one question
- * never file over each other. A question read again is filed again, so a key it no longer reads is dropped
- * when its question is next asked ([[forget]]). Its fetch's position on the change feed ([[position]]) is the version
- * it read: a change after it wakes the question, whoever filed it (the owner, 2026-12-05: "never allow a relevant fact
- * arriving to be missed"); only a read that began at or after a change observed it.
+ * Filled while the model asks: the source that reads the store begins the [[reading]] of each question it answers (the
+ * batch adapter's store, `StoredTmdbLookups.fetch`, each question of its round in turn; a venue's page,
+ * `VenueDetails.detail`) and names each key its answer reads through the [[ObservationReads.Reading]] that returns -- a
+ * value handed down, no thread's hidden state. A model batch asks each question once (`BatchAnswers`), so two asks of one question never file over each
+ * other. A question read again is filed again, so a key it no longer reads is dropped when its question is next asked
+ * ([[forget]]). Its fetch's position on the change feed ([[position]]) is the version it read: a change after it wakes
+ * the question, whoever filed it (the owner, 2026-12-05: "never allow a relevant fact arriving to be missed"); only a
+ * read that began at or after a change observed it.
+ *
+ * `keeps` says which questions this index keeps: every one, the searches alone ([[ofSearches]]), or none ([[Untracked]]).
  */
-class ObservationReads private[identity] (keysOf: java.util.concurrent.ConcurrentHashMap[Question, ObservationReads.Asked]) {
-  import ObservationReads.{Asked, Readers}
-  def this() = this(new java.util.concurrent.ConcurrentHashMap[Question, ObservationReads.Asked]())
-  private val asking  = new ThreadLocal[Option[Question]] { override def initialValue() = None }
+class ObservationReads private[identity] (keysOf: java.util.concurrent.ConcurrentHashMap[Question, ObservationReads.Asked],
+                                          keeps: ObservationReads.Keeps) {
+  import ObservationReads.{Asked, Keeps, Readers, Reading}
+  def this() = this(new java.util.concurrent.ConcurrentHashMap[Question, ObservationReads.Asked](), ObservationReads.Keeps.Every)
+  private[identity] def this(keysOf: java.util.concurrent.ConcurrentHashMap[Question, ObservationReads.Asked]) = this(keysOf, ObservationReads.Keeps.Every)
+
+  /** Does it keep what a venue's page reads? A reader asks before it builds the page's question and key. */
+  def keepsPages: Boolean = keeps == Keeps.Every
   // Each key's readers under ONE string of it: the stores build a key afresh on every read (`TmdbStore.keyOf`, a venue
   // page's), and a question's set held the copy its own read made -- one string per (question, key) pair, the same
   // document named by every question reading it: on PL's model ~16% of the live set (JFR old-object samples, 2026-11-16).
@@ -29,38 +36,31 @@ class ObservationReads private[identity] (keysOf: java.util.concurrent.Concurren
   // fetched before it, which read the document as it was.
   private val ticks = new java.util.concurrent.atomic.AtomicLong()
 
-  /** The change feed's position now: a question its fetch reads from here ([[asking]]) is woken by every change announced
-   *  after it -- one between a round's batched read of the store and the question's own ask too. */
+  /** The change feed's position now: a question read from here ([[reading]]) is woken by every change announced after
+   *  it -- one between a round's batched read of the store and the question's own reading too. */
   def position(): Long = ticks.get()
 
-  /** Run `body` as the asking of `question`, its fetch begun now: every key this thread reads meanwhile is that question's. */
-  def asking[A](question: Question)(body: => A): A = asking(question, ticks.incrementAndGet())(body)
-
-  /** [[asking]] of a search, a film's record or a venue's page, from the feed's position `at` (by default the fetch
-   *  beginning now): the questions a source names by what they ask, not by [[Question]]. */
-  def askingSearch[A](query: CandidateQuery, at: Long = ticks.incrementAndGet())(body: => A): A = asking(Question.Candidate(query), at)(body)
-  def askingRecord[A](tmdbId: Int, at: Long = ticks.incrementAndGet())(body: => A): A          = asking(Question.FilmRecord(tmdbId), at)(body)
-  def askingPage[A](page: models.ListingKey, at: Long = ticks.incrementAndGet())(body: => A): A = asking(Question.VenuePage(page), at)(body)
-
-  /** Run `body` as the asking of `question`, read from the feed's position `at` ([[position]], taken as its fetch began):
-   *  every key this thread reads meanwhile is that question's, and a change announced after `at` wakes it. */
-  def asking[A](question: Question, at: Long)(body: => A): A = {
-    forget(question)
-    keysOf.put(question, new Asked(at, Set.empty))
-    val outer = asking.get
-    asking.set(Some(question))
-    try body finally asking.set(outer)
-  }
-
-  /** The store read `key` for the question this thread is asking, if any. Every store read of a model passes here, so
-   *  it builds no closure or option of its own, and a key its question already read files nothing (`SearchFilingsSpec`'s
-   *  heap budget): only a key new to the question is filed, its entries swapped by compute. */
-  def read(key: String): Unit = {
-    val question = asking.get
-    if (question.isDefined) {
-      val asked = keysOf.get(question.get)
-      if (asked == null || !asked.reads(key)) filed(question.get, key)
+  /** `question` asked anew, read from the feed's position `at` ([[position]], taken as its fetch began; by default the
+   *  read beginning now): what it read before is forgotten, a change announced after `at` wakes it, and every key its
+   *  answer reads is named through the [[Reading]] returned. A question this index does not keep reads into nothing. */
+  def reading(question: Question, at: Long = ticks.incrementAndGet()): Reading =
+    if (!keeps.keeps(question)) ObservationReads.Ignored
+    else {
+      forget(question)
+      keysOf.put(question, new Asked(at, Set.empty))
+      key => read(question, key)
     }
+
+  /** [[reading]] of a search, or of a film's record: the questions a store names by what they ask. */
+  def readingSearch(query: CandidateQuery, at: Long = ticks.incrementAndGet()): Reading = reading(Question.Candidate(query), at)
+  def readingRecord(tmdbId: Int, at: Long = ticks.incrementAndGet()): Reading            = reading(Question.FilmRecord(tmdbId), at)
+
+  /** The store read `key` for `question`. Every store read of a model passes here, so it builds no closure or option of
+   *  its own, and a key its question already read files nothing (`SearchFilingsSpec`'s heap budget): only a key new to
+   *  the question is filed, its entries swapped by compute. */
+  private def read(question: Question, key: String): Unit = {
+    val asked = keysOf.get(question)
+    if (asked == null || !asked.reads(key)) filed(question, key)
   }
 
   // No closure per filing: each holder's set swapped by compare-and-set, the maps' entries made by shared functions. A
@@ -156,17 +156,24 @@ object ObservationReads {
     def add(key: String): Unit = { var was = held.get; while (!was(key) && !held.compareAndSet(was, was + key)) was = held.get }
   }
 
-  /** An index of the searches alone (`agreement.SearchFilings`): a record or a page asked under it names nothing. */
-  def ofSearches(): ObservationReads = new ObservationReads {
-    override def asking[A](question: Question, at: Long)(body: => A): A = question match {
-      case _: Question.Candidate => super.asking(question, at)(body)
-      case _                     => body
+  /** One question's reading ([[ObservationReads.reading]]): names each store key its answer reads. */
+  type Reading = String => Unit
+  /** A reading nobody keeps: of a question its index does not track. */
+  val Ignored: Reading = _ => ()
+
+  /** Which questions an index keeps. */
+  enum Keeps {
+    case Every, Searches, Nothing
+    def keeps(question: Question): Boolean = this match {
+      case Every    => true
+      case Searches => question.isInstanceOf[Question.Candidate]
+      case Nothing  => false
     }
   }
 
+  /** An index of the searches alone (`agreement.SearchFilings`): a record or a page read under it names nothing. */
+  def ofSearches(): ObservationReads = new ObservationReads(new java.util.concurrent.ConcurrentHashMap[Question, Asked](), Keeps.Searches)
+
   /** Reads nothing: a reader nobody tracks -- nor any question it asks, whose keys would be held for no one. */
-  val Untracked: ObservationReads = new ObservationReads {
-    override def read(key: String): Unit = ()
-    override def asking[A](question: Question, at: Long)(body: => A): A = body
-  }
+  val Untracked: ObservationReads = new ObservationReads(new java.util.concurrent.ConcurrentHashMap[Question, Asked](), Keeps.Nothing)
 }

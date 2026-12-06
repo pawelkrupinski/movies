@@ -8,7 +8,7 @@ import services.identity.vocabulary.{CandidateQuery, ObservationReads, Question}
  * PER-SEARCH FILING IDS (docs/design/search-filing-ids.md): each TMDB search is filed under its own id
  * ([[services.identity.vocabulary.Dependency.searchId]]), so a filing re-reads only the kept receipts naming that search.
  * A store files DOCUMENTS, so this holds the stage's own index of which TMDB store documents each search read: the
- * stage's TMDB lookups ask every search inside [[ObservationReads.asking]] ([[services.identity.AskedSearches]]), and a
+ * stage's TMDB lookups read every search into it ([[ObservationReads.reading]], the searches alone: `ofSearches`), and a
  * document's filing names the searches it can move ([[searchesReading]]) -- its root, a hit's film, a person, a
  * suggestion's find, whatever lay below it when it was read.
  *

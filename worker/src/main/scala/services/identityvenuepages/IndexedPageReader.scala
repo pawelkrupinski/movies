@@ -2,7 +2,6 @@ package services.identityvenuepages
 
 import services.lookupfill.{LookupGap, LookupGaps}
 import services.cinemas.common.{FilmDetail, PageReader}
-import services.identity.vocabulary.ObservationReads
 import tools.LookupQuery
 
 /**
@@ -10,8 +9,7 @@ import tools.LookupQuery
  * but the fetch is the wrapped reader's. A page not read yet is a gap — `Answer.Unknown` to the model, which re-asks it
  * when the read is announced — never a failure and never a live fetch.
  */
-final class IndexedPageReader(underlying: PageReader, index: VenuePageIndex, gaps: LookupGaps,
-                              reads: ObservationReads = ObservationReads.Untracked) extends PageReader {
+final class IndexedPageReader(underlying: PageReader, index: VenuePageIndex, gaps: LookupGaps) extends PageReader {
 
   override def ownVenue: Option[models.Cinema]  = underlying.ownVenue
   override def detailGroup: String              = underlying.detailGroup
@@ -21,7 +19,6 @@ final class IndexedPageReader(underlying: PageReader, index: VenuePageIndex, gap
 
   override def fetchFilmDetail(ref: String): Option[FilmDetail] = {
     val key = VenuePageIndex.keyOf(detailGroup, ref)
-    reads.read(key)
     index.answer(underlying, ref).getOrElse {
       gaps.record(LookupQuery(key)); throw new LookupGap(key)
     }

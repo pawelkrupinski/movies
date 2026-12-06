@@ -164,7 +164,7 @@ class AnswerFeedSpec extends AnyFlatSpec with Matchers {
     tmdb.question(TmdbStore.titleSearchId("pl", "lalka"), Seq(Hit(9, "Lalka", None, Some(1968), 1.0)))
     tmdb.question(TmdbStore.titleSearchId("pl", "akira"), Seq(Hit(10, "Akira", None, Some(1988), 1.0)))
     film(9, 1968); film(10, 1988)
-    val asked = new AskedSearches(new services.lookupfill.StoredTmdbLookups(tmdb, "pl", UnansweredTmdbLookups, reads), reads)
+    val asked = new services.lookupfill.StoredTmdbLookups(tmdb, "pl", UnansweredTmdbLookups, reads)
     Seq(lalka, akira).foreach(asked.candidates)
     val before = families.version
     // the hit's film: no record any verdict reads, yet it moves what the search answers (the hole of 2.2; prod

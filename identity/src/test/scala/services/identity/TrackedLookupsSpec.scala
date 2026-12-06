@@ -22,9 +22,9 @@ class TrackedLookupsSpec extends AnyFlatSpec with Matchers {
     val asked   = new ConcurrentLinkedQueue[CandidateQuery]()
     def hasDetail(listing: Listing): Boolean = false
     def detail(listing: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
-    def candidates(query: CandidateQuery): Answer[Seq[Hit]] = reads.asking(Question.Candidate(query)) {
+    def candidates(query: CandidateQuery): Answer[Seq[Hit]] = {
       asked.add(query)
-      reads.read("q:" + query.sortKey)
+      reads.reading(Question.Candidate(query))("q:" + query.sortKey)
       Answer.Known(answers.get.getOrElse(query, Nil))
     }
     def film(id: Int): Answer[Option[Film]] = Answer.Known(None)

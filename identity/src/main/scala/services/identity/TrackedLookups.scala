@@ -10,7 +10,7 @@ import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, O
  *
  *  It holds no answer across asks: one model batch's answers are its [[BatchAnswers]]', which every reader of the
  *  batch shares on every thread and which asks each question once -- so two regions never ask one question at once
- *  (bd250e9980: two asks of one question at once dropped each other's keys, [[ObservationReads.asking]] forgetting
+ *  (bd250e9980: two asks of one question at once dropped each other's keys, its reading ([[ObservationReads.reading]]) forgetting
  *  what the question read before, and a change to one woke nothing). */
 final class TrackedLookups(inner: IdentityLookups, reads: ObservationReads,
                            batchReads: BatchReads = BatchReads.Off) extends ForwardingIdentityLookups(inner) {

@@ -13,9 +13,9 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
 
   private val (earlier, filer, later) = (CandidateQuery.Title("Before"), CandidateQuery.Title("Filer"), CandidateQuery.Title("After"))
   private def asked(reads: ObservationReads, query: CandidateQuery)(body: => Unit = ()) =
-    reads.asking(Question.Candidate(query)) { reads.read("k"); body }
+    { reads.reading(Question.Candidate(query))("k"); body }
   /** A live ask's filing of "k" on the thread asking `query`, as the batch adapter's live asks ran (`ModelLookups`). */
-  private def filedBy(reads: ObservationReads, query: CandidateQuery, at: Long) = reads.asking(Question.Candidate(query), at)(reads.changed())
+  private def filedBy(reads: ObservationReads, query: CandidateQuery, at: Long) = { reads.reading(Question.Candidate(query), at); reads.changed() }
 
   "a change" should "wake every question whose read began before it, and none whose read began after" in {
     val reads = new ObservationReads
@@ -32,7 +32,7 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     val reads  = new ObservationReads
     val round  = reads.position()
     val change = filedBy(reads, filer, round)
-    reads.asking(Question.Candidate(filer), reads.position())(reads.read("k")) // the read-back
+    reads.reading(Question.Candidate(filer), reads.position())("k") // the read-back
     reads.changedBy(Map("k" -> change)).queries shouldBe empty
   }
 
@@ -46,10 +46,10 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     val thread = java.util.concurrent.Executors.newSingleThreadExecutor()
     try {
       def lateFiling[C](file: => C) =
-        thread.submit((() => reads.asking(question, round) { started.countDown(); answered.await(); file }): java.util.concurrent.Callable[C])
+        thread.submit((() => { reads.reading(question, round); started.countDown(); answered.await(); file }): java.util.concurrent.Callable[C])
       val late = lateFiling(reads.changed())
       started.await()
-      reads.asking(question, reads.position())(reads.read("k")) // the read-back, before the slow ask files
+      reads.reading(question, reads.position())("k") // the read-back, before the slow ask files
       answered.countDown()
       reads.changedBy(Map("k" -> late.get())).queries shouldBe Set(filer)
     } finally thread.shutdownNow()
@@ -58,7 +58,8 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
   // Origin excuses no one: a question that filed a key and has not read it since read it before its own filing.
   "a question's own filing it never read back" should "wake it" in {
     val reads = new ObservationReads
-    val change = reads.asking(Question.Candidate(filer)) { reads.read("k"); reads.changed() }
+    reads.reading(Question.Candidate(filer))("k")
+    val change = reads.changed()
     reads.changedBy(Map("k" -> change)).queries shouldBe Set(filer)
   }
 
@@ -92,7 +93,7 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
   "a key every question reads" should "be held as one string, whichever copy of it each read named" in {
     val reads = new ObservationReads
     // each store read builds its key afresh: three questions, three equal strings
-    Seq(earlier, filer, later).foreach(query => reads.asking(Question.Candidate(query))(reads.read(new String("tmdb_films:603"))))
+    Seq(earlier, filer, later).foreach(query => reads.reading(Question.Candidate(query))(new String("tmdb_films:603")))
     reads.keyObjects shouldBe 1
     reads.changedBy(Seq("tmdb_films:603")).queries shouldBe Set(earlier, filer, later)
     reads.forget(Question.Candidate(earlier))
@@ -106,10 +107,9 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     // (an option, three closures, a copy of the question's keys) was noise enough to cross the index's heap budget
     // (SearchFilingsSpec, Main #3158 and #3162: 14.06 MB of 14.00)
     val reads = new ObservationReads
-    val bytes = reads.asking(Question.Candidate(CandidateQuery.Title("lalka"))) {
-      reads.read("tmdb_films:603")
-      tools.costs.AllocationMeter.median(warmups = 3, runs = 5)((1 to 10000).foreach(_ => reads.read("tmdb_films:603")))
-    }
+    val reading = reads.reading(Question.Candidate(CandidateQuery.Title("lalka")))
+    reading("tmdb_films:603")
+    val bytes = tools.costs.AllocationMeter.median(warmups = 3, runs = 5)((1 to 10000).foreach(_ => reading("tmdb_films:603")))
     bytes should be < 10000L
     reads.keys shouldBe 1
   }
@@ -126,7 +126,7 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
       done.foreach(_.get())
     }
     try {
-      together(query => reads.asking(Question.Candidate(query))(keys.foreach(reads.read)))
+      together { query => val asked = reads.reading(Question.Candidate(query)); keys.foreach(asked) }
       keys.foreach(key => reads.changedBy(Seq(key)).queries shouldBe questions.toSet)
       reads.keys shouldBe keys.size
       reads.keyObjects shouldBe keys.size
@@ -145,7 +145,9 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     val index = new ForgetsAfterFirstEntry(onFirstEntry)
     val reads = new ObservationReads(index)
     onFirstEntry.set(() => reads.forget(question))
-    reads.asking(question) { reads.forget(question); reads.read("k") }
+    val reading = reads.reading(question)
+    reads.forget(question)
+    reading("k")
     reads.tracks(question) shouldBe true
     reads.changedBy(Seq("k")).queries shouldBe Set(earlier)
     reads.forget(question)

@@ -383,15 +383,16 @@ object IdentityDrift {
     changed.queries.toSeq.map(q => TmdbStore.keyOf(TmdbKind.Query, TmdbStore.questionId(language, q))).sorted ++
       changed.films.toSeq.sorted.map(f => TmdbStore.keyOf(TmdbKind.Film, f.toString))
 
-  /** `inner`, each TMDB search asked inside `reads`' asking of it, reading the store documents the replay's fill files it
-   *  by ([[filingKeys]]): its root, and each hit's film -- as the worker's store lookups read them into the live stage's
-   *  index (`AskedSearches` over `StoredTmdbLookups`), so a filing of either names the searches that read it
+  /** `inner`, each TMDB search read into `reads` as the store documents the replay's fill files it by ([[filingKeys]]):
+   *  its root, and each hit's film -- as the worker's store lookups read them into the live stage's index
+   *  (`StoredTmdbLookups`' readings), so a filing of either names the searches that read it
    *  ([[agreement.SearchFilings.searchesReading]]). */
   final class SearchReads(inner: IdentityLookups, reads: vocabulary.ObservationReads, language: String) extends ForwardingIdentityLookups(inner) {
-    override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = reads.asking(Question.Candidate(query)) {
-      val answer = inner.candidates(query)
-      reads.read(TmdbStore.keyOf(TmdbKind.Query, TmdbStore.questionId(language, query)))
-      answer.answered.foreach(_.foreach(hit => reads.read(TmdbStore.keyOf(TmdbKind.Film, hit.tmdbId.toString))))
+    override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = {
+      val reading = reads.reading(Question.Candidate(query))
+      val answer  = inner.candidates(query)
+      reading(TmdbStore.keyOf(TmdbKind.Query, TmdbStore.questionId(language, query)))
+      answer.answered.foreach(_.foreach(hit => reading(TmdbStore.keyOf(TmdbKind.Film, hit.tmdbId.toString))))
       answer
     }
   }

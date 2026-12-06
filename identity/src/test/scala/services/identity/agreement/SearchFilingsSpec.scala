@@ -66,7 +66,7 @@ class SearchFilingsSpec extends AnyFlatSpec with Matchers {
     // the test JVM does meanwhile (a used-heap reading after collections did not: 3.6 MB alone, 6.7 MB beside the other specs)
     var index: ObservationReads = null
     val bytes = tools.costs.AllocationMeter.medianFrom(warmups = 2, runs = 3)(new ObservationReads) { reads =>
-      searches.foreach { case (question, documents) => reads.asking(question)(documents.foreach(document => reads.read(new String(document)))) }
+      searches.foreach { case (question, documents) => { val reading = reads.reading(question); documents.foreach(document => reading(new String(document))) } }
       index = reads
     }
     index.keys should be > 15000
@@ -87,6 +87,6 @@ object SearchFilingsSpec {
     val filed  = mutable.ArrayBuffer.empty[CandidateQuery]
     val index: SearchFilings = new SearchFilings(reads, query => { primed += query; ask(query, s"primed:${Dependency.queryId(query)}") }, filed += _)
     /** `query` asked, reading `documents`. */
-    def ask(query: CandidateQuery, documents: String*): Unit = reads.asking(Question.Candidate(query))(documents.foreach(reads.read))
+    def ask(query: CandidateQuery, documents: String*): Unit = { val asked = reads.reading(Question.Candidate(query)); documents.foreach(asked) }
   }
 }
