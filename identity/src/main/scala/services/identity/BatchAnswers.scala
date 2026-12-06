@@ -17,8 +17,12 @@ import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, Q
  * the same thread) is asked again. A failed ask holds nothing: the next reader asks again. A question [[released]]
  * (no listing held asks it any more) is forgotten here too, so a later reader asks, and its reads are filed, anew.
  */
-final class BatchAnswers(inner: IdentityLookups) extends ForwardingIdentityLookups(inner) {
-  private val held = new ConcurrentHashMap[Question, BatchAnswers.Asking]()
+final class BatchAnswers private (inner: IdentityLookups, held: ConcurrentHashMap[Question, BatchAnswers.Asking])
+    extends ForwardingIdentityLookups(inner) {
+  def this(inner: IdentityLookups) = this(inner, new ConcurrentHashMap[Question, BatchAnswers.Asking]())
+
+  /** One resolve of the batch: read through `inner`'s resolve ([[IdentityLookups.inResolve]]), its answers the batch's. */
+  override def inResolve[A](body: IdentityLookups => A): A = inner.inResolve(resolving => body(new BatchAnswers(resolving, held)))
 
   /** `question`'s one answer this batch: held, being asked by another thread (waited for), or asked now by `ask`. */
   private def once[A](question: Question)(ask: => Answer[A]): Answer[A] = {

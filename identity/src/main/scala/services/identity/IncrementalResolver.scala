@@ -75,13 +75,12 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
   /** Several events at once — listings scraped (a venue's, or a whole corpus at boot), listings gone and answers that
    *  landed together — resolving a family they all touch once, not once per event, a bounded batch at a time. */
   def batch(seen: Seq[Listing] = Nil, gone: Seq[ListingKey] = Nil, answered: AnswersChanged = AnswersChanged.Empty): Unit =
-    lookups.inBatch(drained(seen, gone, answered))
-
-  private def drained(seen: Seq[Listing], gone: Seq[ListingKey], answered: AnswersChanged): Unit = {
     // One batch, one version of every answer: the context's refresh and every region resolved in it read them through
     // one `BatchAnswers` (docs/design/resolver-answer-snapshot.md, stage 2); an answer filed meanwhile is the next
     // batch's event.
-    val answers = new BatchAnswers(lookups)
+    lookups.inBatch(batchLookups => drained(seen, gone, answered, new BatchAnswers(batchLookups)))
+
+  private def drained(seen: Seq[Listing], gone: Seq[ListingKey], answered: AnswersChanged, answers: IdentityLookups): Unit = {
     val left    = gone.filter(isHeld)
     // two listings under one key in a batch: the one a whole resolve keeps, the smallest by the total order
     // ([[Listing.distinct]]) — never the last to arrive
@@ -117,10 +116,10 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
    *  Families decided under another rules version stand for nothing. Under the same version but other title rules -- the
    *  country's, which the version leaves out ([[TitleRuleRecord]]) -- a family stands only when it also reads the title
    *  rules as it read them ([[TitleRuleChange]]): a title-rule change re-resolves the families that read what it moved. */
-  def restore(taken: Seq[Listing]): Unit = lookups.inBatch {
+  def restore(taken: Seq[Listing]): Unit = lookups.inBatch { batchLookups =>
     val listings = IncrementalResolver.onePerKey(taken)
     // A take-up is one batch: one version of every answer it reads (as [[batch]]).
-    val answers  = new BatchAnswers(lookups)
+    val answers  = new BatchAnswers(batchLookups)
     listings.foreach(hold)
     clock.context(corpus.seen(listings, answers))
     val since = if (store.rulesVersion.contains(rules)) TitleRuleChange.since(store.titleRules, titleRules, normalizer) else None
@@ -270,7 +269,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
       val next = mutable.ArrayBuffer.empty[Set[ListingKey]]
       val regions = Regions.pack(units, regionBatch).map(batch => batch.toSeq.flatMap(heldListing)).filter(_.nonEmpty)
       val resolved = Regions.inOrder(regions, threads)(listings => TitleRuleChange.recorded(normalizer)(forms =>
-        clock.resolves(listings.size)(answers.inResolve(IdentityResolver.resolveRegion(listings, answers, forms, calibration, pins, decorations, context)))))
+        clock.resolves(listings.size)(answers.inResolve(resolving => IdentityResolver.resolveRegion(listings, resolving, forms, calibration, pins, decorations, context)))))
       resolved.foreach { case (result, titles) =>
         reResolved += result.size
         result.foreach(family => fold(family, titles).foreach(next += _))

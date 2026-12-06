@@ -76,8 +76,23 @@ class BatchReadsSpec extends AnyFlatSpec with Matchers {
   }
 
   "reads outside any batch" should "count nothing" in {
-    val reads = new BatchReads
-    reads.read(vocabulary.Question.FilmRecord(1), Answer.Unknown, served = false)
+    val reads   = new BatchReads
+    val tracked = new TrackedLookups(corpus.lookups, new ObservationReads, reads)
+    tracked.film(1)
     reads.last shouldBe BatchReads.Counts.None
+  }
+
+  // The batch is the lookups it hands down, not the thread that opened it: a read through them counts whichever thread
+  // makes it, and a read beside them through the tracked lookups themselves (a projection's, the agreement stage's)
+  // counts nothing, on the batch's own thread too.
+  "a read through the batch's lookups" should "count to the batch on any thread, and one beside them nothing" in {
+    val reads   = new BatchReads
+    val tracked = new TrackedLookups(corpus.lookups, new ObservationReads, reads)
+    tracked.inBatch { (batch: IdentityLookups) =>
+      val pool = java.util.concurrent.Executors.newSingleThreadExecutor()
+      try pool.submit(() => batch.film(1)).get() finally pool.shutdown()
+      tracked.film(2)
+    }
+    tracked.lastBatchReads.asks shouldBe 1L
   }
 }

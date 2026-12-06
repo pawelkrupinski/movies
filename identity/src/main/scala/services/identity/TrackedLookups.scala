@@ -22,24 +22,14 @@ final class TrackedLookups(inner: IdentityLookups, reads: ObservationReads,
   def render: String =
     f"reads: ${fetchedAsks.get} fetched in ${fetching.seconds}%.1fs, ${oneByOne.count} one by one in ${oneByOne.seconds}%.1fs"
 
-  // Every other question (the hasDetail check, the cast and overview the agreement stage reads, the release day, how the
-  // source numbers its films) is forwarded uncounted.
-  override def detail(listing: Listing): Answer[Option[DetailFacts]] =
-    counted(Question.VenuePage(listing.key), oneByOne(inner.detail(listing)), fetched = false)
-  override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
-    counted(Question.Candidate(query), oneByOne(inner.candidates(query)), fetched = false)
-  override def film(tmdbId: Int): Answer[Option[Film]] =
-    counted(Question.FilmRecord(tmdbId), oneByOne(inner.film(tmdbId)), fetched = false)
+  override def detail(listing: Listing): Answer[Option[DetailFacts]] = oneByOne(inner.detail(listing))
+  override def candidates(query: CandidateQuery): Answer[Seq[Hit]]  = oneByOne(inner.candidates(query))
+  override def film(tmdbId: Int): Answer[Option[Film]]              = oneByOne(inner.film(tmdbId))
   /** What the last batch or take-up read, as [[BatchReads]] counts it: the asks that reached `inner` -- a batch's
    *  `BatchAnswers` asks each question once, so a repeat or a second version is one it read outside the batch. */
   def lastBatchReads: BatchReads.Counts = batchReads.last
-  override def inBatch[A](body: => A): A   = batchReads.inBatch(inner.inBatch(body))
-  override def inResolve[A](body: => A): A = batchReads.inResolve(inner.inResolve(body))
-  /** `answer`, given to the batch's read count ([[BatchReads]]) as what this thread read of `question`. */
-  private def counted[A](question: => Question, answer: Answer[A], fetched: Boolean): Answer[A] = {
-    batchReads.read(question, answer, fetched)
-    answer
-  }
+  /** `body` as one batch, handed these lookups as the batch reads them: every read through them counted to it. */
+  override def inBatch[A](body: IdentityLookups => A): A = batchReads.inBatch(reading => body(new Counted(reading)))
   override def released(asked: Iterable[CandidateQuery], records: Iterable[Int], pages: Iterable[models.ListingKey]): Unit = {
     asked.foreach(query => reads.forget(Question.Candidate(query)))
     records.foreach(id => reads.forget(Question.FilmRecord(id)))
@@ -49,15 +39,31 @@ final class TrackedLookups(inner: IdentityLookups, reads: ObservationReads,
   override def fetch(questions: AnswerSource.Questions): AnswerSnapshot = {
     val read = fetching(inner.fetch(questions))
     fetchedAsks.addAndGet((questions.pages.size + questions.searches.size + questions.records.size).toLong)
-    servedFrom(questions, read)
     read
   }
 
-  /** What a round served, counted to the batch's reads ([[BatchReads]]) on the fetching thread, which is the batch's: the
-   *  round's own threads are no batch's. */
-  private def servedFrom(questions: AnswerSource.Questions, read: AnswerSnapshot): Unit = {
-    read.searches.foreach { case (query, answer) => batchReads.read(Question.Candidate(query), answer, served = true) }
-    read.records.foreach { case (id, answer) => batchReads.read(Question.FilmRecord(id), answer, served = true) }
-    questions.pages.foreach(listing => read.page(listing).flatten.foreach(answer => batchReads.read(Question.VenuePage(listing.key), answer, served = true)))
+  /** These lookups as one batch reads them (or one resolve of it, [[inResolve]]): each search, record and venue page
+   *  read through them counted to `reading` -- what a round served as `served`. Every other question (the hasDetail
+   *  check, the cast and overview the agreement stage reads, the release day, how the source numbers its films) is
+   *  forwarded uncounted. */
+  private final class Counted(reading: BatchReads.Reading) extends ForwardingIdentityLookups(TrackedLookups.this) {
+    override def detail(listing: Listing): Answer[Option[DetailFacts]] =
+      counted(Question.VenuePage(listing.key), TrackedLookups.this.detail(listing), served = false)
+    override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
+      counted(Question.Candidate(query), TrackedLookups.this.candidates(query), served = false)
+    override def film(tmdbId: Int): Answer[Option[Film]] =
+      counted(Question.FilmRecord(tmdbId), TrackedLookups.this.film(tmdbId), served = false)
+    override def inResolve[A](body: IdentityLookups => A): A = body(new Counted(reading.inResolve))
+    override def fetch(questions: AnswerSource.Questions): AnswerSnapshot = {
+      val read = TrackedLookups.this.fetch(questions)
+      read.searches.foreach { case (query, answer) => reading.read(Question.Candidate(query), answer, served = true) }
+      read.records.foreach { case (id, answer) => reading.read(Question.FilmRecord(id), answer, served = true) }
+      questions.pages.foreach(listing => read.page(listing).flatten.foreach(answer => reading.read(Question.VenuePage(listing.key), answer, served = true)))
+      read
+    }
+    private def counted[A](question: => Question, answer: Answer[A], served: Boolean): Answer[A] = {
+      reading.read(question, answer, served)
+      answer
+    }
   }
 }

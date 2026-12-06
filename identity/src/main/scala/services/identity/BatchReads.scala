@@ -10,7 +10,7 @@ import services.identity.vocabulary.{Answer, Question}
  * its take-up): the measurement that tells whether a decision ever reads one question in two versions
  * (docs/design/resolver-answer-snapshot.md, stage 0). Only a measurement: it changes no answer and no decision.
  *
- *  - `asks`: every search, record and venue page a read of the batch's threads asked;
+ *  - `asks`: every search, record and venue page read through the batch's [[BatchReads.Reading]];
  *  - `repeats`: asks of a question the same resolve had asked before;
  *  - the versions: an ask whose answer differs from the batch's earlier read of the same question, by what the two
  *    reads were: the corpus context's against a region's (`contextRegion`), one served from a prefetch against one asked
@@ -27,40 +27,17 @@ import services.identity.vocabulary.{Answer, Question}
 final class BatchReads(trackedQuestions: Int = BatchReads.TrackedQuestions) {
   import BatchReads.*
 
-  private val current = new java.util.concurrent.atomic.AtomicReference[Open](null)
-  private val closed  = new java.util.concurrent.atomic.AtomicReference[Counts](Counts.None)
-  // The batch and resolve a thread is inside: only those threads' reads are counted, so another reader of the same
-  // lookups (a projection, the agreement stage) never reads as one of the batch's.
-  private val scope = new ThreadLocal[Scope]
+  private val closed = new java.util.concurrent.atomic.AtomicReference[Counts](Counts.None)
 
   /** The counts of the last batch that finished. */
   def last: Counts = closed.get()
 
-  /** `body` as one batch: its thread's reads, and those of the resolves it runs ([[inResolve]]), are counted. */
-  def inBatch[A](body: => A): A = if (trackedQuestions <= 0) body else {
+  /** `body` as one batch, handed the batch's [[Reading]]: only what is read through it, and through the resolves it
+   *  opens ([[Reading.inResolve]]), is counted -- so another reader of the same lookups (a projection, the agreement
+   *  stage) never reads as one of the batch's. Its counts are [[last]] once it ends. */
+  def inBatch[A](body: Reading => A): A = if (trackedQuestions <= 0) body(Reading.Uncounted) else {
     val batch = new Open(trackedQuestions)
-    current.set(batch)
-    val outer = scope.get
-    scope.set(Scope(batch, None))
-    try body
-    finally { scope.set(outer); current.set(null); closed.set(batch.counts) }
-  }
-
-  /** `body` as one resolve of the open batch, on the calling thread: its repeats are its own. */
-  def inResolve[A](body: => A): A = {
-    val batch = current.get()
-    if (batch == null) body
-    else {
-      val outer = scope.get
-      scope.set(Scope(batch, Some(scala.collection.mutable.HashSet.empty[Question])))
-      try body finally scope.set(outer)
-    }
-  }
-
-  /** The thread's ask of `question`, answered `answer`: `served` from a prefetch, else asked one by one. */
-  def read(question: => Question, answer: Answer[?], served: Boolean): Unit = {
-    val here = scope.get
-    if (here != null) here.batch.read(question, answer, served, here.resolve)
+    try body(new Reading(Some(batch), None)) finally closed.set(batch.counts)
   }
 }
 
@@ -78,7 +55,18 @@ object BatchReads {
   }
   object Counts { val None: Counts = Counts(0, 0, 0, 0, 0, 0, 0) }
 
-  private final case class Scope(batch: Open, resolve: Option[scala.collection.mutable.HashSet[Question]])
+  /** Where a read is counted: the batch it is one of, and the resolve inside it whose repeats are its own -- handed down
+   *  with the lookups that read ([[TrackedLookups]]), whatever thread reads through them. */
+  final class Reading private[BatchReads] (batch: Option[Open], resolve: Option[java.util.Set[Question]]) {
+    /** An ask of `question`, answered `answer`: `served` from a prefetch, else asked one by one. */
+    def read(question: => Question, answer: Answer[?], served: Boolean): Unit = batch.foreach(_.read(question, answer, served, resolve))
+    /** One resolve of this batch: its repeats are its own. */
+    def inResolve: Reading = if (batch.isEmpty) this else new Reading(batch, Some(ConcurrentHashMap.newKeySet[Question]()))
+  }
+  object Reading {
+    /** No batch's: counts nothing. */
+    val Uncounted: Reading = new Reading(None, None)
+  }
 
   // What a question's latest read was: its answer's hash in the low 32 bits, then whether it was inside a resolve and
   // whether a prefetch served it.
@@ -89,12 +77,12 @@ object BatchReads {
   private def inResolveRead(read: java.lang.Long)   = (read.longValue & (1L << 32)) != 0
   private def servedRead(read: java.lang.Long)      = (read.longValue & (1L << 33)) != 0
 
-  private final class Open(room: Int) {
+  private[BatchReads] final class Open(room: Int) {
     private val asks, repeats, contextRegion, prefetchSingle, inResolve, outside, untracked = new AtomicLong()
     private val latest = new ConcurrentHashMap[Question, java.lang.Long]()
     private val held   = new AtomicInteger()
 
-    def read(question: => Question, answer: Answer[?], served: Boolean, resolve: Option[scala.collection.mutable.HashSet[Question]]): Unit = {
+    def read(question: => Question, answer: Answer[?], served: Boolean, resolve: Option[java.util.Set[Question]]): Unit = {
       val asked = question
       asks.incrementAndGet()
       resolve.foreach(set => if (!set.add(asked)) repeats.incrementAndGet())

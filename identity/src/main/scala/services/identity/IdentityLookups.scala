@@ -21,11 +21,13 @@ trait IdentityLookups extends AnswerSource {
   def prefetchAnswered(): Unit = ()
   /** Questions no listing held asks any more — a source tracking what each question read may forget them. */
   def released(queries: Iterable[CandidateQuery], films: Iterable[Int], details: Iterable[models.ListingKey]): Unit = ()
-  /** `body` as one model batch ([[IncrementalResolver.batch]] or its take-up): a source counting what a batch reads
-   *  ([[BatchReads]], through [[TrackedLookups]]) opens its count here. Nothing else changes. */
-  def inBatch[A](body: => A): A = body
-  /** `body` as one resolve of a region of the open batch, on the calling thread: where a source counts the repeats of one resolve. */
-  def inResolve[A](body: => A): A = body
+  /** `body` as one model batch ([[IncrementalResolver.batch]] or its take-up), handed the lookups the batch reads
+   *  through: a source counting what a batch reads ([[BatchReads]], through [[TrackedLookups]]) hands its count's.
+   *  Nothing else changes. */
+  def inBatch[A](body: IdentityLookups => A): A = body(this)
+  /** `body` as one resolve of a region of the batch these lookups read, handed the lookups the resolve reads through:
+   *  where a source counts the repeats of one resolve. */
+  def inResolve[A](body: IdentityLookups => A): A = body(this)
   /** A round of questions answered together ([[AnswerSource]]): announced at once ([[prefetch]], one kind a prefetch as
    *  a store's phases expect: pages, then searches, then records), then each asked once, in the order given, through
    *  this source's own asks -- a wrapper changing a few answers changes them here too. The model's store reads a round in
