@@ -414,6 +414,26 @@ Each stage lands on its own, green, with the checks above. The stages run in thi
 Stage 1 goes first: it is the smallest, it moves the most rows, and it builds the types every later stage uses. Stage
 2 is the one that fixes the problem in section 1, so it follows directly. Stage 0 can run in parallel with stage 1.
 
+**Probes and bases for the estimates in this document** (the checkable-estimates rule, CLAUDE.md "Design rules"):
+
+- The stage table's agent-days, "about 18 agent-days" and the what-if / convergence times: probe: `scripts/agent-time`
+  over the stage's lane; base: not yet measured.
+- Allocation per agreement tick (sections 5 to 7: "no growth", the quiet tick, the search-filed tick):
+  probe: `scripts/sbt-warm "worker/IntegrationTest/runMain integration.AgreementSearchFilingCost --country de --ticks 30"`
+  after `scripts/local-mirror/freshness de`. Base, DE, medians of 30 ticks: 2026-12-01 quiet 24.8 MB (search-filing-ids.md);
+  2026-12-03 quiet 23.1 / 23.2 MB, search filed 21.2 / 21.3 MB (main 8324692722); 2026-12-04 quiet 22.5 MB, search filed
+  20.7 MB, first apply 9792 MB (6ace3fc7b1). After, the stage 5 lane, 2026-12-06 (sha not recorded by the lane): quiet
+  ~24.4 MB, search filed ~22.6 MB a tick.
+- The first-apply fixes' "about 23%" (section 6): probe: `RoundAllocationBudgetsSpec`
+  (`identity/src/test/scala/services/identity/agreement/`, run with `scripts/sbt-warm "identity/testOnly *RoundAllocationBudgetsSpec"`),
+  with a JFR allocation profile for the shares. Base: 2026-12-03, before 050045ca6d, the table in section 6 (130.5 MB
+  cluster verdicts first apply). After: that table's "After" column (103.7 MB, 21%), and DE's first apply about 1.1 GB either way.
+- Section 5's counts (142,555 asks, 3,006 repeats, 0 versions): probe: temporary, not committed, over
+  `IdentityDriftSlicesSpec`'s slices; base: 2026-11-30, 977f8584e7. Stage 0's gauges (`kinowo_identity_batch_reads`)
+  are its permanent form: after: not yet measured.
+- The UK burst, "~2k asks take ~35 min a round" (section 7): probe: not yet measured (derived from 2k asks at the fill's
+  60 a minute, `WorkerWiring.DefaultLookupFillRate`), base: not yet measured.
+
 Total: about 18 agent-days. Each stage also needs a what-if over five countries (about 10 minutes) and a
 convergence measure on CI (1 to 4 hours of runner time), with Main's runs after each landing.
 

@@ -171,11 +171,30 @@ between them.
 
 ## 3. Expected saving
 
+probe: `AgreementSearchFilingCost` (below), base: 2026-12-03, b727bd6f4a^, 260.4 / 262.1 MB a search-filed tick; the estimate follows.
+
 **Estimated, not measured in a prototype.** The perf-agreement lane's in-process mirror probe (DE corpus, budgeted
 stage, 30 ticks with a search filed before each) was not kept: its branch carries only the landed change. Rebuilding it
 in this design lane would have meant production-shaped code in a throwaway branch. Stage 1 below therefore starts by
 committing that probe (`AgreementSearchFilingCost`, `worker/src/it/scala/`, beside `ModelTakeCorrectionCost`), so the
 switch in stage 2 is measured before and after on the same harness.
+
+**Probes, bases and after (the checkable-estimates rule, CLAUDE.md "Design rules"):**
+
+- Per-tick allocation and time, the saving (~74 MB, ~87 ms, ~260 MB a tick in prod):
+  probe: `scripts/sbt-warm "worker/IntegrationTest/runMain integration.AgreementSearchFilingCost --country de --ticks 30"`
+  (after `scripts/local-mirror/freshness de`).
+  base: 2026-12-03, b727bd6f4a^ (before the switch), DE search-filed tick 260.4 / 262.1 MB, 246 / 232 ms (table below).
+  after: 2026-12-03 (b727bd6f4a, e092021abb), search-filed tick 90.2 / 91.9 MB then 89.8 / 90.0 MB; 2026-12-06, the
+  answer snapshot's stage 5 lane, DE quiet ~24.4 MB and search-filed ~22.6 MB a tick (sha not recorded by the lane).
+- Receipts, searches per receipt and filings a day (the tables above and below):
+  probe: the read-only mongosh script of "Appendix: the probe" (not committed), over `mongodb://127.0.0.1:28017/kinowo_<cc>_prod_mirror`.
+  base: 2026-11-30, local prod mirror, figures in "The numbers, re-verified".
+  The differential replay of per-search against shared filings: `AgreementSearchFilingReplay`
+  (`worker/src/it/scala/`, d766d8ff21, 2026-12-02): 0 missed in all five countries.
+- Prod's ~326 MB a tick, ~932 GB a day and ~2,860 ticks a day: probe: the agreement phase's allocation series in
+  Grafana (no command recorded); base: the perf-agreement lane's figures, no date or sha recorded; after: not yet measured (stage 2's deploy was to read it).
+- Heap bound of the new index (below): probe: `PerformanceBudgets.AgreementSearchIndexHeap` (14 MB ceiling for 40k pairs), run by its spec through `scripts/sbt-warm`; base: not yet measured here (the ceiling is the only figure on record).
 
 The estimate below uses the receipts and the filings each search reaches under per-search keys. Each search a
 document filing names is re-read once for every receipt naming it:
@@ -202,6 +221,8 @@ essentially the whole re-read share of a tick:
 Fewer version moves (2.3) let more ticks skip the stage, which this estimate does not count.
 
 ### Measured after stage 2 (2026-12-03, DE mirror, `AgreementSearchFilingCost`, medians of 30 ticks, two runs each)
+
+probe: `AgreementSearchFilingCost` (the command above); base: the "before the switch" row; after: the other two.
 
 | | quiet tick | search-filed tick |
 |---|---:|---:|

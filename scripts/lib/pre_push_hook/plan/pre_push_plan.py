@@ -14,7 +14,7 @@ from pre_push_hook.plan import pre_push_paths as paths_of
 from pre_push_hook.plan.pre_push_paths import FirstLine, matches
 
 ORDER = ("judgements", "allowlists", "newchecks", "schedules", "driftguards", "eslint", "jsquality", "pyquality",
-         "mobilequality", "configquality", "nosync", "shellgate", "drift", "snapshot", "dashboards", "metricalerts", "catalogue", "scripttests", "actionlint", "shellcheck", "sbt",
+         "mobilequality", "configquality", "nosync", "shellgate", "estimates", "drift", "snapshot", "dashboards", "metricalerts", "catalogue", "scripttests", "actionlint", "shellcheck", "sbt",
          "flipbacklog", "stampcarry", "identity", "ios")
 # AFTER LANDING, ON MAIN (the owner, 2026-12-03, from agentctl's `analyze --type check --verdict`: 0.4-1.4 real catches per
 # 100 changes, each also caught by a Main / Identity takes row -- 1.3-5.1 Main reds a week if removed, 0 silent escapes --
@@ -112,6 +112,7 @@ BY_PATTERN = (
     ("newchecks", (".github/workflows/*", ".github/gating-checks.tsv", "scripts/ci/gating_checks*",
                    "scripts/hooks/pre-push")),
     ("stampcarry", ("test/resources/identity-stamp-carry.tsv",)),
+    ("estimates", ("docs/design/*.md", "scripts/ci/estimate_lint*.py")),
     ("schedules", (".github/workflows/*", "infra/nix/files/scheduled-workflows.json",
                    "infra/nix/files/scheduled_dispatch.py")),
 )

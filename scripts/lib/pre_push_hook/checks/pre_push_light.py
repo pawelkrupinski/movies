@@ -1,7 +1,7 @@
 """THE LIGHT CHECKS (scripts/hooks/pre-push's header says what each guards): the checks that run a lint, a generator's
 drift check or a commit rule over what the push changed, each in seconds -- eslint, jsquality, pyquality, drift,
 snapshot, dashboards, metricalerts, actionlint, shellcheck, newchecks, schedules, allowlists, driftguards, puremove,
-stampcarry, judgements, ios, configquality, nosync. Each runs in a process of its own (`scripts/pre_push.py <hook> --check <name> <state>`,
+stampcarry, judgements, ios, configquality, nosync, estimates. Each runs in a process of its own (`scripts/pre_push.py <hook> --check <name> <state>`,
 pre_push_checks.Processes), at the checked tree, after the run's state (as JSON); its
 lines are the shell hook's: `▸ pre-push` on stdout, `! pre-push` on stderr, each tool's own output where it wrote it."""
 from __future__ import annotations
@@ -490,7 +490,7 @@ CHECKS: Dict[str, Light] = {
     "puremove": puremove, "stampcarry": stampcarry, "judgements": judgements, "ios": ios,
     "mobilequality": mobilequality, "configquality": lambda c: python_report(c, "configquality", "scripts/config-quality-report"),
     "nosync": lambda c: python_report(c, "nosync", "scripts/nosync-report"),  # the owner, 2026-12-01: no trailer admits a `synchronized`
-    "shellgate": shellgate,
+    "shellgate": shellgate, "estimates": python_tool("estimates", "scripts/ci/estimate_lint.py"),  # estimates warns only
 }
 
 

@@ -105,6 +105,7 @@ check "a Nix file and a Terraform file run the declarative-config ratchet" "conf
   "$(plan infra/nix/modules/fleet/default.nix)|$(plan infra/terraform/outputs.tf)"
 check "the config ratchet's baselines and measure run it" "configquality|configquality" \
   "$(plan test/resources/nix-quality-baseline.tsv)|$(plan scripts/ci/config_quality_measure.py | tr ' ' '\n' | grep -x configquality)"
+check "a design doc runs the checkable-estimates lint, which only warns" "estimates" "$(plan docs/design/x.md)"
 check "docs run nothing" "" "$(plan docs/readme.md README.md)"
 check "checks come out once each, in run order" "newchecks schedules driftguards eslint jsquality nosync shellgate snapshot catalogue scripttests actionlint shellcheck sbt" \
   "$(plan web/src/main/assets/js/a.js build.sbt scripts/x.sh .github/workflows/a.yml worker/src/main/scala/A.scala test/resources/fixtures/08-06-2026/y)"
@@ -141,7 +142,7 @@ check "an identity and a page change run the identity area alone" "driftguards e
   "$(plan identity/src/main/scala/services/identity/R.scala web/src/main/assets/js/a.js)"
 check "a web controller is neither area: the basic sbt check only" "nosync sbt" "$(plan web/src/main/scala/controllers/MovieController.scala)"
 check "a worker source outside identity is neither area (the drift guards: a drift fix may be worker code)" "driftguards nosync sbt" "$(plan worker/src/main/scala/services/movies/A.scala)"
-check "docs run nothing, no area" "" "$(plan docs/landing-process.md docs/design/x.md)"
+check "docs run nothing, no area" "" "$(plan docs/landing-process.md docs/design/x.txt)"
 check "the lint itself runs it, the judgements' reader and the take files'" "judgements pyquality catalogue scripttests sbt judgements pyquality catalogue scripttests sbt judgements pyquality catalogue scripttests sbt" \
   "$(plan scripts/ci/identity_judgements_lint.py) $(plan scripts/ci/identity_judgements.py) $(plan scripts/ci/identity_takes.py)"
 check "an unmatched-cluster capture runs the identity area's tests, not the lint" "driftguards sbt identity" "$(plan test/resources/fixtures/identity-unmatched/pl.json.gz)"

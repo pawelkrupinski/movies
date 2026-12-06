@@ -197,6 +197,9 @@
 #                 job, runner label and gate workflow THE GATE reads is registered, a new one `unproven` (with its owner)
 #                 until a green run proves it (`prove`). The red gate below holds no push for a run red only in unproven
 #                 checks: A NEW CHECK GATES ONLY ONCE IT HAS BEEN GREEN (ci-failures-2026-10-30, recommendation 5)
+#   `estimates`   scripts/ci/estimate_lint.py, on a change to a docs/design/*.md or the lint: WARNS ONLY (always passes) about an
+#                 estimate line ("expect", "~N MB", "saves", "N% faster") with no `probe:` within 3 lines -- CHECKABLE ESTIMATES
+#                 (the owner, 2026-12-03; CLAUDE.md, "Design rules": the probe command, its measured base, the measured after)
 #   `schedules`   infra/nix/files/scheduled_dispatch.py check, on a change to a workflow or the external scheduler's
 #                 generated schedule: monitoring-1's dispatch timers are generated from the workflows' own crons
 #                 (scheduled-workflows.json), and every covered workflow treats the scheduler's repository_dispatch as

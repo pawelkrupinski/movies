@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (315)
+## Landing and CI (316)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -121,6 +121,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/download-run-artifacts.sh` | Download every artifact of this run whose name matches <pattern> into <dir> | `scripts/ci/download-run-artifacts.sh` | 1 tool | download-run-artifacts-test.sh | KEEP |
 | `scripts/ci/drop-microsoft-apt-sources.sh` | Drop the GitHub-hosted Ubuntu runner's packages.microsoft.com apt sources before an `apt-get update` | `scripts/ci/drop-microsoft-apt-sources.sh` | 3 tools | drop-microsoft-apt-sources-test.sh | KEEP |
 | `scripts/ci/enable-kvm.sh` | Give every user on a GitHub-hosted Linux runner /dev/kvm, so the x86_64 Android emulator runs hardware-accelerated | `scripts/ci/enable-kvm.sh` | wf android, order-independence | enable-kvm-test.sh | KEEP |
+| `scripts/ci/estimate_lint.py` | Warns about a design doc's cost or benefit estimate that names no probe command within a few lines (CLAUDE.md, "Checkable estimates") | `scripts/ci/estimate_lint.py` | hook pre-push; skill CLAUDE.md; 2 tools | estimate_lint_test.py | Python |
 | `scripts/ci/fetch-retry` | Retry a dependency fetch (sbt update, Gradle, SwiftPM) only when it failed fetching | `scripts/ci/fetch-retry` | wf order-independence | fetch-retry-test.sh | KEEP |
 | `scripts/ci/fetch-verified.sh` | Download <url> to <file> only if its sha256 is <sha256>: the fetch behind every pinned CI tool | `scripts/ci/fetch-verified.sh` | 7 tools | - | KEEP |
 | `scripts/ci/fix_replay_exemptions.py` | THE WEEKLY FIX-REPLAY EXEMPTION LIST (the owner, 2026-11-20: "3 approve and enforce for gate reds"). | `scripts/ci/fix_replay_exemptions.py` | wf coupling-exemptions; agentctl; 1 tool | fix_replay_exemptions_test.py | Python |
@@ -314,7 +315,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/py-quality/imports.py` | THE PYTHON MODULE GRAPH (scripts/py-quality/report.py): which of the measured files each one imports, as | `imported` | wf identity-drift-debounce, identity-model-convergence; skill CLAUDE.md, identity-investigation, test-layers; 44 tools | - | Python |
 | `scripts/py-quality/migrated.py` | THE MIGRATED TOOLS (scripts/py-quality/report.py; the owner, 2026-11-23): the files of the shell-to-Python migration's | `imported` | hook pre-push; skill CLAUDE.md; 9 tools | - | Python |
 | `scripts/py-quality/pyright.py` | STRICT PYRIGHT, PINNED (scripts/py-quality/report.py's `pyright` rows): the type checker of scripts/py-quality's | `imported` | hook pre-push; skill CLAUDE.md; 7 tools | - | Python |
-| `scripts/py-quality/report.py` | THE PYTHON QUALITY REPORT (scripts/py-quality-report): the Scala and JS/TS code-quality measures (CLAUDE.md, "Code | `scripts/py-quality/report.py` | wf alert-backtest, android, ci +33; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 160 tools | report_test.py | Python |
+| `scripts/py-quality/report.py` | THE PYTHON QUALITY REPORT (scripts/py-quality-report): the Scala and JS/TS code-quality measures (CLAUDE.md, "Code | `scripts/py-quality/report.py` | wf alert-backtest, android, ci +33; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 161 tools | report_test.py | Python |
 | `scripts/quality-report` | The code-quality report (CLAUDE.md, "Code quality ratchets"): the production code's method complexity, length and duplication (pmd cpd) | `scripts/quality-report` | wf quality-hotspots; hook pre-push; agentctl; skill CLAUDE.md, test-layers; 3 tools | - | KEEP |
 | `scripts/ratchet-diff` | The ratchet diff (CLAUDE.md, the coupling and code-quality ratchets): every frozen row that changed between two refs (a name for ratchet_diff_cli.py) | `scripts/ratchet-diff` | agentctl; skill CLAUDE.md, agent-ops; 7 tools | - | KEEP |
 | `scripts/ratchet_diff_cli.py` | The ratchet diff (CLAUDE.md, the coupling and code-quality ratchets): every frozen row that changed between two refs | `scripts/ratchet_diff_cli.py` | 1 tool | ratchet_diff_cli_test.py | Python |
