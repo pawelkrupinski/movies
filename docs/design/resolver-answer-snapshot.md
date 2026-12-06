@@ -810,6 +810,18 @@ A reader no longer holds which ask is open on which thread, or why a search is a
   `QuestionMemory`, and it leaves the hidden state that matters untouched: the per-thread failure count behind
   `LiveAsks.read` / `Counted`, which the agreement's asks share (`AgreementQuestions.hostsNoted`). There is nothing for a
   reader to drop.
+- **(c') The failure count is the ask's own (2026-12-06, the owner's "do it").** Each live ask's lookups are built over
+  its own `LiveAsks.Requests` (`LiveAsks.perAsk`: the counted fetch, TMDB's and IMDb's clients over it, one
+  IMDb-suggestions flight shared across the asks as before), and `LiveAsks.read` returns what they came to, a
+  `Requested` value (failures, the latest failure, the host last requested). The two thread-locals behind it
+  (`LiveAsks.failed`, `lastFailure`) and the live read's `RequestedHost` recording go: a reader sees from
+  `StoredFirstLookups`' `live: LiveAsks.Requests => IdentityLookups` what a remembered failure depends on. Behaviour is
+  unchanged for every read the asking thread makes (all of TMDB's and IMDb's, synchronous `get`s); a read that failed on
+  another thread, unseen before, now counts as its ask's (`LiveAsksSpec`). The replays' and the what-if's lookups
+  (`ProdLookupInputs.lookups`, which the what-if's tool files reach in older refs too) hand the same lookups to every ask
+  and count nothing: a failed read there is remembered as a non-answer. The agreement's and the fill's asks keep
+  `AgreementQuestions.hostsNoted` (`RequestedHost`, the host breaker's noting in every chain) for the host of a failure
+  that names none; that per-thread noting is the thread-local sweep's.
 - **Step 3 (item 4), one round engine: already done.** `HeldAnswers.rounds` is the one round loop, with one held map
   (its receipt). `HeldRoundLookups` is already the shared base of `HeldLookups` and `FamilyLookups`, and
   `FamilyLookups`' numbering and `worthReading` are domain logic. `KeySource` is the source side, not a second engine.

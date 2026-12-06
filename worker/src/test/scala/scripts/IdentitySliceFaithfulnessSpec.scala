@@ -34,7 +34,7 @@ class IdentitySliceFaithfulnessSpec extends AnyFlatSpec with Matchers {
     val memory = new QuestionMemory(new InMemoryTmdbDocuments, "de-DE")
     val at     = java.time.Instant.parse("2026-12-04T12:00:00Z")
     (1 to QuestionPolicies.giveUpFailures(Question.Candidate(pigs).kind)).foreach(_ => memory.failed(Seq(Question.Candidate(pigs)), at))
-    val worker = new StoredFirstLookups(recording, recording, java.time.Clock.fixed(at, java.time.ZoneOffset.UTC), LiveAsks.remembered(memory))
+    val worker = new StoredFirstLookups(recording, _ => recording, java.time.Clock.fixed(at, java.time.ZoneOffset.UTC), LiveAsks.remembered(memory))
     val slice  = new IdentitySlice.Asking(recording, tools.RecordedCorpus.givenUp)
     slice.candidates(pigs) shouldBe Answer.Failed
     slice.candidates(pigs) shouldBe worker.candidates(pigs)

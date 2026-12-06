@@ -100,7 +100,7 @@ class WorkerHttpPathSpec extends AnyFlatSpec with Matchers {
   "The identity model's stored-first lookups" should "ask what the store lacks on the `live` path" in {
     val wire = new Wire
     val live = new TmdbIdentityLookups(wire.tmdb, new ImdbClient(wire.fetch), Nil)
-    new StoredFirstLookups(UnansweredTmdbLookups, live, clock).candidates(CandidateQuery.Title("Take-up film"))
+    new StoredFirstLookups(UnansweredTmdbLookups, _ => live, clock).candidates(CandidateQuery.Title("Take-up film"))
     wire.paths shouldBe Set(HttpPath.Live)
   }
 

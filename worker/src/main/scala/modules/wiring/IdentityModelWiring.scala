@@ -163,14 +163,11 @@ trait IdentityModelWiring { self: WorkerWiring =>
 
   /** A cut-over model's lookups, the batch adapter ([[services.lookupfill.StoredFirstLookups]]): [[storedLookups]] first,
    *  and a TMDB or IMDb question the store has no answer to asked live through `identityLookupFetch` -- side by side on
-   *  `pool` -- which files the answer into the store. */
+   *  `pool`, each ask over its own requests -- which files the answer into the store. */
   def cutoverLookups(reads: services.identity.vocabulary.ObservationReads = services.identity.vocabulary.ObservationReads.Untracked,
-                     pool: Option[java.util.concurrent.ExecutorService] = None): services.identity.IdentityLookups = {
-    val counted = new services.lookupfill.LiveAsks.Counted(identityLookupFetch)
+                     pool: Option[java.util.concurrent.ExecutorService] = None): services.identity.IdentityLookups =
     new services.lookupfill.StoredFirstLookups(storedLookups(reads),
-      new services.lookupfill.TmdbIdentityLookups(tmdbClientOver(counted), new services.enrichment.ImdbClient(counted), Nil), clock,
-      identityLiveAsks, pool)
-  }
+      services.lookupfill.LiveAsks.perAsk(identityLookupFetch, tmdbClientOver), clock, identityLiveAsks, pool)
   /** Which of the model's gaps are asked live, and when one is given up on: the question memory's. */
   protected def identityLiveAsks: services.lookupfill.LiveAsks = services.lookupfill.LiveAsks.remembered(identityQuestionMemory)
 

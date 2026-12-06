@@ -28,7 +28,8 @@ import services.lookupfill.TmdbIdentityReads.*
  * lookup at a time or, in a convergence leg, on its pool of prefetch threads.
  */
 final class TmdbIdentityLookups(tmdb: TmdbClient, imdb: ImdbClient, pageReaders: Seq[PageReader],
-                                gaps: TmdbIdentityLookups.Gaps = TmdbIdentityLookups.NoGaps, oneReadPerTitle: Boolean = false)
+                                gaps: TmdbIdentityLookups.Gaps = TmdbIdentityLookups.NoGaps,
+                                suggestions: TmdbIdentityLookups.SuggestionReads = TmdbIdentityLookups.suggestionReads(keepAnswers = false))
     extends IdentityLookups {
 
   private val venueDetails = new VenueDetails(pageReaders, gaps)
@@ -71,12 +72,11 @@ final class TmdbIdentityLookups(tmdb: TmdbClient, imdb: ImdbClient, pageReaders:
   // (`ImdbTitled`) and the director its closing bracket credits (`TitleCredit`) — which a prefetch asks side by side:
   // one read serves every question asking while it runs, AS ANSWERED (a read that met a gap or threw is Unknown to all
   // of them, never an empty list). Nothing is kept once it returns: what was answered is filed in the TMDB store, and
-  // what was not is remembered per question, by `QuestionMemory`. Unless `oneReadPerTitle`: a lookup fill's round, made
-  // for the round alone, asks a title's questions one after another and owes one ask per question — its reads serve
-  // every question of the round.
-  // `Unknown` to the waiters of a read that threw.
-  private val reading = new tools.concurrent.KeyedFlight[String, Answer[ImdbClient.Suggested]](Answer.Unknown, keepAnswers = oneReadPerTitle)
-  private def suggested(title: String): Answer[ImdbClient.Suggested] = reading.once(title)(answered(imdb.suggestionsFor(title)))
+  // what was not is remembered per question, by `QuestionMemory`. Unless the reads keep their answers ([[live]]): a
+  // lookup fill's round, made for the round alone, asks a title's questions one after another and owes one ask per
+  // question — its reads serve every question of the round. The model's live asks share one flight across the lookups
+  // built for each ask (`LiveAsks.perAsk`).
+  private def suggested(title: String): Answer[ImdbClient.Suggested] = suggestions.once(title)(answered(imdb.suggestionsFor(title)))
   private def suggestedMovies(title: String): Answer[Seq[ImdbClient.Suggestion]] = suggested(title).map(_.movies)
 
   /** Every person the name could mean, each with what they directed — or, with no directing credit, wrote (a venue may
@@ -118,7 +118,11 @@ object TmdbIdentityLookups {
   /** TMDB's (`tmdb`, reading through `fetch`) and IMDb's live lookups over one `fetch`, no venue pages, each title's
    *  IMDb suggestions read once for all the lookups ask: a fill round's and a refresh's. */
   def live(tmdb: TmdbClient, fetch: tools.HttpFetch, gaps: Gaps = NoGaps): TmdbIdentityLookups =
-    new TmdbIdentityLookups(tmdb, new ImdbClient(fetch), Nil, gaps, oneReadPerTitle = true)
+    new TmdbIdentityLookups(tmdb, new ImdbClient(fetch), Nil, gaps, suggestionReads(keepAnswers = true))
+
+  /** A title's IMDb suggestions, read once per title while a read runs -- and with `keepAnswers`, once for good. */
+  type SuggestionReads = tools.concurrent.KeyedFlight[String, Answer[ImdbClient.Suggested]]
+  def suggestionReads(keepAnswers: Boolean): SuggestionReads = new tools.concurrent.KeyedFlight(Answer.Unknown, keepAnswers)
 
   /** A TMDB film row as the model's candidate — from a live answer here, or a normalized one. */
   def hitOf(r: TmdbClient.SearchResult): Hit = Hit(r.id, r.title, r.originalTitle, r.releaseYear, r.popularity)

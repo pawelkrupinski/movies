@@ -17,25 +17,32 @@ import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, Det
 class LiveAsksSpec extends AnyFlatSpec with Matchers {
   private val lalka = CandidateQuery.Title("Lalka")
 
-  private final class Live(answer: => Answer[Seq[Hit]], fail: Boolean = false, failing: String = "https://api.themoviedb.org/3/x")
-      extends IdentityLookups {
+  /** The live side: each ask's lookups built over its own requests ([[over]]), a read that fails failing through the
+   *  counted fetch they ask -- on the asking thread, or `elsewhere`. */
+  private final class Live(answer: => Answer[Seq[Hit]], fail: Boolean = false, failing: String = "https://api.themoviedb.org/3/x",
+                           elsewhere: Boolean = false) {
     var asked = 0
-    def hasDetail(listing: Listing): Boolean                      = false
-    def detail(listing: Listing): Answer[Option[DetailFacts]]     = Answer.Known(None)
-    def candidates(q: CandidateQuery): Answer[Seq[Hit]] = {
-      asked += 1
-      // a read that fails counts on this thread, through the counted fetch the live lookups ask
-      if (fail) scala.util.Try(new LiveAsks.Counted(new FailingHttpFetch((_, _) => new java.net.SocketTimeoutException("slow"))).get(failing))
-      answer
+    def over(requests: LiveAsks.Requests): IdentityLookups = new IdentityLookups {
+      def hasDetail(listing: Listing): Boolean                  = false
+      def detail(listing: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
+      def candidates(q: CandidateQuery): Answer[Seq[Hit]] = {
+        asked += 1
+        if (fail) {
+          val read = () => scala.util.Try(new LiveAsks.Counted(new FailingHttpFetch((_, _) => new java.net.SocketTimeoutException("slow")), requests).get(failing))
+          if (elsewhere) { val thread = java.util.concurrent.Executors.newSingleThreadExecutor(); try thread.submit(() => read()).get() finally thread.shutdown() }
+          else read()
+        }
+        answer
+      }
+      def film(tmdbId: Int): Answer[Option[Film]] = Answer.Known(None)
     }
-    def film(tmdbId: Int): Answer[Option[Film]] = Answer.Known(None)
   }
 
   "the model's live asks" should "ask a new question at once, then leave one left unanswered to the fill for a day" in {
     val clock   = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
     val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val live    = new Live(Answer.Unknown)
-    val lookups = new StoredFirstLookups(UnansweredTmdbLookups, live, clock, LiveAsks.remembered(memory))
+    val lookups = new StoredFirstLookups(UnansweredTmdbLookups, live.over, clock, LiveAsks.remembered(memory))
     lookups.candidates(lalka) shouldBe Answer.Unknown
     lookups.candidates(lalka) shouldBe Answer.Unknown
     live.asked shouldBe 1                                                     // asked once, then the gap it is
@@ -53,7 +60,7 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     val moving  = new MutableClock(Instant.parse("2026-10-24T12:00:00Z")).movingEachReadBy(Duration.ofMinutes(1))
     val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val live    = new Live(Answer.Known(Nil))
-    val lookups = new StoredFirstLookups(UnansweredTmdbLookups, live, moving, LiveAsks.remembered(memory))
+    val lookups = new StoredFirstLookups(UnansweredTmdbLookups, live.over, moving, LiveAsks.remembered(memory))
     val asked   = Seq(lalka, CandidateQuery.Title("Faraon"), CandidateQuery.Title("Potop"))
     val before  = moving.readCount
     val read    = lookups.fetch(AnswerSource.Questions(searches = asked))
@@ -67,7 +74,7 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     val moving  = new MutableClock(started).movingEachReadBy(Duration.ofDays(1))
     val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val asked   = Set(lalka, CandidateQuery.Title("Faraon"))
-    new StoredFirstLookups(UnansweredTmdbLookups, new Live(Answer.Unknown), moving, LiveAsks.remembered(memory))
+    new StoredFirstLookups(UnansweredTmdbLookups, new Live(Answer.Unknown).over, moving, LiveAsks.remembered(memory))
       .fetch(AnswerSource.Questions(searches = asked.toSeq.sorted))
     val gaps = AnswersChanged(asked, Set.empty)
     memory.due(gaps, started.plus(Duration.ofHours(23))) shouldBe AnswersChanged.Empty
@@ -80,7 +87,7 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     val started = Instant.parse("2026-10-24T12:00:00Z")
     val moving  = new MutableClock(started).movingEachReadBy(Duration.ofDays(1))
     val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
-    val lookups = new StoredFirstLookups(UnansweredTmdbLookups, new Live(Answer.Unknown), moving, LiveAsks.remembered(memory))
+    val lookups = new StoredFirstLookups(UnansweredTmdbLookups, new Live(Answer.Unknown).over, moving, LiveAsks.remembered(memory))
     val before  = moving.readCount
     lookups.candidates(lalka) shouldBe Answer.Unknown
     moving.readCount - before shouldBe 1
@@ -93,10 +100,25 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     val clock   = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
     val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val live    = new Live(Answer.Unknown, fail = true)
-    val lookups = new StoredFirstLookups(UnansweredTmdbLookups, live, clock, LiveAsks.remembered(memory))
+    val lookups = new StoredFirstLookups(UnansweredTmdbLookups, live.over, clock, LiveAsks.remembered(memory))
     lookups.candidates(lalka)
     lookups.candidates(lalka)
     live.asked shouldBe 1
+    clock.advance(Duration.ofMinutes(6))
+    lookups.candidates(lalka)
+    live.asked shouldBe 2
+  }
+
+  // The failure is the ask's own, not its thread's: at the base a per-thread count told a live ask's failure from a
+  // durable non-answer, so a read that failed on another thread than the asking one went unseen and the question waited
+  // a day instead of minutes. Its requests ([[LiveAsks.Requests]]) are now handed to the lookups built for the ask.
+  it should "count a read that failed as its ask's whatever thread it ran on" in {
+    val clock   = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
+    val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
+    val live    = new Live(Answer.Unknown, fail = true, elsewhere = true)
+    val lookups = new StoredFirstLookups(UnansweredTmdbLookups, live.over, clock, LiveAsks.remembered(memory))
+    lookups.candidates(lalka)
+    memory.outcome(Question.Candidate(lalka)).collect { case f: QuestionMemory.Outcome.Failed => f.host } shouldBe Some(Some("api.themoviedb.org"))
     clock.advance(Duration.ofMinutes(6))
     lookups.candidates(lalka)
     live.asked shouldBe 2
@@ -106,7 +128,7 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     // docs/design/identity-structural-fixes.md fix 4b: given up (failed its give-up count in a row) is decided on, never awaited
     val clock   = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
     val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
-    val lookups = new StoredFirstLookups(UnansweredTmdbLookups, new Live(Answer.Unknown), clock, LiveAsks.remembered(memory))
+    val lookups = new StoredFirstLookups(UnansweredTmdbLookups, new Live(Answer.Unknown).over, clock, LiveAsks.remembered(memory))
     val question = Question.Candidate(lalka)
     val giveUp   = QuestionPolicies.giveUpFailures(question.kind)
     (1 until giveUp).foreach(_ => memory.failed(Seq(question), clock.instant()))
@@ -126,11 +148,11 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     val clock   = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
     val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val other   = page.copy(key = models.ListingKey.Published(models.KinoMuza.displayName, "Faraon", None, Nil))
-    val lookups = new StoredFirstLookups(RefusingLookups, RefusingLookups, clock,
+    val lookups = new StoredFirstLookups(RefusingLookups, _ => RefusingLookups, clock,
       LiveAsks.remembered(memory, _ == Question.VenuePage(page.key)))
     lookups.detail(page) shouldBe Answer.Failed
     lookups.detail(other) shouldBe Answer.Unknown
-    new StoredFirstLookups(UnansweredTmdbLookups, RefusingLookups, clock, LiveAsks.remembered(memory, _ => true))
+    new StoredFirstLookups(UnansweredTmdbLookups, _ => RefusingLookups, clock, LiveAsks.remembered(memory, _ => true))
       .detail(page) shouldBe Answer.Known(None)                                 // a page the store holds is never given up
   }
 
@@ -139,7 +161,7 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
   it should "never give a venue page up through production's memory, however often its read failed" in {
     val clock   = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
     val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
-    val lookups = new StoredFirstLookups(RefusingLookups, RefusingLookups, clock, LiveAsks.remembered(memory))
+    val lookups = new StoredFirstLookups(RefusingLookups, _ => RefusingLookups, clock, LiveAsks.remembered(memory))
     (1 to QuestionPolicies.giveUpFailures(Question.VenuePage(page.key).kind) + 1)
       .foreach(_ => memory.failed(Seq(Question.VenuePage(page.key)), clock.instant()))
     lookups.detail(page) shouldBe Answer.Unknown
@@ -149,10 +171,10 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     val clock    = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
     val docs     = new InMemoryTmdbDocuments
     val answered = new Live(Answer.Known(Nil))
-    new StoredFirstLookups(UnansweredTmdbLookups, answered, clock, LiveAsks.remembered(new QuestionMemory(docs, "pl-PL"))).candidates(lalka) shouldBe Answer.Known(Nil)
+    new StoredFirstLookups(UnansweredTmdbLookups, answered.over, clock, LiveAsks.remembered(new QuestionMemory(docs, "pl-PL"))).candidates(lalka) shouldBe Answer.Known(Nil)
     docs.size(TmdbKind.Marker) shouldBe 0
     val always = new Live(Answer.Unknown)
-    val plain  = new StoredFirstLookups(UnansweredTmdbLookups, always, clock)
+    val plain  = new StoredFirstLookups(UnansweredTmdbLookups, always.over, clock)
     plain.candidates(lalka); plain.candidates(lalka)
     always.asked shouldBe 2
   }
@@ -165,7 +187,7 @@ class LiveAsksSpec extends AnyFlatSpec with Matchers {
     val imdb    = "v3.sg.media-imdb.com"
     val query   = CandidateQuery.Imdb("Lalka")
     val live    = new Live(Answer.Unknown, fail = true, failing = s"https://$imdb/suggestion/l/lalka.json")
-    new StoredFirstLookups(UnansweredTmdbLookups, live, clock, LiveAsks.remembered(memory)).candidates(query)
+    new StoredFirstLookups(UnansweredTmdbLookups, live.over, clock, LiveAsks.remembered(memory)).candidates(query)
     memory.outcome(Question.Candidate(query)).collect { case f: QuestionMemory.Outcome.Failed => f.host } shouldBe Some(Some(imdb))
     clock.advance(Duration.ofSeconds(30))
     memory.recovered(QuestionMemory.TmdbHost, clock.instant())

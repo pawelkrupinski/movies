@@ -22,7 +22,8 @@ final class VenueDetailLookups(details: VenueDetails) extends IdentityLookups {
  * The model's lookups answered from what it keeps first (`stored`: its normalized TMDB store and the
  * venues' enriched details), and only a TMDB or IMDb question the store has no answer to asked `live`
  * — through the fetch that files its answer into the store (`NormalizingHttpFetch`), then read back from
- * there. A live ask is the `live` path of `kinowo_worker_http_total`.
+ * there. A live ask is the `live` path of `kinowo_worker_http_total`. Each ask's lookups are built over its own
+ * [[LiveAsks.Requests]] (`live`), which say whether its read failed and against which host.
  *
  * THE BATCH ADAPTER (docs/design/resolver-answer-snapshot.md, plan step 2): a round of questions ([[fetch]]) is read
  * from the store in one batch per kind; its gaps are checked against the question memory at ONE instant, the clock read
@@ -37,7 +38,7 @@ final class VenueDetailLookups(details: VenueDetails) extends IdentityLookups {
  * its backoff it is not asked live again — the model reads it as the gap it is, and the paced fill asks
  * it when it is due. A newly scraped film's questions, never asked, are asked at once.
  */
-final class StoredFirstLookups(stored: IdentityLookups, live: IdentityLookups, clock: java.time.Clock, asks: LiveAsks = LiveAsks.Always,
+final class StoredFirstLookups(stored: IdentityLookups, live: LiveAsks.Requests => IdentityLookups, clock: java.time.Clock, asks: LiveAsks = LiveAsks.Always,
                                pool: Option[java.util.concurrent.ExecutorService] = None)
     extends ForwardingIdentityLookups(stored) {
   /** A page is never asked live, only read off venue_pages as its reader files it. */
@@ -79,8 +80,8 @@ final class StoredFirstLookups(stored: IdentityLookups, live: IdentityLookups, c
   private def askedAt(due: Seq[Question], now: java.time.Instant): AnswerSnapshot = {
     val queries  = due.collect { case Question.Candidate(query) => query }
     val ids      = due.collect { case Question.FilmRecord(id) => id }
-    val searched = IdentityLookups.onPool(pool, queries)(query => LiveAsks.read(live.candidates(query)))
-    val recorded = IdentityLookups.onPool(pool, ids)(id => LiveAsks.read(live.film(id)))
+    val searched = IdentityLookups.onPool(pool, queries)(query => LiveAsks.read(live(_).candidates(query)))
+    val recorded = IdentityLookups.onPool(pool, ids)(id => LiveAsks.read(live(_).film(id)))
     val refiled  = stored.fetch(AnswerSource.Questions(searches = queries, records = ids)) // reread: each gap as the store holds it once its live ask filed it
     val read = refiled.copy(
       searches = refiled.searches.map { case (query, answer) => query -> answer.orElse(searched(query).answer) },
@@ -154,33 +155,60 @@ object LiveAsks {
     }
   }
 
-  private val failed      = ThreadLocal.withInitial[java.lang.Long](() => 0L)
-  private val lastFailure = new ThreadLocal[Throwable]
-  /** How many live reads failed on this thread (a 5xx, a timeout, a 429, an open breaker; not a 404): what tells a
-   *  live ask's failure from TMDB's durable non-answer. */
-  def failures: Long = failed.get
-
-  /** `asked`, read on the live path (`tools.HttpPath.Live`) with each request's host noted
-   *  ([[AgreementQuestions.hostsNoted]], as the agreement's asks note theirs): its answer, and whether a read on this
-   *  thread failed meanwhile ([[failures]]) -- against the host this thread's latest failed read went to. */
-  def read[A](asked: => A): LiveRead[A] = {
-    val failedBefore       = failures
-    val (answer, failedAt) = AgreementQuestions.hostsNoted(tools.HttpPath.within(tools.HttpPath.Live)(asked))
-    val failed             = failures != failedBefore
-    LiveRead(answer, failed, if (failed) failedAt(lastFailure.get) else None)
+  /** What one live ask's requests came to: how many failed (a 5xx, a timeout, a 429, an open breaker; not a 404) -- what
+   *  tells a live ask's failure from TMDB's durable non-answer --, the latest failure, and the host last requested. */
+  final case class Requested(failures: Int, lastFailure: Option[Throwable], lastHost: Option[String]) {
+    /** The host the ask's failure went to: the one its latest failure names, else the host it last requested (a timeout
+     *  names none) -- [[AgreementQuestions.hostOf]], as the agreement's asks and the fill's read theirs. */
+    def failedHost: Option[String] = lastFailure.flatMap(AgreementQuestions.hostOf(_, lastHost))
   }
 
-  /** A live read's `answer`, whether it `failed`, and the host it failed against, when known. */
-  final case class LiveRead[A](answer: A, failed: Boolean, failedHost: Option[String])
+  object Requested {
+    val Empty: Requested = Requested(0, None, None)
+  }
 
-  /** `fetch`, its failed reads counted on the requesting thread ([[failures]]) and each request's host noted
-   *  (`tools.RequestedHost`). */
-  final class Counted(fetch: tools.HttpFetch) extends tools.ForwardingHttpFetch {
+  /** ONE live ask's requests as they go out, kept by the fetch built for that ask ([[Counted]]) and read once it returns:
+   *  the ask's own, handed to the lookups it asks through, whatever thread its requests run on. */
+  final class Requests {
+    private val requested = new java.util.concurrent.atomic.AtomicReference(Requested.Empty)
+    def value: Requested = requested.get
+    private[LiveAsks] def sent(host: String): Unit = { requested.updateAndGet(_.copy(lastHost = Some(host))); () }
+    private[LiveAsks] def failed(e: Throwable): Unit = {
+      requested.updateAndGet(r => r.copy(failures = r.failures + 1, lastFailure = Some(e))); ()
+    }
+  }
+
+  /** `ask`, read on the live path (`tools.HttpPath.Live`) through lookups built over its own [[Requests]]: its answer,
+   *  and what its requests came to -- whether one failed, and against which host. */
+  def read[A](ask: Requests => A): LiveRead[A] = {
+    val requests = new Requests
+    val answer   = tools.HttpPath.within(tools.HttpPath.Live)(ask(requests))
+    LiveRead(answer, requests.value)
+  }
+
+  /** A live read's `answer`, and what its requests came to. */
+  final case class LiveRead[A](answer: A, requested: Requested) {
+    def failed: Boolean            = requested.failures > 0
+    def failedHost: Option[String] = requested.failedHost
+  }
+
+  /** TMDB's and IMDb's lookups built for each live ask over that ask's own requests (`fetch` counted into them,
+   *  [[Counted]]), TMDB's client `tmdb` over it ([[StoredFirstLookups]]'s `live`). A title's IMDb suggestions read for one
+   *  ask while another ask of the title runs is read once, for both: one flight across the asks. */
+  def perAsk(fetch: tools.HttpFetch, tmdb: tools.HttpFetch => clients.TmdbClient): Requests => IdentityLookups = {
+    val suggestions = TmdbIdentityLookups.suggestionReads(keepAnswers = false)
+    requests => {
+      val counted = new Counted(fetch, requests)
+      new TmdbIdentityLookups(tmdb(counted), new services.enrichment.ImdbClient(counted), Nil, suggestions = suggestions)
+    }
+  }
+
+  /** `fetch` for one live ask: each request's host and each failed read kept in the ask's `requests`. */
+  final class Counted(fetch: tools.HttpFetch, requests: Requests) extends tools.ForwardingHttpFetch {
     protected def around[T](url: String)(call: tools.HttpFetch => T): T =
-      try { tools.RequestedHost.note(LookupFillLiveFetch.hostOf(url)); call(fetch) }
+      try { requests.sent(LookupFillLiveFetch.hostOf(url)); call(fetch) }
       catch {
-        case scala.util.control.NonFatal(e) if !tools.ReadOutcome.isAbsent(e) =>
-          failed.set(failed.get + 1); lastFailure.set(e); throw e
+        case scala.util.control.NonFatal(e) if !tools.ReadOutcome.isAbsent(e) => requests.failed(e); throw e
       }
   }
 }

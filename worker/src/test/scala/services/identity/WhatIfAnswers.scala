@@ -79,9 +79,10 @@ object WhatIfAnswers {
     private val bodies    = new tools.JsonBodies
     private val normalizer = new TmdbNormalizer(new TmdbStore(docs, clock), bodies,
       new KeptFailures(IdentityHistory.Discard, clock, "what-if"))
-    private val counted   = new LiveAsks.Counted(new NormalizingHttpFetch(throttled, normalizer))
-    private val tmdb      = new clients.HttpTmdbClient(counted, Some(tmdbKey), country.language, bodies)
-    private val imdb      = new services.enrichment.ImdbClient(counted)
+    // a tool file, dropped into older refs too: no per-ask counting (LiveAsks.Counted's shape differs between refs)
+    private val filing    = new NormalizingHttpFetch(throttled, normalizer)
+    private val tmdb      = new clients.HttpTmdbClient(filing, Some(tmdbKey), country.language, bodies)
+    private val imdb      = new services.enrichment.ImdbClient(filing)
     val live: IdentityLookups = new TmdbIdentityLookups(tmdb, imdb, Nil)
     private val venueClock = new models.VenueClock(clock)
     val stage: scripts.StageAnswers.Sources = sources(country, Seq(OlderRefs.imdbFamily[FamilySource](throttled),

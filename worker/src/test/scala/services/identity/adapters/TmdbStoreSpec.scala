@@ -255,11 +255,11 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     }
     val memory = new services.tmdb.QuestionMemory(new InMemoryTmdbDocuments, language)
     val (service, model) = modelOver(w, reads, listings, new StoredFirstLookups(new StoredTmdbLookups(w.store, language,
-        UnansweredTmdbLookups, reads), tmdb, w.clock, services.lookupfill.LiveAsks.remembered(memory, _ => down.get)))
+        UnansweredTmdbLookups, reads), _ => tmdb, w.clock, services.lookupfill.LiveAsks.remembered(memory, _ => down.get)))
     service.takeUp()
     model().gaps.films shouldBe Set(1, 2)                                        // Failed: held open, not asked again in its backoff
     down.set(false)
-    new StoredFirstLookups(new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, reads), tmdb, w.clock)
+    new StoredFirstLookups(new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, reads), _ => tmdb, w.clock)
       .fetch(AnswerSource.Questions(records = Seq(1, 2))).records.values.forall(_.isAnswered) shouldBe true
     service.drain() shouldBe defined
     model().gaps.films shouldBe empty
@@ -404,7 +404,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
       def candidates(q: CandidateQuery): Answer[Seq[Hit]] = { asked.incrementAndGet(); schamoni(w); w.lookups.candidates(q) }
       def film(tmdbId: Int): Answer[Option[Film]] = Answer.Known(None)
     }
-    val lookups = new StoredFirstLookups(w.lookups, live, w.clock)
+    val lookups = new StoredFirstLookups(w.lookups, _ => live, w.clock)
     lookups.candidates(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(133035))
     lookups.candidates(query).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(133035))
     asked.get shouldBe 1
@@ -480,7 +480,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
    *  take-up decided on raw popularity and its first drain on the bucket, so every boot resolved twice, on two inputs. */
   "a gap the model asks live" should "be answered as the store holds what that ask filed" in {
     val w       = new World
-    val lookups = new StoredFirstLookups(w.lookups, new LiveTmdb(w, popularity = 12.4), w.clock)
+    val live    = new LiveTmdb(w, popularity = 12.4)
+    val lookups = new StoredFirstLookups(w.lookups, _ => live, w.clock)
     lookups.candidates(CandidateQuery.Title("Lalka")).answered.map(_.map(_.popularity)) shouldBe
       Some(Seq(PopularityBucket.rounded(12.4), PopularityBucket.rounded(3.5)))
   }
@@ -496,8 +497,9 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val titles   = services.movies.SingleCountryNormalizer.titleNormalizer
     val listings = Listing.distinct(Listing.all(Seq(Multikino -> Seq(CinemaMovie(Movie("Lalka", releaseYear = Some(2025)), Multikino, None,
       Some("Multikino/Lalka"), None, Nil, Nil, Seq(Showtime(java.time.LocalDateTime.of(2026, 10, 1, 18, 0), None))))), titles))
+    val live = new LiveTmdb(w, popularity = 12.4)
     val (service, model) = modelOver(w, reads, listings, new StoredFirstLookups(new StoredTmdbLookups(w.store, language,
-        UnansweredTmdbLookups, reads), new LiveTmdb(w, popularity = 12.4), w.clock))
+        UnansweredTmdbLookups, reads), _ => live, w.clock))
     service.takeUp()
     model().decisions.flatMap(_.film) shouldBe Seq(2)
     service.drain().map(_.familiesResolved).getOrElse(0) shouldBe 0
@@ -526,7 +528,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
       }
     }
     val (service, model) = modelOver(w, reads, listings, new StoredFirstLookups(new StoredTmdbLookups(w.store, language,
-        UnansweredTmdbLookups, reads), live, w.clock))
+        UnansweredTmdbLookups, reads), _ => live, w.clock))
     service.takeUp()
     model().decisions.flatMap(_.film).distinct shouldBe Seq(2)
     service.drain().map(_.familiesResolved).getOrElse(0) shouldBe 0
@@ -674,7 +676,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val recorded = FixtureFile.resource("fixtures/tmdb/movie_1703624_met_samson_pl.json")
     w.store.filmPartial(met, TmdbStore.Partial.Local, minimalOf(recorded).as[play.api.libs.json.JsObject] + ("release_date" -> play.api.libs.json.JsString("2026")))
     w.store.filmPartial(met, TmdbStore.Partial.English, minimalOf(s"""{"id":$met,"title":"The Metropolitan Opera 2026/27: Samson et Dalila","release_date":"2026-12-05","alternative_titles":{"titles":[]}}"""))
-    val lookups = new StoredFirstLookups(w.lookups, new LiveTmdb(w, popularity = 12.4), w.clock)
+    val live    = new LiveTmdb(w, popularity = 12.4)
+    val lookups = new StoredFirstLookups(w.lookups, _ => live, w.clock)
     lookups.releaseDay(met) shouldBe Answer.Unknown
     w.store.filmPartial(met, TmdbStore.Partial.Local, minimalOf(recorded))
     lookups.releaseDay(met) shouldBe w.lookups.releaseDay(met)

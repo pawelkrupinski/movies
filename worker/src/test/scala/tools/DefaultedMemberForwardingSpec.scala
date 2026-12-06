@@ -62,8 +62,8 @@ class DefaultedMemberForwardingSpec extends AnyFlatSpec with Matchers {
       // Counts the changes sweep's requests against its per-minute allowance.
       classOf[services.lookupfill.TmdbChangesSweep.CountingFetch] -> ((d: HttpFetch) =>
         new services.lookupfill.TmdbChangesSweep.CountingFetch(d)),
-      // Counts the model's live asks' failed reads, so a gap whose read failed is asked again on the failure backoff.
-      classOf[services.lookupfill.LiveAsks.Counted] -> ((d: HttpFetch) => new services.lookupfill.LiveAsks.Counted(d)),
+      // Counts a live ask's failed reads into its own requests, so a gap whose read failed is asked again on the failure backoff.
+      classOf[services.lookupfill.LiveAsks.Counted] -> ((d: HttpFetch) => new services.lookupfill.LiveAsks.Counted(d, new services.lookupfill.LiveAsks.Requests)),
       // Asks a recoverable failure again on the spot.
       classOf[RetryingHttpFetch] -> ((d: HttpFetch) => new RetryingHttpFetch(d, _ => ())),
       // Normalizes what it sees into a store as a side effect; every call reaches the fetch it decorates.
