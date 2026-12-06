@@ -69,7 +69,10 @@ private[identity] final class ProjectionWorld(
       reported = Some(films)
     def refused(reason: IdentityProjectionMetrics.Refusal): Unit = { refusals += reason; () }
     def drifted(films: Int): Unit = { drifts += films; () }
-    def reconciled(measured: Boolean): Unit = { reconciles += measured; () }
+    def reconciled(reconciliation: IdentityProjectionMetrics.Reconciliation): Unit = {
+      reconciliation.measuredLabel.foreach(label => reconciles += label.toBoolean)
+      ()
+    }
     def takesChanged(changes: Seq[TakeChange]): Unit = { takes ++= changes; () }
     override def takesReversed(reversals: Seq[TakeReversals.Reversal]): Unit = { reversed ++= reversals; () }
     def agreementPhase(mode: String, phase: services.identityprojection.ProjectionPhase): Unit = ()

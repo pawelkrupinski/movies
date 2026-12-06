@@ -20,7 +20,7 @@ class ProjectionDriftSpec extends AnyFlatSpec with Matchers {
     def projected(films: Int, listings: Int, regroupings: Regroupings, seconds: Double): Unit = ()
     def refused(reason: IdentityProjectionMetrics.Refusal): Unit = ()
     def drifted(films: Int): Unit = { drifts += films; () }
-    def reconciled(measured: Boolean): Unit = ()
+    def reconciled(reconciliation: IdentityProjectionMetrics.Reconciliation): Unit = ()
     def takesChanged(changes: Seq[TakeChange]): Unit = ()
     def agreementPhase(mode: String, phase: services.identityprojection.ProjectionPhase): Unit = ()
   }

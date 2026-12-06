@@ -263,7 +263,8 @@ final class IdentityProjectionGauges(countryCodes: Seq[String], registry: Promet
         if (r.flip) takeFlipSeconds.labelValues(country, r.pattern).observe(r.seconds)
       }
     }
-    def reconciled(measured: Boolean): Unit = reconciles.labelValues(country, measured.toString).inc()
+    def reconciled(reconciliation: IdentityProjectionMetrics.Reconciliation): Unit =
+      reconciliation.measuredLabel.foreach(reconciles.labelValues(country, _).inc())
     def projected(filmCount: Int, listingCount: Int, moved: Regroupings, took: Double): Unit = {
       films.labelValues(country, "projection").set(filmCount.toDouble)
       listings.labelValues(country, "projection").set(listingCount.toDouble)

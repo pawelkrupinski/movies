@@ -74,9 +74,9 @@ trait IdentityProjectionMetrics {
   def refused(reason: IdentityProjectionMetrics.Refusal): Unit
   /** A reconciling projection of the whole corpus changed `films` films a scoped projection would have left as they were. */
   def drifted(films: Int): Unit
-  /** A reconciling projection of the whole corpus ran — `measured` when an earlier projection gave it the scope to check
-   *  its drift against, unmeasured when none had (`drifted` is then not called). */
-  def reconciled(measured: Boolean): Unit
+  /** Whether a written projection was a reconcile of the whole corpus, and if so whether it could measure its drift
+   *  ([[IdentityProjectionMetrics.Reconciliation]]); `drifted` is not called for an unmeasured one. */
+  def reconciled(reconciliation: IdentityProjectionMetrics.Reconciliation): Unit
   /** A written projection's change list ([[TakeChange]]): the listings whose TMDB film it moved — the live alarm on match
    *  changes — and those it decided first, each with its basis. */
   def takesChanged(changes: Seq[TakeChange]): Unit
@@ -94,11 +94,22 @@ object IdentityProjectionMetrics {
     case Failed
     def label: String = toString.toLowerCase(Locale.ROOT)
   }
+  /** What a written projection was as a reconcile: one of the whole corpus that an earlier projection gave the scope to check
+   *  its drift against (`Measured`), one with no such scope (`Unmeasured`), or not a reconcile at all. */
+  enum Reconciliation {
+    case Measured, Unmeasured, NotReconciling
+    /** The `measured` label of `reconciles_total` this counts under, none for a projection that was no reconcile. */
+    def measuredLabel: Option[String] = this match {
+      case Measured       => Some("true")
+      case Unmeasured     => Some("false")
+      case NotReconciling => None
+    }
+  }
   val noop: IdentityProjectionMetrics = new IdentityProjectionMetrics {
     def projected(films: Int, listings: Int, regroupings: Regroupings, seconds: Double): Unit = ()
     def refused(reason: Refusal): Unit = ()
     def drifted(films: Int): Unit = ()
-    def reconciled(measured: Boolean): Unit = ()
+    def reconciled(reconciliation: Reconciliation): Unit = ()
     def takesChanged(changes: Seq[TakeChange]): Unit = ()
     def agreementPhase(mode: String, phase: ProjectionPhase): Unit = ()
   }
@@ -343,7 +354,7 @@ final class IdentityProjection(
     val wrote = writer.written(tick.changed)
     val after = IdentityProjection.AfterWrite.of(scope.whole, run.mode.periodic, p.reconciling, p.reconcile, p.scoped.moved, tick.declined)
     if (after.handsSuspects) handSuspects(p.resolution, run.read)
-    after.reconciled.foreach(metrics.reconciled)
+    metrics.reconciled(after.reconciled)
     after.drift.foreach(drift(_, p.scoped.freed, p.scoped.index, tick, run.stored))
     // The index holds what was written: a film written counts as moved next time only if another writer moves it. After a
     // declined write the next projection builds it afresh, so it is moved here only to read the change list off it. Told
@@ -395,16 +406,21 @@ object IdentityProjection {
   private[services] final case class Planned(resolution: Resolution, at: java.time.Instant, scoped: ProjectionScoping.Scoped,
                                              reconciling: Boolean, reconcile: Boolean, drafted: ProjectionDrafter.Drafted)
   /** What a written projection goes on to do, decided from its scope and its write's answer: hand its suspect takes on, count
-   *  a reconcile (`reconciled`: measured or not), check the drift of the scope that `drift`ed under it, and `commit` what the
+   *  a reconcile (`reconciled`: measured, unmeasured or none), check the drift of the scope that `drift`ed under it, and `commit` what the
    *  next projection builds on. */
-  final case class AfterWrite(handsSuspects: Boolean, reconciled: Option[Boolean], drift: Option[ProjectionScope], commits: Boolean)
+  final case class AfterWrite(handsSuspects: Boolean, reconciled: IdentityProjectionMetrics.Reconciliation, drift: Option[ProjectionScope], commits: Boolean)
 
   object AfterWrite {
     /** Of a projection of the whole corpus (`whole`) run on the period (`periodic`) that `reconciling` (with the scope that
      *  `moved` to measure its drift against: `reconcile`) and left `declined` films unwritten. */
     def of(whole: Boolean, periodic: Boolean, reconciling: Boolean, reconcile: Boolean, moved: Option[ProjectionScope],
            declined: Int): AfterWrite =
-      AfterWrite(whole && periodic, Option.when(reconciling)(reconcile), moved.filter(_ => reconcile), declined == 0)
+      AfterWrite(whole && periodic, reconciliation(reconciling, reconcile), moved.filter(_ => reconcile), declined == 0)
+
+    private def reconciliation(reconciling: Boolean, reconcile: Boolean): IdentityProjectionMetrics.Reconciliation =
+      if (!reconciling) IdentityProjectionMetrics.Reconciliation.NotReconciling
+      else if (reconcile) IdentityProjectionMetrics.Reconciliation.Measured
+      else IdentityProjectionMetrics.Reconciliation.Unmeasured
   }
 
   /** How many periodic projections of a scope run between two of the whole corpus — the reconciliation that would put right

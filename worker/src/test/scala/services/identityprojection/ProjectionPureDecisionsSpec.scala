@@ -40,11 +40,11 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
   "what a written projection goes on to do" should "follow its scope, its reconcile and what the store declined" in {
     val moved = Some(ProjectionScope(whole = false, Set("a"), Set.empty, Set.empty))
     IdentityProjection.AfterWrite.of(whole = true, periodic = true, reconciling = true, reconcile = false, moved, declined = 0) shouldBe
-      IdentityProjection.AfterWrite(handsSuspects = true, reconciled = Some(false), drift = None, commits = true)
+      IdentityProjection.AfterWrite(handsSuspects = true, reconciled = IdentityProjectionMetrics.Reconciliation.Unmeasured, drift = None, commits = true)
     IdentityProjection.AfterWrite.of(whole = false, periodic = true, reconciling = true, reconcile = true, moved, declined = 2) shouldBe
-      IdentityProjection.AfterWrite(handsSuspects = false, reconciled = Some(true), drift = moved, commits = false)
+      IdentityProjection.AfterWrite(handsSuspects = false, reconciled = IdentityProjectionMetrics.Reconciliation.Measured, drift = moved, commits = false)
     IdentityProjection.AfterWrite.of(whole = true, periodic = false, reconciling = false, reconcile = false, None, declined = 0) shouldBe
-      IdentityProjection.AfterWrite(handsSuspects = false, reconciled = None, drift = None, commits = true)
+      IdentityProjection.AfterWrite(handsSuspects = false, reconciled = IdentityProjectionMetrics.Reconciliation.NotReconciling, drift = None, commits = true)
   }
 
   "a mode" should "read its listings where it is asked to, and reconcile as its kind says" in {
