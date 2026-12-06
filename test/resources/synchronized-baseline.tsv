@@ -70,4 +70,3 @@ thread-local	scrapers/src/main/scala/services/cinemas/common/ListingReads.scala	
 thread-local	worker/src/fixtures/scala/tools/RecordedCorpus.scala	1
 thread-local	worker/src/fixtures/scala/tools/SliceHttp.scala	1
 thread-local	worker/src/main/scala/services/lookupfill/LookupGaps.scala	1
-thread-local	worker/src/main/scala/services/lookupfill/ModelLookups.scala	2
