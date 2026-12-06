@@ -14,7 +14,7 @@ import scala.concurrent.duration.*
  * send twice.
  *
  * Logs the call's outcome once ([[RetryWithBackoff]]: a call that still fails warns, naming its attempts; one that
- * recovered says nothing above DEBUG), and tells the wire below so ([[OutcomeLoggedAbove]]), which keeps each
+ * recovered says nothing above DEBUG); the wire below, built knowing it ([[GetFailures.WarnedByRetryAbove]]), keeps each
  * attempt's own line at DEBUG. The line names the URL masked ([[RedactedUrl]]): a URL may carry a key.
  */
 final class RetryingHttpFetch(underlying: HttpFetch, sleep: Long => Unit, attempts: Int = RetryingHttpFetch.Attempts,
@@ -25,7 +25,7 @@ final class RetryingHttpFetch(underlying: HttpFetch, sleep: Long => Unit, attemp
     def describe(failure: Throwable): String =
       s"${failure.getClass.getSimpleName}: ${Option(failure.getMessage).fold("null")(_.replace(url, shown))}"
     RetryWithBackoff(s"GET $shown", attempts, initialBackoff, sleep, retryOn = RetryingHttpFetch.recoverable,
-      describe = describe)(OutcomeLoggedAbove.within(call(underlying)))
+      describe = describe)(call(underlying))
   }
 
   override def post(url: String, body: String, contentType: String): String = underlying.post(url, body, contentType)

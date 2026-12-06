@@ -101,9 +101,10 @@ object MissingFixtureFill {
     proxy.fold(direct)(p => new FallbackHttpFetch(Seq("direct" -> direct, "proxy" -> p), Stopwatch.System, endsChain = FallbackHttpFetch.OriginAnswered))
 
   /** The residential proxy [[route]] falls back to — sticky per host and path across the pool's IPs — when
-   *  `configuration` holds its credentials; None otherwise. The fill's and a recording's alike. */
+   *  `configuration` holds its credentials; None otherwise. The fill's and a recording's alike, each built under the
+   *  paced wire's retry ([[GetFailures.WarnedByRetryAbove]]). */
   def residentialProxy(configuration: settings.ProcessConfiguration, tls: javax.net.ssl.SSLContext): Option[HttpFetch] =
-    ResidentialShards.fromCredentials(configuration.proxyUser, configuration.proxyPassword, tls)
+    ResidentialShards.fromCredentials(configuration.proxyUser, configuration.proxyPassword, tls, GetFailures.WarnedByRetryAbove)
       .map(new StickyShardHttpFetch(_, StickyShardHttpFetch.hostAndPath))
 
   /** The chain a fill writes through: `ArchiveReplayWiring.recordedChain` into `tree` under `root` — the
