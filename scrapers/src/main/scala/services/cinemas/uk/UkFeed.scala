@@ -114,6 +114,18 @@ object UkFeed {
   /** A cinema on a WordPress "The Events Calendar" calendar, by the site's origin with its WordPress path, and the event category
    *  holding its films when the calendar is a town's or a theatre's whole one ([[EventsCalendarCinemaClient]]). */
   final case class EventsCalendarCinema(origin: String, category: Option[String] = None) extends FilmPageSite
+  /** A venue whose own site only it uses, read by a client of its own ([[SingleVenueClient]]). */
+  sealed trait SingleVenueSite extends FilmPageSite
+  /** The Tivoli Theatre, Wimborne: its film category and each event's page ([[TivoliWimborneClient]]). */
+  final case class TivoliWimborne(origin: String) extends SingleVenueSite
+  /** The Pavilion Cinema, Whitby: its cinema archive and each event's page ([[WhitbyPavilionClient]]). */
+  final case class WhitbyPavilion(origin: String) extends SingleVenueSite
+  /** The Ultimate Picture Palace, Oxford: its by-date what's-on tab and each show's page ([[UltimatePicturePalaceClient]]). */
+  final case class UltimatePicturePalace(origin: String) extends SingleVenueSite
+  /** The Northampton Filmhouse: its film listing and each film's page ([[NorthamptonFilmhouseClient]]). */
+  final case class NorthamptonFilmhouse(origin: String) extends SingleVenueSite
+  /** The Gulbenkian, Canterbury: its what's-on fragment and each film's page ([[GulbenkianClient]]). */
+  final case class Gulbenkian(origin: String) extends SingleVenueSite
   /** A venue on the newer Admit One site template: its home page's films and each film's details page ([[AdmitOneDetailsClient]]). */
   final case class AdmitOneDetails(origin: String) extends FilmPageSite
   /** Queen's Film Theatre Belfast's own site: its all-films page and each film's page ([[QftBelfastClient]]). */
@@ -181,6 +193,11 @@ object UkFeed {
     "holyheadCinema" -> (HolyheadCinema(_)),
     "bridlingtonForum" -> (BridlingtonForum(_)),
     "eventsCalendarCinema" -> (EventsCalendarCinema(_, None)),
+    "tivoliWimborne" -> (TivoliWimborne(_)),
+    "whitbyPavilion" -> (WhitbyPavilion(_)),
+    "uppCinema" -> (UltimatePicturePalace(_)),
+    "northamptonFilmhouse" -> (NorthamptonFilmhouse(_)),
+    "gulbenkian" -> (Gulbenkian(_)),
     "admitOneDetails" -> (AdmitOneDetails(_)),
     "qftBelfast" -> (QftBelfast(_)),
     "stamfordArts" -> (StamfordArts(_)),

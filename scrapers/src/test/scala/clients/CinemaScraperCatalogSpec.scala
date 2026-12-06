@@ -363,10 +363,21 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 83
+    retired should have size 77
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
+  }
+
+  // The Leatherhead, Tivoli Wimborne, Whitby Pavilion, UPP Oxford, Northampton Filmhouse and Gulbenkian left flicks.co.uk for their own sites (2026-12-06).
+  it should "scrape six venues that left the retired flicks.co.uk from their own sites" in {
+    val c = catalog(flicks = new ScriptedByUrlHttpFetch(_ => "<html></html>"))
+    def scraper(venue: String) = c.all.find(_.cinema == UkRoster(venue)).value
+    Seq("LeatherheadTheatreCinemaLeatherhead", "TivoliTheatreWimborne", "PavilionCinemaWhitby", "UltimatePicturePalaceOxford", "NorthamptonFilmhouse", "GulbenkianTheatre")
+      .foreach(venue => scraper(venue).awaitingSource shouldBe false)
+    scraper("TivoliTheatreWimborne") shouldBe a [services.cinemas.uk.TivoliWimborneClient]
+    scraper("UltimatePicturePalaceOxford") shouldBe a [services.cinemas.uk.UltimatePicturePalaceClient]
+    scraper("GulbenkianTheatre") shouldBe a [services.cinemas.uk.GulbenkianClient]
   }
 
   // Three more are halls on their own Wix sites, each read off its home or events page (`wixcinema` specs): Kino-Teatr's day-to-day
