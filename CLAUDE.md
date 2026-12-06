@@ -819,6 +819,12 @@ reds were changes `identity-measure` alone had called LANDABLE. Nothing requires
   seed groups (`scripts/ci/drift_seeds.py`), the next on the country's next drift run, the same after a red, every
   group when the last is unread and on the nightly sweep -- every seed within two drift runs; the row names its group
   in a step. Details: `docs/design/identity-no-drift.md`, "The drift legs' cost".
+- **Main's convergence legs run at most once per 30 minutes too** (the owner, 2026-12-06;
+  `scripts/ci/convergence_debounce.py`, the rule shared with the drift rows in `scripts/ci/run_debounce.py`): a run within
+  30 minutes of a GREEN leg run skips every leg (its takes run is still dispatched), a red is never debounced, the same
+  tail workflow runs the suite on a quiet main, and `convergence-bisect.yml` bisects from the newest run whose full leg
+  passed. Measured: 38% fewer leg runs, a red found ~23 min later on average (`docs/design/identity-no-drift.md`, "The
+  convergence legs' cost").
 - **The per-family convergence check is a nightly explorer, not a gate** (the owner, 2026-11-06, option A):
   `identity-family-explorer.yml` walks every family's population lattice over the pinned recording (`FamilyConvergence`, one
   row a country shard), outside THE GATE, never red for a commit. As a per-commit gate it cost +36% runner minutes (37 of

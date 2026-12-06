@@ -1359,7 +1359,6 @@ optional-boolean	ios/Kinowo/ContentView.swift	1
 optional-boolean	ios/Kinowo/Models/ClientSupport.swift	1
 optional-boolean	ios/Kinowo/Models/DeepLink.swift	1
 optional-boolean	scripts/ci/archive_recording.py	1
-optional-boolean	scripts/ci/drift_debounce.py	2
 optional-boolean	scripts/ci/identity_takes_check_runs.py	1
 optional-boolean	scripts/ci/identity_takes_check_store.py	1
 optional-boolean	scripts/ci/python_floor_lint.py	1

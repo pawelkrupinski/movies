@@ -1,12 +1,14 @@
-# Purpose: The drift debounce's tail: every 15 minutes, a run of Identity takes on main once a run left the drift rows out and the pushes stopped
-# THE DRIFT DEBOUNCE'S TAIL (scripts/ci/drift_debounce.py; docs/design/identity-no-drift.md, "The drift legs' cost"):
-# main's Identity takes leaves its takes-drift rows out of a run within 30 minutes of a green drift run, and the next run
-# that replays them covers every commit since. When the pushes stop, no next run comes: every 15 minutes this asks
-# whether the newest run on main left the drift rows out and passed, nothing is queued or running, and the newest drift
-# run ended 30 minutes ago -- and then dispatches a full run of Identity takes on main (takes and drift rows), whose
-# drift rows cover the commits the left-out runs passed over. It judges nothing itself: the dispatched run is the gate's.
-# (IdentityTakesWiringSpec: this and convergence's preflight are the dispatchers of a full run.)
-name: Identity drift debounce
+# Purpose: The debounces' tails: every 15 minutes, a full run on main of Identity model convergence or Identity takes once a run left its legs or drift rows out and the pushes stopped
+# THE DEBOUNCES' TAILS (scripts/ci/run_debounce.py, the rule both share). Main's Identity model convergence leaves its
+# legs out of a run within 30 minutes of a green leg run (convergence_debounce.py), and main's Identity takes leaves its
+# takes-drift rows out of a run within 30 minutes of a green drift run (drift_debounce.py); the next run that runs them
+# covers every commit since. When the pushes stop, no next run comes: every 15 minutes each tail asks whether the newest
+# run on main left its rows out and passed, nothing is queued or running, and the newest run that ran them ended 30
+# minutes ago -- and then dispatches a full run on main, whose rows cover the commits the left-out runs passed over.
+# Convergence's tail goes first: its run's preflight dispatches a full Identity takes run too, so the drift tail waits
+# for the next tick when it dispatched. Neither judges anything itself: each dispatched run is the gate's.
+# (IdentityTakesWiringSpec: the drift tail and convergence's preflight are the dispatchers of a full takes run.)
+name: Identity debounce tails
 
 on:
     schedule:
@@ -46,7 +48,16 @@ jobs:
               with:
                   phase: start
                   token: ${{ github.token }}
+            - name: Do the convergence legs owe main a run?
+              id: convergence
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  python3 scripts/ci/convergence_debounce.py tail | tee "$RUNNER_TEMP/convergence-tail.txt"
+                  if grep -q '^dispatched ' "$RUNNER_TEMP/convergence-tail.txt"; then echo "dispatched=true" >> "$GITHUB_OUTPUT"; fi
             - name: Do the drift rows owe main a run?
+              # a convergence run just dispatched starts a full takes run: its drift rows decide for themselves
+              if: ${{ !cancelled() && steps.convergence.outputs.dispatched != 'true' }}
               env:
                   GH_TOKEN: ${{ github.token }}
               run: python3 scripts/ci/drift_debounce.py tail

@@ -59,6 +59,8 @@ scripts/ci/convergence-preflight.sh
 scripts/ci/convergence_preflight.py
 scripts/ci/convergence_forge.py
 scripts/ci/convergence_judge.py
+scripts/ci/convergence_debounce.py
+scripts/ci/run_debounce.py
 scripts/ci/start-mongo-replset.sh
 scripts/ci/start_mongo_replset.py
 scripts/ci/pull_pinned_image.py

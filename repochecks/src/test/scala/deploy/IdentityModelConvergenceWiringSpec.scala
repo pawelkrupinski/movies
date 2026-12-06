@@ -136,6 +136,31 @@ class IdentityModelConvergenceWiringSpec extends AnyFlatSpec with Matchers {
       RepoFile.block(workflow, "on") should not include _)
   }
 
+  /** THE CONVERGENCE DEBOUNCE (2026-12-06, scripts/ci/convergence_debounce.py): on main's suite alone, after the takes
+   *  dispatch, the preflight decides whether every leg is left out; the legs and order jobs read only its output, a
+   *  debounced run publishes no reuse facts, and the debounces' tail runs the suite on a quiet main. */
+  it should "leave every leg out of a debounced run, after dispatching its takes run, its tail covering a quiet main" in {
+    val preflight = RepoFile.jobs(workflow)("preflight")
+    val debounce  = RepoFile.step(preflight, "Did a convergence run pass under 30 minutes ago?")
+    debounce should include("python3 scripts/ci/convergence_debounce.py preflight >> \"$GITHUB_OUTPUT\"")
+    debounce should include("continue-on-error: true")
+    Seq("github.ref == 'refs/heads/main'", "inputs.recording == ''", "inputs.reuse-run == ''", "inputs.takes-base == ''",
+      "inputs.drift-twice != true", "inputs.profile != true", "inputs.jvm-options == ''", "inputs.runner == ''")
+      .foreach(debounce should include(_))
+    RepoFile.positionOf(preflight, "Dispatch this run's Identity takes run") should be <
+      RepoFile.positionOf(preflight, "Did a convergence run pass")
+    RepoFile.block(preflight, "outputs") should include("debounced: ${{ steps.debounce.outputs.debounced || 'false' }}")
+    Seq("leg", "order-independence-p01", "order-independence-p12").foreach { job =>
+      withClue(s"$job: ") { RepoFile.jobs(workflow)(job) should include("needs.preflight.outputs.debounced != 'true'") }
+    }
+    RepoFile.step(preflight, "This run's reuse facts") should include("steps.debounce.outputs.debounced != 'true'")
+    val tail = RepoFile.jobs(RepoFile.read(".github/workflows/identity-drift-debounce.yml"))("tail")
+    tail should include("python3 scripts/ci/convergence_debounce.py tail")
+    RepoFile.positionOf(tail, "convergence_debounce.py tail") should be < RepoFile.positionOf(tail, "drift_debounce.py tail")
+    // the bisect's boundary is a run whose full leg passed, the row a debounced run never holds
+    RepoFile.read("scripts/ci/convergence_debounce.py") should include("""LEG = re.compile(r"^convergence \([a-z-]+\)$")""")
+  }
+
   "the convergence leg" should "set no identity switch: its films are the identity model's, as production's are" in {
     leg should not include "KINOWO_IDENTITY_CUTOVER"
     leg should not include "identity-model:"

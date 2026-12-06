@@ -82,7 +82,7 @@ class IdentityTakesWiringSpec extends AnyFlatSpec with Matchers {
 
   /** NO CALLER STARTS ONLY ONE (the owner, 2026-11-08). Convergence takes no takes-only or drift-only input any more, so a
    *  dispatch asking it for takes rows alone is refused (422); and identity-takes.yml is dispatched only by convergence's
-   *  preflight (dispatch_takes.py), by the drift debounce's tail (drift_debounce.py: main's full suite again, on a head
+   *  preflight (dispatch_takes.py), by the drift debounce's tail (run_debounce.py for drift_debounce.py: main's full suite again, on a head
    *  convergence already judged) and by the requests that ask for no convergence row -- each of them takes-only or
    *  drift-only. A new dispatcher of either workflow fails here until it is one of these. */
   it should "be dispatched by no caller that starts convergence's rows without it" in {
@@ -106,12 +106,16 @@ class IdentityTakesWiringSpec extends AnyFlatSpec with Matchers {
       }
     }
     val takesDispatchers = sources.filter(p => dispatchedBy(p).contains("identity-takes.yml")).toSet
-    takesDispatchers shouldBe Set("scripts/ci/dispatch_takes.py", "scripts/identity_measure_cli_dispatch.py", "scripts/identity_drift_ci.py",
-      "scripts/ci/drift_debounce.py")
-    // The drift debounce's tail (2026-12-03) re-runs main's full suite on a head convergence already judged, its drift rows
-    // covering the commits left-out runs passed over: no convergence row is owed, and it dispatches main alone.
-    RepoFile.read("scripts/ci/drift_debounce.py") should include("dispatcher.dispatch(WORKFLOW, \"main\")")
-    (takesDispatchers -- Set("scripts/ci/dispatch_takes.py", "scripts/ci/drift_debounce.py")).foreach { path =>
+    takesDispatchers shouldBe Set("scripts/ci/dispatch_takes.py", "scripts/identity_measure_cli_dispatch.py", "scripts/identity_drift_ci.py")
+    // The debounces' tail (run_debounce.py cmd_tail, 2026-12-03) dispatches its debounce's WORKFLOW on main alone: the drift
+    // debounce's re-runs main's full takes suite on a head convergence already judged, its drift rows covering the commits
+    // left-out runs passed over (no convergence row is owed); the convergence debounce's runs convergence, whose
+    // preflight starts the takes run. It is the one dispatch through `forge.workflow`.
+    RepoFile.read("scripts/ci/run_debounce.py") should include("dispatcher.dispatch(forge.workflow, \"main\")")
+    RepoFile.read("scripts/ci/drift_debounce.py") should include("WORKFLOW = \"identity-takes.yml\"")
+    RepoFile.read("scripts/ci/convergence_debounce.py") should include("WORKFLOW = \"identity-model-convergence.yml\"")
+    sources.filter(p => dispatchedBy(p).contains("forge.workflow")).toSet shouldBe Set("scripts/ci/run_debounce.py")
+    (takesDispatchers -- Set("scripts/ci/dispatch_takes.py")).foreach { path =>
       withClue(s"$path dispatches identity-takes.yml itself, so it must ask for takes rows alone: ") {
         RepoFile.read(path) should (include("takes-only=true") or include("drift-only=true"))
       }
@@ -247,6 +251,9 @@ class IdentityTakesWiringSpec extends AnyFlatSpec with Matchers {
     val tail = RepoFile.read(".github/workflows/identity-drift-debounce.yml")
     tail should include("cron: '*/15 * * * *'")
     RepoFile.jobs(tail)("tail") should include("run: python3 scripts/ci/drift_debounce.py tail")
+    // the drift tail waits a tick when convergence's tail just dispatched: that run starts a full takes run of its own
+    RepoFile.step(RepoFile.jobs(tail)("tail"), "Do the drift rows owe main a run?") should include(
+      "steps.convergence.outputs.dispatched != 'true'")
     RepoFile.block(RepoFile.jobs(tail)("tail"), "permissions") should include("actions: write")
   }
 }

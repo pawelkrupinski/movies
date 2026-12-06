@@ -8,7 +8,8 @@
 # within 5% of production — is a claim about what production serves.
 #
 # DISPATCHED BY MAIN: its `kick-convergence` job starts it for a push that can change a verdict
-# (`.github/convergence-paths.txt`); it can still be run by hand. A red HERMETIC leg on main asks
+# (`.github/convergence-paths.txt`), and the debounces' tail (identity-drift-debounce.yml) on a quiet main; it can still
+# be run by hand. A red HERMETIC leg on main asks
 # `convergence-bisect.yml` which commit did it (`request-bisect`). It has no schedule, so no failure-report job.
 #
 # A VERDICT ALREADY PROVEN IS NOT RUN AGAIN: when a landing check (scripts/identity-landing-check --full) already ran this
@@ -16,6 +17,12 @@
 # inputs, every row of this suite green (scripts/ci/convergence_reuse.py --suite convergence) -- and, only when all hold,
 # every leg skips and the run is green, its summary naming the source. Otherwise the whole suite runs. The takes run is
 # handed the same `reuse-run` and judges the takes run that source dispatched, takes bases included. (ConvergenceReuseSpec)
+#
+# AT MOST ONE LEG RUN PER 30 MINUTES ON MAIN (the convergence debounce, scripts/ci/convergence_debounce.py; the owner,
+# 2026-12-06): a run of main's suite within 30 minutes of a green leg run skips every leg (its takes run is still
+# dispatched); the next leg run covers its commits, a red is never debounced, and identity-drift-debounce.yml's tail
+# runs the suite on a quiet main. The bisect reads its range from the newest run whose full leg PASSED, so it spans
+# every commit a debounced run passed over. (IdentityModelConvergenceWiringSpec)
 #
 # `mode: hermetic`: every leg replays the pair `Record scrape fixtures` pinned for its country
 # (`hermetic-<code>.txt`) and touches no network, so a red leg means the code changed — and is
@@ -135,6 +142,9 @@ jobs:
             # The run whose verdict this one reuses (`reuse-run`, proven by the step below), else empty: every leg skips
             # its rows when it names one.
             reused-from: ${{ steps.reuse.outputs.reused-from || '' }}
+            # THE CONVERGENCE DEBOUNCE's answer (the step below): `true` leaves every leg out of this run; anything else,
+            # the step failing included, runs them.
+            debounced: ${{ steps.debounce.outputs.debounced || 'false' }}
             # EVERY INPUT THE LEGS READ, evaluated HERE and handed on as outputs, for the reason `runner` is (below): the
             # matrix re-parse hands the legs' `with:` this job's outputs and nothing else, so an `inputs.<name>` read there
             # was empty -- since 2026-10-23 every takes-only measurement ran the whole suite and every takes-base was
@@ -198,6 +208,24 @@ jobs:
                   INPUT_DRIFT_TWICE: ${{ inputs.drift-twice }}
                   INPUT_REUSE_RUN: ${{ inputs.reuse-run }}
               run: scripts/ci/dispatch-takes.sh "$GITHUB_REF_NAME" "$GITHUB_RUN_ID"
+            # THE CONVERGENCE DEBOUNCE (scripts/ci/convergence_debounce.py; docs/design/identity-no-drift.md, "The convergence
+            # legs' cost"; the owner, 2026-12-06): main's suite leaves every leg out when the newest run that ran them PASSED
+            # and ended under 30 minutes ago -- after the takes dispatch above, so the takes rows still run; the next leg run
+            # -- a push's, or identity-drift-debounce.yml's tail when the pushes stop -- covers this commit. A red is never
+            # debounced. Fail-closed: this step failing runs the legs. Never the daily full run (drift-twice), a named
+            # recording, a reuse, a takes base or an experiment's inputs.
+            - name: Did a convergence run pass under 30 minutes ago?
+              id: debounce
+              if: ${{ github.ref == 'refs/heads/main' && inputs.recording == '' && inputs.reuse-run == '' && inputs.takes-base == '' && inputs.drift-twice != true && inputs.drift-twice != 'true' && inputs.takes-no-store != true && inputs.takes-no-store != 'true' && inputs.profile != true && inputs.profile != 'true' && inputs.jvm-options == '' && inputs.runner == '' }}
+              continue-on-error: true
+              timeout-minutes: 2
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  . scripts/ci/bounded-step.sh
+                  python3 scripts/ci/convergence_debounce.py preflight >> "$GITHUB_OUTPUT"
+            - if: ${{ always() }}
+              run: scripts/ci/bounded-step.sh --reap
             - name: What every leg is handed
               id: legs
               env:
@@ -286,7 +314,8 @@ jobs:
                       --inputs "$RUNNER_TEMP/leg-inputs.json" --order-phases "$ORDER_PHASES" >> "$GITHUB_OUTPUT"
             # What a later run of this commit's tree needs to reuse this one's verdict: its key, pairs and legs' inputs.
             - name: This run's reuse facts
-              if: ${{ !cancelled() }}
+              # a debounced run ran no leg: it holds no verdict to reuse
+              if: ${{ !cancelled() && steps.debounce.outputs.debounced != 'true' }}
               continue-on-error: true
               env:
                   GH_TOKEN: ${{ github.token }}
@@ -343,11 +372,11 @@ jobs:
         needs: [ preflight ]
         # No `name:`: github.com names a row `leg (<country>)` off the one matrix vector (`include` only adds keys to it), and
         # the job, when skipped, as plain `leg` -- a `name:` naming a matrix value renders raw (`leg (${{ matrix.country }})`)
-        # on a skipped job. A proven reuse (the preflight's `reused-from`) runs no row, so it skips the job whole instead of
+        # on a skipped job. A proven reuse (the preflight's `reused-from`) or a debounced run (`debounced`) runs no row, so it skips the job whole instead of
         # creating five legs whose rows the callee skips; so does a plan with no country left (an empty matrix is an error).
         # THE MATRIX IS THE PREFLIGHT'S (`plan`): only the countries this run starts get a row, so no row is created to be skipped
         # (a skipped matrix job renders its `name:` template raw in the run graph). The rows themselves are written there.
-        if: ${{ needs.preflight.outputs.reused-from == '' && needs.preflight.outputs.any-leg == 'true' }}
+        if: ${{ needs.preflight.outputs.reused-from == '' && needs.preflight.outputs.debounced != 'true' && needs.preflight.outputs.any-leg == 'true' }}
         strategy:
             fail-fast: false
             matrix: ${{ fromJson(needs.preflight.outputs.leg-matrix) }}
@@ -417,7 +446,7 @@ jobs:
         needs: [ preflight, leg ]
         # No `name:`: the job id and the matrix's one `country` vector name a row `order-independence-p01 (<country>)`, and the job, when skipped,
         # plain `order-independence-p01` -- a `name:` naming a matrix value renders raw on a skipped job.
-        if: ${{ !cancelled() && needs.preflight.outputs.reused-from == '' && needs.preflight.outputs.any-order == 'true' }}
+        if: ${{ !cancelled() && needs.preflight.outputs.reused-from == '' && needs.preflight.outputs.debounced != 'true' && needs.preflight.outputs.any-order == 'true' }}
         strategy:
             fail-fast: false
             matrix: ${{ fromJson(needs.preflight.outputs.order-matrix) }}
@@ -465,7 +494,7 @@ jobs:
         needs: [ preflight, leg ]
         # No `name:`: the job id and the matrix's one `country` vector name a row `order-independence-p12 (<country>)`, and the job, when skipped,
         # plain `order-independence-p12` -- a `name:` naming a matrix value renders raw on a skipped job.
-        if: ${{ !cancelled() && needs.preflight.outputs.reused-from == '' && needs.preflight.outputs.any-order == 'true' && needs.preflight.outputs.order-phases != 'one' }}
+        if: ${{ !cancelled() && needs.preflight.outputs.reused-from == '' && needs.preflight.outputs.debounced != 'true' && needs.preflight.outputs.any-order == 'true' && needs.preflight.outputs.order-phases != 'one' }}
         strategy:
             fail-fast: false
             matrix: ${{ fromJson(needs.preflight.outputs.order-matrix) }}

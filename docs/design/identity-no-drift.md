@@ -112,7 +112,8 @@ numbers: with the debounce leaving half the runs out, `run_number mod K` could l
 - *The rows.* `takes-drift (<country>)` lands `unproven` in `.github/gating-checks.tsv` (it reports until its first green
   run on main; `gating_checks.py prove`), and the `-1|2|3` rows left the registry with the jobs.
 
-**2. The debounce** (`scripts/ci/drift_debounce.py`, Identity takes' preflight). Main's runs ran back
+**2. The debounce** (`scripts/ci/drift_debounce.py`, Identity takes' preflight; the rule, since 2026-12-06 shared with
+the convergence debounce below, is `scripts/ci/run_debounce.py`'s). Main's runs ran back
 to back (2026-11-25..12-03: a median 1.3 minutes from one run's end to the next one's start), each replaying every drift
 row. A run of main's full suite now leaves every country's drift rows out -- its takes rows still run -- when the newest
 run that replayed them PASSED and ended under 30 minutes ago; the next run that replays them, on the newest main, covers
@@ -135,6 +136,46 @@ every commit since. Replayed over that week's runs, 96 of 199 would have replaye
 drift seed of every country, twice (`drift-twice`): the debounce never defers it, and it is always its own run --
 a push's run in flight for the same commit may have left drift rows out, so it is never taken for the day's (until
 2026-12-03 it was, run 3656's 54-minute wait). Whatever the per-push reductions leave out is replayed within a day.
+
+## The convergence legs' cost: the debounce (the owner, 2026-12-06)
+
+Main's Identity model convergence ran ~30 times a day, ~204 leg-minutes each: about 720 runner-hours a week (US 10,593,
+DE 8,040, UK 7,405, PL 5,522, ES 2,779 job-minutes over 5.6 days). A per-country footprint gate saves nothing: 166 of
+166 ranges reached all five countries. So the legs are debounced as the drift rows are (above, step 2), by the same rule
+(`scripts/ci/run_debounce.py`, shared by `drift_debounce.py` and `convergence_debounce.py`): a run of main's suite leaves
+EVERY leg out -- its preflight still dispatches its Identity takes run -- when the newest run that ran the legs (a
+`convergence (<country>)` row to a verdict) PASSED and ended under 30 minutes ago; the next leg run covers every commit
+since.
+
+*The measurement* (2026-11-22..12-06, the 390 dispatches on main replayed through the one lane, a full run 34 minutes,
+the tail every 15 minutes). Detection latency is from a commit's dispatch to the end of the first leg run that covers it.
+
+| window | leg runs | left out | runs saved | red found later (mean) | latency p90 | latency max |
+|---|---|---|---|---|---|---|
+| none (before) | 327 | 0 | -- | -- | 61 min | 68 min |
+| 15 min | 239 | 236 | 27% | +12 min | 83 min | 94 min |
+| **30 min** | 204 | 274 | **38%** | +23 min | 102 min | 109 min |
+| 45 min | 177 | 286 | 46% | +26 min | 108 min | 124 min |
+| 60 min | 158 | 295 | 52% | +37 min | 127 min | 139 min |
+
+30 minutes, as the drift rows: 38% of the leg runs (~270 of the ~720 runner-hours a week) for a red found 23 minutes
+later on average.
+
+- *Still a gate.* THE GATE reads the newest COMPLETED run. A debounced run is green only after a green leg run, so it
+  never turns a red green: a red leg run is never debounced, and every run after it runs the legs until one passes. What
+  a debounced run's green says for its own commits is what the gate already said of a commit pushed while a run was in
+  flight (the previous verdict holds until the next run measures it); the debounce lengthens that wait by the window.
+- *The tail.* `identity-drift-debounce.yml` (now "Identity debounce tails") asks every 15 minutes, before the drift
+  tail, whether the newest convergence run left the legs out and passed, nothing is queued or running, and the newest
+  leg run ended 30 minutes ago, and then dispatches the suite on main; its preflight starts a full takes run, so the
+  drift tail waits a tick when it did.
+- *The culprit.* `convergence-bisect.yml` bisects from the newest run whose `convergence (<country>)` row PASSED
+  (`.github/scripts/convergence_bisect.py last_green`); a debounced run holds no such row, so the range covers every
+  commit the left-out runs passed over. agentctl's blame names no commit for a convergence leg red (no CI check repeats
+  it: the pinned pair rotates nightly), so it needs no change.
+- *Reuse.* A debounced run publishes no reuse facts: it holds no verdict for another commit to reuse.
+- Fail-closed: an unread run or job list runs the legs. Never the daily full run (`drift-twice`), a named recording, a
+  reuse, a takes base, or a profile, JVM-options or runner experiment.
 
 ## Fixing a drift or flip red (the owner, 2026-10-29)
 
