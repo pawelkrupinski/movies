@@ -225,7 +225,6 @@ class HostCircuitBreakerHttpFetch(
    *  not the "one trial call" this breaker promises. Re-arming also means a probe that never returns can't wedge the
    *  host shut: the next cooldown admits a fresh one. */
   private def admit(host: String): Option[CircuitOpenException] = {
-    RequestedHost.note(host)
     val refusal = new AtomicReference[Option[CircuitOpenException]](None)
     // No breaker for this host: closed, nothing to claim.
     breakers.computeIfPresent(host, (_, breaker) => {
@@ -240,11 +239,15 @@ class HostCircuitBreakerHttpFetch(
    *  other failure — a 404, a parse error — means the host ANSWERED, so it is alive and the breaker closes exactly
    *  as a 200 would close it: left unrecorded, a half-open probe that came back 404 would leave the host blocked for
    *  another full window, since [[admit]] re-armed it as it handed the probe out. A failure that says nothing of the
-   *  host (an interrupt, a [[NeverSent]] refusal) is not recorded at all. */
-  private def settle(host: String, url: String, failure: Option[Throwable]): Unit = failure match {
-    case Some(e) if HostFailure.saysNothing(e)  => ()
-    case Some(e) if HostFailure.isTripWorthy(e) => onFailure(host, url, e)
-    case _                                      => onSuccess(host)
+   *  host (an interrupt, a [[NeverSent]] refusal) is not recorded at all. Every failure leaves marked with its host
+   *  ([[RequestedHost]]): a timeout names none, and the ask it fails reads it there. */
+  private def settle(host: String, url: String, failure: Option[Throwable]): Unit = {
+    failure.foreach(RequestedHost.mark(_, host))
+    failure match {
+      case Some(e) if HostFailure.saysNothing(e)  => ()
+      case Some(e) if HostFailure.isTripWorthy(e) => onFailure(host, url, e)
+      case _                                      => onSuccess(host)
+    }
   }
 
   protected def around[T](url: String)(call: HttpFetch => T): T = hostOf(url) match {

@@ -110,8 +110,9 @@ agreement answers still vote, veto or correct a take. Steps, each landed on its 
    failed against it are queued again at once (the stage hands a question over once per answers' version), and the fill
    is asked for a round; one log line each, `<host> back: N questions asked again`. Nothing is sent outside the
    queue's and the fill's own pace. Every failed agreement ask is marked against its host (`AgreementQuestions.hostOf`):
-   the one its failure names (a status, an open breaker, an unreadable body), else the last host the ask requested,
-   which the host breaker notes on the asking thread (`tools.RequestedHost`) — a timeout or refused connection names none.
+   the one its failure names (a status, an open breaker, an unreadable body), else the host the breaker marked it with
+   as it passed (`tools.RequestedHost`, carried by the failure whatever thread made the request) — a timeout or refused
+   connection names none of its own.
    C5, one way answers are cached and one change feed (2026-10-24). The caches stay apart, each for its own reason:
    `CachedTmdbDocuments` (the byte-capped document LRU and its film-hit cache, sized by the 2026-10-07 heap dump),
    `StoredTmdbLookups` (one prefetch's decoded working set, let go after it) and `VenuePageIndex` (the frozen snapshot each

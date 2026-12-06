@@ -275,17 +275,16 @@ class HostCircuitBreakerHttpFetchSpec extends AnyFlatSpec with Matchers with Opt
     heard.toSeq shouldBe Seq(hostA -> Transition.Answered(3))
   }
 
-  // A timeout names no host: an ask that has to say which host it failed against reads the one it requested.
-  it should "note each request's host for a recording open on the calling thread, and for none other" in {
-    val cb        = breaker(new RequestLoggingHttpFetch(timeout))
-    val recording = new RequestedHost.Recording
-    RequestedHost.within(recording) {
-      a[HttpTimeoutException] should be thrownBy cb.get(urlB)
-      a[HttpTimeoutException] should be thrownBy cb.get(urlA)
-    }
-    recording.last shouldBe Some(hostA)
-    a[HttpTimeoutException] should be thrownBy cb.get(urlB)                  // outside it: not noted
-    recording.last shouldBe Some(hostA)
+  // A timeout names no host: an ask that has to say which host it failed against reads the one its failure carries.
+  it should "mark each failure with the host it was asked of, sync or async, once" in {
+    val cb = breaker(new RequestLoggingHttpFetch(timeout))
+    val failed = intercept[HttpTimeoutException](cb.get(urlA))
+    RequestedHost.of(failed) shouldBe Some(hostA)
+    val async = intercept[java.util.concurrent.CompletionException](cb.getAsync(urlB).join())
+    RequestedHost.of(async.getCause) shouldBe Some("api.themoviedb.org")
+    RequestedHost.mark(failed, "x.example")                                       // an outer breaker's: the innermost's stays
+    RequestedHost.of(failed) shouldBe Some(hostA)
+    failed.getSuppressed should have size 1
   }
 
   it should "keep a request's answer when its listener throws" in {

@@ -13,7 +13,7 @@ import play.api.Logging
 import services.identity.*
 import services.identity.vocabulary.{AnswersChanged, Question}
 import settings.IdentityLookupFillRate
-import tools.{CircuitOpenException, ForwardingHttpFetch, HttpFetch, HttpStatusException, RequestedHost}
+import tools.{CircuitOpenException, ForwardingHttpFetch, HttpFetch, HttpStatusException}
 
 /** One fill round's live asks: at most `allowance`, each but the first on its own turn of the round's pace (`turns`),
  *  and none to a host after it overloaded. `deferred` counts the gaps it had no budget left for. Single-threaded by
@@ -38,15 +38,15 @@ final class LookupFillBudget(allowance: Int, turns: tools.Turns) extends AutoClo
   val deferred = new AtomicInteger()
   // each host's reads this round: answered, failed, deferred
   private val byHost = new ConcurrentHashMap[String, AtomicIntegerArray]()
-  private val failure = new AtomicReference[Option[Throwable]](None)
+  private val failure = new AtomicReference[Option[LookupFillBudget.Failure]](None)
   private def count(host: String, outcome: Int): Unit = byHost.computeIfAbsent(host, _ => new AtomicIntegerArray(3)).incrementAndGet(outcome)
 
   /** A read of `host` answered — a 404/410 too: the host's answer. */
   def answeredBy(host: String): Unit = { answered.incrementAndGet(); count(host, 0) }
   /** A read of `host` failed with `e`. */
-  def failedAt(host: String, e: Throwable): Unit = { failed.incrementAndGet(); count(host, 1); failure.set(Some(e)) }
-  /** The round's latest failed read, what names the host a failed question's read went to. */
-  def lastFailure: Option[Throwable] = failure.get
+  def failedAt(host: String, e: Throwable): Unit = { failed.incrementAndGet(); count(host, 1); failure.set(Some(LookupFillBudget.Failure(e, host))) }
+  /** The round's latest failed read, and the host it was asked of: what names the host a failed question's read went to. */
+  def lastFailure: Option[LookupFillBudget.Failure] = failure.get
   /** How each host's wanted reads came out this round: (answered, failed, deferred). */
   def hosts: Map[String, (Int, Int, Int)] = byHost.asScala.map { (host, c) => host -> (c.get(0), c.get(1), c.get(2)) }.toMap
 
@@ -74,6 +74,11 @@ final class LookupFillBudget(allowance: Int, turns: tools.Turns) extends AutoClo
   }
 }
 
+object LookupFillBudget {
+  /** A read that failed with `failure`, asked of `host`. */
+  final case class Failure(failure: Throwable, host: String)
+}
+
 /** The fill's LIVE side: every request through `fetch` (the pipeline's shared lookup chain — its
  *  429 gate, breaker and meters — normalized into the model's TMDB store, the only place its answer
  *  goes), each taking one slot of the round's `budget`. Without a slot it is deferred: a
@@ -83,7 +88,7 @@ final class LookupFillLiveFetch(fetch: HttpFetch, budget: LookupFillBudget) exte
   protected def around[A](url: String)(call: HttpFetch => A): A = {
     val host = LookupFillLiveFetch.hostOf(url)
     if (!budget.acquire(host, url)) throw new LookupGap(s"deferred: $url")
-    else try { RequestedHost.note(host); val a = call(fetch); budget.answeredBy(host); a }
+    else try { val a = call(fetch); budget.answeredBy(host); a }
     catch {
       // The one classifier: a 404/410 is TMDB's answer ("nothing here"); everything else taught nothing.
       case absent if tools.ReadOutcome.isAbsent(absent) =>

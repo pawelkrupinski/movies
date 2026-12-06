@@ -137,6 +137,29 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
     world.memory.due(Set[Question](imdb), world.clock.instant()) shouldBe Set(imdb)
   }
 
+  // The host rides on the failure, not on the asking thread: a source whose request runs on a pool thread of its own
+  // (a fan-out, an async read) still has its timed-out ask marked against the host it went to.
+  "a timed-out ask whose request ran on another thread" should "be marked against the host it went to" in {
+    val world   = new World
+    val timeout = new Switching
+    timeout.respond.set(_ => throw new java.net.http.HttpTimeoutException("request timed out"))
+    val breaker = new HostCircuitBreakerHttpFetch(timeout, failureThreshold = 4, openDuration = 60.seconds, clock = world.clock)
+    val pool    = java.util.concurrent.Executors.newSingleThreadExecutor()
+    val source = new FamilySource {
+      val family: VoterFamily = VoterFamily.Imdb
+      def titled(text: String): Seq[SourceHit] =
+        try { pool.submit(() => breaker.get(imdbUrl)).get(); Nil }
+        catch { case e: java.util.concurrent.ExecutionException => throw e.getCause }
+      def directedBy(name: String): Seq[SourceHit] = Nil
+      def record(id: String): Option[SourceRecord] = None
+    }
+    val asker = AgreementAskers.over(new FamilyAnswerStore(new InMemoryTmdbDocuments, world.clock), world.clock)(
+      sources = Map(VoterFamily.Imdb -> source), memory = world.memory)
+    try asker.handle(AgreementAskers.task(imdb)()) shouldBe HandlerOutcome.Done
+    finally { pool.shutdown(); pool.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS) }
+    world.memory.outcome(imdb).collect { case QuestionMemory.Outcome.Failed(1, _, host) => host } shouldBe Some(Some(imdbHost))
+  }
+
   // Read once (CLAUDE.md): a recovery is one unit of work, the marker it writes and the questions it queues one instant.
   "a host's recovery" should "read the clock once" in {
     val world = new World
