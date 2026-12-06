@@ -122,29 +122,28 @@ object LookupFillLiveFetch {
 /** A fill round's lookups, built over its `budget` ([[over]]): every request through `liveFetch` (the pipeline's shared
  *  lookup chain) within that budget ([[LookupFillLiveFetch]]), its answer normalized into the model's TMDB store
  *  (`normalizer`, [[NormalizingHttpFetch]]), asked by TMDB (`tmdb` over that fetch) and IMDb
- *  ([[TmdbIdentityLookups.live]]), each request the store could not answer counted in the round's gaps. */
+ *  ([[TmdbIdentityLookups.live]]). */
 final class LookupFillChain(tmdb: HttpFetch => TmdbClient, liveFetch: HttpFetch, normalizer: TmdbNormalizer,
                             turns: FiniteDuration => tools.Turns) {
   /** A round's budget: `allowance` asks, each but the first on a turn of `pace` ([[tools.Turns.scheduled]] on the root's
    *  scheduler; a replay's never wait), closed by the round as it ends. */
   def budget(allowance: Int, pace: FiniteDuration): LookupFillBudget = new LookupFillBudget(allowance, turns(pace))
 
-  /** One round's TMDB client and lookups over `budget`, and its gaps. */
+  /** One round's TMDB client and lookups over `budget`. */
   def over(budget: LookupFillBudget): LookupFillChain.Round = {
-    val gaps   = new LookupGaps
     val fetch  = new NormalizingHttpFetch(new LookupFillLiveFetch(liveFetch, budget), normalizer)
     val client = tmdb(fetch)
-    LookupFillChain.Round(client, TmdbIdentityLookups.live(client, fetch, gaps), gaps)
+    LookupFillChain.Round(client, TmdbIdentityLookups.live(client, fetch))
   }
 }
 
 object LookupFillChain {
-  /** One round's TMDB client (what its renewals read again), its lookups and its gaps. */
-  final case class Round(tmdb: TmdbClient, lookups: TmdbIdentityLookups, gaps: LookupGaps)
+  /** One round's TMDB client (what its renewals read again) and its lookups. */
+  final case class Round(tmdb: TmdbClient, lookups: TmdbIdentityLookups)
 }
 
 /** One fill round's outcome. */
-final case class LookupFillRound(asked: Int, answered: Int, failed: Int, deferred: Int, gaps: Long, backedOff: Boolean,
+final case class LookupFillRound(asked: Int, answered: Int, failed: Int, deferred: Int, backedOff: Boolean,
                                    rate: IdentityLookupFillRate)
 
 /** Where the fill reports: its last round's asks, answers and deferrals. */
@@ -212,7 +211,7 @@ final class LookupFill(
     try {
       // Live within the budget, every answer normalized into the model's TMDB store — where the model's
       // gaps are, by definition, not yet.
-      val LookupFillChain.Round(client, lookups, gaps) = chain.over(budget)
+      val LookupFillChain.Round(client, lookups) = chain.over(budget)
       // Exactly the questions the identity model found unanswered, and the records it lacks — never
       // a walk of every listing's questions: the model knows its gaps. A record a newly answered
       // search names is the model's gap after its next drain, and the next round's question.
@@ -224,7 +223,7 @@ final class LookupFill(
       renew(lookups, client, budget, now)
       ledger.roundEnded(budget, now)
       current.set(Some(LookupFill.next(at, configured, budget.paceOverloaded)))
-      val r = LookupFillRound(budget.asked.get, budget.answered.get, budget.failed.get, budget.deferred.get, gaps.total,
+      val r = LookupFillRound(budget.asked.get, budget.answered.get, budget.failed.get, budget.deferred.get,
         budget.backedOff, at)
       metrics.round(r)
       ticks.completed(LookupFill.Tick, every, now)

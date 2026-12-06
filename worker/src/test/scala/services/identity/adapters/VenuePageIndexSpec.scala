@@ -250,4 +250,22 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
       Answer.Known(Some(DetailFacts(Some(2021), Seq("Denis Villeneuve"), Some(155), Some("Dune"), Seq("US"), Some("Sand."))))
     reads.changedBy(Seq(VenuePageIndex.keyOf(Group, Page))).details shouldBe Set(listing.key)
   }
+
+  // A gap is its own read's: the unread page's read fails (`LookupGap`), so it is Unknown whichever thread asks it and
+  // whatever another read meets meanwhile -- no count of the gaps met on a thread decides it.
+  it should "answer an unread page Unknown and a read one Known, asked side by side" in {
+    val world    = new World
+    val enricher = new FakeDetailEnricher(KinoApollo, Group, Some(Full))
+    val lookups  = new services.lookupfill.VenueDetailLookups(VenuePageDetails.of(Seq(enricher), world.index))
+    def listingAt(page: String) = Listing.of(KinoApollo, CinemaMovie(Movie("Dune"), KinoApollo, posterUrl = None, filmUrl = Some(page),
+      synopsis = None, cast = Seq.empty, director = Seq.empty, showtimes = Nil), titleNormalizer)
+    world.store(Group, Page, VenuePage.Read(Full)); world.index.settle()
+    val (read, unread) = (listingAt(Page), listingAt("http://unread"))
+    val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+    try {
+      val answers = Seq.fill(20)(Seq(read, unread)).flatten.map(listing => pool.submit(() => listing -> lookups.detail(listing))).map(_.get)
+      answers.collect { case (listing, answer) if listing eq unread => answer }.distinct shouldBe Seq(Answer.Unknown)
+      answers.collect { case (listing, answer) if listing eq read => answer.isAnswered }.distinct shouldBe Seq(true)
+    } finally { pool.shutdown(); pool.awaitTermination(10, SECONDS): Unit }
+  }
 }
