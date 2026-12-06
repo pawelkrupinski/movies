@@ -67,7 +67,6 @@ thread-local	identity/src/main/scala/services/identity/RuleAblation.scala	2
 thread-local	identity/src/main/scala/services/identity/measures/CreditRelation.scala	1
 thread-local	identity/src/test/scala/services/identity/agreement/FamilyVerdictsSpec.scala	1
 thread-local	scrapers/src/main/scala/services/cinemas/common/ListingReads.scala	1
-thread-local	web/src/main/scala/controllers/SearchTitles.scala	1
 thread-local	worker/src/fixtures/scala/tools/RecordedCorpus.scala	1
 thread-local	worker/src/fixtures/scala/tools/SliceHttp.scala	1
 thread-local	worker/src/main/scala/services/lookupfill/LookupGaps.scala	1

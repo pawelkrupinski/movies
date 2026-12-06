@@ -54,4 +54,17 @@ class SearchTitlesSpec extends AnyFlatSpec with Matchers {
     SearchTitles.of("Dune", Some("Dune"), Seq("  DUNE ")) shouldBe Nil
     SearchTitles.of("Dzień", Some("Dzień"), Seq("   ")) shouldBe Nil
   }
+
+  // The transliterators are shared by every render: lent one caller at a time, so threads racing over the same
+  // titles read what a single thread reads.
+  it should "give the same spellings to threads asking at once as to one asking alone" in {
+    val asked    = Seq(("Pies", Some("Σκυλί"), Seq("Σκυλί")), ("Smak wiśni", Some("طعم گيلاس"), Seq("Ta'm-e gīlās")),
+                       ("Moskwa", Some("Москва слезам не верит"), Seq.empty[String]))
+    val alone    = asked.map { case (title, original, curated) => SearchTitles.of(title, original, curated) }
+    val together = java.util.concurrent.Executors.newFixedThreadPool(8)
+    try {
+      val futures = Seq.fill(64)(together.submit(() => asked.map { case (title, original, curated) => SearchTitles.of(title, original, curated) }))
+      futures.map(_.get(30, java.util.concurrent.TimeUnit.SECONDS)).distinct shouldBe Seq(alone)
+    } finally { together.shutdown(); together.awaitTermination(30, java.util.concurrent.TimeUnit.SECONDS); () }
+  }
 }
