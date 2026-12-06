@@ -200,7 +200,7 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
    *  written and released, so a listener never runs inside a document's chain. */
   private def updateAll(kind: TmdbKind, ids: Seq[String], renew: Boolean = true)(change: (String, Option[BsonDocument]) => BsonDocument): Unit = {
     val distinct = ids.distinct
-    val moved = writes.run(distinct.map(keyOf(kind, _))) {
+    val moved = writes.run(distinct.map(keyOf(kind, _))) { _ =>
       val now     = clock.millis()
       val before  = docs.get(kind, distinct)                          // read
       val written = rewrites(distinct, before, renew, now)(change)    // decide

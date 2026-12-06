@@ -14,41 +14,40 @@ import scala.util.control.NonFatal
  *  keys (A before B on one, B before A on the other) and wait on each other for ever. One writer links them one at a time, so
  *  every key sees the jobs in the same order and waits only point backwards: no cycle. Linking is IO-free and a few map writes.
  *
- *  Reentrant per key set: a job that submits work whose keys it already holds runs it at once, inline, as a monitor would. */
+ *  Reentrant by an explicit value, never by the thread: each job's task is handed the keys it holds ([[KeyedSerial.Held]]),
+ *  and a job that submits work passing them on runs that work at once, inline, when its keys are among them. An entry
+ *  point holds nothing ([[KeyedSerial.Held.none]], the default); a nested call that forgot to pass its `Held` on would
+ *  wait on its own job, so every nesting caller passes it. */
 final class KeyedSerial[K](executor: Executor) {
   private val tails   = new ConcurrentHashMap[K, CompletableFuture[Unit]]
   private val linking = new SerialRunner
-  private val holding = ThreadLocal.withInitial[Set[K]](() => Set.empty)
 
-  /** `task` after every job queued before it on each of `keys`; its result, or its failure, comes through the future. */
-  def submit[A](keys: Iterable[K])(task: => A): CompletableFuture[A] = {
+  /** `task` after every job queued before it on each of `keys`, handed the keys it then holds (with `held`'s); its result,
+   *  or its failure, comes through the future. Run at once, inline, when `held` already holds every one of `keys`. */
+  def submit[A](keys: Iterable[K], held: KeyedSerial.Held[K] = KeyedSerial.Held.none[K])(task: KeyedSerial.Held[K] => A): CompletableFuture[A] = {
     val own = keys.toSet
-    if (own.subsetOf(holding.get)) CompletableFuture.completedFuture(()).thenApply(_ => task)
+    if (own.subsetOf(held.keys)) CompletableFuture.completedFuture(held).thenApply(task(_))
     else {
       val result = new CompletableFuture[A]
       val done   = new CompletableFuture[Unit]
       val before = linking.run(own.toSeq.flatMap(key => Option(tails.put(key, done))))
       // Outside the linking step: an executor that runs a job on the calling thread must not hold the one writer meanwhile.
-      CompletableFuture.allOf(before*).whenCompleteAsync((_, _) => execute(own, result, done)(task), executor)
+      CompletableFuture.allOf(before*).whenCompleteAsync((_, _) => execute(own, result, done)(task(KeyedSerial.Held(held.keys ++ own))), executor)
       result
     }
   }
 
   /** [[submit]] and wait for the result (a failure is rethrown here). */
-  def run[A](keys: Iterable[K])(task: => A): A =
-    try submit(keys)(task).join()
+  def run[A](keys: Iterable[K], held: KeyedSerial.Held[K] = KeyedSerial.Held.none[K])(task: KeyedSerial.Held[K] => A): A =
+    try submit(keys, held)(task).join()
     catch { case e: CompletionException => throw e.getCause }
-
-  def run[A](key: K)(task: => A): A = run(Seq(key))(task)
 
   /** Keys with a chain in flight: empty once every job has finished. */
   def inFlight: Int = tails.size
 
   /** Runs `task`, then clears its keys' entries (before anyone is told, so a caller woken by `result` sees a map without them). */
   private def execute[A](own: Set[K], result: CompletableFuture[A], done: CompletableFuture[Unit])(task: => A): Unit = {
-    val outer = holding.get
-    holding.set(outer ++ own)
-    val outcome = try Right(task) catch { case NonFatal(e) => Left(e) } finally holding.set(outer)
+    val outcome = try Right(task) catch { case NonFatal(e) => Left(e) }
     own.foreach(tails.remove(_, done))
     done.complete(())
     outcome.fold(result.completeExceptionally, result.complete)
@@ -57,6 +56,13 @@ final class KeyedSerial[K](executor: Executor) {
 }
 
 object KeyedSerial {
+  /** The keys a running job holds, handed to its task: the token a nested submit passes on to run inline on them. */
+  final case class Held[K] private[concurrent] (keys: Set[K])
+  object Held {
+    /** What an entry point holds: no key. */
+    def none[K]: Held[K] = Held(Set.empty)
+  }
+
   /** Jobs run on the thread that frees them: no pool, so a spec's chain is as deterministic as its callers. Production
    *  takes the root's virtual-thread pool instead, so a job's IO never rides the thread that finished the one before. */
   def callerRuns[K]: KeyedSerial[K] = new KeyedSerial[K](_.run())
