@@ -282,6 +282,7 @@ class Inputs:
     conditional: Mapping[str, Any]
     catalogue: Sequence[Mapping[str, Any]]
     budget: Mapping[str, float]
+    redeployed: Mapping[str, Any]
 
 
 @dataclass(frozen=True)
@@ -309,7 +310,14 @@ def _load_inputs(days: float) -> Inputs:
                   records=load_recordings(),
                   allowed=allowlist.get("allow") or {}, conditional=allowlist.get("conditional_metrics") or {},
                   catalogue=load_yaml(INCIDENTS, {}).get("incidents") or [],
-                  budget=_budget(allowlist.get("defaults") or {}, days))
+                  budget=_budget(allowlist.get("defaults") or {}, days),
+                  redeployed=allowlist.get("redeployed_recordings") or {})
+
+
+def redeployed_in_window(redeployed: Mapping[str, Any], start: float) -> Set[str]:
+    """The `redeployed_recordings` entries deployed after the window starts: what Prometheus recorded for them before
+    that deploy was the old rule's, so they are evaluated as written. An entry deployed before the window is spent."""
+    return {name for name, entry in redeployed.items() if parse_time(entry["deployed"]) > start}
 
 
 def _prepare(args: argparse.Namespace, prom: Prometheus, source: Source) -> Prepared:
@@ -317,9 +325,10 @@ def _prepare(args: argparse.Namespace, prom: Prometheus, source: Source) -> Prep
     window = _window(args, source)
     existing = prom.metric_names(window.start, window.end)
     loaded = source.loaded_alerts()
-    stale = stale_recordings(inputs.records, source.loaded_recordings(), _normaliser(prom), recorded=existing)
+    stale = stale_recordings(inputs.records, source.loaded_recordings(), _normaliser(prom), recorded=existing,
+                             redeployed=redeployed_in_window(inputs.redeployed, window.start))
     if stale:
-        print("recordings changed in this tree or not recorded in the window, evaluated as written: %s"
+        print("recordings changed in this tree, redeployed or not recorded in the window, evaluated as written: %s"
               % ", ".join(sorted(stale)))
     selected, refusal = _selection(args, inputs.alerts)
     if refusal:

@@ -73,6 +73,28 @@ allow:
     reason: >-
       Each firing is a third-party ticket host down for over twelve hours; its length is the outage's. The episode
       budget is the guard against the rule firing on blips.
+  # THREE PER-SERIES CI ALERTS OVER HUNDREDS OF INDEPENDENT JOB / STEP / WORKFLOW SERIES. Each series judges itself
+  # against its own baseline and, by design (ci-build-times.rules, "A SHIFT IS REPORTED FOR A DAY, THEN LEARNED"),
+  # fires about a day per shift and then goes quiet. The backtest's firing fraction is the union over every series, so
+  # it measures how many CI shifts landed in the fortnight (Alert backtest #57: 5-8 series at once, from the 12-01
+  # Identity takes legs to the 12-04/05 drift and Verify scrape recording UK legs, each a real commit's cost), not
+  # whether the rule misreads one series: no single series fires more than ~3 times in the fortnight. What shows a rule
+  # misreading is how often it STARTS, which the episode budget keeps judging (5-8 in the fortnight, budget 14).
+  CiJobDurationRegressed:
+    judged_by: episodes
+    reason: >-
+      Per-series regression alert over ~100 jobs, each held about a day by design; the union fraction counts CI shifts
+      (69% over 2026-11-21..12-05, at most 8 series at once), the episode budget judges the rule.
+  CiStepDurationRegressed:
+    judged_by: episodes
+    reason: >-
+      Per-series regression alert over every step of every job, each held about a day by design; the union fraction
+      counts CI shifts (65% over 2026-11-21..12-05), the episode budget judges the rule.
+  CiRunWallClockRegressed:
+    judged_by: episodes
+    reason: >-
+      Per-workflow regression alert over ~40 workflows, each held about a day by design; the union fraction counts
+      CI shifts (69% over 2026-11-21..12-05), the episode budget judges the rule.
   EnrichmentApiKeyRefused:
     noisy: true
     reason: >-
@@ -80,6 +102,19 @@ allow:
       spend that quota alongside production: 2026-10-20..25 had five stretches of two hours and more with
       401s and no success. Each one stopped the OMDb backfill, so each is worth the warning; drop this
       entry once the key's quota is raised or CI stops sharing it.
+
+# Recordings REDEPLOYED inside the replayed window: Prometheus has the tree's rule loaded now, so the replay would
+# read their recorded series as the tree's -- but every sample before `deployed` was recorded by the OLD rule. While the
+# window still reaches before `deployed`, they are evaluated as written (expand_recordings); once it no longer does, the
+# entry is spent: remove it. `deployed` is when Prometheus loaded the change (its config reload), not the commit.
+redeployed_recordings:
+  country_poster_host:browser_loads_failing:last_time:
+    deployed: 2026-11-25T07:05:00Z
+    reason: >-
+      1dd5ed6c77 raised the visitors' failing floor from 3 to 20 failed loads in three hours; monitoring-1 reloaded it
+      by 07:05Z (prometheus_config_last_reload_success_timestamp_seconds). Alert backtest #57 read the 11-21..25
+      samples, recorded under the floor of 3, as the tree's rule: PosterProbeFailing at 5.9% on nights the tree's rule
+      never fires for. Spent once the window starts after 2026-11-25T07:05Z (~12-09).
 
 # Metrics a rule reads that are published ONLY in an exceptional state, so their absence over the
 # whole window is the healthy case, not a dead selector. They are excluded from the dead-alert

@@ -23,7 +23,9 @@ grafana/alerting/alert-rules.yaml, translated to the Prometheus alert it is equi
 
 An alert over a RECORDING rule would read what Prometheus recorded from the DEPLOYED recording, so a
 recording changed in this tree (or new, or reading one that is) is inlined as written: `name`
-becomes its expression, `name offset D` a one-point subquery D ago (expand_recordings).
+becomes its expression, `name offset D` a one-point subquery D ago (expand_recordings). So is one
+REDEPLOYED inside the window (the allowlist's `redeployed_recordings`): loaded as written now, but
+recorded by its old rule before that deploy.
 
 EXIT CODES: 0 ok; 1 the verdict is over budget (the `FAILED -- N problem(s)` block); 2 the TOOL could not judge --
 no usable snapshot, an unreachable Prometheus, a refused selection, a snapshot too old to cover the window, or an
