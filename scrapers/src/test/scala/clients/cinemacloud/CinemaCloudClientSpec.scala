@@ -8,7 +8,9 @@ import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.CinemaScraperCatalog
 import services.cinemas.uk.CinemaCloudClient
+import models.VenueClock
 
 import scala.jdk.CollectionConverters.*
 
@@ -25,7 +27,7 @@ class CinemaCloudClientSpec extends AnyFlatSpec with Matchers with OptionValues 
   private val http     = new FakeHttpFetch("cinemacloud") {
     override def get(url: String): String = { asked.add(url); super.get(url) }
   }
-  private def client(origin: String, venue: String, now: Instant = at) = new CinemaCloudClient(http, origin, UkRoster(venue), () => now)
+  private def client(origin: String, venue: String, now: Instant = at) = new CinemaCloudClient(http, origin, UkRoster(venue), () => now, http)
   private val olympic: Seq[CinemaMovie] = client(barnes, "OlympicCinemaBarnes").fetch()
 
   private def film(title: String): CinemaMovie = olympic.find(_.movie.title == title).value
@@ -91,7 +93,7 @@ class CinemaCloudClientSpec extends AnyFlatSpec with Matchers with OptionValues 
 
   it should "fail the scrape on a page with no day sections" in {
     val shell = new FakeHttpFetch("cinemacloud") { override def get(url: String): String = "<html><body>maintenance</body></html>" }
-    an[IllegalArgumentException] should be thrownBy new CinemaCloudClient(shell, barnes, UkRoster("OlympicCinemaBarnes"), () => at).fetch()
+    an[IllegalArgumentException] should be thrownBy new CinemaCloudClient(shell, barnes, UkRoster("OlympicCinemaBarnes"), () => at, shell).fetch()
   }
 
   // ── the film page ──
@@ -127,5 +129,23 @@ class CinemaCloudClientSpec extends AnyFlatSpec with Matchers with OptionValues 
     val powerStation = client(station, "TheCinemaInThePowerStation").fetch()
     powerStation.find(_.movie.title == "Focker-In-Law").value.director shouldBe Seq("Michael Lerman", "John Hamburg", "Mike Gunther")
     asked.asScala.toSeq.tail.foreach(_ should startWith (s"$station/film/"))
+  }
+
+  // ── the catalogue's wiring: a film's page is read once, not on every scrape ──
+
+  "The catalogue's CinemaCloud venue" should "read each film's page once, then reuse it: the second scrape asks for the days only" in {
+    val requests = new ConcurrentLinkedQueue[String]
+    val counted  = new FakeHttpFetch("cinemacloud") { override def get(url: String): String = { requests.add(url); super.get(url) } }
+    val catalog  = new CinemaScraperCatalog(counted, VenueClock.fixedOn(LocalDate.of(2026, 12, 6)), java.time.Clock.fixed(at, java.time.ZoneOffset.UTC))
+    val venue    = catalog.all.collect { case cloud: CinemaCloudClient if cloud.sourceUrl.contains(s"$barnes/") => cloud }.head
+
+    val first = venue.fetch()
+    val firstRequests = requests.asScala.toSeq
+    requests.clear()
+    val second = venue.fetch()
+
+    firstRequests.filter(_.contains("/film/")).distinct should have size 23
+    requests.asScala.toSeq shouldBe Seq(s"$barnes/whats-on")
+    second shouldBe first
   }
 }

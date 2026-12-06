@@ -20,7 +20,8 @@ import services.cinemas.uk.{SingleVenueClient, CinemaCloudClient, QftBelfastClie
  * falls back to Flicks.
  */
 final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flicks: (String, Cinema) => FlicksClient,
-                            picturehouseFilmPages: HttpFetch, glitterfishFilmPages: HttpFetch, scottFilmPages: HttpFetch) {
+                            picturehouseFilmPages: HttpFetch, glitterfishFilmPages: HttpFetch, scottFilmPages: HttpFetch,
+                            cinemaCloudFilmPages: HttpFetch) {
   private val http           = egress.direct
   private val bfiProgramme   = new BfiProgramme(http)
   private val flicksFetch    = egress.flicks
@@ -123,7 +124,7 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.WooCommerceCinema(origin) => new WooCommerceCinemaClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.NickelLondon(origin) => new NickelLondonClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.QftBelfast(origin) => new QftBelfastClient(http, origin, cinema, () => venueClock.instant)
-    case UkFeed.CinemaCloud(origin) => new CinemaCloudClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.CinemaCloud(origin) => new CinemaCloudClient(http, origin, cinema, () => venueClock.instant, cinemaCloudFilmPages)
   }
 
   // An own site of a venue that sells through TicketSource (blocked to us), read off its own pages.
