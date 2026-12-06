@@ -32,7 +32,7 @@ private[uk] object TicketTailorPages {
   private val EventId   = """/events/[^/]+/(\d+)""".r
   private val Escape    = """\\x([0-9A-Fa-f]{2})""".r
   private val DayBlock  = """selectableDates\["(\d{4}-\d{2}-\d{2})"\]""".r
-  private val TimeOfDay = """(?s)url: "([^"]+)",.*?date_string: "\s*<var>(\d{1,2}):(\d{2})\s*([AaPp][Mm])</var>""".r
+  private val TimeOfDay = raw"""(?s)url: "([^"]+)",.*?date_string: "\s*<var>${ScrapeClock.ClockParts}\s*([AaPp][Mm])</var>""".r
 
   /** The events an organiser's list page prints, in its order. */
   def events(html: String): Seq[Event] =

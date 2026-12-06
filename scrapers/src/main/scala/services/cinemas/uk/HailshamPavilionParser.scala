@@ -55,7 +55,7 @@ object HailshamPavilionParser {
   private val Dash       = """^(.*?)\s+[–-]\s+(.*)$""".r
   private val Presenter  = """^(.*?),\s*Presented by .*$""".r
   private val DayText    = """(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\s+(\d{4})""".r
-  private val SingleDay  = """(?i)^\s*(\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]{3,9}\s+\d{4})\s*\|\s*(\d{1,2}):(\d{2})\s*([ap]m)\s*$""".r
+  private val SingleDay  = raw"""(?i)^\s*(\d{1,2}(?:st|nd|rd|th)?\s+[A-Za-z]{3,9}\s+\d{4})\s*\|\s*${ScrapeClock.ClockParts}\s*([ap]m)\s*$$""".r
   private val Header     = """(?:((?:19|20)\d\d)\s*\|\s*)?Duration:\s*(.*)""".r
   private val TicketPage = """https://www\.tickettailor\.com/events/[^/]+/\d+/select-date""".r
 
