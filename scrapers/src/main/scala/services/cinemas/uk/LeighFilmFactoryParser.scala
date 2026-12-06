@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Element, TextNode}
-import services.cinemas.common.{AgeRating, BookedSlot, ScrapeClock, ScrapeHorizon, ScraperParse}
+import services.cinemas.common.{AgeRating, BookedSlot, ScrapeHorizon, ScraperParse}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
 
 /**
@@ -39,7 +39,7 @@ object LeighFilmFactoryParser {
 
   private def card(right: Element, today: LocalDate): Option[Card] = {
     val slots = right.select("a.btn-primary[href]").asScala.toSeq.flatMap { link =>
-      UkPrintedDay.Pattern.findFirstMatchIn(link.text.plain).flatMap(m => UkPrintedDay.date(m, today).zip(ScrapeClock.meridiemClockIn(link.text.plain.substring(m.end))).headOption)
+      UkPrintedDay.slot(link.text.plain, today)
         .filter { case (day, _) => ScrapeHorizon.includes(today)(day) }
         .map { case (day, time) => BookedSlot(day.atTime(time), Some(link.attr("abs:href"))) }
     }
