@@ -349,6 +349,20 @@ class RecordingRuleExpansion(unittest.TestCase):
                                     recorded={"ci:x:baseline", "ci:x:threshold"})
         self.assertEqual(stale, {"ci:x:recent"})
 
+    def test_a_recording_redeployed_in_the_window_is_stale_though_loaded_as_written(self):
+        # Alert backtest #57: the poster beacon floor went 3 -> 20 on 11-25; Prometheus had the new rule loaded, so
+        # its series before the deploy -- recorded under the old floor -- were read as the tree's rule.
+        loaded = {name: "same" for name in self.RECORDS}
+        stale = bt.stale_recordings(self.RECORDS, loaded, lambda name, expr: "same", redeployed={"ci:x:baseline"})
+        self.assertEqual(stale, {"ci:x:baseline", "ci:x:threshold"})
+
+    def test_only_a_redeploy_after_the_window_starts_counts(self):
+        import backtest_run
+        redeployed = {"a": {"deployed": "2026-11-25T07:05:00Z"}, "b": {"deployed": "2026-11-10T00:00:00Z"}}
+        start = bt.parse_time("2026-11-21T20:00:00Z")
+        self.assertEqual(backtest_run.redeployed_in_window(redeployed, start), {"a"})
+        self.assertEqual(backtest_run.redeployed_in_window(redeployed, bt.parse_time("2026-11-26T00:00:00Z")), set())
+
     def test_nested_recordings_expand_all_the_way_down(self):
         out = bt.expand_recordings("ci:x:threshold", self.RECORDS, {"ci:x:baseline", "ci:x:threshold"})
         self.assertEqual(out, "((quantile_over_time(0.5, x[7d] offset 2d)) * 1.4)")

@@ -672,6 +672,122 @@ incidents:
     grace: 30m
     expect_firing: [PosterProbeFailing]
 
+  - id: pl-multikino-poster-loads-failing-2026-11-22
+    description: >-
+      pl visitors' loads of Multikino's posters failed 36-42 against 13-14 working in the three-hour windows of 00Z..00:30Z, before the morning's loads worked again (116 working at 01:00Z): a failure, if a short one. Multikino refuses monitoring-1's probe (403), so the visitors' verdict alone decides.
+    source: >-
+      sum_over_time(kinowo_uptime_recent_failures{service="img: www.multikino.pl"}[3h:30m]) and _recent_successes 11-21T22Z..11-22T02Z, local block copy; ALERTS{alertname="PosterProbeFailing",poster_host="multikino.pl"} 00:25Z..01:00Z
+    start: 2026-11-22T00:00:00Z
+    end: 2026-11-22T01:00:00Z
+    grace: 30m
+    expect_firing: [PosterProbeFailing]
+
+  - id: pl-multikino-poster-loads-failing-2026-11-25
+    description: >-
+      pl visitors' loads of Multikino's posters failed 45-90 against 20-79 working over 15:30Z..18:30Z (about half of them), the afternoon peak failing for a third of the day's loads. Real, if partial.
+    source: >-
+      sum_over_time(kinowo_uptime_recent_failures{service="img: www.multikino.pl"}[3h:30m]) and _recent_successes 11-25T14Z..19Z, local block copy; ALERTS{alertname="PosterProbeFailing",poster_host="multikino.pl"} 15:55Z..17:30Z
+    start: 2026-11-25T15:30:00Z
+    end: 2026-11-25T17:30:00Z
+    grace: 30m
+    expect_firing: [PosterProbeFailing]
+
+  - id: pl-multikino-poster-loads-failing-2026-11-26
+    description: >-
+      pl visitors' loads of Multikino's posters failed 24-46 against 0-5 working in the morning's three-hour windows of 07Z..10Z, and 22-45 against 10-26 working at 16:30Z..19Z: two failures of the day, the second ahead of the evening's 1,194.
+    source: >-
+      sum_over_time(kinowo_uptime_recent_failures{service="img: www.multikino.pl"}[3h:30m]) and _recent_successes 11-26T05Z..20Z, local block copy; ALERTS{alertname="PosterProbeFailing",poster_host="multikino.pl"} 07:25Z..10:00Z and 17:55Z..19:30Z
+    start: 2026-11-26T07:00:00Z
+    end: 2026-11-26T19:30:00Z
+    grace: 30m
+    expect_firing: [PosterProbeFailing]
+
+  - id: pl-multikino-poster-loads-failing-2026-11-26-evening
+    description: >-
+      pl visitors' loads of Multikino's posters failed 597-1,194 against 24-63 working over 22Z..01Z, the fortnight's largest by a factor of three: nearly every load of the night failed.
+    source: >-
+      sum_over_time(kinowo_uptime_recent_failures{service="img: www.multikino.pl"}[3h:30m]) and _recent_successes 11-26T21Z..11-27T02Z, local block copy; ALERTS{alertname="PosterProbeFailing",poster_host="multikino.pl"} 11-26T22:25Z..11-27T01:30Z
+    start: 2026-11-26T22:00:00Z
+    end: 2026-11-27T01:30:00Z
+    grace: 30m
+    expect_firing: [PosterProbeFailing]
+
+  - id: pl-multikino-poster-loads-failing-2026-11-27
+    description: >-
+      pl visitors' loads of Multikino's posters failed 26-33 against 13-26 working over 10Z..13Z, more failed than worked at the busiest half hours.
+    source: >-
+      sum_over_time(kinowo_uptime_recent_failures{service="img: www.multikino.pl"}[3h:30m]) and _recent_successes 11-27T09Z..14Z, local block copy; ALERTS{alertname="PosterProbeFailing",poster_host="multikino.pl"} 11-27T10:25Z..12:30Z
+    start: 2026-11-27T10:00:00Z
+    end: 2026-11-27T12:30:00Z
+    grace: 30m
+    expect_firing: [PosterProbeFailing]
+
+  - id: pl-multikino-poster-loads-failing-2026-11-29
+    description: >-
+      pl visitors' loads of Multikino's posters failed 34-42 against 9-34 working at 10:30Z..12Z, then worked again (219 working by 12Z).
+    source: >-
+      sum_over_time(kinowo_uptime_recent_failures{service="img: www.multikino.pl"}[3h:30m]) and _recent_successes 11-29T09Z..13Z, local block copy; ALERTS{alertname="PosterProbeFailing",poster_host="multikino.pl"} 11-29T10:55Z..11:30Z
+    start: 2026-11-29T10:30:00Z
+    end: 2026-11-29T11:30:00Z
+    grace: 30m
+    expect_firing: [PosterProbeFailing]
+
+  - id: pl-multikino-poster-loads-failing-2026-11-30
+    description: >-
+      pl visitors' loads of Multikino's posters failed 59-113 against 13-32 working over 08:30Z..11:30Z: four times as many failed as worked.
+    source: >-
+      sum_over_time(kinowo_uptime_recent_failures{service="img: www.multikino.pl"}[3h:30m]) and _recent_successes 11-30T07Z..13Z, local block copy; ALERTS{alertname="PosterProbeFailing",poster_host="multikino.pl"} 11-30T08:55Z..12:00Z
+    start: 2026-11-30T08:30:00Z
+    end: 2026-11-30T12:00:00Z
+    grace: 30m
+    expect_firing: [PosterProbeFailing]
+
+  - id: pl-multikino-poster-loads-failing-2026-12-03
+    description: >-
+      pl visitors' loads of Multikino's posters failed 49-92 against 13-36 working over 09Z..12Z.
+    source: >-
+      sum_over_time(kinowo_uptime_recent_failures{service="img: www.multikino.pl"}[3h:30m]) and _recent_successes 12-03T08Z..13Z, local block copy; ALERTS{alertname="PosterProbeFailing",poster_host="multikino.pl"} 12-03T09:25Z..12:00Z
+    start: 2026-12-03T09:00:00Z
+    end: 2026-12-03T12:00:00Z
+    grace: 30m
+    expect_firing: [PosterProbeFailing]
+
+  - id: uk-odeon-poster-loads-failing-2026-11-29
+    description: >-
+      uk visitors' loads of Odeon's posters (vwc.odeon.co.uk) failed 36-80 with none working in the three-hour windows of 01:30Z..04:30Z, and the alert held until a visitor's load worked again at 12:30Z. Odeon refuses monitoring-1's probe (403), so the visitors' verdict decides.
+    source: >-
+      sum_over_time(kinowo_uptime_recent_failures{service="img: vwc.odeon.co.uk"}[3h:30m]) and _recent_successes 11-29T00Z..14Z, local block copy; ALERTS{alertname="PosterProbeFailing",poster_host="odeon.co.uk"} 11-29T01:55Z..14:00Z
+    start: 2026-11-29T01:30:00Z
+    end: 2026-11-29T14:00:00Z
+    grace: 30m
+    expect_firing: [PosterProbeFailing]
+
+  - id: uk-odeon-poster-loads-failing-2026-12-01
+    description: >-
+      uk visitors' loads of Odeon's posters failed 10-90 with 0-4 working (one window 20 of 55) from 12-01 04Z to 12-02 18:30Z, and no later load worked until 12-03 12:30Z: a day and a half of Odeon posters failing for visitors, the probe's 403 beside it.
+    source: >-
+      sum_over_time(kinowo_uptime_recent_failures{service="img: vwc.odeon.co.uk"}[3h:30m]) and _recent_successes 12-01T04Z..12-03T13Z, local block copy; ALERTS{alertname="PosterProbeFailing",poster_host="odeon.co.uk"} 12-01T15:55Z..12-03T12:30Z
+    start: 2026-12-01T15:30:00Z
+    end: 2026-12-03T12:30:00Z
+    grace: 30m
+    expect_firing: [PosterProbeFailing]
+
+  - id: uk-own-site-venues-share-posters-2026-12-04
+    description: >-
+      The 12-03 evening to 12-04 morning's moves of ~100 UK venues off retired flicks.co.uk to their own box offices
+      (Ticketsolve, Spektrix, Savoy Systems, Admit One, Indy, Curzon/Vista, merged from 22:40 on 12-03, deployed by 03:00Z)
+      raised uk's films drawing a poster image three or more films share from 691 to 889 at 03:00Z and 1,100 by 12-05
+      (savoysystems.co.uk 177 to 305, imgix.net 150 to 350, vista.co 3 to 40, thecastlecinema.com 0 to 109), while
+      poster_host="none" rose 199 to 300: the new sources carry their own default images. A planned source change the
+      rule cannot tell from a placeholder burst; the jump is a level shift, so the rule ends by itself when the 1d offset
+      passes it. The shared images themselves are for the venues' readers, not this alert.
+    source: >-
+      country:web_films_sharing_poster:sum{country="uk"} 12-03T00Z..12-05T20Z, local block copy; ALERTS{alertname="PosterSharedImageJump",country="uk"} 12-04T04:10Z..12-05T02:30Z; kinowo_web_films_sharing_poster{country="uk"} by poster_host; commits 8e15094255, a5c04e7047, a5add0283a, aed2103091, 15c9f04c9f, 8ee2c2c951
+    start: 2026-12-04T03:00:00Z
+    end: 2026-12-05T02:30:00Z
+    grace: 30m
+    expect_firing: [PosterSharedImageJump]
+
   - id: macos-script-self-tests-near-timeout-2026-11-22
     description: >-
       Tool self-tests' macOS job (added 11-22 by e69fd26898, timeout-minutes 90) ran every self-test in 72-90 min
@@ -681,6 +797,30 @@ incidents:
     source: gh run view --json jobs of Tool self-tests on main 11-22..11-25 (run 45526102108's per-test times); ALERTS{alertname="CiJobNearTimeout",ci_job="script self-tests (macOS bash 3.2)"} 11-22T12:30Z..11-24T17:40Z
     start: 2026-11-22T12:30:00Z
     end: 2026-11-24T17:40:00Z
+    grace: 10m
+    expect_firing: [CiJobNearTimeout]
+
+  - id: alert-backtest-and-swift-near-timeout-2026-11-22
+    description: >-
+      Alert backtest's job (timeout-minutes 60) took 3384 s (94%, conclusion failure) in the run started 11-22 17:00Z,
+      its usual 1300-1900 s; Order independence's swift job passed 80% of its timeout on 11-22 in the same hours. Both
+      are CiJobNearTimeout doing its job: the warning before a job is cancelled at its ceiling.
+    source: >-
+      kinowo_ci_job_seconds{workflow="Alert backtest",ci_job="backtest"} 3384 (sample 11-22T17:00Z) against kinowo_ci_job_timeout_seconds 3600; ALERTS{alertname="CiJobNearTimeout",ci_job=~"backtest|swift"} 11-22T04:25Z..13:00Z and 11-22T18:10Z..20:15Z, local block copy
+    start: 2026-11-22T04:25:00Z
+    end: 2026-11-22T20:15:00Z
+    grace: 10m
+    expect_firing: [CiJobNearTimeout]
+
+  - id: alert-backtest-near-timeout-2026-12-01
+    description: >-
+      Alert backtest's job took 3042 s (84.5% of its 3600 s timeout) in the run started 12-01 03:15Z, against 1300-1900 s
+      on its other successful runs: the replay of a two-week snapshot with a longer rule set. CiJobNearTimeout held until
+      the next run (13:00Z) came in under it.
+    source: >-
+      kinowo_ci_job_seconds{workflow="Alert backtest",ci_job="backtest",conclusion="success"} 3042 (sample 12-01T03:15Z) against kinowo_ci_job_timeout_seconds 3600; ALERTS{alertname="CiJobNearTimeout",ci_job="backtest"} 12-01T04:10Z..13:30Z, local block copy
+    start: 2026-12-01T04:10:00Z
+    end: 2026-12-01T13:30:00Z
     grace: 10m
     expect_firing: [CiJobNearTimeout]
 
@@ -699,3 +839,100 @@ incidents:
     end: 2026-12-03T06:48:00Z
     grace: 10m
     expect_firing: [IdentityAgreementValidationDrifted]
+
+  - id: identity-take-losses-us-pl-2026-11-24
+    description: >-
+      Build dd26e55c (11-23 01:44 commit, the first deploy after the 11-21 landings) took the film away from 10+
+      listings net: us "Game" (tmdb 1547524, cause=code, held 11-24 16:20Z..11-25 16:00Z) and pl "Andre Rieu. Pada
+      snieg" (tmdb 1707785, 11-25 04:15Z), the same Rieu take lost already on 11-07 and 11-20. Listings moved back to
+      a film they held in pl (11-25 05:05Z..09:00Z) and uk (11-24 19:05Z..21:00Z) within the same deploy's hours.
+    source: ALERTS{alertname="IdentityBuildNetLosses",country="us",build="dd26e55c..."} 11-24T16:20Z..11-25T16:00Z; IdentityFilmListingsLost us Game 11-24T16:20Z..22:00Z, pl Rieu 11-25T04:15Z..04:55Z; IdentityTakeOscillating pl 11-25T05:05Z..09:00Z, uk 11-24T19:05Z..21:00Z (Alert backtest #57)
+    start: 2026-11-24T16:20:00Z
+    end: 2026-11-25T16:00:00Z
+    grace: 10m
+    expect_firing: [IdentityBuildNetLosses, IdentityFilmListingsLost, IdentityTakeOscillating]
+
+  - id: identity-pl-rieu-and-zemsta-flips-2026-11-26
+    description: >-
+      Two pl listings changed film on every deploy of 11-26..28: Rieu "Pada snieg" (tmdb 1707785) was lost net by
+      builds 0082975d (05:15Z) and 2b89fde9 (20:20Z), and Centrum Kultury Nowy Pafawag's "Festiwal Korelacje:
+      Zemsta" moved between tmdb 1613798 and 19721 (Wajda's 2002 Zemsta, judged right in identity-judgements.tsv)
+      under builds 5e140c64, a5a4beb0 and 59862284, three flips per 24h each time. The nightly drift check found 5+
+      pl listings differing from a whole resolve the same night (11-26 05:45Z..11-27 01:05Z). Not in
+      identity-flip-backlog.tsv.
+    source: ALERTS{alertname=~"IdentityListingFlipFlop|IdentityFilmListingsLost|IdentityIncrementalDrift",country="pl"} 11-26T05:15Z..11-28T05:45Z; kinowo_identity_listing_flips{country="pl",tmdb_a="1613798",tmdb_b="19721"} == 2 11-26T16:55Z..11-28T20:45Z (Alert backtest #57)
+    start: 2026-11-26T05:15:00Z
+    end: 2026-11-28T05:45:00Z
+    grace: 10m
+    expect_firing: [IdentityFilmListingsLost, IdentityListingFlipFlop, IdentityIncrementalDrift]
+
+  - id: identity-de-legend-flips-2026-11-30
+    description: >-
+      de "Legend" / "LEGEND - Best of Cinema" listings (Casablanca Berlin, Citydome Darmstadt, Burg-Theater Burg)
+      moved between tmdb 11976 and 276907 three times in 24h under builds a024024e, 843eb84a, ec068765, f3df9b45 and
+      1440e55c, 11-30 15:15Z..12-04 08:45Z (the pair read 2 flips at every deploy 11-30 14:50Z..12-04 18:50Z). Over
+      the same days de "Der Grosse Wurf" lost listings net between tmdb 964980 and 1846455 (builds e95c6aa2, a024024e,
+      843eb84a, ca7bcfe7), pl "Kevin sam w domu" (tmdb 771, 11-30 14:40Z) and pl Rieu again (7be7eded 12-03 09:20Z,
+      462b1339 12-04 05:20Z) lost listings, and pl suspect takes rose 12-01 08:10Z..10:00Z. Each flip follows a worker
+      deploy, so the take is state-dependent (a restart or arrival-order key), not a rule disagreeing on one input.
+    source: ALERTS{alertname=~"IdentityListingFlipFlop|IdentityFilmListingsLost|IdentitySuspectTakesRising"} de 11-30T14:45Z..12-04T08:45Z, pl 11-30T14:40Z..12-04T05:55Z (Alert backtest #57)
+    start: 2026-11-30T14:40:00Z
+    end: 2026-12-04T08:45:00Z
+    grace: 10m
+    expect_firing: [IdentityFilmListingsLost, IdentityListingFlipFlop, IdentitySuspectTakesRising]
+
+  - id: identity-uk-flicks-retirement-takes-2026-12-03
+    description: >-
+      flicks.co.uk answered 403 from 12-02 15:25Z and was retired as a scrape source on 12-03 (df70ba7c0d); 150+ UK
+      venues then moved to their own sites one commit at a time (Reel, Indy Systems, Glitterfish, Jacro/Tapos,
+      Kinema in the Woods ...), each deploy re-reading listings whose facts came from Flicks. Result: uk suspect takes
+      rose (12-03 20:10Z onward), build 83b940cc (12-04 02:28Z) took the film from 5 UK films' listings at once (Royal
+      Ballet & Opera Alice, King, Gruffalo's Child, Met Fanciulla, Rieu Let It Snow; 12-04 02:40Z), build 895d1038 lost the Met
+      "Silent Night" (12-05 13:50Z), us Royal Ballet "Alice" lost 12-05 09:30Z (c321c5f6), listings moved back to a film
+      in uk 12-04 07:05Z and 12-05 10:05Z, and the uk drift check has found 5+ differing listings every night since
+      12-04 12:00Z (pl too from 12-05 00:45Z). The Met-relay takes were recorded as an accepted trade in
+      identity-judgements.tsv (2be0eb99b6). Still firing at the snapshot's end: set the end to the recovery.
+    source: ALERTS{alertname=~"Identity(BuildNetLosses|FilmListingsLost|IncrementalDrift|SuspectTakesRising|TakeOscillating)",country=~"uk|us|pl"} 12-03T20:10Z..12-05T20:00Z; commits df70ba7c0d, 15c9f04c9f, 641b65f555, 895d103887, c321c5f671 (Alert backtest #57)
+    start: 2026-12-03T20:10:00Z
+    end: 2026-12-05T20:00:00Z
+    grace: 10m
+    expect_firing: [IdentityBuildNetLosses, IdentityFilmListingsLost, IdentityIncrementalDrift, IdentitySuspectTakesRising, IdentityTakeOscillating]
+
+  - id: fleet-reboot-owed-after-weekly-nixpkgs-2026-12-01
+    description: >-
+      The weekly flake.lock update (277a2ea532, nixpkgs among it, landed 12-01 05:14Z) staged a new kernel on every
+      host, so each applier refused to reboot on its own (`reboot_owed`) -- the refusal it exists to make -- until the
+      hosts were rebooted by hand on 12-02 (monitoring-1 by 09:40Z, k3s-worker-1 and mongo-1 by 10:35Z).
+      AutoApplyRefusingChange must keep saying so while a staged closure owes a reboot.
+    source: ALERTS{alertname="AutoApplyRefusingChange",reason="reboot_owed"} k3s-worker-1 + mongo-1 12-01T07:05Z..12-02T10:35Z, monitoring-1 12-01T07:05Z..12-02T09:40Z; commit 277a2ea532 (Alert backtest #57)
+    start: 2026-12-01T05:14:00Z
+    end: 2026-12-02T10:35:00Z
+    grace: 10m
+    expect_firing: [AutoApplyRefusingChange]
+
+  - id: uk-flicks-co-uk-refusing-2026-12-02
+    description: >-
+      flicks.co.uk answered 403 to every route, direct and residential proxy, from 12-02 (a first burst 06:55-08:45Z,
+      then for good from ~15:05Z). The UK venues it sourced failed their scrapes (CinemaScrapeFailureShareHigh uk)
+      until its retirement as a scrape source (df70ba7c0d, deployed by 12-03 12:40Z), and its film-page enrichment kept
+      asking the blocked host (ChainEnrichmentFailing "Flicks UK Enrichment") until b7b740244c stopped every task and
+      reaper asking a retired source (12-05 14:45Z).
+    source: ALERTS{alertname="CinemaScrapeFailureShareHigh",country="uk"} 12-02T07:50Z..08:45Z and 16:00Z..12-03T12:40Z; ALERTS{alertname="ChainEnrichmentFailing",service="Flicks UK Enrichment"} 12-02T06:55Z..08:45Z and 15:05Z..12-05T14:45Z; commits df70ba7c0d, b7b740244c (Alert backtest #57)
+    start: 2026-12-02T06:50:00Z
+    end: 2026-12-05T14:45:00Z
+    grace: 10m
+    expect_firing: [CinemaScrapeFailureShareHigh, ChainEnrichmentFailing]
+
+  - id: pl-filmweb-rating-query-too-long-2026-11-25
+    description: >-
+      A pl event listing resolved to tmdb 8316 on 11-25 ~14:00Z under the title "Female Landscape: Krwawa hrabina (po
+      filmie spotkanie z ...)". Filmweb's live/search answers HTTP 400 to a query over 120 characters, and the client
+      sent the whole 136-character title, so every Filmweb rating fetch for it failed and it never had a first rating
+      run: one film in the pl fw backlog, its wait climbing to 245 h by the window's end. Each worker deploy's boot
+      census published a single 0, which restarted the alert's hour hold, so it fired 51 times. Fixed by cutting the
+      query at a word within 120 characters (FilmwebClient.withinQueryLimit); still firing at the snapshot's end.
+    source: kinowo_worker_rating_resolved_not_run{country="pl",site="fw"} == 1 and _oldest_age_seconds climbing from 11-25 ~14:00Z to 245 h at 12-05T20:00Z; ALERTS{alertname="RatingFetchNeverRuns",country="pl",site="fw"} 51 episodes 11-25T16:30Z..12-05T20:00Z; enrichment_attempts "fw|tmdb:8316" failed "HTTP 400 for GET .../live/search?query=female+landscape..." (pl mirror, 12-06); live/search probed 120 chars -> 200, 121 -> 400 (2026-12-06) (Alert backtest #57)
+    start: 2026-11-25T14:00:00Z
+    end: 2026-12-05T20:00:00Z
+    grace: 10m
+    expect_firing: [RatingFetchNeverRuns]

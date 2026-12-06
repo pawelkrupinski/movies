@@ -8,7 +8,7 @@ from __future__ import annotations
 import glob
 import os
 import re
-from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import AbstractSet, Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 import yaml
 
@@ -157,13 +157,16 @@ def _reading_stale(records: Mapping[str, Rule], stale: Set[str]) -> Set[str]:
 
 
 def stale_recordings(records: Mapping[str, Rule], loaded: Mapping[str, str], normalise: Callable[[str, str], str],
-                     recorded: Optional[Set[str]] = None) -> Set[str]:
+                     recorded: Optional[Set[str]] = None, redeployed: AbstractSet[str] = frozenset()) -> Set[str]:
     """The recordings whose recorded series do NOT say what the tree's rule says: changed since
     Prometheus loaded it (compared through `normalise(name, expr)`, Prometheus's own formatter), not
     loaded at all, loaded but with no series in the window (`recorded`, the metric names that have
     some: deployed after the window, as a rule loaded today over a copy that ends at midnight is --
-    inlining one that is merely empty changes nothing), or reading -- however deeply -- one that is."""
-    stale = {name for name, rule in records.items() if _differs(name, rule, loaded, normalise, recorded)}
+    inlining one that is merely empty changes nothing), REDEPLOYED inside the window (`redeployed`:
+    loaded as the tree has it now, but its series before that deploy were recorded by the old rule),
+    or reading -- however deeply -- one that is."""
+    stale = {name for name, rule in records.items()
+             if name in redeployed or _differs(name, rule, loaded, normalise, recorded)}
     grew = _reading_stale(records, stale)
     while grew:
         stale |= grew
