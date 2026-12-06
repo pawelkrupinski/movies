@@ -3,8 +3,7 @@ package adapters
 
 import services.movies.ProjectedRows
 
-import services.identityvenuepages.{IndexedVenuePageFacts, IndexedPageReader, VenuePageIndex}
-import services.lookupfill.{LookupGaps, TmdbIdentityLookups}
+import services.identityvenuepages.{IndexedVenuePageFacts, VenuePageDetails, VenuePageIndex}
 import services.tmdb.FiledAnswerFeed
 import services.venuepages.{EnrichDetailsHandlerOf, EnrichDetailsTasks}
 import models.{CinemaCityKinepolis, CinemaCityPoznanPlaza, CinemaMovie, KinoApollo, Movie, MovieRecord, Showtime, SourceData}
@@ -25,7 +24,6 @@ import tools.HttpStatusException
 import java.time.{Instant, LocalDateTime}
 import scala.concurrent.duration._
 import services.identity.vocabulary.ObservationReads
-import services.identity.vocabulary.Question
 import services.identity.vocabulary.Answer
 import services.identity.vocabulary.DetailFacts
 import services.identity.measures.Listing
@@ -39,11 +37,6 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
   private val Group = "kino-apollo"
   private val Full  = FilmDetail(director = Seq("Denis Villeneuve"), runtimeMinutes = Some(155), releaseYear = Some(2021),
     originalTitle = Some("Dune"), countries = Seq("US"), synopsis = Some("Sand."))
-  /** The model asks venue detail only: any request here is a lookup that should never have been made. */
-  private object NoNetwork extends tools.HttpFetch {
-    def get(url: String): String = fail(s"unexpected request $url")
-    def post(url: String, body: String, contentType: String): String = fail(s"unexpected request $url")
-  }
 
   private final class World(kept: Int = FiledAnswerFeed.Kept) {
     val pages    = new InMemoryVenuePageStore
@@ -247,14 +240,13 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     val world    = new World
     val enricher = new FakeDetailEnricher(KinoApollo, Group, Some(Full))
     val reads    = new ObservationReads
-    val lookups  = new TmdbIdentityLookups(new clients.HttpTmdbClient(NoNetwork, apiKey = None),
-      new services.enrichment.ImdbClient(NoNetwork), Seq(new IndexedPageReader(enricher, world.index, new LookupGaps, reads)), new LookupGaps)
+    val lookups  = new services.lookupfill.VenueDetailLookups(VenuePageDetails.of(Seq(enricher), world.index, reads))
     val listing  = Listing.of(KinoApollo, CinemaMovie(Movie("Dune"), KinoApollo, posterUrl = None, filmUrl = Some(Page),
       synopsis = None, cast = Seq.empty, director = Seq.empty, showtimes = Nil), titleNormalizer)
 
-    reads.asking(Question.VenuePage(listing.key))(lookups.detail(listing)) shouldBe Answer.Unknown
+    lookups.detail(listing) shouldBe Answer.Unknown
     world.store(Group, Page, VenuePage.Read(Full)); world.index.settle()
-    reads.asking(Question.VenuePage(listing.key))(lookups.detail(listing)) shouldBe
+    lookups.detail(listing) shouldBe
       Answer.Known(Some(DetailFacts(Some(2021), Seq("Denis Villeneuve"), Some(155), Some("Dune"), Seq("US"), Some("Sand."))))
     reads.changedBy(Seq(VenuePageIndex.keyOf(Group, Page))).details shouldBe Set(listing.key)
   }

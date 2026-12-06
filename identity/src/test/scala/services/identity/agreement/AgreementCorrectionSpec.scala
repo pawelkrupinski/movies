@@ -231,7 +231,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   private final class Restarted(verdicts: InMemoryAgreementVerdicts, films: () => FilmTable) {
     import services.identity.vocabulary.{Dependency, ObservationReads}
     val reads   = new ObservationReads
-    val asked   = new services.identity.AskedSearches(new DocumentReads(films, reads), reads)
+    val asked   = new DocumentReads(films, reads)
     val filings = scala.collection.mutable.ArrayBuffer.empty[(Long, String)]
     var version = 0L
     val index: SearchFilings = new SearchFilings(reads, query => { val _ = asked.candidates(query) }, query => filed(Set(query)))
@@ -665,9 +665,10 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
    *  filed with `reads` as the store's lookups file them. */
   private final class DocumentReads(inner: () => FilmTable, reads: services.identity.vocabulary.ObservationReads) extends ForwardingIdentityLookups(table()) {
     override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = {
-      reads.read(s"q:${services.identity.vocabulary.Dependency.queryId(query)}")
+      val reading = reads.reading(Question.Candidate(query))
+      reading(s"q:${services.identity.vocabulary.Dependency.queryId(query)}")
       val hits = inner().candidates(query)
-      hits.answered.toSeq.flatten.foreach(hit => reads.read(s"film:${hit.tmdbId}"))
+      hits.answered.toSeq.flatten.foreach(hit => reading(s"film:${hit.tmdbId}"))
       hits
     }
   }

@@ -124,7 +124,7 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
     /** Is the next pass the first since a boot? */
     var first = false
     /** `query` asked through the index: its answer, each document it read filed under it. */
-    def ask(query: CandidateQuery): Long = reads.asking(Question.Candidate(query)) { documentsOf(searches.indexOf(query)).foreach(reads.read); answer(query) }
+    def ask(query: CandidateQuery): Long = { val asked = reads.reading(Question.Candidate(query)); documentsOf(searches.indexOf(query)).foreach(asked); answer(query) }
     def search(query: CandidateQuery): Dependency = Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.Candidate(query))
     private def tell(filing: String)(each: CandidateQuery => Unit): Unit = Dependency.searchOf(filing).foreach(each)
     /** `ids` filed: the next version holds them. */

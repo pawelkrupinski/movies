@@ -36,15 +36,15 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       "matilda" -> Seq(Hit(3, "Matilda", None, Some(1996), 20)))
     def hasDetail(listing: Listing): Boolean = false
     def detail(listing: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
-    def candidates(query: CandidateQuery): Answer[Seq[Hit]] = reads.asking(Question.Candidate(query)) {
-      reads.read("q:" + query.sortKey)
+    def candidates(query: CandidateQuery): Answer[Seq[Hit]] = {
+      reads.reading(Question.Candidate(query))("q:" + query.sortKey)
       query match {
         case CandidateQuery.Title(text) => Answer.Known(titles.collect { case (word, hits) if normalizer.searchQuery(text).toLowerCase(java.util.Locale.ROOT).contains(word) => hits }.flatten.toSeq)
         case _                          => Answer.Known(Nil)
       }
     }
-    def film(id: Int): Answer[Option[Film]] = reads.asking(Question.FilmRecord(id)) {
-      reads.read(s"f:$id")
+    def film(id: Int): Answer[Option[Film]] = {
+      reads.reading(Question.FilmRecord(id))(s"f:$id")
       Answer.Known(titles.values.flatten.find(_.tmdbId == id).map(hit => Film(hit.title, None, Nil, hit.year)))
     }
   }

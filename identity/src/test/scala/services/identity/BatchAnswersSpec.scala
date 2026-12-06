@@ -3,7 +3,7 @@ package services.identity
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.{Film, Listing}
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ObservationReads}
+import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ObservationReads, Question}
 
 import java.util.concurrent.{ConcurrentLinkedQueue, Executors}
 import java.util.concurrent.atomic.AtomicInteger
@@ -17,9 +17,11 @@ class BatchAnswersSpec extends AnyFlatSpec with Matchers {
     val asks = new ConcurrentLinkedQueue[CandidateQuery]()
     def hasDetail(listing: Listing): Boolean = false
     def detail(listing: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
-    def candidates(query: CandidateQuery): Answer[Seq[Hit]] = {
+    def candidates(query: CandidateQuery): Answer[Seq[Hit]] = answered(query, reads.reading(Question.Candidate(query)))
+    /** `query` asked, its key read through `reading`. */
+    protected def answered(query: CandidateQuery, reading: ObservationReads.Reading): Answer[Seq[Hit]] = {
       asks.add(query)
-      reads.read("q:" + query.sortKey)
+      reading("q:" + query.sortKey)
       val n = asks.toArray.count(_ == query)
       Answer.Known(Seq(Hit(n, s"version $n", None, None, 1)))
     }
@@ -74,12 +76,13 @@ class BatchAnswersSpec extends AnyFlatSpec with Matchers {
     val store   = new Filing(reads) {
       private val calls = new AtomicInteger()
       override def candidates(q: CandidateQuery): Answer[Seq[Hit]] = {
-        reads.read("early:" + q.sortKey)                       // read before the other region's ask began
+        val reading = reads.reading(Question.Candidate(q))
+        reading("early:" + q.sortKey)                     // read before the other region's ask began
         if (calls.incrementAndGet() == 1) { entered.countDown(); release.await() }
-        super.candidates(q)
+        answered(q, reading)
       }
     }
-    val lookups = new BatchAnswers(new TrackedLookups(new AskedSearches(store, reads), reads))
+    val lookups = new BatchAnswers(new TrackedLookups(store, reads))
     val regions = Executors.newFixedThreadPool(2)
     try {
       val first = regions.submit(() => lookups.candidates(query))

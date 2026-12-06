@@ -3,7 +3,7 @@ package integration
 import models.Country
 import org.bson.BsonDocument
 import org.mongodb.scala.{MongoDatabase, ObservableFuture}
-import services.identity.{AskedSearches, IdentityResolver, MirrorWorld, RefusingLookups, ResolveInputs, WhatIfAnswers, WhatIfResolve}
+import services.identity.{IdentityResolver, MirrorWorld, RefusingLookups, ResolveInputs, WhatIfAnswers, WhatIfResolve}
 import services.identity.agreement.{AgreementStage, AgreementStageComposition, InMemoryAgreementKeys, InMemoryAgreementVerdicts, SearchFilings}
 import services.identity.measures.{Listing, Resolution}
 import services.identity.vocabulary.ObservationReads
@@ -47,7 +47,7 @@ final class LiveAgreementStage(db: MongoDatabase, country: Country, world: Mirro
   }
   val reads                        = new ObservationReads
   private val tracked              = tools.ProdLookupInputs.lookups(docs, world.pages, enrichers, RefusingLookups, country, world.clock, reads)
-  private val stored               = new AskedSearches(tracked, reads)
+  private val stored               = tracked
   val index: SearchFilings         = new SearchFilings(reads, query => { val _ = stored.candidates(query) }, families.fileSearch)
   private val tmdbStore            = new TmdbStore(docs, world.clock)
   val stage: AgreementStage = AgreementStageComposition(AgreementStageComposition.Sources(

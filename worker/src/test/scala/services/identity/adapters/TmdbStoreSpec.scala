@@ -19,7 +19,7 @@ import scala.jdk.CollectionConverters._
 import scala.util.{Failure, Success}
 import services.identity.measures.{FallbackIds, Film, Listing, TmdbFilmRecord}
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ObservationReads, PopularityBucket}
-import services.identity.vocabulary.{ProseWords, Question}
+import services.identity.vocabulary.ProseWords
 
 /** TMDB's answers normalized as they are fetched: read back exactly as the client parses them, with
  *  one film, one person and one question each, and moved — announced — only when a value the
@@ -227,10 +227,8 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     // -- not by the corpus's
     val family = new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, reads)
     Seq(1, 2).foreach { id =>
-      reads.asking(Question.FilmRecord(id)) {
-        family.film(id) shouldBe Answer.Unknown
-        records.filter(_._1.contains(s"/movie/$id?")).foreach { case (u, b) => w.normalizer.filed("GET", u, Success(b)) }
-      }
+      family.film(id) shouldBe Answer.Unknown
+      records.filter(_._1.contains(s"/movie/$id?")).foreach { case (u, b) => w.normalizer.filed("GET", u, Success(b)) }
     }
     service.drain()
     model().gaps.films shouldBe empty

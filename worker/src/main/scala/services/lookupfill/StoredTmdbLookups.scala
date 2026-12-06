@@ -12,7 +12,8 @@ import services.identity.*
 import services.identity.measures.*
 import services.identity.measures.Film
 import services.identity.vocabulary.toAnswer
-import services.identity.vocabulary.{Answer, BsonFields, CandidateQuery, DetailFacts, Hit, ObservationReads, ProseWords}
+import services.identity.vocabulary.{Answer, BsonFields, CandidateQuery, Hit, ObservationReads, ProseWords}
+import services.identity.vocabulary.ObservationReads.Reading
 
 /**
  * The identity model's TMDB and IMDb questions answered from [[TmdbStore]]'s normalized documents
@@ -55,9 +56,9 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
     val at      = reads.position()
     val holding = loaded(questions.searches, questions.records)
     val read = IdentityLookups.fetched(questions, details, IdentityLookups.Held)(
-      listing => reads.askingPage(listing.key, at)(details.detail(listing)),
-      query => reads.askingSearch(query, at)(candidatesIn(holding, query)),
-      id => reads.askingRecord(id, at)(filmIn(holding, id)))
+      details.detail,
+      query => candidatesIn(holding, reads.readingSearch(query, at), query),
+      id => filmIn(holding, reads.readingRecord(id, at), id))
     unread(holding.unread)
     read
   }
@@ -111,32 +112,31 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
   /** Its films are TMDB's (a fallback source's aside, [[FallbackIds]]), however `details` numbers its own. */
   override def numbersFilmsByTmdbId: Boolean = true
 
-  // A question asked alone reads the latest prefetch's holding, its reads named as its own.
-  override def detail(listing: Listing): Answer[Option[DetailFacts]] =
-    reads.askingPage(listing.key)(details.detail(listing))
+  // A question asked alone reads the latest prefetch's holding, its reads named as its own. (A venue's page names its
+  // own: `details`' [[VenueDetails]].)
   override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
-    reads.askingSearch(query)(candidatesIn(holdingNow.get, query))
+    candidatesIn(holdingNow.get, reads.readingSearch(query), query)
 
   /** `query`'s films as `holding`, else the store, holds its documents. */
-  private def candidatesIn(holding: Holding, query: CandidateQuery): Answer[Seq[Hit]] = query match {
+  private def candidatesIn(holding: Holding, read: Reading, query: CandidateQuery): Answer[Seq[Hit]] = query match {
     case CandidateQuery.Title(text) =>
-      documentIn(holding, TmdbKind.Query, TmdbStore.titleSearchId(language, text)).toAnswer.flatMap(d => hitsIn(holding, intsOf(d)))
-    case CandidateQuery.Director(name) => directedIn(holding, name)
+      documentIn(holding, read, TmdbKind.Query, TmdbStore.titleSearchId(language, text)).toAnswer.flatMap(d => hitsIn(holding, read, intsOf(d)))
+    case CandidateQuery.Director(name) => directedIn(holding, read, name)
     case CandidateQuery.TitleCredit(title) =>
       // a suggestions document filed before it kept the directors is no answer: the live ask files them
-      documentIn(holding, TmdbKind.Query, TmdbStore.imdbSuggestionsId(title)).filter(_.containsKey("directors")).toAnswer.flatMap(d =>
-        TitleCredit.named(title, BsonFields.stringsOf(d, "directors")).fold[Answer[Seq[Hit]]](Answer.Known(Nil))(directedIn(holding, _)))
+      documentIn(holding, read, TmdbKind.Query, TmdbStore.imdbSuggestionsId(title)).filter(_.containsKey("directors")).toAnswer.flatMap(d =>
+        TitleCredit.named(title, BsonFields.stringsOf(d, "directors")).fold[Answer[Seq[Hit]]](Answer.Known(Nil))(directedIn(holding, read, _)))
     case CandidateQuery.Imdb(title) =>
-      documentIn(holding, TmdbKind.Query, TmdbStore.imdbSuggestionsId(title)).toAnswer.flatMap { d =>
-        firstFilmsIn(holding, suggestionIds(d, title).map(tt => documentIn(holding, TmdbKind.Query, TmdbStore.findId(tt)))).map(_.flatten.distinctBy(_.tmdbId))
+      documentIn(holding, read, TmdbKind.Query, TmdbStore.imdbSuggestionsId(title)).toAnswer.flatMap { d =>
+        firstFilmsIn(holding, read, suggestionIds(d, title).map(tt => documentIn(holding, read, TmdbKind.Query, TmdbStore.findId(tt)))).map(_.flatten.distinctBy(_.tmdbId))
       }
     case CandidateQuery.ImdbTitled(title) =>
-      documentIn(holding, TmdbKind.Query, TmdbStore.imdbSuggestionsId(title)).toAnswer.flatMap { d =>
+      documentIn(holding, read, TmdbKind.Query, TmdbStore.imdbSuggestionsId(title)).toAnswer.flatMap { d =>
         val movies = suggestionsOf(d)
-        ImdbClient.titled(title, movies, tt => documentIn(holding, TmdbKind.Query, TmdbStore.imdbTitlesId(tt)).map(BsonFields.stringsOf(_, "titles")))
+        ImdbClient.titled(title, movies, tt => documentIn(holding, read, TmdbKind.Query, TmdbStore.imdbTitlesId(tt)).map(BsonFields.stringsOf(_, "titles")))
           .toAnswer.flatMap { ids =>
-            val finds = ids.map(tt => tt -> documentIn(holding, TmdbKind.Query, TmdbStore.findId(tt)))
-            firstFilmsIn(holding, finds.map(_._2)).map(found =>
+            val finds = ids.map(tt => tt -> documentIn(holding, read, TmdbKind.Query, TmdbStore.findId(tt)))
+            firstFilmsIn(holding, read, finds.map(_._2)).map(found =>
               TmdbIdentityLookups.titledHits(found, TmdbIdentityLookups.fallbackHits(finds.collect { case (tt, Some(f)) if intsOf(f).isEmpty => tt }, movies)))
           }
       }
@@ -144,31 +144,31 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
 
   /** The films a person search for `name` finds directed — or, with no directing credit, written — as its people's
    *  documents hold them: `Unknown` while the search or any of its people is not held. */
-  private def directedIn(holding: Holding, name: String): Answer[Seq[Hit]] =
-    documentIn(holding, TmdbKind.Query, personSearchOf(name)).toAnswer.flatMap { search =>
-      val people = intsOf(search).take(MaxPersonCandidates).map(id => documentIn(holding, TmdbKind.Person, id.toString))
+  private def directedIn(holding: Holding, read: Reading, name: String): Answer[Seq[Hit]] =
+    documentIn(holding, read, TmdbKind.Query, personSearchOf(name)).toAnswer.flatMap { search =>
+      val people = intsOf(search).take(MaxPersonCandidates).map(id => documentIn(holding, read, TmdbKind.Person, id.toString))
       if (people.exists(_.isEmpty)) Answer.Unknown
       else Answer.sequence(people.flatten.map { p =>
         val directedIds = intsOf(p, "directed")
-        hitsIn(holding, if (directedIds.nonEmpty) directedIds else intsOf(p, "wrote"))
+        hitsIn(holding, read, if (directedIds.nonEmpty) directedIds else intsOf(p, "wrote"))
       }).map(_.flatten.distinctBy(_.tmdbId))
     }
 
-  override def film(tmdbId: Int): Answer[Option[Film]] = reads.askingRecord(tmdbId)(filmIn(holdingNow.get, tmdbId))
+  override def film(tmdbId: Int): Answer[Option[Film]] = filmIn(holdingNow.get, reads.readingRecord(tmdbId), tmdbId)
 
-  private def filmIn(now: Holding, tmdbId: Int): Answer[Option[Film]] =
-    if (FallbackIds.isFallback(tmdbId)) fallbackFilm(now, tmdbId)
+  private def filmIn(now: Holding, read: Reading, tmdbId: Int): Answer[Option[Film]] =
+    if (FallbackIds.isFallback(tmdbId)) fallbackFilm(now, read, tmdbId)
     else { now.used(TmdbKind.Film, tmdbId.toString); Option(now.held(TmdbKind.Film).get(tmdbId.toString)) match {
       // One record object per film a prefetch holds: decoded again for every listing a family weighs against it, each
       // copy worked its titles, tokens and credits out afresh (worker-pl's identity model, JFR 2026-10-05). The document is
       // the prefetch's, unchanged until the next one, so its record is too.
       case Some(prefetched) if prefetched.document.exists(_.containsKey("record")) =>
-        reads.read(TmdbStore.keyOf(TmdbKind.Film, tmdbId.toString))
+        read(TmdbStore.keyOf(TmdbKind.Film, tmdbId.toString))
         now.films.computeIfAbsent(tmdbId, _ => filmOf(prefetched.document))
       // Held with no record -- one response of its two filed, or a search's hit only -- is read again from the store, as
       // a document held absent is: a drain falling between the two responses' filings prefetched it so, the gap's live ask
       // files the other, and the read-back after that filing observed it, so the filing wakes no one (Main #2712, #2716, #2717).
-      case _ => filmOf(storedDocument(TmdbKind.Film, tmdbId.toString))
+      case _ => filmOf(storedDocument(read, TmdbKind.Film, tmdbId.toString))
     } }
 
   private def filmOf(doc: Option[BsonDocument]): Answer[Option[Film]] =
@@ -230,16 +230,16 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
   }
 
   /** A fallback source's film: IMDb's record of the title, as `ImdbClient.identityRecord` read it. */
-  private def fallbackFilm(holding: Holding, id: Int): Answer[Option[Film]] =
+  private def fallbackFilm(holding: Holding, read: Reading, id: Int): Answer[Option[Film]] =
     FallbackIds.imdbId(id).fold[Answer[Option[Film]]](Answer.Known(None)) { tt =>
-      documentIn(holding, TmdbKind.Query, TmdbStore.imdbRecordId(tt)).flatMap(d => Option(d.get("record")))
+      documentIn(holding, read, TmdbKind.Query, TmdbStore.imdbRecordId(tt)).flatMap(d => Option(d.get("record")))
         .map(IdentityAnswerBson.filmOf).toAnswer
     }
 
   // ── documents, read once per prefetch and filed with `reads` ──────────────────────
 
-  private def documentIn(holding: Holding, kind: TmdbKind, id: String): Option[BsonDocument] = {
-    reads.read(TmdbStore.keyOf(kind, id)) // tracked whatever it holds: its change re-asks the question
+  private def documentIn(holding: Holding, read: Reading, kind: TmdbKind, id: String): Option[BsonDocument] = {
+    read(TmdbStore.keyOf(kind, id)) // tracked whatever it holds: its change re-asks the question
     holding.used(kind, id)
     // A document the prefetch found absent is read again: the gap's live ask files it moments later, and an absence
     // held would answer the question that filed it from before its own filing. So no negative memo, not even per
@@ -249,28 +249,28 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
   }
 
   /** The document as the store holds it now, never as a prefetch held it -- filed with `reads` as [[document]]'s is. */
-  private def storedDocument(kind: TmdbKind, id: String): Option[BsonDocument] = {
-    reads.read(TmdbStore.keyOf(kind, id))
+  private def storedDocument(read: Reading, kind: TmdbKind, id: String): Option[BsonDocument] = {
+    read(TmdbStore.keyOf(kind, id))
     store.answers(kind, Seq(id)).get(id)
   }
 
   /** Each of `finds`' first film, as its hit reads — `Unknown` while any find, or any of those films, is not held. */
-  private def firstFilmsIn(holding: Holding, finds: Seq[Option[BsonDocument]]): Answer[Seq[Seq[Hit]]] =
-    if (finds.exists(_.isEmpty)) Answer.Unknown else Answer.sequence(finds.flatten.map(f => hitsIn(holding, intsOf(f).take(1))))
+  private def firstFilmsIn(holding: Holding, read: Reading, finds: Seq[Option[BsonDocument]]): Answer[Seq[Seq[Hit]]] =
+    if (finds.exists(_.isEmpty)) Answer.Unknown else Answer.sequence(finds.flatten.map(f => hitsIn(holding, read, intsOf(f).take(1))))
 
   /** The store's whole document of TMDB film `id` — every partial response, not only what an answer reads. */
   private def wholeFilm(id: Int): Option[BsonDocument] = store.get(TmdbKind.Film, Seq(id.toString)).get(id.toString)
 
   /** The films `ids` name, each as its record or hit reads — `Unknown` while any is not held. */
-  private def hitsIn(holding: Holding, ids: Seq[Int]): Answer[Seq[Hit]] = {
-    val found = ids.map(hitIn(holding, _))
+  private def hitsIn(holding: Holding, read: Reading, ids: Seq[Int]): Answer[Seq[Hit]] = {
+    val found = ids.map(hitIn(holding, read, _))
     if (found.exists(_.isEmpty)) Answer.Unknown else Answer.Known(found.flatten)
   }
 
   /** A film's hit, filed with `reads` under its document's key: its change re-asks the question. */
-  private def hitIn(holding: Holding, id: Int): Option[Hit] = {
+  private def hitIn(holding: Holding, read: Reading, id: Int): Option[Hit] = {
     val key = id.toString
-    reads.read(TmdbStore.keyOf(TmdbKind.Film, key))
+    read(TmdbStore.keyOf(TmdbKind.Film, key))
     holding.usedHit(key)
     Option(holding.hits.get(key)).flatten.orElse(store.filmHits(Seq(key)).get(key)) // an absent one read again, as `document`'s
   }
