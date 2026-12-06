@@ -146,7 +146,7 @@ class FilmwebClient(http: HttpFetch) {
     // re-spells `minSpelling`→`displayTitle` no longer changes which fixture is hit.
     // A 404 here is Filmweb saying "nothing matches", which is the same answer as
     // an empty result list; anything else is a failed read and propagates.
-    api(s"$ApiBase/live/search?query=${urlEncode(deburr(title))}") { (url, js) =>
+    api(s"$ApiBase/live/search?query=${urlEncode(FilmwebSearchQuery.withinLimit(deburr(title)))}") { (url, js) =>
       if ((js \ "searchHits").asOpt[JsArray].isDefined) ReadOutcome.Answered(searchHitsOf(js))
       else ReadOutcome.unexpectedBody(url, "no searchHits", js.toString)
     }.getOrElse(Seq.empty)
