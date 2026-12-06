@@ -6,6 +6,7 @@ import models.*
 import org.jsoup.Jsoup
 import play.api.libs.json.*
 import services.cinemas.common.{AgeRating, BookedScreening, ScrapeHorizon, SlotsToMovies}
+import services.identity.measures.MultiFilmBill
 import services.identity.vocabulary.CatalogueSources
 import services.titles.RelayBanner
 
@@ -101,9 +102,11 @@ object IndyShowingsParser {
    *  over every UK Indy venue (2026-12-06): 182 of the 183 films carrying one name the right film, re-releases included
    *  (a venue's `releaseDate` is no check of it). The one wrong is a relay: "The Royal Ballet: The Nutcracker" of the
    *  2025/26 season linked to the 2015 recording (TMDB 427300), a house re-staging a work each season under one title. So
-   *  a title billing a relay ([[RelayBanner]]: a ballet, opera or theatre broadcast) keeps no id. */
+   *  a title billing a relay ([[RelayBanner]]: a ballet, opera or theatre broadcast) keeps no id. Nor does a double bill
+   *  ([[MultiFilmBill.billsTwoWholeWorksIn]]): "The Gruffalo + The Gruffalo's Child" carries 28118, The Gruffalo (2009) alone,
+   *  while a "+ Live Organ" or "+ Q&A" joins no second film and keeps its id. */
   private def tmdbIdOf(film: JsValue, title: String): Option[String] =
-    text(film \ "tmdbId").filter(_.forall(_.isDigit)).filterNot(_ => RelayBanner.billed(title))
+    text(film \ "tmdbId").filter(_.forall(_.isDigit)).filterNot(_ => RelayBanner.billed(title) || MultiFilmBill.billsTwoWholeWorksIn(title))
 
   private val ImageHost = "https://indy-systems.imgix.net"
 

@@ -69,12 +69,18 @@ object MultiFilmBill {
    *  "+ napisy EN", a bracketed "(AD + CC + PJM)") is no second work. PL Kino Pałacowe "… | Historia kina w Popielawach +
    *  Pruska kultura" bills a 1908 short TMDB does not hold: no candidate stood for it, yet the bill is neither film. */
   def billsTwoWholeWorks(l: MeasuredListing): Boolean =
-    l.ownTitles.exists { t =>
-      val pieces = BillJoins.billPieces(l.decorations.withoutTail(Bracketed.replaceAllIn(t, " ").trim))
-      // the programme the last work runs into after a spaced dash is the bill's ("… + Kocia Szajka - Festiwal TAURON
-      // Młode Horyzonty"): the work is what precedes it
-      (pieces.init :+ ProgrammeDash.pattern.split(pieces.last, 2).head).count(namesAWork) >= 2
-    }
+    l.ownTitles.exists(t => joinsTwoWholeWorks(l.decorations.withoutTail(Bracketed.replaceAllIn(t, " ").trim)))
+
+  /** Does a bare `title`, as a venue bills it, bill two whole works ([[billsTwoWholeWorks]]) — no listing around it to
+   *  learn event tails from: "The Gruffalo + The Gruffalo's Child" does, "The Lion in Winter + Live Organ" and "Riverwoods + Q&A" do not. */
+  def billsTwoWholeWorksIn(title: String): Boolean = joinsTwoWholeWorks(Bracketed.replaceAllIn(title, " ").trim)
+
+  private def joinsTwoWholeWorks(text: String): Boolean = {
+    val pieces = BillJoins.billPieces(text)
+    // the programme the last work runs into after a spaced dash is the bill's ("… + Kocia Szajka - Festiwal TAURON
+    // Młode Horyzonty"): the work is what precedes it
+    (pieces.init :+ ProgrammeDash.pattern.split(pieces.last, 2).head).count(namesAWork) >= 2
+  }
   private val Bracketed     = """\([^()]*\)|\[[^\[\]]*\]""".r
   private val ProgrammeDash = """\s[-–—]\s""".r
   private[identity] def namesAWork(piece: String): Boolean = {
