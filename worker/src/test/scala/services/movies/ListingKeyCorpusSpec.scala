@@ -171,7 +171,11 @@ class ListingKeyCorpusSpec extends AnyFlatSpec with Matchers with tools.SuiteCon
       val held  = slots.map(ListingKey.of(cinema, _)).toSet
       raw.distinctBy(ListingKey.of(cinema, _)).filterNot(cm => held(ListingKey.of(cinema, cm))).map { cm =>
         val key  = ScrapeListing.slotKey(cinema, cm.movie.title, normalizer)
-        val slot = slots.find(s => ScrapeListing.slotKey(cinema, s.movie.title, normalizer) == key).get
+        // The slot that HOLDS it: the one its showtimes went into. One title key may carry several slots (the fold
+        // splits films years apart and stamps each part's year, which moves its key: DE Cineplex Limburg's
+        // "Der Grinch (2000)" beside "(2018)"), so the first slot under the key may be another film's.
+        val underKey = slots.filter(s => ScrapeListing.slotKey(cinema, s.movie.title, normalizer) == key)
+        val slot = underKey.find(s => s.showtimes.exists(held => cm.showtimes.exists(_.dateTime == held.dateTime))).getOrElse(underKey.head)
         val page = cm.filmUrl.map(_.trim).filter(_.nonEmpty) != slot.filmUrl.map(_.trim).filter(_.nonEmpty)
         val rawTitle = published(cm)._1 != published(slot)._1
         val facts    = published(cm)._2 != published(slot)._2 || published(cm)._3 != published(slot)._3
