@@ -14,7 +14,7 @@ private[identity] final class Clustering(stages: ResolveStages, mutation: Mutati
   import families.familyOf
   import Clustering.Round
 
-  private val edges = new ConstraintEdges(scoring, families, links)
+  private val edges = new ConstraintEdges(scoring, families, links, stages.acceptance.ablation)
 
   private val ownFilms: Map[String, Int] = families.bestOf.map { case (id, (scored, _)) => id -> scored.candidate.tmdbId }
   // Nodes one chain lists under ONE catalogue id that accepted different films, each on its own

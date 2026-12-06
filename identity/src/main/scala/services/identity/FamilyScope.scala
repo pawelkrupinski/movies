@@ -161,7 +161,7 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
   /** A pooled candidate a member's own evidence rules out is denied the cluster too. */
   private def deniedByAMember(cluster: Seq[EvidenceNode])(scored: Scored): Scored =
     if (scored.denied || cluster.forall(node => !of(node).exists(other => other.candidate.tmdbId == scored.candidate.tmdbId && other.denied))) scored
-    else scored.copy(denial = RuleAblation.live(Some(Denial("a member's own evidence rules it out"))))
+    else scored.copy(denial = acceptance.ablation.live(Some(Denial("a member's own evidence rules it out"))))
 }
 
 private[identity] object FamilyScope {

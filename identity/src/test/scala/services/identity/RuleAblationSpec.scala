@@ -12,31 +12,35 @@ class RuleAblationSpec extends AnyFlatSpec with Matchers {
   import FilmTable.{F, listing}
 
   private val lynch = Seq(F(1018, "Mulholland Drive", 2001, "David Lynch", 146), F(2, "Mulholland Falls", 1996, "Lee Tamahori", 107, 4))
-  private def resolve(listings: Seq[Listing], films: Seq[F] = lynch) =
-    IdentityResolver.resolve(listings, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
+  private def resolve(listings: Seq[Listing], films: Seq[F] = lynch, off: Set[String] = Set.empty) =
+    IdentityResolver.resolveAblated(listings, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned, RuleAblation(off))
 
   "a rule name" should "switch off that rule alone, or a family of them by a trailing *" in {
-    RuleAblation.disabling(Set("veto:a-b", "accept:c*")) {
-      RuleAblation.disables("veto:a-b") shouldBe true
-      RuleAblation.disables("veto:a-b-c") shouldBe false
-      RuleAblation.disables("accept:c-d") shouldBe true
-    }
-    RuleAblation.disables("veto:a-b") shouldBe false
+    val ablation = RuleAblation(Set("veto:a-b", "accept:c*"))
+    ablation.disables("veto:a-b") shouldBe true
+    ablation.disables("veto:a-b-c") shouldBe false
+    ablation.disables("accept:c-d") shouldBe true
+    RuleAblation.None.disables("veto:a-b") shouldBe false
   }
 
-  "a nested ablation" should "hand the outer one's switches back once it ends" in {
-    RuleAblation.disabling(Set("veto:outer")) {
-      RuleAblation.disabling(Set("veto:inner"))(RuleAblation.disables("veto:inner")) shouldBe true
-      RuleAblation.disables("veto:outer") shouldBe true
-    }
-    RuleAblation.switchedOff shouldBe empty
+  // The switches are the resolve's value, not its thread's: a resolve of regions side by side on a pool's threads
+  // (`Regions.inOrder`) reads them on every one, and a resolve beside it on the same thread reads none of them.
+  "an ablated resolve" should "switch its rules off on every region thread, and leave a resolve beside it alone" in {
+    val credited = listing(Rialto, "Mulholland Drive", Some(2001), Some("David Lynch"), Some(146))
+    val accepted = resolve(Seq(credited)).decisionOf(credited.key).trace.rulesOf(credited.key).filter(_.startsWith("accept:"))
+    accepted should have size 1
+    val lookups = new FilmTable(lynch, normalizer)
+    val ablated = Regions.inOrder(Seq(credited, credited), threads = 2)(listing =>
+      IdentityResolver.resolveAblated(Seq(listing), lookups, normalizer, ResolveInputs.Unpinned, RuleAblation(accepted.toSet)))
+    ablated.foreach(resolution => resolution.decisionOf(credited.key).trace.rulesOf(credited.key) should not contain accepted.head)
+    resolve(Seq(credited)).decisionOf(credited.key).trace.rulesOf(credited.key) should contain (accepted.head)
   }
 
   "a veto switched off" should "no longer deny the film it vetoed" in {
     val wrongDirector = listing(Multikino, "Mulholland Drive", Some(1961), Some("Lee Tamahori"), Some(62))
     val vetoes = resolve(Seq(wrongDirector), lynch.take(1)).decisionOf(wrongDirector.key).trace.rulesOf(wrongDirector.key).filter(_.startsWith("veto:"))
     vetoes should not be empty
-    val ablated = RuleAblation.disabling(vetoes.toSet)(resolve(Seq(wrongDirector), lynch.take(1))).decisionOf(wrongDirector.key)
+    val ablated = resolve(Seq(wrongDirector), lynch.take(1), vetoes.toSet).decisionOf(wrongDirector.key)
     withClue(ablated.render)(ablated.trace.rulesOf(wrongDirector.key).filter(vetoes.contains) shouldBe empty)
   }
 
@@ -44,7 +48,7 @@ class RuleAblationSpec extends AnyFlatSpec with Matchers {
     val credited = listing(Rialto, "Mulholland Drive", Some(2001), Some("David Lynch"), Some(146))
     val accepted = resolve(Seq(credited)).decisionOf(credited.key).trace.rulesOf(credited.key).filter(_.startsWith("accept:"))
     accepted should have size 1
-    val ablated = RuleAblation.disabling(accepted.toSet)(resolve(Seq(credited))).decisionOf(credited.key)
+    val ablated = resolve(Seq(credited), off = accepted.toSet).decisionOf(credited.key)
     withClue(ablated.render)(ablated.trace.rulesOf(credited.key) should not contain accepted.head)
   }
 
@@ -52,7 +56,7 @@ class RuleAblationSpec extends AnyFlatSpec with Matchers {
     val credited = listing(Rialto, "Mulholland Drive", Some(2001), Some("David Lynch"), Some(146))
     val bare     = listing(KinoApollo, "Mulholland Drive")
     resolve(Seq(credited, bare)).decisionOf(bare.key).trace.rulesOf(bare.key) should contain ("join:same-film")
-    val ablated = RuleAblation.disabling(Set("join:same-film"))(resolve(Seq(credited, bare))).decisionOf(bare.key)
+    val ablated = resolve(Seq(credited, bare), off = Set("join:same-film")).decisionOf(bare.key)
     withClue(ablated.render)(ablated.trace.rulesOf(bare.key) should not contain "join:same-film")
   }
 }

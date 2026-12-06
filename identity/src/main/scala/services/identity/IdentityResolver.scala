@@ -84,6 +84,12 @@ object IdentityResolver {
   def resolve(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms, inputs: ResolveInputs): Resolution =
     resolveWith(listings, lookups, normalizer, inputs.calibration, Mutation.None, inputs.pins, inputs.decorations)
 
+  /** [[resolve]] with the rules `ablation` names switched off: a rule ablation run's ([[RuleAblation]]). */
+  def resolveAblated(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms, inputs: ResolveInputs,
+                     ablation: RuleAblation): Resolution =
+    run(new ResolveStages(listings, lookups, normalizer, inputs.calibration, Mutation.None, inputs.pins, inputs.decorations,
+      ablation = ablation), Mutation.None)
+
   /** One candidate as a node's family scored it: the calibrated probability, the search rank, whether the node's own
    *  evidence denies it, whether the title names it, and whether its record is the listing's season or house production
    *  — the model's side of the unified evidence model's signals ([[UnifiedEvidence]]) — the measures it was scored

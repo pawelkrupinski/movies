@@ -49,8 +49,8 @@ private[identity] final class ListingScoring(pool: FamilyPool, scoring: Candidat
         backing.corroborating((groups ++ IdentityMeasures.searchGroups(listing, candidate.film)).distinct, candidate.film, venue, source),
         relationOf(candidate.tmdbId), country), directedBy(candidate.tmdbId))))
     val probability = calibration.probability(ListingFilm, measures)
-    val byNode = RuleAblation.live(deniedByNode(candidate.tmdbId))
-    Scored(candidate, probability, measures, byNode.orElse(RuleAblation.live(evidenceDenial(listing, candidate.film, measures, country))), listing, ranks.get(candidate.tmdbId),
+    val byNode = acceptance.ablation.live(deniedByNode(candidate.tmdbId))
+    Scored(candidate, probability, measures, byNode.orElse(acceptance.ablation.live(evidenceDenial(listing, candidate.film, measures, country))), listing, ranks.get(candidate.tmdbId),
       namesItsSeasonProduction(listing, candidate.film), byNode.isDefined, StageRelays.billsUnderItsHouse(listing, candidate.film, houses),
       suggestedOnly = onlySuggested(candidate.tmdbId), ownReach = ownReach(candidate.tmdbId))
   }
@@ -65,7 +65,7 @@ private[identity] final class ListingScoring(pool: FamilyPool, scoring: Candidat
       acceptance.weights.factsSupport))
   private val candidates = if (vetoed.isEmpty) measured else measured.map { scored =>
     val id = scored.candidate.tmdbId
-    if (vetoed.contains(id)) scored.copy(denial = scored.denial.orElse(RuleAblation.live(vetoed.get(id))))
+    if (vetoed.contains(id)) scored.copy(denial = scored.denial.orElse(acceptance.ablation.live(vetoed.get(id))))
     else if (rivalling(id)) scored.copy(vetoedRivals = vetoed.size)
     else scored
   }
@@ -176,7 +176,7 @@ private[identity] final class ListingScoring(pool: FamilyPool, scoring: Candidat
     besideDenials.collectFirst { case (denies, why) if denies(scored) => why }
 
   def scored: Seq[Scored] =
-    candidates.map(scored => RuleAblation.live(deniedBeside(scored).map(Denial(_))).fold(scored.copy(untaken = eventUntaken(scored).orElse(shortUntaken(scored))))(denial => scored.copy(denial = Some(denial))))
+    candidates.map(scored => acceptance.ablation.live(deniedBeside(scored).map(Denial(_))).fold(scored.copy(untaken = eventUntaken(scored).orElse(shortUntaken(scored))))(denial => scored.copy(denial = Some(denial))))
       .sortBy(scored => (-scored.probability, scored.candidate.tmdbId))
 }
 

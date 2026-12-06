@@ -9,7 +9,7 @@ import services.identity.vocabulary.{CatalogueId, ResolverEdge}
  *  other's, unless the rest of the other's names a film of its own) and cannot-links (different
  *  accepted films; a node denying the other's film; the two listings' own evidence apart; a feed's copied original
  *  title alone joining them; a reused page's copied facts denying the other's feed-linked film). */
-private[identity] final class ConstraintEdges(scoring: CandidateScoring, families: Families, links: TitleLinks) {
+private[identity] final class ConstraintEdges(scoring: CandidateScoring, families: Families, links: TitleLinks, ablation: RuleAblation) {
   import scoring.generation.candidateOf
   import links.{sanitized, segmentOf}
 
@@ -89,7 +89,7 @@ private[identity] final class ConstraintEdges(scoring: CandidateScoring, familie
       Option.when(sources.keptBesideOverruled(first, second) || sources.keptBesideOverruled(second, first))(ConstraintEdges.KeptOverruledApart),
       Option.when(sources.linkedApart(first, second))(ConstraintEdges.LinkedApart),
       Option.when(pair.eitherWay((node, _, nodeFilm, otherFilm) => sources.creditDeniesHeld(node, otherFilm, nodeFilm)))(ConstraintEdges.CreditApart)
-    ).flatten.filterNot(reason => RuleAblation.disables("apart:" + DecisionTrace.id(reason)))
+    ).flatten.filterNot(reason => ablation.disables("apart:" + DecisionTrace.id(reason)))
   }
 
   /** The must-links a pair's evidence draws, by tier: the strongest is the pair's edge. */
@@ -110,7 +110,7 @@ private[identity] final class ConstraintEdges(scoring: CandidateScoring, familie
       // (UK "CBeebies Panto 2026: Treasure Island", "Cbeebies Panto: Treasure Island", "The CBeebies Panto 2026: …").
       Option.when(firstFilm.isEmpty && secondFilm.isEmpty && apart.oneEvent(first, second) && apart.sameEventName(first, second))(
         (3, ConstraintEdges.SameEvent))
-    ).flatten.filterNot { case (_, reason) => RuleAblation.disables("join:" + reason) }
+    ).flatten.filterNot { case (_, reason) => ablation.disables("join:" + reason) }
   }
 
   /** The titles' must-link, by the one title relation (TitleRelation.tier: same title, same search form, original

@@ -11,7 +11,8 @@ import services.identity.measures.{DecisionTrace, IdentityMeasures, Scored}
  *  ([[seasonProduction]]). A new rule is a new row there, its questions functions of the rule object of its kind
  *  ([[AcceptanceTitleRules]]: the title, bills and vetoes; [[AcceptanceFactRules]]: the facts and the calibrated rules;
  *  [[AcceptanceStageRules]]: stage relays); this class only runs the table. */
-private[identity] final class Acceptance(private[identity] val calibration: IdentityCalibration) {
+private[identity] final class Acceptance(private[identity] val calibration: IdentityCalibration,
+                                         private[identity] val ablation: RuleAblation = RuleAblation.None) {
 
   val weights = new EvidenceWeights(calibration)
   import weights.own
@@ -27,6 +28,9 @@ private[identity] final class Acceptance(private[identity] val calibration: Iden
    *  was weighing when it did and what that candidate's evidence said ([[Acceptance.Refused]]). */
   private[identity] type Verdict = AcceptanceRule.Verdict
 
+  /** Is the acceptance rule called `rule` switched off for an ablation run ([[RuleAblation]], as `accept:<rule>`)? */
+  private def ablated(rule: String): Boolean = ablation.disables("accept:" + rule)
+
   /** `ranked` as the rules weigh it. */
   private[identity] def weighing(ranked: Seq[Scored]): Weighing = new Weighing(ranked, weights)
 
@@ -34,7 +38,7 @@ private[identity] final class Acceptance(private[identity] val calibration: Iden
 
   /** The first of `rules` to accept, with its name. */
   private[identity] def firstOf(weighing: Weighing, rules: List[AcceptanceRule]): Option[(Accepted, String)] =
-    rules.iterator.filterNot(rule => Acceptance.ablated(rule.name)).map(rule => rule.accepts(weighing, Vetoes).map(_ -> rule.name))
+    rules.iterator.filterNot(rule => ablated(rule.name)).map(rule => rule.accepts(weighing, Vetoes).map(_ -> rule.name))
       .collectFirst { case Right(taken) => taken }
 
   /** Why each rule a node may be taken by alone refused it: `(rule, the first condition that stopped it)`. */
@@ -72,7 +76,7 @@ private[identity] final class Acceptance(private[identity] val calibration: Iden
   def aloneNamed(ranked: Seq[Scored]): Option[(Accepted, String)] = {
     val weighed = weighing(ranked)
     takenBy(ranked, keep = { case ((taken, _), rule) => rule == "imdb-suggested" || !outweighedBySuggestion(ranked, taken) })(
-      relayOrBroadcastSeasonRecord(weighed).filterNot { case (_, rule) => Acceptance.ablated(rule) }.orElse(firstOf(weighed, aloneRules)))
+      relayOrBroadcastSeasonRecord(weighed).filterNot { case (_, rule) => ablated(rule) }.orElse(firstOf(weighed, aloneRules)))
   }
 
   /** Does an undenied film only IMDb's suggestion reached ([[Scored.suggestedOnly]], which only the IMDb rule may take),
@@ -99,7 +103,7 @@ private[identity] final class Acceptance(private[identity] val calibration: Iden
     // "Royal Ballet: The Nutcracker" [2025] as the 2025/26 record, and split Savoy Worksop's "MET:Manon" off the Met's
     takenBy(ranked) {
       val weighed = weighing(ranked)
-      broadcastSeasonRecord(weighed).map(_ -> "season-record").filterNot(_ => Acceptance.ablated("season-record"))
+      broadcastSeasonRecord(weighed).map(_ -> "season-record").filterNot(_ => ablated("season-record"))
         .orElse(if (Acceptance.tiedAtTop(ranked)) None else firstOf(weighed, pooledRules))
     }
 
@@ -110,7 +114,7 @@ private[identity] final class Acceptance(private[identity] val calibration: Iden
   private[identity] def takenBy(ranked: Seq[Scored], keep: ((Accepted, String)) => Boolean = _ => true)
                      (rules: => Option[(Accepted, String)]): Option[(Accepted, String)] =
     if (billsSeveralWorks(ranked)) None
-    else seasonProduction(ranked).filterNot(_ => Acceptance.ablated("season-production")).map(_.map(_ -> "season-production")).getOrElse(rules).filter(keep).filter(_._1._1.untaken.isEmpty)
+    else seasonProduction(ranked).filterNot(_ => ablated("season-production")).map(_.map(_ -> "season-production")).getOrElse(rules).filter(keep).filter(_._1._1.untaken.isEmpty)
       .map { case (accepted, rule) => editionNamed(ranked)(accepted) -> rule }.filter(takesNoBill(ranked))
 
   /** The probability that `film` is the listing's film — the decision's confidence, on the scale
@@ -226,8 +230,6 @@ private[identity] object Acceptance {
   /** Two pooled probabilities closer than this are one score: the pool sums in arrival order. */
   private[identity] val TieTolerance = 1e-9
 
-  /** Is the acceptance rule called `rule` switched off for an ablation run ([[RuleAblation]], as `accept:<rule>`)? */
-  def ablated(rule: String): Boolean = RuleAblation.disables("accept:" + rule)
 
   /** The rule a node's alone acceptance (`aloneNamed`'s answer) took `film` by, if it took that film. */
   def ruleTaking(taken: Option[(Accepted, String)], film: Int): Option[String] =
