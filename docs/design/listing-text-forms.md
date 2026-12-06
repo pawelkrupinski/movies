@@ -34,7 +34,8 @@ What moved to once per side:
 - `ListingShape.showsOwnRecord` reads `Film.titleWords` instead of tokenising the film's titles per call.
 
 Equivalence: `TitleWorksEquivalenceSpec` (worker) reads every scored (listing, film) pair of the five unmatched-cluster
-captures and every drift slice by the new forms and by a frozen copy of the per-pair code, byte-identical.
+captures and every drift slice by the new forms and by a frozen copy of the per-pair code: 55,222 pairs, byte-identical
+at 4ced4e27b6. The spec and its copy were retired in the same landing.
 
 Measured (identityTick over the boot's ticks, CPU-s; allocation in the ticks):
 
