@@ -115,7 +115,7 @@ object UkFeed {
    *  holding its films when the calendar is a town's or a theatre's whole one ([[EventsCalendarCinemaClient]]). */
   final case class EventsCalendarCinema(origin: String, category: Option[String] = None) extends FilmPageSite
   /** A venue whose own site only it uses, read by a client of its own ([[SingleVenueClient]]). */
-  sealed trait SingleVenueSite extends FilmPageSite
+  sealed trait SingleVenueSite extends OwnSite
   /** The Tivoli Theatre, Wimborne: its film category and each event's page ([[TivoliWimborneClient]]). */
   final case class TivoliWimborne(origin: String) extends SingleVenueSite
   /** The Pavilion Cinema, Whitby: its cinema archive and each event's page ([[WhitbyPavilionClient]]). */

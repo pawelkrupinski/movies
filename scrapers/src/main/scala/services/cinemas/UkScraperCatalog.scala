@@ -95,6 +95,7 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.KinoDigital(origin)  => new KinoDigitalClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.StamfordArts(origin) => new StamfordArtsClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.CapitolHorsham(origin) => new CapitolHorshamClient(http, origin, cinema, () => venueClock.instant)
+    case venue: UkFeed.SingleVenueSite => SingleVenueClient(http, venue, cinema, () => venueClock.instant)
     case pages: UkFeed.FilmPageSite    => filmPageScraper(pages, cinema)
     case html: UkFeed.HtmlSite         => htmlSiteScraper(html, cinema)
     case ticketed: UkFeed.TicketedSite => ticketedSiteScraper(ticketed, cinema)
@@ -109,7 +110,6 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.HolyheadCinema(origin) => new HolyheadCinemaClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.BridlingtonForum(origin) => new BridlingtonForumClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.EventsCalendarCinema(origin, category) => new EventsCalendarCinemaClient(http, origin, cinema, () => venueClock.instant, category)
-    case venue: UkFeed.SingleVenueSite => SingleVenueClient(http, venue, cinema, () => venueClock.instant)
     case UkFeed.AdmitOneDetails(origin) => new AdmitOneDetailsClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.VeeziSessions(origin, siteTokens) => new VeeziSessionsClient(http, origin, siteTokens, cinema, () => venueClock.instant)
   }

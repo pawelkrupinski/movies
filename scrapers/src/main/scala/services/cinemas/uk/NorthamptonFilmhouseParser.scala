@@ -36,8 +36,8 @@ object NorthamptonFilmhouseParser {
     Jsoup.parse(whatsOn, base + "/").select("#film-listing a[href*=/films/]").asScala.map(_.attr("abs:href")).filter(_.nonEmpty).toSeq.distinct
 
   /** The film as the venue lists it from its page: None when no screening is on sale within the horizon of `today`. */
-  def film(html: String, url: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
-    val page = Jsoup.parse(html, url)
+  def film(pageHtml: String, url: String, cinema: Cinema, today: LocalDate): Option[CinemaMovie] = {
+    val page = Jsoup.parse(pageHtml, url)
     val own  = ticketLinks(page, today)
     val overview = Option(page.selectFirst("a.button[href*=/overview/]")).map(_.attr("abs:href"))
     val showtimes = screenings(page, today).map { start =>

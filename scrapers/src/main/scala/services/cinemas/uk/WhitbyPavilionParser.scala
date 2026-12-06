@@ -6,6 +6,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
+import org.jsoup.nodes.Element
 import services.cinemas.common.{AgeRating, ScrapeHorizon}
 import tools.Whitespace.collapsedSpaces
 
@@ -33,21 +34,25 @@ object WhitbyPavilionParser {
   def listed(archive: String, today: LocalDate): Seq[Listed] = {
     val cards = Jsoup.parse(archive).select("article.event-card").asScala.toSeq
     require(cards.size < PostsPerPage, s"the Whitby Pavilion's cinema archive shows a full page of $PostsPerPage films — it pages, and this reader reads one page")
-    cards.flatMap { card =>
-      val showtimes = card.select("div.modal tbody tr").asScala.toSeq.flatMap { row =>
-        UkPrintedDay.slot(row.selectFirst("p").text.collapsedSpaces, today).filter { case (day, _) => ScrapeHorizon.includes(today)(day) }
-          .map { case (day, time) => Showtime(dateTime = day.atTime(time), bookingUrl = Option(row.selectFirst("a[href]")).map(_.attr("href")).filter(_.nonEmpty)) }
-      }
-      for {
-        link <- card.select("h2 a[href]").asScala.find(_.text.trim.nonEmpty) // the card's own wrapping link, split off by the parser, is empty
-        raw   = link.text.collapsedSpaces
-        if showtimes.nonEmpty && raw.nonEmpty
-      } yield TitleWithCertificate.findFirstMatchIn(raw) match {
-        case Some(m) => Listed(m.group(1), link.attr("href"), AgeRating.normalize(m.group(2)), showtimes)
-        case None    => Listed(raw, link.attr("href"), None, showtimes)
-      }
-    }
+    cards.flatMap(card => listing(card, showtimes(card, today)))
   }
+
+  /** The screenings of a card's modal, one table row each, from `today` on within the horizon. */
+  private def showtimes(card: Element, today: LocalDate): Seq[Showtime] =
+    card.select("div.modal tbody tr").asScala.toSeq.flatMap { row =>
+      UkPrintedDay.slot(row.selectFirst("p").text.collapsedSpaces, today).filter { case (day, _) => ScrapeHorizon.includes(today)(day) }
+        .map { case (day, time) => Showtime(dateTime = day.atTime(time), bookingUrl = Option(row.selectFirst("a[href]")).map(_.attr("href")).filter(_.nonEmpty)) }
+    }
+
+  /** The card's film when it has a title and a screening on sale. */
+  private def listing(card: Element, showtimes: Seq[Showtime]): Option[Listed] =
+    for {
+      link <- card.select("h2 a[href]").asScala.find(_.text.trim.nonEmpty) // the card's own wrapping link, split off by the parser, is empty
+      raw   = link.text.collapsedSpaces if showtimes.nonEmpty && raw.nonEmpty
+    } yield TitleWithCertificate.findFirstMatchIn(raw) match {
+      case Some(m) => Listed(m.group(1), link.attr("href"), AgeRating.normalize(m.group(2)), showtimes)
+      case None    => Listed(raw, link.attr("href"), None, showtimes)
+    }
 
   /** The film with its page's synopsis and poster. */
   def film(listed: Listed, pageHtml: String, cinema: Cinema): CinemaMovie = {
