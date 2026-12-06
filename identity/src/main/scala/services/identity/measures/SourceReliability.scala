@@ -7,7 +7,7 @@ import services.identity.vocabulary.{CatalogueId, CatalogueSources}
  *
  * A listing's year, directors, running time, original title, poster and synopsis are its venue's own statement, unless an
  * aggregator's showtimes feed linked the screening to its catalogue entry and copied the entry's facts onto it (Webedia's
- * Filmstarts/SensaCine ids, Cineamo's TMDB-keyed ids, kinoprogramm.com's and kinoheld.de's film pages), or the listing's
+ * Filmstarts/SensaCine ids, Cineamo's and the UK Indy venues' TMDB-keyed ids, kinoprogramm.com's and kinoheld.de's film pages), or the listing's
  * page is a listings site's catalogue entry (Flicks' `/movie/<slug>/`). Such facts are that catalogue's claim of WHICH
  * film the entry is: they agree with the entry by construction, so they cannot prove the link right, and one wrong entry
  * would otherwise speak for every venue the feed lists it at. Each rule that reads a listing's facts asks this model how
@@ -103,6 +103,17 @@ object SourceReliability {
       "\"L`Estive\" a 3-minute \"Summer Meadow\")")) ++ rules(EntrysPoster, EntrysText),
     tmdbFilm = id => CineamoFilm.unapplySeq(id).flatMap(_.headOption).flatMap(_.toIntOption))
 
+  /** The TMDB film id an Indy Systems venue's operator picked for a film (UK), TMDB's own number: a TMDB-keyed feed as
+   *  Cineamo's is, its link the film's ([[FeedLink]]) and its facts the picked record's, which the platform fills the
+   *  venue's page from. */
+  val Indy: Source = Source(CatalogueSources.Indy, Recognition.Ids(Set(CatalogueSources.Indy)), rules(
+    (Fact.Link, Trust.Support, "the venue operator's pick from TMDB: 182 of the 183 films carrying one over every UK Indy venue " +
+      "named the right film (2026-12-06), re-releases included; the one wrong, a ballet relay linked to the house's older " +
+      "recording of the work, is why a relay's listing carries none (IndyShowingsParser). Still a HINT the title's other " +
+      "sources may overrule (FeedLink), as Cineamo's")) ++
+    rules(copied(Fact.Year, Fact.Directors, Fact.Runtime)*) ++ rules(CopiedOriginalTitle, EntrysPoster, EntrysText),
+    tmdbFilm = _.toIntOption)
+
   /** kinoprogramm.com, by the catalogue page it serves as every venue's listing (`/kinofilm/<slug>-<id>`). */
   val Kinoprogramm: Source = Source("kinoprogramm", Recognition.Pages(Seq("https://www.kinoprogramm.com/", "https://kinoprogramm.com/")), rules(
     (Fact.Link, Trust.Support, "a page, not a catalogue id: names no film another database maps")) ++
@@ -124,7 +135,7 @@ object SourceReliability {
     CopiedOriginalTitle, EntrysPoster, EntrysText))
 
   /** The aggregators' showtimes feeds. */
-  val Feeds: Seq[Source] = Seq(Webedia, Cineamo, Kinoprogramm, Kinoheld)
+  val Feeds: Seq[Source] = Seq(Webedia, Cineamo, Indy, Kinoprogramm, Kinoheld)
   /** Every source but the venue's own. */
   val Others: Seq[Source] = Feeds :+ Flicks
 

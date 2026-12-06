@@ -24,6 +24,10 @@ object CatalogueSources {
    *  feed's ids and facts are trusted is [[SourceReliability]]'s. */
   val Cineamo: String = "cineamo"
 
+  /** The TMDB film id an Indy Systems venue's operator picked for a film (UK, `IndyShowingsParser`): TMDB's own number,
+   *  kept off a relay's listing — how far it is trusted is [[SourceReliability]]'s. */
+  val Indy: String = "indy"
+
   /** Box offices whose ids number ONE installation's events, not a chain's films: every Spektrix client and every Savoy
    *  system keeps its own sequence, so two venues' ids meet by coincidence. Measured on UK recording 38326582997: 52 of
    *  the 56 Spektrix ids two venues shared named two films (BEAM Hertford's "Mildred Pierce" was Picture House Uckfield's

@@ -6,9 +6,12 @@ import models.*
 import org.jsoup.Jsoup
 import play.api.libs.json.*
 import services.cinemas.common.{AgeRating, BookedScreening, ScrapeHorizon, SlotsToMovies}
+import services.identity.vocabulary.CatalogueSources
+import services.titles.RelayBanner
 
 /**
- * Pure reading of the two answers of an Indy Systems venue's GraphQL API ([[IndyClient]]), captured 2026-12-03.
+ * Pure reading of the two answers of an Indy Systems venue's GraphQL API ([[IndyClient]]), captured 2026-12-03 (a film's
+ * `tmdbId` since 2026-12-06).
  *
  *  - [[days]]: `datesWithShowing`, the days the venue has a published screening on. Its value is a JSON ARRAY PRINTED AS A
  *    STRING (`"[\"2026-12-03\",…]"`), event cinema months ahead included (Market Pavilion to 2027-12-12).
@@ -30,7 +33,7 @@ object IndyShowingsParser {
   /** The fields of the showings query: what a screening and its film say. */
   val ShowingFields: String =
     "id time published screen { name } showingBadges { title } " +
-      "movie { id name urlSlug duration rating releaseDate directedBy starring synopsis genre countryOfOrigin posterImage trailerYoutubeId }"
+      "movie { id name urlSlug duration rating releaseDate directedBy starring synopsis genre countryOfOrigin posterImage trailerYoutubeId tmdbId }"
 
   /** The query for the day list. */
   val DaysQuery: String = "{ datesWithShowing { value } }"
@@ -70,10 +73,11 @@ object IndyShowingsParser {
     slug <- text(showing \ "movie" \ "urlSlug")
   } yield s"$origin/checkout/showing/$slug/$id"
 
-  private def movie(film: JsValue, showtimes: Seq[Showtime], origin: String, cinema: Cinema): CinemaMovie =
+  private def movie(film: JsValue, showtimes: Seq[Showtime], origin: String, cinema: Cinema): CinemaMovie = {
+    val title = text(film \ "name").getOrElse("")
     CinemaMovie(
       movie = Movie(
-        title          = text(film \ "name").getOrElse(""),
+        title          = title,
         runtimeMinutes = (film \ "duration").asOpt[Int].filter(_ > 0),
         // The film's `releaseDate` is the venue's to edit and is a re-release's or an event's date as often as the film's
         // own (Die Hard 2026-12-12 at Jam Jar, 1988-07-15 at four others; Elf 2024-12-21): it bounds the year, never states it.
@@ -88,8 +92,18 @@ object IndyShowingsParser {
       director   = names(film \ "directedBy"),
       showtimes  = showtimes,
       trailerUrl = text(film \ "trailerYoutubeId").map("https://www.youtube.com/watch?v=" + _),
-      ageRating  = text(film \ "rating").flatMap(AgeRating.normalize)
+      ageRating  = text(film \ "rating").flatMap(AgeRating.normalize),
+      externalIds = tmdbIdOf(film, title).map(CatalogueSources.Indy -> _).toMap
     )
+  }
+
+  /** The listing's `indy` catalogue id: the TMDB film the venue's operator picked for it (`SourceReliability.Indy`). Checked
+   *  over every UK Indy venue (2026-12-06): 182 of the 183 films carrying one name the right film, re-releases included
+   *  (a venue's `releaseDate` is no check of it). The one wrong is a relay: "The Royal Ballet: The Nutcracker" of the
+   *  2025/26 season linked to the 2015 recording (TMDB 427300), a house re-staging a work each season under one title. So
+   *  a title billing a relay ([[RelayBanner]]: a ballet, opera or theatre broadcast) keeps no id. */
+  private def tmdbIdOf(film: JsValue, title: String): Option[String] =
+    text(film \ "tmdbId").filter(_.forall(_.isDigit)).filterNot(_ => RelayBanner.billed(title))
 
   private val ImageHost = "https://indy-systems.imgix.net"
 

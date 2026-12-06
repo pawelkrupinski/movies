@@ -10,6 +10,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.Json
 import services.cinemas.uk.{IndyClient, IndyShowingsParser}
+import services.identity.vocabulary.CatalogueSources
 import tools.HttpFetch
 
 import scala.jdk.CollectionConverters.*
@@ -138,6 +139,30 @@ class IndyClientSpec extends AnyFlatSpec with Matchers with OptionValues {
       withClue(slug)(films.flatMap(_.showtimes).map(_.dateTime.toLocalDate).max shouldBe last)
       withClue(slug)(films.size shouldBe Map("winter-garden-rothesay" -> 10, "las-port-righ-portree" -> 12, "northern-light-sale" -> 47, "scotsman-picturehouse-edinburgh" -> 20, "rex-wilmslow" -> 37, "perth-playhouse" -> 43, "savoy-heaton-moor" -> 34, "grosvenor-glasgow" -> 35)(slug))
     }
+  }
+
+  // 2026-12-06 capture of Regal Melton Mowbray (site 97, regalcinemamelton.com), asked with the films' `tmdbId`: its
+  // "The Royal Ballet: The Nutcracker" carries 427300, the house's 2015 recording, for the 2025/26 season's relay.
+  private val meltonApi = new IndyApi("regal-melton-mowbray")
+  private val melton    = new IndyClient(meltonApi, "97", "https://www.regalcinemamelton.com", UkRoster("RegalMeltonMowbray"), () => at).fetch()
+
+  "a film's tmdbId" should "be the listing's indy catalogue id: the TMDB film the venue's operator picked, a re-release's too" in {
+    meltonApi.requests(1).query should include ("tmdbId")
+    film(melton, "Home Alone").externalIds shouldBe Map(CatalogueSources.Indy -> "771")
+    film(melton, "It's A Wonderful Life").externalIds shouldBe Map(CatalogueSources.Indy -> "1585")
+    film(melton, "Hexed").externalIds shouldBe Map(CatalogueSources.Indy -> "1538497")
+    melton.filter(_.externalIds.nonEmpty).map(_.movie.title).toSet shouldBe Set("It's A Wonderful Life", "Avengers: Doomsday",
+      "Dune: Part Three", "Ebenezer", "Focker In-Law", "Ghosts: The Possession Of Button House", "Hexed", "Home Alone",
+      "How To Rob A Bank", "Merry Christmas Aubrey Flint", "Onwards And Sideways", "Pressure", "Prima Facie", "Primetime",
+      "The Cat In The Hat", "The Hunger Games: Sunrise On The Reaping")
+  }
+
+  it should "be kept off a relay's listing: a ballet, opera or theatre house re-stages a work under one title each season" in {
+    Files.readString(tree.resolve("regal-melton-mowbray.showings.json")) should include (""""name":"The Royal Ballet: The Nutcracker"""")
+    Files.readString(tree.resolve("regal-melton-mowbray.showings.json")) should include (""""tmdbId":"427300"""")
+    film(melton, "The Royal Ballet: The Nutcracker").externalIds shouldBe empty
+    melton.filter(_.externalIds.nonEmpty).map(_.movie.title) should contain noneOf ("The Royal Ballet: The Nutcracker",
+      "National Theatre Live: Hay Fever", "Exhibition On Screen: Renoir And Love", "The Royal Opera: Tosca")
   }
 
   "the parser" should "drop an unpublished showing, a day past and one beyond the horizon" in {

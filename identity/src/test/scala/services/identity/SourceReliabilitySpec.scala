@@ -51,6 +51,10 @@ class SourceReliabilitySpec extends AnyFlatSpec with Matchers {
     val linked = own.copy(catalogueIds = Seq(CatalogueId(CatalogueSources.Cineamo, "9695m")))
     SourceReliability.tmdbLinked(linked) shouldBe Some(CatalogueId(CatalogueSources.Cineamo, "9695m") -> 9695)
     SourceReliability.tmdbLinked(own.copy(catalogueIds = Seq(CatalogueId("webedia", "227420")))) shouldBe None
+    // an Indy venue's operator's pick: TMDB's own number
+    val indy = own.copy(catalogueIds = Seq(CatalogueId(CatalogueSources.Indy, "771")))
+    SourceReliability.tmdbLinked(indy) shouldBe Some(CatalogueId(CatalogueSources.Indy, "771") -> 771)
+    SourceReliability.factsOf(indy) shouldBe SourceReliability.Indy
     SourceReliability.linkDecides(CatalogueId("webedia", "227420")) shouldBe false
     SourceReliability.linkDecides(CatalogueId("letterboxd", "to-the-bone")) shouldBe true
   }
