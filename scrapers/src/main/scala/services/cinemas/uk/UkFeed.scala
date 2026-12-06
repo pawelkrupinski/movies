@@ -138,14 +138,16 @@ object UkFeed {
   final case class ScottCinemas(origin: String) extends OriginSite
   /** A CinemaCloud cinema site (Olympic Barnes, the Power Station, Selfridges): its `/whats-on` page ([[CinemaCloudClient]]). */
   final case class CinemaCloud(origin: String) extends HtmlSite
+  /** A venue read from a page of its own that fits no other kind: one client each, grouped so the catalogue dispatches them in one place. */
+  sealed trait PageReadSite extends HtmlSite
   /** A cinema selling on its own Ticket Tailor organiser page (the IMAX at Glasgow Science Centre), by that page's URL ([[TicketTailorClient]]). */
-  final case class TicketTailor(origin: String) extends HtmlSite
+  final case class TicketTailor(origin: String) extends PageReadSite
   /** The Hailsham Pavilion's own site: its programme pages, each event's page and its Ticket Tailor days ([[HailshamPavilionClient]]). */
-  final case class HailshamPavilion(origin: String) extends HtmlSite
+  final case class HailshamPavilion(origin: String) extends PageReadSite
   /** The Fraser Centre, Tranent: its films and live events page, TicketSource's links kept ([[FraserCentreClient]]). */
-  final case class FraserCentre(origin: String) extends TicketedSite
+  final case class FraserCentre(origin: String) extends PageReadSite
   /** The Regent, Blackpool: its cinema page, a card a screening, TicketSource's links kept ([[RegentBlackpoolClient]]). */
-  final case class RegentBlackpool(origin: String) extends TicketedSite
+  final case class RegentBlackpool(origin: String) extends PageReadSite
   /** A WTW Cinemas site (`wtwcinemas.co.uk/<town>`): its full schedule from the Jacro plugin's AJAX answer ([[WtwCinemasClient]]). */
   final case class WtwCinemas(origin: String) extends OriginSite
   /** An Indy Systems venue, by its site id on the platform's API and its own site's origin ([[IndyClient]]). */

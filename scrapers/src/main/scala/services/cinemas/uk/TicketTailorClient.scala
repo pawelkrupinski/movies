@@ -31,15 +31,21 @@ class TicketTailorClient(
     val events = TicketTailorPages.events(page(""))
     require(events.nonEmpty, s"$base lists no events: the page changed")
     val billed = events.map(event => event -> TicketTailorPages.billing(event.title))
-    val slots  = billed.flatMap { case (event, billing) => occurrencesOf(event).filter(slot => ScrapeHorizon.includes(today)(slot.dateTime.toLocalDate))
+    val slots  = billed.flatMap { case (event, billing) => withinHorizon(today, occurrencesOf(event))
       .map(o => Slot(billing, o.dateTime, Some(o.bookingUrl), billing.formats)) }
     SlotsToMovies.fold(slots, _.billing.title, _.showtime)((title, group, showtimes) => {
-      val event               = billed.collectFirst { case (event, billing) if billing.title == title => event }.get
+      val event               = eventTitled(billed, title)
       val (synopsis, picture) = TicketTailorPages.description(page(s"/${event.id}"))
       CinemaMovie(Movie(title = title), cinema, posterUrl = picture, filmUrl = Some(s"$base/${event.id}"), synopsis = synopsis,
         showtimes = showtimes, ageRating = group.flatMap(_.billing.certificate).headOption)
     })
   }
+
+  private def withinHorizon(today: LocalDate, occurrences: Seq[Occurrence]): Seq[Occurrence] =
+    occurrences.filter(o => ScrapeHorizon.includes(today)(o.dateTime.toLocalDate))
+
+  private def eventTitled(billed: Seq[(Event, Billing)], title: String): Event =
+    billed.collectFirst { case (event, billing) if billing.title == title => event }.get
 
   private def occurrencesOf(event: Event): Seq[Occurrence] = TicketTailorPages.occurrences(page(s"/${event.id}/select-date"))
 }

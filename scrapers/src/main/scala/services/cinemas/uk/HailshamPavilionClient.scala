@@ -46,10 +46,7 @@ class HailshamPavilionClient(
       .flatMap(HailshamPavilionParser.cards).toSeq
   }
 
-  /** When an event shows: the days Ticket Tailor sells if the page links it, else the one day and time the page prints. */
+  /** When an event shows: the days Ticket Tailor sells if the page links it, plus the one day and time the page prints when it links none. */
   private def showings(event: EventPage): Seq[(LocalDateTime, Option[String])] =
-    event.bookingPage match {
-      case Some(url) => TicketTailorPages.occurrences(HttpRead.page(http, url)).map(o => (o.dateTime, Some(o.bookingUrl)))
-      case None      => event.own.map(dateTime => (dateTime, None)).toSeq
-    }
+    event.bookingPage.toSeq.flatMap(url => TicketTailorPages.occurrences(HttpRead.page(http, url)).map(o => (o.dateTime, Some(o.bookingUrl)))) ++ event.own.toSeq.map(dateTime => (dateTime, None))
 }

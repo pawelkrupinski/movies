@@ -88,8 +88,9 @@ object HailshamPavilionParser {
       trailerUrl = Option(page.selectFirst("a.trailer-link[media]")).map(_.attr("media")).flatMap(ScraperParse.canonicalTrailer),
       ageRating  = facts.flatMap(h3 => Option(h3.selectFirst("img[alt$=certificate]"))).map(_.attr("alt").stripSuffix(" certificate").plain).flatMap(AgeRating.normalize),
       filmUrl    = Some(card.url))
-    EventPage(billing(Option(page.selectFirst("h1")).map(_.text).getOrElse(card.title)), detail,
-      TicketPage.findFirstIn(html), own = ownShowing(subtitle))
+    val booking = TicketPage.findFirstIn(html)
+    EventPage(billing(Option(page.selectFirst("h1")).map(_.text).getOrElse(card.title)), detail, booking,
+      own = if (booking.isEmpty) ownShowing(subtitle) else None)
   }
 
   /** The one day and time the page itself prints ("7th December 2026 | 7:00pm"). A run of days names no time. */

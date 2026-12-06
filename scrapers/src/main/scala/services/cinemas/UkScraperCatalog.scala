@@ -115,6 +115,14 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.VeeziSessions(origin, siteTokens) => new VeeziSessionsClient(http, origin, siteTokens, cinema, () => venueClock.instant)
   }
 
+  // A venue read from a page of its own, one client each.
+  private def pageReadScraper(site: UkFeed.PageReadSite, cinema: Cinema): CinemaScraper = site match {
+    case UkFeed.TicketTailor(origin) => new TicketTailorClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.HailshamPavilion(origin) => new HailshamPavilionClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.FraserCentre(origin) => new FraserCentreClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.RegentBlackpool(origin) => new RegentBlackpoolClient(http, origin, cinema, () => venueClock.instant)
+  }
+
   // An own site read from its HTML pages.
   private def htmlSiteScraper(site: UkFeed.HtmlSite, cinema: Cinema): CinemaScraper = site match {
     case UkFeed.SaffronScreen(origin) => new SaffronScreenClient(http, origin, cinema, () => venueClock.instant)
@@ -125,8 +133,7 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.NickelLondon(origin) => new NickelLondonClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.QftBelfast(origin) => new QftBelfastClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.CinemaCloud(origin) => new CinemaCloudClient(http, origin, cinema, () => venueClock.instant, cinemaCloudFilmPages)
-    case UkFeed.TicketTailor(origin) => new TicketTailorClient(http, origin, cinema, () => venueClock.instant)
-    case UkFeed.HailshamPavilion(origin) => new HailshamPavilionClient(http, origin, cinema, () => venueClock.instant)
+    case pages: UkFeed.PageReadSite => pageReadScraper(pages, cinema)
   }
 
   // An own site of a venue that sells through TicketSource (blocked to us), read off its own pages.
@@ -139,8 +146,6 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.KinoTeatr(origin) => new KinoTeatrClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.ChiddingfoldCinema(origin) => new ChiddingfoldCinemaClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.Fullarton(origin)    => new FullartonClient(http, origin, cinema, () => venueClock.instant)
-    case UkFeed.FraserCentre(origin) => new FraserCentreClient(http, origin, cinema, () => venueClock.instant)
-    case UkFeed.RegentBlackpool(origin) => new RegentBlackpoolClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.SquarespaceCinema(origin, path) => new SquarespaceCinemaClient(http, origin, path, cinema, () => venueClock.instant)
   }
 
