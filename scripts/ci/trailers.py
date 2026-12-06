@@ -42,6 +42,7 @@ from typing import Callable, Iterable, List, NamedTuple, Optional, Set, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import tool_git  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 # Every trailer key a ratchet, commit rule, the red gate or agentctl (Rework-Of: a revert notice closed) reads.
 KNOWN_KEYS = ("Coupling", "Complexity", "Duplication", "Length", "Typing", "Pure-Move", "Fixes-Red", "Fix-Replay",
@@ -221,17 +222,12 @@ def lint_arguments(argv: List[str]) -> bool:
     return bool(argv) and argv[0] == "lint" and len(argv) >= 3 and not len(argv[1:]) % 2 and all(a == "--range" for a in argv[1::2])
 
 
-def check_message(path: str) -> int:
-    with open(path, encoding="utf-8") as f:
-        said = refusal(f.read())
-    if said:
-        print(said, file=sys.stderr)
-    return 1 if said else 0
-
-
 def main(argv: List[str]) -> int:
     if len(argv) == 2 and argv[0] == "check-message":
-        return check_message(argv[1])
+        said = refusal(Files.here().read_text(argv[1]))
+        if said:
+            print(said, file=sys.stderr)
+        return 1 if said else 0
     if not lint_arguments(argv):
         print("usage: trailers.py lint --range A..B [--range ...] | check-message FILE", file=sys.stderr)
         return 2
