@@ -1368,7 +1368,6 @@ optional-boolean	scripts/identity_measure_cli_paths.py	1
 optional-boolean	scripts/lib/pre_push_hook/pre_push_push.py	1
 optional-boolean	scripts/lib/pre_push_hook/pre_push_reuse.py	1
 optional-boolean	web/src/main/scala/models/ClientSupport.scala	1
-optional-boolean	worker/src/main/scala/services/enrichment/CacheRefresher.scala	2
 optional-boolean	worker/src/main/scala/services/identitymodel/Holding.scala	1
 optional-boolean	worker/src/main/scala/services/identityprojection/IdentityProjection.scala	1
 optional-boolean	worker/src/main/scala/services/readmodel/ReadModelProjector.scala	2

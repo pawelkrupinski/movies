@@ -42,11 +42,12 @@ class EnrichmentDecisionsSpec extends AnyFlatSpec with Matchers {
     outcome.message should include("no match")
   }
 
-  "ImdbRatings.count" should "count a row once: a failed rating read is a failure, a moved one with a read rating a change" in {
+  "ImdbRatings.outcome" should "count a row once: a failed rating read is a failure, a moved one with a read rating a change" in {
+    import CacheRefresher.RowOutcome.*
     val moved = ImdbRowUpdates.Update(Some(7.0), Some(7.0), None)
-    ImdbRatings.count(Success(Some(7.0)), moved) shouldBe ImdbRatings.RowCount(1, 0)
-    ImdbRatings.count(Failure(new RuntimeException("x")), ImdbRowUpdates.Update(None, None, None).copy(rating = Some(1.0))) shouldBe ImdbRatings.RowCount(0, 1)
-    ImdbRatings.count(Success(None), ImdbRowUpdates.Update(None, None, None)) shouldBe ImdbRatings.RowCount(0, 0)
+    ImdbRatings.outcome(Success(Some(7.0)), moved) shouldBe Changed
+    ImdbRatings.outcome(Failure(new RuntimeException("x")), ImdbRowUpdates.Update(None, None, None).copy(rating = Some(1.0))) shouldBe Failed
+    ImdbRatings.outcome(Success(None), ImdbRowUpdates.Update(None, None, None)) shouldBe Unchanged
   }
 
   "ImdbRatings messages" should "name the skipped rows only when there are some, and the unchanged remainder" in {
@@ -74,9 +75,9 @@ class EnrichmentDecisionsSpec extends AnyFlatSpec with Matchers {
     ImdbClient.soleDirectorMatch(Nil, Set("Jane Campion")) shouldBe None
   }
 
-  "CacheRefresher.recheckResult" should "count moved rows as changed and rows whose refresh threw as failed" in {
-    val result = CacheRefresher.recheckResult(Seq(Some(true), Some(false), None, Some(true)))
-    result.message shouldBe "2 of 4 row(s) changed, 1 failed"
+  "CacheRefresher.Tally.of" should "count changed rows and failed rows, each once" in {
+    import CacheRefresher.RowOutcome.*
+    CacheRefresher.Tally.of(Seq(Changed, Unchanged, Failed, Changed)) shouldBe CacheRefresher.Tally(changed = 2, failed = 1)
   }
 
   "MetacriticClient.verdict" should "keep a url with no director to check, or whose page is missing, and drop a contradicted one" in {

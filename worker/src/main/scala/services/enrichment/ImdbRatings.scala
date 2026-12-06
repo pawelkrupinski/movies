@@ -1,7 +1,5 @@
 package services.enrichment
 
-import java.util.concurrent.atomic.AtomicInteger
-
 import scala.util.Try
 
 import models.CacheKey
@@ -70,9 +68,7 @@ class ImdbRatings(
     val startedAt = tools.Stopwatch.start()
     val withImdb  = snapshot.flatMap { case (k, e) => e.imdbId.map((k, e, _)) }
     logger.info(ImdbRatings.startMessage(snapshot.size, withImdb.size))
-    val changed = new AtomicInteger(0)
-    val failed  = new AtomicInteger(0)
-    walkEach("IMDb-refresh", withImdb) { case (key, enrichment, id) =>
+    val outcomes = walkMap("IMDb-refresh", withImdb) { case (key, enrichment, id) =>
       // A failed read is counted, never thrown: the walk goes on to the next row.
       val ratingResult  = Try(imdb.lookup(id))
       val detailsResult = Try(imdb.details(id))
@@ -81,23 +77,21 @@ class ImdbRatings(
       update.rating.foreach(r => logger.debug(s"IMDb refresh: ${key.cleanTitle} $id ${enrichment.imdbRating.getOrElse("—")} → $r"))
       update.writes.foreach(cache.putIfPresent(key, _))
       update.badge.foreach(badge => recordCadenceChange(key, enrichment.tmdbId, Some(badge)))
-      val count = ImdbRatings.count(ratingResult, update)
-      changed.addAndGet(count.changed)
-      failed.addAndGet(count.failed)
+      ImdbRatings.outcome(ratingResult, update)
     }
-    val message = ImdbRatings.doneMessage(startedAt.millis, withImdb.size, changed.get, failed.get)
+    val tally   = CacheRefresher.Tally.of(outcomes)
+    val message = ImdbRatings.doneMessage(startedAt.millis, withImdb.size, tally.changed, tally.failed)
     logger.info(s"IMDb refresh: $message")
-    BulkRefreshResult.counts(walked = withImdb.size, changed = changed.get, discovered = 0, failed = failed.get, message = message)
+    BulkRefreshResult.counts(walked = withImdb.size, changed = tally.changed, discovered = 0, failed = tally.failed, message = message)
   }
 }
 
 object ImdbRatings {
-  /** What one walked row adds to the tick's tallies. */
-  final case class RowCount(changed: Int, failed: Int)
-
-  /** Each row counts once: one whose rating read failed is a failure, whatever its slot did. */
-  def count(ratingResult: Try[?], update: ImdbRowUpdates.Update): RowCount =
-    RowCount(changed = if (ratingResult.isSuccess && update.moves) 1 else 0, failed = if (ratingResult.isFailure) 1 else 0)
+  /** One walked row's outcome: one whose rating read failed is a failure, whatever its slot did. */
+  def outcome(ratingResult: Try[?], update: ImdbRowUpdates.Update): CacheRefresher.RowOutcome =
+    if (ratingResult.isFailure) CacheRefresher.RowOutcome.Failed
+    else if (update.moves) CacheRefresher.RowOutcome.Changed
+    else CacheRefresher.RowOutcome.Unchanged
 
   private[enrichment] def label(key: CacheKey): String = s"'${key.cleanTitle}' (${key.year.getOrElse("?")})"
 
