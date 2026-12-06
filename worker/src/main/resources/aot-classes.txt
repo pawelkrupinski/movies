@@ -9841,6 +9841,12 @@ services.cinemas.uk.CastleCinemaParser
 services.cinemas.uk.CastleCinemaParser$
 services.cinemas.uk.CastleCinemaParser$Slot
 services.cinemas.uk.CastleCinemaParser$Slot$
+services.cinemas.uk.ChiddingfoldCinemaClient
+services.cinemas.uk.ChiddingfoldCinemaParser
+services.cinemas.uk.ChiddingfoldCinemaParser$
+services.cinemas.uk.ChiddingfoldCinemaParser$$anon$1
+services.cinemas.uk.ChiddingfoldCinemaParser$Card
+services.cinemas.uk.ChiddingfoldCinemaParser$Card$
 services.cinemas.uk.CinesyncClient
 services.cinemas.uk.CinesyncParser
 services.cinemas.uk.CinesyncParser$
@@ -9910,6 +9916,11 @@ services.cinemas.uk.KinoDigitalParser
 services.cinemas.uk.KinoDigitalParser$
 services.cinemas.uk.KinoDigitalParser$Slot
 services.cinemas.uk.KinoDigitalParser$Slot$
+services.cinemas.uk.KinoTeatrClient
+services.cinemas.uk.KinoTeatrParser
+services.cinemas.uk.KinoTeatrParser$
+services.cinemas.uk.KinoTeatrParser$Facts
+services.cinemas.uk.KinoTeatrParser$Facts$
 services.cinemas.uk.LeighFilmFactoryClient
 services.cinemas.uk.LeighFilmFactoryClient$
 services.cinemas.uk.LeighFilmFactoryParser
@@ -10091,6 +10102,8 @@ services.cinemas.uk.UkFeed$CapitolHorsham$
 services.cinemas.uk.UkFeed$CastleCinema
 services.cinemas.uk.UkFeed$CastleCinema$
 services.cinemas.uk.UkFeed$Chain
+services.cinemas.uk.UkFeed$ChiddingfoldCinema
+services.cinemas.uk.UkFeed$ChiddingfoldCinema$
 services.cinemas.uk.UkFeed$Cinesync
 services.cinemas.uk.UkFeed$Cinesync$
 services.cinemas.uk.UkFeed$Cineworld
@@ -10125,6 +10138,8 @@ services.cinemas.uk.UkFeed$JacroSite
 services.cinemas.uk.UkFeed$JacroSite$
 services.cinemas.uk.UkFeed$KinoDigital
 services.cinemas.uk.UkFeed$KinoDigital$
+services.cinemas.uk.UkFeed$KinoTeatr
+services.cinemas.uk.UkFeed$KinoTeatr$
 services.cinemas.uk.UkFeed$LeighFilmFactory
 services.cinemas.uk.UkFeed$LeighFilmFactory$
 services.cinemas.uk.UkFeed$LewesDepot
@@ -10180,6 +10195,8 @@ services.cinemas.uk.UkFeed$Vue
 services.cinemas.uk.UkFeed$Vue$
 services.cinemas.uk.UkFeed$WixEventsCinema
 services.cinemas.uk.UkFeed$WixEventsCinema$
+services.cinemas.uk.UkFeed$WixMixedEventsCinema
+services.cinemas.uk.UkFeed$WixMixedEventsCinema$
 services.cinemas.uk.UkFeed$WooCommerceCinema
 services.cinemas.uk.UkFeed$WooCommerceCinema$
 services.cinemas.uk.UkFeed$WtwCinemas
@@ -10219,9 +10236,14 @@ services.cinemas.uk.VistaParser$VistaSite$
 services.cinemas.uk.VistaSource
 services.cinemas.uk.VistaSource$
 services.cinemas.uk.WixEventsCinemaClient
+services.cinemas.uk.WixEventsCinemaClient$
 services.cinemas.uk.WixEventsCinemaParser
 services.cinemas.uk.WixEventsCinemaParser$
 services.cinemas.uk.WixEventsCinemaParser$$anon$1
+services.cinemas.uk.WixEventsCinemaParser$Programme
+services.cinemas.uk.WixEventsCinemaParser$Programme$
+services.cinemas.uk.WixEventsCinemaParser$Programme$$anon$1
+services.cinemas.uk.WixEventsCinemaParser$Programme$$anon$2
 services.cinemas.uk.WixEventsCinemaParser$Slot
 services.cinemas.uk.WixEventsCinemaParser$Slot$
 services.cinemas.uk.WooCommerceCinemaClient
