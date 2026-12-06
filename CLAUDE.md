@@ -143,8 +143,11 @@ test that passes on a second run is not healthy, it is flaky, and a rerun is nev
 Many agents work this repository at once (mechanics and tools: `agent-ops` skill).
 
 - **Work in your own worktree, never the root checkout** (`/Users/pawel/projects/movies`, `main`), which is for
-  orchestration/inspection only and must end every session clean. Worktrees may be sibling dirs or
-  `.claude/worktrees/`. Enforced by `scripts/claude-hooks/root-checkout-guard` and `scripts/hooks/pre-commit`.
+  orchestration/inspection only and must end every session clean. A new worktree goes on the no-log volume (the
+  owner, 2026-12-06: sbt `target/` churn fed fseventsd): `git worktree add -b <branch> ../wt/movies-<name> origin/main`
+  from the root checkout (`~/projects/wt` -> `/Volumes/kinowo-cache/worktrees`; `scripts/worktree-new <name>` makes
+  the links and, with the volume unmounted, falls back to the sibling `../movies-<name>`); older sibling and
+  `.claude/worktrees/` ones finish where they are. Enforced by `scripts/claude-hooks/root-checkout-guard` and `scripts/hooks/pre-commit`.
 - **No PRs, and never push a feature branch** — the only ref that reaches origin is `main`. The sole exceptions
   are eight bot PRs: decoration-discovery, identity-refit, identity-capture (a PR only when its ratchet is
   clean), discover-cinemas, retire-venues, Renovate's Android Gradle bumps (weekly, `renovate.yml`), nix-update

@@ -32,7 +32,8 @@ fi
 cat >&2 <<EOF
 pre-commit: refusing to commit in the ROOT checkout ($(git rev-parse --show-toplevel)).
 Commit in a worktree of your own instead:
-  git worktree add -b <branch> ../movies-<name> origin/main
+  git worktree add -b <branch> ../wt/movies-<name> origin/main
+  (or scripts/worktree-new <name>: the same, and the sibling ../movies-<name> when the volume is not mounted)
 Bypass on purpose: ALLOW_ROOT_COMMIT=1 git commit ...  (or --no-verify)
 EOF
 exit 1

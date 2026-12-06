@@ -1,0 +1,5 @@
+#!/bin/sh
+# Purpose: Make a lane's worktree on the no-log volume (~/projects/wt/<clone>-<name>), ensuring the symlinks; falls back to a sibling path when the volume is absent
+# The name its callers run: scripts/worktree_new_cli.py is the tool (its header says what it does, and why).
+here=$(dirname "$0")
+exec python3 "$here/worktree_new_cli.py" "$@"

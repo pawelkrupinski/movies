@@ -18,6 +18,7 @@ cleanup() {
   for pid in $watchers; do kill "$pid" 2>/dev/null; done
   [ -n "$victim" ] && kill "$victim" 2>/dev/null
   [ -n "$bystander" ] && kill "$bystander" 2>/dev/null
+  [ -n "$linked" ] && kill "$linked" 2>/dev/null
   [ -n "$session" ] && kill "$session" 2>/dev/null
   rm -rf "$work"
 }
@@ -59,6 +60,11 @@ add_worktree wt-unreadable
 echo wip > "$work/wt-unreadable/wip.txt"
 echo "gitdir: $work/nowhere" > "$work/wt-unreadable/.git"
 add_worktree wt-other
+# The lane convention (../wt/<clone>-<name>): `wt` a symlink to a volume directory. git lists the worktree by its REAL
+# path, an agent's shell and process sit in it through the symlink: both sides are compared by realpath.
+mkdir -p "$work/volume"
+ln -s "$work/volume" "$work/wtlink"
+scratch_git "$root" worktree add -q -b wt-linked "$work/wtlink/wt-linked" main
 # A branch whose change reached origin/main by cherry-pick: a different commit, the same patch.
 add_worktree wt-rebased change
 scratch_git "$root" cherry-pick -n wt-rebased > /dev/null
@@ -72,6 +78,7 @@ sleep 300 & session=$!   # listed below as an agent session (`claude`) sitting i
 sleep 300 & mcp=$!       # ...an MCP server that session started (its direct child, no shell between)
 sleep 300 & toolshell=$! # ...and a tool call's shell of that session, running real work
 sleep 300 & toolwork=$!
+sleep 300 & linked=$!    # a process whose cwd is reported THROUGH the symlink of wt-linked
 # Processes that exist only in the fake table get pids no kernel hands out (Linux caps them below 2^22, macOS below
 # 100000). Fixed 9001..9004 collided with this test's own `sleep`s in a CI container, where real pids run low: the
 # victim got pid 9003 and the bystander 9004, the fake rows replaced theirs, and four checks failed (Main #2390).
@@ -86,6 +93,7 @@ stray=4194401 small=4194402 hog=4194403 slice=4194404
   printf '%s %s 4096 0:00.10 01:00 /bin/zsh -c eval scripts/sbt-warm\n' "$toolshell" "$session"
   printf '%s %s 900000 1:00.00 01:00 /jdk/bin/java -Xmx4g sbt-launch.jar\n' "$toolwork" "$toolshell"
   printf '%s 1 2500000 1:00.00 2-00:00:00 /jdk/bin/java -Xmx6g strayer\n' "$stray"
+  printf '%s 1 700000 1:00.00 01:00:00 /jdk/bin/java -Xmx4g sbt-launch.jar\n' "$linked"
   printf '%s 1 200000 0:10.00 2-00:00:00 /jdk/bin/java -Xmx1g small\n' "$small"
   printf '%s 1 100000 50:00.00 01:00:00 python3 busy.py\n' "$hog"
   printf '%s 1 3000 0:01.00 01:00:00 python3 scripts/identity_slice_cli.py de --batch x\n' "$slice"  # identity-slice, since its port
@@ -100,6 +108,7 @@ stray=4194401 small=4194402 hog=4194403 slice=4194404
   printf 'p%s\nfcwd\nn%s\n' "$toolwork" "$work/wt-orphan"
   printf 'p%s\nfcwd\nn%s\n' "$slice" "$work/wt-live"
   printf 'p%s\nfcwd\nn/\n' "$stray"
+  printf 'p%s\nfcwd\nn%s/subdir\n' "$linked" "$work/wtlink/wt-linked"
 } > "$work/lsof.txt"
 export AGENT_PROCS_PS_COMMAND="cat $work/ps.txt" AGENT_PROCS_CWD_COMMAND="cat $work/lsof.txt"
 
@@ -115,6 +124,13 @@ listing="$(cd "$root" && "$TOOL")"
 suggestion() { printf '%s\n' "$listing" | sed -n "s|^\([A-Z-]*\) *$work/$1\$|\1|p"; }
 block() { printf '%s\n' "$listing" | sed -n "\|^[A-Z-]* *$work/$1\$|,/^[A-Z-]* *\//p"; }
 
+linked_block="$(printf '%s\n' "$listing" | sed -n "\|^[A-Z-]* *$work/volume/wt-linked\$|,/^[A-Z-]* *\//p")"
+check "a worktree reached through a symlink is listed by its real path, with the process whose cwd names the link" "1" \
+  "$(printf '%s\n' "$linked_block" | grep -c "pid $linked ")"
+check "...and the symlinked path itself is never listed" "0" "$(printf '%s\n' "$listing" | grep -c "$work/wtlink")"
+linked_dry="$(cd "$work/wt-other" && "$TOOL" kill --worktree "$work/wtlink/wt-linked" --dry-run 2>&1)"
+check "kill --worktree takes the symlinked path of a worktree git lists by its real one" "1" \
+  "$(printf '%s\n' "$linked_dry" | grep -c "would kill pid $linked ")"
 check "a root checkout on main and clean: no warning" "0" "$(printf '%s\n' "$listing" | grep -c 'WARNING: the root checkout')"
 scratch_git "$root" checkout -q --detach
 detached="$(cd "$work/wt-merged" && "$TOOL")"

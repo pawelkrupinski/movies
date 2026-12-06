@@ -124,6 +124,7 @@ adapter	py	scripts/lib/tool_git.py	process env
 adapter	py	scripts/lib/governor/tool_pool.py	process env
 # the JVM gate as a wrapper command: it holds the kernel locks (files) and runs the command (process), the leaf of every caller
 adapter	py	scripts/jvm_gate_cli.py	process env clock files
+adapter	py	scripts/worktree_new_cli.py	process env files
 adapter	py	scripts/gate_run.py	process env
 # what every Bash tool shares, as a command: it reads the header it is asked for (files) and the environment its callers set
 adapter	py	scripts/tool_conventions_cli.py	files env

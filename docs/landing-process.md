@@ -18,7 +18,7 @@ CLAUDE.md say why. Where a lane's time went on 2026-11-19 (72 agents, `scripts/a
 waiting on `agentctl land` 39%, the model's own work 22%, idle gaps 10%, local sbt 5%, what-if and measurements 3%.
 Landing is the cost, so land fewer, bigger, cleaner changes and keep working while one is queued.
 
-1. **Worktree:** `git worktree add -b <lane>/<step> ../movies-<lane>-<step> origin/main`; `eval "$(~/bin/agentctl env --print)"`.
+1. **Worktree:** `git worktree add -b <lane>/<step> ../wt/movies-<lane>-<step> origin/main`; `eval "$(~/bin/agentctl env --print)"`.
 2. **Before the first edit, pin what you will rewrite** (a report each, never a gate; the `test-layers` skill,
    "Refactoring safety tools"): `scripts/coverage-touched <base>..<head>` lists the touched methods the reaching specs
    leave unrun, and `scripts/mutation-check <base>..<head>` the behaviour changes they would miss (surviving mutants) --
@@ -66,7 +66,7 @@ Landing is the cost, so land fewer, bigger, cleaner changes and keep working whi
    own trailer and the pre-push check judge it). A conflict in any other file still refuses. Don't rebase by hand for a
    baseline conflict alone. identity-stamp-carry rows are written by land itself.
 8. **While it is queued, keep working:** start the next step in a NEW worktree branched from your queued branch
-   (`git worktree add -b <lane>/<next> ../movies-<lane>-<next> <lane>/<step>`) and land it only after the first one
+   (`git worktree add -b <lane>/<next> ../wt/movies-<lane>-<next> <lane>/<step>`) and land it only after the first one
    says `DONE`/`LANDED` (its landed commits then drop out of the rebase). Don't sit on the land log.
 9. **Verdict:** `DONE` -> report the sha and the ratchet table. `NOT LANDED` -> do the `next:` line it prints; a
    checks failure is yours (reproduce it with the named test locally), never a re-land to see if it passes.
@@ -153,7 +153,7 @@ flowchart TD
 
 ```sh
 git -C ~/projects/movies fetch origin
-git -C ~/projects/movies worktree add -b <branch> ~/projects/movies-wt-<name> origin/main
+git -C ~/projects/movies worktree add -b <branch> ~/projects/wt/movies-wt-<name> origin/main
 eval "$(~/bin/agentctl env --print)"     # sbt/java on PATH; a locked vault prints the `! secrets unlock` line
 ```
 
