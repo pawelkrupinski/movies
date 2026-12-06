@@ -349,6 +349,42 @@ groups:
             attempt shows up in CinemaScrapeOldestAgeHigh instead.
 
       # -----------------------------------------------------------------------------------------
+      # A SOURCE ANSWERING 403 TO THE SCRAPES FOR A DAY: the trigger of docs/scrape-source-policy.md.
+      #
+      # flicks.co.uk answered 403 to every route from 2026-12-02 and was asked 29,520 times in three
+      # days before anyone retired it, because nothing said "this has lasted a day, decide". The owner's
+      # rule (2026-12-03): a source refusing every route for more than 24h is retired via
+      # RetiredSourceScraper, never bypassed. This alert is only the nudge; a person retires, with the
+      # evidence the description lists.
+      #
+      # `outcome="http_403"` is HttpOutcome.Http403, "BLOCKED". The counter has no host (its `service`
+      # is `cinema` for every scrape), so the alert is per country and the person finds the host. At least
+      # a tenth of the country's scrape attempts AND 200 an hour, so a few stray 403s among thousands of
+      # requests never reads as a block; held 24h, the policy's own number. `increase` over 1h bridges a
+      # worker restart.
+      #
+      # NOT REPLAYED: no per-country 403 share history was read to fit the 10% and 200/h floors; they are
+      # the policy's shape (flicks was ~17% of UK's scrapes at ~1,200/h), so the alert backtest reports
+      # its real firing rate and the fit is revised from it.
+      - alert: ScrapeSourceBlocked
+        expr: >-
+          (
+            sum by (country) (increase(kinowo_worker_http_total{phase="scrape",outcome="http_403"}[1h]))
+            /
+            sum by (country) (increase(kinowo_worker_http_total{phase="scrape"}[1h]))
+          ) >= 0.1
+          and
+          sum by (country) (increase(kinowo_worker_http_total{phase="scrape",outcome="http_403"}[1h])) >= 200
+        for: 24h
+        labels:
+          severity: warning
+          domain: third-party
+        annotations:
+          summary: "{{ $labels.country }}: {{ $value | humanizePercentage }} of the cinema scrapes have been answered 403 for over a day -- a source is blocking us"
+          description: >-
+            At least a tenth of {{ $labels.country }}'s cinema scrape requests, and 200 or more an hour, have been answered HTTP 403 (a block or a bot challenge) for twenty-four hours. Per docs/scrape-source-policy.md a source that refuses every route for more than a day is a person's retirement decision, made with the evidence: find the host (VictoriaLogs `country:{{ $labels.country }} "403"` counted by host, and the venues' red rows on /{{ $labels.country }}/uptime), try its routes once by hand -- never a Cloudflare, bot-detection or CAPTCHA bypass -- and, if none answers, retire it through RetiredSourceScraper as flicks.co.uk was (df70ba7c0d). A source that has a route that works is a new client, not a bypass.
+
+      # -----------------------------------------------------------------------------------------
       # A CHAIN'S DETAIL ENRICHMENT IS FAILING.
       #
       # Cinema City, Cineworld and Regal fetch each film's detail once per network and record it

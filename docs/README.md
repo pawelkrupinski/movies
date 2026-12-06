@@ -22,6 +22,8 @@ Every script, action and workflow, with its purpose, callers, self-test and migr
 - [heap-dumps.md](heap-dumps.md) — where JVM heap dumps land, what bounds them, how to fetch one.
 - [headlamp-identity-and-gate.md](headlamp-identity-and-gate.md) — decision record (2026-09-07): Headlamp sign-in
   through the fleet's oauth2-proxy and where the gate actually is.
+- [scrape-source-policy.md](scrape-source-policy.md) — a source answering 403 or a bot challenge to every route for over
+  24 h is retired via `RetiredSourceScraper` (never bypassed); the `ScrapeSourceBlocked` alert, the evidence, how it returns.
 - [landing-process.md](landing-process.md) — commit to main: no pre-merge CI, `agentctl land` (lock, local basic and
   area tests, push, the watch of main's CI), every pre-push hook step, the red gate, each refusal and what to do.
 - [tool-e2e.md](tool-e2e.md) — the tools' end-to-end layer (`scripts/e2e/`): the important tools ranked, the harness

@@ -559,3 +559,41 @@ tests:
             exp_annotations:
               summary: "1 venue(s) in de have landed 24+ incomplete listings in a row"
               description: "In \"de\" a venue's last 24 or more scrapes all landed INCOMPLETE (a page failed, or a chunked run came up short), so none has pruned it: films it no longer shows are still listed. The worker logs a WARN naming the venue when it reaches the streak (VictoriaLogs `country:de \"incomplete listings in a row\"`), and kinowo_worker_scrape_listing_incomplete_total{reason} says which way. Fetch the venue's failing page by hand: a page that moved or now 404s is a scraper to fix; a chunk the upstream times out on is a chunk size or host timeout (RealHttpFetch.HostPolicies)."
+
+
+  # ────────────────────────────────────────────────────────────────────────────────────────────
+  # A SOURCE ANSWERING 403 TO THE SCRAPES FOR OVER A DAY (docs/scrape-source-policy.md). UK takes
+  # ~1,200 403s an hour against 6,000 successes (a 17% share, the shape flicks.co.uk had) from
+  # hour 2: pending for 24h, so it is quiet at 20h and fires at 28h. PL's handful of 403s (a
+  # 0.3% share) never fires. DE has the 403 volume but a 2% share of its large scrape traffic:
+  # quiet. ES is blocked for six hours only, then recovers: quiet.
+  # ────────────────────────────────────────────────────────────────────────────────────────────
+  - interval: 10m
+    input_series:
+      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="uk",phase="scrape",service="cinema",path="scrape",outcome="http_403"}'
+        values: '0x12 200+200x200'
+      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="uk",phase="scrape",service="cinema",path="scrape",outcome="success"}'
+        values: '0+1000x212'
+      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="pl",phase="scrape",service="cinema",path="scrape",outcome="http_403"}'
+        values: '0+1x212'
+      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="pl",phase="scrape",service="cinema",path="scrape",outcome="success"}'
+        values: '0+300x212'
+      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="de",phase="scrape",service="cinema",path="scrape",outcome="http_403"}'
+        values: '0+200x212'
+      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="de",phase="scrape",service="cinema",path="scrape",outcome="success"}'
+        values: '0+10000x212'
+      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="es",phase="scrape",service="cinema",path="scrape",outcome="http_403"}'
+        values: '0x6 200+200x36 7400x170'
+      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="es",phase="scrape",service="cinema",path="scrape",outcome="success"}'
+        values: '0+1000x212'
+    alert_rule_test:
+      - eval_time: 20h
+        alertname: ScrapeSourceBlocked
+        exp_alerts: []
+      - eval_time: 28h
+        alertname: ScrapeSourceBlocked
+        exp_alerts:
+          - exp_labels: { domain: third-party, severity: warning, country: uk }
+            exp_annotations:
+              summary: "uk: 16.67% of the cinema scrapes have been answered 403 for over a day -- a source is blocking us"
+              description: "At least a tenth of uk's cinema scrape requests, and 200 or more an hour, have been answered HTTP 403 (a block or a bot challenge) for twenty-four hours. Per docs/scrape-source-policy.md a source that refuses every route for more than a day is a person's retirement decision, made with the evidence: find the host (VictoriaLogs `country:uk \"403\"` counted by host, and the venues' red rows on /uk/uptime), try its routes once by hand -- never a Cloudflare, bot-detection or CAPTCHA bypass -- and, if none answers, retire it through RetiredSourceScraper as flicks.co.uk was (df70ba7c0d). A source that has a route that works is a new client, not a bypass."
