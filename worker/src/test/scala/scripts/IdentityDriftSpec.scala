@@ -403,6 +403,24 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   // provisionally (Pending, the record named), never a previous take nor none in its place. A provisional take is no take
   // to the flip check. Each case was a convergence flip, replayed as its seed filed it.
 
+  "a search filed before the records of the films it names" should "move no take back and forth" in {
+    // Convergence #2527 (run 3757), takes-drift-1 (united-kingdom): seed 1's gate held flicks.co.uk's "Rose (2023)" search
+    // and the records of the films it names. The fill filed the search at step 2 and "Rose Parade 2023"'s record at step 8;
+    // between them the listing took the parade, which only its record (a 90-minute US broadcast) denies, then went back to
+    // Oplev's "Rose" (2022).
+    val replay = new SliceReplay("test/resources/fixtures/identity-slices/uk-queen-s-film-theatre-belfast-rose-2023--4f64ad1a")
+    val search = CandidateQuery.Title("Rose (2023)")
+    replay.lookups.held = Set(s"q:${search.sortKey}", "f:1069112")
+    replay.scraped("boot", _ => true)
+    replay.filed("the search filed", Set(search), Set.empty)
+    // the parade's hit decides as it stands, provisionally: Pending on its record
+    replay.takes("Rose (2023)").values.toSet shouldBe Set("tmdb:1069112")
+    IdentityDrift.pendingOf(replay.model.decisions).map(_.rawTitle) should contain ("Rose (2023)")
+    replay.filed("its record filed", Set.empty, Set(1069112))
+    replay.flips.flips.map(_.line) shouldBe empty
+    replay.takes("Rose (2023)").values.toSet shouldBe Set("tmdb:901251")
+  }
+
   "a bare title whose rival's record is pending" should "take what its inputs as they stand take, the rival weighed on its hits" in {
     // Drift 3810, takes-drift-1 (germany), with the rival's record left out of the pool: Metropol-Kino-Center's bare "Madoka
     // Magica - Der Film: Rebellion" took the 2013 film (212162) at boot, the 1962 "Rebellion" (42997) once its record was

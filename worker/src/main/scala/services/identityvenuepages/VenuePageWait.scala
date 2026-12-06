@@ -1,6 +1,6 @@
 package services.identityvenuepages
 
-import services.cinemas.common.DetailEnricher
+import services.cinemas.common.{DetailEnricher, PageReaders}
 import services.identity.*
 import services.identity.measures.Listing
 import services.tasks.TaskProducer
@@ -13,10 +13,10 @@ import services.venuepages.ReadVenuePageTasks
 final class VenuePageWait(enrichers: Seq[DetailEnricher], index: VenuePageIndex, queue: TaskProducer,
                           freshness: services.freshness.FreshnessStore, clock: java.time.Clock)
     extends PageWait {
-  private val enricherOf = enrichers.map(e => e.cinema -> e).toMap
+  private val readers = new PageReaders(enrichers)
 
   private def pageOf(listing: Listing): Option[(DetailEnricher, String)] =
-    for { page <- listing.page; enricher <- enricherOf.get(listing.cinema) } yield enricher -> page
+    for { page <- listing.page; enricher <- readers.of(listing.cinema, page) } yield enricher -> page
 
   /** Has a read of `page` never been tried? */
   private def untried(enricher: DetailEnricher, page: String): Boolean =

@@ -19,6 +19,7 @@ final class VenuePageDetailEnricher(underlying: DetailEnricher, index: VenuePage
   override def enrichmentServiceOverride: Option[String] = underlying.enrichmentServiceOverride
   override def defersTmdbResolution: Boolean              = underlying.defersTmdbResolution
   override def pagesSharedAcrossVenues: Boolean           = underlying.pagesSharedAcrossVenues
+  override def sharesPage(ref: String): Boolean           = underlying.sharesPage(ref)
 
   override def fetchFilmDetail(ref: String): Option[FilmDetail] = {
     val key = VenuePageIndex.keyOf(detailGroup, ref)

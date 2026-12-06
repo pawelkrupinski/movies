@@ -148,6 +148,7 @@ class FlicksClient(
   /** One group per MARKET: a film page is the same page at every venue of it (see the class doc). */
   override val detailGroup: String = detailGroupOf(market)
   override def pagesSharedAcrossVenues: Boolean = true
+  override def sharesPage(ref: String): Boolean = ref.startsWith(s"$baseUrl/movie/")
   /** One /uptime row for the market's film pages, not one per venue. */
   override def enrichmentServiceOverride: Option[String] = Some(s"Flicks ${market.label} Enrichment")
 

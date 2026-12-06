@@ -44,6 +44,7 @@ class PicturehouseClient(
   /** One group for the chain: a film page is the same page at every cinema (see [[PicturehouseFilmPage]]). */
   override val detailGroup: String = PicturehouseClient.DetailGroup
   override def pagesSharedAcrossVenues: Boolean = true
+  override def sharesPage(ref: String): Boolean = ref.startsWith(s"${PicturehouseClient.Domain}/movie-details/")
   /** One /uptime row for the chain's film pages, not one per venue. */
   override def enrichmentServiceOverride: Option[String] = Some("Picturehouse Enrichment")
 

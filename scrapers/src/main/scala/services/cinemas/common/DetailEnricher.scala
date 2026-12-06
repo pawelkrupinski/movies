@@ -165,6 +165,9 @@ trait DetailEnricher {
    *  of them rather than once per venue. The enricher the handler holds is then any one of the group's, so its
    *  read lands on every venue slot of the row that names the page — never on that enricher's own venue as such. */
   def pagesSharedAcrossVenues: Boolean = false
+  /** Is `ref` one of this market-wide reader's pages ([[pagesSharedAcrossVenues]]): a page it reads whichever venue's
+   *  listing links it, the venue's own source today or not ([[PageReaders]]). */
+  def sharesPage(ref: String): Boolean = false
   /** Fetch + parse one film's detail by the reference the listing scrape left on
    *  the movie (its `filmUrl`). None on failure/absence, so the task stays
    *  stale and is retried rather than recording an empty result as fresh.

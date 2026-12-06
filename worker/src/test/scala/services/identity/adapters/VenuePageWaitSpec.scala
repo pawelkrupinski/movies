@@ -51,4 +51,19 @@ class VenuePageWaitSpec extends AnyFlatSpec with Matchers {
     world.attempted()
     world.pageWait.awaiting(listing) shouldBe false
   }
+
+  "A listing linking a market-wide reader's page" should "wait on that reader's read of it, not its venue's own client" in {
+    val flicksPage = "https://www.flicks.co.uk/movie/dune/"
+    val kept  = Listing.of(KinoApollo, CinemaMovie(Movie("Dune"), KinoApollo, posterUrl = None, filmUrl = Some(flicksPage),
+      synopsis = None, cast = Seq.empty, director = Seq.empty, showtimes = Nil), titleNormalizer)
+    val flicks = new FakeDetailEnricher(models.UkRoster("CottageRoadCinemaLeeds"), "flicks|UK", sharedPages = true,
+      sharedPrefix = "https://www.flicks.co.uk/movie/")
+    val pages = new InMemoryVenuePageStore
+    val index = new VenuePageIndex(pages)
+    val pageWait = new VenuePageWait(Seq(new FakeDetailEnricher(KinoApollo, "kino-apollo"), flicks), index, new InMemoryTaskQueue,
+      new InMemoryFreshnessStore, _root_.tools.SpecClock.Pinned)
+    pageWait.awaiting(kept) shouldBe true
+    pages.put(VenuePage(VenuePageKey("flicks|UK", flicksPage), VenuePage.Read(FilmDetail()), now)); index.pageRead("flicks|UK", flicksPage); index.settle()
+    pageWait.awaiting(kept) shouldBe false
+  }
 }
