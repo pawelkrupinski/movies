@@ -127,7 +127,7 @@ INPUTS = {
     "takes-skip": ("INPUT_TAKES_SKIP", "shadow"),
     "drift-twice": ("INPUT_DRIFT_TWICE", "false"),
     "drift-explore": ("INPUT_DRIFT_EXPLORE", ""),
-    # the countries whose takes-drift rows the drift skip gate left out (enforced; scripts/ci/drift_skip_gate.py)
+    # the countries whose takes-drift rows the drift debounce left out (scripts/ci/drift_debounce.py)
     "drift-skip": ("INPUT_DRIFT_SKIP", ""),
     # the seed group each country's takes-drift row replays, `de:1,uk:2` (drift_seeds.py: the preflight's rotation, else a
     # dispatch's pin; a country not named replays every group) -- main's own suite, as any group of it is

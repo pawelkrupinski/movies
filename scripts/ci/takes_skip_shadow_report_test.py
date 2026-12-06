@@ -17,7 +17,6 @@ GH = """[ "${STUB_GH:-}" = fail ] && exit 1
 case "$*" in
   *"commits?sha="*"page=1"*) for i in $(seq 1 "${STUB_COMMITS:-0}"); do printf 'c%039d\\n' "$i"; done ;;
   *"commits?sha="*) ;;
-  *statuses*'"drift skip gate ("'*) printf 'drift skip gate (germany)\tsuccess\tshadow: gate SKIP, rows passed -- agree\n' ;;
   *statuses*) sha=${1#repos/o/r/commits/}; sha=${sha%%/*}
               d=${STUB_STATUS:-"shadow: gate SKIP, takes unmoved -- agree"}
               [ "$sha" = "${STUB_BAD:-}" ] && d="shadow: gate SKIP, takes moved -- DISAGREE"
@@ -41,15 +40,6 @@ class TakesSkipShadowReportTest(cli_harness.ToolCase):
         done = self.tally(20)
         self.assertEqual(0, done.code, done.output)
         self.assertIn("READY -- 20 SKIPs, none disagreeing", done.stdout)
-
-    def test_the_drift_gate_tallies_its_own_statuses_on_the_same_bar(self) -> None:
-        done = self.run_tool("--gate", "drift", "main", "20", env={"GH_REPO": "o/r", "STUB_COMMITS": "20"})
-        self.assertEqual(0, done.code, done.output)
-        self.assertIn("c00000000 drift skip gate (germany) success shadow: gate SKIP, rows passed -- agree", done.stdout)
-        self.assertNotIn("takes skip gate", done.stdout)
-
-    def test_an_unknown_gate_is_refused(self) -> None:
-        self.assertEqual(2, self.run_tool("--gate", "nope", env={"GH_REPO": "o/r"}).code)
 
     def test_nineteen_is_not_yet(self) -> None:
         self.assertEqual(1, self.tally(19).code)

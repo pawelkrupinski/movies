@@ -70,7 +70,7 @@ def expected_rows(workflow_text: str, suite: str = "convergence", inputs: Option
     rows and the order comparisons, for takes the takes check's and every drift seed's rows. Not the harnesses' A/A rows
     (`takes-drift-aa` and its two passes, `takes-aa`, harness_aa.py): only a push that changed the harness runs it, and no
     verdict reused from a landing check is one -- a reused run skips it with every other row. `inputs` (the run's legs'):
-    the drift rows the drift skip gate left out (drift_planned) are not among them."""
+    the drift rows the drift debounce left out (drift_planned) are not among them."""
     out: List[str] = []
     for row in matrix_rows(workflow_text):
         phases = matrix_phases(row, suite=suite, inputs=inputs)
@@ -175,8 +175,8 @@ def drift_phases(code: str, pins: str = "") -> List[str]:
 
 
 def drift_planned(code: str, inputs: Optional[Inputs] = None) -> List[str]:
-    """The takes-drift rows main's run plans for the country: none where the drift skip gate left it out (the legs'
-    `drift-skip`, enforced: scripts/ci/drift_skip_gate.py), else drift_phases."""
+    """The takes-drift rows main's run plans for the country: none where the drift debounce left it out (the legs'
+    `drift-skip`: scripts/ci/drift_debounce.py), else drift_phases."""
     skipped = {c.strip() for c in (inputs or {}).get("drift-skip", "").split(",") if c.strip()}
     return [] if code in skipped else drift_phases(code)
 

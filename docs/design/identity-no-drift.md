@@ -83,30 +83,14 @@ whichever unrelated commit drew its seed (`~/Desktop/claude docs/convergence-red
 - A newborn check's own findings go TEMPORARY on `identity-flips-allow.tsv` (`New-Check:`), never a flip that already
   exists.
 
-## The drift legs' cost: footprint, rotation, debounce, nightly sweep (the owner, 2026-12-03)
+## The drift legs' cost: rotation, debounce, nightly sweep (the owner, 2026-12-03)
 
 Each `takes-drift-*` leg ran ~150 times a week for ~30-35 runner-hours, with 0 reds in that week. The owner's decision:
-cut the runner time without losing the check, in four steps. Each keeps the differential semantics above.
+cut the runner time without losing the check, in three steps. Each keeps the differential semantics above.
 
-**1. The drift skip gate** (`scripts/ci/drift_skip_gate.py`, Identity takes' preflight). A full run on main leaves out a
-country's drift rows when nothing in the range since the previous run can reach that country's replay. The previous
-run is the last one that ran and PASSED; it must have been a run of main's full suite (its own `drift skip gate` status
-names its run id) and replayed the same pinned pairs. The reach is the footprint `identity_impact.path_reach` (proved by
-`scripts/identity-impact-check`), applied to the replay's inputs (`identity_drift_check_store.replay_input`) less the
-other modules' specs and `it` configs that worker/Test never builds; only a footprint narrowed to named countries is
-trusted, so a replay input it says reaches none (`http/`, which the identity specs never build) reaches every country.
-The gate is fail-closed, like the takes skip gate. Any error, a red, running or partial previous run, moved pairs, or a
-change to the drift tooling (the harness's paths, the seeds, the files that plan or judge the rows, and every file the
-convergence workflows run: the generated block of `.github/convergence-paths.txt`) means RUN for every country. It never runs on the nightly sweep, a takes-only, drift-only or explorer run, or a named recording.
-`drift_skip_gate_mutation_test.py` proves that removing any one check lets a RUN case through.
+*Removed 2026-12-06: a footprint-based drift skip gate (`drift_skip_gate.py`) sat here; in shadow it answered 0 SKIP / 145 RUN over 300 commits, never skipping because every convergence run republishes fills for all five countries.*
 
-- *Shadow first.* Every row still runs. The preflight posts `drift skip gate (<country>)`, and `verdict complete`
-  settles each SKIP against the rows that ran: rows that failed mean DISAGREE.
-- *Enforce* once `scripts/ci/takes-skip-shadow-report.sh --gate drift` says READY, which means at least 20 SKIPs and
-  none disagreeing. Then the plan drops the skipped countries' rows (`convergence_rows.drift_planned`), and
-  `verdict complete` expects none of them. Such a run is never a reuse source.
-
-**2. One row a country, rotating seed groups** (`scripts/ci/drift_seeds.py`, GROUPS = 2). The `takes-drift-1|2|3
+**1. One row a country, rotating seed groups** (`scripts/ci/drift_seeds.py`, GROUPS = 2). The `takes-drift-1|2|3
 (<country>)` rows became ONE `takes-drift (<country>)` row, replaying one of two GROUPS of the country's fixed seeds
 (drift-gate-seeds.tsv's `group` column; Germany's seed 581 joined 64 in group 2). Identity takes' preflight
 (`drift_debounce.py preflight`, beside the debounce, which already reads the runs and their jobs) hands each country its
@@ -128,15 +112,14 @@ numbers: with the debounce leaving half the runs out, `run_number mod K` could l
 - *The rows.* `takes-drift (<country>)` lands `unproven` in `.github/gating-checks.tsv` (it reports until its first green
   run on main; `gating_checks.py prove`), and the `-1|2|3` rows left the registry with the jobs.
 
-**3. The debounce** (`scripts/ci/drift_debounce.py`, Identity takes' preflight, beside the skip gate). Main's runs ran back
+**2. The debounce** (`scripts/ci/drift_debounce.py`, Identity takes' preflight). Main's runs ran back
 to back (2026-11-25..12-03: a median 1.3 minutes from one run's end to the next one's start), each replaying every drift
 row. A run of main's full suite now leaves every country's drift rows out -- its takes rows still run -- when the newest
 run that replayed them PASSED and ended under 30 minutes ago; the next run that replays them, on the newest main, covers
 every commit since. Replayed over that week's runs, 96 of 199 would have replayed the drift rows (52% left out).
 
 - *Still a gate.* A red drift run is never debounced: every run after it replays the rows until one passes, so a run that
-  left them out never turns a drift red green. Such a run posts no `drift skip gate` status, so the skip gate's next range
-  starts at the run it last answered for (`since_of` walks past it) and covers its commits.
+  left them out never turns a drift red green.
 - *The tail.* When the pushes stop, no next run comes: `identity-drift-debounce.yml` asks every 15 minutes whether the
   newest run on main left the drift rows out and passed, nothing is queued or running, and the newest drift run ended 30
   minutes ago, and then dispatches a full run of Identity takes on main. GitHub's scheduler is best effort: a dropped tick
@@ -148,8 +131,8 @@ every commit since. Replayed over that week's runs, 96 of 199 would have replaye
 - Fail-closed: an unread run or job list replays the rows. Never the nightly sweep, a takes-only, drift-only or explorer
   run, or a named recording.
 
-**4. The nightly drift sweep** (`convergence-daily.yml`, the existing 03:23 slot). Every day one run replays every
-drift seed of every country, twice (`drift-twice`): the skip gate never answers for it, and it is always its own run --
+**3. The nightly drift sweep** (`convergence-daily.yml`, the existing 03:23 slot). Every day one run replays every
+drift seed of every country, twice (`drift-twice`): the debounce never defers it, and it is always its own run --
 a push's run in flight for the same commit may have left drift rows out, so it is never taken for the day's (until
 2026-12-03 it was, run 3656's 54-minute wait). Whatever the per-push reductions leave out is replayed within a day.
 

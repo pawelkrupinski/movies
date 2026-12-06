@@ -138,7 +138,7 @@ class CommandsTest(unittest.TestCase):
     def test_a_deferred_preflight_leaves_every_country_out(self) -> None:
         forge = FakeForge([run(19, 5)], {"19": DRIFT_JOBS})
         _code, said = self.quiet(debounce.cmd_preflight, forge, 20, NOW)
-        self.assertEqual(("true", ",".join(debounce.drift_skip_gate.CODES)),
+        self.assertEqual(("true", ",".join(debounce.CODES)),
                          (outputs(said)["drift-defer"], outputs(said)["drift-skip"]))
 
     def test_a_preflight_that_replays_leaves_nothing_out(self) -> None:
@@ -193,12 +193,12 @@ class RotationTest(unittest.TestCase):
         runs: List[Dict[str, Any]] = []
         jobs: Dict[str, Optional[List[Dict[str, Any]]]] = {}
         k = debounce.drift_seeds.GROUPS
-        replayed: Dict[str, List[str]] = {code: [] for code in debounce.drift_skip_gate.CODES}
+        replayed: Dict[str, List[str]] = {code: [] for code in debounce.CODES}
         for number in range(1, 3 * k + 2):  # green drift runs, each preflight reading the ones before it
             groups = self.groups(runs, jobs)
             for code, group in groups.items():
                 replayed[code].append(group)
-            jobs[str(number)] = [drift_row(debounce.drift_skip_gate.COUNTRY[c], g) for c, g in groups.items()]
+            jobs[str(number)] = [drift_row(debounce.COUNTRY[c], g) for c, g in groups.items()]
             runs.insert(0, run(number, 0))
         every = {str(g) for g in range(1, k + 1)}
         for code, groups in replayed.items():

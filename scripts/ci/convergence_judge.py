@@ -35,7 +35,7 @@ def inputs_unlike_main(inputs: Mapping[str, Any], order_phases: Optional[str]) -
         why.append(f"drift-explore {inputs['drift-explore']!r}: the explorer's random seeds, not main's suite")
     if inputs.get("drift-seeds", ""):
         why.append(f"drift-seeds {inputs['drift-seeds']!r}: not main's suite")
-    # The drift skip gate's left-out countries (enforced; drift_skip_gate.py): a verdict of this commit's range alone, never
+    # The drift debounce's left-out countries (drift_debounce.py): a verdict of this commit's range alone, never
     # a reuse source for another commit's full verdict (not a TAKES_ROW_LEAVERS: `verdict complete` expects no such row).
     if inputs.get("drift-skip", ""):
         why.append(f"drift-skip {inputs['drift-skip']!r}: those countries' takes-drift rows were left out")

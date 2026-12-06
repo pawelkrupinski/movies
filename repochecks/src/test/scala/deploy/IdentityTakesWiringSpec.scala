@@ -174,7 +174,7 @@ class IdentityTakesWiringSpec extends AnyFlatSpec with Matchers {
   }
 
   // THE NIGHTLY DRIFT SWEEP (the owner, 2026-12-03): the daily slot's run is always its own, every drift row of every
-  // country -- a push's run in flight for the same commit may have left drift rows out (the drift skip gate), so it is
+  // country -- a push's run in flight for the same commit may have left drift rows out (the drift debounce), so it is
   // never taken for the day's.
   it should "dispatch the nightly drift sweep itself, never deferring to a push's run in flight" in {
     val daily = RepoFile.read(".github/workflows/convergence-daily.yml")
@@ -227,44 +227,23 @@ class IdentityTakesWiringSpec extends AnyFlatSpec with Matchers {
     rows should include("(!(inputs.takes-only || inputs.drift-only) || inputs.takes-countries == ''")
   }
 
-  it should "ask the drift skip gate on main's full suite alone, before the plan, and settle its answers after the rows" in {
-    val preflight = RepoFile.jobs(workflow)("preflight")
-    val gate      = RepoFile.step(preflight, "May this push leave a country's drift rows out?")
-    gate should include("python3 scripts/ci/drift_skip_gate.py preflight --mode shadow --pairs \"$PINNED\"")
-    gate should include("continue-on-error: true")
-    gate should include("PINNED: ${{ steps.pins.outputs.pinned-pairs }}")
-    // never the nightly sweep, a takes-only, drift-only or explorer run, a named recording, or off main
-    Seq("github.ref == 'refs/heads/main'", "inputs.drift-twice != true", "inputs.takes-only != true", "inputs.drift-only != true",
-        "inputs.drift-explore == ''", "inputs.recording == ''", "!inputs.measurement-lane").foreach(gate should include(_))
-    // the pairs are pinned before it, and its answer reaches the legs' inputs, the plan and the verdict
-    RepoFile.positionOf(preflight, "Pin every leg's pair for the run") should be < RepoFile.positionOf(preflight, "May this push leave")
-    RepoFile.positionOf(preflight, "May this push leave") should be < RepoFile.positionOf(preflight, "What every leg is handed")
-    RepoFile.step(preflight, "What every leg is handed") should include(
-      "INPUT_DRIFT_SKIP: ${{ steps.debounce.outputs.drift-skip || steps.driftskip.outputs.drift-skip }}")
-    val outputs = RepoFile.block(preflight, "outputs")
-    outputs should include("drift-skip: ${{ steps.legs.outputs.drift-skip }}")
-    outputs should include("drift-skip-would: ${{ steps.driftskip.outputs.drift-skip-would || '' }}")
-    val verdict = RepoFile.jobs(workflow)("verdict-complete")
-    verdict should include("INPUT_DRIFT_SKIP: ${{ needs.preflight.outputs.drift-skip }}")
-    RepoFile.block(verdict, "permissions") should include("statuses: write")
-    val settle = RepoFile.step(verdict, "Settle the drift skip gate's answers")
-    settle should include("python3 scripts/ci/drift_skip_gate.py judge --mode \"$MODE\" --would \"$WOULD\" --run \"$GITHUB_RUN_ID\"")
-    settle should include("always()")
-  }
-
-  /** THE DRIFT DEBOUNCE (2026-12-03, scripts/ci/drift_debounce.py): on main's full suite alone, before the skip gate, which a
-   *  deferred run never asks (its status would start the gate's next range at a run that replayed nothing); its every-country
-   *  `drift-skip` reaches the plan and `verdict complete` as the skip gate's does; and its tail runs every 15 minutes. */
-  it should "debounce main's drift rows before the skip gate, which a deferred run never asks, its tail covering a quiet main" in {
+  /** THE DRIFT DEBOUNCE (2026-12-03, scripts/ci/drift_debounce.py): on main's full suite alone, the ONLY source of the rows
+   *  the plan leaves out (a footprint skip gate beside it was removed 2026-12-06); its every-country `drift-skip` reaches the
+   *  plan and `verdict complete`; and its tail runs every 15 minutes. */
+  it should "decide the drift rows' run from the debounce alone, its tail covering a quiet main" in {
     val preflight = RepoFile.jobs(workflow)("preflight")
     val debounce  = RepoFile.step(preflight, "Did a drift run pass under 30 minutes ago?")
     debounce should include("python3 scripts/ci/drift_debounce.py preflight >> \"$GITHUB_OUTPUT\"")
     debounce should include("continue-on-error: true")
     Seq("github.ref == 'refs/heads/main'", "inputs.drift-twice != true", "inputs.takes-only != true", "inputs.drift-only != true",
         "inputs.drift-explore == ''", "inputs.recording == ''", "!inputs.measurement-lane").foreach(debounce should include(_))
-    RepoFile.positionOf(preflight, "Did a drift run pass") should be < RepoFile.positionOf(preflight, "May this push leave")
-    RepoFile.step(preflight, "May this push leave a country's drift rows out?") should include(
-      "steps.debounce.outputs.drift-defer != 'true'")
+    RepoFile.positionOf(preflight, "Did a drift run pass") should be < RepoFile.positionOf(preflight, "What every leg is handed")
+    preflight should not include "driftskip"
+    RepoFile.step(preflight, "What every leg is handed") should include("INPUT_DRIFT_SKIP: ${{ steps.debounce.outputs.drift-skip }}")
+    RepoFile.block(preflight, "outputs") should include("drift-skip: ${{ steps.legs.outputs.drift-skip }}")
+    val verdict = RepoFile.jobs(workflow)("verdict-complete")
+    verdict should include("INPUT_DRIFT_SKIP: ${{ needs.preflight.outputs.drift-skip }}")
+    verdict should not include "drift_skip_gate"
     val tail = RepoFile.read(".github/workflows/identity-drift-debounce.yml")
     tail should include("cron: '*/15 * * * *'")
     RepoFile.jobs(tail)("tail") should include("run: python3 scripts/ci/drift_debounce.py tail")

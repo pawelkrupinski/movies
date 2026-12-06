@@ -805,12 +805,8 @@ reds were changes `identity-measure` alone had called LANDABLE. Nothing requires
   seed. Divergences always fail. Head and base must replay the same SCENARIO per seed (the arrangement, and the fill
   draw of every question both ask: `scripts/ci/drift_scenario.py`); a mismatch is a HARNESS ERROR (exit 2), never flips.
   Details: `docs/design/identity-no-drift.md`, "The differential gate".
-- **The drift legs run only where a push can reach them** (the owner, 2026-12-03). The drift skip gate
-  (`scripts/ci/drift_skip_gate.py`, in Identity takes' preflight) leaves out a country's drift rows when the range since
-  the last green run reaches none of that country's replay inputs (by `identity_impact`'s footprint). It is fail-closed:
-  anything unknown, an error, or a change to the drift tooling runs every row. It starts in SHADOW and is enforced at 20
-  SKIPs with none disagreeing (`scripts/ci/takes-skip-shadow-report.sh --gate drift`). **And at most once per 30
-  minutes** (`scripts/ci/drift_debounce.py`): a run within 30 minutes of a GREEN drift run leaves every drift row out
+- **The drift legs run at most once per 30 minutes** (the owner, 2026-12-03; a footprint skip gate beside it was removed
+  2026-12-06: it never skipped, every convergence run republishes fills for all five countries; `scripts/ci/drift_debounce.py`). A run within 30 minutes of a GREEN drift run leaves every drift row out
   (its takes rows run), the next drift run covering its commits; a red drift run is never debounced, a quiet main gets
   its run from `identity-drift-debounce.yml`'s tail, and agentctl's blame bisects the covered commits from the newest
   green run that ran the red's row. **One row a country** (2026-12-03): `takes-drift (<country>)` replays one of TWO

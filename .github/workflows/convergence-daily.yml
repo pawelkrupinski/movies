@@ -9,7 +9,7 @@ name: Convergence daily full run
 # (its `takes-full-<cc>.txt` marker on the takes store's release).
 # And its drift rows' DETERMINISM CHECK (`drift-twice`; convergence-failures 2026-10-29, G10): each seed replayed twice,
 # the drift and flips TSVs diffed (scripts/ci/identity-drift-check.sh's DRIFT_TWICE). It is THE NIGHTLY DRIFT SWEEP too:
-# every drift seed of every country, whatever main's pushes left out (the drift skip gate).
+# every drift seed of every country, whatever main's pushes left out (the drift debounce).
 on:
     schedule:
         - cron: '23 3 * * *'
@@ -50,10 +50,10 @@ jobs:
                   phase: start
                   token: ${{ github.token }}
             # ALWAYS ITS OWN RUN, THE NIGHTLY DRIFT SWEEP (the owner, 2026-12-03; docs/design/identity-no-drift.md, "The drift
-            # legs' cost"): a push's run need not replay every drift seed of every country -- the drift skip gate, once
-            # enforced, leaves a country out where the push cannot reach it -- so a push's run in flight for this very commit is no full sweep,
+            # legs' cost"): a push's run need not replay every drift seed of every country -- the drift debounce
+            # leaves them out within 30 minutes of a green drift run -- so a push's run in flight for this very commit is no full sweep,
             # and this one is dispatched whatever is queued (it may wait behind that run: run 3656 did, 54 min). Its
-            # drift-twice keeps every drift row (the skip gate never answers for it) and replays each seed twice.
+            # drift-twice keeps every drift row (the debounce never defers it) and replays each seed twice.
             - name: Dispatch main's convergence, every takes and drift row in full
               env:
                   GH_TOKEN: ${{ github.token }}

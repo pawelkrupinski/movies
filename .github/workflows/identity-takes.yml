@@ -223,11 +223,8 @@ jobs:
             takes-skip: ${{ steps.legs.outputs.takes-skip }}
             drift-twice: ${{ steps.legs.outputs.drift-twice }}
             drift-explore: ${{ steps.legs.outputs.drift-explore }}
-            # THE DRIFT SKIP GATE (scripts/ci/drift_skip_gate.py): the countries whose drift rows the plan left out
-            # (enforced), and its answer in either mode, which `verdict complete` settles.
+            # the countries whose drift rows the plan left out (the debounce's: every country, or none)
             drift-skip: ${{ steps.legs.outputs.drift-skip }}
-            drift-skip-would: ${{ steps.driftskip.outputs.drift-skip-would || '' }}
-            drift-skip-mode: ${{ steps.driftskip.outputs.drift-skip-mode || '' }}
             # THE HARNESSES' A/A SELF-TEST (scripts/ci/harness_aa.py): `true` on a full run on main whose push changed a
             # path of .github/harness-aa-paths.txt -- each leg then adds the A/A rows and the `takes-drift-aa` job compares them.
             harness-aa: ${{ steps.aa.outputs.harness-aa || 'false' }}
@@ -279,9 +276,7 @@ jobs:
             # row's, the same after a red, every group where none is read (drift_seeds.py next_group).
             # main's full suite leaves every country's takes-drift rows out (the takes rows still run) when the newest run that
             # replayed them PASSED and ended under 30 minutes ago; the next drift run -- a push's, or identity-drift-debounce.yml's
-            # tail when the pushes stop -- covers this commit. A red drift run is never debounced. Such a run asks the skip gate
-            # nothing and posts no `drift skip gate` status, so the gate's next range starts before it. Fail-closed: this step
-            # failing replays the rows (drift-defer is printed before drift-skip).
+            # tail when the pushes stop -- covers this commit. A red drift run is never debounced. Fail-closed: this step failing replays the rows.
             - name: Did a drift run pass under 30 minutes ago?
               id: debounce
               if: ${{ github.ref == 'refs/heads/main' && !inputs.measurement-lane && inputs.takes-only != true && inputs.takes-only != 'true' && inputs.drift-only != true && inputs.drift-only != 'true' && inputs.drift-explore == '' && inputs.drift-twice != true && inputs.drift-twice != 'true' && inputs.recording == '' }}
@@ -294,30 +289,11 @@ jobs:
                   python3 scripts/ci/drift_debounce.py preflight >> "$GITHUB_OUTPUT"
             - if: ${{ always() }}
               run: scripts/ci/bounded-step.sh --reap
-            # THE DRIFT SKIP GATE (scripts/ci/drift_skip_gate.py; docs/design/identity-no-drift.md, "The drift skip gate"):
-            # which countries' takes-drift rows this push may leave out, its range since the previous run reaching none of
-            # their replay's inputs. Main's full suite only -- never the nightly sweep (drift-twice), a takes-only, drift-only
-            # or explorer run, or a named recording. Fail-closed: this step failing leaves nothing out. SHADOW: every row
-            # still runs; each answer is a `drift skip gate (<country>)` status, settled by `verdict complete`.
-            - name: May this push leave a country's drift rows out?
-              id: driftskip
-              if: ${{ github.ref == 'refs/heads/main' && !inputs.measurement-lane && inputs.takes-only != true && inputs.takes-only != 'true' && inputs.drift-only != true && inputs.drift-only != 'true' && inputs.drift-explore == '' && inputs.drift-twice != true && inputs.drift-twice != 'true' && inputs.recording == '' && steps.debounce.outputs.drift-defer != 'true' }}
-              continue-on-error: true
-              timeout-minutes: 3
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  PINNED: ${{ steps.pins.outputs.pinned-pairs }}
-              # The sparse checkout holds no rosters: a title-rules row naming a venue reads as every country (fail-closed).
-              run: |
-                  . scripts/ci/bounded-step.sh
-                  python3 scripts/ci/drift_skip_gate.py preflight --mode shadow --pairs "$PINNED" >> "$GITHUB_OUTPUT"
-            - if: ${{ always() }}
-              run: scripts/ci/bounded-step.sh --reap
             - name: What every leg is handed
               id: legs
               env:
-                  # the debounce's (every country) or the skip gate's (enforced): the rows the plan leaves out
-                  INPUT_DRIFT_SKIP: ${{ steps.debounce.outputs.drift-skip || steps.driftskip.outputs.drift-skip }}
+                  # the debounce's: every country's drift rows the plan leaves out, or none
+                  INPUT_DRIFT_SKIP: ${{ steps.debounce.outputs.drift-skip }}
                   # each country's seed group (scripts/ci/drift_seeds.py): a dispatch's pin, else the debounce's rotation
                   # (main's full suite); empty -- every group (the nightly sweep, a run off main, a preflight that failed)
                   INPUT_DRIFT_GROUPS: ${{ inputs.drift-groups || steps.debounce.outputs.drift-groups }}
@@ -564,8 +540,6 @@ jobs:
         permissions:
             contents: read
             actions: read
-            # the drift skip gate's statuses, settled (drift_skip_gate.py judge)
-            statuses: write
         steps:
             - uses: actions/checkout@v5
               with:
@@ -596,16 +570,6 @@ jobs:
                   LEG_INPUTS_FILE="$RUNNER_TEMP/leg-inputs.json" python3 scripts/ci/convergence_reuse.py inputs > /dev/null
                   python3 scripts/ci/convergence_reuse.py complete --run "$RUN_ID" --sha "$GITHUB_SHA" --reused-from "$REUSED_FROM" \
                       --inputs "$RUNNER_TEMP/leg-inputs.json"
-            # Each SKIP the drift skip gate answered, settled against the rows that ran (a shadow SKIP whose rows failed:
-            # DISAGREE) -- the tally scripts/ci/takes-skip-shadow-report.sh --gate drift reads.
-            - name: Settle the drift skip gate's answers
-              if: ${{ always() && needs.preflight.outputs.drift-skip-would != '' }}
-              continue-on-error: true
-              env:
-                  GH_TOKEN: ${{ github.token }}
-                  WOULD: ${{ needs.preflight.outputs.drift-skip-would }}
-                  MODE: ${{ needs.preflight.outputs.drift-skip-mode }}
-              run: python3 scripts/ci/drift_skip_gate.py judge --mode "$MODE" --would "$WOULD" --run "$GITHUB_RUN_ID"
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:

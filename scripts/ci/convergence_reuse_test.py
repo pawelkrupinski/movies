@@ -563,7 +563,7 @@ class NoFalseGreen(unittest.TestCase):
         # the skip gate enforced still runs every takes row: its proof stands, the run decides
         self.assertEqual(reuse.incomplete(green_jobs(), TAKES_ROWS, inputs=dict(MAIN_INPUTS, **{"takes-skip": "enforce"})), [])
 
-    def test_drift_rows_the_drift_skip_gate_left_out_are_not_expected_and_the_run_is_no_reuse_source(self):
+    def test_drift_rows_the_drift_debounce_left_out_are_not_expected_and_the_run_is_no_reuse_source(self):
         skipping = dict(MAIN_INPUTS, **{"drift-skip": "de,us"})
         rows = reuse.expected_rows(WORKFLOW, "takes", skipping)
         self.assertEqual([r for r in TAKES_ROWS if not re.match(r"takes-drift \((germany|united-states)\)", r)], rows)

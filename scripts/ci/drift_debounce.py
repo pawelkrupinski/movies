@@ -2,7 +2,8 @@
 # Purpose: The drift debounce: main's Identity takes replays its drift rows at most once per 30 minutes, the next run covering the commits between
 """THE DRIFT DEBOUNCE (the owner, 2026-12-03: "a 30-minute debounce of main's Identity takes dispatch ... at most one drift
 run per 30 minutes, on the newest main, covering every commit since the last drift run"; docs/design/identity-no-drift.md,
-"The drift legs' cost"). Main's Identity takes runs back to back (a median 1.3 minutes between one run's end and the next
+"The drift legs' cost"; a footprint-based skip gate sat beside it until 2026-12-06, never skipping: every convergence
+run republishes fills for all five countries). Main's Identity takes runs back to back (a median 1.3 minutes between one run's end and the next
 one's start, 2026-11-25..12-03), each replaying every country's takes-drift rows. A run of main's full suite now leaves
 them out -- the takes rows still run -- when the newest run that replayed them PASSED and ended under 30 minutes ago; the
 next run that replays them covers every commit since. It is still a gate:
@@ -15,8 +16,6 @@ next run that replays them covers every commit since. It is still a gate:
 - a drift red's culprit is still named: agentctl's blame reads the red's range from the newest green run that RAN its
   row (lib/agentctl/blameopen.py drift_judged_runs) and bisects every commit the left-out runs covered with the red
   run's own seeds (scripts/identity-drift-ci --for-red);
-- a left-out run posts no `drift skip gate` status, so the drift skip gate's next range starts at the newest run it
-  answered for, never at one that replayed nothing (drift_skip_gate.py since_of).
 
 Fail-closed: an unreadable run list or job list replays the rows. Only main's full suite is debounced -- never the
 nightly sweep (drift-twice), a takes-only, drift-only or explorer run, or a named recording (the preflight's `if`).
@@ -29,6 +28,7 @@ Tested by drift_debounce_test.py."""
 from __future__ import annotations
 
 import os
+import re
 import sys
 from dataclasses import dataclass
 from datetime import datetime
@@ -37,7 +37,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "lib")]
 import drift_seeds  # noqa: E402
-import drift_skip_gate  # noqa: E402
+import identity_impact  # noqa: E402
 from processes import machine  # noqa: E402
 from vcs import tool_dispatch  # noqa: E402
 from vcs import tool_github  # noqa: E402
@@ -52,6 +52,41 @@ Ran = Callable[[Run], Optional[bool]]  # whether a run replayed the drift rows; 
 Jobs = Callable[[Run], Optional[List[Dict[str, Any]]]]  # a run's jobs; None: they could not be read
 
 
+# code -> the country the rows name (identity-model-convergence.yml's LEG_ROWS)
+COUNTRY = {"pl": "poland", "de": "germany", "uk": "united-kingdom", "es": "spain", "us": "united-states"}
+CODES = list(identity_impact.COUNTRIES)
+ROW = re.compile(r"^takes-drift \(([a-z-]+)\)$")  # a country's one drift row (drift_seeds.py, 2026-12-03)
+TIMEOUT = 60.0
+
+
+def country_rows(jobs: List[Dict[str, Any]]) -> Dict[str, Dict[str, str]]:
+    """{country: {row: conclusion}} of a run's takes-drift rows (the inner name after ` / `, as GitHub lists a call's)."""
+    out: Dict[str, Dict[str, str]] = {}
+    for job in jobs:
+        name = str(job.get("name") or "").split(" / ")[-1]
+        found = ROW.match(name)
+        if found:
+            out.setdefault(found.group(1), {})[name] = str(job.get("conclusion") or "")
+    return out
+
+
+class Forge:
+    """Identity takes' runs and jobs on main, read through gh."""
+
+    def __init__(self, github: tool_github.GitHub, repo: str) -> None:
+        self.github, self.repo = github, repo
+
+    def runs(self) -> Optional[List[Dict[str, Any]]]:
+        """Identity takes' newest runs on main (the previous run that ran is among them)."""
+        answer = self.github.json(["run", "list", "--repo", self.repo, "--workflow", WORKFLOW, "--branch", "main",
+                                   "--limit", "30", "--json", "databaseId,headSha,status,conclusion,updatedAt"], TIMEOUT)
+        return answer if isinstance(answer, list) else None
+
+    def jobs(self, run: str) -> Optional[List[Dict[str, Any]]]:
+        answer = self.github.json(["run", "view", run, "--repo", self.repo, "--json", "jobs"], TIMEOUT)
+        return answer.get("jobs") if isinstance(answer, dict) else None
+
+
 @dataclass(frozen=True)
 class Answer:
     yes: bool
@@ -62,7 +97,7 @@ def ran_drift(jobs: Optional[List[Dict[str, Any]]]) -> Optional[bool]:
     """Whether a run's jobs hold a takes-drift row run to a verdict; None when they could not be read."""
     if jobs is None:
         return None
-    return any(conclusion in DECIDED for rows in drift_skip_gate.country_rows(jobs).values() for conclusion in rows.values())
+    return any(conclusion in DECIDED for rows in country_rows(jobs).values() for conclusion in rows.values())
 
 
 def minutes_between(earlier: str, now: float) -> float:
@@ -140,10 +175,10 @@ def covering(now: float, newest: Run, decided: List[Run], ran: Ran) -> Answer:
 
 def row_groups(jobs: List[Dict[str, Any]]) -> Dict[str, Tuple[str, str]]:
     """{code: (group, conclusion)} of a run's takes-drift rows run to a verdict (the group its step names, drift_seeds)."""
-    codes = {name: code for code, name in drift_skip_gate.COUNTRY.items()}
+    codes = {name: code for code, name in COUNTRY.items()}
     out: Dict[str, Tuple[str, str]] = {}
     for job in jobs:
-        found = drift_skip_gate.ROW.match(str(job.get("name") or "").split(" / ")[-1])
+        found = ROW.match(str(job.get("name") or "").split(" / ")[-1])
         if found and found.group(1) in codes and job.get("conclusion") in DECIDED:
             out[codes[found.group(1)]] = (drift_seeds.group_of_job(job), str(job["conclusion"]))
     return out
@@ -159,17 +194,17 @@ def drift_groups(decided: List[Run], jobs_of: Jobs) -> Dict[str, str]:
             break
         for code, row in row_groups(jobs).items():
             previous.setdefault(code, row)
-    return {code: drift_seeds.next_group(previous.get(code)) for code in drift_skip_gate.CODES}
+    return {code: drift_seeds.next_group(previous.get(code)) for code in CODES}
 
 
 # ── the adapters' side: gh, handed in by main() ──────────────────────────────────────────────────────────────────────
 
 
-def jobs_reader(forge: drift_skip_gate.Forge) -> Ran:
+def jobs_reader(forge: Forge) -> Ran:
     return lambda run: ran_drift(forge.jobs(str(run["databaseId"])))
 
 
-def cmd_preflight(forge: drift_skip_gate.Forge, run_id: int, now: float) -> int:
+def cmd_preflight(forge: Forge, run_id: int, now: float) -> int:
     seen: Dict[str, Optional[List[Dict[str, Any]]]] = {}  # each run's jobs read once, for both answers
 
     def jobs_of(run: Run) -> Optional[List[Dict[str, Any]]]:
@@ -182,7 +217,7 @@ def cmd_preflight(forge: drift_skip_gate.Forge, run_id: int, now: float) -> int:
     answer = defer(now, run_id, runs, lambda run: ran_drift(jobs_of(run)))
     groups = {} if answer.yes or runs is None else drift_groups(decided_before(runs, run_id), jobs_of)
     print(f"drift-defer={'true' if answer.yes else 'false'}")
-    print(f"drift-skip={','.join(drift_skip_gate.CODES) if answer.yes else ''}")
+    print(f"drift-skip={','.join(CODES) if answer.yes else ''}")
     print(f"drift-groups={drift_seeds.format_groups(groups)}")
     if groups:
         print(f"drift groups: {drift_seeds.format_groups(groups)}", file=sys.stderr)
@@ -191,7 +226,7 @@ def cmd_preflight(forge: drift_skip_gate.Forge, run_id: int, now: float) -> int:
     return 0
 
 
-def cmd_tail(forge: drift_skip_gate.Forge, dispatcher: tool_dispatch.Dispatcher, now: float) -> int:
+def cmd_tail(forge: Forge, dispatcher: tool_dispatch.Dispatcher, now: float) -> int:
     answer = due(now, forge.runs(), jobs_reader(forge))
     print(f"drift debounce tail: {'DISPATCH' if answer.yes else 'nothing to do'} -- {answer.why}")
     if not answer.yes:
@@ -208,7 +243,7 @@ def main(argv: Sequence[str], env: Mapping[str, str]) -> int:
     if list(argv) not in (["preflight"], ["tail"]):
         print("usage: drift_debounce.py preflight|tail (see the header)", file=sys.stderr)
         return 2
-    forge = drift_skip_gate.Forge(tool_github.GitHub.here(), env.get("GITHUB_REPOSITORY", ""), env.get("GITHUB_SHA", ""))
+    forge = Forge(tool_github.GitHub.here(), env.get("GITHUB_REPOSITORY", ""))
     if argv[0] == "preflight":
         return cmd_preflight(forge, int(env.get("GITHUB_RUN_ID") or 0), machine.wall())
     gh = tool_github.GitHub(tool_process.SubprocessRunner(), dict(env), env.get("DISPATCH_GH") or "gh")
