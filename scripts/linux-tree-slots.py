@@ -13,14 +13,15 @@ import os
 import shutil
 import sys
 import time
+from typing import Dict, List, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from script_tests import tree_slots  # noqa: E402
 
 
-def used_slots(bases, slots):
+def used_slots(bases: Sequence[str], slots: int) -> Dict[str, float]:
     """{slot tree: its lock file's mtime} for every slot tree there is."""
-    found = {}
+    found: Dict[str, float] = {}
     for base in bases:
         for n in range(slots):
             tree = os.path.join(base, f"slot-{n}")
@@ -29,7 +30,7 @@ def used_slots(bases, slots):
     return found
 
 
-def remove_unless_held(tree):
+def remove_unless_held(tree: str) -> None:
     with open(tree + ".lock", "a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -39,7 +40,7 @@ def remove_unless_held(tree):
         print(f"run-script-tests: removed the idle Linux tree {tree}", file=sys.stderr)
 
 
-def main(argv):
+def main(argv: List[str]) -> None:
     home, slots = argv[1], int(argv[2])
     env = os.environ
     volume = env.get("RUN_SCRIPT_TESTS_LINUX_VOLUME") or tree_slots.CACHE_VOLUME
