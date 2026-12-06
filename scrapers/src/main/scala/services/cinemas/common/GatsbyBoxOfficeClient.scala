@@ -72,9 +72,7 @@ class GatsbyBoxOfficeClient(
   venuePath: Option[String] = None,
   today:     => LocalDate,
   // The rating system the brand's `certificate` field speaks: BBFC for the UK brands, MPA for the US.
-  ageRatings: Set[String]   = GatsbyBoxOfficeParser.BbfcCertificates,
-  // A brand's venues are a chain's (one backend, no per-cinema fallback); an independent on the platform's own host is its own source.
-  feed:      ListingFeed    = ListingFeed.Chain
+  ageRatings: Set[String]   = GatsbyBoxOfficeParser.BbfcCertificates
 ) extends CinemaScraper with play.api.Logging {
 
   import GatsbyBoxOfficeClient._
@@ -84,7 +82,7 @@ class GatsbyBoxOfficeClient(
   /** Both brands are national chains fed by one central box-office backend, so
    *  the Filmweb per-cinema fallback shouldn't shadow them (see
    *  `FallbackEligibility`). */
-  override def listingFeed: ListingFeed = feed
+  override def listingFeed: ListingFeed = ListingFeed.Chain
 
   override def sourceUrl: Option[String] = venuePath.map(p => s"$baseUrl$p")
   // The venue path is optional; the platform's own theatre id always identifies it.
@@ -137,7 +135,7 @@ object GatsbyBoxOfficeClient {
 
   /** An independent cinema on the platform's own host: its own source, no chain's fallback shadowed. */
   def independent(http: HttpFetch, baseUrl: String, theaterId: String, cinema: Cinema, today: => LocalDate): GatsbyBoxOfficeClient =
-    new GatsbyBoxOfficeClient(http, baseUrl, theaterId, cinema, today = today, feed = ListingFeed.OwnSource)
+    new IndependentGatsbyBoxOfficeClient(http, baseUrl, theaterId, cinema, today)
 
   val ShowcaseBaseUrl = "https://www.showcasecinemas.co.uk"
   val EverymanBaseUrl = "https://www.everymancinema.com"
@@ -193,4 +191,11 @@ object GatsbyBoxOfficeClient {
   /** The films' credits and running times, as the film page loads them: one repeated `ids` per film. */
   def detailsUrl(baseUrl: String, ids: Seq[String]): String =
     s"$baseUrl/api/gatsby-source-boxofficeapi/movies?${ids.map(id => s"ids=${URLEncoder.encode(id, StandardCharsets.UTF_8)}").mkString("&")}"
+}
+
+/** An independent cinema on the platform's own host (the Waterfront, Greenock): one venue's own source, so no chain's feed that
+ *  Filmweb's per-cinema fallback must leave alone. */
+final class IndependentGatsbyBoxOfficeClient(http: HttpFetch, baseUrl: String, theaterId: String, venue: Cinema, day: => LocalDate)
+    extends GatsbyBoxOfficeClient(http, baseUrl, theaterId, venue, today = day) {
+  override def listingFeed: ListingFeed = ListingFeed.OwnSource
 }
