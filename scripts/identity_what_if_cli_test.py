@@ -11,11 +11,13 @@ from __future__ import annotations
 import json
 import os
 import sys
+import tempfile
 import unittest
 from typing import Any
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from identity_what_if_cli_fixture import GENERATION, WhatIfCase  # noqa: E402
+from identity_what_if_cli_verdict import rows_moved  # noqa: E402
 
 AT = "2026-11-05T20:10:00Z"
 SINCE = "2026-11-04T20:10:00Z"
@@ -188,6 +190,21 @@ class MainPathTest(WhatIfCase):
             os.chmod(self.path("cache/refs"), 0o755)
         self.assert_harness_error(f"HARNESS ERROR.*laying out {self.c['c6'][:12]} for its whole side failed "
                                   "\\(exit [0-9]*\\)", done)
+
+
+class RowsMovedTest(unittest.TestCase):
+    HEADER = "country\tvenue\trawTitle\tbase\thead\n"
+
+    def test_a_listing_moved_in_both_the_model_and_the_final_diff_counts_once(self) -> None:
+        # 2026-12-06: PL's verdict said 3 moved, its takes diff held 2 rows: Odeon's listing was in the final diff too
+        with tempfile.TemporaryDirectory() as tmp:
+            takes, final = os.path.join(tmp, "takes.tsv"), os.path.join(tmp, "final.tsv")
+            with open(takes, "w") as f:
+                f.write(self.HEADER + "pl\tKino IKM\tPrzez\tnone\ttmdb:1\n" + "pl\tKino ODEON\tSPIDER\tnone\ttmdb:2\n")
+            with open(final, "w") as f:
+                f.write(self.HEADER + "pl\tKino ODEON\tSPIDER\tnone\ttmdb:2\n")
+            self.assertEqual(2, rows_moved([takes, final]))
+            self.assertEqual(0, rows_moved([os.path.join(tmp, "missing.tsv")]))
 
 
 if __name__ == "__main__":

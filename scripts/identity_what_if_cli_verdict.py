@@ -24,12 +24,13 @@ def record(ctx: Context, head: str, base: str, cc: str, verdict: str, *more: str
 
 
 def rows_moved(files: Sequence[str]) -> int:
-    """The rows of the diffs, their headers aside (`cat files | grep -cv '^country'`); a missing file reads empty."""
+    """The listings the diffs hold, their headers aside; a listing in both the model's and the final diff counts once,
+    so the count is the takes diff's own rows (a missing file reads empty)."""
     lines: List[str] = []
     for path in files:
         if os.path.isfile(path):
             lines += lines_of(path)
-    return sum(1 for line in lines if not line.startswith("country"))
+    return len({line.split("\t")[:3].__repr__() for line in lines if not line.startswith("country")})
 
 
 def verdict_of(diff_code: int, transient_failed: bool) -> str:
