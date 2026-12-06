@@ -3,7 +3,7 @@ package services.identity
 import services.identity.measures.{IdentityMeasures, Listing, MeasuredListing, SourceReliability}
 import services.identity.vocabulary.CatalogueId
 
-/** A TMDB-keyed feed's link of a node to one film ([[SourceReliability.tmdbLinked]]: Cineamo's [[SourceReliability.Fact.Link]]) that the title's other sources OVERRULE.
+/** A TMDB-keyed feed's link of a node to one film ([[SourceReliability.tmdbLinked]]: Cineamo's or an Indy venue's [[SourceReliability.Fact.Link]]) that the title's other sources OVERRULE.
  *
  *  The feed's id is a HINT, not ground truth: the venue's operator picked the film from TMDB, and the facts the feed copies
  *  onto the listing are that record's, so they agree with the linked film by construction and say nothing about whether
