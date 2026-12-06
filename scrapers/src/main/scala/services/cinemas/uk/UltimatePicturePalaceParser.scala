@@ -1,6 +1,7 @@
 package services.cinemas.uk
 
 import java.time.LocalDate
+import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
 
@@ -45,7 +46,7 @@ object UltimatePicturePalaceParser {
     } yield (page, Option(show.selectFirst("span.certificate")).map(_.text.trim).flatMap(AgeRating.normalize), Showtime(
       dateTime   = date.atTime(time),
       bookingUrl = Option(show.selectFirst("a[href*=savoysystems]")).map(_.attr("abs:href")),
-      format     = if (show.select("div.shownotes").text.toLowerCase.contains("subtitles")) List("Subtitled") else Nil))
+      format     = if (show.select("div.shownotes").text.toLowerCase(Locale.ROOT).contains("subtitles")) List("Subtitled") else Nil))
     screenings.map(_._1).distinct.map { page =>
       val own = screenings.filter(_._1 == page)
       Listed(page, own.flatMap(_._2).headOption, own.map(_._3))
