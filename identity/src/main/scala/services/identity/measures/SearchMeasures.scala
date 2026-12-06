@@ -23,12 +23,11 @@ private[identity] object SearchMeasures {
   /** Is `query` a SINGLE LETTER a split cut from a longer title — no other letter or digit beside it? It names no film:
    *  PL Kino Wisła's "24. Festiwal TERRA - NOWA ZELANDIA - W POSZUKIWANIU KIWI" searched the preposition "W", whose first
    *  hit is Oliver Stone's "W." (2008), and took it (Verify scrape recording #96). A title that is the letter and nothing
-   *  more — "M", "X", "W.", "M (1931)", an original title "M" — is the film's own, searched as billed
-   *  (docs/design/single-letter-search.md). */
+   *  more, whatever year or certificate beside it — "M", "X", "W.", "M (1931)", an original title "M" — is the film's
+   *  own, searched as billed (docs/design/single-letter-search.md). */
   private def singleLetterPiece(l: MeasuredListing, query: String): Boolean =
-    query.count(_.isLetterOrDigit) == 1 && query.exists(_.isLetter) && !(l.ownTitles ++ l.originalTitle).exists { title =>
-      (Seq(title, services.titles.billing.BillingParse(title).uncertified) ++ beforeItsYear(title)).exists(_.trim == query)
-    }
+    query.count(_.isLetterOrDigit) == 1 && query.exists(_.isLetter) &&
+      !(l.ownTitles ++ l.originalTitle).exists(_.filter(_.isLetter) == query.filter(_.isLetter))
 
   /** A stage broadcast a venue bills with no season but with its year — DE "Royal Ballet & Opera im Kino: Manon"
    *  [2026] — searched as its work's name and that year ("Manon 2026"): the house's season record carries both, while
