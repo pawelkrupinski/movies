@@ -10248,6 +10248,7 @@ services.cinemas.uk.UkFeed$Omniplex
 services.cinemas.uk.UkFeed$Omniplex$
 services.cinemas.uk.UkFeed$OriginSite
 services.cinemas.uk.UkFeed$OwnSite
+services.cinemas.uk.UkFeed$PageReadSite
 services.cinemas.uk.UkFeed$Peckhamplex
 services.cinemas.uk.UkFeed$Peckhamplex$
 services.cinemas.uk.UkFeed$Picturehouse
