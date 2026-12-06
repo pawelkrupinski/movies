@@ -44,6 +44,7 @@ stderr_for() {
     secondary-rate-limit) echo 'HTTP 403: You have exceeded a secondary rate limit. Please wait a few minutes before you try again.' ;;
     release-not-found)    echo 'release not found' ;;
     asset-vanished)       echo 'HTTP 404: Not Found (https://api.github.com/repos/o/r/releases/assets/603694820)' ;;
+    upload-not-found)     echo 'HTTP 404: Not Found (https://uploads.github.com/repos/o/r/releases/362430925/assets?label=&name=corpus-green-de.txt)' ;;
     http:*)               echo "HTTP ${1#http:}: Something (https://api.github.com/repos/o/r/releases/1)" ;;
     *)                    echo "no sample stderr for '$1'" >&2; return 1 ;;
   esac

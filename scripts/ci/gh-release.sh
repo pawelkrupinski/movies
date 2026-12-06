@@ -6,7 +6,7 @@
 # scripts/ci/gh-release-test.sh holds this script to that table row by row.
 #
 # RETRIED (transient): 409 (a concurrent write to the same release/asset), 5xx, a 404 on an
-# asset's own URL (`upload --clobber` racing another upload of it), and a 403 that is GitHub's
+# asset's own URL (`upload --clobber` racing another upload of it) or on the upload URL, and a 403 that is GitHub's
 # secondary rate limit. FAILS FAST (permanent): `HTTP 403: Resource not accessible
 # by integration` — the token was refused this request. It used to be retried as "transient",
 # and on 2026-09-24 (run 36018126285, commit 9eee5d666) four attempts over 40s met the identical
@@ -35,6 +35,10 @@ classify() {
   # `upload --clobber` deletes the asset it replaces; another upload deleting it first answers 404
   # on that asset's URL — a race, unlike a 404 on the release itself (run 36895904359).
   elif grep -Eq 'HTTP 404.*/releases/assets/[0-9]+' "$err"; then echo transient
+  # The upload POST itself (uploads.github.com/.../releases/<id>/assets?name=) answering 404: gh
+  # found the release by tag just before, and `--clobber` had deleted the old asset -- a race too
+  # (Record scrape fixtures #238, run 47594612513). A missing release fails earlier, as `release not found`.
+  elif grep -Eq 'HTTP 404.*uploads\.github\.com/.*/releases/[0-9]+/assets' "$err"; then echo transient
   elif grep -q 'HTTP 403' "$err" && grep -qi 'secondary rate limit' "$err"; then echo transient
   else echo permanent
   fi

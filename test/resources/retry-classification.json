@@ -112,6 +112,12 @@
       "verdict": "transient",
       "note": "HTTP 404 on releases/assets/<id>: `upload --clobber` deleting an asset another upload replaced first (convergence-fixtures, run 36895904359)"
     },
+    {
+      "source": "github-release",
+      "error": "upload-not-found",
+      "verdict": "transient",
+      "note": "HTTP 404 on uploads.github.com/.../releases/<id>/assets?name=: gh found the release by tag first and `upload --clobber` had just deleted the old asset, so the upload POST meeting 404 is a race (Record scrape fixtures #238, run 47594612513: corpus-green-de.txt deleted, its upload 404, the other legs' uploads to the same release fine a minute later)"
+    },
     { "source": "github-release", "error": "http:409", "verdict": "transient", "note": "a concurrent write to the same release or asset" },
     { "source": "github-release", "error": "http:422", "verdict": "permanent" },
     { "source": "github-release", "error": "http:500", "verdict": "transient" },
