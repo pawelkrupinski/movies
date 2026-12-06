@@ -72,9 +72,9 @@ object AgreementQuestions {
   }
 
   /** The host a failed ask's request went to: the one its failure names (a status, a breaker that is open, a body that
-   *  could not be read, through any wrapping), else the last host the ask requested (`requested`, noted by the host
-   *  breaker: a timeout or a refused connection names none). Lower-cased, as the host breakers name it
-   *  ([[HostRecovery]] releases a host's failures by that name). */
+   *  could not be read, the host breaker's mark on a timeout or a refused connection, [[tools.RequestedHost]]; through any
+   *  wrapping), else `requested` (the host the asker itself knows it requested). Lower-cased, as the host breakers name
+   *  it ([[HostRecovery]] releases a host's failures by that name). */
   def hostOf(failure: Throwable, requested: Option[String] = None): Option[String] = {
     def urlHost(url: String) = tools.UrlHost.of(url)
     def named(e: Throwable, depth: Int): Option[String] = e match {
@@ -82,18 +82,10 @@ object AgreementQuestions {
       case status: HttpStatusException   => urlHost(status.url)
       case open: CircuitOpenException    => Some(open.host)
       case body: UnexpectedBodyException => urlHost(body.url)
-      case other if depth < 4            => named(other.getCause, depth + 1)
-      case _                             => None
+      case other                         =>
+        tools.RequestedHost.of(other).orElse(if (depth < 4) named(other.getCause, depth + 1) else None)
     }
     named(failure, 0).orElse(requested).map(_.toLowerCase(java.util.Locale.ROOT))
-  }
-
-  /** `ask` run with each host it requests noted (`tools.RequestedHost`): what it came to, and the host a failure of it
-   *  went to -- [[hostOf]] the failure, else the last host it requested. ONE noting for the agreement's asks, the fill's
-   *  and the model's live ones. */
-  def hostsNoted[A](ask: => A): (A, Throwable => Option[String]) = {
-    val requested = new tools.RequestedHost.Recording
-    (tools.RequestedHost.within(requested)(ask), hostOf(_, requested.last))
   }
 
   /** What a question is counted under ([[AgreementQuestionMetrics]]): its family's label, else its kind's. */

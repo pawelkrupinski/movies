@@ -819,9 +819,9 @@ A reader no longer holds which ask is open on which thread, or why a search is a
   unchanged for every read the asking thread makes (all of TMDB's and IMDb's, synchronous `get`s); a read that failed on
   another thread, unseen before, now counts as its ask's (`LiveAsksSpec`). The replays' and the what-if's lookups
   (`ProdLookupInputs.lookups`, which the what-if's tool files reach in older refs too) hand the same lookups to every ask
-  and count nothing: a failed read there is remembered as a non-answer. The agreement's and the fill's asks keep
+  and count nothing: a failed read there is remembered as a non-answer. The agreement's and the fill's asks kept
   `AgreementQuestions.hostsNoted` (`RequestedHost`, the host breaker's noting in every chain) for the host of a failure
-  that names none; that per-thread noting is the thread-local sweep's.
+  that names none, until the HTTP thread-local sweep below.
 - **The identity and worker thread-locals (2026-12-06, the owner's "remove all thread locals wherever possible").**
   `BatchReads`' scope: `TrackedLookups.inBatch` hands the batch the lookups it reads through, a view counting to the
   batch's `BatchReads.Reading`, and `inResolve` a resolve's (`BatchAnswers` sharing the batch's answers with it), so a

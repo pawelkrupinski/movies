@@ -24,10 +24,10 @@ final class LookupFillLedger(memory: QuestionMemory, fileAbsent: Int => Unit) ex
    *  recovery releases it. */
   def asked[A](budget: LookupFillBudget)(answer: => Answer[A]): (LookupFill.Asked, Option[String]) = {
     val (deferred, failed) = (budget.deferred.get, budget.failed.get)
-    val (known, failedAt) = AgreementQuestions.hostsNoted(answer.isAnswered)
     // A read that failed wins over the deferrals its back-off then caused within the same question.
-    if (known) (LookupFill.Asked.Answered, None)
-    else if (budget.failed.get != failed) (LookupFill.Asked.Failed, failedAt(budget.lastFailure.orNull))
+    if (answer.isAnswered) (LookupFill.Asked.Answered, None)
+    else if (budget.failed.get != failed)
+      (LookupFill.Asked.Failed, budget.lastFailure.flatMap(read => AgreementQuestions.hostOf(read.failure, Some(read.host))))
     else if (budget.deferred.get != deferred) (LookupFill.Asked.Settled, None)
     else (LookupFill.Asked.Unanswered, None)
   }
