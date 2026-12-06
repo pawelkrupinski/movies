@@ -1,5 +1,7 @@
 package tools
 
+import java.util.concurrent.{CompletableFuture, TimeUnit}
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -7,7 +9,7 @@ import org.scalatest.matchers.should.Matchers
  *  `String`: shared, the second parse is the first one's tree. */
 class JsonBodiesSpec extends AnyFlatSpec with Matchers {
 
-  "JsonBodies" should "hand the body this thread parsed last back to the next parse of that same body, once" in {
+  "JsonBodies" should "hand a body's parse back to the next parse of that same body, once" in {
     val bodies = new JsonBodies
     val body   = """{"id": 1018, "credits": {"crew": [{"job": "Director", "name": "Wojciech Has"}]}}"""
     val first  = bodies.parse(body)
@@ -17,17 +19,21 @@ class JsonBodiesSpec extends AnyFlatSpec with Matchers {
     third shouldBe first
   }
 
-  it should "parse an equal body that is not the same string anew, and share nothing across threads" in {
+  it should "parse an equal body that is not the same string anew" in {
     val bodies = new JsonBodies
     val body   = """{"id": 1}"""
     val first  = bodies.parse(body)
     bodies.parse(new String(body.toCharArray)) should not be theSameInstanceAs(first)
-    val again  = bodies.parse(body)
-    var other: Option[play.api.libs.json.JsValue] = None
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    val thread = Thread.ofPlatform().unstarted(() => other = Some(bodies.parse(body)))
-    thread.start(); thread.join()
-    other.get should not be theSameInstanceAs(again)
-    other.get shouldBe again
+    bodies.parse(body) should be theSameInstanceAs first
+  }
+
+  it should "hand the parse to the reader of the same body on another thread, once, with no thread holding it" in {
+    val bodies = new JsonBodies
+    val body   = """{"id": 1}"""
+    val first  = bodies.parse(body)
+    bodies.retained shouldBe true
+    val other = CompletableFuture.supplyAsync(() => bodies.parse(body)).get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
+    other should be theSameInstanceAs first
+    bodies.retained shouldBe false
   }
 }
