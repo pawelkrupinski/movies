@@ -11,6 +11,7 @@ still refuses a stale page on a hand push.
 A catalogue that will not regenerate, or a commit that fails, is said and leaves the push as it was (exit 0)."""
 from __future__ import annotations
 
+import enum
 import os
 import sys
 
@@ -23,25 +24,37 @@ CATALOGUE = "docs/tools.md"
 MESSAGE = "docs/tools.md regenerated after rebase"
 
 
-def regenerate(git: tool_git.Git, runner: tool_process.Runner, env: dict[str, str]) -> str:
+class Outcome(enum.Enum):
+    FAILED = "the tool catalogue did not regenerate: the push goes as it was"
+    CURRENT = f"{CATALOGUE} is current"
+    STALE = f"{CATALOGUE} regenerated and committed"
+
+
+def decide(exit_code: int, unchanged: bool) -> Outcome:
+    """What the regenerated page says: the catalogue's exit code, and whether the page is as it was."""
+    return Outcome.FAILED if exit_code != 0 else Outcome.CURRENT if unchanged else Outcome.STALE
+
+
+def commit_page(git: tool_git.Git) -> bool:
+    """Commit the regenerated page alone, unsigned (a land's own commit): whether it did."""
+    return git.ok("add", "--", CATALOGUE) and git.call(
+        "commit", "-q", "-m", MESSAGE, "--", CATALOGUE, options=("-c", "commit.gpgsign=false")).code == 0
+
+
+def regenerate(git: tool_git.Git, runner: tool_process.Runner) -> str:
     """Rewrite the catalogue over the tree and commit it when it changed: what happened, in a line."""
     tool = os.path.join(git.root, "scripts", "tool_catalogue.py")
-    done = runner.capture(tool_process.Command(tool_python.isolated(tool, python=sys.executable), env, cwd=git.root))
-    if done.code != 0:
-        return "the tool catalogue did not regenerate: the push goes as it was"
-    if git.ok("diff", "--quiet", "--", CATALOGUE, quiet=True):
-        return f"{CATALOGUE} is current"
-    committed = git.ok("add", "--", CATALOGUE) and git.call(
-        "commit", "-q", "-m", MESSAGE, "--", CATALOGUE, options=("-c", "commit.gpgsign=false")).code == 0
-    return f"{CATALOGUE} regenerated and committed" if committed else f"could not commit {CATALOGUE}: the push goes as it was"
+    code = runner.capture(tool_process.Command(tool_python.isolated(tool, python=sys.executable), git.env, cwd=git.root)).code
+    outcome = decide(code, git.ok("diff", "--quiet", "--", CATALOGUE, quiet=True))
+    if outcome is Outcome.STALE and not commit_page(git):
+        return f"could not commit {CATALOGUE}: the push goes as it was"
+    return outcome.value
 
 
 def main() -> int:
-    git = tool_git.Git.here(os.getcwd())
-    root = git.line("rev-parse", "--show-toplevel")
-    if not root or not os.path.isfile(os.path.join(root, "scripts", "tool_catalogue.py")):
-        return 0
-    print(f"land-before-queue: {regenerate(tool_git.Git.here(root), tool_git.shared_runner(), dict(os.environ))}")
+    root = tool_git.Git.here().line("rev-parse", "--show-toplevel")
+    if root:
+        print(f"land-before-queue: {regenerate(tool_git.Git.here(root), tool_git.shared_runner())}")
     return 0
 
 
