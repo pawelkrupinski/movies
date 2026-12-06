@@ -180,8 +180,8 @@ class IdentityTakesWiringSpec extends AnyFlatSpec with Matchers {
     val daily = RepoFile.read(".github/workflows/convergence-daily.yml")
     daily should include("gh workflow run identity-model-convergence.yml --ref main -f takes-skip=shadow -f drift-twice=true")
     daily should not include "in-flight"
-    // and the skip gate never answers for it
-    RepoFile.step(RepoFile.jobs(workflow)("preflight"), "May this push leave a country's drift rows out?") should
+    // and the debounce never defers it
+    RepoFile.step(RepoFile.jobs(workflow)("preflight"), "Did a drift run pass under 30 minutes ago?") should
       include("inputs.drift-twice != true")
   }
 
