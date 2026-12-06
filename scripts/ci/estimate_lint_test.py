@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""estimate_lint.py: an estimate line of a design doc with no `probe:` within three lines is a warning, one with a probe
-nearby is not, the exit status is 0 either way, and the tool reads docs/design/*.md only."""
+"""estimate_lint.py: an estimate line of a design doc with no `probe:` within three lines is a finding, one with a probe
+nearby is not, the plain report exits 0, and the tool reads docs/design/*.md only. As a RATCHET (the baseline of
+probe-less estimates): a new one is refused, a frozen one is allowed, a probe added to a frozen one is a fall the push must
+record, and moving a paragraph churns no row (rows are keyed by the text's hash, never the line number)."""
 
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import subprocess
 import sys
@@ -13,7 +17,9 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "lib"))
+import baseline_ratchet  # noqa: E402
 import estimate_lint as lint  # noqa: E402
+from harness import cli_harness  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 
 TOOL = os.path.join(HERE, "estimate_lint.py")
@@ -60,6 +66,65 @@ class InMemory(unittest.TestCase):
         self.assertEqual([("docs/design/a.md", 1)], [(f.path, f.line) for f in lint.lint_paths(files, "/repo", [])])
 
 
+def estimate_rows(text: str) -> baseline_ratchet.Rows:
+    return lint.rows(lint.findings("docs/design/x.md", text))
+
+
+def checked(recorded_text: str, now_text: str) -> "tuple[bool, str]":
+    """The ratchet's verdict over `now_text`'s estimates in a scratch checkout whose baseline froze `recorded_text`'s."""
+    old = os.getcwd()
+    with tempfile.TemporaryDirectory() as root:
+        os.chdir(root)
+        try:
+            cli_harness.scratch_repo(root)
+            os.makedirs("test/resources")
+            with open(lint.BASELINE, "w") as f:
+                f.write(baseline_ratchet.baseline_text(lint.SPEC, estimate_rows(recorded_text)))
+            cli_harness.commit_all(root, "base")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                return baseline_ratchet.check(lint.SPEC, estimate_rows(now_text), []), out.getvalue()
+        finally:
+            os.chdir(old)
+
+
+FROZEN = "# A\nWe expect ~24 MB a tick.\n"
+
+
+class Ratchet(unittest.TestCase):
+    def test_the_frozen_estimate_is_allowed(self) -> None:
+        ok, said = checked(FROZEN, FROZEN)
+        self.assertTrue(ok, said)
+
+    def test_a_new_estimate_without_a_probe_is_refused(self) -> None:
+        ok, said = checked(FROZEN, FROZEN + "\n\n\n\n\nIt saves a day.\n")
+        self.assertFalse(ok)
+        self.assertIn("docs/design/x.md:", said)
+
+    def test_a_new_estimate_with_a_probe_is_allowed(self) -> None:
+        ok, said = checked(FROZEN, FROZEN + "\n\n\n\n\nIt saves a day.\nprobe: X, base: not yet measured\n")
+        self.assertTrue(ok, said)
+
+    def test_a_frozen_estimate_reworded_without_a_probe_is_refused(self) -> None:
+        ok, _ = checked(FROZEN, "# A\nWe expect ~30 MB a tick.\n")
+        self.assertFalse(ok)
+
+    def test_adding_a_probe_to_a_frozen_estimate_is_a_fall_the_push_must_record(self) -> None:
+        ok, said = checked(FROZEN, FROZEN + "probe: X, base: not yet measured\n")
+        self.assertFalse(ok)
+        self.assertIn(lint.UPDATE, said)
+
+    def test_moving_a_paragraph_churns_no_row(self) -> None:
+        moved = "# A\n\nA new first paragraph.\n\n  We   expect ~24 MB a tick.\n"
+        self.assertEqual(estimate_rows(FROZEN), estimate_rows(moved))
+        ok, said = checked(FROZEN, moved)
+        self.assertTrue(ok, said)
+
+    def test_identical_lines_of_one_doc_count_in_one_row(self) -> None:
+        twice = FROZEN + "\n\n\n\n\n\n" + FROZEN
+        self.assertEqual(2.0, estimate_rows(twice)[(lint.KIND, f"docs/design/x.md:{lint.text_hash('We expect ~24 MB a tick.')}")])
+
+
 class Command(unittest.TestCase):
     def run_in(self, files: "dict[str, str]") -> "subprocess.CompletedProcess[str]":
         with tempfile.TemporaryDirectory() as root:
@@ -69,7 +134,7 @@ class Command(unittest.TestCase):
                     f.write(text)
             return subprocess.run([sys.executable, TOOL, "--root", root], capture_output=True, text=True, check=False)
 
-    def test_it_warns_over_design_docs_only_and_exits_zero(self) -> None:
+    def test_it_reports_over_design_docs_only_and_exits_zero(self) -> None:
         done = self.run_in({"docs/design/a.md": "We expect ~5 MB.\n", "docs/other.md": "We expect ~5 MB.\n"})
         self.assertEqual(0, done.returncode)
         self.assertIn("docs/design/a.md:1:", done.stdout)

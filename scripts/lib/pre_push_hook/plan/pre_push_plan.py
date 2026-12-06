@@ -113,7 +113,8 @@ BY_PATTERN = (
     ("newchecks", (".github/workflows/*", ".github/gating-checks.tsv", "scripts/ci/gating_checks*",
                    "scripts/hooks/pre-push")),
     ("stampcarry", ("test/resources/identity-stamp-carry.tsv",)),
-    ("estimates", ("docs/design/*.md", "scripts/ci/estimate_lint*.py")),
+    ("estimates", ("docs/design/*.md", "scripts/ci/estimate_lint*.py", "test/resources/estimate-baseline.tsv",
+                   "scripts/ci/baseline_ratchet.py")),
     ("schedules", (".github/workflows/*", "infra/nix/files/scheduled-workflows.json",
                    "infra/nix/files/scheduled_dispatch.py")),
 )

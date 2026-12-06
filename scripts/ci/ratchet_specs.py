@@ -13,6 +13,7 @@ from typing import Dict, List, Optional, Tuple
 import baseline_ratchet
 import config_quality_ratchet
 import coupling_ratchet
+import estimate_lint
 import js_quality_ratchet
 import mobile_quality_ratchet
 import nosync_measure
@@ -63,6 +64,7 @@ def build() -> List[Family]:
                  config_quality_ratchet.SPECS[language]) for language in sorted(config_quality_ratchet.BASELINES)],
         Family("sync", nosync_report.SPEC.baseline, nosync_measure.KINDS, nosync_report.SPEC, zero_limit=nosync_measure.KINDS),
         Family("design", DESIGN_BASELINE, DESIGN_KINDS, zero_limit=DESIGN_KINDS, measured=False),
+        Family("estimates", estimate_lint.BASELINE, (estimate_lint.KIND,), estimate_lint.SPEC, zero_limit=(estimate_lint.KIND,), measured=False),
         Family("shell", SHELL_BASELINE, SHELL_KINDS, prefixed=False, measured=False),
     ]
 

@@ -251,8 +251,10 @@ that hit external services" below, the `external-api-rate-limits` skill).
 **Checkable estimates** (the owner, 2026-12-03; every design doc): a cost or benefit estimate ("expect", "~N MB", "saves",
 "N% faster") names three things beside the figure: `probe:` the command that measures it, `base:` its measured base (date,
 sha, figure), and the stage that lands it records the measured `after:` in the doc. No recorded measurement reads
-`probe: <command>, base: not yet measured`; a figure is never invented. `scripts/ci/estimate_lint.py` warns, never fails,
-about an estimate line of `docs/design/*.md` with no `probe:` within 3 lines (pre-push `estimates`).
+`probe: <command>, base: not yet measured`; a figure is never invented. `scripts/ci/estimate_lint.py` REFUSES (the owner,
+2026-12-06) an estimate line of `docs/design/*.md` with no `probe:` within 3 lines (pre-push `estimates`): today's are frozen in
+`test/resources/estimate-baseline.tsv`, keyed by doc and the line's text hash (a move churns nothing), a row only falls, adding a
+probe is a fall recorded in the push (`scripts/ci/estimate_lint.py --update`, no trailer), and no trailer admits a new one.
 
 **Every rule below holds for every language** -- Scala, the Python tools and the production JS/TS (the owner,
 2026-11-26: "same rules as for scala"): written once here, with ONE limits and rules table,

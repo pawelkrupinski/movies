@@ -105,7 +105,7 @@ check "a Nix file and a Terraform file run the declarative-config ratchet" "conf
   "$(plan infra/nix/modules/fleet/default.nix)|$(plan infra/terraform/outputs.tf)"
 check "the config ratchet's baselines and measure run it" "configquality|configquality" \
   "$(plan test/resources/nix-quality-baseline.tsv)|$(plan scripts/ci/config_quality_measure.py | tr ' ' '\n' | grep -x configquality)"
-check "a design doc runs the checkable-estimates lint, which only warns" "estimates" "$(plan docs/design/x.md)"
+check "a design doc runs the checkable-estimates ratchet" "estimates" "$(plan docs/design/x.md)"
 check "docs run nothing" "" "$(plan docs/readme.md README.md)"
 check "checks come out once each, in run order" "newchecks schedules driftguards eslint jsquality nosync shellgate snapshot catalogue scripttests actionlint shellcheck sbt" \
   "$(plan web/src/main/assets/js/a.js build.sbt scripts/x.sh .github/workflows/a.yml worker/src/main/scala/A.scala test/resources/fixtures/08-06-2026/y)"

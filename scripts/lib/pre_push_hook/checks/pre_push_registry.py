@@ -39,8 +39,8 @@ CHECKS: Dict[str, Light] = {
     # the owner, 2026-12-01: no trailer admits a `synchronized`
     "nosync": lambda c: light.python_report(c, "nosync", "scripts/nosync-report"),
     "shellgate": light.shellgate,
-    # estimates warns only
-    "estimates": light.python_tool("estimates", "scripts/ci/estimate_lint.py"),
+    # the owner, 2026-12-06: a new estimate with no probe is refused
+    "estimates": lambda c: light.python_report(c, "estimates", "scripts/ci/estimate_lint.py"),
     "scripttests": scripttests.scripttests,
     "sbt": sbt.sbt,
     "identity": area.identity,
