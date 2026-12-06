@@ -30,7 +30,7 @@ fi
 
 git config core.hooksPath scripts/hooks
 # Only the hooks git runs (a data file or a test library in the directory is no hook).
-for hook in pre-push pre-commit post-commit; do
+for hook in pre-push pre-commit post-commit commit-msg; do
     [ -f "scripts/hooks/$hook" ] && chmod +x "scripts/hooks/$hook"
 done
 echo "core.hooksPath = scripts/hooks (was: ${current:-unset}). Bypass once with 'git push --no-verify'."

@@ -25,6 +25,11 @@ a `Fixes-Red:` commit touching only CI or report plumbing (`plumbing_only`).
                                                            the pushed commits, and every Fixes-Red commit of plumbing
                                                            alone; always exits 0 (pre-push runs it)
 
+  scripts/ci/trailers.py check-message FILE                refuse (exit 1, stderr) a commit message FILE with a misplaced
+                                                           known-trailer line; the commit-msg hook runs it, before anything
+                                                           is queued (2026-12-06: three lanes' landings refused at the
+                                                           precheck, where amending a queued commit is barred)
+
 Every reading takes the repository as a `tool_git.GitRepo` (CLAUDE.md, "Side effects live at the leaves"): the unit
 tests hand it an InMemoryGitRepo; a caller passing none reads the checkout it runs in (`repository`)."""
 
@@ -189,14 +194,46 @@ def lint(ranges: List[str], repo: tool_git.GitRepo) -> List[str]:
     return out
 
 
+def without_git_comments(text: str) -> str:
+    """The message git will record: no `#` comment line, nothing from the `>8` scissors line on."""
+    kept: List[str] = []
+    for line in text.splitlines():
+        if line.startswith("# ------------------------ >8"):
+            break
+        if not line.startswith("#"):
+            kept.append(line)
+    return "\n".join(kept) + "\n"
+
+
+def refusal(text: str, repo: Optional[tool_git.GitRepo] = None) -> str:
+    """What the commit-msg hook says of a message being committed: empty when every known trailer is placed."""
+    found = misplaced(without_git_comments(text), repo=repo)
+    if not found:
+        return ""
+    lines = [f"commit-msg: {explain(m)}" for m in found]
+    lines.append("Fixed shape: the trailers are the LAST paragraph, beside Co-Authored-By, no blank line between:")
+    lines += ["    <subject>", "", "    <why, in prose>", "", *[f"    {m.text}" for m in found], "    Co-Authored-By: ..."]
+    return "\n".join(lines)
+
+
 def lint_arguments(argv: List[str]) -> bool:
     """Whether `argv` is `lint` and one or more `--range A..B` pairs."""
     return bool(argv) and argv[0] == "lint" and len(argv) >= 3 and not len(argv[1:]) % 2 and all(a == "--range" for a in argv[1::2])
 
 
+def check_message(path: str) -> int:
+    with open(path, encoding="utf-8") as f:
+        said = refusal(f.read())
+    if said:
+        print(said, file=sys.stderr)
+    return 1 if said else 0
+
+
 def main(argv: List[str]) -> int:
+    if len(argv) == 2 and argv[0] == "check-message":
+        return check_message(argv[1])
     if not lint_arguments(argv):
-        print("usage: trailers.py lint --range A..B [--range ...]", file=sys.stderr)
+        print("usage: trailers.py lint --range A..B [--range ...] | check-message FILE", file=sys.stderr)
         return 2
     try:
         for warning in lint(argv[2::2], tool_git.SubprocessGitRepo.here()):
