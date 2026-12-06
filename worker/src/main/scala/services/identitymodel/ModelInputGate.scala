@@ -202,9 +202,11 @@ final class ModelInputGate(
   /** A write of the held listings, with every key whose last write failed written again as the gate holds it now (its row,
    *  or its release): one that fails is logged, never the drain's failure, and its keys are written again by the next. */
   private def persist(written: Seq[PendingListingStore.Pending], released: Seq[ListingKey]): Unit = {
-    val write   = Holding.write(written, released, unwritten.get, key => Option(pending.get(key)))
-    val outcome = Option.when(!write.isEmpty)(attempt(write))
-    unwritten.updateAndGet(Holding.unwrittenAfter(_, write, outcome))
+    val write = Holding.write(written, released, unwritten.get, key => Option(pending.get(key)))
+    if (!write.isEmpty) {
+      val went = attempt(write)
+      unwritten.updateAndGet(Holding.unwrittenAfter(_, write, went))
+    }
   }
 
   /** `write` sent to the store: whether it went through; a failure is logged, never the drain's. */

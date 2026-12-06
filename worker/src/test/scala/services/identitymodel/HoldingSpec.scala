@@ -124,11 +124,10 @@ class HoldingSpec extends AnyFlatSpec with Matchers {
     write.gone shouldBe Seq(listing(4).key, listing(3).key)
   }
 
-  "the keys not written" should "clear on a write that went through, grow on one that failed, and stay when nothing was written" in {
+  "the keys not written" should "clear on a write that went through and grow on one that failed" in {
     val write = Holding.Write(Seq(Pending(listing(1).key, None, 1L)), Seq(listing(2).key))
     val before = Set(listing(3).key)
-    Holding.unwrittenAfter(before, write, Some(true)) shouldBe Set.empty
-    Holding.unwrittenAfter(before, write, Some(false)) shouldBe Set(listing(1).key, listing(2).key, listing(3).key)
-    Holding.unwrittenAfter(before, write, None) shouldBe before
+    Holding.unwrittenAfter(before, write, went = true) shouldBe Set.empty
+    Holding.unwrittenAfter(before, write, went = false) shouldBe Set(listing(1).key, listing(2).key, listing(3).key)
   }
 }

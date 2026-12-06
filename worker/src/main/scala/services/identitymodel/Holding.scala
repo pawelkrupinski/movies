@@ -119,8 +119,7 @@ object Holding {
       released ++ held.collect { case (key, None) => key })
   }
 
-  /** The keys not written after an attempt (`outcome`: none when there was nothing to write): all cleared when it went
-   *  through, else those of `write` added. */
-  def unwrittenAfter(before: Set[ListingKey], write: Write, outcome: Option[Boolean]): Set[ListingKey] =
-    outcome.fold(before)(went => if (went) Set.empty else before ++ write.keys)
+  /** The keys not written after an attempt of `write`: all cleared when it `went` through, else those of `write` added. */
+  def unwrittenAfter(before: Set[ListingKey], write: Write, went: Boolean): Set[ListingKey] =
+    if (went) Set.empty else before ++ write.keys
 }
