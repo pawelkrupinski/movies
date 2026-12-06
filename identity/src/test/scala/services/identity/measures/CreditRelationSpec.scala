@@ -16,7 +16,7 @@ class CreditRelationSpec extends AnyFlatSpec with Matchers {
     val pool    = Executors.newFixedThreadPool(threads)
     val readings =
       try pool.invokeAll((1 to threads).map(_ => (() => names.map(CreditRelation.latinized)): Callable[Seq[String]]).asJava).asScala.map(_.get())
-      finally { pool.shutdown(); pool.awaitTermination(1, TimeUnit.MINUTES) }
+      finally { pool.shutdown(); pool.awaitTermination(tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) }
     readings.foreach(_ shouldBe names.map(icu.transliterate))
     // every instance lent out came back: none is held by a thread between calls, at most one was made per caller at once
     CreditRelation.toLatin.idleCount should (be >= 1 and be <= threads)
