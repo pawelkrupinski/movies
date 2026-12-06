@@ -142,4 +142,27 @@ class CorpusDiffSpec extends AnyFlatSpec with Matchers {
       "'Film 1' ← Kino | F1: stored tmdb 1, the day-one model takes no decision", "'Film 2' ← Kino | F2: stored tmdb 2, the day-one model takes no decision",
       "…and 1 more listing(s)")
   }
+
+  // Verify scrape recording #96, Poland: "24. Festiwal TERRA - NOWA ZELANDIA - W POSZUKIWANIU KIWI" took "W." (2008) on
+  // day one, and the tag denial cured it on day two. Each take crossing a denial between the days is named, either way.
+  "the denial crossings" should "name each listing taken on one day and vetoed on the other, and nothing else" in {
+    import services.identity.measures.ResolverDecision
+    import ResolverDecision.Basis
+    def decision(film: Option[Int], basis: Basis, why: String*) = ResolverDecision(Nil, film, 0.391, basis, why)()
+    val kiwi = "Kino Wisła | 24. Festiwal TERRA - NOWA ZELANDIA - W POSZUKIWANIU KIWI"
+    val dayOne = Map(
+      kiwi                     -> decision(Some(10523), Basis.OwnMatch),
+      "Kino | Opened"          -> decision(None, Basis.Vetoed, "best vetoed candidate 7 at 40.0%, denied: a tag"),
+      "Kino | Steady"          -> decision(Some(1), Basis.OwnMatch),
+      "Kino | Below"           -> decision(Some(2), Basis.OwnMatch),
+      "Kino | Left on day one" -> decision(Some(3), Basis.OwnMatch))
+    val dayTwo = Map(
+      kiwi            -> decision(None, Basis.Vetoed, "best vetoed candidate 10523 at 39.1%, denied: its title names it only by a programme tag"),
+      "Kino | Opened" -> decision(Some(7), Basis.OwnMatch),
+      "Kino | Steady" -> decision(Some(1), Basis.OwnMatch),
+      "Kino | Below"  -> decision(None, Basis.BelowThreshold))
+    CorpusDiff.denialCrossings(dayOne, dayTwo) shouldBe Seq(
+      s"$kiwi: day one took tmdb 10523 (39.1%, OwnMatch), day two vetoes it: best vetoed candidate 10523 at 39.1%, denied: its title names it only by a programme tag",
+      "Kino | Opened: day one vetoed: best vetoed candidate 7 at 40.0%, denied: a tag, day two takes tmdb 7 (39.1%, OwnMatch)")
+  }
 }
