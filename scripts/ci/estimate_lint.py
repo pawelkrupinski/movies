@@ -28,7 +28,6 @@ import sys
 from typing import Dict, List, NamedTuple, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import baseline_ratchet  # noqa: E402
 from code_tools import quality_report  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
