@@ -363,7 +363,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 77
+    retired should have size 73
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -401,6 +401,17 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
       val scraper = all.find(_.cinema == UkRoster(name)).value
       scraper.awaitingSource shouldBe false
       scraper.scrapeHosts shouldBe Set(host)
+    }
+  }
+
+  // Four more moved off flicks.co.uk onto their own pages: the IMAX Glasgow's and the Hailsham Pavilion's Ticket Tailor, the Fraser Centre's and the Regent's own pages.
+  it should "read the IMAX Glasgow, Hailsham Pavilion, Fraser Centre and Regent Blackpool off their own pages" in {
+    val all = catalog().all
+    Seq("IMAXAtGlasgowScienceCentre" -> Set("www.tickettailor.com"), "PavilionHailsham" -> Set("hailshampavilion.co.uk", "www.tickettailor.com"),
+        "TheFraserCentreTranent" -> Set("www.thefrasercentre.com"), "RegentBlackpool" -> Set("theregentblackpool.co.uk")).foreach { case (name, hosts) =>
+      val scraper = all.find(_.cinema == UkRoster(name)).value
+      scraper.awaitingSource shouldBe false
+      scraper.scrapeHosts shouldBe hosts
     }
   }
 
