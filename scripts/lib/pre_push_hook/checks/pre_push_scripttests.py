@@ -9,7 +9,7 @@ import re
 from typing import List, Optional, Sequence
 
 from processes import machine
-from pre_push_hook.checks.pre_push_light import Check
+from pre_push_hook.checks.pre_push_check import Check
 from pre_push_hook.plan.pre_push_repo import into
 
 RUNNER = "scripts/run-script-tests"

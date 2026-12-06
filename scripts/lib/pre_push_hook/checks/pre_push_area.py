@@ -14,7 +14,7 @@ from typing import List, Optional, Sequence, Tuple
 from processes import machine
 from pre_push_hook.plan import pre_push_modes as modes
 from processes import tool_python
-from pre_push_hook.checks.pre_push_light import Check, tail
+from pre_push_hook.checks.pre_push_check import Check, tail
 
 LOCAL_TESTS = "scripts/hooks/local-tests.txt"
 SBT_WARM = "scripts/sbt-warm"

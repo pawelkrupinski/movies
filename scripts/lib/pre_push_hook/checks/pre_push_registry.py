@@ -11,8 +11,42 @@ from pre_push_hook.checks import pre_push_heavy as heavy
 from pre_push_hook.checks import pre_push_light as light
 from pre_push_hook.checks import pre_push_sbt as sbt
 from pre_push_hook.checks import pre_push_scripttests as scripttests
+from pre_push_hook.checks.pre_push_check import Light
 
-CHECKS: Dict[str, light.Light] = {
-    **light.CHECKS, "scripttests": scripttests.scripttests, "sbt": sbt.sbt, "identity": area.identity,
-    "flipbacklog": heavy.flipbacklog, "identitydrift": heavy.identitydrift, "itrest": heavy.itrest,
-    "itidentity": heavy.itidentity, "e2ecorpus": heavy.e2ecorpus}
+CHECKS: Dict[str, Light] = {
+    "eslint": light.eslint,
+    "jsquality": light.jsquality,
+    "pyquality": light.pyquality,
+    "drift": light.drift,
+    "snapshot": light.snapshot,
+    "dashboards": light.dashboards,
+    "metricalerts": light.metricalerts,
+    "actionlint": light.actionlint,
+    "shellcheck": light.shellcheck,
+    # A NEW CHECK GATES ONLY ONCE IT HAS BEEN GREEN (the header's `newchecks`): scripts/ci/gating_checks.py lint
+    "newchecks": light.python_tool("newchecks", "scripts/ci/gating_checks.py", "lint"),
+    # THE EXTERNAL SCHEDULER'S SCHEDULE IS THE WORKFLOWS' OWN CRONS (the header's `schedules`)
+    "schedules": light.python_tool("schedules", "infra/nix/files/scheduled_dispatch.py", "check"),
+    "catalogue": light.catalogue,
+    "allowlists": light.commit_rules("allowlists"),
+    "driftguards": light.commit_rules("driftguards"),
+    "puremove": light.puremove,
+    "stampcarry": light.stampcarry,
+    "judgements": light.judgements,
+    "ios": light.ios,
+    "mobilequality": light.mobilequality,
+    "configquality": lambda c: light.python_report(c, "configquality", "scripts/config-quality-report"),
+    # the owner, 2026-12-01: no trailer admits a `synchronized`
+    "nosync": lambda c: light.python_report(c, "nosync", "scripts/nosync-report"),
+    "shellgate": light.shellgate,
+    # estimates warns only
+    "estimates": light.python_tool("estimates", "scripts/ci/estimate_lint.py"),
+    "scripttests": scripttests.scripttests,
+    "sbt": sbt.sbt,
+    "identity": area.identity,
+    "flipbacklog": heavy.flipbacklog,
+    "identitydrift": heavy.identitydrift,
+    "itrest": heavy.itrest,
+    "itidentity": heavy.itidentity,
+    "e2ecorpus": heavy.e2ecorpus,
+}

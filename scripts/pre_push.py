@@ -24,7 +24,7 @@ from typing import List, MutableMapping, Sequence, Tuple
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
 from processes import machine  # noqa: E402
 from pre_push_hook.plan import pre_push_modes as modes  # noqa: E402
-from pre_push_hook.checks import pre_push_light as light  # noqa: E402
+from pre_push_hook.checks import pre_push_check as check_kit  # noqa: E402
 from pre_push_hook.checks import pre_push_registry as registry  # noqa: E402
 from pre_push_hook import pre_push_run  # noqa: E402
 from pre_push_hook.plan.pre_push_repo import Repo, Terminal  # noqa: E402
@@ -56,11 +56,11 @@ def checkout(hook: str, mode: str, env: MutableMapping[str, str]) -> modes.Check
 
 
 def check(hook: str, name: str, state: str) -> int:
-    """`--check <name> <state>`: one of the light checks (pre_push_light), at this directory, after the run's state."""
+    """`--check <name> <state>`: one of the light checks (pre_push_registry), at this directory, after the run's state."""
     env = machine.environment()
     files = Files(LocalDisk(), os.getcwd())
-    found = light.Check(Repo(os.getcwd(), env, files), Terminal(sys.stdout, sys.stderr),
-                        light.state_of(files.read_text(state)), hook)
+    found = check_kit.Check(Repo(os.getcwd(), env, files), Terminal(sys.stdout, sys.stderr),
+                        check_kit.state_of(files.read_text(state)), hook)
     return registry.CHECKS[name](found)
 
 

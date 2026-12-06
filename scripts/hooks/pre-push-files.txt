@@ -16,6 +16,7 @@ scripts/lib/pre_push_hook/plan/pre_push_known_red.py
 scripts/lib/pre_push_hook/pre_push_checks.py
 scripts/lib/pre_push_hook/pre_push_tree.py
 scripts/lib/pre_push_hook/pre_push_gate.py
+scripts/lib/pre_push_hook/checks/pre_push_check.py
 scripts/lib/pre_push_hook/checks/pre_push_light.py
 scripts/lib/pre_push_hook/checks/pre_push_scripttests.py
 scripts/lib/pre_push_hook/checks/pre_push_area.py

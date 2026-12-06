@@ -9,7 +9,7 @@ import re
 from typing import List
 
 from pre_push_hook.checks.pre_push_area import fetched, merge_base, need_jvm, nonempty, split_value, walk_rows
-from pre_push_hook.checks.pre_push_light import Check, PYTHON_FIX, tail
+from pre_push_hook.checks.pre_push_check import Check, PYTHON_FIX, tail
 
 PROGRESS = r"^identity-drift-ci: run [0-9]+: [0-9]+/[0-9]+ drift row"
 EXIT_MARK = "drift-ci-exit:"

@@ -12,7 +12,7 @@ from typing import List, Optional, Tuple
 
 from pre_push_hook.checks.pre_push_area import (fetched, impact_all, last_line, local_test_lines, need_jvm, nonempty, selected, selection, summary,
                            test_impact)
-from pre_push_hook.checks.pre_push_light import Check, PYTHON_FIX, STDERR, tail, worst
+from pre_push_hook.checks.pre_push_check import Check, PYTHON_FIX, STDERR, tail, worst
 
 SPEC_OR_REGISTRY = re.compile(r"(/src/test/scala/.*Spec\.scala|^scripts/hooks/lint-registry\.tsv)$")
 EVERY_ROW = re.compile(r"^scripts/(hooks/lint-registry\.tsv|hooks/pre-push|ci/lint_registry_reads\.py)$")
