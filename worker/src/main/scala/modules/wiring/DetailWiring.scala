@@ -31,7 +31,10 @@ trait DetailWiring { self: WorkerWiring =>
   /** What the identity reads a listing's page through ([[services.cinemas.common.PageReaders]]): every market-wide reader,
    *  whatever venue reads what -- Flicks' over its STORED pages only, never a fetch -- and each venue's own enricher. */
   lazy val identityPageReaders: Seq[services.cinemas.common.PageReader] =
-    cinemaScraperCatalog.pageReaders(cinemaScraperCatalog.flicksStoredPages) ++ detailEnrichers
+    cinemaScraperCatalog.pageReaders(identityFlicksPages) ++ detailEnrichers
+
+  /** The pages Flicks' market readers read: the STORED ones only. A replay reads its recording's instead. */
+  protected def identityFlicksPages: _root_.tools.HttpFetch = cinemaScraperCatalog.flicksStoredPages
 
   /** The enrichers that still ask for pages: every one but a retired source's (`awaitingSource`), whose pages are no
    *  longer requested (the owner, 2026-12-05, flicks.co.uk: 970 of 970 reads a Cloudflare challenge). A retired
