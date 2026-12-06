@@ -2,7 +2,7 @@ package services.metrics.worker
 
 import io.prometheus.metrics.core.metrics.Counter
 import io.prometheus.metrics.model.registry.PrometheusRegistry
-import tools.{ExternalService, HttpOutcome, HttpOutcomeRecorder, HttpPath}
+import tools.{ExternalService, HttpOutcome, HttpOutcomeRecorder, HttpPath, UrlHost}
 
 /**
  * `kinowo_worker_http_total` — one counter incremented per OUTBOUND HTTP attempt
@@ -62,6 +62,18 @@ class WorkerHttpMetrics(countryCodes: Seq[String], registry: PrometheusRegistry)
     .labelNames("country", "phase", "outcome", "service", "path")
     .register(registry)
 
+  // `kinowo_worker_source_http_total` — the cinema-scrape attempts again, by SOURCE: the request's host when the
+  // country's roster scrapes it, `other` otherwise, so the label set is the roster's hosts, never a URL. Its own
+  // family (no `phase`, `service` or `path`) keeps the series count at hosts x outcomes; it is what lets an alert
+  // see ONE source blocked on every route inside a big country (`ScrapeSourceBlocked`, docs/scrape-source-policy.md).
+  private val sourceRequests: Counter = Counter.builder()
+    .name("kinowo_worker_source_http")
+    .help("Cinema-scrape HTTP attempts the worker made since boot, by country, source (the host of a roster " +
+      "scraper's site, or `other` for a host no scraper of the country names) and outcome (as " +
+      "kinowo_worker_http_total). Every retry is a separate attempt.")
+    .labelNames("country", "source", "outcome")
+    .register(registry)
+
   seed()
 
   /** Materialize every (country, phase, service, path, outcome) at 0 so each Grafana line
@@ -69,21 +81,32 @@ class WorkerHttpMetrics(countryCodes: Seq[String], registry: PrometheusRegistry)
   private def seed(): Unit =
     for (c <- countryCodes; (p, s) <- WorkerHttpMetrics.Service.grid; path <- HttpPath.all; o <- HttpOutcome.all)
       requests.labelValues(c, p, o, s, path)
+    // Only `other` is seeded: the roster's hosts are the whole fleet's and each country asks its own, so a source's
+    // series appears with its first attempt (an `increase` over a series that starts at 1 loses that one count).
+    for (c <- countryCodes; o <- HttpOutcome.all) sourceRequests.labelValues(c, WorkerHttpMetrics.Source.Other, o)
 
   /** A recorder bound to one country and call [[WorkerHttpMetrics.Phase]] — what a
    *  [[modules.wiring.WorkerWiring]] injects into that phase's [[tools.CountingHttpFetch]].
    *  The counter asks it [[HttpOutcomeRecorder.forRequest]] per attempt, which binds
    *  the `service` label, and [[HttpOutcomeRecorder.forPath]], which binds `path`; a bare
    *  `record` (no URL known, no path named) is the phase's default service and `other`. */
-  def recorderFor(country: String, phase: String): HttpOutcomeRecorder =
-    labelled(country, phase, WorkerHttpMetrics.Service.default(phase), HttpPath.Other)
+  def recorderFor(country: String, phase: String, sources: Set[String] = Set.empty): HttpOutcomeRecorder =
+    labelled(country, phase, WorkerHttpMetrics.Service.default(phase), HttpPath.Other, sources, None)
 
-  private def labelled(country: String, phase: String, service: String, path: String): HttpOutcomeRecorder =
+  /** `source` is the attempt's own `source` label, known once its URL is: only a cinema-site scrape has one. */
+  private def labelled(country: String, phase: String, service: String, path: String, sources: Set[String],
+                       source: Option[String]): HttpOutcomeRecorder =
     new HttpOutcomeRecorder {
-      def record(outcome: String): Unit = requests.labelValues(country, phase, outcome, service, path).inc()
-      override def forRequest(url: String): HttpOutcomeRecorder =
-        labelled(country, phase, WorkerHttpMetrics.Service.of(phase, url), path)
-      override def forPath(asked: String): HttpOutcomeRecorder = labelled(country, phase, service, asked)
+      def record(outcome: String): Unit = {
+        requests.labelValues(country, phase, outcome, service, path).inc()
+        source.foreach(s => sourceRequests.labelValues(country, s, outcome).inc())
+      }
+      override def forRequest(url: String): HttpOutcomeRecorder = {
+        val named = WorkerHttpMetrics.Service.of(phase, url)
+        labelled(country, phase, named, path, sources,
+          Option.when(phase == WorkerHttpMetrics.Phase.Scrape && named == ExternalService.Cinema)(WorkerHttpMetrics.Source.of(url, sources)))
+      }
+      override def forPath(asked: String): HttpOutcomeRecorder = labelled(country, phase, service, asked, sources, source)
     }
 
   /** Every cell's count now, whatever labels the family carries — what a CI recording leg dumps
@@ -105,6 +128,15 @@ object WorkerHttpMetrics {
 
     /** Every phase, for seeding the metric at 0. */
     val all: Seq[String] = Seq(Scrape, Enrich)
+  }
+
+  /** The `source` label of `kinowo_worker_source_http_total`: a roster scraper's host, or `other`. */
+  object Source {
+    val Other = "other"
+
+    /** `url`'s host when it is one of `sources` (the country's `scrapeHosts`), else [[Other]]: the label is never a URL
+     *  and never a host the roster does not name, so its cardinality is the roster's. */
+    def of(url: String, sources: Set[String]): String = UrlHost.of(url).filter(sources.contains).getOrElse(Other)
   }
 
   /** The `service` label: which external service an attempt reached, within its phase. */

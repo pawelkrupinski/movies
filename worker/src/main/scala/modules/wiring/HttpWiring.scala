@@ -66,7 +66,7 @@ trait HttpWiring { self: WorkerWiring =>
   protected def phaseFetch(phase: String): HttpFetch =
     new MonitoringHttpFetch(
       HttpWiring.pacedWire(
-        new CountingHttpFetch(sharedRealHttpLeaf, workerMetrics.httpMetrics.recorderFor(country.code, phase)),
+        new CountingHttpFetch(sharedRealHttpLeaf, workerMetrics.httpMetrics.recorderFor(country.code, phase, cinemaScraperCatalog.scrapeHosts)),
         configuration, pacingFleet, pacingClock, pacingSleep, workerMetrics.httpBreakers.meterFor(country.code, phase),
         breakerListener(phase), breakerMemory(phase), Some(hostWaitFor(phase))),
       uptimeMonitor, cinemaScraperCatalog.scrapeHosts)

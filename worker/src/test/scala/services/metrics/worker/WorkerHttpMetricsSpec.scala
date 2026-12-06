@@ -111,4 +111,26 @@ class WorkerHttpMetricsSpec extends AnyFlatSpec with Matchers {
     text should include ("""kinowo_worker_http_total{country="pl",outcome="http_401",path="other",phase="scrape",service="telegram"} 1""")
     text should not include ("""service="filmweb"} 1""")
   }
+
+  it should "count each cinema scrape attempt under its source host, `other` for a host the roster does not name, nothing for Telegram or enrich" in {
+    val registry = new PrometheusRegistry()
+    val sources  = Set("www.flicks.co.uk", "www.myvue.com")
+    val metrics  = new WorkerHttpMetrics(Seq("uk"), registry)
+    val scrape   = metrics.recorderFor("uk", Scrape, sources)
+    scrape.forRequest("https://www.flicks.co.uk/cinema/x/?a=1").forPath(HttpPath.Scrape).record(HttpOutcome.Http403)
+    scrape.forRequest("https://www.flicks.co.uk/cinema/y/").record(HttpOutcome.Http403)
+    scrape.forRequest("https://www.myvue.com/film").record(HttpOutcome.Success)
+    scrape.forRequest("https://unrostered.example/x").record(HttpOutcome.Http403)
+    scrape.forRequest("https://api.telegram.org/bot1/sendMessage").record(HttpOutcome.Success)
+    metrics.recorderFor("uk", Enrich, sources).forRequest("https://www.flicks.co.uk/z").record(HttpOutcome.Http403)
+
+    val text = render(registry)
+    text should include ("""kinowo_worker_source_http_total{country="uk",outcome="http_403",source="www.flicks.co.uk"} 2""")
+    text should include ("""kinowo_worker_source_http_total{country="uk",outcome="success",source="www.myvue.com"} 1""")
+    text should include ("""kinowo_worker_source_http_total{country="uk",outcome="http_403",source="other"} 1""")
+    // the label set is the roster's hosts plus `other`: no URL, no unrostered host, no enrich attempt
+    text should not include ("unrostered.example")
+    text.linesIterator.filter(_.startsWith("kinowo_worker_source_http_total{")).map(_.split("source=\"")(1).takeWhile(_ != '"')).toSet shouldBe
+      Set("www.flicks.co.uk", "www.myvue.com", "other")
+  }
 }

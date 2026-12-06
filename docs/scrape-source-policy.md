@@ -16,11 +16,13 @@ production) from 2026-12-02 and was asked 29,520 times in three days before it w
 ## How "every route for more than 24 h" is measured
 
 - **Signal (alert `ScrapeSourceBlocked`, `infra/nix/files/monitoring/rules/cinema-scrape.rules`):**
-  `kinowo_worker_http_total{phase="scrape",outcome="http_403"}` (`HttpOutcome.Http403`, "BLOCKED"). It fires per
-  country when 403s are at least 10% of that country's scrape attempts and at least 200 an hour, held for 24 hours.
-  It is `severity: warning`, `domain: third-party` (the daily digest). The metric carries no host label (`service` is
-  `cinema`), so the alert says a source is blocking, and the person finds which.
-- **Evidence to gather before deciding:** (a) the host: VictoriaLogs `country:<cc> "403"` counted by host, and the red
+  `kinowo_worker_source_http_total{country,source,outcome="http_403"}` (`HttpOutcome.Http403`, "BLOCKED"), the
+  cinema-scrape attempts counted by SOURCE: the request's host when a roster scraper names it
+  (`CinemaScraperCatalog.scrapeHosts`), `other` otherwise (`WorkerHttpMetrics.Source`). It fires per country and
+  source when at least 95% of the source's attempts over 6 h were 403 and there were at least 60 of them, held for
+  24 hours; `other` is no source. It is `severity: warning`, `domain: third-party` (the daily digest). The first
+  version read the country's 403 share and could not see one blocked source inside a big country.
+- **Evidence to gather before deciding:** (a) the venues on the alert's `source` host: the red
   venue rows on `/<cc>/uptime` grouped by source host (`CinemaScrapeFailureShareHigh` names the same shape sooner);
   (b) every route tried once by hand: direct, the residential proxy leg, any API or feed the source documents; (c) the
   venues that depend on it alone (`UkFeed`-style feed enum, the scraper catalogue) versus those with another source.

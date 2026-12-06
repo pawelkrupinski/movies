@@ -562,30 +562,48 @@ tests:
 
 
   # ────────────────────────────────────────────────────────────────────────────────────────────
-  # A SOURCE ANSWERING 403 TO THE SCRAPES FOR OVER A DAY (docs/scrape-source-policy.md). UK takes
-  # ~1,200 403s an hour against 6,000 successes (a 17% share, the shape flicks.co.uk had) from
-  # hour 2: pending for 24h, so it is quiet at 20h and fires at 28h. PL's handful of 403s (a
-  # 0.3% share) never fires. DE has the 403 volume but a 2% share of its large scrape traffic:
-  # quiet. ES is blocked for six hours only, then recovers: quiet.
+  # A SOURCE ANSWERING 403 TO THE SCRAPES FOR OVER A DAY (docs/scrape-source-policy.md), PER
+  # SOURCE. www.flicks.co.uk is refused on every attempt from hour 2: quiet at 20h, fires at 28h.
+  # A SMALL blocked source in the same country as a healthy chain fires too (the country-wide share
+  # it replaced would have read it as noise). Quiet: a healthy chain; a PL source with a few 403s
+  # among successes; a DE source refused 90% (under the 95% share); an ES source blocked for six
+  # hours only; a FR source below the volume floor (36 attempts per 6h); and the `other` bucket,
+  # which is no source.
   # ────────────────────────────────────────────────────────────────────────────────────────────
   - interval: 10m
     input_series:
-      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="uk",phase="scrape",service="cinema",path="scrape",outcome="http_403"}'
+      - series: 'kinowo_worker_source_http_total{job="kinowo-worker",country="uk",source="www.flicks.co.uk",outcome="http_403"}'
         values: '0x12 200+200x200'
-      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="uk",phase="scrape",service="cinema",path="scrape",outcome="success"}'
+      - series: 'kinowo_worker_source_http_total{job="kinowo-worker",country="uk",source="www.flicks.co.uk",outcome="success"}'
+        values: '0x212'
+      - series: 'kinowo_worker_source_http_total{job="kinowo-worker",country="uk",source="www.myvue.com",outcome="http_403"}'
+        values: '0+0x212'
+      - series: 'kinowo_worker_source_http_total{job="kinowo-worker",country="uk",source="www.myvue.com",outcome="success"}'
         values: '0+1000x212'
-      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="pl",phase="scrape",service="cinema",path="scrape",outcome="http_403"}'
-        values: '0+1x212'
-      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="pl",phase="scrape",service="cinema",path="scrape",outcome="success"}'
+      - series: 'kinowo_worker_source_http_total{job="kinowo-worker",country="uk",source="www.smallcinema.co.uk",outcome="http_403"}'
+        values: '0+12x212'
+      - series: 'kinowo_worker_source_http_total{job="kinowo-worker",country="uk",source="www.smallcinema.co.uk",outcome="success"}'
+        values: '0x212'
+      - series: 'kinowo_worker_source_http_total{job="kinowo-worker",country="pl",source="www.kino.pl",outcome="http_403"}'
+        values: '0+3x212'
+      - series: 'kinowo_worker_source_http_total{job="kinowo-worker",country="pl",source="www.kino.pl",outcome="success"}'
         values: '0+300x212'
-      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="de",phase="scrape",service="cinema",path="scrape",outcome="http_403"}'
-        values: '0+200x212'
-      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="de",phase="scrape",service="cinema",path="scrape",outcome="success"}'
-        values: '0+10000x212'
-      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="es",phase="scrape",service="cinema",path="scrape",outcome="http_403"}'
+      - series: 'kinowo_worker_source_http_total{job="kinowo-worker",country="de",source="www.cinemaxx.de",outcome="http_403"}'
+        values: '0+900x212'
+      - series: 'kinowo_worker_source_http_total{job="kinowo-worker",country="de",source="www.cinemaxx.de",outcome="success"}'
+        values: '0+100x212'
+      - series: 'kinowo_worker_source_http_total{job="kinowo-worker",country="es",source="www.cines.es",outcome="http_403"}'
         values: '0x6 200+200x36 7400x170'
-      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="es",phase="scrape",service="cinema",path="scrape",outcome="success"}'
-        values: '0+1000x212'
+      - series: 'kinowo_worker_source_http_total{job="kinowo-worker",country="es",source="www.cines.es",outcome="success"}'
+        values: '0x6 0+1000x206'
+      - series: 'kinowo_worker_source_http_total{job="kinowo-worker",country="fr",source="www.rare.fr",outcome="http_403"}'
+        values: '0+1x212'
+      - series: 'kinowo_worker_source_http_total{job="kinowo-worker",country="fr",source="www.rare.fr",outcome="success"}'
+        values: '0x212'
+      - series: 'kinowo_worker_source_http_total{job="kinowo-worker",country="uk",source="other",outcome="http_403"}'
+        values: '0+500x212'
+      - series: 'kinowo_worker_source_http_total{job="kinowo-worker",country="uk",source="other",outcome="success"}'
+        values: '0x212'
     alert_rule_test:
       - eval_time: 20h
         alertname: ScrapeSourceBlocked
@@ -593,7 +611,11 @@ tests:
       - eval_time: 28h
         alertname: ScrapeSourceBlocked
         exp_alerts:
-          - exp_labels: { domain: third-party, severity: warning, country: uk }
+          - exp_labels: { domain: third-party, severity: warning, country: uk, source: www.flicks.co.uk }
             exp_annotations:
-              summary: "uk: 16.67% of the cinema scrapes have been answered 403 for over a day -- a source is blocking us"
-              description: "At least a tenth of uk's cinema scrape requests, and 200 or more an hour, have been answered HTTP 403 (a block or a bot challenge) for twenty-four hours. Per docs/scrape-source-policy.md a source that refuses every route for more than a day is a person's retirement decision, made with the evidence: find the host (VictoriaLogs `country:uk \"403\"` counted by host, and the venues' red rows on /uk/uptime), try its routes once by hand -- never a Cloudflare, bot-detection or CAPTCHA bypass -- and, if none answers, retire it through RetiredSourceScraper as flicks.co.uk was (df70ba7c0d). A source that has a route that works is a new client, not a bypass."
+              summary: "uk: www.flicks.co.uk has answered 100% of our scrapes 403 for over a day -- it is blocking us"
+              description: "Nearly every cinema scrape request to www.flicks.co.uk (uk) has been answered HTTP 403 (a block or a bot challenge) for twenty-four hours. Per docs/scrape-source-policy.md a source that refuses every route for more than a day is a person's retirement decision, made with the evidence: see which venues scrape it (the red rows on /uk/uptime), try its routes once by hand -- never a Cloudflare, bot-detection or CAPTCHA bypass -- and, if none answers, retire it through RetiredSourceScraper as flicks.co.uk was (df70ba7c0d). A source that has a route that works is a new client, not a bypass."
+          - exp_labels: { domain: third-party, severity: warning, country: uk, source: www.smallcinema.co.uk }
+            exp_annotations:
+              summary: "uk: www.smallcinema.co.uk has answered 100% of our scrapes 403 for over a day -- it is blocking us"
+              description: "Nearly every cinema scrape request to www.smallcinema.co.uk (uk) has been answered HTTP 403 (a block or a bot challenge) for twenty-four hours. Per docs/scrape-source-policy.md a source that refuses every route for more than a day is a person's retirement decision, made with the evidence: see which venues scrape it (the red rows on /uk/uptime), try its routes once by hand -- never a Cloudflare, bot-detection or CAPTCHA bypass -- and, if none answers, retire it through RetiredSourceScraper as flicks.co.uk was (df70ba7c0d). A source that has a route that works is a new client, not a bypass."

@@ -357,32 +357,31 @@ groups:
       # RetiredSourceScraper, never bypassed. This alert is only the nudge; a person retires, with the
       # evidence the description lists.
       #
-      # `outcome="http_403"` is HttpOutcome.Http403, "BLOCKED". The counter has no host (its `service`
-      # is `cinema` for every scrape), so the alert is per country and the person finds the host. At least
-      # a tenth of the country's scrape attempts AND 200 an hour, so a few stray 403s among thousands of
-      # requests never reads as a block; held 24h, the policy's own number. `increase` over 1h bridges a
-      # worker restart.
-      #
-      # NOT REPLAYED: no per-country 403 share history was read to fit the 10% and 200/h floors; they are
-      # the policy's shape (flicks was ~17% of UK's scrapes at ~1,200/h), so the alert backtest reports
-      # its real firing rate and the fit is revised from it.
+      # PER SOURCE. A first version read the country's 403 share; one blocked venue inside a big country
+      # never reached its 10% and the alert stayed silent. `kinowo_worker_source_http_total` counts the
+      # cinema-scrape attempts by `source` (the host of a roster scraper, `other` for any other host;
+      # WorkerHttpMetrics.Source), so a source whose attempts are ALL refused shows whatever its size.
+      # `outcome="http_403"` is HttpOutcome.Http403, "BLOCKED". At least 95% of the source's attempts over
+      # 6h (a source scraped every few hours still has attempts in the window, which a 1h one would not)
+      # AND at least 60 of them (10 an hour: a pair of 403s on a rarely-asked source is no block), held 24h,
+      # the policy's own number. `other` is no source and is left out. `increase` bridges a worker restart.
       - alert: ScrapeSourceBlocked
         expr: >-
           (
-            sum by (country) (increase(kinowo_worker_http_total{phase="scrape",outcome="http_403"}[1h]))
+            sum by (country, source) (increase(kinowo_worker_source_http_total{source!="other",outcome="http_403"}[6h]))
             /
-            sum by (country) (increase(kinowo_worker_http_total{phase="scrape"}[1h]))
-          ) >= 0.1
+            sum by (country, source) (increase(kinowo_worker_source_http_total{source!="other"}[6h]))
+          ) >= 0.95
           and
-          sum by (country) (increase(kinowo_worker_http_total{phase="scrape",outcome="http_403"}[1h])) >= 200
+          sum by (country, source) (increase(kinowo_worker_source_http_total{source!="other",outcome="http_403"}[6h])) >= 60
         for: 24h
         labels:
           severity: warning
           domain: third-party
         annotations:
-          summary: "{{ $labels.country }}: {{ $value | humanizePercentage }} of the cinema scrapes have been answered 403 for over a day -- a source is blocking us"
+          summary: "{{ $labels.country }}: {{ $labels.source }} has answered {{ $value | humanizePercentage }} of our scrapes 403 for over a day -- it is blocking us"
           description: >-
-            At least a tenth of {{ $labels.country }}'s cinema scrape requests, and 200 or more an hour, have been answered HTTP 403 (a block or a bot challenge) for twenty-four hours. Per docs/scrape-source-policy.md a source that refuses every route for more than a day is a person's retirement decision, made with the evidence: find the host (VictoriaLogs `country:{{ $labels.country }} "403"` counted by host, and the venues' red rows on /{{ $labels.country }}/uptime), try its routes once by hand -- never a Cloudflare, bot-detection or CAPTCHA bypass -- and, if none answers, retire it through RetiredSourceScraper as flicks.co.uk was (df70ba7c0d). A source that has a route that works is a new client, not a bypass.
+            Nearly every cinema scrape request to {{ $labels.source }} ({{ $labels.country }}) has been answered HTTP 403 (a block or a bot challenge) for twenty-four hours. Per docs/scrape-source-policy.md a source that refuses every route for more than a day is a person's retirement decision, made with the evidence: see which venues scrape it (the red rows on /{{ $labels.country }}/uptime), try its routes once by hand -- never a Cloudflare, bot-detection or CAPTCHA bypass -- and, if none answers, retire it through RetiredSourceScraper as flicks.co.uk was (df70ba7c0d). A source that has a route that works is a new client, not a bypass.
 
       # -----------------------------------------------------------------------------------------
       # A CHAIN'S DETAIL ENRICHMENT IS FAILING.
