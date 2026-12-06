@@ -8,16 +8,6 @@ services.agreementasks.AgreementAsker	services.identity.vocabulary.Question
 services.agreementasks.AgreementAsker	services.tmdb.FamilyAnswerStore
 services.agreementasks.AgreementAsker	services.tmdb.QuestionMemory
 services.agreementasks.AgreementAsker	services.tmdb.QuestionPolicies
-services.agreementasks.AgreementQuestions	services.agreementasks.AgreementCatalogueQuestions
-services.agreementasks.AgreementQuestions	services.agreementasks.AgreementQuestionMetrics
-services.agreementasks.AgreementQuestions	services.agreementasks.FamilySource
-services.agreementasks.AgreementQuestions	services.identity.vocabulary.PosterAnswers
-services.agreementasks.AgreementQuestions	services.identity.vocabulary.Question
-services.agreementasks.AgreementQuestions	services.tasks.TaskQueue
-services.agreementasks.AgreementQuestions	services.tmdb.FamilyAnswerStore
-services.agreementasks.AgreementQuestions	services.tmdb.QuestionMemory
-services.agreementasks.AgreementQuestions	tools.HttpStatusException
-services.agreementasks.AgreementQuestions	tools.RequestedHost
 services.cinemas.common.FlicksClient	models.Showtime
 services.cinemas.common.FlicksClient	models.VenueClock
 services.cinemas.common.FlicksClient	services.cinemas.common.FilmDetail

@@ -2659,6 +2659,7 @@ tools.FleetHostPace	collaborator
 tools.FormEncoding	collaborator
 tools.ForwardingHttpFetch	collaborator
 tools.FutureAwait	data
+tools.GetFailures	data
 tools.GetOnlyHttpFetch	collaborator
 tools.GuardedWrite	data
 tools.Gunzip	data
@@ -2729,7 +2730,6 @@ tools.NoFields	collaborator
 tools.OffThreadInit	data
 tools.OgCardRenderer	collaborator
 tools.OrganisationName	data
-tools.OutcomeLoggedAbove	collaborator
 tools.PaceKnob	data
 tools.PacedHttpFetch	collaborator
 tools.ParallelDetailFetch	collaborator
@@ -2757,7 +2757,7 @@ tools.RefusedRedirectException	data
 tools.RelativeTime	data
 tools.RememberingDetailFetch	collaborator
 tools.RepeatedFailureLog	collaborator
-tools.RequestedHost	collaborator
+tools.RequestedHost	data
 tools.ResidentialProxy	data
 tools.ResidentialProxyProbe	collaborator
 tools.ResidentialShards	collaborator
