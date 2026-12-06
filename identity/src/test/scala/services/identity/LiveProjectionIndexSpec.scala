@@ -235,6 +235,23 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     live.unplaced shouldBe empty
   }
 
+  it should "not name a listing that left its venue's programme, kept only as an identity input, as one left on no film" in {
+    // prod 2026-12-06: 16 listings a scrape had just dropped (`Listing.kept`: it left, its title is still billed) were
+    // logged "still published, no film" by the deploy tick that retired their stores' slots — none was on the site
+    val live    = new LiveProjectionIndex(normalizer)
+    val listing = CinemaMovie(Movie("Lalka", releaseYear = Some(2026)), Multikino, None, None, None, Nil, Nil, Seq(Showtime(start, None)))
+    val read    = Seq(ProjectedListing.of(Listing.of(Multikino, listing, normalizer), listing))
+    val left    = read.map(p => p.copy(listing = p.listing.copy(kept = true)))
+    val at      = normalizer.slotKey(Multikino, read.head.listing.cleanTitle): models.Source
+    val f1      = StoredMovieRecord("Lalka", None, MovieRecord(tmdbId = Some(7), data = Map(at -> SourceData(title = Some("Lalka"),
+      rawTitle = Some("Lalka"), releaseYear = Some(2026)))), FilmId("f1"), Some("lalka|"))
+    val decided = Seq(ResolverDecision(read.map(_.listing.key), None, 0.9, ResolverDecision.Basis.Vetoed, Nil)())
+    live.update(Seq(Multikino.displayName -> read), read.map(_.listing.key), decided, Seq(f1), SpecYear)
+    live.update(Seq(Multikino.displayName -> left), left.map(_.listing.key), decided, Seq(f1), SpecYear)
+    live.written(Nil, Seq(FilmId("f1")), SpecYear) shouldBe empty
+    live.unplaced shouldBe empty
+  }
+
   it should "hold a listing read again under the new read's key object, in every map, not the first read's" in {
     // A venue read again — or a listing taken as the identity model's object — is an equal listing with another key
     // object. Each map kept the key it was first given: worker-us grew to ~2.6 key objects per listing.

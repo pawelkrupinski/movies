@@ -72,8 +72,8 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
    *  index saw it — none after it was built afresh, or when the film moved without the decision taking another. */
   def priorTake(key: ListingKey): Option[TakeChange.Prior] = replaced.get(key)
 
-  /** The listings still published that the last [[written]] moved off a stored film onto none: no take change, each a
-   *  take the site lost all the same ([[TakeChange.Unplaced]]). */
+  /** The listings still published (not [[Listing.kept]]: one that left its venue is no listing of the site) that the last
+   *  [[written]] moved off a stored film onto none: no take change, each a take the site lost all the same ([[TakeChange.Unplaced]]). */
   def unplaced: Seq[TakeChange.Unplaced] = unplacedLast
 
   /** The listing published under `key` before its venue last re-published it with other facts, as far as this index
@@ -352,7 +352,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     def placedAsWritten(k: ListingKey): Boolean = writtenInto.get(k).exists(id => entries.previousAt(k).exists(_.id == id))
     afterWrites ++= moved.filterNot(placedAsWritten)
     afterWrites ++= writtenInto.keysIterator.filterNot(placedAsWritten)
-    unplacedLast = moved.iterator.filter(k => entries.previousAt(k).isEmpty && entries.listingAt(k).isDefined)
+    unplacedLast = moved.iterator.filter(k => entries.previousAt(k).isEmpty && entries.listingAt(k).exists(!_.listing.kept))
       .flatMap(k => before.get(k).flatten.map(was => TakeChange.Unplaced(k, was.id, was.tmdbId))).toSeq.sortBy(_.listing)
     def wasPlaced(k: ListingKey): Boolean = before.get(k).fold(entries.previousAt(k).isDefined)(_.isDefined)
     // Whether a listing of a cluster was on a film before the writes, worked out once per cluster: a listing on none before
