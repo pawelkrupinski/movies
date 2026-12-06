@@ -367,7 +367,7 @@ OdeonCinemaLuxeLeicesterSquare	odeon	153	odeon-cinema-luxe-leicester-square
 OdeonCinemaLuxePutney	odeon	486	odeon-cinema-luxe-putney
 OdeonLuxeSwissCottage	odeon	838	odeon-luxe-swiss-cottage
 OdeonLuxeWestEnd	odeon	155	odeon-luxe-west-end
-OlympicCinemaBarnes	flicks	olympic-cinema-barnes	
+OlympicCinemaBarnes	cinemaCloud	https://www.olympiccinema.com	olympic-cinema-barnes
 EmpireCinemaSutton	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/sutton	empire-cinema-sutton
 Peckhamplex	peckhamplex	https://www.peckhamplex.london	peckhamplex
 PhoenixCinemaEastFinchley	savoy	https://www.phoenixcinema.co.uk/PhoenixCinemaLondon.dll/	phoenix-cinema-east-finchley
@@ -389,8 +389,8 @@ RooftopFilmClubStratfordRoofEast	flicks	rooftop-film-club-stratford-roof-east
 ScienceMuseumLondonImax	flicks	science-museum-london-imax	
 ArchlightCinemas	flicks	archlight-cinemas	
 TheArzner	savoy	https://thearzner.com/TheArzner.dll/	the-arzner
-TheCinemaAtSelfridges	flicks	the-cinema-at-selfridges	
-TheCinemaInThePowerStation	flicks	the-cinema-in-the-power-station	
+TheCinemaAtSelfridges	cinemaCloud	https://www.thecinemaatselfridges.com	the-cinema-at-selfridges
+TheCinemaInThePowerStation	cinemaCloud	https://www.thecinemainthepowerstation.com	the-cinema-in-the-power-station
 TheGardenCinema	savoyBoxOffice	https://bookings.thegardencinema.co.uk/TheGardenCinema.dll/	the-garden-cinema
 TheGatePicturehouseLondon	picturehouse	016	the-gate-picturehouse-london
 TheLightCinemasAddlestone	glitterfish	https://addlestone.thelight.co.uk	the-light-cinemas-addlestone

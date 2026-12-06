@@ -64,6 +64,7 @@ PRIMARY_ARGS = {
     "wixMixedEventsCinema": ("origin",),
     "kinoTeatr": ("origin",),
     "chiddingfoldCinema": ("origin",),
+    "cinemaCloud": ("origin",),
     "squarespaceCinema": ("origin", "path"),
     "veeziSessions": ("origin", "siteTokens"),
     "leighFilmFactory": ("origin",),
