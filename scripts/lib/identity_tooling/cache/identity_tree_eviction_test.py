@@ -8,7 +8,7 @@ import unittest
 from typing import List
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-from identity_tooling.cache.identity_tree_eviction import LAST_USED, CachedTree, TreeEviction, to_evict  # noqa: E402
+from identity_tooling.cache.identity_tree_eviction import LAST_USED, CachedTree, TreeEviction, budget, to_evict  # noqa: E402
 from seams.tool_clock import ManualClock  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from seams.tool_locks import InMemoryLockTable, Locks  # noqa: E402
@@ -47,6 +47,12 @@ class DecisionTest(unittest.TestCase):
 
     def test_when_every_excess_tree_is_protected_fewer_go_than_the_budget_asks(self) -> None:
         self.assertEqual([], self.decide(trees("a:30", "b:20", "c:1"), keep=1, in_use=frozenset({"a", "b", "c"})))
+
+
+class BudgetTest(unittest.TestCase):
+    def test_the_defaults_and_the_environments_override(self) -> None:
+        self.assertEqual((24, 3600), budget({}))
+        self.assertEqual((3, 0), budget({"KINOWO_IDENTITY_TREE_KEEP": "3", "KINOWO_IDENTITY_TREE_GRACE_SECONDS": "0"}))
 
 
 class EffectsTest(unittest.TestCase):

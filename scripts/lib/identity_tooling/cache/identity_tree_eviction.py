@@ -17,7 +17,7 @@ from __future__ import annotations
 import os
 import re
 from dataclasses import dataclass
-from typing import AbstractSet, List, Mapping, Sequence, Set
+from typing import AbstractSet, List, Mapping, Sequence, Set, Tuple
 
 from seams.tool_clock import Clock, SystemClock
 from seams.tool_files import Files
@@ -42,6 +42,11 @@ def is_tree(name: str) -> bool:
     return not name.endswith(HALF) and ".tar-" not in name
 
 
+def budget(env: Mapping[str, str]) -> Tuple[int, int]:
+    """(trees kept, grace in seconds), from the environment."""
+    return int(env.get(KEEP[0]) or KEEP[1]), int(env.get(GRACE[0]) or GRACE[1])
+
+
 def to_evict(trees: Sequence[CachedTree], in_use: AbstractSet[str], built: str, keep: int, now: float,
              grace: int) -> List[str]:
     whole = [t for t in trees if is_tree(t.name)]
@@ -59,7 +64,7 @@ class TreeEviction:
     def at(cache: str, files: Files, env: Mapping[str, str]) -> "TreeEviction":
         """The cache's own: its use locks beside the other locks, the budget from the environment, the real clock."""
         locks = Locks(KernelLockFiles.at(os.path.join(cache, LOCKS)))
-        keep, grace = (int(env.get(name) or default) for name, default in (KEEP, GRACE))
+        keep, grace = budget(env)
         return TreeEviction(files, locks, os.path.join(cache, "refs"), keep, grace, SystemClock())
 
     def use(self, name: str) -> None:
