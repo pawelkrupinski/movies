@@ -1883,17 +1883,21 @@ abstract class CountryConvergenceBehaviour(
         renamed.map(c => s"${c.slug} ← ${country.formerSlugs(c.slug).head} (${servedBefore(c).size} film(s))").mkString(", ") +
           s"; $renamedRows screening row(s) refiled"}")
 
+      // The model's decisions, read once a day: the day-one lag and awaits below read day one's, the denial crossings
+      // after the next day compare both days', listing by listing.
+      def decisionsNow() = w.identityModel.current(5.minutes).toSeq.flatMap(_.resolution.decisions)
+      def byListing(decisions: Seq[services.identity.measures.ResolverDecision]) = decisions.flatMap(d => d.members.map(_.toString -> d)).toMap
+      val dayOneDecisions = decisionsNow()
       // What each venue page an untouched film's day-one take still awaits left behind: stored, stamped, indexed, held
       // by a row -- so a take the next day settles names why the first day's rest did not.
       {
         val unchangedListings = unchanged.iterator.flatMap(r => r.record.data.toSeq.flatMap { case (s, d) => ListingKey.ofSource(s, d) }).toSet
         val enricherOf = w.detailEnrichers.groupBy(_.cinema.displayName)
         val heldRefs = w.movieCache.entries.iterator.flatMap(_._2.data.valuesIterator.flatMap(services.cinemas.common.DetailEnricher.nativeRefOf)).toSet
-        val dayOne  = w.identityModel.current(5.minutes).toSeq.flatMap(_.resolution.decisions)
-        val awaited = dayOne.filter(_.members.exists(unchangedListings)).flatMap(_.awaits).distinct
+        val awaited = dayOneDecisions.filter(_.members.exists(unchangedListings)).flatMap(_.awaits).distinct
         // Whether a move the next day makes was already the day-one model's take (the corpus lagged it) or not (the
         // model's own state lagged a whole resolve): each unchanged listing whose stored film is not the model's.
-        val modelTake = dayOne.flatMap(d => d.members.map(_.toString -> (d.film, d.headline))).toMap
+        val modelTake = byListing(dayOneDecisions).map { case (listing, d) => listing -> (d.film, d.headline) }
         CorpusDiff.modelAhead(unchanged.flatMap(r => r.record.data.toSeq.flatMap { case (s, d) => ListingKey.ofSource(s, d) }
             .map(key => (r.title, key.toString, r.record.tmdbId))), modelTake)
           .foreach(line => println(s"[${country.code}] day-one lag: $line"))
@@ -1967,6 +1971,11 @@ abstract class CountryConvergenceBehaviour(
           rewritten.sortBy(_.title).take(40).flatMap(r => afterBy.get(r.id).toSeq.flatMap(a =>
             NextDayReask.explain(r.record, a.record, dayOneAsks.dayOne(r.id, dayOneEnds)).map(line => s"  '${r.title}': $line")))
             .mkString("\n"))
+      // Reported, never failed: a take that crossed a denial between the days -- a one-day wrong take the new day's corpus
+      // cured, or a denial the new day lifted -- is named instead of hidden (docs/design/single-letter-search.md).
+      val crossings = CorpusDiff.denialCrossings(byListing(dayOneDecisions), byListing(decisionsNow()))
+      info(s"${country.displayName}: ${crossings.size} take(s) crossed a denial between the days" + crossings.take(40).mkString(":\n  ", "\n  ", ""))
+      crossings.take(40).foreach(line => println(s"[${country.code}] denial crossing: $line"))
       val all = renameLost ++ problems ++ churn
       withClue(s"${country.displayName}'s next day did not land cleanly:\n${all.mkString("\n")}\n") {
         all shouldBe empty

@@ -3,6 +3,7 @@ package services.movies
 import models.StoredMovieRecord
 
 import models.{Showtime, SourceData}
+import services.identity.measures.ResolverDecision
 
 /**
  * Renders WHAT differs between two corpora, for the clue on a failed
@@ -41,6 +42,23 @@ object CorpusDiff {
         s"'$title' ← $listing: stored ${tmdb.fold("no film")(id => s"tmdb $id")}, the day-one model takes ${taken.fold("no decision")(_._2)}")
     }
     lines.take(limit) ++ Option.when(lines.sizeIs > limit)(s"…and ${lines.size - limit} more listing(s)")
+  }
+
+  /** Each listing whose take CROSSED A DENIAL between two days: a film taken on one day, the cluster `Vetoed` on the
+   *  other -- a denial whose corpus threshold (a tag's or a banner's spread) the new day crossed, either way. `dayOne`
+   *  and `dayTwo` map each listing to the model's decision; a listing only one day holds crossed nothing. Sorted.
+   *  Verify scrape recording #96: PL "24. Festiwal TERRA - NOWA ZELANDIA - W POSZUKIWANIU KIWI" took "W." on day one,
+   *  and the tag denial cured it on day two -- a one-day wrong take this names instead of hiding
+   *  (docs/design/single-letter-search.md). */
+  def denialCrossings(dayOne: Map[String, ResolverDecision], dayTwo: Map[String, ResolverDecision]): Seq[String] = {
+    def vetoed(d: ResolverDecision) = d.basis == ResolverDecision.Basis.Vetoed
+    def why(d: ResolverDecision)    = d.explanation.headOption.fold("")(line => s": $line")
+    dayOne.toSeq.flatMap { case (listing, first) =>
+      dayTwo.get(listing).collect {
+        case next if first.film.isDefined && vetoed(next) => s"$listing: day one took ${first.headline}, day two vetoes it${why(next)}"
+        case next if vetoed(first) && next.film.isDefined => s"$listing: day one vetoed${why(first)}, day two takes ${next.headline}"
+      }
+    }.sorted
   }
 
   private def short(x: Any): String = {
