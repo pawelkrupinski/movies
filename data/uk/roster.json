@@ -93,7 +93,7 @@
    {"object": "OdeonCinemaBraehead", "displayName": "Odeon Cinema Braehead", "pillName": "Odeon Braehead", "flicks": "odeon-cinema-braehead", "primary": ["odeon", "615"]},
    {"object": "ShowcaseDeLuxPaisley", "displayName": "Showcase de Lux Paisley", "pillName": "Showcase de Lux Paisley", "flicks": "showcase-de-lux-paisley", "primary": ["showcase", "X06KC"]},
    {"object": "TheTowerDigitalArtsCenterHelensburgh", "displayName": "The Tower Digital Arts Center Helensburgh", "pillName": "The Tower Digital Arts Center Helensburgh", "flicks": "the-tower-digital-arts-center-scottish-submarine-centre"},
-   {"object": "WaterfrontGreenock", "displayName": "Waterfront Greenock", "pillName": "Waterfront Greenock", "flicks": "waterfront-greenock"}
+   {"object": "WaterfrontGreenock", "displayName": "Waterfront Greenock", "pillName": "Waterfront Greenock", "flicks": "waterfront-greenock", "primary": ["gatsbyBoxOffice", "https://www.waterfrontcinema.co.uk", "X077J"]}
   ]},
   {"group": "fermanagh", "venues": [
    {"object": "IMCCinemaEnniskillen", "displayName": "IMC Cinema Enniskillen", "pillName": "IMC Enniskillen", "flicks": "imc-cinema-enniskillen", "primary": ["imc", "https://imc.ie/Schedule/Enniskillen"]}
@@ -136,7 +136,7 @@
   ]},
   {"group": "isle-of-man", "venues": [
    {"object": "BroadwayCinemaVillaMarina", "displayName": "Broadway Cinema Villa Marina", "pillName": "Broadway Villa Marina", "flicks": "broadway-cinema-villa-marina", "primary": ["ticketsolve", "villagaiety"]},
-   {"object": "PalaceCinemasIsleOfMan", "displayName": "Palace Cinemas Isle of Man", "pillName": "Palace Isle of Man", "flicks": "palace-cinemas-isle-of-man"}
+   {"object": "PalaceCinemasIsleOfMan", "displayName": "Palace Cinemas Isle of Man", "pillName": "Palace Isle of Man", "flicks": "palace-cinemas-isle-of-man", "primary": ["veeziSessions", "https://ticketing.eu.veezi.com", "njvxyxv49n49mrr4xgetqrpfrw"]}
   ]},
   {"group": "armagh", "venues": [
    {"object": "OmniplexCraigavon", "displayName": "Omniplex Craigavon", "pillName": "Omniplex Craigavon", "flicks": "omniplex-craigavon", "primary": ["omniplex", "https://www.omniplexcinemas.co.uk/cinema/showtimes/craigavon"]}
@@ -320,7 +320,7 @@
    {"object": "VueCinemasHartlepool", "displayName": "Vue Cinemas Hartlepool", "pillName": "Vue Hartlepool", "flicks": "vue-cinemas-hartlepool-county", "primary": ["vue", "10035"]}
   ]},
   {"group": "dumfries-and-galloway", "venues": [
-   {"object": "LonsdaleCityCinemaAnnan", "displayName": "Lonsdale City Cinema Annan", "pillName": "Lonsdale City Annan", "flicks": "lonsdale-city-annan"},
+   {"object": "LonsdaleCityCinemaAnnan", "displayName": "Lonsdale City Cinema Annan", "pillName": "Lonsdale City Annan", "flicks": "lonsdale-city-annan", "primary": ["savoy", "https://annancinema.co.uk/LonsdaleAnnan.dll/"]},
    {"object": "RobertBurnsCentreFilmTheatre", "displayName": "Robert Burns Centre Film Theatre", "pillName": "Robert Burns Centre Film Theatre", "flicks": "robert-burns-centre-film-theatre-dumfries", "primary": ["squarespaceCinema", "https://rbcfilmtheatre.co.uk", "/all-listings"]},
    {"object": "TheCinemaNewtonStewart", "displayName": "The Cinema Newton Stewart", "pillName": "The Newton Stewart", "flicks": "the-cinema-newton-stewart", "primary": ["savoyBoxOffice", "https://newtonstewartcinema.savoysystems.co.uk/NewtonStewartCinema.dll/"]},
    {"object": "TheFullartonCastleDouglas", "displayName": "The Fullarton Castle Douglas", "pillName": "The Fullarton Castle Douglas", "flicks": "fullarton-castle-douglas", "primary": ["fullarton", "https://thefullarton.co.uk"]}
@@ -380,7 +380,7 @@
    {"object": "CurzonCinemaKingston", "displayName": "Curzon Cinema Kingston", "pillName": "Curzon Kingston", "flicks": "curzon-cinema-kingston", "primary": ["curzon", "KIN1"]},
    {"object": "CurzonCinemaMayfair", "displayName": "Curzon Cinema Mayfair", "pillName": "Curzon Mayfair", "flicks": "curzon-cinema-mayfair", "primary": ["curzon", "MAY1"]},
    {"object": "CurzonCinemaRichmond", "displayName": "Curzon Cinema Richmond", "pillName": "Curzon Richmond", "flicks": "curzon-cinema-richmond", "primary": ["curzon", "RIC1"]},
-   {"object": "CurzonCinemaSeaContainersMondrian", "displayName": "Curzon Cinema Sea Containers (Mondrian)", "pillName": "Curzon Sea Containers", "flicks": "curzon-cinema-sea-containers-mondrian"},
+   {"object": "CurzonCinemaSeaContainersMondrian", "displayName": "Curzon Cinema Sea Containers (Mondrian)", "pillName": "Curzon Sea Containers", "flicks": "curzon-cinema-sea-containers-mondrian", "primary": ["veeziSessions", "https://ticketing.eu.veezi.com", "2nCgk/HqU0+U8Yyr8O2GXA=="]},
    {"object": "CurzonCinemaVictoria", "displayName": "Curzon Cinema Victoria", "pillName": "Curzon Victoria", "flicks": "curzon-cinema-victoria", "primary": ["curzon", "VIC1"]},
    {"object": "CurzonSoho", "displayName": "Curzon Soho", "pillName": "Curzon Soho", "flicks": "curzon-soho", "primary": ["curzon", "SOH1"]},
    {"object": "CurzonWimbledon", "displayName": "Curzon Wimbledon", "pillName": "Curzon Wimbledon", "flicks": "curzon-wimbledon", "primary": ["curzon", "WIM1"]},
@@ -583,7 +583,7 @@
   {"group": "worcestershire", "venues": [
    {"object": "CastlemortonCinemaMortonMajestic", "displayName": "Castlemorton Cinema (Morton Majestic)", "pillName": "Castlemorton (Morton Majestic)", "flicks": "castlemorton-cinema-morton-majestic"},
    {"object": "FuturistCinema", "displayName": "Futurist Cinema", "pillName": "Futurist", "flicks": "lume-cinema-and-cafe", "primary": ["savoy", "https://futuristcinema.uk/FuturistCinema.dll/"]},
-   {"object": "MalvernTheatres", "displayName": "Malvern Theatres", "pillName": "Malvern Theatres", "flicks": "cinema-malvern"},
+   {"object": "MalvernTheatres", "displayName": "Malvern Theatres", "pillName": "Malvern Theatres", "flicks": "cinema-malvern", "primary": ["eventsCalendarCinema", "https://www.visitthemalverns.org", "cinema"]},
    {"object": "Number8Pershore", "displayName": "Number 8 Pershore", "pillName": "Number 8 Pershore", "flicks": "number-8-pershore", "primary": ["ticketsolve", "number8"]},
    {"object": "OdeonCinemaWorcester", "displayName": "Odeon Cinema Worcester", "pillName": "Odeon Worcester", "flicks": "odeon-cinema-worcester", "primary": ["odeon", "282"]},
    {"object": "RegalCinemaEvesham", "displayName": "Regal Cinema Evesham", "pillName": "Regal Evesham", "flicks": "regal-evesham"},
@@ -853,7 +853,7 @@
    {"object": "VueCinemasCwmbran", "displayName": "Vue Cinemas Cwmbran", "pillName": "Vue Cwmbran", "flicks": "vue-cinemas-cwmbran", "primary": ["vue", "10067"]}
   ]},
   {"group": "fife", "venues": [
-   {"object": "AdamSmithTheatreKirkcaldy", "displayName": "Adam Smith Theatre Kirkcaldy", "pillName": "Adam Smith Theatre Kirkcaldy", "flicks": "adam-smith-theatre-kirkcaldy"},
+   {"object": "AdamSmithTheatreKirkcaldy", "displayName": "Adam Smith Theatre Kirkcaldy", "pillName": "Adam Smith Theatre Kirkcaldy", "flicks": "adam-smith-theatre-kirkcaldy", "primary": ["spektrix", "onfife", "Adam Smith Theatre"]},
    {"object": "KinoGlenrothes", "displayName": "Kino Glenrothes", "pillName": "Kino Glenrothes", "flicks": "kino-glenrothes"},
    {"object": "OdeonCinemaDunfermline", "displayName": "Odeon Cinema Dunfermline", "pillName": "Odeon Dunfermline", "flicks": "odeon-cinema-dunfermline", "primary": ["odeon", "508"]}
   ]},
@@ -987,7 +987,7 @@
    {"object": "CampbeltownPictureHouse", "displayName": "Campbeltown Picture House", "pillName": "Campbeltown Picture House", "flicks": "campbeltown-picture-house", "primary": ["indy", "11", "https://www.campbeltownpicturehouse.co.uk"]},
    {"object": "DiscoveryCentreCinemaRothesay", "displayName": "Discovery Centre Cinema Rothesay", "pillName": "Discovery Centre Rothesay", "flicks": "discovery-theatre-rothesay", "primary": ["indy", "168", "https://www.wintergardencinemabute.co.uk"]},
    {"object": "OmniplexClydebankFormerlyEmpire", "displayName": "Omniplex Clydebank (formerly Empire)", "pillName": "Omniplex Clydebank (formerly Empire)", "flicks": "empire-cinema-clydebank", "primary": ["omniplex", "https://www.omniplexcinemas.co.uk/cinema/showtimes/glasgow-clydebank"]},
-   {"object": "StudioCinemaDunoon", "displayName": "Studio Cinema Dunoon", "pillName": "Studio Dunoon", "flicks": "studio-dunoon"}
+   {"object": "StudioCinemaDunoon", "displayName": "Studio Cinema Dunoon", "pillName": "Studio Dunoon", "flicks": "studio-dunoon", "primary": ["savoyBoxOffice", "https://studiocinema.savoysystems.co.uk/StudioCinema.dll/"]}
   ]}
  ]
 }

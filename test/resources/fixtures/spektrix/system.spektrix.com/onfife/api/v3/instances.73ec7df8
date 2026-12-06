@@ -1,0 +1,156 @@
+[
+ {
+  "isOnSale": true,
+  "planId": "2012AQKBBHVVRMSKLTBNNBPRDLMHSKVHL",
+  "priceList": {
+   "id": "136201AVHBTQNGRLTPQMVTBTCBNBHTPPS"
+  },
+  "event": {
+   "id": "101201AKQDJBPLLQCKLJCTLCMQDHDTGBQ"
+  },
+  "start": "2026-12-09T14:00:00",
+  "startUtc": "2026-12-09T14:00:00",
+  "startSellingAtWeb": "2026-11-05T10:00:00",
+  "startSellingAtWebUtc": "2026-11-05T10:00:00Z",
+  "stopSellingAtWeb": "2026-12-09T13:45:00",
+  "stopSellingAtWebUtc": "2026-12-09T13:45:00Z",
+  "webInstanceId": null,
+  "cancelled": false,
+  "id": "135001AVHSBNQNMCNLGCRGSMBJLGHSKSP",
+  "hasBestAvailableOverlay": false,
+  "bestAvailableMode": "SeatSelectionOnly",
+  "showAllUnreservedAreas": false
+ },
+ {
+  "isOnSale": true,
+  "planId": "1643ADKPJLNGHKVLQRVVBMVMVQBNBNSVM",
+  "priceList": {
+   "id": "128401AGMGPBBJDGBTSDDVTQPHSVBTBCL"
+  },
+  "event": {
+   "id": "89601AKRVVCJTBRTNVLJGHCGGBSNHMHQH"
+  },
+  "start": "2026-12-19T11:00:00",
+  "startUtc": "2026-12-19T11:00:00",
+  "startSellingAtWeb": "2026-09-07T15:00:00",
+  "startSellingAtWebUtc": "2026-09-07T14:00:00Z",
+  "stopSellingAtWeb": "2026-12-19T10:00:00",
+  "stopSellingAtWebUtc": "2026-12-19T10:00:00Z",
+  "webInstanceId": null,
+  "cancelled": false,
+  "id": "121201AHPHPNSQQJHPPSRJMMRLQPSRGMB",
+  "hasBestAvailableOverlay": false,
+  "bestAvailableMode": "SeatSelectionOnly",
+  "showAllUnreservedAreas": false
+ },
+ {
+  "isOnSale": true,
+  "planId": "1643ADKPJLNGHKVLQRVVBMVMVQBNBNSVM",
+  "priceList": {
+   "id": "128401AGMGPBBJDGBTSDDVTQPHSVBTBCL"
+  },
+  "event": {
+   "id": "89601AKRVVCJTBRTNVLJGHCGGBSNHMHQH"
+  },
+  "start": "2026-12-19T13:30:00",
+  "startUtc": "2026-12-19T13:30:00",
+  "startSellingAtWeb": "2026-09-07T15:00:00",
+  "startSellingAtWebUtc": "2026-09-07T14:00:00Z",
+  "stopSellingAtWeb": "2026-12-19T12:30:00",
+  "stopSellingAtWebUtc": "2026-12-19T12:30:00Z",
+  "webInstanceId": null,
+  "cancelled": false,
+  "id": "121401AQNSNQMVPDBLKSGRKHBMJMJDSSG",
+  "hasBestAvailableOverlay": false,
+  "bestAvailableMode": "SeatSelectionOnly",
+  "showAllUnreservedAreas": false
+ },
+ {
+  "isOnSale": true,
+  "planId": "1639ARJMJSPVMSPJHSHMVJNKVTMGLTBMK",
+  "priceList": {
+   "id": "9602ACVHCKNRTRHBHPRRGHNNQMVKVKPVH"
+  },
+  "event": {
+   "id": "90802AJTKPVKQPBLNCNBHPPCCBHDPSTDD"
+  },
+  "start": "2027-01-22T19:00:00",
+  "startUtc": "2027-01-22T19:00:00",
+  "startSellingAtWeb": "2026-09-10T10:00:00",
+  "startSellingAtWebUtc": "2026-09-10T09:00:00Z",
+  "stopSellingAtWeb": "2027-01-22T18:45:00",
+  "stopSellingAtWebUtc": "2027-01-22T18:45:00Z",
+  "webInstanceId": null,
+  "cancelled": false,
+  "id": "123402AKPVVMLJQMSSJCHRSDBNGMGDGJS",
+  "hasBestAvailableOverlay": false,
+  "bestAvailableMode": "SeatSelectionOnly",
+  "showAllUnreservedAreas": false
+ },
+ {
+  "isOnSale": true,
+  "planId": "1644AKJHBCBNLNQNRNLNLRLVKNJGVCPNQ",
+  "priceList": {
+   "id": "111001ANTCDJDHBHGBVLDTVRJMGTJMBPQ"
+  },
+  "event": {
+   "id": "79801AMDTQSCPLKTTHTHCSBCKQRGGLQLB"
+  },
+  "start": "2027-02-05T19:30:00",
+  "startUtc": "2027-02-05T19:30:00",
+  "startSellingAtWeb": "2026-07-24T10:00:00",
+  "startSellingAtWebUtc": "2026-07-24T09:00:00Z",
+  "stopSellingAtWeb": "2027-02-05T18:30:00",
+  "stopSellingAtWebUtc": "2027-02-05T18:30:00Z",
+  "webInstanceId": null,
+  "cancelled": false,
+  "id": "107201ALHRSDHBGKRGTBPKHQNTRKCSGBS",
+  "hasBestAvailableOverlay": true,
+  "bestAvailableMode": "SeatSelectionOnly",
+  "showAllUnreservedAreas": false
+ },
+ {
+  "isOnSale": true,
+  "planId": "1640ANQMQDMSDNVQDMCPHVQKLQMMVQLJK",
+  "priceList": {
+   "id": "110801ADSKLMTLQBKGSVJMJVVJTPPQTJS"
+  },
+  "event": {
+   "id": "79601ASCTKDBCBKCCCJCJDVJJNHDMCPQK"
+  },
+  "start": "2027-02-27T20:00:00",
+  "startUtc": "2027-02-27T20:00:00",
+  "startSellingAtWeb": "2026-07-15T10:00:00",
+  "startSellingAtWebUtc": "2026-07-15T09:00:00Z",
+  "stopSellingAtWeb": "2027-02-27T19:00:00",
+  "stopSellingAtWebUtc": "2027-02-27T19:00:00Z",
+  "webInstanceId": null,
+  "cancelled": false,
+  "id": "107001APCDPPVRLGLJBTJNGBPQJDPNJMQ",
+  "hasBestAvailableOverlay": false,
+  "bestAvailableMode": "SeatSelectionOnly",
+  "showAllUnreservedAreas": false
+ },
+ {
+  "isOnSale": false,
+  "planId": "1644AKJHBCBNLNQNRNLNLRLVKNJGVCPNQ",
+  "priceList": {
+   "id": "140601ATLDRJSJKQMLTJSHKQKSRNHRHTD"
+  },
+  "event": {
+   "id": "105601APTPHLJKSMTGQBNNSHLRQNDCNSB"
+  },
+  "start": "2027-09-11T14:30:00",
+  "startUtc": "2027-09-11T13:30:00",
+  "startSellingAtWeb": "2026-12-27T10:00:00",
+  "startSellingAtWebUtc": "2026-12-27T10:00:00Z",
+  "stopSellingAtWeb": "2027-09-11T13:30:00",
+  "stopSellingAtWebUtc": "2027-09-11T12:30:00Z",
+  "webInstanceId": null,
+  "cancelled": false,
+  "id": "139801AGNQKSSLKVSMPHSBQDBKDDRVSGH",
+  "hasBestAvailableOverlay": true,
+  "bestAvailableMode": "SeatSelectionOnly",
+  "showAllUnreservedAreas": false
+ }
+]

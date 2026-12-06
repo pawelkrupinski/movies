@@ -363,7 +363,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 93
+    retired should have size 86
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -384,7 +384,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   }
 
   // Fourteen of those venues are Curzon's, read off its Vista ocapi (`CurzonClientSpec`): Curzon Chelsea has no venue
-  // here, and Clevedon and Sea Containers have no site in Curzon's own roster.
+  // here, and Clevedon has no site in Curzon's own roster (Sea Containers sells through Veezi's sessions pages).
   it should "read the Curzon venues off Curzon's Vista ocapi, as a chain no longer awaiting a source" in {
     val curzon = catalog().all.collect { case client: CurzonClient => client }
     curzon should have size 14
@@ -392,7 +392,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     curzon.foreach(_.listingFeed shouldBe ListingFeed.Chain)
     curzon.flatMap(_.scrapeHosts).toSet shouldBe Set("digital-api.curzon.com")
     curzon.map(_.siteId).distinct should have size 14
-    val unmatched = Seq("CurzonCinemaClevedon", "CurzonCinemaSeaContainersMondrian").map(name => catalog().all.find(_.cinema == UkRoster(name)).value)
+    val unmatched = Seq("CurzonCinemaClevedon").map(name => catalog().all.find(_.cinema == UkRoster(name)).value)
     unmatched.foreach(_.awaitingSource shouldBe true)
   }
 
@@ -583,9 +583,9 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     jacro should have size 6
     jacro.find(_.cinema == UkRoster("WestwayCinemaFrome")).value.sourceUrl.value shouldBe "https://sandbcinemas.co.uk/frome/"
     val veezi = all.collect { case client: VeeziSessionsClient => client }
-    veezi should have size 3
+    veezi should have size 5   // + the Palace Isle of Man and Curzon Sea Containers (2026-12-06)
     veezi.flatMap(_.scrapeHosts).toSet shouldBe Set("ticketing.eu.veezi.com")
-    veezi.flatMap(_.sourceUrl).distinct should have size 3   // one host, a sessions page of each venue's own
+    veezi.flatMap(_.sourceUrl).distinct should have size 5   // one host, a sessions page of each venue's own
     val own = all.filter(c => c.isInstanceOf[HolyheadCinemaClient] || c.isInstanceOf[BridlingtonForumClient])
     own should have size 2
     own.find(_.cinema == UkRoster("ForumBridlington")).value.scrapeHosts shouldBe Set("www.bridforum.com", "eu.internet-ticketing.com")
@@ -608,7 +608,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     ilkley.sourceUrl.value shouldBe "https://book.ilkleycinema.co.uk/IlkleyCinema.dll/"
     ilkley.fetch().flatMap(_.showtimes) should have size 166
     val savoyVenues = c.all.collect { case s: SavoyClient => s.cinema }
-    savoyVenues should have size 74
+    savoyVenues should have size 76
   }
 
   // The ICA never had a showtime from Flicks; its Spektrix box office sells two months
@@ -626,7 +626,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     // Derby QUAD's box office files its films bare; its own pages carry the rest.
     c.all.find(_.cinema == UkRoster("QuadDerby")).value shouldBe a [QuadDerbyClient]
     val spektrixVenues = c.all.collect { case s: SpektrixClient => s.cinema }
-    spektrixVenues should have size 52
+    spektrixVenues should have size 53
   }
 
   // Theatr Mwldan's three screens never had a Flicks showtime; its Ticketsolve feed sells

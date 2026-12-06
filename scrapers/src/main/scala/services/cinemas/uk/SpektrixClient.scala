@@ -90,9 +90,23 @@ class SpektrixClient(
   override protected def venueEventMarkers: Seq[Regex] = TicketProducts
 
   protected def fetchUnfiltered(): Seq[CinemaMovie] = {
-    val day = today
-    parse(array(eventsUrl(client, day)), array(instancesUrl(client, day)), cinema, day, venue, wholeProgramme)
+    val day       = today
+    val events    = array(eventsUrl(client, day))
+    val instances = array(instancesUrl(client, day))
+    parse(events, instances, cinema, day, venue, wholeProgramme, planVenues(events, instances))
   }
+
+  /** The building of each plan (a room's seating) a venue-filtered client cannot place by an attribute ([[planIdsToPlace]]): the
+   *  client's `venues` list and one small `plans/<id>` answer each. Nothing is asked of a client that names its buildings itself. */
+  private def planVenues(events: JsArray, instances: JsArray): Map[String, String] =
+    Some(planIdsToPlace(events, instances, wholeProgramme)).filter(_.nonEmpty).filter(_ => venue.isDefined).fold(Map.empty[String, String]) { plans =>
+      val names = array(venuesUrl(client)).value.collect { case o: JsObject => o }
+        .flatMap(o => jsonText(o \ "id").zip(jsonText(o \ "name"))).toMap
+      plans.flatMap { id =>
+        val plan = HttpRead.jsonObject(http, planUrl(client, id))(ReadOutcome.Answered(_)).required
+        jsonText(plan \ "venue" \ "id").flatMap(names.get).map(id -> _)
+      }.toMap
+    }
 
   private def array(url: String): JsArray =
     HttpRead.jsonArray(http, url)(ReadOutcome.Answered(_)).required
@@ -107,6 +121,11 @@ object SpektrixClient {
 
   def instancesUrl(client: String, from: LocalDate): String =
     s"$BaseUrl/$client/api/v3/instances?startFrom=$from"
+
+  def venuesUrl(client: String): String = s"$BaseUrl/$client/api/v3/venues"
+
+  /** One plan (a room's seating): small, unlike the client's whole `plans` list (56 MB at On Fife). */
+  def planUrl(client: String, planId: String): String = s"$BaseUrl/$client/api/v3/plans/$planId"
 
   /** A word that files an event as a film: "Film", "Films", "Cinema", "Screen",
    *  "Screenings", "Movies". Word-bounded, so "Filmmaker Talks" is not one. */
@@ -171,16 +190,14 @@ object SpektrixClient {
   private case class Slot(event: JsObject, title: String, showtime: Showtime)
 
   def parse(events: JsArray, instances: JsArray, cinema: Cinema, today: LocalDate,
-            venue: Option[String] = None, wholeProgramme: Boolean = false): Seq[CinemaMovie] = {
-    val all  = events.value.toSeq.collect { case o: JsObject => o }
-    val byId = (if (wholeProgramme) all else filmsOf(all))
-      .flatMap(e => (e \ "id").asOpt[String].map(_ -> e)).toMap
+            venue: Option[String] = None, wholeProgramme: Boolean = false, planVenues: Map[String, String] = Map.empty): Seq[CinemaMovie] = {
+    val byId = filmEventsById(events, wholeProgramme)
 
     val slots = for {
       instance <- instances.value.toSeq.collect { case o: JsObject => o }
       if !(instance \ "cancelled").asOpt[Boolean].contains(true)
       event    <- (instance \ "event" \ "id").asOpt[String].flatMap(byId.get).toSeq
-      if venue.forall(isIn(_, instance, event))
+      if venue.forall(isIn(_, instance, event, planVenues))
       title    <- jsonText(event \ "name").map(titleOf(_, event)).filter(_.nonEmpty).toSeq
       start    <- (instance \ "start").asOpt[String].flatMap(s => Try(LocalDateTime.parse(s)).toOption).toSeq
       if !start.toLocalDate.isBefore(today)
@@ -210,7 +227,8 @@ object SpektrixClient {
         showtimes   = showtimes,
         externalIds = (event \ "id").asOpt[String].map("spektrix" -> _).toMap,
         trailerUrl  = attributes(event, TrailerAttribute).find(_.toLowerCase(Locale.ROOT).startsWith("http")),
-        ageRating   = attributes(event, RatingAttribute).flatMap(Bbfc.findFirstIn).headOption.map(_.toUpperCase(Locale.ROOT))
+        ageRating   = attributes(event, RatingAttribute).flatMap(Bbfc.findFirstIn).headOption.orElse(certificateOf(title))
+                        .map(_.toUpperCase(Locale.ROOT))
       )
     }
   }
@@ -227,9 +245,27 @@ object SpektrixClient {
       case _                      => false
     }
 
-  /** Whether the performance — or, when it names none, its event — is in `venue`. */
-  private def isIn(venue: String, instance: JsObject, event: JsObject): Boolean =
-    Some(venuesNamed(instance)).filter(_.nonEmpty).getOrElse(venuesNamed(event)).exists(_.equalsIgnoreCase(venue))
+  private def filmEventsById(events: JsArray, wholeProgramme: Boolean): Map[String, JsObject] = {
+    val all = events.value.toSeq.collect { case o: JsObject => o }
+    (if (wholeProgramme) all else filmsOf(all)).flatMap(e => (e \ "id").asOpt[String].map(_ -> e)).toMap
+  }
+
+  /** Whether the performance is in `venue`: the building its own attribute names, else its event's, else (a client that files
+   *  none, On Fife) the building of the plan it is booked in. */
+  private def isIn(venue: String, instance: JsObject, event: JsObject, planVenues: Map[String, String]): Boolean =
+    Some(venuesNamed(instance)).filter(_.nonEmpty).orElse(Some(venuesNamed(event)).filter(_.nonEmpty))
+      .getOrElse((instance \ "planId").asOpt[String].flatMap(planVenues.get).toSeq).exists(_.equalsIgnoreCase(venue))
+
+  /** The plans of the film performances that name no building by an attribute: the ones whose building is read off the plan. */
+  def planIdsToPlace(events: JsArray, instances: JsArray, wholeProgramme: Boolean): Seq[String] = {
+    val byId = filmEventsById(events, wholeProgramme)
+    (for {
+      instance <- instances.value.toSeq.collect { case o: JsObject => o }
+      event    <- (instance \ "event" \ "id").asOpt[String].flatMap(byId.get)
+      if venuesNamed(instance).isEmpty && venuesNamed(event).isEmpty
+      plan     <- (instance \ "planId").asOpt[String]
+    } yield plan).distinct
+  }
 
   private def venuesNamed(o: JsObject): Seq[String] = o.fields.collect {
     case (VenueAttribute(_), JsString(value)) if value.trim.nonEmpty => value.trim
@@ -267,6 +303,11 @@ object SpektrixClient {
     else Some(lines.drop(if (heading >= 0) heading + 1 else sheet.size).mkString("\n").replace(' ', ' ').trim)
       .filter(_.nonEmpty)
   }
+
+  /** The certificate a box office bills in the event's name, "Miracle on 34th Street (U)" (On Fife, which keeps none in an attribute). */
+  private val BilledCertificate = s"""(?i)\\(\\s*(${BbfcCertificate.alternation(BbfcCertificate.Public)})\\s*\\)\\s*$$""".r
+
+  private def certificateOf(title: String): Option[String] = BilledCertificate.findFirstMatchIn(title).map(_.group(1))
 
   private val BareYear = """\s*(?:18|19|20)\d{2}\s*""".r
 

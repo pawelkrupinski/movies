@@ -10039,6 +10039,8 @@ services.cinemas.uk.SpektrixClient$$anon$1
 services.cinemas.uk.SpektrixClient$$anon$2
 services.cinemas.uk.SpektrixClient$$anon$3
 services.cinemas.uk.SpektrixClient$$anon$4
+services.cinemas.uk.SpektrixClient$$anon$5
+services.cinemas.uk.SpektrixClient$$anon$6
 services.cinemas.uk.SpektrixClient$Slot
 services.cinemas.uk.SpektrixClient$Slot$
 services.cinemas.uk.SquarespaceCinemaClient
@@ -10127,6 +10129,8 @@ services.cinemas.uk.UkFeed$Flicks
 services.cinemas.uk.UkFeed$Flicks$
 services.cinemas.uk.UkFeed$Fullarton
 services.cinemas.uk.UkFeed$Fullarton$
+services.cinemas.uk.UkFeed$GatsbyBoxOffice
+services.cinemas.uk.UkFeed$GatsbyBoxOffice$
 services.cinemas.uk.UkFeed$Glitterfish
 services.cinemas.uk.UkFeed$Glitterfish$
 services.cinemas.uk.UkFeed$GwynHall

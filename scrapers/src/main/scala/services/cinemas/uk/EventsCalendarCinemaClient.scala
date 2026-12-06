@@ -18,17 +18,18 @@ class EventsCalendarCinemaClient(
   source: HttpFetch,
   origin: String,
   venue:  Cinema,
-  clock:  () => Instant
+  clock:  () => Instant,
+  category: Option[String] = None
 ) extends OriginSiteClient(source, origin, venue, clock) {
 
   protected def films(today: LocalDate): Seq[CinemaMovie] = {
-    val first = HttpRead.page(http, EventsCalendarCinemaClient.eventsUrl(base, today, 1))
-    val rest  = (2 to EventsCalendarCinemaParser.totalPages(first)).map(n => HttpRead.page(http, EventsCalendarCinemaClient.eventsUrl(base, today, n)))
+    val first = HttpRead.page(http, EventsCalendarCinemaClient.eventsUrl(base, today, 1, category))
+    val rest  = (2 to EventsCalendarCinemaParser.totalPages(first)).map(n => HttpRead.page(http, EventsCalendarCinemaClient.eventsUrl(base, today, n, category)))
     EventsCalendarCinemaParser.films(first +: rest, cinema, today)
   }
 }
 
 object EventsCalendarCinemaClient {
-  def eventsUrl(base: String, today: LocalDate, page: Int): String =
-    s"$base/wp-json/tribe/events/v1/events?per_page=50&start_date=$today&page=$page"
+  def eventsUrl(base: String, today: LocalDate, page: Int, category: Option[String] = None): String =
+    s"$base/wp-json/tribe/events/v1/events?per_page=50&start_date=$today&page=$page${category.fold("")(c => s"&categories=$c")}"
 }

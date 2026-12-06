@@ -74,7 +74,7 @@ TheatrColwyn	ticketsolve	theatrcolwyn	theatr-colwyn-colwyn-bay
 OdeonCinemaBraehead	odeon	615	odeon-cinema-braehead
 ShowcaseDeLuxPaisley	showcase	X06KC	showcase-de-lux-paisley
 TheTowerDigitalArtsCenterHelensburgh	flicks	the-tower-digital-arts-center-scottish-submarine-centre	
-WaterfrontGreenock	flicks	waterfront-greenock	
+WaterfrontGreenock	gatsbyBoxOffice	https://www.waterfrontcinema.co.uk|X077J	waterfront-greenock
 IMCCinemaEnniskillen	imc	https://imc.ie/Schedule/Enniskillen	imc-cinema-enniskillen
 BirksAberfeldy	indy	3|https://tickets.birkscinema.co.uk	birks-aberfeldy
 ChalmersFilmhouseArbroath	indy	23|https://www.chalmersfilmhouse.co.uk	chalmers-arbroath-cinema
@@ -107,7 +107,7 @@ TheRexCinemaBerkhamsted	savoyBoxOffice	http://therexberkhamsted.savoysystems.co.
 VueCinemasWatford	vue	10023	vue-cinemas-watford
 Watersmeet	ticketsolve	watersmeet-tickets	watersmeet
 BroadwayCinemaVillaMarina	ticketsolve	villagaiety	broadway-cinema-villa-marina
-PalaceCinemasIsleOfMan	flicks	palace-cinemas-isle-of-man	
+PalaceCinemasIsleOfMan	veeziSessions	https://ticketing.eu.veezi.com|njvxyxv49n49mrr4xgetqrpfrw	palace-cinemas-isle-of-man
 OmniplexCraigavon	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/craigavon	omniplex-craigavon
 ArtrixBromsgrove	flicks	artrix-bromsgrove	
 CineworldBroadStreetBirmingham	cineworld	x079j-cineworld-cinema-birmingham-broad-street	cineworld-broad-street-birmingham
@@ -255,7 +255,7 @@ OdeonLuxeDurham	odeon	859	odeon-luxe-durham-county
 ShowcaseCinemaDeLuxTeesside	showcase	X06JP	showcase-cinema-de-lux-stockton-on-tees
 VueCinemasDarlington	vue	10090	vue-cinemas-darlington
 VueCinemasHartlepool	vue	10035	vue-cinemas-hartlepool-county
-LonsdaleCityCinemaAnnan	flicks	lonsdale-city-annan	
+LonsdaleCityCinemaAnnan	savoy	https://annancinema.co.uk/LonsdaleAnnan.dll/	lonsdale-city-annan
 RobertBurnsCentreFilmTheatre	squarespaceCinema	https://rbcfilmtheatre.co.uk|/all-listings	robert-burns-centre-film-theatre-dumfries
 TheCinemaNewtonStewart	savoyBoxOffice	https://newtonstewartcinema.savoysystems.co.uk/NewtonStewartCinema.dll/	the-cinema-newton-stewart
 TheFullartonCastleDouglas	fullarton	https://thefullarton.co.uk	fullarton-castle-douglas
@@ -311,7 +311,7 @@ CurzonCinemaHoxton	curzon	HOX1	curzon-cinema-hoxton
 CurzonCinemaKingston	curzon	KIN1	curzon-cinema-kingston
 CurzonCinemaMayfair	curzon	MAY1	curzon-cinema-mayfair
 CurzonCinemaRichmond	curzon	RIC1	curzon-cinema-richmond
-CurzonCinemaSeaContainersMondrian	flicks	curzon-cinema-sea-containers-mondrian	
+CurzonCinemaSeaContainersMondrian	veeziSessions	https://ticketing.eu.veezi.com|2nCgk/HqU0+U8Yyr8O2GXA==	curzon-cinema-sea-containers-mondrian
 CurzonCinemaVictoria	curzon	VIC1	curzon-cinema-victoria
 CurzonSoho	curzon	SOH1	curzon-soho
 CurzonWimbledon	curzon	WIM1	curzon-wimbledon
@@ -496,7 +496,7 @@ VueEdinburghOceanTerminal	vue	10010	vue-ocean-terminal-edinburgh
 VueEdinburghOmniCentre	vue	10038	vue-omni-centre-edinburgh
 CastlemortonCinemaMortonMajestic	flicks	castlemorton-cinema-morton-majestic	
 FuturistCinema	savoy	https://futuristcinema.uk/FuturistCinema.dll/	lume-cinema-and-cafe
-MalvernTheatres	flicks	cinema-malvern	
+MalvernTheatres	eventsCalendarCinema	https://www.visitthemalverns.org|cinema	cinema-malvern
 Number8Pershore	ticketsolve	number8	number-8-pershore
 OdeonCinemaWorcester	odeon	282	odeon-cinema-worcester
 RegalCinemaEvesham	flicks	regal-evesham	
@@ -724,7 +724,7 @@ MaximeCinemaBlackwood	admitOnePanels	https://blackwood.picturedromecinemas.co.uk
 RiverfrontNewport	flicks	riverfront-newport	
 SavoyTheatreMonmouth	ticketsolveLayout	monmouth-savoy|Unreserved Seating	savoy-monmouth
 VueCinemasCwmbran	vue	10067	vue-cinemas-cwmbran
-AdamSmithTheatreKirkcaldy	flicks	adam-smith-theatre-kirkcaldy	
+AdamSmithTheatreKirkcaldy	spektrix	onfife|Adam Smith Theatre	adam-smith-theatre-kirkcaldy
 KinoGlenrothes	flicks	kino-glenrothes	
 OdeonCinemaDunfermline	odeon	508	odeon-cinema-dunfermline
 CineworldYork	cineworld	x12iw-cineworld-cinema-york	cineworld-york
@@ -834,4 +834,4 @@ VueCinemasSwansea	vue	10058	vue-cinemas-swansea
 CampbeltownPictureHouse	indy	11|https://www.campbeltownpicturehouse.co.uk	campbeltown-picture-house
 DiscoveryCentreCinemaRothesay	indy	168|https://www.wintergardencinemabute.co.uk	discovery-theatre-rothesay
 OmniplexClydebankFormerlyEmpire	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/glasgow-clydebank	empire-cinema-clydebank
-StudioCinemaDunoon	flicks	studio-dunoon	
+StudioCinemaDunoon	savoyBoxOffice	https://studiocinema.savoysystems.co.uk/StudioCinema.dll/	studio-dunoon

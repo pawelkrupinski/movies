@@ -111,8 +111,9 @@ object UkFeed {
   final case class HolyheadCinema(origin: String) extends FilmPageSite
   /** The Forum Bridlington: its cinema page, the box office's start page and each film's page ([[BridlingtonForumClient]]). */
   final case class BridlingtonForum(origin: String) extends FilmPageSite
-  /** A cinema on a WordPress "The Events Calendar" calendar, by the site's origin with its WordPress path ([[EventsCalendarCinemaClient]]). */
-  final case class EventsCalendarCinema(origin: String) extends FilmPageSite
+  /** A cinema on a WordPress "The Events Calendar" calendar, by the site's origin with its WordPress path, and the event category
+   *  holding its films when the calendar is a town's or a theatre's whole one ([[EventsCalendarCinemaClient]]). */
+  final case class EventsCalendarCinema(origin: String, category: Option[String] = None) extends FilmPageSite
   /** A venue on the newer Admit One site template: its home page's films and each film's details page ([[AdmitOneDetailsClient]]). */
   final case class AdmitOneDetails(origin: String) extends FilmPageSite
   /** Queen's Film Theatre Belfast's own site: its all-films page and each film's page ([[QftBelfastClient]]). */
@@ -146,6 +147,9 @@ object UkFeed {
   final case class Spektrix(client: String, building: Option[String], wholeProgramme: Boolean = false) extends BoxOffice
   /** A Ticketsolve client, and which of its shows are films: its own filing or a seating layout's. */
   final case class Ticketsolve(client: String, programme: TicketsolveClient.Programme = TicketsolveClient.Programme.Filed) extends BoxOffice
+  /** An independent cinema on Webedia's Gatsby box office (the platform Cineworld, Showcase and Everyman run on), by its own host and the
+   *  platform's venue id ([[services.cinemas.common.GatsbyBoxOfficeClient]]). */
+  final case class GatsbyBoxOffice(origin: String, theaterId: String) extends BoxOffice
   /** Derby QUAD's Spektrix with its own detail pages ([[QuadDerbyClient]], built for that one venue). */
   case object QuadDerby extends BoxOffice
   /** One of the BFI's two London venues on its cinemas site ([[BfiCinemasClient]]). */
@@ -174,7 +178,7 @@ object UkFeed {
     "lewesDepot"     -> (LewesDepot(_)),
     "holyheadCinema" -> (HolyheadCinema(_)),
     "bridlingtonForum" -> (BridlingtonForum(_)),
-    "eventsCalendarCinema" -> (EventsCalendarCinema(_)),
+    "eventsCalendarCinema" -> (EventsCalendarCinema(_, None)),
     "admitOneDetails" -> (AdmitOneDetails(_)),
     "qftBelfast" -> (QftBelfast(_)),
     "stamfordArts" -> (StamfordArts(_)),
@@ -227,6 +231,8 @@ object UkFeed {
   /** [[parse]]'s kinds that take two: a Spektrix client and its building, an Indy venue's site id and origin. */
   private val TwoArguments: Map[String, (String, String) => UkFeed] = Map(
     "spektrix" -> ((client, building) => Spektrix(client, Some(building))),
+    "eventsCalendarCinema" -> ((origin, category) => EventsCalendarCinema(origin, Some(category))),
+    "gatsbyBoxOffice" -> (GatsbyBoxOffice(_, _)),
     "ticketsolveLayout" -> ((client, layout) => Ticketsolve(client, TicketsolveClient.Programme.InLayout(layout))),
     "indy"     -> (Indy(_, _)),
     "electricCinema" -> (ElectricCinema(_, _)),

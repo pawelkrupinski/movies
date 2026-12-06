@@ -19,13 +19,25 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
       s"SRC $c|${c.displayName}|${c.pillName}|${c.opening}|${c.hashCode}|${c.slug}|${v.primary}|${v.flicksFallback}"
     }.mkString("\n")
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(dump.getBytes(StandardCharsets.UTF_8))
-    digest.map("%02x".format(_)).mkString shouldBe "ed7283a745df2492ce520204aab7feb5ef6b67e6927242527dd059d274208be6"
+    digest.map("%02x".format(_)).mkString shouldBe "abc1a4546f74aded3bfe7579d4addec2b0aeb6878cf7037e1a720ffe5edcf848"
   }
 
   it should "hold the roster's own venue instances, each once" in {
     UkSourcesData.venues.map(_.cinema) should contain theSameElementsInOrderAs UkRoster.all
     UkSourcesData.venues.find(_.cinema eq UkRoster("JunctionGoole")).map(_.primary) shouldBe
       Some(UkFeed.Spektrix("junctiongoole", None))
+  }
+
+  it should "scrape the venues moved off the retired flicks.co.uk from their own sources (2026-12-06)" in {
+    def primary(venue: String) = UkSourcesData.venues.find(_.cinema eq UkRoster(venue)).map(_.primary)
+    val veezi = "https://ticketing.eu.veezi.com"
+    primary("LonsdaleCityCinemaAnnan") shouldBe Some(UkFeed.Savoy("https://annancinema.co.uk/LonsdaleAnnan.dll/"))
+    primary("StudioCinemaDunoon") shouldBe Some(UkFeed.SavoyBoxOffice("https://studiocinema.savoysystems.co.uk/StudioCinema.dll/"))
+    primary("PalaceCinemasIsleOfMan") shouldBe Some(UkFeed.VeeziSessions(veezi, "njvxyxv49n49mrr4xgetqrpfrw"))
+    primary("CurzonCinemaSeaContainersMondrian") shouldBe Some(UkFeed.VeeziSessions(veezi, "2nCgk/HqU0+U8Yyr8O2GXA=="))
+    primary("MalvernTheatres") shouldBe Some(UkFeed.EventsCalendarCinema("https://www.visitthemalverns.org", Some("cinema")))
+    primary("AdamSmithTheatreKirkcaldy") shouldBe Some(UkFeed.Spektrix("onfife", Some("Adam Smith Theatre")))
+    primary("WaterfrontGreenock") shouldBe Some(UkFeed.GatsbyBoxOffice("https://www.waterfrontcinema.co.uk", "X077J"))
   }
 
   "UkFeed.parse" should "build each kind from its arguments, a Spektrix building optional" in {
@@ -49,6 +61,8 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
     UkFeed.parse("bridlingtonForum", Seq("https://www.bridforum.com")) shouldBe UkFeed.BridlingtonForum("https://www.bridforum.com")
     UkFeed.parse("veeziSessions", Seq("https://ticketing.eu.veezi.com", "a,b")) shouldBe UkFeed.VeeziSessions("https://ticketing.eu.veezi.com", "a,b")
     UkFeed.parse("eventsCalendarCinema", Seq("https://totnescinema.co.uk/03")) shouldBe UkFeed.EventsCalendarCinema("https://totnescinema.co.uk/03")
+    UkFeed.parse("eventsCalendarCinema", Seq("https://www.visitthemalverns.org", "cinema")) shouldBe UkFeed.EventsCalendarCinema("https://www.visitthemalverns.org", Some("cinema"))
+    UkFeed.parse("gatsbyBoxOffice", Seq("https://www.waterfrontcinema.co.uk", "X077J")) shouldBe UkFeed.GatsbyBoxOffice("https://www.waterfrontcinema.co.uk", "X077J")
     UkFeed.parse("qftBelfast", Seq("https://queensfilmtheatre.com")) shouldBe UkFeed.QftBelfast("https://queensfilmtheatre.com")
     UkFeed.parse("admitOneDetails", Seq("https://brunswickmoviebowl.admit-one.eu")) shouldBe UkFeed.AdmitOneDetails("https://brunswickmoviebowl.admit-one.eu")
     UkFeed.parse("spektrixCinema", Seq("tynesidecinema")) shouldBe UkFeed.Spektrix("tynesidecinema", None, wholeProgramme = true)

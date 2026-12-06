@@ -72,7 +72,9 @@ class GatsbyBoxOfficeClient(
   venuePath: Option[String] = None,
   today:     => LocalDate,
   // The rating system the brand's `certificate` field speaks: BBFC for the UK brands, MPA for the US.
-  ageRatings: Set[String]   = GatsbyBoxOfficeParser.BbfcCertificates
+  ageRatings: Set[String]   = GatsbyBoxOfficeParser.BbfcCertificates,
+  // A brand's venues are a chain's (one backend, no per-cinema fallback); an independent on the platform's own host is its own source.
+  feed:      ListingFeed    = ListingFeed.Chain
 ) extends CinemaScraper with play.api.Logging {
 
   import GatsbyBoxOfficeClient._
@@ -82,7 +84,7 @@ class GatsbyBoxOfficeClient(
   /** Both brands are national chains fed by one central box-office backend, so
    *  the Filmweb per-cinema fallback shouldn't shadow them (see
    *  `FallbackEligibility`). */
-  override def listingFeed: ListingFeed = ListingFeed.Chain
+  override def listingFeed: ListingFeed = feed
 
   override def sourceUrl: Option[String] = venuePath.map(p => s"$baseUrl$p")
   // The venue path is optional; the platform's own theatre id always identifies it.
