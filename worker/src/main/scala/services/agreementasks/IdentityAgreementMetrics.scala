@@ -140,10 +140,17 @@ final class IdentityAgreementMetrics(countryCodes: Seq[String], registry: Promet
       open.labelValues(country, AgreementQuestionMetrics.TmdbRecord).set(applied.undated.toDouble)
       resolves.labelValues(country).inc(applied.resolves.toDouble)
       validated.labelValues(country, "read").inc(applied.validated.toDouble)
-      validated.labelValues(country, "drifted").inc(applied.drifted.toDouble)
+      recordDrifts(country, applied.driftedReads)
       seconds.labelValues(country).set(applied.seconds)
-      applied.driftedReads.foreach(IdentityAgreementMetrics.logDrift(country, _))
     }
+  }
+
+  /** THE one place a drifted verdict is counted and logged, so the counter and the line the alert points at cannot
+   *  diverge: one increment and one WARN per drifted verdict, naming its first moved read. */
+  private def recordDrifts(country: String, moved: Seq[services.identity.vocabulary.Memo.Moved]): Unit = {
+    val verdicts = IdentityAgreementMetrics.firstReadPerVerdict(moved)
+    validated.labelValues(country, "drifted").inc(verdicts.size.toDouble)
+    verdicts.foreach(IdentityAgreementMetrics.logDrift(country, _))
   }
 
   /** The open series' label for the posters the model takes' corrections wait on. */
@@ -186,6 +193,10 @@ object IdentityAgreementMetrics {
   def drift(country: String, moved: services.identity.vocabulary.Memo.Moved): String =
     s"identity agreement validation drifted: country=$country verdict=${moved.key} kind=${moved.dependency.kindLabel} " +
       s"question=${services.identity.vocabulary.Dependency.encode(moved.dependency)} recorded=${moved.recorded} reread=${moved.now.fold("none")(_.toString)}"
+
+  /** One moved read per drifted verdict (its first): a verdict whose several reads moved is still one drift. */
+  def firstReadPerVerdict(moved: Seq[services.identity.vocabulary.Memo.Moved]): Seq[services.identity.vocabulary.Memo.Moved] =
+    moved.groupBy(_.key).values.map(_.head).toSeq.sortBy(_.key)
 
   private def logDrift(country: String, moved: services.identity.vocabulary.Memo.Moved): Unit = logger.warn(drift(country, moved))
 

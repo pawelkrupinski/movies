@@ -75,4 +75,42 @@ class IdentityAgreementMetricsSpec extends AnyFlatSpec with Matchers {
       s"identity agreement validation drifted: country=uk verdict=c7 kind=lookup-tmdb-Answer-Candidate " +
         s"question=${services.identity.vocabulary.Dependency.encode(search)} recorded=5 reread=none")
   }
+
+  private val search = services.identity.vocabulary.Dependency.Lookup(services.identity.vocabulary.Dependency.Via.Tmdb,
+    services.identity.vocabulary.Dependency.Aspect.Answer, services.identity.vocabulary.Question.Candidate(services.identity.vocabulary.CandidateQuery.Title("dune")))
+
+  "a drifted validation" should "add one count and one WARN line per drifted verdict, carrying the alert's fields" in {
+    val registry = new PrometheusRegistry()
+    val stage    = new IdentityAgreementMetrics(Nil, registry).stage("uk")
+    val moved    = Seq(services.identity.vocabulary.Memo.Moved("c7", search, 5L, None), services.identity.vocabulary.Memo.Moved("c7", search, 6L, Some(7L)),
+      services.identity.vocabulary.Memo.Moved("c9", search, 8L, Some(9L)))
+    val events = tools.LogCapture.thisThread("services.agreementasks.IdentityAgreementMetrics")(
+      stage.applied(AgreementStage.Applied(0, 0, 0, 0, 0, Map.empty, 0, 0, 0.0, validated = 4, driftedReads = moved)))
+    sample(render(registry), "kinowo_worker_identity_agreement_validated_total", """country="uk",result="drifted"""") shouldBe Some(2.0)
+    events.map(_.getLevel.toString) shouldBe Seq("WARN", "WARN")
+    events.map(_.getFormattedMessage) shouldBe Seq(
+      IdentityAgreementMetrics.drift("uk", moved(0)), IdentityAgreementMetrics.drift("uk", moved(2)))
+    events.head.getFormattedMessage should (include("country=uk") and include("verdict=c7") and include("kind=lookup-tmdb-Answer-Candidate") and
+      include("question=") and include("recorded=5") and include("reread=none"))
+  }
+
+  it should "log and count nothing when no read moved" in {
+    val registry = new PrometheusRegistry()
+    val stage    = new IdentityAgreementMetrics(Nil, registry).stage("uk")
+    val events   = tools.LogCapture.thisThread("services.agreementasks.IdentityAgreementMetrics")(
+      stage.applied(AgreementStage.Applied(0, 0, 0, 0, 0, Map.empty, 0, 0, 0.0, validated = 4)))
+    events shouldBe empty
+    sample(render(registry), "kinowo_worker_identity_agreement_validated_total", """country="uk",result="drifted"""") shouldBe Some(0.0)
+  }
+
+  "the drifted counter" should "be incremented at one site, the helper that also logs" in {
+    val sources = tools.ScalaSourceScan.scalaFiles(tools.ScalaSourceScan.MainRoots).map(p => p -> java.nio.file.Files.readString(p))
+    val bumps   = sources.filter(_._2.matches("(?s).*\"drifted\"\\)\\.inc\\(.*"))
+    bumps.map(_._1.getFileName.toString) shouldBe Seq("IdentityAgreementMetrics.scala")
+    val text = bumps.head._2
+    "\"drifted\"\\)\\.inc\\(".r.findAllIn(text).size shouldBe 1
+    val helper = text.substring(text.indexOf("private def recordDrifts"), text.indexOf("private val CorrectionPoster"))
+    helper should (include("\"drifted\").inc(") and include("logDrift("))
+    "logDrift\\(".r.findAllIn(text).size shouldBe 2 // the definition and the helper's one call
+  }
 }

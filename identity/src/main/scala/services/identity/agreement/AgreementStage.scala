@@ -345,8 +345,11 @@ object AgreementStage {
                            finds: Int, resolves: Int, seconds: Double, takenPoster: Int = 0, posterVetoed: Int = 0, posters: Int = 0,
                            takenBroadcast: Int = 0, takenFilled: Int = 0, takenCatalogue: Int = 0, catalogue: Int = 0, undated: Int = 0,
                            withdrawn: Int = 0, corrected: Int = 0, correcting: Int = 0, correctionPosters: Int = 0,
-                           events: Int = 0, incomplete: Int = 0, validated: Int = 0, drifted: Int = 0,
-                           driftedReads: Seq[services.identity.vocabulary.Memo.Moved] = Nil)
+                           events: Int = 0, incomplete: Int = 0, validated: Int = 0,
+                           driftedReads: Seq[services.identity.vocabulary.Memo.Moved] = Nil) {
+    /** The kept verdicts found drifted: one per verdict, however many of its reads moved. */
+    def drifted: Int = driftedReads.map(_.key).distinct.size
+  }
   object Applied {
     /** What an apply at `pass` came to: its `decisions`, the questions it left `wanted`, the clusters `waiting` and the
      *  verdicts `held` (decided under `decidedUnder`, or still to be decided again), and how long it took. */
@@ -374,7 +377,7 @@ object AgreementStage {
         withdrawn = taken(ResolverDecision.Basis.Withdrawn), corrected = taken(ResolverDecision.Basis.Corrected),
         correcting = pass.correcting.size, correctionPosters = pass.correctionPosters.size,
         events = taken(ResolverDecision.Basis.Event),
-        incomplete = held().count(_.rules != decidedUnder), validated = pass.validated.read, drifted = pass.validated.drifted,
+        incomplete = held().count(_.rules != decidedUnder), validated = pass.validated.read,
         driftedReads = pass.validated.moved)
     }
   }
