@@ -9,7 +9,7 @@ import models.*
 import play.api.Logging
 import play.api.libs.json.{JsArray, JsObject, JsValue}
 import services.cinemas.common.ScraperParse
-import services.cinemas.common.{CinemaScraper, OnlyMovieEventsFilter, ListingPages, ScrapeHorizon, SingleSiteScraper}
+import services.cinemas.common.{CinemaScraper, ListingPages, ListingReads, OnlyMovieEventsFilter, ScrapeHorizon, SingleSiteScraper}
 import services.titles.FormatTags
 import services.titles.NonMovieEventClassifier
 import tools.{HttpFetch, HttpRead, ReadOutcome}
@@ -132,7 +132,7 @@ class MsiClient(
       .orElse(filmLabel.map(cleanTitleStripLabel))
       .getOrElse(cleanTitle)
 
-  protected def fetchUnfiltered(): Seq[CinemaMovie] = {
+  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] = {
     val (found, namesLabelsFeed) = monthSlots()
     val labels = if (labelsWanted(found, namesLabelsFeed, otherVenueLocations)) readLabels() else EventLabels.Empty
     MsiScraper.toMovies(ownFilmSlots(found, labels, otherVenueLocations), cinema)
@@ -147,7 +147,7 @@ class MsiClient(
    *  screenings"). The typical venue still costs three or four requests rather
    *  than twenty-four. See [[ScrapeHorizon.liveMonths]] for the stop rule, and
    *  why a month that FAILS to fetch counts as blank. */
-  private def monthSlots(): (Seq[MsiScraper.RawSlot], Boolean) = {
+  private def monthSlots()(using ListingReads): (Seq[MsiScraper.RawSlot], Boolean) = {
     val attempts = Seq.newBuilder[Try[String]]
     val slots    = Seq.newBuilder[MsiScraper.RawSlot]
     var namesLabelsFeed = false

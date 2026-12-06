@@ -7,7 +7,7 @@ import scala.util.Try
 
 import models.*
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{CinemaScraper, OnlyMovieEventsFilter, DayPickerProgramme, SlotsToMovies, ScrapeClock, ScrapeImages}
+import services.cinemas.common.{CinemaScraper, DayPickerProgramme, ListingReads, OnlyMovieEventsFilter, ScrapeClock, ScrapeImages, SlotsToMovies}
 import services.titles.FormatTags
 import tools.HttpFetch
 
@@ -50,7 +50,7 @@ class IksorisRepertoireClient(
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(origin.value)
   override def sourceUrl: Option[String] = Some(dayUrl(origin, today))
 
-  protected def fetchUnfiltered(): Seq[CinemaMovie] =
+  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] =
     parse(DayPickerProgramme.read(s"iksoris-${cinema.slug}", http, origin.value, today, dayUrl(origin, _))(pickerDays), cinema)
 }
 

@@ -1,7 +1,7 @@
 package services.cinemas.pl
 
 import models.{Cinema, CinemaMovie, Multikino}
-import services.cinemas.common.{CinemaScraper, ListingFeed}
+import services.cinemas.common.{CinemaScraper, ListingFeed, ListingReads}
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
 
@@ -43,7 +43,7 @@ class MultikinoClient(
   override def listingFeed: ListingFeed = ListingFeed.Chain
   override def chainVenueId: Option[String] = Some(cinemaId)
 
-  def fetch(): Seq[CinemaMovie] = MultikinoParser.parse(getApiWithRetry(), cinema, titles)
+  def fetch()(using ListingReads): Seq[CinemaMovie] = MultikinoParser.parse(getApiWithRetry(), cinema, titles)
 
   private def getApiWithRetry(): String =
     HttpRead.pageAfterWarmup(http, apiUrl)(HttpRead.page(_, HomeUrl))

@@ -18,5 +18,5 @@ abstract class ListingPageScraper(http: HttpFetch, pageUrl: String, publicUrl: S
 
   override def sourceUrl: Option[String] = Some(publicUrl)
 
-  def fetch(): Seq[CinemaMovie] = parsePage(HttpRead.page(http, pageUrl))
+  def fetch()(using ListingReads): Seq[CinemaMovie] = parsePage(HttpRead.page(http, pageUrl))
 }

@@ -9,7 +9,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ScrapeClock, ScrapeImages, ScraperParse}
+import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeImages, ScraperParse}
 import services.cinemas.common.{SluggedScreening, SlotsToMovies}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
@@ -32,7 +32,7 @@ class AmondoClient(http: HttpFetch
 
   protected def siteUrl: String = BaseUrl
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val document = Jsoup.parse(HttpRead.page(http, RepertoireUrl))
 
     val slots = document.select("div[id^=schedule-]").asScala.toSeq.flatMap { pane =>

@@ -29,6 +29,7 @@ import scala.collection.mutable
 import scala.concurrent.duration._
 import scala.jdk.CollectionConverters._
 import scala.util.{Random, Try}
+import services.cinemas.common.ListingReads
 
 /**
  * The per-country fixpoint guard. `ReScrapeIdempotencySpec` asks this question of
@@ -1919,7 +1920,7 @@ abstract class CountryConvergenceBehaviour(
         val scrapers = w.cinemaScrapers.map(_.cinema).sortBy(_.displayName).map { c =>
           if (throwing.contains(c)) new services.cinemas.common.CinemaScraper {
             val cinema: Cinema = c
-            def fetch(): Seq[CinemaMovie] = throw new java.io.IOException(s"next day: ${c.displayName} is down")
+            def fetch()(using ListingReads): Seq[CinemaMovie] = throw new java.io.IOException(s"next day: ${c.displayName} is down")
             def scrapeHosts: Set[String] = Set.empty
           }
           else services.cinemas.common.PreScrapedCinemaScraper.replaying(c, if (blank.contains(c)) Nil else reported.getOrElse(c, Nil))

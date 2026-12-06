@@ -10,7 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.ScrapeClock
-import services.cinemas.common.{OnlyMovieEventsFilter, ScrapedSlot, SlotsToMovies, SingleSiteScraper}
+import services.cinemas.common.{ListingReads, OnlyMovieEventsFilter, ScrapedSlot, SingleSiteScraper, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -49,7 +49,7 @@ class VisualTicketClient(
 
   protected def siteUrl: String = baseUrl
 
-  protected def fetchUnfiltered(): Seq[CinemaMovie] =
+  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] =
     VisualTicketClient.parse(HttpRead.page(http, s"$baseUrl/"), cinema, locationId, baseUrl)
 }
 

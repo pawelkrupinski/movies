@@ -3,7 +3,7 @@ package services.cinemas.uk
 import java.time.LocalDate
 
 import models.*
-import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, ScrapeHorizon, ListingFeed}
+import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, ListingFeed, ListingReads, ScrapeHorizon}
 import tools.HttpStatusException
 
 /**
@@ -64,14 +64,14 @@ abstract class VistaClient(
    *  event/advance dates months out), so we fetch only those — no request per empty day. A fetch failure (or a
    *  missing token) THROWS, failing the whole scrape as a normal recorded outcome, which keeps
    *  the venue's last-known listing rather than narrowing it to a guess. */
-  def planChunks(): Seq[String] =
+  def planChunks()(using ListingReads): Seq[String] =
     parser.parseScreeningDates(source.screeningDates(siteId), siteId)
       .filter(ScrapeHorizon.includes(today))
       .map(_.toString)
 
   /** Fetch + parse ONE business date's showtimes into that day's films. Throws
    *  on failure so only this date's chunk task reschedules (the per-day retry). */
-  def fetchChunk(dateKey: String): Seq[CinemaMovie] =
+  def fetchChunk(dateKey: String)(using ListingReads): Seq[CinemaMovie] =
     parser.parseShowtimes(source.showtimes(siteId, dateKey), cinema, siteId)
 }
 

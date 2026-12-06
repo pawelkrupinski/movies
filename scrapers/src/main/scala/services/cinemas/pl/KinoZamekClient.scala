@@ -8,7 +8,7 @@ import scala.util.{Success, Try}
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{OnlyMovieEventsFilter, ListingPages}
 import tools.Whitespace.collapsedSpaces
@@ -90,7 +90,7 @@ class KinoZamekClient(
   // MSI portal that mixed in concerts and workshops.
   protected def siteUrl: String = ListingUrl
 
-  protected def fetchUnfiltered(): Seq[CinemaMovie] = {
+  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] = {
     val urls = eventUrls(HttpRead.page(http, ListingUrl))
 
     // Per-event fetches are best-effort: one flaky page must not throw away the

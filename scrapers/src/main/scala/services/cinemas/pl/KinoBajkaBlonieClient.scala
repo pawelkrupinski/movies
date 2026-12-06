@@ -9,7 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import play.api.libs.json.Json
-import services.cinemas.common.{AgeRating, ScrapeHorizon, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{AgeRating, ListingPages, ListingReads, ScrapeClock, ScrapeDates, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -54,7 +54,7 @@ class KinoBajkaBlonieClient(
   // they are the only source of showtimes. The two are read as separate rounds
   // so a dateless announcement (a page with no film id, never POSTed) cannot
   // stand in for the screening films whose dates all failed.
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val filmUrls = Seq(FilmsUrl, HomeUrl).map(HttpRead.page(http, _)).flatMap(filmLinks).distinct
     val filmIds = ListingPages.readEach("kino-blonie", filmUrls, identity[String], timeout = 30.seconds) { url =>
       val page = Jsoup.parse(HttpRead.page(http, url), url)

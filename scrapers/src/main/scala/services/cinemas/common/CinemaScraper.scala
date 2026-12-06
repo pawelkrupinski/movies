@@ -31,7 +31,7 @@ import models.{Cinema, CinemaMovie}
  */
 trait CinemaScraper {
   def cinema: Cinema
-  def fetch(): Seq[CinemaMovie]
+  def fetch()(using reads: ListingReads = ListingReads.Unread): Seq[CinemaMovie]
   def scrapeHosts: Set[String]
 
   /** How many times the production wrapper (`RetryingCinemaScraper`) attempts

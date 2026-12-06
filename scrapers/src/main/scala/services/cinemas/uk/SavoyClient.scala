@@ -12,7 +12,7 @@ import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{AgeRating, OnlyMovieEventsFilter, SlotsToMovies, VenueCategory, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{AgeRating, ListingReads, OnlyMovieEventsFilter, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper, SlotsToMovies, VenueCategory}
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead}
 
@@ -80,7 +80,7 @@ class SavoyClient(
 
   protected def siteUrl: String = pageUrl
 
-  protected def fetchUnfiltered(): Seq[CinemaMovie] =
+  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] =
     listing.read(http, dllBase, cinema, today)
 }
 

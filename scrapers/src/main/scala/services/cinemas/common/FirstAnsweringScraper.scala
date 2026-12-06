@@ -23,10 +23,10 @@ class FirstAnsweringScraper(sources: Seq[CinemaScraper]) extends DelegatingCinem
   // reaches every link's hosts.
   override def scrapeHosts: Set[String] = sources.flatMap(_.scrapeHosts).toSet
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val (movies, reads) =
       FirstAnsweringScraper.answer(sources.iterator.map(source => ListingReads.during(Try(source.fetch())))).fold(throw _, identity)
-    reads.failed.foreach(ListingReads.pageFailed)
+    reads.failed.foreach(ListingReads.pageFailed(_))
     movies
   }
 }

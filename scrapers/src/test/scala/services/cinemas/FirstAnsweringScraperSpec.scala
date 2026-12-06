@@ -43,7 +43,7 @@ class FirstAnsweringScraperSpec extends AnyFlatSpec with Matchers {
   it should "leave the listing incomplete only for the pages of the link that served" in {
     val passedOver = new CinemaScraper {
       val cinema = Multikino; def scrapeHosts = Set("a.test")
-      def fetch(): Seq[CinemaMovie] = { ListingReads.pageFailed(boom("page 2")); Nil }
+      def fetch()(using ListingReads): Seq[CinemaMovie] = { ListingReads.pageFailed(boom("page 2")); Nil }
     }
     val (_, reads) = ListingReads.during(new FirstAnsweringScraper(Seq(passedOver, source(Right(OneMovie)))).fetch())
     reads.complete shouldBe true

@@ -10,7 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import play.api.libs.json.{JsObject, JsString, Json}
-import services.cinemas.common.{OnlyMovieEventsFilter, DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapeHorizon, SlotsToMovies, ScrapeClock, ScrapeImages, ScrapeRuntime, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, ListingReads, OnlyMovieEventsFilter, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -72,7 +72,7 @@ class ModernEventsCalendarClient(
 
   override val detailGroup: String = s"modern-events-calendar-${cinema.slug}"
 
-  protected def fetchUnfiltered(): Seq[CinemaMovie] = {
+  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] = {
     val html     = HttpRead.page(http, page.url)
     val calendar = calendarOf(html).getOrElse(
       throw new IllegalStateException(s"no Modern Events Calendar skin initialised on ${page.url}"))

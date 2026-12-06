@@ -8,7 +8,7 @@ import scala.util.Try
 import models.*
 import models.CountryNames
 import org.jsoup.Jsoup
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse}
+import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates, ScraperParse}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
 import services.titles.TitleNormalizer
@@ -116,7 +116,7 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(PageUrl, "https://bilety.kinoapollo.pl")
   override def sourceUrl: Option[String] = Some(PageUrl)
 
-  def fetch(): Seq[CinemaMovie] = parseHtml(HttpRead.page(http, PageUrl))
+  def fetch()(using ListingReads): Seq[CinemaMovie] = parseHtml(HttpRead.page(http, PageUrl))
 
   override val detailGroup: String = "kino-apollo"
 

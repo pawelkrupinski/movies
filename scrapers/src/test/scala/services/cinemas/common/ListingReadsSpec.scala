@@ -59,11 +59,10 @@ class ListingReadsSpec extends AnyFlatSpec with Matchers {
     reads.failed.map(_.getMessage) shouldBe Seq("this one counts")
   }
 
-  "carry" should "report to the scrape's scope from another thread" in {
+  "a ledger" should "reach a page read on another thread as a value, no per-thread scope to carry over" in {
     SpecPool.using(1) { pool =>
       val (_, reads) = ListingReads.during {
-        val task = ListingReads.carry(ListingReads.pageFailed(down))
-        pool.submit(new Runnable { def run(): Unit = task() }).get()
+        pool.submit(new Runnable { def run(): Unit = ListingReads.pageFailed(down) }).get()
       }
       reads.complete shouldBe false
     }
@@ -74,8 +73,17 @@ class ListingReadsSpec extends AnyFlatSpec with Matchers {
     reads.complete shouldBe true
   }
 
-  "a record outside any scrape" should "be a no-op" in {
-    noException should be thrownBy ListingReads.pageFailed(down)
+  "a record into the Unread ledger (fetch's default: no wrapper opened one)" should "be dropped" in {
+    ListingReads.pageFailed(down)(using ListingReads.Unread)
+    ListingReads.Unread.complete shouldBe true
+    ListingReads.Unread.failed shouldBe empty
+  }
+
+  "a scraper fetched with no ledger passed" should "read into Unread, and one passed a ledger record into it" in {
+    val stub = new StubCinemaScraper(Multikino, { ListingReads.pageFailed(down); Seq(film("Dune")) })
+    stub.fetch() shouldBe Seq(film("Dune"))
+    val (_, reads) = ListingReads.during(stub.fetch())
+    reads.failed shouldBe Seq(down)
   }
 
   "CinemaScrapeRunner" should "land and archive a listing with a failed page as INCOMPLETE" in {
@@ -122,7 +130,7 @@ class ListingReadsSpec extends AnyFlatSpec with Matchers {
     val (pages, reads) = ListingReads.during(ListingPages.walk(number => if (number == 2) throw down else number)(_ => true))
     pages shouldBe Seq(1)
     reads.failed shouldBe Seq(down)
-    an[IOException] should be thrownBy ListingPages.walk[Int](_ => throw down)(_ => true)
+    an[IOException] should be thrownBy ListingReads.during(ListingPages.walk[Int](_ => throw down)(_ => true))
   }
 
   "ListingPages.walkWhole" should "read until the pages end, fail on any page failing, and fail a walk past its cap" in {

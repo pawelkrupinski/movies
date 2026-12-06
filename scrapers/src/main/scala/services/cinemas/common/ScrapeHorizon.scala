@@ -71,7 +71,7 @@ object ScrapeHorizon {
    *  Callers group the result into chunks — widening a per-day scrape must not
    *  multiply chunk TASKS day for day (see
    *  `project_scrape_caps_count_venues_not_tasks`). */
-  def liveDays(from: LocalDate, maxEmptyDays: Int = MaxEmptyDays)(hasProgramme: LocalDate => Boolean): Seq[LocalDate] = {
+  def liveDays(from: LocalDate, maxEmptyDays: Int = MaxEmptyDays)(hasProgramme: LocalDate => Boolean)(using ListingReads): Seq[LocalDate] = {
     val lastDay = from.plusDays(MaxDays.toLong)
     walk(Iterator.iterate(from)(_.plusDays(1)).takeWhile(!_.isAfter(lastDay)), maxEmptyDays)(hasProgramme)
   }
@@ -93,7 +93,7 @@ object ScrapeHorizon {
    *  count a month whose probe THROWS as blank — and throw when every probe did. A
    *  caller whose `hasProgramme` catches its own fetch failures (to keep the pages it
    *  read) must still apply [[ListingPages.requireAnyReached]] to what it caught. */
-  def liveMonths(from: YearMonth, maxEmptyMonths: Int = MaxEmptyMonths)(hasProgramme: YearMonth => Boolean): Seq[YearMonth] = {
+  def liveMonths(from: YearMonth, maxEmptyMonths: Int = MaxEmptyMonths)(hasProgramme: YearMonth => Boolean)(using ListingReads): Seq[YearMonth] = {
     val lastMonth = YearMonth.from(from.atDay(1).plusDays(MaxDays.toLong))
     walk(Iterator.iterate(from)(_.plusMonths(1)).takeWhile(!_.isAfter(lastMonth)), maxEmptyMonths)(hasProgramme)
   }
@@ -105,7 +105,7 @@ object ScrapeHorizon {
 
   /** [[liveDays]] a week per step, for a source that serves a 7-day page per request
    *  (kinoprogramm.com's `?datum=`): the week-start dates that had a programme. */
-  def liveWeeks(from: LocalDate, maxEmptyWeeks: Int = MaxEmptyWeeks)(hasProgramme: LocalDate => Boolean): Seq[LocalDate] = {
+  def liveWeeks(from: LocalDate, maxEmptyWeeks: Int = MaxEmptyWeeks)(hasProgramme: LocalDate => Boolean)(using ListingReads): Seq[LocalDate] = {
     val lastDay = from.plusDays(MaxDays.toLong)
     walk(Iterator.iterate(from)(_.plusWeeks(1)).takeWhile(!_.isAfter(lastDay)), maxEmptyWeeks)(hasProgramme)
   }
@@ -116,7 +116,7 @@ object ScrapeHorizon {
    *  That last rule is what keeps a dead upstream from reading as a dormant venue: with
    *  every probe blank-by-failure the walk would otherwise end with no live step, and the
    *  scrape report a successful empty listing. */
-  private def walk[A](steps: Iterator[A], maxEmpty: Int)(hasProgramme: A => Boolean): Seq[A] = {
+  private def walk[A](steps: Iterator[A], maxEmpty: Int)(hasProgramme: A => Boolean)(using ListingReads): Seq[A] = {
     val probes   = Seq.newBuilder[scala.util.Try[Boolean]]
     val live     = Seq.newBuilder[A]
     var emptyRun = 0

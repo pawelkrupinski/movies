@@ -34,19 +34,19 @@ trait ChunkedCinemaScraper extends CinemaScraper {
   /** Enumerate the chunk keys for one scrape, known upfront. May fetch a nav /
    *  index page (whose failure fails the whole scrape, recorded as a normal
    *  outcome). Each key must map to an independently-fetchable unit. */
-  def planChunks(): Seq[String]
+  def planChunks()(using reads: ListingReads = ListingReads.Unread): Seq[String]
 
   /** [[planChunks]], and whether an empty plan is the source affirmatively listing no
    *  schedule (see `CinemaScraper.emptyListing`). What the production planner calls.
    *  The default vouches for nothing; override only where the page itself says it has
    *  nothing on, so a drifted page cannot pass for a closed venue. */
-  def planSchedule(): ChunkPlan = ChunkPlan.of(planChunks())
+  def planSchedule()(using reads: ListingReads = ListingReads.Unread): ChunkPlan = ChunkPlan.of(planChunks())
 
   /** Fetch + parse ONE chunk into its slice of the listing. Must be independent
    *  of the other chunks — any cross-chunk merge belongs in `reduceChunks`. A
    *  throw reschedules just this chunk's task (the per-chunk retry), so don't
    *  swallow a failure you'd want retried. */
-  def fetchChunk(key: String): Seq[CinemaMovie]
+  def fetchChunk(key: String)(using reads: ListingReads = ListingReads.Unread): Seq[CinemaMovie]
 
   /** This scraper as a [[PagedChunkScraper]], if each chunk is one fetched page — what lets `ScrapeChunkHandler`
    *  skip parsing a page it parsed before. */
@@ -59,7 +59,7 @@ trait ChunkedCinemaScraper extends CinemaScraper {
   def reduceChunks(chunks: Map[String, Seq[CinemaMovie]]): Seq[CinemaMovie] =
     ChunkedCinemaScraper.mergeByIdentity(chunks.toSeq.sortBy(_._1).flatMap(_._2))
 
-  final def fetch(): Seq[CinemaMovie] =
+  final def fetch()(using ListingReads): Seq[CinemaMovie] =
     reduceChunks(planChunks().map(k => k -> fetchChunk(k)).toMap)
 }
 
@@ -74,7 +74,7 @@ trait PagedChunkScraper extends ChunkedCinemaScraper {
   /** What a page of chunk `key` holds. */
   def parseChunkPage(key: String, page: String): Seq[CinemaMovie]
   def pageParser: String
-  final def fetchChunk(key: String): Seq[CinemaMovie] = parseChunkPage(key, fetchChunkPage(key))
+  final def fetchChunk(key: String)(using ListingReads): Seq[CinemaMovie] = parseChunkPage(key, fetchChunkPage(key))
 }
 
 object ChunkedCinemaScraper {

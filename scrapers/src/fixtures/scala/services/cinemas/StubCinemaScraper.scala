@@ -1,6 +1,6 @@
 package services.cinemas
 
-import services.cinemas.common.ListingStructure
+import services.cinemas.common.{ListingReads, ListingStructure}
 import models.{Cinema, CinemaMovie, Multikino}
 import services.cinemas.common.CinemaScraper
 
@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class StubCinemaScraper(
   val cinema:                     Cinema = Multikino,
-  listing:                        => Seq[CinemaMovie] = Seq.empty,
+  listing:                        ListingReads ?=> Seq[CinemaMovie] = Seq.empty,
   val scrapeHosts:                Set[String] = Set.empty,
   override val listingStructure: ListingStructure = ListingStructure.Whole,
   override val sourceUrl:         Option[String] = None
@@ -26,5 +26,5 @@ class StubCinemaScraper(
   /** How many times `fetch()` has been called, including the ones that threw. */
   def calls: Int = fetched.get()
 
-  def fetch(): Seq[CinemaMovie] = { fetched.incrementAndGet(); listing }
+  def fetch()(using ListingReads): Seq[CinemaMovie] = { fetched.incrementAndGet(); listing }
 }

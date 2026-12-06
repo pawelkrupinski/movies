@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
+import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{SingleSiteScraper, ListingPages}
@@ -34,7 +34,7 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
 
   protected def siteUrl: String = BaseUrl
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val items = listingItems()
 
     val details = ListingPages.readMore("sdk-details", items.map(_.detailUrl).distinct, identity[String], timeout = 1.minute) { url =>
@@ -64,7 +64,7 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
   }
 
   /** The listing's items, `?start=` page after page ([[ListingPages.walk]]) until [[moreItems]] ends it. */
-  private def listingItems(): Seq[Item] =
+  private def listingItems()(using ListingReads): Seq[Item] =
     ListingPages.walk(page => parseListPage(HttpRead.page(http, s"$ListingUrl?start=${(page - 1) * PageSize}")))(moreItems).flatten
 
   /** Does another listing page follow `pages`: the last one was full, and the next one's offset is within the

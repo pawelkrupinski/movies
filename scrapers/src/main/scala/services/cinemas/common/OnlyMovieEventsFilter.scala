@@ -29,7 +29,7 @@ import services.titles.NonMovieEventClassifier
 trait OnlyMovieEventsFilter extends CinemaScraper {
 
   /** The client's raw scrape. Implement this instead of `fetch()`. */
-  protected def fetchUnfiltered(): Seq[CinemaMovie]
+  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie]
 
   /** Names from THIS venue's own programme that are never films — a castle's
    *  terrace season, a club night. They belong to the client that knows the
@@ -37,6 +37,6 @@ trait OnlyMovieEventsFilter extends CinemaScraper {
    *  marker per venue. Default none. */
   protected def venueEventMarkers: Seq[Regex] = Nil
 
-  final def fetch(): Seq[CinemaMovie] =
+  final def fetch()(using ListingReads): Seq[CinemaMovie] =
     fetchUnfiltered().filterNot(cm => NonMovieEventClassifier.isLiveEvent(cm, venueEventMarkers))
 }

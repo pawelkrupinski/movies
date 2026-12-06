@@ -7,7 +7,7 @@ import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{CinemaScraper, ListingPages}
+import services.cinemas.common.{CinemaScraper, ListingPages, ListingReads}
 import services.cinemas.common.{ScraperParse, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
@@ -39,7 +39,7 @@ class KinoKulturaClient(http: HttpFetch) extends CinemaScraper {
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl, "https://rezerwacja.kinokultura.pl")
   override def sourceUrl: Option[String] = Some(BaseUrl)
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val days  = dayUrls(HttpRead.page(http, s"$BaseUrl/"))
     val slots = ListingPages.readMore("kino-kultura-days", days, identity[String])(HttpRead.page(http, _)).map(_._2).flatMap(parseDay)
 

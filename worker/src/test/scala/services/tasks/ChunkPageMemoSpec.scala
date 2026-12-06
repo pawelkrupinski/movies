@@ -5,7 +5,7 @@ import services.tasktypes.TaskType
 import models.{Cinema, CinemaMovie, Movie, Multikino}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.common.{CinemaMovieJson, PagedChunkScraper}
+import services.cinemas.common.{CinemaMovieJson, ListingReads, PagedChunkScraper}
 
 import java.time.Instant
 import scala.collection.mutable
@@ -18,7 +18,7 @@ class ChunkPageMemoSpec extends AnyFlatSpec with Matchers {
     val cinema: Cinema = Multikino
     var parses = 0
     def scrapeHosts: Set[String] = Set("pages.example")
-    def planChunks(): Seq[String] = pages.keys.toSeq.sorted
+    def planChunks()(using ListingReads): Seq[String] = pages.keys.toSeq.sorted
     def fetchChunkPage(key: String): String = pages(key)
     def parseChunkPage(key: String, page: String): Seq[CinemaMovie] = {
       parses += 1

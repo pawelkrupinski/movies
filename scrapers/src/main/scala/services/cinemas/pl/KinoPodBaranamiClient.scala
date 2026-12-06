@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse}
+import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates, ScraperParse}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
@@ -45,7 +45,7 @@ class KinoPodBaranamiClient(
 
   protected def siteUrl: String = BaseUrl
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val html  = HttpRead.pageBytes(http, RepertoireUrl)
     val str   = new String(html, "ISO-8859-2")
     val slots = parseDocument(str, today)

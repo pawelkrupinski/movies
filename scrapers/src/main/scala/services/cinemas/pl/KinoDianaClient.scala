@@ -4,7 +4,7 @@ import java.time.LocalDateTime
 
 import models.*
 import services.cinemas.common.ScraperParse
-import services.cinemas.common.{ScrapedSlot, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{ListingReads, ScrapedSlot, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -24,7 +24,7 @@ class KinoDianaClient(http: HttpFetch, override val cinema: Cinema = KinoDiana)
   protected def siteUrl: String = BaseUrl
 
   // The feed IS the listing: a failed fetch fails the scrape (red), not an empty one.
-  def fetch(): Seq[CinemaMovie] =
+  def fetch()(using ListingReads): Seq[CinemaMovie] =
     SlotsToMovies.basic(parseFeed(HttpRead.page(http, FeedUrl)).map { case (title, dateTime, booking) => ScrapedSlot(title, dateTime, booking) },
       cinema)
 }

@@ -8,7 +8,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.ScrapeClock
-import services.cinemas.common.{CinemaScraper, DayPickerProgramme, OnlyMovieEventsFilter, ScrapedSlot, SlotsToMovies}
+import services.cinemas.common.{CinemaScraper, DayPickerProgramme, ListingReads, OnlyMovieEventsFilter, ScrapedSlot, SlotsToMovies}
 import tools.HttpFetch
 
 /**
@@ -57,7 +57,7 @@ class KinoSDKSanokClient(
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(KinoSDKSanokClient.BaseUrl)
   override def sourceUrl: Option[String] = Some(KinoSDKSanokClient.listingUrl(today))
 
-  protected def fetchUnfiltered(): Seq[CinemaMovie] = {
+  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] = {
     val days = DayPickerProgramme.read("kino-sdk-sanok", http, KinoSDKSanokClient.BaseUrl, today,
       KinoSDKSanokClient.listingUrl)(KinoSDKSanokClient.pickerDates)
     KinoSDKSanokClient.group(days.flatMap { case (date, doc) => KinoSDKSanokClient.parseDay(doc, date) }, cinema)

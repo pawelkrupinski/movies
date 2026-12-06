@@ -10,7 +10,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{OnlyMovieEventsFilter, DetailEnricher, DetailFetchOutcome, FilmDetail, SlotsToMovies}
 import services.titles.TitleNormalizer
@@ -71,7 +71,7 @@ class AlternatywyClient(
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
     DetailFetchOutcome.page(http, ref).map(parseDetail)
 
-  protected def fetchUnfiltered(): Seq[CinemaMovie] =
+  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] =
     SlotsToMovies.fold(
       parseRepertoire(HttpRead.page(http, RepertoireUrl)).filter(_.title.nonEmpty),
       keyOf      = _.title,

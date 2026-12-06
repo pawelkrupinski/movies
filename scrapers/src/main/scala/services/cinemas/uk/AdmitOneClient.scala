@@ -3,7 +3,7 @@ package services.cinemas.uk
 import java.time.{Instant, LocalDate}
 
 import models.*
-import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
+import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingReads}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -30,7 +30,7 @@ class AdmitOneClient(
   override def sourceUrl: Option[String] = Some(url)
 
   /** The scrape's one reading of the clock: the day its sessions are cut from. */
-  def fetch(): Seq[CinemaMovie] =
+  def fetch()(using ListingReads): Seq[CinemaMovie] =
     layout.moviesOf(page, url, cinema, LocalDate.ofInstant(now(), TimeZones.UnitedKingdom))
 
   // ── deferred detail: the event page's synopsis, genres, director and cast, which the programme page does not carry ──

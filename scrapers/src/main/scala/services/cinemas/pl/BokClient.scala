@@ -13,7 +13,7 @@ import org.jsoup.nodes.Document
 import services.cinemas.common.CinemaScraper
 import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.SlotsToMovies
-import services.cinemas.common.{ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
+import services.cinemas.common.{ListingPages, ListingReads, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
 
@@ -45,7 +45,7 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
   // BOK runs two screens off one site, one listing path each.
   override def sourceKey: Option[String] = Some(s"${CinemaScraper.urlKey(BaseUrl)}/$prefix")
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val listing = HttpRead.page(http, s"$BaseUrl/$prefix")
     val day     = today
     val days    = dayLinks(listing, day)

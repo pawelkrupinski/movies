@@ -7,7 +7,7 @@ import scala.util.Try
 
 import models.*
 import play.api.libs.json.*
-import services.cinemas.common.{ScrapedSlot, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{ListingReads, ScrapedSlot, SingleSiteScraper, SlotsToMovies}
 import tools.{HttpFetch, HttpRead, ReadOutcome}
 
 /**
@@ -24,7 +24,7 @@ class KinoGrunwaldClient(http: HttpFetch, override val cinema: Cinema = KinoGrun
 
   protected def siteUrl: String = KinoGrunwaldClient.PageUrl
 
-  def fetch(): Seq[CinemaMovie] =
+  def fetch()(using ListingReads): Seq[CinemaMovie] =
     HttpRead.jsonObject(http, KinoGrunwaldClient.FeedUrl)(feed => ReadOutcome.Answered(KinoGrunwaldClient.parse(feed, cinema, today))).required
 }
 

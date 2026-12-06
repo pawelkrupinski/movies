@@ -9,7 +9,7 @@ import org.jsoup.Jsoup
 import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
+import services.cinemas.common.{ListingPages, ListingReads, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -28,7 +28,7 @@ class PromKepaClient(http: HttpFetch) extends SingleSiteScraper {
 
   protected def siteUrl: String = BaseUrl
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val listing = HttpRead.page(http, ListingUrl)
     val slugs   = EventPat.findAllMatchIn(listing).map(_.group(1)).toSeq.distinct
 

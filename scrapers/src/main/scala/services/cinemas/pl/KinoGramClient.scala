@@ -7,7 +7,7 @@ import scala.util.Try
 import models.*
 import models.TrailerEmbed
 import play.api.libs.json.*
-import services.cinemas.common.CinemaScraper
+import services.cinemas.common.{CinemaScraper, ListingReads}
 import services.cinemas.common.ScraperParse
 import services.cinemas.common.ScraperParse.jsonText
 import services.titles.FormatTags
@@ -33,7 +33,7 @@ class KinoGramClient(http: HttpFetch) extends CinemaScraper {
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(ApiUrl)
   override def sourceKey: Option[String] = Some(CinemaScraper.urlKey(ApiUrl))
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val body = Json.obj("query" -> Query).toString
     // A failed POST propagates: swallowed into `{}` it read as a venue with no screenings.
     listing(Json.parse(HttpRead.postPage(http, ApiUrl, body, "application/json")))

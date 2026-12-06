@@ -9,7 +9,7 @@ import org.jsoup.Jsoup
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{OnlyMovieEventsFilter, SlotsToMovies, SingleSiteScraper}
+import services.cinemas.common.{ListingReads, OnlyMovieEventsFilter, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead, UnexpectedBodyException}
@@ -63,7 +63,7 @@ class SystemBiletowyClient(http: HttpFetch, portal: VisualSoftPortal, override v
   override def sourceKey: Option[String] =
     super.sourceKey.map(key => institution.fold(key)(venue => s"$key#${venue.name}"))
 
-  protected def fetchUnfiltered(): Seq[CinemaMovie] =
+  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] =
     SystemBiletowyClient.parse(feed(), cinema, portal, titles, filmGroups, institution)
 
   /** Whether the venue is scoped to an institution or film groups within its instance's feed. */

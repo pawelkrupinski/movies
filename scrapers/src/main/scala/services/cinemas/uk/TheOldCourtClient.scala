@@ -8,7 +8,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{SlotsToMovies, ScrapeClock, ScrapeDates, ScrapeImages, SingleSiteScraper}
+import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates, ScrapeImages, SingleSiteScraper, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -60,7 +60,7 @@ class TheOldCourtClient(
 
   protected def siteUrl: String = EventsUrl
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val slots = Jsoup.parse(HttpRead.page(http, EventsUrl), BaseUrl)
       .select(s"a[href^=/event/]").asScala.toSeq
       .flatMap(anchor => Option(anchor.parent).toSeq.flatMap(parseEvent(_, today)))

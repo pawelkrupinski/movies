@@ -11,7 +11,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import play.api.Logging
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapeImages, ScraperParse}
+import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingReads, ScrapeImages, ScraperParse}
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead}
 
@@ -37,7 +37,7 @@ class QuadDerbyClient(http: HttpFetch, today: => LocalDate)
 
   /** The box office's films, each pointed at its page on the venue's programme. That page only adds the link: when
    *  it fails the films are still listed, without one, rather than the box office's answer failing with it. */
-  override protected def fetchUnfiltered(): Seq[CinemaMovie] = {
+  override protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] = {
     val pages = Try(pagesByName(HttpRead.page(http, WhatsOnUrl))).fold(
       e => { logger.info(s"Derby QUAD's programme page failed, so its films carry no page: $e"); Map.empty[String, String] },
       identity)

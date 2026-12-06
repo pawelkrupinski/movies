@@ -17,7 +17,7 @@ object DayPickerProgramme {
   /** `(day, page)` for today and each later day `pickedDays` reads off today's page, today first. */
   def read(label: String, http: HttpFetch, baseUri: String, today: LocalDate, dayUrl: LocalDate => String)(
     pickedDays: Document => Seq[LocalDate]
-  ): Seq[(LocalDate, Document)] = {
+  )(using ListingReads): Seq[(LocalDate, Document)] = {
     def page(url: String): Document = Jsoup.parse(HttpRead.page(http, url), baseUri)
     val first    = page(dayUrl(today))
     val later = pickedDays(first).filter(_.isAfter(today))

@@ -6,7 +6,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{ScrapeClock, ScrapeDates}
+import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates}
 import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.SlotsToMovies
 import tools.{HttpFetch, HttpRead}
@@ -47,7 +47,7 @@ class OkfIluzjaClient(
 
   protected def siteUrl: String = BaseUrl
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val html = HttpRead.page(http, WeeklyUrl)
     val document  = Jsoup.parse(html)
     val slots = parseDocument(document)

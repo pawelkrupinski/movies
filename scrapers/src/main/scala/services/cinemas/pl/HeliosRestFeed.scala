@@ -5,7 +5,7 @@ import java.time.LocalDate
 import scala.concurrent.duration.*
 import scala.util.Try
 
-import services.cinemas.common.{ListingPages, ScrapeHorizon}
+import services.cinemas.common.{ListingPages, ListingReads, ScrapeHorizon}
 import services.cinemas.pl.HeliosRest.*
 import tools.{HttpFetch, HttpRead}
 
@@ -14,7 +14,7 @@ import tools.{HttpFetch, HttpRead}
  *  composition root shares one caching fetch across every Helios location); the volatile listings stay on `http`. */
 final class HeliosRestFeed(http: HttpFetch, detailFetch: HttpFetch, sourceId: String) {
 
-  def read(from: LocalDate): RestData = {
+  def read(from: LocalDate)(using ListingReads): RestData = {
     val windows         = HeliosRestFeed.windows(from)
     val regular         = window(windows.map(w => s"${HeliosRestFeed.ApiBase}/cinema/$sourceId/screening?$w"))(parseApiScreenings)
     // `/event` honours the SAME date windows as `/screening`. Without a window the
@@ -44,7 +44,7 @@ final class HeliosRestFeed(http: HttpFetch, detailFetch: HttpFetch, sourceId: St
   // window is what most of the programme lives in, and losing the tail to a blip
   // must not cost us that — but it is reported as a failed page, so the listing is
   // incomplete and nothing is pruned on the strength of it (ListingPages.reportFailed).
-  private def window(urls: Seq[String])(parse: String => Map[String, ApiScreening]): Map[String, ApiScreening] = {
+  private def window(urls: Seq[String])(parse: String => Map[String, ApiScreening])(using ListingReads): Map[String, ApiScreening] = {
     val reads = urls.map(u => Try(parse(HttpRead.page(http, u))))
     ListingPages.reportFailed(reads)
     reads.flatMap(_.toOption).foldLeft(Map.empty[String, ApiScreening])(_ ++ _)
@@ -55,7 +55,7 @@ final class HeliosRestFeed(http: HttpFetch, detailFetch: HttpFetch, sourceId: St
   // leaves the listing incomplete. The film an event names only describes the event the
   // repertoire page already lists: one that fails costs its details, never a row, and leaves
   // the listing complete.
-  private def movieDetails(regular: Map[String, ApiScreening], events: Map[String, ApiScreening]): Map[String, ApiMovieInfo] = {
+  private def movieDetails(regular: Map[String, ApiScreening], events: Map[String, ApiScreening])(using ListingReads): Map[String, ApiMovieInfo] = {
     val filmIds         = filmIdsOf(regular)
     val movieBodies     = ListingPages.readMore("helios-movies", filmIds, movieUrl, timeout = 1.minute)(HttpRead.page(detailFetch, _)).toMap
     val eventFilmBodies = enrichment("helios-event-films", filmIdsOf(events).filterNot(filmIds.contains), movieUrl)

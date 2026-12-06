@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
+import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
@@ -40,7 +40,7 @@ class DcfClient(http: HttpFetch
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(RepertoireUrl, EventBase)
   override def sourceUrl: Option[String] = Some(RepertoireUrl)
 
-  def fetch(): Seq[CinemaMovie] = parseListing()
+  def fetch()(using ListingReads): Seq[CinemaMovie] = parseListing()
 
   private def parseListing(): Seq[CinemaMovie] = listing(Jsoup.parse(HttpRead.page(http, RepertoireUrl)))
 

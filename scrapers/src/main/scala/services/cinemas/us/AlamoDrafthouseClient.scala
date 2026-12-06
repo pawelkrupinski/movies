@@ -5,7 +5,7 @@ import java.time.LocalDate
 import scala.concurrent.duration.*
 
 import models.{Cinema, CinemaMovie}
-import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapeHorizon, ListingFeed, SingleSiteScraper}
+import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingFeed, ListingReads, ScrapeHorizon, SingleSiteScraper}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -94,7 +94,7 @@ class AlamoDrafthouseClient(
    *  returns EMPTY — a venue with nothing on is data, not an outage, and
    *  throwing there is what left five UK venues permanently red on /uptime.
    */
-  def fetch(): Seq[CinemaMovie] =
+  def fetch()(using ListingReads): Seq[CinemaMovie] =
     AlamoDrafthouseParser.parse(
       HttpRead.page(http, scheduleUrl(venueSlug)),
       venueSlug,

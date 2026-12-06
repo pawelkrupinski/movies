@@ -12,7 +12,7 @@ import models.*
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.SlotsToMovies
-import services.cinemas.common.{CinemaScraper, ListingFeed, ListingPages, SourceUrlResolving, ScrapeClock}
+import services.cinemas.common.{CinemaScraper, ListingFeed, ListingPages, ListingReads, ScrapeClock, SourceUrlResolving}
 import tools.{HttpFetch, HttpRead, ParallelDetailFetch}
 
 /**
@@ -87,7 +87,7 @@ class FilmwebShowtimesClient(
     Try(HttpRead.page(http, cinemaInfoUrl(cinemaId))).toOption.flatMap(parseCinemaInfo)
       .map(info => canonicalSourceUrl(info.name, info.city, cinemaId))
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val seances = readSeances()
     if (seances.isEmpty) Seq.empty
     else {
@@ -111,7 +111,7 @@ class FilmwebShowtimesClient(
   // One /title/{id}/info per unique film, in parallel. A film whose info failed is still listed
   // under its seance's own title; only one with no such title is dropped, and only its page leaves
   // the listing incomplete.
-  private def readInfos(seances: Seq[RawSeance]): Map[Long, Option[FilmInfo]] = {
+  private def readInfos(seances: Seq[RawSeance])(using ListingReads): Map[Long, Option[FilmInfo]] = {
     val infoReads = ListingPages.readEnrichment("filmweb-title-info", seances.map(_.filmId).distinct, id => titleInfoUrl(id),
       timeout = 1.minute) { url => parseFilmInfo(HttpRead.page(http, url)) }
     val titled = seances.filter(_.fallbackTitle.nonEmpty).map(_.filmId).toSet

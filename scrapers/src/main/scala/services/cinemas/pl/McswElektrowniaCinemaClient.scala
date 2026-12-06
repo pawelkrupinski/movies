@@ -10,7 +10,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.ScrapeClock
-import services.cinemas.common.{SingleSiteScraper, ListingPages, ScrapeHorizon, SlotsToMovies}
+import services.cinemas.common.{ListingPages, ListingReads, ScrapeHorizon, SingleSiteScraper, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -59,7 +59,7 @@ class McswElektrowniaCinemaClient(
 
   protected def siteUrl: String = BaseUrl
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     // Follow the programme rather than assume a week of it: on 2026-08-05 the
     // day route had films on the 13th and the 16th, both past the today+6 window
     // this used to ask for, so a fortnight of the schedule was invisible.

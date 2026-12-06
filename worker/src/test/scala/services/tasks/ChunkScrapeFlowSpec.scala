@@ -2,7 +2,7 @@ package services.tasks
 
 import services.tasktypes.TaskType
 
-import services.cinemas.common.{EmptyListing, ListingStructure}
+import services.cinemas.common.{EmptyListing, ListingReads, ListingStructure}
 import models.{CinemaMovie, KinoApollo, Movie, Multikino, Showtime}
 import services.events.TaskFinished
 import org.scalatest.matchers.should.Matchers
@@ -171,7 +171,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
       "proxy"    -> new clients.tools.FailingHttpFetch((_, _) => proxy),
       "fallback" -> new clients.tools.FailingHttpFetch((_, _) => fallback)), _root_.tools.SpecStopwatch.Frozen)
     val routed = new FakeChunkedScraper(Map("a" -> Seq(film("X", 25)))) {
-      override def fetchChunk(k: String): Seq[CinemaMovie] = { routes.get(s"https://${FakeChunkedScraper.Host}/$k"); Nil }
+      override def fetchChunk(k: String)(using ListingReads): Seq[CinemaMovie] = { routes.get(s"https://${FakeChunkedScraper.Host}/$k"); Nil }
     }
     val h = new Harness(routed)
     val runId = { h.planner.plan(cinemaName); h.store.activeRun(cinemaName).get.runId }

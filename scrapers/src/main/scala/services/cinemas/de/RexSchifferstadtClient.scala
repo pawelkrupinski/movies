@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ScrapeHorizon, ScrapedSlot, SingleSiteScraper, SlotsToMovies, ScrapeClock, ScrapeDates}
+import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates, ScrapedSlot, ScrapeHorizon, SingleSiteScraper, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -35,7 +35,7 @@ class RexSchifferstadtClient(
   protected def siteUrl: String = page
 
   /** The week's showtimes from today on: the table keeps the days already past. */
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val from = today
     ScrapeHorizon.startingOn(from)(RexSchifferstadtClient.parse(HttpRead.page(http, page), cinema, from))
   }

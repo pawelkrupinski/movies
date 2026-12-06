@@ -9,7 +9,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages, SlotsToMovies, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages, ListingReads, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper, SlotsToMovies}
 import services.titles.NonMovieEventClassifier
 import tools.{HttpFetch, HttpRead}
 
@@ -56,7 +56,7 @@ class ArsenalBerlinClient(
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
     DetailFetchOutcome.page(http, ref).map(html => parseDetail(Jsoup.parse(html, ref)))
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val from       = today
     val screenings = ListingPages.readNumbered("arsenal-berlin-pages", pageUrl, (_: Page).pageCount, (_: Page).screenings)(
       url => parsePage(HttpRead.page(http, url), from))

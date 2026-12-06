@@ -8,7 +8,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element, TextNode}
-import services.cinemas.common.{ScrapeClock, ScrapeRuntime, SingleSiteScraper}
+import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeRuntime, SingleSiteScraper}
 import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapedSlot, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
@@ -65,7 +65,7 @@ class PionierClient(http: HttpFetch, override val cinema: Cinema = KinoPionier
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
     DetailFetchOutcome.page(http, ref).map(html => parseDetail(Jsoup.parse(html)))
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val document = Jsoup.parse(HttpRead.page(http, PageUrl))
     val slots = parseSlots(document)
 

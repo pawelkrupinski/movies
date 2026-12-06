@@ -5,7 +5,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapedSlot, SlotsToMovies, VenueCredits}
 import services.titles.FormatTags
@@ -74,7 +74,7 @@ class Bilety24OrganizerClient(http: HttpFetch, organizerUrl: String, override va
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
     DetailFetchOutcome.page(http, ref).map(html => Bilety24OrganizerClient.parseDetail(Jsoup.parse(html)))
 
-  def fetch(): Seq[CinemaMovie] =
+  def fetch()(using ListingReads): Seq[CinemaMovie] =
     Bilety24OrganizerClient.parse(HttpRead.page(http, organizerUrl), cinema, titles)
 }
 

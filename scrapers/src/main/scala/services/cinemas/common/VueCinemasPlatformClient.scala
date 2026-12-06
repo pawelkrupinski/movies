@@ -71,7 +71,7 @@ class VueCinemasPlatformClient(
   override def sourceUrl: Option[String] = None
   override def sourceKey: Option[String] = Some(s"${CinemaScraper.urlKey(baseUrl)}/cinemas/$cinemaId")
 
-  def fetch(): Seq[CinemaMovie] =
+  def fetch()(using ListingReads): Seq[CinemaMovie] =
     VueCinemasPlatformParser.parse(filmsJsonWithTokenBootstrap(), cinema, baseUrl)
 
   /** Optimistic films GET; on any failure mint a token cookie and retry once.

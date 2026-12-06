@@ -8,7 +8,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ScrapeClock, ScrapeImages, ScraperParse}
+import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeImages, ScraperParse}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
@@ -39,7 +39,7 @@ class CytadelaClient(http: HttpFetch
 
   protected def siteUrl: String = BaseUrl
 
-  def fetch(): Seq[CinemaMovie] = parseListing(HttpRead.page(http, ListingUrl))
+  def fetch()(using ListingReads): Seq[CinemaMovie] = parseListing(HttpRead.page(http, ListingUrl))
 
   private def parseListing(html: String): Seq[CinemaMovie] = {
     val document = Jsoup.parse(html)

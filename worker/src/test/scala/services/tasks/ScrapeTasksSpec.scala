@@ -8,7 +8,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import services.schedule.{InMemoryScheduledRunStore, NeverClaimScheduledRunStore}
 import services.freshness.{Freshness, FreshnessKind, InMemoryFreshnessStore}
-import services.cinemas.common.{CinemaScrapeRunner, CinemaScraper}
+import services.cinemas.common.{CinemaScraper, CinemaScrapeRunner, ListingReads}
 import services.scrapes.InMemoryScrapeArchiveRepository
 
 import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
@@ -233,7 +233,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     var plans   = 0
     val scraper = new FakeChunkedScraper(Map("k" -> movieAt(Multikino))) {
       override def sourceUrl: Option[String] = Some(FlicksPage)
-      override def planChunks(): Seq[String] = { plans += 1; super.planChunks() }
+      override def planChunks()(using ListingReads): Seq[String] = { plans += 1; super.planChunks() }
     }
     val clock   = Clock.fixed(GoneNow, ZoneOffset.UTC)
     val fresh   = new InMemoryFreshnessStore
@@ -257,7 +257,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     def planWarnings(cinema: Cinema, at: String): Seq[String] = {
       val clock   = Clock.fixed(Instant.parse(at), ZoneOffset.UTC)
       val scraper = new FakeChunkedScraper(Map.empty, cinema = cinema) {
-        override def planChunks(): Seq[String] =
+        override def planChunks()(using ListingReads): Seq[String] =
           throw new tools.HttpStatusException(404, "GET", "https://www.filmstarts.de/kinoprogramm/kino/A2767/", None)
       }
       val planner = ChunkScrapePlanners(Map(cinema.displayName -> scraper), new InMemoryChunkScrapeStore,
@@ -281,7 +281,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val clock = Clock.fixed(GoneNow, ZoneOffset.UTC)
     def planWarnings(archive: InMemoryScrapeArchiveRepository): Seq[String] = {
       val scraper = new FakeChunkedScraper(Map.empty, cinema = Multikino) {
-        override def planChunks(): Seq[String] =
+        override def planChunks()(using ListingReads): Seq[String] =
           throw new tools.HttpStatusException(404, "GET", FlicksPage, None)
       }
       val planner = ChunkScrapePlanners(Map(Multikino.displayName -> scraper), new InMemoryChunkScrapeStore,

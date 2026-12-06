@@ -5,7 +5,7 @@ import java.time.{Instant, LocalDate}
 import models.*
 import scala.concurrent.duration.*
 
-import services.cinemas.common.{CinemaScraper, DetailEnricher, FilmDetail, ListingFeed}
+import services.cinemas.common.{CinemaScraper, DetailEnricher, FilmDetail, ListingFeed, ListingReads}
 import tools.HttpFetch
 
 /**
@@ -34,7 +34,7 @@ class PicturehouseClient(
   override def sourceKey: Option[String] = Some(s"${CinemaScraper.urlKey(PicturehouseClient.Domain)}/cinemas/$cinemaId")
 
   /** The scrape's one reading of the clock: the schedule's age and the day its sessions are cut from are both its. */
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val at = now()
     PicturehouseParser.moviesAt(schedule.films(at), cinemaId, cinema, LocalDate.ofInstant(at, TimeZones.UnitedKingdom))
   }

@@ -10,7 +10,7 @@ import models.CountryNames
 import org.jsoup.Jsoup
 import play.api.libs.json.*
 import services.cinemas.common.SlotsToMovies
-import services.cinemas.common.{ScraperParse, SynopsisProse}
+import services.cinemas.common.{ListingReads, ScraperParse, SynopsisProse}
 import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
@@ -164,7 +164,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
 
   protected def siteUrl: String = BaseUrl
 
-  def fetch(): Seq[CinemaMovie] = parseBare(fetchAllEntries())
+  def fetch()(using ListingReads): Seq[CinemaMovie] = parseBare(fetchAllEntries())
 
   private def parseBare(entries: Seq[ScreeningEntry]): Seq[CinemaMovie] =
     SlotsToMovies.fold(entries, _.movieTitle, entry => Showtime(entry.dateTime, entry.bookingUrl, entry.room),

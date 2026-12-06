@@ -1,7 +1,7 @@
 package services.cinemas.pl
 
 import models.*
-import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, DayChunks, DetailEnricher, FilmDetail, ListingFeed}
+import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, DayChunks, DetailEnricher, FilmDetail, ListingFeed, ListingReads}
 
 /**
  * Adapter for `CinemaCityClient`, whose `fetch(cinemaId, cinema)` serves
@@ -32,11 +32,11 @@ class CinemaCityScraper(
   // `scrape_chunks` write count ~7× versus per-date (those tiny coordination
   // writes — per venue, per refresh — were themselves Mongo write load). The
   // chain-shared deferred detail path (detailGroup "cinema-city") is orthogonal.
-  def planChunks(): Seq[String] =
+  def planChunks()(using ListingReads): Seq[String] =
     DayChunks.keys(client.dates(cinemaId))
   // A throw on any day reschedules the whole run (run-level retry); fixtures
   // resolve every day, so the synchronous `fetch()` output is unchanged.
-  def fetchChunk(key: String): Seq[CinemaMovie] =
+  def fetchChunk(key: String)(using ListingReads): Seq[CinemaMovie] =
     DayChunks.days(key).flatMap(d => client.fetchDay(cinemaId, cinema, d))
   override def reduceChunks(chunks: Map[String, Seq[CinemaMovie]]): Seq[CinemaMovie] =
     client.reduce(chunks.values.flatten.toSeq)

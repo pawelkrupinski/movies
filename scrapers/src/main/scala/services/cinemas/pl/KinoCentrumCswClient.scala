@@ -6,7 +6,7 @@ import scala.util.Try
 
 import models.*
 import play.api.libs.json.*
-import services.cinemas.common.{CinemaScraper, SlotsToMovies}
+import services.cinemas.common.{CinemaScraper, ListingReads, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -33,7 +33,7 @@ class KinoCentrumCswClient(
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(ApiUrl, BaseUrl)
   override def sourceUrl: Option[String] = Some(s"$BaseUrl/kino/kino-w-centrum/")
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val slots = parseRepertoire(HttpRead.page(http, ApiUrl))
 
     SlotsToMovies.fold(

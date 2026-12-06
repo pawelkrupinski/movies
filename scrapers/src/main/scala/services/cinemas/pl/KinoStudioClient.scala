@@ -10,7 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.SingleSiteScraper
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
+import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -43,7 +43,7 @@ class KinoStudioClient(
 
   // The first page that actually rendered the CMS content div, read lazily so a healthy in-season page costs one
   // request ([[KinoStudioClient.firstContent]]).
-  def fetch(): Seq[CinemaMovie] =
+  def fetch()(using ListingReads): Seq[CinemaMovie] =
     KinoStudioClient.parse(KinoStudioClient.firstContent(KinoStudioClient.PageUrls.iterator.map(url => Try(HttpRead.page(http, url)))).get,
       cinema, today)
 }

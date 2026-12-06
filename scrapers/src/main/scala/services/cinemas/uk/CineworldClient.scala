@@ -4,7 +4,7 @@ import java.time.LocalDate
 import java.util.Locale
 
 import models.{Cinema, CinemaMovie}
-import services.cinemas.common.{CinemaScraper, GatsbyBoxOfficeClient, ListingFeed}
+import services.cinemas.common.{CinemaScraper, GatsbyBoxOfficeClient, ListingFeed, ListingReads}
 import tools.HttpFetch
 
 /**
@@ -53,7 +53,7 @@ class CineworldClient(
    *  fallback shouldn't shadow it (see `FallbackEligibility`). */
   override def listingFeed: ListingFeed = ListingFeed.Chain
 
-  def fetch(): Seq[CinemaMovie] = listing.fetch()
+  def fetch()(using ListingReads): Seq[CinemaMovie] = listing.fetch()
 }
 
 object CineworldClient {

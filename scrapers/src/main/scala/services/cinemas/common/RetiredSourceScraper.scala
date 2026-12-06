@@ -18,7 +18,7 @@ final class SourceRetired(source: String, why: String)
  */
 final class RetiredSourceScraper(retired: CinemaScraper, details: DetailEnricher, reason: => SourceRetired)
   extends DelegatingCinemaScraper(retired) with DetailEnricher {
-  def fetch(): Seq[CinemaMovie]              = throw reason
+  def fetch()(using ListingReads): Seq[CinemaMovie]              = throw reason
   override def awaitingSource: Boolean       = true
   override def maxFetchAttempts: Int         = 1
   override def chunkedScraper: Option[ChunkedCinemaScraper] = None // never scraped, so never fanned out in chunks

@@ -10,7 +10,7 @@ import scala.util.matching.Regex
 import models.*
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{CinemaScraper, OnlyMovieEventsFilter, ScraperParse, SlotsToMovies}
+import services.cinemas.common.{CinemaScraper, ListingReads, OnlyMovieEventsFilter, ScraperParse, SlotsToMovies}
 import services.titles.BbfcCertificate
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead, ReadOutcome}
@@ -89,7 +89,7 @@ class SpektrixClient(
 
   override protected def venueEventMarkers: Seq[Regex] = TicketProducts
 
-  protected def fetchUnfiltered(): Seq[CinemaMovie] = {
+  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] = {
     val day       = today
     val events    = array(eventsUrl(client, day))
     val instances = array(instancesUrl(client, day))

@@ -2,7 +2,7 @@ package services.cinemas.pl
 
 import models.*
 import services.cinemas.common.ScrapeImages
-import services.cinemas.common.{OnlyMovieEventsFilter, SingleSiteScraper}
+import services.cinemas.common.{ListingReads, OnlyMovieEventsFilter, SingleSiteScraper}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -28,7 +28,7 @@ class KinoNowaFalaClient(http: HttpFetch, override val cinema: Cinema = KinoNowa
 
   protected def siteUrl: String = KinoNowaFalaClient.RepertoireUrl
 
-  protected def fetchUnfiltered(): Seq[CinemaMovie] =
+  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] =
     KinoNowaFalaClient.parse(HttpRead.page(http, KinoNowaFalaClient.RepertoireUrl), cinema)
 }
 

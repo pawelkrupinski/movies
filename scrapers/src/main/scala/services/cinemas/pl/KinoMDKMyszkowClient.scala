@@ -10,7 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.SingleSiteScraper
-import services.cinemas.common.{ScrapeClock, ScrapeImages}
+import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeImages}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -45,7 +45,7 @@ class KinoMDKMyszkowClient(http: HttpFetch, override val cinema: Cinema = KinoMD
 
   protected def siteUrl: String = KinoMDKMyszkowClient.CategoryUrl
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val urls = KinoMDKMyszkowClient.eventUrls(HttpRead.page(http, KinoMDKMyszkowClient.CategoryUrl))
     urls.flatMap(url => KinoMDKMyszkowClient.parseEvent(HttpRead.page(http, url), url, cinema))
   }

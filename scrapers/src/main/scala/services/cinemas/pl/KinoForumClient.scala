@@ -9,7 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.SingleSiteScraper
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse}
+import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates, ScraperParse}
 import services.cinemas.common.SlotsToMovies
 import tools.HttpRead
 
@@ -45,7 +45,7 @@ class KinoForumClient(
 
   protected def siteUrl: String = PageUrl
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val document   = Jsoup.parse(HttpRead.page(http, PageUrl))
     val slots = document.select("div.repertoire-row[data-date][data-hour]").asScala.toSeq
       .flatMap(parseRow)

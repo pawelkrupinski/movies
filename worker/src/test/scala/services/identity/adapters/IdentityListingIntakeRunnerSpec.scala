@@ -4,7 +4,7 @@ package adapters
 import models.{CinemaMovie, Movie, Multikino}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.common.{CinemaScrapeRunner, CinemaScraper}
+import services.cinemas.common.{CinemaScraper, CinemaScrapeRunner, ListingReads}
 import services.movies.{DepthGuardTime, InMemoryScrapeGuardLedger}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.scrapes.InMemoryScrapeArchiveRepository
@@ -21,7 +21,7 @@ class IdentityListingIntakeRunnerSpec extends AnyFlatSpec with Matchers {
   private final class Board(var listing: Seq[CinemaMovie]) extends CinemaScraper {
     val cinema                    = Multikino
     def scrapeHosts: Set[String]  = Set.empty
-    def fetch(): Seq[CinemaMovie] = listing
+    def fetch()(using ListingReads): Seq[CinemaMovie] = listing
   }
 
   "a scrape that loses most of a venue's showtimes" should "be held back by the depth guard" in {

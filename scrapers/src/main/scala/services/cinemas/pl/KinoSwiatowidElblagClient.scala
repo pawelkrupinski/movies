@@ -8,7 +8,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ChunkedCinemaScraper, DayChunks, ScrapeHorizon, ScrapeClock, ScrapeImages, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{ChunkedCinemaScraper, DayChunks, ListingReads, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, SingleSiteScraper}
 import services.titles.FormatTags
 import services.titles.NonMovieEventClassifier
 import tools.{HttpFetch, HttpRead}
@@ -63,12 +63,12 @@ class KinoSwiatowidElblagClient(
 
   protected def siteUrl: String = KinoSwiatowidElblagClient.RepertoireUrl
 
-  def planChunks(): Seq[String] =
+  def planChunks()(using ListingReads): Seq[String] =
     DayChunks.keys(ScrapeHorizon.liveDays(today) { day =>
       KinoSwiatowidElblagClient.parseDay(HttpRead.page(http, KinoSwiatowidElblagClient.dayUrl(day)), day, cinema).nonEmpty
     })
 
-  def fetchChunk(key: String): Seq[CinemaMovie] =
+  def fetchChunk(key: String)(using ListingReads): Seq[CinemaMovie] =
     DayChunks.days(key).flatMap { day =>
       KinoSwiatowidElblagClient.parseDay(HttpRead.page(http, KinoSwiatowidElblagClient.dayUrl(day)), day, cinema)
     }

@@ -3,7 +3,7 @@ package modules.wiring
 import models.{CinemaMovie, KinoMikro, Movie, Showtime}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.common.CinemaScraper
+import services.cinemas.common.{CinemaScraper, ListingReads}
 import tools.{FixtureTestWiring, TestWiring}
 
 import java.time.LocalDateTime
@@ -26,7 +26,7 @@ class ScrapeWiringClockSpec extends AnyFlatSpec with Matchers {
   private val scraper: CinemaScraper = new CinemaScraper {
     val cinema = KinoMikro
     def scrapeHosts: Set[String] = Set("example.test")
-    def fetch(): Seq[CinemaMovie] = nextDay
+    def fetch()(using ListingReads): Seq[CinemaMovie] = nextDay
   }
 
   for (eligible <- Seq(false, true))

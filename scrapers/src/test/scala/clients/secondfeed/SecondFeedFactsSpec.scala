@@ -155,12 +155,12 @@ class SecondFeedFactsSpec extends AnyFlatSpec with Matchers with LoneElement {
     val linkedOnly = new CinemaScraper {
       val cinema: Cinema = primary.cinema
       def scrapeHosts: Set[String] = primary.scrapeHosts
-      def fetch(): Seq[CinemaMovie] = primary.fetch().filterNot(SecondFeedFacts.bare)
+      def fetch()(using ListingReads): Seq[CinemaMovie] = primary.fetch().filterNot(SecondFeedFacts.bare)
     }
     val unread = new CinemaScraper {
       val cinema: Cinema = primary.cinema
       def scrapeHosts: Set[String] = Set.empty
-      def fetch(): Seq[CinemaMovie] = fail("the second feed was read")
+      def fetch()(using ListingReads): Seq[CinemaMovie] = fail("the second feed was read")
     }
     new SecondFeedFacts(linkedOnly, unread, _ => scala.util.Success(Nil)).fetch() shouldBe linkedOnly.fetch()
   }

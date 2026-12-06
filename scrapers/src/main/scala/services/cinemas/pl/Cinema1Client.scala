@@ -10,7 +10,7 @@ import models.*
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.SlotsToMovies
-import services.cinemas.common.{AgeRating, CinemaScraper, ListingPages, ScraperParse}
+import services.cinemas.common.{AgeRating, CinemaScraper, ListingPages, ListingReads, ScraperParse}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -52,7 +52,7 @@ class Cinema1Client(
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(ApiUrl, BookingBase)
   override def sourceUrl: Option[String] = Some(s"$BookingBase/pl/cinema?cinemaId=$cinemaId")
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     // Not wrapped in a Try: the listing is the whole scrape, so a failed fetch has
     // to surface as a failed (red) scrape with its cause, not an empty (white) one.
     // The per-film and room lookups below stay tolerant — they only enrich.

@@ -4,7 +4,7 @@ import java.time.{Instant, LocalDate}
 
 import scala.concurrent.duration.*
 
-import services.cinemas.common.ListingPages
+import services.cinemas.common.{ListingPages, ListingReads}
 import services.cinemas.uk.BfiCinemasClient.*
 import tools.concurrent.ExpiringSnapshot
 import tools.{HttpFetch, HttpRead}
@@ -22,13 +22,13 @@ final class BfiProgramme(http: HttpFetch) {
   private val held = new ExpiringSnapshot[(Instant, LocalDate, BfiProgramme.Read)]
 
   /** The programme as of `at` and `today` (the scrape's one reading of the clock). */
-  def read(at: Instant, today: LocalDate): BfiProgramme.Read = {
+  def read(at: Instant, today: LocalDate)(using ListingReads): BfiProgramme.Read = {
     held.get(BfiProgramme.isStale(at, today))(Some((at, today, fetch(today)))).map(_._3).getOrElse(throw new IllegalStateException("BFI programme not available"))
   }
 
   /** Every film card, page by page until one adds no card ([[moreCards]]), then each film's page, a few at a time. Page 1 failing
    *  fails the read; a later one failing ends the walk or drops its film, with the listing marked incomplete. */
-  private def fetch(today: LocalDate): BfiProgramme.Read = {
+  private def fetch(today: LocalDate)(using ListingReads): BfiProgramme.Read = {
     val cards = newCards(ListingPages.walk(page => parseCards(HttpRead.page(http, listUrl(page))))(moreCards))
     val pages = ListingPages.readMore("bfi-films", cards.map(_.slug), filmUrl, maxConcurrent = FilmPagesAtOnce)(url =>
       FilmPage.ofEach(HttpRead.page(http, url), today)).toMap

@@ -9,7 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{AgeRating, CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages, SlotsToMovies, OnlyMovieEventsFilter, ScrapeImages, ScrapeRuntime, ScraperParse}
+import services.cinemas.common.{AgeRating, CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages, ListingReads, OnlyMovieEventsFilter, ScrapeImages, ScraperParse, ScrapeRuntime, SlotsToMovies}
 import services.titles.FormatTags
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead}
@@ -47,7 +47,7 @@ class KinoRemusClient(http: HttpFetch, override val cinema: Cinema) extends Cine
   // The feed is the programme and propagates its failure. The KDK film list
   // only links screenings to their pages, so it failing costs the links, not
   // the screenings — an enrichment read, not a listing page.
-  protected def fetchUnfiltered(): Seq[CinemaMovie] = {
+  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] = {
     val feed     = HttpRead.page(http, FeedUrl)
     val filmList = ListingPages.readEnrichment("kino-remus-films", Seq(FilmListUrl), identity[String])(HttpRead.page(http, _))
       .flatMap(_._2.toOption).headOption.getOrElse("")

@@ -4,8 +4,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 import models.{Cinema, CinemaMovie, RegalChain, Source}
-import services.cinemas.common.{ChunkedCinemaScraper, DetailEnricher, DetailFetchOutcome,
-  FilmDetail, ScrapeHorizon, ListingFeed, SingleSiteScraper}
+import services.cinemas.common.{ChunkedCinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingFeed, ListingReads, ScrapeHorizon, SingleSiteScraper}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -131,7 +130,7 @@ class RegalClient(
    *  An index failure (`http.get` throwing) propagates and fails the whole
    *  scrape, which keeps the venue's last-known listing rather than narrowing it
    *  to a guess. An EMPTY list is expected data for a batch with nothing on. */
-  def planChunks(): Seq[String] =
+  def planChunks()(using ListingReads): Seq[String] =
     RegalParser.parseDates(HttpRead.page(http, indexUrl(batch)))
       .filter(ScrapeHorizon.includes(today))
       .map(_.toString)
@@ -140,7 +139,7 @@ class RegalClient(
    *  reschedules only this date's chunk task, leaving the venue's other days
    *  alone. A date this theatre simply has nothing on parses to EMPTY — an idle
    *  venue is data, not an outage. */
-  def fetchChunk(dateKey: String): Seq[CinemaMovie] =
+  def fetchChunk(dateKey: String)(using ListingReads): Seq[CinemaMovie] =
     RegalParser.parseDay(HttpRead.page(http, dayUrl(batch, LocalDate.parse(dateKey))), theatreCode, cinema)
 }
 

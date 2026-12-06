@@ -3,7 +3,7 @@ package services.tasks
 import services.tasktypes.TaskType
 
 import models.{Cinema, CinemaMovie, Multikino}
-import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper}
+import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, ListingReads}
 import services.events.TaskFinished
 import services.freshness.InMemoryFreshnessStore
 
@@ -38,15 +38,15 @@ class FakeChunkedScraper(
   private val failed     = mutable.Set.empty[String]
   private val pageFailed = mutable.Set.empty[String]
   def scrapeHosts: Set[String] = Set(Host)
-  def planChunks(): Seq[String] =
+  def planChunks()(using ListingReads): Seq[String] =
     if (planThrows) throw planFailure()
     else {
       if (planPageFails) services.cinemas.common.ListingReads.pageFailed(new RuntimeException("a day probe failed"))
       slices.keys.toSeq.sorted
     }
-  override def planSchedule(): services.cinemas.common.ChunkPlan =
+  override def planSchedule()(using ListingReads): services.cinemas.common.ChunkPlan =
     if (planSaysNoSchedule) services.cinemas.common.ChunkPlan.NoScheduleListed else super.planSchedule()
-  def fetchChunk(k: String): Seq[CinemaMovie] =
+  def fetchChunk(k: String)(using ListingReads): Seq[CinemaMovie] =
     if (circuitOpen.contains(k)) throw new tools.CircuitOpenException(Host, CircuitBlockMs)
     else if (gone.contains(k)) throw new tools.HttpStatusException(404, "GET", s"https://$Host/$k", None)
     else if (failAlways.contains(k)) throw new RuntimeException(s"chunk $k permanently down")

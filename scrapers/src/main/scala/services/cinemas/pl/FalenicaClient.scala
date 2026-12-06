@@ -6,7 +6,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime, ScraperParse}
+import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, ScrapeRuntime}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages}
 import services.titles.FormatTags
@@ -47,7 +47,7 @@ class FalenicaClient(http: HttpFetch
 
   protected def siteUrl: String = BaseUrl
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     // A WordPress `__trashed-N` slug isn't necessarily dead: the venue trashes
     // the editorial post but the film keeps live "Dostępne terminy" (Romeria,
     // Znaki Pana Śliwki did, with future showtimes). Don't exclude by slug —

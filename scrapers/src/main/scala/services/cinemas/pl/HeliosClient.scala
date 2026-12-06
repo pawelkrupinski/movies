@@ -4,7 +4,7 @@ import java.time.LocalDate
 import java.util.Locale
 
 import models.*
-import services.cinemas.common.{CinemaScraper, ListingFeed}
+import services.cinemas.common.{CinemaScraper, ListingFeed, ListingReads}
 import services.cinemas.pl.HeliosNuxt.{BookingBase, cleanTitle}
 import services.cinemas.pl.HeliosRest.{ApiScreening, RestData}
 import services.titles.TitleNormalizer
@@ -43,7 +43,7 @@ class HeliosClient(
   override def sourceUrl: Option[String] = Some(config.baseUrl)
   override def chainVenueId: Option[String] = Some(sourceId)
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     // `today` is by-name: read ONCE, so the REST windows can't straddle midnight.
     val rest = restFeed.read(today)
     val nuxt = HeliosNuxt.buildMovies(HttpRead.page(http, PageUrl), config, titles)

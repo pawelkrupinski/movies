@@ -5,7 +5,7 @@ import java.time.LocalDate
 import scala.util.Try
 
 import models.*
-import services.cinemas.common.{ListingPages, ScrapeHorizon, SingleSiteScraper}
+import services.cinemas.common.{ListingPages, ListingReads, ScrapeHorizon, SingleSiteScraper}
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
 
@@ -43,7 +43,7 @@ class Bilety24SubdomainClient(
 
   protected def siteUrl: String = repertuarUrl
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val sep = if (repertuarUrl.contains("?")) "&" else "?"
 
     // One `?b24_day=` page per date, read tolerantly: a failed or unparseable day

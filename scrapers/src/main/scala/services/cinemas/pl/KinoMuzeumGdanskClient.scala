@@ -8,7 +8,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ScrapeClock, ScraperParse}
+import services.cinemas.common.{ListingReads, ScrapeClock, ScraperParse}
 import services.cinemas.common.{SingleSiteScraper, OnlyMovieEventsFilter, SlotsToMovies, ListingPages}
 import tools.{HttpFetch, HttpRead}
 
@@ -39,7 +39,7 @@ class KinoMuzeumGdanskClient(http: HttpFetch, override val cinema: Cinema) exten
 
   protected def siteUrl: String = BaseUrl
 
-  protected def fetchUnfiltered(): Seq[CinemaMovie] = {
+  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] = {
     val base     = HttpRead.page(http, RepertoireUrl)
     val dayLinks = parseDayLinks(base)
     val slots = ListingPages.readMore("kino-muzeum-days", dayLinks, (l: DayLink) => s"$BaseUrl${l.href}")(HttpRead.page(http, _))

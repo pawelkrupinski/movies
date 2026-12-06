@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{ScrapeDates, ScrapeRuntime, ScraperParse}
+import services.cinemas.common.{ListingReads, ScrapeDates, ScraperParse, ScrapeRuntime}
 import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, SlotsToMovies, BookedScreening}
 import tools.{HttpFetch, HttpRead}
 
@@ -40,7 +40,7 @@ class KinoFenomenClient(
 
   protected def siteUrl: String = BaseUrl
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val html = HttpRead.page(http, ListingUrl)
     val document  = Jsoup.parse(html)
 

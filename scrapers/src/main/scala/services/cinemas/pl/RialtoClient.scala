@@ -10,7 +10,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ScrapeClock, ScrapeRuntime, ScraperParse}
+import services.cinemas.common.{ListingReads, ScrapeClock, ScraperParse, ScrapeRuntime}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages, VenueCredits}
 import tools.{HttpFetch, HttpRead}
@@ -67,7 +67,7 @@ class RialtoClient(http: HttpFetch
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(RepertoireUrl, BaseUrl)
   override def sourceUrl: Option[String] = Some(BaseUrl)
 
-  def fetch(): Seq[CinemaMovie] = {
+  def fetch()(using ListingReads): Seq[CinemaMovie] = {
     val filmEntries = parseRepertoire(HttpRead.page(http, RepertoireUrl))
 
     val eventDataByUrl: Map[String, Option[EventData]] =
