@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{AgeRating, BookedSlot, ScrapeClock, ScrapeHorizon, SlotsToMovies}
+import services.cinemas.common.{AgeRating, BookedSlot, ScrapeHorizon, SlotsToMovies}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
 
 /**
@@ -38,7 +38,7 @@ object FullartonParser {
   }
 
   private def slotOf(item: String, today: LocalDate): Option[(LocalDate, java.time.LocalTime)] =
-    UkPrintedDay.Pattern.findFirstMatchIn(item).flatMap(m => UkPrintedDay.date(m, today).zip(ScrapeClock.meridiemClockIn(item.substring(m.end))).headOption)
+    UkPrintedDay.slot(item, today)
       .filter { case (day, _) => ScrapeHorizon.includes(today)(day) }
 
   private def movie(title: String, card: Element, origin: String, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {

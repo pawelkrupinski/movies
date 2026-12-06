@@ -26,12 +26,16 @@ import tools.Whitespace.collapsedSpaces
  *    TRAILER HERE" link;
  *  - `image.url` (the still), `url` (the event's page, where the screening is booked) and `start_date` (the venue's wall clock).
  *
- * The calendar states no year, country or original title.
+ * The calendar states no year, country or original title. A theatre's calendar (Leatherhead) files a film as ONE all-day event whose
+ * description lists each screening, a day with its time and booking link ("Sunday 10th January 2027, 6:00pm" ... BOOK NOW), and
+ * types the rating and running time in bold ("Rating: 12A", "Running Time: 1 Hrs 56 Mins"), the title bare: those screenings
+ * replace the event's own start, and the rating stands in for the title's certificate.
  */
 object EventsCalendarCinemaParser {
 
-  private val FilmTitle =
+  private val TitleWithCertificate =
     """(?is)^(.+?)\s*\(\s*(?:cert\s+)?(U|PG|12A|12|15|18|R18|TBC)\s*\)\s*(?:(\d{1,2})\s*h)?\s*(?:(\d{1,3})\s*m)?\s*(.*)$""".r
+  private val Certificate = """(?i)U|PG|12A|12|15|18|R18|TBC""".r
   private val Subtitled = """(?i)subtitle""".r
   private val Boilerplate = """(?i)^(please note|watch the trailer|cafe opens|bar opens|film starts|doors)\b""".r
   /** A running time as a venue types it under "Running time": "2hrs 54 mins", "2hr 26mins", "1hr 23mins", "2hrs 4mins". */
@@ -47,8 +51,8 @@ object EventsCalendarCinemaParser {
   def films(pages: Seq[String], cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val events = pages.flatMap(page => (Json.parse(page) \ "events").asOpt[Seq[JsObject]]
       .getOrElse(throw new IllegalStateException("no 'events' in the Events Calendar answer — the plugin changed")))
-    val screenings = events.flatMap(screening(_, today))
-    SlotsToMovies.fold(screenings, _.title, _.showtime) { (title, group, showtimes) =>
+    val listed = events.flatMap(screenings(_, today))
+    SlotsToMovies.fold(listed, _.title, _.showtime) { (title, group, showtimes) =>
       val first = group.head
       CinemaMovie(
         movie     = Movie(title = title, runtimeMinutes = first.runtime, releaseYear = first.year, genres = first.facts("Genre").flatMap(ScraperParse.listItems)),
@@ -68,19 +72,20 @@ object EventsCalendarCinemaParser {
   private case class Screening(title: String, certificate: String, runtime: Option[Int], year: Option[Int], facts: Map[String, Seq[String]], labelled: Map[String, String], synopsis: Option[String],
                                trailer: Option[String], poster: Option[String], page: Option[String], id: Option[String], showtime: Showtime)
 
-  private def screening(event: JsObject, today: LocalDate): Option[Screening] =
-    for {
+  private def screenings(event: JsObject, today: LocalDate): Seq[Screening] = {
+    val parsed = for {
       raw   <- text(event, "title").map(html => Jsoup.parse(html).text.collapsedSpaces)
-      m     <- FilmTitle.findFirstMatchIn(raw)
       start <- text(event, "start_date").flatMap(s => Try(LocalDateTime.parse(s.replace(' ', 'T'))).toOption)
-      if ScrapeHorizon.includes(today)(start.toLocalDate)
       description = Jsoup.parse((event \ "description").asOpt[String].getOrElse("")).body
       labelled    = labelledValues(description)
-      page        = text(event, "url")
-    } yield Screening(
-      title       = m.group(1).collapsedSpaces,
-      certificate = m.group(2),
-      runtime     = minutes(m.group(3), m.group(4)).orElse(labelled.get("running time").flatMap(typedRuntime)),
+      title <- titled(raw, labelled)
+      page      = text(event, "url")
+      listed    = printedShowtimes(description, today)
+      showtimes = if (listed.nonEmpty) listed else Seq(Showtime(dateTime = start, bookingUrl = page, format = if (Subtitled.findFirstIn(title.notes).isDefined) List("SUB") else Nil))
+    } yield showtimes.filter(showtime => ScrapeHorizon.includes(today)(showtime.dateTime.toLocalDate)).map(showtime => Screening(
+      title       = title.name,
+      certificate = title.certificate,
+      runtime     = title.runtime.orElse(labelled.get("running time").flatMap(typedRuntime)),
       year        = description.select("strong").asScala.map(_.text.trim).find(BareYear.matches).map(_.toInt),
       facts       = facts(description),
       labelled    = labelled,
@@ -89,7 +94,25 @@ object EventsCalendarCinemaParser {
       poster      = (event \ "image" \ "url").asOpt[String].filter(_.nonEmpty),
       page        = page,
       id          = (event \ "id").asOpt[JsValue].map(_.toString),
-      showtime    = Showtime(dateTime = start, bookingUrl = page, format = if (Subtitled.findFirstIn(m.group(5)).isDefined) List("SUB") else Nil))
+      showtime    = showtime))
+    parsed.toSeq.flatten
+  }
+
+  /** What an event's title and description say it is: the film's name, its certificate and, when the title types them, its running time and the venue's notes. */
+  private case class FilmTitle(name: String, certificate: String, runtime: Option[Int], notes: String)
+
+  /** The title "WILD HORSE NINE (15) 1h 57m MATINEE 4PM" read as a film; else a bare title whose description types a rating ("Rating: 12A"). None is no film: a gig or a jazz night. */
+  private def titled(raw: String, labelled: Map[String, String]): Option[FilmTitle] =
+    TitleWithCertificate.findFirstMatchIn(raw).map(m => FilmTitle(m.group(1).collapsedSpaces, m.group(2), minutes(m.group(3), m.group(4)), m.group(5)))
+      .orElse(labelled.get("rating").orElse(labelled.get("cert")).filter(Certificate.matches).map(FilmTitle(raw, _, None, raw)))
+
+  /** The screenings a description lists: each `div.column-group` a printed day with its time ("Sunday 10th January 2027, 6:00pm") and its booking link. */
+  private def printedShowtimes(description: Element, today: LocalDate): Seq[Showtime] =
+    description.select("div.column-group").asScala.toSeq.flatMap { group =>
+      UkPrintedDay.slot(group.text.collapsedSpaces, today).map { case (day, time) =>
+        Showtime(dateTime = day.atTime(time), bookingUrl = Option(group.selectFirst("a[href]")).map(_.attr("href")).filter(_.nonEmpty))
+      }
+    }
 
   /** "2hrs 54 mins" as 174; none when it is no time. */
   private def typedRuntime(text: String): Option[Int] = text match {
@@ -97,13 +120,16 @@ object EventsCalendarCinemaParser {
     case _                         => None
   }
 
-  /** Each bold label of the description with the text up to the next line or label ("<strong>Cert:  </strong>15<br />"), the label
-   *  lower-cased without its colon: Malvern Theatres types "Cert", "Running time" and (the French film centre's) "Director" so. */
+  /** Each bold label of the description with the text up to the next line or label ("<strong>Cert:  </strong>15<br />"), or, in a bold
+   *  that holds both ("<strong>Rating: 12A</strong>"), the text after its colon; the label lower-cased without its colon: Malvern Theatres
+   *  types "Cert", "Running time" and (the French film centre's) "Director" so, the Leatherhead Theatre "Rating" and "Running Time". */
   private def labelledValues(description: Element): Map[String, String] =
     description.select("strong").asScala.flatMap { label =>
-      val value = Iterator.iterate(label.nextSibling)(_.nextSibling).takeWhile(n => n != null && !n.nodeName.matches("br|strong"))
+      val following = Iterator.iterate(label.nextSibling)(_.nextSibling).takeWhile(n => n != null && !n.nodeName.matches("br|strong"))
         .map { case t: TextNode => t.text; case e: Element => e.text; case _ => "" }.mkString.replace('\u00a0', ' ').collapsedSpaces
-      Option.when(value.nonEmpty)(label.text.replace('\u00a0', ' ').trim.stripSuffix(":").trim.toLowerCase(Locale.ROOT) -> value)
+      val typed = label.text.replace('\u00a0', ' ').trim
+      val (name, value) = if (following.nonEmpty) (typed, following) else typed.span(_ != ':') match { case (before, after) => (before, after.stripPrefix(":").trim) }
+      Option.when(value.nonEmpty)(name.stripSuffix(":").trim.toLowerCase(Locale.ROOT) -> value)
     }.toList.groupMap(_._1)(_._2).view.mapValues(_.head).toMap
 
   /** "1h 46m" as 106; none when the title states no time. */
@@ -116,10 +142,16 @@ object EventsCalendarCinemaParser {
       Option(p.selectFirst("strong")).map(label => label.text.trim -> p.text.stripPrefix(label.text).stripPrefix(":").trim).filter(_._2.nonEmpty)
     }.toList.groupMap(_._1)(_._2).view.mapValues(_.take(1)).toMap.withDefaultValue(Seq.empty)
 
-  /** The film's own words: the plain paragraphs after the fact lines, up to the café, bar and trailer boilerplate. */
+  /** The film's own words: the plain paragraphs after the fact lines, up to the café, bar and trailer boilerplate; a description that
+   *  nests its paragraphs in page-builder sections (Leatherhead's) gives the plain paragraphs before its first bold line. */
   private def synopsis(description: Element): Option[String] = {
     val paragraphs = description.children.asScala.toSeq.dropWhile(isFact)
       .takeWhile(p => p.tagName == "p" && !isBoilerplate(p) && !isFact(p)).map(_.text.collapsedSpaces)
+    Some(paragraphs.filter(_.nonEmpty).mkString("\n")).filter(_.nonEmpty).orElse(nestedSynopsis(description))
+  }
+
+  private def nestedSynopsis(description: Element): Option[String] = {
+    val paragraphs = description.select("p").asScala.toSeq.takeWhile(p => p.selectFirst("strong") == null).map(_.text.collapsedSpaces)
     Some(paragraphs.filter(_.nonEmpty).mkString("\n")).filter(_.nonEmpty)
   }
 
