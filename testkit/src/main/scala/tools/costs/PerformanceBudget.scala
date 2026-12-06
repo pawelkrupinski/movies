@@ -33,9 +33,10 @@ final case class PerformanceBudget(
 
   /** Passes when `actual` is within `floor` to `limit`; fails naming the budget, what it measured when
    *  set, and what to do. `detail` says what was measured (a breakdown, the sizes involved). Every
-   *  check is also recorded ([[PerformanceBudget.Report]]), so one run lists every figure. */
-  def check(actual: Long, detail: => String = ""): Assertion = {
-    PerformanceBudget.Report.record(this, actual)
+   *  check is also recorded in `report` ([[PerformanceBudget.Report]], the run's shared file unless a spec of the
+   *  budget machinery hands its own), so one run lists every figure. */
+  def check(actual: Long, detail: => String = "", report: PerformanceBudget.Report = PerformanceBudget.Report.Shared): Assertion = {
+    report.record(this, actual)
     def said = if (detail.isEmpty) "" else s"; $detail"
     if (actual > limit)
       fail(s"$name: ${unit.render(actual)} exceeds its budget of ${unit.render(limit)} " +
@@ -100,30 +101,24 @@ object PerformanceBudget {
   /** At most `limit` operations — exactly, a count does not drift. */
   def operations(name: String, limit: Long): PerformanceBudget = PerformanceBudget(name, limit, Measure.Operations, limit)
 
-  /** Every check appends `name<TAB>actual<TAB>measured<TAB>floor<TAB>limit` (raw numbers) to
-   *  `target/performance-budgets.tsv` under the test JVM's working directory, so one run lists every
-   *  figure beside its budget — what re-measuring them reads. Best effort: it never fails a check.
-   *  A spec of the budget machinery itself checks made-up figures inside [[isolated]], so they never reach it. */
-  object Report {
-    val File = Paths.get("target", "performance-budgets.tsv")
-
-    private val redirect = new ThreadLocal[Path]
-
-    /** Runs `body` with this thread's checks recorded to `to` instead of [[File]]. */
-    def isolated[A](to: Path)(body: => A): A = {
-      redirect.set(to)
-      try body
-      finally redirect.remove()
-    }
-
+  /** Every check appends `name<TAB>actual<TAB>measured<TAB>floor<TAB>limit` (raw numbers) to its report's file
+   *  (the run's [[Report.Shared]]: `target/performance-budgets.tsv` under the test JVM's working directory), so one
+   *  run lists every figure beside its budget -- what re-measuring them reads. Best effort: it never fails a check.
+   *  A spec of the budget machinery itself checks made-up figures into a report of its own (`Report(tempFile)`),
+   *  so they never reach the shared one. */
+  final case class Report(file: Path) {
     def record(budget: PerformanceBudget, actual: Long): Unit = {
       val line = Seq(budget.name, actual, budget.measured, budget.floor, budget.limit).mkString("", "\t", "\n")
-      val file = Option(redirect.get).getOrElse(File)
       Try {
         Files.createDirectories(file.toAbsolutePath.getParent)
         Files.write(file, line.getBytes(UTF_8), StandardOpenOption.CREATE, StandardOpenOption.APPEND)
       }
       ()
     }
+  }
+
+  object Report {
+    val File: Path = Paths.get("target", "performance-budgets.tsv")
+    val Shared: Report = Report(File)
   }
 }

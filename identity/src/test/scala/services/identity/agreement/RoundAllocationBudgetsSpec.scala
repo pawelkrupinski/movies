@@ -166,7 +166,7 @@ class RoundAllocationBudgetsSpec extends AnyFlatSpec with Matchers {
     it should "fail its budget when the same work allocates twice as much" in {
       val doubled = AllocationMeter.medianFrom()((scenario.prepare(), scenario.prepare())) { case (one, other) => one(); other() }
       info(s"doubled: ${scenario.budget.render(doubled)}")
-      PerformanceBudget.Report.isolated(spare) { a[TestFailedException] should be thrownBy scenario.budget.check(doubled) }
+      a[TestFailedException] should be thrownBy scenario.budget.check(doubled, report = PerformanceBudget.Report(spare))
     }
   }
 
