@@ -142,8 +142,8 @@ object UkFeed {
   final case class Ticketsolve(client: String, programme: TicketsolveClient.Programme = TicketsolveClient.Programme.Filed) extends BoxOffice
   /** Derby QUAD's Spektrix with its own detail pages ([[QuadDerbyClient]], built for that one venue). */
   case object QuadDerby extends BoxOffice
-  case object BfiSouthbank extends BoxOffice
-  case object BfiImax extends BoxOffice
+  /** One of the BFI's two London venues on its cinemas site ([[BfiCinemasClient]]). */
+  final case class Bfi(site: BfiCinemasClient.Site) extends BoxOffice
   case object NovaCinema extends BoxOffice
   /** The Old Court, Windsor: on no Flicks page, scraped off its own site. */
   case object TheOldCourt extends BoxOffice
@@ -227,7 +227,7 @@ object UkFeed {
 
   /** [[parse]]'s kinds that take none: a client built for one venue. */
   private val NoArgument: Map[String, UkFeed] = Map(
-    "quadDerby" -> QuadDerby, "bfiSouthbank" -> BfiSouthbank, "bfiImax" -> BfiImax, "novaCinema" -> NovaCinema, "theOldCourt" -> TheOldCourt)
+    "quadDerby" -> QuadDerby, "bfiSouthbank" -> Bfi(BfiCinemasClient.Site.Southbank), "bfiImax" -> Bfi(BfiCinemasClient.Site.Imax), "novaCinema" -> NovaCinema, "theOldCourt" -> TheOldCourt)
 }
 
 /** One UK venue's sources: its primary, and — for an own-site primary Flicks also lists — its flicks.co.uk

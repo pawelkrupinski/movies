@@ -143,8 +143,7 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.Spektrix(client, building, wholeProgramme) => new SpektrixClient(http, client, cinema, today = today, building, wholeProgramme)
     case UkFeed.Ticketsolve(client, programme) => new TicketsolveClient(http, client, cinema, today = today, programme)
     case UkFeed.QuadDerby => new QuadDerbyClient(http, today = today) // built for Derby QUAD, which it names itself
-    case UkFeed.BfiSouthbank => new BfiCinemasClient(bfiProgramme, cinema, BfiCinemasClient.Site.Southbank, () => venueClock.instant, today)
-    case UkFeed.BfiImax => new BfiCinemasClient(bfiProgramme, cinema, BfiCinemasClient.Site.Imax, () => venueClock.instant, today)
+    case UkFeed.Bfi(site) => new BfiCinemasClient(bfiProgramme, cinema, site, () => venueClock.instant, today)
     case UkFeed.NovaCinema => new NovaCinemaClient(http, cinema, today)
     case UkFeed.TheOldCourt => new TheOldCourtClient(http, cinema, today)
   }

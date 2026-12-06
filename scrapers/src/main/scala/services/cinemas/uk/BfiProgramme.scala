@@ -23,9 +23,7 @@ final class BfiProgramme(http: HttpFetch) {
 
   /** The programme as of `at` and `today` (the scrape's one reading of the clock). */
   def read(at: Instant, today: LocalDate): BfiProgramme.Read = {
-    val stale = (current: Option[(Instant, LocalDate, BfiProgramme.Read)]) =>
-      current.forall { case (fetchedAt, day, _) => day != today || fetchedAt.plusMillis(BfiProgramme.Ttl.toMillis).isBefore(at) }
-    held.get(stale)(Some((at, today, fetch(today)))).map(_._3).getOrElse(throw new IllegalStateException("BFI programme not available"))
+    held.get(BfiProgramme.isStale(at, today))(Some((at, today, fetch(today)))).map(_._3).getOrElse(throw new IllegalStateException("BFI programme not available"))
   }
 
   /** Every film card, page by page until one adds no card ([[moreCards]]), then each film's page, a few at a time. Page 1 failing
@@ -41,6 +39,10 @@ final class BfiProgramme(http: HttpFetch) {
 object BfiProgramme {
   /** The cards, and each venue's share of every film page read. */
   final case class Read(cards: Vector[Card], pages: Map[Site, Map[String, FilmPage]])
+
+  /** Whether the held programme (read at an instant, for a day) must be read anew at `at` for `today`. */
+  def isStale(at: Instant, today: LocalDate)(held: Option[(Instant, LocalDate, Read)]): Boolean =
+    held.forall { case (fetchedAt, day, _) => day != today || fetchedAt.plusMillis(Ttl.toMillis).isBefore(at) }
 
   /** The round's two scrapes land within minutes of each other. */
   val Ttl: FiniteDuration = 3.minutes

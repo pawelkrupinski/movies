@@ -10081,8 +10081,8 @@ services.cinemas.uk.UkFeed$AdmitOneSchedule
 services.cinemas.uk.UkFeed$AdmitOneSchedule$
 services.cinemas.uk.UkFeed$AdmitOneTimes
 services.cinemas.uk.UkFeed$AdmitOneTimes$
-services.cinemas.uk.UkFeed$BfiImax$
-services.cinemas.uk.UkFeed$BfiSouthbank$
+services.cinemas.uk.UkFeed$Bfi
+services.cinemas.uk.UkFeed$Bfi$
 services.cinemas.uk.UkFeed$BoxOffice
 services.cinemas.uk.UkFeed$BridlingtonForum
 services.cinemas.uk.UkFeed$BridlingtonForum$
