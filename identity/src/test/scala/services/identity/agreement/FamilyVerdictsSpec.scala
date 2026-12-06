@@ -103,8 +103,8 @@ class FamilyVerdictsSpec extends AnyFlatSpec with Matchers {
     val meeting = new java.util.concurrent.CyclicBarrier(clusters.size)
     final class Meeting(inner: FamilyAnswers) extends FamilyAnswers {
       val family: VoterFamily = inner.family
-      private val met = ThreadLocal.withInitial[java.lang.Boolean](() => false)
-      private def meet(): Unit = if (!met.get) { met.set(true); val _ = meeting.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) }
+      private val met = java.util.concurrent.ConcurrentHashMap.newKeySet[Long]() // the threads that have met
+      private def meet(): Unit = if (met.add(Thread.currentThread().threadId())) { val _ = meeting.await(tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) }
       def titled(text: String): Answer[Seq[SourceHit]]     = { meet(); inner.titled(text) }
       def directedBy(name: String): Answer[Seq[SourceHit]] = { meet(); inner.directedBy(name) }
       def record(id: String): Answer[Option[SourceRecord]] = { meet(); inner.record(id) }

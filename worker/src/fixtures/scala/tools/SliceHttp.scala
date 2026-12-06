@@ -71,8 +71,8 @@ object SliceHttp {
 
     val lacking = ConcurrentHashMap.newKeySet[Request]()
     val gapsMet = ConcurrentHashMap.newKeySet[Request]()
-    private val onThread = ThreadLocal.withInitial[java.lang.Long](() => 0L)
-    def metOnThread: Long = onThread.get()
+    private val gapTally = new GapTally
+    def metOnThread: Long = gapTally.mine
     /** The requests read from the full recording because the slice lacked them. */
     def widened: Map[Request, Outcome] = widen.fold(Map.empty[Request, Outcome])(_.noted.asScala.toMap)
     def gaps: TmdbIdentityLookups.Gaps = new TmdbIdentityLookups.Gaps {
@@ -86,7 +86,7 @@ object SliceHttp {
       notes.get(request).orElse(widen.flatMap(w => Option(w.noted.get(request)))) match {
         case Some(Outcome.Body(text))   => text
         case Some(Outcome.Bytes(bytes)) => bytes
-        case Some(Outcome.Gap)          => gapsMet.add(request); onThread.set(onThread.get() + 1); empty
+        case Some(Outcome.Gap)          => gapsMet.add(request); gapTally.met(); empty
         case Some(f: Outcome.Failed)    => throw revive(f, request)
         case None => widen match {
           // the recording's outcome, noted by `recording` whatever it was (a failure too), then replayed as a note

@@ -106,6 +106,16 @@ class NosyncReportTest(unittest.TestCase):
                 ok, said = run(lambda: report.check(current, ["HEAD~1..HEAD"]))
             self.assertEqual(expected, ok, said)
 
+    def test_a_thread_local_rise_is_refused_whatever_the_design_trailer(self) -> None:
+        with checkout({"a/A.scala": 1}) as root:
+            current = rows({"a/A.scala": 1}) | {("thread-local", "a/A.scala"): 1.0}
+            with open(report.BASELINE, "w") as f:
+                f.write(baseline_ratchet.baseline_text(report.SPEC, current))
+            cli_harness.commit_all(root, "tl\n\nwhy\n\nDesign: a per-thread scope\nCo-Authored-By: x <x@x>")
+            ok, said = run(lambda: report.check(current, ["HEAD~1..HEAD"]))
+        self.assertFalse(ok)
+        self.assertIn("no trailer admits", said)
+
     def test_a_new_lock_with_no_row_is_refused(self) -> None:
         with checkout({"a/A.scala": 1}):
             ok, said = run(lambda: report.check(rows({"a/A.scala": 1}) | {("lock-use", "a/L.scala"): 1.0}, []))

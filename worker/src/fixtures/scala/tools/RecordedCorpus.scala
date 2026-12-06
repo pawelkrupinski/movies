@@ -123,13 +123,12 @@ object RecordedCorpus {
    *  still sees every gap as `Unknown` through `met`, which counts EVERY gap met — `missing`
    *  names each once, so counting it would read a repeated gap as the empty answer. */
   final class GapLeaf(missing: MissingFixtures) extends HttpFetch {
-    private val gaps     = new java.util.concurrent.atomic.AtomicLong()
-    private val onThread = ThreadLocal.withInitial[java.lang.Long](() => 0L)
-    def met: Long = gaps.get()
+    private val gaps = new GapTally
+    def met: Long = gaps.total
     /** The gaps met on the calling thread: what tells one lookup's gap from another's when they read side by side. */
-    def metOnThread: Long = onThread.get()
+    def metOnThread: Long = gaps.mine
     private def gap(method: String, url: String): Unit = {
-      gaps.incrementAndGet(); onThread.set(onThread.get() + 1); missing.record(s"$method $url", s"$method $url")
+      gaps.met(); missing.record(s"$method $url", s"$method $url")
     }
     override def get(url: String): String = { gap("GET", url); "{}" }
     override def get(url: String, headers: Map[String, String]): String = { gap("GET", url); "{}" }

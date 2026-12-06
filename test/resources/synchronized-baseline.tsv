@@ -5,13 +5,13 @@
 #   lock-use <file> <n>   the locks it constructs: ReentrantLock, ReentrantReadWriteLock, StampedLock
 #   volatile-use, thread-new (new Thread( or Thread.ofPlatform / ofVirtual / startVirtualThread), thread-local (ThreadLocal, InheritableThreadLocal, DynamicVariable: pass the value down)   likewise, one row per file (sleep-use: test/resources/sleep-exceptions.tsv)
 # The limit is 0, so every row is a use to migrate. A row only falls, and a fall is recorded in the push making it
-# (`scripts/nosync-report --update`). A sync-use rise is refused whatever the commit says (no trailer admits one); a
-# rise of any other kind needs `Design: <why>` (a lock: why no atomic structure fits) in the commit's final trailer block.
+# (`scripts/nosync-report --update`). A sync-use or thread-local rise is refused whatever the commit says (no trailer
+# admits one; the thread-local rows reached 0 on 2026-12-07); a rise of any other kind needs `Design: <why>` (a lock: why no atomic structure fits) in the commit's final trailer block.
 limit	sync-use	0
+limit	thread-local	0
 limit	lock-use	0
 limit	volatile-use	0
 limit	thread-new	0
-limit	thread-local	0
 lock-use	common/src/main/scala/tools/InMemoryStoreDocuments.scala	1
 lock-use	e2e/src/test/scala/services/movies/CorpusComparison.scala	1
 lock-use	testkit/src/main/scala/tools/LogCapture.scala	1
@@ -58,7 +58,3 @@ thread-new	worker/src/test/scala/tools/MemoLookupsSpec.scala	2
 thread-new	worker/src/test/scala/tools/PosterDecodeSpec.scala	2
 thread-new	worker/src/test/scala/tools/ResidentialProxyProbeSpec.scala	1
 thread-new	worker/src/test/scala/tools/SharedJsonBodiesSpec.scala	1
-thread-local	base/src/main/scala/tools/HttpPath.scala	1
-thread-local	identity/src/test/scala/services/identity/agreement/FamilyVerdictsSpec.scala	1
-thread-local	worker/src/fixtures/scala/tools/RecordedCorpus.scala	1
-thread-local	worker/src/fixtures/scala/tools/SliceHttp.scala	1
