@@ -8812,6 +8812,7 @@ services.cinemas.common.MultiListingScraper
 services.cinemas.common.NearTermProgramme
 services.cinemas.common.NearTermProgramme$
 services.cinemas.common.OnlyMovieEventsFilter
+services.cinemas.common.PageReaders
 services.cinemas.common.PagedChunkScraper
 services.cinemas.common.PreScrapedCinemaScraper
 services.cinemas.common.PreScrapedCinemaScraper$
