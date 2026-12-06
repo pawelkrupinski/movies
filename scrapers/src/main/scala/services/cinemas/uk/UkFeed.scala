@@ -123,6 +123,8 @@ object UkFeed {
   final case class Cinesync(origin: String) extends OriginSite
   /** A Scott Cinemas site (`<town>.scottcinemas.co.uk`): its `/nowshowing` page ([[ScottCinemasClient]]). */
   final case class ScottCinemas(origin: String) extends OriginSite
+  /** A CinemaCloud cinema site (Olympic Barnes, the Power Station, Selfridges): its `/whats-on` page ([[CinemaCloudClient]]). */
+  final case class CinemaCloud(origin: String) extends OriginSite
   /** A WTW Cinemas site (`wtwcinemas.co.uk/<town>`): its full schedule from the Jacro plugin's AJAX answer ([[WtwCinemasClient]]). */
   final case class WtwCinemas(origin: String) extends OriginSite
   /** An Indy Systems venue, by its site id on the platform's API and its own site's origin ([[IndyClient]]). */
@@ -216,6 +218,7 @@ object UkFeed {
     "omniplex"       -> (Omniplex(_)),
     "cinesync"       -> (Cinesync(_)),
     "scottCinemas"   -> (ScottCinemas(_)),
+    "cinemaCloud"    -> (CinemaCloud(_)),
     "wtwCinemas"     -> (WtwCinemas(_)),
     "savoy"          -> (Savoy(_)),
     "savoyBoxOffice" -> (SavoyBoxOffice(_)),

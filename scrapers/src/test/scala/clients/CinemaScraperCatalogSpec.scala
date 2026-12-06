@@ -363,7 +363,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 93
+    retired should have size 90
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -381,6 +381,16 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     all.find(_.cinema == UkRoster("ChiddingfoldVillageHallCinema")).value.scrapeHosts shouldBe Set("www.chiddingfoldcinema.com")
     all.find(_.cinema == UkRoster("TheNewVicTisburyVillageHall")).value.scrapeHosts shouldBe Set("www.newvictisbury.com")
     all.find(_.cinema == UkRoster("RoyalCinemaFaversham")).value.awaitingSource shouldBe true
+  }
+
+  // Three more share one CinemaCloud cinema-site template (`cinemacloud` spec): Olympic Barnes, the Power Station and Selfridges, each on its own host.
+  it should "read Olympic Barnes, the Power Station and Selfridges off their own CinemaCloud sites" in {
+    val all = catalog().all
+    Seq("OlympicCinemaBarnes" -> "www.olympiccinema.com", "TheCinemaInThePowerStation" -> "www.thecinemainthepowerstation.com", "TheCinemaAtSelfridges" -> "www.thecinemaatselfridges.com").foreach { case (name, host) =>
+      val scraper = all.find(_.cinema == UkRoster(name)).value
+      scraper.awaitingSource shouldBe false
+      scraper.scrapeHosts shouldBe Set(host)
+    }
   }
 
   // Fourteen of those venues are Curzon's, read off its Vista ocapi (`CurzonClientSpec`): Curzon Chelsea has no venue
