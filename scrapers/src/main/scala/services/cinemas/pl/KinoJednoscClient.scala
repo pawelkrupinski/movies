@@ -10,7 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.SlotsToMovies
-import services.cinemas.common.{ListingPages, ListingReads, ScrapeClock}
+import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -34,7 +34,7 @@ class KinoJednoscClient(http: HttpFetch, override val cinema: Cinema = KinoJedno
 
   protected def siteUrl: String = BaseUrl
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val films = parseListing(HttpRead.page(http, ListingUrl))
     val urls  = films.map(_._2).distinct
 

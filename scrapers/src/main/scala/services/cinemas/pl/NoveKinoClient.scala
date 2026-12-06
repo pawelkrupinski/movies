@@ -6,7 +6,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages}
@@ -40,7 +40,7 @@ class NoveKinoClient(http: HttpFetch, slug: String, override val cinema: Cinema
 
   protected def siteUrl: String = CinemaUrl
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val today = HttpRead.page(http, s"$CinemaUrl/repertuar.php")
     val dates = DatePat.findAllMatchIn(today).map(_.group(1)).toSeq.distinct
     val htmls = today +:

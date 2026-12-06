@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ChunkedCinemaScraper, DayChunks, ListingReads, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper}
+import services.cinemas.common.{ChunkedCinemaScraper, DayChunks, ListingLedger, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -57,12 +57,12 @@ class KinoKadrTomaszowLubelskiClient(
 
   protected def siteUrl: String = RepertoireUrl
 
-  def planChunks()(using ListingReads): Seq[String] = {
+  def planChunks()(using ListingLedger): Seq[String] = {
     val nonce = fetchNonce()
     DayChunks.keys(ScrapeHorizon.liveDays(today) { day => parseDay(postDay(nonce, day), day, cinema).nonEmpty })
   }
 
-  def fetchChunk(key: String)(using ListingReads): Seq[CinemaMovie] = {
+  def fetchChunk(key: String)(using ListingLedger): Seq[CinemaMovie] = {
     val nonce = fetchNonce()
     DayChunks.days(key).flatMap(day => parseDay(postDay(nonce, day), day, cinema))
   }

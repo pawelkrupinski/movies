@@ -10,7 +10,7 @@ import org.jsoup.Jsoup
 import play.api.Logging
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{CinemaScraper, ListingPages, ListingReads, OnlyMovieEventsFilter, ScrapeRuntime, SlotsToMovies}
+import services.cinemas.common.{CinemaScraper, ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapeRuntime, SlotsToMovies}
 import services.titles.NonMovieEventClassifier
 import tools.JsonLdNodes
 import tools.{HttpFetch, HttpRead}
@@ -67,7 +67,7 @@ class BiletynaClient(http: HttpFetch, page: BiletynaPlacePage, override val cine
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(page.url)
   override def sourceUrl: Option[String] = Some(page.url)
 
-  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] =
+  protected def fetchUnfiltered()(using ListingLedger): Seq[CinemaMovie] =
     fromNationalFeed.getOrElse(fromPlacePage())
       .map(m => m.copy(showtimes = m.showtimes.map(_.copy(room = room))))
 

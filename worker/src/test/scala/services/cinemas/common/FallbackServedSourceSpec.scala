@@ -23,10 +23,10 @@ import scala.concurrent.duration.Duration
  */
 class FallbackServedSourceSpec extends AnyFlatSpec with Matchers {
 
-  private class Source(key: String, result: ListingReads ?=> Seq[CinemaMovie]) extends CinemaScraper {
+  private class Source(key: String, result: ListingLedger ?=> Seq[CinemaMovie]) extends CinemaScraper {
     val cinema: Cinema                     = Multikino
     def scrapeHosts: Set[String]           = Set.empty
-    def fetch()(using ListingReads): Seq[CinemaMovie]          = result
+    def fetch()(using ListingLedger): Seq[CinemaMovie]          = result
     override def sourceKey: Option[String] = Some(key)
   }
 
@@ -69,7 +69,7 @@ class FallbackServedSourceSpec extends AnyFlatSpec with Matchers {
     val listing = new AtomicReference[() => Seq[CinemaMovie]](() => Nil)
     val cinema: Cinema                     = Multikino
     def scrapeHosts: Set[String]           = Set.empty
-    def fetch()(using ListingReads): Seq[CinemaMovie]          = listing.get.apply()
+    def fetch()(using ListingLedger): Seq[CinemaMovie]          = listing.get.apply()
     override def sourceKey: Option[String] = Some(key)
   }
 

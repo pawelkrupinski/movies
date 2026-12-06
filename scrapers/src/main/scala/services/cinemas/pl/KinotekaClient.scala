@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeImages, ScraperParse, ScrapeRuntime}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeImages, ScraperParse, ScrapeRuntime}
 import services.cinemas.common.{SluggedScreening, SlotsToMovies}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{AgeRating, ChunkedCinemaScraper, SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
@@ -45,12 +45,12 @@ class KinotekaClient(http: HttpFetch, titles: TitleNormalizer
 
   /** The date nav off the listing page = one chunk per day. A failed fetch here
    *  fails the whole scrape (recorded as a normal outcome), as before. */
-  def planChunks()(using ListingReads): Seq[String] =
+  def planChunks()(using ListingLedger): Seq[String] =
     DatePat.findAllMatchIn(HttpRead.page(http, ListingUrl)).map(_.group(1)).toSeq.distinct
 
   /** One day page → that day's films (slots grouped by slug). A throw reschedules
    *  just this day's chunk task. */
-  def fetchChunk(date: String)(using ListingReads): Seq[CinemaMovie] =
+  def fetchChunk(date: String)(using ListingLedger): Seq[CinemaMovie] =
     moviesFrom(parsePage(HttpRead.page(http, s"$ListingUrl?date=$date")))
 
   /** Merge the per-day films by `/film/<slug>/`, unioning showtimes — the same

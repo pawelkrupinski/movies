@@ -64,7 +64,7 @@ class KinoheldClient(
   /** The venue's id names its programme; the page path is the site's decoration. */
   override def sourceKey: Option[String] = Some(s"kinoheld.de/cinema/${venue.cinemaId}")
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val referenceDay = today
     val shows = readAllPages(latestYear = referenceDay.getYear + 1).filterNot(_.dateTime.toLocalDate.isBefore(referenceDay))
     shows.flatMap(show => show.renamedEntry.map(_ -> show.film.title)).distinct.foreach { (entry, title) =>
@@ -79,7 +79,7 @@ class KinoheldClient(
   /** Every page of the programme ([[ListingPages.walk]]: page 1 failing fails the scrape -- the source answered
    *  nothing; a later one failing keeps what came before it and marks the listing incomplete, so the cache does not
    *  prune the films only that page held), until one says it is the last ([[morePages]]). */
-  private def readAllPages(latestYear: Int)(using ListingReads): Seq[Show] =
+  private def readAllPages(latestYear: Int)(using ListingLedger): Seq[Show] =
     ListingPages.walk(page => parsePage(HttpRead.postPage(http, ApiUrl, requestBody(venue.cinemaId, page)), latestYear))(morePages)
       .flatMap(_.shows)
 }

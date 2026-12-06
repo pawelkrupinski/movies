@@ -103,7 +103,7 @@ class GatsbyBoxOfficeClient(
    *  The catalogue call is the same URL for every venue of a brand, so an HTTP
    *  cache in front collapses it across the chain's venues.
    */
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val catalogue = HttpRead.page(http, catalogueUrl(baseUrl))
     val schedule  = HttpRead.page(http, scheduleUrl(baseUrl, theaterId, timeZone, today, today.plusDays(MaxHorizonDays.toLong)))
     GatsbyBoxOfficeParser.parse(schedule, catalogue, theaterId, cinema, baseUrl,

@@ -11,7 +11,7 @@ import models.*
 import org.jsoup.Jsoup
 import play.api.libs.json.*
 import services.cinemas.common.SlotsToMovies
-import services.cinemas.common.{CinemaScraper, ListingReads, ScrapeRuntime}
+import services.cinemas.common.{CinemaScraper, ListingLedger, ScrapeRuntime}
 import tools.JsonLdNodes
 import tools.{HttpFetch, ParallelDetailFetch, HttpRead}
 
@@ -35,7 +35,7 @@ class CharlieMonroeClient(http: HttpFetch) extends CinemaScraper {
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(PageUrl)
   override def sourceUrl: Option[String] = Some(PageUrl)
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val movies = parseHtml(HttpRead.page(http, PageUrl))
     val urls   = movies.flatMap(_.filmUrl).distinct
     if (urls.isEmpty) movies

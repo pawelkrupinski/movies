@@ -4,7 +4,7 @@ import clients.tools.ScriptedByUrlHttpFetch
 import models.{Cinema, CinemaMovie, KinoMikro}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.common.{CinemaScraper, ListingReads}
+import services.cinemas.common.{CinemaScraper, ListingLedger}
 import services.cinemas.de.GermanFeed
 import services.fallback.{FallbackEvent, FallbackState, FallbackStore, InMemoryFallbackStore}
 import tools.{FixtureTestWiring, MutableClock, TestWiring}
@@ -20,7 +20,7 @@ class ScrapeWiringFallbackSpec extends AnyFlatSpec with Matchers {
   private val failing: CinemaScraper = new CinemaScraper {
     val cinema = KinoMikro
     def scrapeHosts: Set[String] = Set("example.test")
-    def fetch()(using ListingReads): Seq[CinemaMovie] = throw new tools.HttpStatusException(404, "GET", "https://example.test/", None)
+    def fetch()(using ListingLedger): Seq[CinemaMovie] = throw new tools.HttpStatusException(404, "GET", "https://example.test/", None)
   }
 
   private class Wiring(filmweb: Boolean, german: Map[Cinema, Seq[GermanFeed]] = Map.empty,

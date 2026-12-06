@@ -1,7 +1,7 @@
 package services.cinemas.es
 
 import models.{Cinema, CinemaMovie}
-import services.cinemas.common.{ListingFeed, ListingReads, SingleSiteScraper}
+import services.cinemas.common.{ListingFeed, ListingLedger, SingleSiteScraper}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -28,5 +28,5 @@ class ArtesieteClient(http: HttpFetch, pageUrl: String, override val cinema: Cin
 
   protected def siteUrl: String = pageUrl
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = ArtesieteParser.films(HttpRead.page(http, pageUrl), baseUrl, cinema)
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = ArtesieteParser.films(HttpRead.page(http, pageUrl), baseUrl, cinema)
 }

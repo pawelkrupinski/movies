@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ChunkedCinemaScraper, DayChunks, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingReads, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{ChunkedCinemaScraper, DayChunks, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingLedger, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead, ReadOutcome}
 
@@ -81,7 +81,7 @@ class KinoMarzenieClient(
 
   protected def siteUrl: String = RepertoireUrl
 
-  def planChunks()(using ListingReads): Seq[String] = {
+  def planChunks()(using ListingLedger): Seq[String] = {
     val lastDay = today.plusDays(ScrapeHorizon.MaxDays.toLong)
     // the slider's container, not its items: a slider listing no days is a venue with nothing on, a page
     // without one (a maintenance page served 200, a redesign) a failed read that must not publish the venue empty
@@ -89,7 +89,7 @@ class KinoMarzenieClient(
     DayChunks.keys(sliderDays(page).filter(d => !d.isBefore(today) && !d.isAfter(lastDay)))
   }
 
-  def fetchChunk(key: String)(using ListingReads): Seq[CinemaMovie] = {
+  def fetchChunk(key: String)(using ListingLedger): Seq[CinemaMovie] = {
     val slots = DayChunks.days(key).flatMap(date => parseDay(HttpRead.page(http, eventsUrl(date)), date))
 
     SlotsToMovies.fold(slots, keyOf   = _.title, showtimeOf = _.showtime) { (_, group, showtimes) =>

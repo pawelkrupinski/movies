@@ -8,7 +8,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ListingReads, SingleSiteScraper}
+import services.cinemas.common.{ListingLedger, SingleSiteScraper}
 import services.cinemas.common.ScraperParse
 import tools.{HttpFetch, HttpRead}
 
@@ -43,7 +43,7 @@ class KinoDKFRumcajsClient(
 
   protected def siteUrl: String = RepertoireUrl
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] =
+  def fetch()(using ListingLedger): Seq[CinemaMovie] =
     currentMonthPostUrl(HttpRead.page(http, RepertoireUrl))
       .map(url => parsePost(HttpRead.page(http, url), cinema, today))
       .getOrElse(Seq.empty)

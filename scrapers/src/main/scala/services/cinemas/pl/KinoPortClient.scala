@@ -10,7 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import play.api.libs.json.{JsValue, Json}
-import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates, SingleSiteScraper}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, SingleSiteScraper}
 import services.cinemas.common.{SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead}
@@ -83,7 +83,7 @@ class KinoPortClient(
 
   protected def siteUrl: String = ProgrammePageUrl
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val slots = Json.parse(HttpRead.page(http, ProgrammeApiUrl)).as[Seq[JsValue]].flatMap { post =>
       for {
         rendered <- (post \ "content" \ "rendered").asOpt[String].toSeq

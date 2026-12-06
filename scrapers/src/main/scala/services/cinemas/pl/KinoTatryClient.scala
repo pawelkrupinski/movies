@@ -10,7 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.SingleSiteScraper
-import services.cinemas.common.{ListingPages, ListingReads, ScrapeClock, ScrapeDates, ScrapeImages}
+import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -49,7 +49,7 @@ class KinoTatryClient(
 
   protected def siteUrl: String = HomepageUrl
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     // The homepage IS the listing: a failed fetch fails the scrape (red), not an empty one.
     val cards = parseHomepage(HttpRead.page(http, HomepageUrl), today, cinema)
     // A detail page carries only the release year: one that fails drops no film.

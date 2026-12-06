@@ -11,7 +11,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.ScrapeClock
-import services.cinemas.common.{ListingPages, ListingReads, OnlyMovieEventsFilter, ScrapedSlot, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapedSlot, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -45,7 +45,7 @@ class KinoSokolSokolkaClient(http: HttpFetch, override val cinema: Cinema = Kino
 
   protected def siteUrl: String = RepertoireUrl
 
-  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] = {
+  protected def fetchUnfiltered()(using ListingLedger): Seq[CinemaMovie] = {
     val series = parseGrid(HttpRead.page(http, RepertoireUrl))
     val urls   = series.map(_.detailUrl).distinct
 

@@ -1,7 +1,7 @@
 package services.cinemas.pl
 
 import models.*
-import services.cinemas.common.{ListingReads, OnlyMovieEventsFilter, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{ListingLedger, OnlyMovieEventsFilter, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -26,7 +26,7 @@ class KinoKulturaChojnowClient(http: HttpFetch, override val cinema: Cinema = Ki
   protected def siteUrl: String = BoxOfficeUrl
 
   // The feed IS the listing: a failed fetch fails the scrape (red), not an empty one.
-  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] = {
+  protected def fetchUnfiltered()(using ListingLedger): Seq[CinemaMovie] = {
     val slots = TicketManagerFeed.screenings(HttpRead.page(http, TicketManagerFeed.feedUrl(BoxOfficeUrl)), BoxOfficeUrl).map { screening =>
       val (title, format) = FormatTags.extractFormatTags(screening.billedTitle)
       Slot(title, format, screening)

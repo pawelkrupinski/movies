@@ -5,7 +5,7 @@ import models.{Cinema, CinemaMovie, GermanCinema}
 import org.scalatest.LoneElement
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.common.{CineamoClient, CinemaScraper, KinoheldClient, ListingReads, SecondFeedFacts}
+import services.cinemas.common.{CineamoClient, CinemaScraper, KinoheldClient, ListingLedger, ListingReads, SecondFeedFacts}
 import services.identity.measures.SourceReliability
 import tools.HttpFetch
 
@@ -155,12 +155,12 @@ class SecondFeedFactsSpec extends AnyFlatSpec with Matchers with LoneElement {
     val linkedOnly = new CinemaScraper {
       val cinema: Cinema = primary.cinema
       def scrapeHosts: Set[String] = primary.scrapeHosts
-      def fetch()(using ListingReads): Seq[CinemaMovie] = primary.fetch().filterNot(SecondFeedFacts.bare)
+      def fetch()(using ListingLedger): Seq[CinemaMovie] = primary.fetch().filterNot(SecondFeedFacts.bare)
     }
     val unread = new CinemaScraper {
       val cinema: Cinema = primary.cinema
       def scrapeHosts: Set[String] = Set.empty
-      def fetch()(using ListingReads): Seq[CinemaMovie] = fail("the second feed was read")
+      def fetch()(using ListingLedger): Seq[CinemaMovie] = fail("the second feed was read")
     }
     new SecondFeedFacts(linkedOnly, unread, _ => scala.util.Success(Nil)).fetch() shouldBe linkedOnly.fetch()
   }

@@ -9,7 +9,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, ScrapeRuntime}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, ScrapeRuntime}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
 import tools.{HttpFetch, HttpRead}
@@ -31,7 +31,7 @@ class MuranowClient(http: HttpFetch, today: => LocalDate
 
   protected def siteUrl: String = BaseUrl
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = MuranowClient.repertoire(Jsoup.parse(HttpRead.page(http, RepertoireUrl)), today, cinema)
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = MuranowClient.repertoire(Jsoup.parse(HttpRead.page(http, RepertoireUrl)), today, cinema)
 
   override val detailGroup: String = "muranow"
 

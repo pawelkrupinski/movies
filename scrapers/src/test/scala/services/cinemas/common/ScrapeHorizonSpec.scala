@@ -10,7 +10,7 @@ import java.time.{LocalDate, YearMonth}
  *  scraper an empty day list that reads as a dormant venue. */
 class ScrapeHorizonSpec extends AnyFlatSpec with Matchers {
   // Its walks' page outcomes are read by no one here: what they return or throw is the case.
-  private given ListingReads = ListingReads.Unread
+  private given ListingLedger = ListingLedger.Unread
 
   private val from  = LocalDate.of(2026, 9, 24)
   private val boom  = new RuntimeException("down")

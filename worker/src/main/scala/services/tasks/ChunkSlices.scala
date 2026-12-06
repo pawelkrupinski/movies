@@ -1,7 +1,7 @@
 package services.tasks
 
 import play.api.Logging
-import services.cinemas.common.{ChunkedCinemaScraper, CinemaMovieJson, ListingReads, PagedChunkScraper}
+import services.cinemas.common.{ChunkedCinemaScraper, CinemaMovieJson, ListingLedger, ListingReads, PagedChunkScraper}
 import tools.ReadOutcome
 
 /**
@@ -32,7 +32,7 @@ final class ChunkSlices(
         (CinemaMovieJson.encode(Nil), true)
     }
 
-  private def sliceOf(cinema: String, key: String, scraper: ChunkedCinemaScraper)(using ListingReads): String =
+  private def sliceOf(cinema: String, key: String, scraper: ChunkedCinemaScraper)(using ListingLedger): String =
     scraper.pagedChunks.fold(CinemaMovieJson.encode(scraper.fetchChunk(key)))(pagedSlice(cinema, key, _))
 
   /** A page-at-a-time scraper's chunk: the page fetched, then its memo's verdict ([[ChunkPageMemo.judge]]) obeyed. */

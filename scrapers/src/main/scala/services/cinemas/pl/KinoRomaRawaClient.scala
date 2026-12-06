@@ -8,7 +8,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{AgeRating, ListingPages, ListingReads, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{AgeRating, ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -44,7 +44,7 @@ class KinoRomaRawaClient(
 
   protected def siteUrl: String = PlanUrl
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val day = today
     ListingPages.readEach("kino-roma-rawa", filmPostUrls(HttpRead.page(http, PlanUrl)), identity[String])(HttpRead.page(http, _))
       .flatMap { case (url, page) => parseFilmPost(page, url, day, cinema) }

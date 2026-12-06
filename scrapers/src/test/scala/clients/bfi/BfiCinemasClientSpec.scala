@@ -163,7 +163,7 @@ class BfiCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   it should "read the programme anew once it is older than its time to live, or for another day" in {
     val asked     = new java.util.concurrent.atomic.AtomicInteger
     val programme = new BfiProgramme(new FakeHttpFetch("bfi") { override def get(url: String): String = { asked.incrementAndGet(); super.get(url) } })
-    given services.cinemas.common.ListingReads = services.cinemas.common.ListingReads.Unread
+    given services.cinemas.common.ListingLedger = services.cinemas.common.ListingLedger.Unread
     programme.read(noon, today)
     val once = asked.get
     programme.read(noon.plusSeconds(60), today)

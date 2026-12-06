@@ -10,7 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
-import services.cinemas.common.{AgeRating, ListingReads, OnlyMovieEventsFilter, ScraperParse, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{AgeRating, ListingLedger, OnlyMovieEventsFilter, ScraperParse, SingleSiteScraper, SlotsToMovies}
 import services.titles.BbfcCertificate
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead}
@@ -78,7 +78,7 @@ class TicketsolveClient(
 
   protected def siteUrl: String = feedUrl
 
-  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] = parse(HttpRead.page(http, feedUrl), cinema, today, programme)
+  protected def fetchUnfiltered()(using ListingLedger): Seq[CinemaMovie] = parse(HttpRead.page(http, feedUrl), cinema, today, programme)
 }
 
 object TicketsolveClient {

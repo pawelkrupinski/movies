@@ -47,7 +47,7 @@ class SecondFeedFacts(primary: CinemaScraper, second: CinemaScraper, lastListing
 
   override def scrapeHosts: Set[String] = primary.scrapeHosts ++ second.scrapeHosts
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val listing = primary.fetch()
     if (!listing.exists(bare)) listing
     else {

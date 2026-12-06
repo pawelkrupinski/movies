@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{AgeRating, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingReads, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{AgeRating, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -61,7 +61,7 @@ class KinoWarsClient(http: HttpFetch, override val cinema: Cinema = KinoWars) ex
 
   // The first page's failure propagates (a red scrape, never a white "0 films");
   // a later page failing does too — a half-read programme is not a scrape result.
-  def fetch()(using ListingReads): Seq[CinemaMovie] = parse(pages(RepertoireUrl, Vector.empty), cinema)
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = parse(pages(RepertoireUrl, Vector.empty), cinema)
 
   @tailrec
   private def pages(url: String, read: Vector[Document]): Seq[Document] = {

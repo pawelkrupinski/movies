@@ -8,7 +8,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.SingleSiteScraper
-import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime}
 import services.cinemas.common.SlotsToMovies
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
@@ -46,7 +46,7 @@ class KinoPatriaClient(
 
   protected def siteUrl: String = RepertoireUrl
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     // A fetch or parse failure propagates and surfaces as a red uptime error, rather
     // than being swallowed into an empty list that reads as a successful "0 showtimes"
     // scrape (white — indistinguishable from a genuinely film-dormant venue).

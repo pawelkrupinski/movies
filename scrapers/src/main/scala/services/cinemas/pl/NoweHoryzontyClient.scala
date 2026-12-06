@@ -9,7 +9,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import play.api.libs.json.Json
-import services.cinemas.common.{ListingReads, ScrapeClock, ScraperParse}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScraperParse}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{ChunkedCinemaScraper, SingleSiteScraper, DayChunks, DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapeHorizon}
 import tools.{HttpFetch, HttpRead}
@@ -72,14 +72,14 @@ class NoweHoryzontyClient(http: HttpFetch, today: => LocalDate
    *  Days are grouped [[DayChunks.PerChunk]] to a chunk so widening the window costs
    *  chunk TASKS in weeks rather than days — the fan-out that
    *  `project_scrape_caps_count_venues_not_tasks` is about. */
-  def planChunks()(using ListingReads): Seq[String] =
+  def planChunks()(using ListingLedger): Seq[String] =
     DayChunks.keys(ScrapeHorizon.liveDays(today) { day =>
       listaHtml(HttpRead.page(http, dayUrl(day))).exists(FilmIdPat.findFirstIn(_).isDefined)
     })
 
   /** One chunk's days → their films (slots grouped by film id). A throw
    *  reschedules just this chunk's task. */
-  def fetchChunk(key: String)(using ListingReads): Seq[CinemaMovie] =
+  def fetchChunk(key: String)(using ListingLedger): Seq[CinemaMovie] =
     moviesFrom(DayChunks.days(key).flatMap { d =>
       listaHtml(HttpRead.page(http, dayUrl(d))).toSeq.flatMap(parseDay(_, d))
     })

@@ -8,7 +8,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{OnlyMovieEventsFilter, DetailEnricher, DetailFetchOutcome, FilmDetail}
 import services.titles.TitleNormalizer
@@ -41,7 +41,7 @@ class KinoMuzaClient(http: HttpFetch, today: => LocalDate,
   // resolution immediate rather than waiting on the detail fetch.
   protected def siteUrl: String = RepertoireUrl
 
-  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] = parseHtml(HttpRead.page(http, RepertoireUrl))
+  protected def fetchUnfiltered()(using ListingLedger): Seq[CinemaMovie] = parseHtml(HttpRead.page(http, RepertoireUrl))
 
   // Muza's detail pages render the synopsis in the first `paragraph`-classed
   // column of the film header — `div.col-lg-7.paragraph`. A second

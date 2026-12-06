@@ -11,7 +11,7 @@ import scala.util.matching.Regex
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{CinemaScraper, ListingReads, OnlyMovieEventsFilter, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{CinemaScraper, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper, SlotsToMovies}
 import services.titles.BbfcCertificate
 import tools.Whitespace.collapsedSpaces
 
@@ -68,7 +68,7 @@ class BfiCinemasClient(
   /** One site sells both venues: what tells their listings apart is the venue. */
   override def sourceKey: Option[String] = Some(s"${CinemaScraper.urlKey(siteUrl)}#${site.venue}")
 
-  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] = {
+  protected def fetchUnfiltered()(using ListingLedger): Seq[CinemaMovie] = {
     val read = programme.read(clock(), today)
     films(read.cards, read.pages(site), cinema)
   }

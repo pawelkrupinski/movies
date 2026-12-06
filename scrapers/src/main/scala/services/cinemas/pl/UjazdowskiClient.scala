@@ -7,7 +7,7 @@ import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeImages, ScraperParse}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeImages, ScraperParse}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapeHorizon, ListingPages}
@@ -47,7 +47,7 @@ class UjazdowskiClient(
 
   protected def siteUrl: String = BaseUrl
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val main   = HttpRead.page(http, ListingUrl)
     val navUts = UtPat.findAllMatchIn(main).map(_.group(1)).toSeq
 

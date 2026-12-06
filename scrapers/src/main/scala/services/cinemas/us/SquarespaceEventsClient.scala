@@ -11,7 +11,7 @@ import org.jsoup.Jsoup
 import org.jsoup.parser.Parser
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{CinemaScraper, ListingReads, OnlyMovieEventsFilter, SlotsToMovies}
+import services.cinemas.common.{CinemaScraper, ListingLedger, OnlyMovieEventsFilter, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -61,7 +61,7 @@ class SquarespaceEventsClient(
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(siteUrl)
   override def sourceUrl: Option[String] = Some(pageUrl)
 
-  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] =
+  protected def fetchUnfiltered()(using ListingLedger): Seq[CinemaMovie] =
     parse(HttpRead.page(http, s"$pageUrl$JsonFormat"), siteUrl, cinema, zone, today)
 }
 

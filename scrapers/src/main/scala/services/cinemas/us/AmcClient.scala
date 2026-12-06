@@ -3,7 +3,7 @@ package services.cinemas.us
 import java.time.LocalDate
 
 import models.{Cinema, CinemaMovie}
-import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, ListingFeed, ListingReads, ScrapeHorizon}
+import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, ListingFeed, ListingLedger, ScrapeHorizon}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -118,13 +118,13 @@ class AmcClient(
    *     we are. A FAILURE, so it throws.
    *   - picker present, no day options → the venue simply has nothing on.
    *     EXPECTED DATA, so it returns empty. */
-  def planChunks()(using ListingReads): Seq[String] = chunksOf(HttpRead.page(http, venueUrl(marketSlug, theatreSlug)), today, theatreSlug)
+  def planChunks()(using ListingLedger): Seq[String] = chunksOf(HttpRead.page(http, venueUrl(marketSlug, theatreSlug)), today, theatreSlug)
 
   /** Fetch + parse ONE day's programme. The POST THROWS on failure so ONLY that
    *  day's chunk task reschedules (the per-day retry); the other days are
    *  unaffected. A day that ANSWERS with an empty `items` array is a valid empty
    *  result, not a failure. */
-  def fetchChunk(dateKey: String)(using ListingReads): Seq[CinemaMovie] =
+  def fetchChunk(dateKey: String)(using ListingLedger): Seq[CinemaMovie] =
     AmcParser.parseDay(
       HttpRead.postPage(http, GraphUrl, showtimesQuery(theatreSlug, LocalDate.parse(dateKey)), "application/json"),
       cinema)

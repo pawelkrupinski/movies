@@ -9,7 +9,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -31,7 +31,7 @@ class SwitClient(http: HttpFetch) extends SingleSiteScraper {
 
   protected def siteUrl: String = ListingUrl
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] =
+  def fetch()(using ListingLedger): Seq[CinemaMovie] =
     Jsoup.parse(HttpRead.page(http, ListingUrl)).select("div.cks-movie-card").asScala.toSeq.flatMap(parseCard)
 
   private def parseCard(card: Element): Option[CinemaMovie] = {

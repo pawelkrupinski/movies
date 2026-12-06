@@ -10,7 +10,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.SingleSiteScraper
-import services.cinemas.common.{ListingPages, ListingReads, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
+import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -47,7 +47,7 @@ class KinoZakClient(http: HttpFetch, override val cinema: Cinema,
 
   protected def siteUrl: String = ListingUrl
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val cards = parseListing(HttpRead.page(http, ListingUrl))
 
     // Multi-day cards have no listing hour — fetch their detail pages and read

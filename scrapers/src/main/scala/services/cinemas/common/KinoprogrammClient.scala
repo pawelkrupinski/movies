@@ -53,7 +53,7 @@ class KinoprogrammClient(
 
   override def sourceUrl: Option[String] = Some(BaseUrl + path)
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val referenceDay = today
     val films = Seq.newBuilder[Film]
     // A week that fails to fetch or parse counts as blank; only a walk on which

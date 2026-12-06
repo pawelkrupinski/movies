@@ -8,7 +8,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.ScrapeClock
-import services.cinemas.common.{ListingReads, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{ListingLedger, SingleSiteScraper, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -36,7 +36,7 @@ class KinoKikaClient(http: HttpFetch, override val cinema: Cinema) extends Singl
 
   protected def siteUrl: String = BaseUrl
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val html  = HttpRead.page(http, RepertoireUrl)
     val slots = parseDocument(html)
 

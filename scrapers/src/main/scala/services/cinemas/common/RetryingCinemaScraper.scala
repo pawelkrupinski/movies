@@ -39,7 +39,7 @@ class RetryingCinemaScraper(
   initialBackoff: FiniteDuration = 1.second
 ) extends DelegatingCinemaScraper(delegate) {
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] =
+  def fetch()(using ListingLedger): Seq[CinemaMovie] =
     RetryWithBackoff(
       label          = s"${cinema.displayName} fetch",
       maxAttempts    = maxAttempts,

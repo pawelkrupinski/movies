@@ -40,7 +40,7 @@ class UptimeRecordingScraper(
     try listener.onOutcome(cinema, outcome)
     catch { case NonFatal(_) => () }
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val t0 = tools.Stopwatch.start()
     val result =
       try delegate.fetch()

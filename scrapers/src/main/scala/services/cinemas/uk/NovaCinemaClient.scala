@@ -9,7 +9,7 @@ import scala.util.matching.Regex
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{AgeRating, ListingReads, OnlyMovieEventsFilter, ScrapeClock, ScrapeImages, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{AgeRating, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeImages, SingleSiteScraper, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead}
 
@@ -46,7 +46,7 @@ class NovaCinemaClient(
 
   override protected def venueEventMarkers: Seq[Regex] = NotFilms
 
-  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] = parse(HttpRead.page(http, HomeUrl), cinema, today)
+  protected def fetchUnfiltered()(using ListingLedger): Seq[CinemaMovie] = parse(HttpRead.page(http, HomeUrl), cinema, today)
 }
 
 object NovaCinemaClient {

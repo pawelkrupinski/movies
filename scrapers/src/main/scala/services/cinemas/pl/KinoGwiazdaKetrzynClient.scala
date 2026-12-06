@@ -10,7 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{AgeRating, ListingPages, ListingReads, ScrapeClock, ScrapeImages, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{AgeRating, ListingLedger, ListingPages, ScrapeClock, ScrapeImages, ScraperParse, SingleSiteScraper}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -55,7 +55,7 @@ class KinoGwiazdaKetrzynClient(http: HttpFetch, override val cinema: Cinema = Ki
   // A failed listing propagates: swallowed, it would read as a venue with no
   // screenings — a white scrape instead of a red one. The film pages load side by
   // side; one that fails drops only its film, unless every one did.
-  def fetch()(using ListingReads): Seq[CinemaMovie] =
+  def fetch()(using ListingLedger): Seq[CinemaMovie] =
     ListingPages.readEach("kino-gwiazda-ketrzyn", cards(HttpRead.page(http, RepertoireUrl)), (_: Card).filmUrl)(HttpRead.page(http, _))
       .flatMap { case (card, html) => film(card, html, cinema) }
 }

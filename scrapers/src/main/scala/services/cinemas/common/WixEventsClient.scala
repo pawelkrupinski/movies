@@ -39,7 +39,7 @@ class WixEventsClient(
 ) extends SingleSiteScraper {
   protected def siteUrl: String = page
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val from = today
     ScrapeHorizon.startingOn(from)(WixEventsClient.parse(HttpRead.page(http, page), postcode, zone, cinema))
   }

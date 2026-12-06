@@ -9,7 +9,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ListingReads, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{ListingLedger, SingleSiteScraper, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -39,7 +39,7 @@ class KinoCentrum3DPrzemyslClient(http: HttpFetch, override val cinema: Cinema)
 
   protected def siteUrl: String = RepertoireUrl
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val slots = Jsoup.parse(HttpRead.page(http, RepertoireUrl))
       .select("div.ic-event-div").asScala.toSeq.flatMap(parseEvent)
 

@@ -109,14 +109,14 @@ class FlicksClient(
    *     `MovieCache.recordCinemaScrape` bails on an empty result so the venue
    *     keeps its last-known listing regardless. Throwing here instead left five
    *     UK venues permanently red on /uptime (2026-07-26). */
-  def planChunks()(using ListingReads): Seq[String] = planSchedule().keys
+  def planChunks()(using ListingLedger): Seq[String] = planSchedule().keys
 
   /** [[planChunks]], plus whether an empty plan is the PAGE saying the venue has no
    *  schedule: no day tab anywhere on it, and Flicks' own "no times" notice
    *  (`no-streaming-sessions`) inside the timetable block — what a drive-in closed for
    *  the season renders. An empty plan without that notice (only far-out tabs, or a
    *  bare block) vouches for nothing and stays a plain empty. */
-  override def planSchedule()(using ListingReads): ChunkPlan = schedulePlan(HttpRead.page(http, programmeUrl), today, cinemaSlug)
+  override def planSchedule()(using ListingLedger): ChunkPlan = schedulePlan(HttpRead.page(http, programmeUrl), today, cinemaSlug)
 
   /** Fetch + parse ONE day's sessions fragment into that day's films. The fetch
    *  THROWS on failure so ONLY that day's chunk task reschedules (the per-day

@@ -47,7 +47,7 @@ class CineamoClient(
   /** Cineamo publishes no public venue page; the listing is the API's own. */
   override def sourceKey: Option[String] = Some(s"api.cineamo.com/cinema/${cinemaId.value}")
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val referenceDay = today
     val showings = ListingPages.readNumbered("cineamo-pages", pageUrl(cinemaId, _), (_: Page).pageCount, (_: Page).showings)(
       url => parsePage(HttpRead.page(http, url)))

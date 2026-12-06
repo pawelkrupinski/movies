@@ -11,7 +11,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.SingleSiteScraper
-import services.cinemas.common.{ListingPages, ListingReads, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
+import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -38,7 +38,7 @@ class KinoParczewClient(http: HttpFetch, override val cinema: Cinema = KinoParcz
 
   protected def siteUrl: String = KinoParczewClient.HomeUrl
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val filmUrls = KinoParczewClient.filmLinks(HttpRead.page(http, KinoParczewClient.HomeUrl))
     val byUrl = ListingPages.readMore("kino-parczew", filmUrls, identity[String], timeout = 30.seconds) { url =>
       Option(HttpRead.page(http, url)).flatMap(KinoParczewClient.parseFilm(_, url, cinema))

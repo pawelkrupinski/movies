@@ -105,7 +105,7 @@ class SourceFallbackScraper(
   private val primaryComplete  = new java.util.concurrent.atomic.AtomicBoolean(true)
   private val fallbackComplete = new java.util.concurrent.atomic.AtomicBoolean(true)
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = fetchWithSource().movies
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = fetchWithSource().movies
 
   /** The tick's listing, and whether the fallback served it (see the class doc). */
   override def fetchWithSource(): CinemaScraper.Scraped = {

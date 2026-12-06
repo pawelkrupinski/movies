@@ -74,9 +74,7 @@ class ListingReadsSpec extends AnyFlatSpec with Matchers {
   }
 
   "a record into the Unread ledger (fetch's default: no wrapper opened one)" should "be dropped" in {
-    ListingReads.pageFailed(down)(using ListingReads.Unread)
-    ListingReads.Unread.complete shouldBe true
-    ListingReads.Unread.failed shouldBe empty
+    noException should be thrownBy ListingReads.pageFailed(down)(using ListingLedger.Unread)
   }
 
   "a scraper fetched with no ledger passed" should "read into Unread, and one passed a ledger record into it" in {

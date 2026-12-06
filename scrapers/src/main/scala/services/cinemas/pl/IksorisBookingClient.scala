@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{BookedScreening, ListingReads, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{BookedScreening, ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -73,7 +73,7 @@ class IksorisBookingClient(http: HttpFetch, page: IksorisBookingPage, override v
 
   protected def siteUrl: String = page.url
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = IksorisBookingClient.parse(HttpRead.page(http, page.url), page, cinema)
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = IksorisBookingClient.parse(HttpRead.page(http, page.url), page, cinema)
 }
 
 object IksorisBookingClient {

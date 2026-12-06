@@ -43,7 +43,7 @@ class DecoratorTransparencySpec extends AnyFlatSpec with Matchers {
   private val bare: CinemaScraper = new CinemaScraper {
     val cinema: Cinema            = KinoMuranow
     def scrapeHosts: Set[String]  = Set.empty
-    def fetch()(using ListingReads): Seq[CinemaMovie] = Seq.empty
+    def fetch()(using ListingLedger): Seq[CinemaMovie] = Seq.empty
   }
 
   /** A value for `m` that differs from [[bare]]'s — so inheriting the default shows. */

@@ -3,7 +3,7 @@ package services.cinemas.es
 import java.time.{LocalDate, ZoneId}
 
 import models.{Cinema, CinemaMovie}
-import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, ListingFeed, ListingReads, ScrapeHorizon}
+import services.cinemas.common.{ChunkedCinemaScraper, CinemaScraper, ListingFeed, ListingLedger, ScrapeHorizon}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -51,7 +51,7 @@ class TaquillaClient(
   /** The days the venue sells, up to the far-date sanity bound. A fetch failure
    *  or a body that is not a calendar fails the scrape; an empty calendar is a
    *  venue selling nothing. */
-  def planChunks()(using ListingReads): Seq[String] = {
+  def planChunks()(using ListingLedger): Seq[String] = {
     val day      = today
     val notAfter = day.plusDays(ScrapeHorizon.MaxDays.toLong)
     TaquillaParser.days(HttpRead.page(http, calendarUrl(venue.id)))
@@ -60,7 +60,7 @@ class TaquillaClient(
       .map(_.toString)
   }
 
-  def fetchChunk(day: String)(using ListingReads): Seq[CinemaMovie] =
+  def fetchChunk(day: String)(using ListingLedger): Seq[CinemaMovie] =
     TaquillaParser.day(HttpRead.page(http, dayUrl(venue.id, day)), cinema)
 }
 

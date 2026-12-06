@@ -9,7 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import play.api.libs.json.{JsValue, Json}
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{ListingPages, ListingReads, ScrapeClock, ScrapeHorizon, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeHorizon, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -52,7 +52,7 @@ class IksorisCalendarClient(
   // walked by [[ScrapeHorizon.liveMonths]], so a dark month (a summer break) does
   // not hide the programme that resumes after it. A day failing drops only that
   // day, unless every one did.
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val day       = today
     val first     = YearMonth.from(day)
     val thisMonth = scheduledDays(HttpRead.page(http, calendarUrl(page, first)))

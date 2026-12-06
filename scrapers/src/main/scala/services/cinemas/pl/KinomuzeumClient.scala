@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, ScrapeRuntime}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, ScrapeRuntime}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{SingleSiteScraper, OnlyMovieEventsFilter, DetailEnricher, DetailFetchOutcome, FilmDetail}
@@ -41,7 +41,7 @@ class KinomuzeumClient(http: HttpFetch, today: => LocalDate
 
   protected def siteUrl: String = BaseUrl
 
-  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] = listing(Jsoup.parse(HttpRead.page(http, ListingUrl)), today)
+  protected def fetchUnfiltered()(using ListingLedger): Seq[CinemaMovie] = listing(Jsoup.parse(HttpRead.page(http, ListingUrl)), today)
 
   /** The listing page's films, its day titles placed against `today`. */
   private def listing(document: Document, today: LocalDate): Seq[CinemaMovie] = {

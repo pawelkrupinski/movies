@@ -25,7 +25,7 @@ class PreScrapedCinemaScraper(
   // `CinemaScraper.emptyListing`.
   empty: EmptyListing = EmptyListing.Unvouched
 ) extends DelegatingCinemaScraper(standsFor) {
-  def fetch()(using ListingReads): Seq[CinemaMovie] = result()
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = result()
   override def listingStructure: ListingStructure = structure
   override def emptyListing: EmptyListing = empty
 }
@@ -43,6 +43,6 @@ object PreScrapedCinemaScraper {
 
   private final case class Anonymous(cinema: Cinema) extends CinemaScraper {
     def scrapeHosts: Set[String]  = Set.empty
-    def fetch()(using ListingReads): Seq[CinemaMovie] = Seq.empty
+    def fetch()(using ListingLedger): Seq[CinemaMovie] = Seq.empty
   }
 }

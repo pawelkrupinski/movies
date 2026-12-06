@@ -6,7 +6,7 @@ import models._
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.common.{CinemaScraper, ListingReads, OnlyMovieEventsFilter}
+import services.cinemas.common.{CinemaScraper, ListingLedger, OnlyMovieEventsFilter}
 import services.cinemas.pl.{BiletynaClient, BiletynaPlacePage}
 
 class OnlyMovieEventsFilterSpec extends AnyFlatSpec with Matchers with OptionValues {
@@ -20,7 +20,7 @@ class OnlyMovieEventsFilterSpec extends AnyFlatSpec with Matchers with OptionVal
   private class StubClient(raw: Seq[CinemaMovie]) extends CinemaScraper with OnlyMovieEventsFilter {
     def cinema: Cinema = KinoRondo
     def scrapeHosts: Set[String] = Set("stub.test")
-    protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] = raw
+    protected def fetchUnfiltered()(using ListingLedger): Seq[CinemaMovie] = raw
   }
 
   "OnlyMovieEventsFilter" should "drop live events from fetch() but keep films and broadcasts" in {

@@ -9,7 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.ScrapeClock
-import services.cinemas.common.{ChunkedCinemaScraper, ListingReads, ScrapedSlot, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{ChunkedCinemaScraper, ListingLedger, ScrapedSlot, SingleSiteScraper, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -54,12 +54,12 @@ class KinoMoskwaClient(
 
   /** The mini-calendar on today's page lists the event-days (today inclusive) =
    *  one chunk per day. Fetching today's page here is the nav fetch. */
-  def planChunks()(using ListingReads): Seq[String] =
+  def planChunks()(using ListingLedger): Seq[String] =
     miniCalendarEventDays(Jsoup.parse(HttpRead.page(http, dayUrl(today))), today).map(_.toString)
 
   /** One day's page → that day's films (folded by title). A throw reschedules
    *  just this day's chunk. */
-  def fetchChunk(date: String)(using ListingReads): Seq[CinemaMovie] = {
+  def fetchChunk(date: String)(using ListingLedger): Seq[CinemaMovie] = {
     val d = LocalDate.parse(date)
     moviesFrom(parseDayDocument(Jsoup.parse(HttpRead.page(http, dayUrl(d))), d))
   }

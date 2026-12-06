@@ -10,7 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{AgeRating, BookedScreening, CinemaScraper, DayPickerProgramme, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingReads, ScrapeClock, ScrapeImages, ScraperParse, ScrapeRuntime, SlotsToMovies}
+import services.cinemas.common.{AgeRating, BookedScreening, CinemaScraper, DayPickerProgramme, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingLedger, ScrapeClock, ScrapeImages, ScraperParse, ScrapeRuntime, SlotsToMovies}
 import services.titles.FormatTags
 import tools.HttpFetch
 
@@ -49,7 +49,7 @@ class KinoStylowyClient(
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(BaseUrl, BookingBaseUrl)
   override def sourceUrl: Option[String] = Some(dayUrl(today))
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] =
+  def fetch()(using ListingLedger): Seq[CinemaMovie] =
     parse(DayPickerProgramme.read("kino-stylowy", http, BaseUrl, today, dayUrl)(programmedDays), cinema)
 
   override val detailGroup: String = "kino-stylowy"

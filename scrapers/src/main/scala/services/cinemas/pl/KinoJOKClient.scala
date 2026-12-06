@@ -9,7 +9,7 @@ import models.*
 import play.api.libs.json.{JsObject, Json}
 import services.cinemas.common.ScrapeDates
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{ListingReads, ScrapedSlot, ScrapeHorizon, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{ListingLedger, ScrapedSlot, ScrapeHorizon, SingleSiteScraper, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -41,7 +41,7 @@ class KinoJOKClient(
 
   protected def siteUrl: String = KinoJOKClient.EventsPageUrl
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] =
+  def fetch()(using ListingLedger): Seq[CinemaMovie] =
     KinoJOKClient.parse(HttpRead.page(http, KinoJOKClient.apiUrl(today, today.plusDays(ScrapeHorizon.MaxDays.toLong))), cinema)
 }
 

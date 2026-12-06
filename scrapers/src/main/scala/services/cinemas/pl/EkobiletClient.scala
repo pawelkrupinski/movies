@@ -9,7 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.SlotsToMovies
-import services.cinemas.common.{ChunkedCinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages, ListingReads, ScrapeClock, ScrapeDates, SingleSiteScraper}
+import services.cinemas.common.{ChunkedCinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingLedger, ListingPages, ScrapeClock, ScrapeDates, SingleSiteScraper}
 import services.titles.FormatTags
 import services.titles.NonMovieEventClassifier
 import tools.Whitespace.collapsedSpaces
@@ -96,7 +96,7 @@ class EkobiletClient(
   // yields its showtimes (the per-film CHUNK) — the chunk key there carries
   // `title<US>detailUrl` because the title (tags and all) comes from the listing, not
   // the detail page.
-  def planChunks()(using ListingReads): Seq[String] = {
+  def planChunks()(using ListingLedger): Seq[String] = {
     val landing = HttpRead.page(http, s"$BaseUrl/$slug")
     val chrono  = chronoKeys(landing, today)
     if (chrono.nonEmpty) chrono else cardGridKeys(landing)
@@ -105,7 +105,7 @@ class EkobiletClient(
   /** The card-grid skin's plan: the landing's films and each listed date's. Per-date discovery is best-effort -- a
    *  failed day just contributes no films -- unless every day failed: then the strip is down, and the landing alone
    *  (often today's films only, or none) must not read as the venue's whole programme. */
-  private def cardGridKeys(landing: String)(using ListingReads): Seq[String] = {
+  private def cardGridKeys(landing: String)(using ListingLedger): Seq[String] = {
     val days = availableDates(landing).map(d => Try(parseLanding(HttpRead.page(http, s"$BaseUrl/$slug?date=$d"))))
     ListingPages.requireAnyReached(days)
     filmKeys(landing, days.flatMap(_.toOption))
@@ -114,7 +114,7 @@ class EkobiletClient(
   /** Either a chrono-row showtime (already fully known — no fetch) or one
    *  card-grid film's detail page → its showtimes. A throw reschedules just this
    *  chunk. */
-  def fetchChunk(key: String)(using ListingReads): Seq[CinemaMovie] =
+  def fetchChunk(key: String)(using ListingLedger): Seq[CinemaMovie] =
     chunkOf(key).fold(
       (rawTitle, showtime) => Seq(film(rawTitle, None, Seq(showtime))),
       (rawTitle, url) => filmOf(rawTitle, url, parseShowtimes(HttpRead.page(http, url), today)).toSeq)

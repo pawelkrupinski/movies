@@ -21,7 +21,7 @@ object ListingPages {
 
   /** Throw the first failure when `attempts` is non-empty and none of them
    *  succeeded; otherwise report each failed one as a page the listing lacks. */
-  def requireAnyReached(attempts: Iterable[Try[?]])(using ListingReads): Unit =
+  def requireAnyReached(attempts: Iterable[Try[?]])(using ListingLedger): Unit =
     if (attempts.nonEmpty && attempts.forall(_.isFailure)) attempts.head.failed.foreach(throw _)
     else reportFailed(attempts)
 
@@ -30,7 +30,7 @@ object ListingPages {
    *  [[requireAnyReached]]: the reads that answered, in `keys` order. One that failed or timed
    *  out drops only itself — and makes the listing incomplete — unless every one did. */
   def readEach[K, T](label: String, keys: Seq[K], urlOf: K => String,
-                     timeout: FiniteDuration = PageTimeout)(read: String => T)(using ListingReads): Seq[(K, T)] = {
+                     timeout: FiniteDuration = PageTimeout)(read: String => T)(using ListingLedger): Seq[(K, T)] = {
     val distinct = keys.distinct
     val fetched  = ParallelDetailFetch.keyed(label, distinct, timeout)(urlOf)(url => Try(read(url)))
     val attempts = distinct.map(key => key -> fetched.getOrElse(key, Failure(new TimeoutException(s"$label: ${urlOf(key)} timed out"))))
@@ -43,7 +43,7 @@ object ListingPages {
    *  `keys` order. A page that failed or timed out is left out and makes the listing
    *  incomplete; none of them failing the scrape, since the first page proved the source up. */
   def readMore[K, T](label: String, keys: Seq[K], urlOf: K => String, maxConcurrent: Int = 2,
-                     timeout: FiniteDuration = PageTimeout)(read: String => T)(using ListingReads): Seq[(K, T)] = {
+                     timeout: FiniteDuration = PageTimeout)(read: String => T)(using ListingLedger): Seq[(K, T)] = {
     val attempts = attemptEach(label, keys, urlOf, maxConcurrent, timeout)(read)
     reportFailed(attempts.map(_._2))
     attempts.flatMap { case (key, attempt) => attempt.toOption.map(key -> _) }
@@ -53,7 +53,7 @@ object ListingPages {
    *  — its failure fails the scrape, the source answered nothing — then pages 2 to that count under
    *  [[readMore]]. Every page's items, in page order. */
   def readNumbered[P, T](label: String, urlOf: Int => String, pageCount: P => Int, items: P => Seq[T])
-                        (read: String => P)(using ListingReads): Seq[T] = {
+                        (read: String => P)(using ListingLedger): Seq[T] = {
     val first = read(urlOf(1))
     items(first) ++ readMore(label, 2 to pageCount(first), urlOf)(read).flatMap { case (_, page) => items(page) }
   }
@@ -62,7 +62,7 @@ object ListingPages {
    *  `more`, over every page read so far, says they end it. Page 1 failing fails the scrape -- the source answered
    *  nothing; a later page failing ends the walk with the pages before it, reported ([[reportFailed]]): the listing
    *  is incomplete. Whether another page follows is `more`'s decision over pages already read, never the reading's. */
-  def walk[P](read: Int => P)(more: Seq[P] => Boolean)(using ListingReads): Seq[P] = {
+  def walk[P](read: Int => P)(more: Seq[P] => Boolean)(using ListingLedger): Seq[P] = {
     @tailrec
     def from(number: Int, pages: Vector[P]): Vector[P] =
       Try(read(number)) match {
@@ -107,7 +107,7 @@ object ListingPages {
   }
 
   /** Report each failed page of a listing whose other pages answered, without failing it. */
-  def reportFailed(attempts: Iterable[Try[?]])(using ListingReads): Unit = attempts.foreach(_.failed.foreach(ListingReads.pageFailed(_)))
+  def reportFailed(attempts: Iterable[Try[?]])(using ListingLedger): Unit = attempts.foreach(_.failed.foreach(ListingReads.pageFailed(_)))
 
   private val PageTimeout: FiniteDuration = 30.seconds
 }

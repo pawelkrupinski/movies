@@ -88,14 +88,14 @@ class WebediaShowtimesClient(
    *  lists no days is a legitimately empty venue, not a failure — the page itself
    *  saying so ([[planSchedule]]). Bounded to `[today, today+MaxHorizonDays]` so a
    *  stray attribute date can't balloon the chunk fan-out. */
-  def planChunks()(using ListingReads): Seq[String] = planSchedule().keys
+  def planChunks()(using ListingLedger): Seq[String] = planSchedule().keys
 
   /** [[planChunks]], plus whether an empty plan is the PAGE saying the venue has no
    *  schedule: the attribute present and naming no day at all, which is what a summer
    *  cinema closed for the season renders (2026-10-04..06: four Spanish ones held
    *  CinemaContentStaleVenuesGrowing for a day without it). Days advertised only past the
    *  horizon vouch for nothing and stay a plain empty; a missing attribute still throws. */
-  override def planSchedule()(using ListingReads): ChunkPlan = {
+  override def planSchedule()(using ListingLedger): ChunkPlan = {
     val url  = sourceUrl.getOrElse(throw new IllegalStateException("WebediaShowtimesClient has no sourceUrl"))
     schedulePlan(url, HttpRead.page(http, url), today, market)
   }
@@ -112,7 +112,7 @@ class WebediaShowtimesClient(
    *  "success". Chunked scrapers skip that wrapper, and the total-failure case is
    *  now the empty reduce — no chunk lands → recordCinemaScrape's empty-guard
    *  keeps last-known data.) */
-  def fetchChunk(dateKey: String)(using ListingReads): Seq[CinemaMovie] = {
+  def fetchChunk(dateKey: String)(using ListingLedger): Seq[CinemaMovie] = {
     val date  = LocalDate.parse(dateKey)
     ListingPages.readNumbered("webedia-spillover", showtimesUrl(market.host, theaterId, date, _), (_: WebediaShowtimesPage.Page).totalPages,
         (_: WebediaShowtimesPage.Page).films)(url => WebediaShowtimesPage.parsePage(HttpRead.page(http, url), market))

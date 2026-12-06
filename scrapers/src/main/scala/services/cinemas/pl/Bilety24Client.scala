@@ -6,7 +6,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{ChunkedCinemaScraper, FilmDetail, VenueCredits}
 import services.titles.FormatTags
@@ -39,13 +39,13 @@ class Bilety24Client(
 
   /** The repertoire page links one `/wydarzenie/?id=N` per event = one chunk per
    *  event. */
-  def planChunks()(using ListingReads): Seq[String] =
+  def planChunks()(using ListingLedger): Seq[String] =
     EventLinkPat.findAllMatchIn(HttpRead.page(http, baseUrl + listingPath)).map(_.group(1)).toSeq.distinct
 
   /** One event page → its film (0 or 1). A throw reschedules just this event's
    *  chunk. The default `reduceChunks` groups by `filmUrl` (the unique event URL),
    *  so each event stays its own entry exactly as the old flat scrape produced. */
-  def fetchChunk(eventId: String)(using ListingReads): Seq[CinemaMovie] =
+  def fetchChunk(eventId: String)(using ListingLedger): Seq[CinemaMovie] =
     Bilety24Client.parseEvent(HttpRead.page(http, s"$baseUrl/wydarzenie/?id=$eventId"), cinema, baseUrl, eventId, titles).toSeq
 }
 

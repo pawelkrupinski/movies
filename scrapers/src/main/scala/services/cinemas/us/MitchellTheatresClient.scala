@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element, TextNode}
-import services.cinemas.common.{CinemaScraper, ListingReads, OnlyMovieEventsFilter, ScrapeClock, ScrapeImages, ScrapeRuntime}
+import services.cinemas.common.{CinemaScraper, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeImages, ScrapeRuntime}
 import tools.{HttpFetch, HttpRead, ReadOutcome}
 
 /**
@@ -55,7 +55,7 @@ class MitchellTheatresClient(
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(siteUrl)
   override def sourceUrl: Option[String] = Some(pageUrl)
 
-  protected def fetchUnfiltered()(using ListingReads): Seq[CinemaMovie] =
+  protected def fetchUnfiltered()(using ListingLedger): Seq[CinemaMovie] =
     films(HttpRead.html(http, pageUrl, Marker)(body => ReadOutcome.Answered(Jsoup.parse(body, pageUrl))).required,
       cinema, from = today)
 }

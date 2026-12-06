@@ -10,7 +10,7 @@ import models.CountryNames
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{AgeRating, ListingPages, ListingReads, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{AgeRating, ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
 import services.titles.NonMovieEventClassifier
 import tools.{HttpFetch, HttpRead}
@@ -67,7 +67,7 @@ class KinoIskraClient(
   // vocabulary keeps itself by its record's director and year — and one dropped
   // for want of a record that failed leaves the listing incomplete, so the cache
   // does not prune it until a scrape that reads its record.
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val slots   = listing(HttpRead.page(http, RepertoireUrl), today)
     val reads   = ListingPages.readEnrichment("kino-iskra", slots.map(_.movieId), movieUrl, maxConcurrent = 2)(url =>
       record(HttpRead.page(http, url))).toMap

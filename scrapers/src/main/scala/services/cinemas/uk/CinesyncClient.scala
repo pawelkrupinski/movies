@@ -3,7 +3,7 @@ package services.cinemas.uk
 import java.time.{Instant, LocalDate}
 
 import models.*
-import services.cinemas.common.{ChunkedCinemaScraper, ListingReads, SlotsToMovies}
+import services.cinemas.common.{ChunkedCinemaScraper, ListingLedger, SlotsToMovies}
 import tools.HttpFetch
 
 /**
@@ -30,9 +30,9 @@ class CinesyncClient(
 
   val cinema: Cinema = venue
 
-  def planChunks()(using ListingReads): Seq[String] = CinesyncParser.moviePaths(page("/sitemap.xml"))
+  def planChunks()(using ListingLedger): Seq[String] = CinesyncParser.moviePaths(page("/sitemap.xml"))
 
-  def fetchChunk(path: String)(using ListingReads): Seq[CinemaMovie] =
+  def fetchChunk(path: String)(using ListingLedger): Seq[CinemaMovie] =
     CinesyncParser.film(page(path), base + path, cinema, LocalDate.ofInstant(clock(), TimeZones.UnitedKingdom)).toSeq
 
   /** One film per title: a venue's duplicate pages of one film (a "copy") are told once. */

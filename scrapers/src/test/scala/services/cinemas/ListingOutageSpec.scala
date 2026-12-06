@@ -5,7 +5,7 @@ import tools.SpecTimeouts
 import models.KinoDiana
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.common.{ListingPages, ListingReads}
+import services.cinemas.common.{ListingLedger, ListingPages}
 import services.cinemas.pl.FilmwebShowtimesClient
 
 import scala.util.{Failure, Success}
@@ -20,7 +20,7 @@ import scala.util.{Failure, Success}
  */
 class ListingOutageSpec extends AnyFlatSpec with Matchers {
   // Its walks' page outcomes are read by no one here: what they return or throw is the case.
-  private given ListingReads = ListingReads.Unread
+  private given ListingLedger = ListingLedger.Unread
 
   // A source that HANGS is as down as one that 503s: the programme page times out,
   // so it reports nothing at all — and "nothing reported" must not read as

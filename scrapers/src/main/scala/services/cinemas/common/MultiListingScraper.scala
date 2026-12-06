@@ -33,7 +33,7 @@ class MultiListingScraper(override val cinema: Cinema, val listings: Seq[CinemaS
   /** The first listing a chain knows — the online roster audit looks the venue up by it. */
   override def chainVenueId: Option[String] = listings.flatMap(_.chainVenueId).headOption
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] =
+  def fetch()(using ListingLedger): Seq[CinemaMovie] =
     listings.flatMap(_.fetch()).groupBy(_.movie.title).values.toSeq.map { same =>
       same.head.copy(showtimes = same.flatMap(_.showtimes).distinct.sortBy(_.dateTime))
     }.sortBy(_.movie.title)

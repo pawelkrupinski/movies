@@ -9,7 +9,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
-import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates, SingleSiteScraper}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, SingleSiteScraper}
 import services.cinemas.common.{SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
@@ -49,7 +49,7 @@ class KinoPromienClient(
 
   protected def siteUrl: String = RepertoireUrl
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val day        = today
     val detailUrls = filmUrls(HttpRead.page(http, RepertoireUrl))
     val slots = detailUrls.flatMap { url =>

@@ -11,7 +11,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.ScrapeClock
-import services.cinemas.common.{ListingPages, ListingReads, SingleSiteScraper}
+import services.cinemas.common.{ListingLedger, ListingPages, SingleSiteScraper}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -43,7 +43,7 @@ class TeatrZiemiRybnickiejClient(http: HttpFetch) extends SingleSiteScraper {
 
   protected def siteUrl: String = BaseUrl
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val detailUrls = parseListing(HttpRead.page(http, ListingUrl))
     val byUrl = ListingPages.readMore("teatr-ziemi-rybnickiej", detailUrls, identity[String], timeout = 1.minute) { url =>
       Option(HttpRead.page(http, url)).flatMap(html => parseDetail(html, url))

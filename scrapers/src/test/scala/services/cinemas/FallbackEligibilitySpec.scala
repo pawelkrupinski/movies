@@ -6,7 +6,7 @@ import models.Multikino
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.HttpFetch
-import services.cinemas.common.{AggregatorUrls, CinemaScraper, DelegatingCinemaScraper, FallbackEligibility, ListingReads, RetryingCinemaScraper, WebediaMarket, WebediaShowtimesClient}
+import services.cinemas.common.{AggregatorUrls, CinemaScraper, DelegatingCinemaScraper, FallbackEligibility, ListingLedger, RetryingCinemaScraper, WebediaMarket, WebediaShowtimesClient}
 import services.cinemas.pl.{CinemaCityClient, CinemaCityScraper, FilmwebShowtimesClient, HeliosClient, MultikinoClient}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
@@ -46,7 +46,7 @@ class FallbackEligibilitySpec extends AnyFlatSpec with Matchers {
   // chunked venue was told it was chunked yet never routed to the chunk fan-out: one fetch(), and no timeout either.
   "CinemaScraper.chunkedScraper" should "be the chunked scraper itself, and through any decorator its delegate's" in {
     val chunked = new WebediaShowtimesClient(noHttp, WebediaMarket.Spain, "E0001", Multikino, today = _root_.tools.SpecClock.PinnedDay)
-    val decorated: DelegatingCinemaScraper = new DelegatingCinemaScraper(chunked) { def fetch()(using ListingReads) = chunked.fetch() }
+    val decorated: DelegatingCinemaScraper = new DelegatingCinemaScraper(chunked) { def fetch()(using ListingLedger) = chunked.fetch() }
     chunked.chunkedScraper                                  shouldBe Some(chunked)
     decorated.chunkedScraper                                shouldBe Some(chunked)
     new RetryingCinemaScraper(decorated, sleep = _ => ()).chunkedScraper     shouldBe Some(chunked)

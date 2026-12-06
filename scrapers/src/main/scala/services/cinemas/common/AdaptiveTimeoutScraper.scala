@@ -40,10 +40,10 @@ class AdaptiveTimeoutScraper(
     if (delegate.scrapeHosts.nonEmpty) delegate.scrapeHosts.toList.sorted.mkString(",")
     else cinema.displayName
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val budget = stats.deadlineFor(hostKey, cinema.displayName)
     val t0     = tools.Stopwatch.start()
-    // On the executor's thread, the pages still report to this scrape's ListingReads: the task holds the value.
+    // On the executor's thread, the pages still report to this scrape's ledger: the task holds the value.
     val task   = executor.submit(new Callable[Seq[CinemaMovie]] {
       override def call(): Seq[CinemaMovie] = delegate.fetch()
     })

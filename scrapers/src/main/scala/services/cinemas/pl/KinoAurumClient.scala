@@ -4,7 +4,7 @@ import models.*
 import play.api.libs.json.*
 import services.cinemas.common.ScrapeDates
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{CinemaScraper, ListingReads, ScrapedSlot, SlotsToMovies}
+import services.cinemas.common.{CinemaScraper, ListingLedger, ScrapedSlot, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
 
@@ -28,7 +28,7 @@ class KinoAurumClient(http: HttpFetch, override val cinema: Cinema = KinoAurum)
   // The Firestore collection path, without the API key riding in the query.
   override def sourceKey: Option[String] = Some(CinemaScraper.urlKey(KinoAurumClient.SeanseUrl.takeWhile(_ != '?')))
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] =
+  def fetch()(using ListingLedger): Seq[CinemaMovie] =
     KinoAurumClient.parse(HttpRead.page(http, KinoAurumClient.SeanseUrl), cinema)
 }
 

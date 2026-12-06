@@ -3,7 +3,7 @@ package services.cinemas.es
 import java.time.{LocalDate, ZoneId}
 
 import models.{Cinema, CinemaMovie}
-import services.cinemas.common.{ChunkedCinemaScraper, ListingFeed, ListingReads, ScrapeHorizon, SingleSiteScraper}
+import services.cinemas.common.{ChunkedCinemaScraper, ListingFeed, ListingLedger, ScrapeHorizon, SingleSiteScraper}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -61,12 +61,12 @@ class OcineClient(
    *  scrape is recorded as failed and the venue keeps its last-known listing);
    *  a 200 that is not a cartelera throws too, rather than reading an error
    *  page as an empty venue. An empty cartelera is a legitimately empty venue. */
-  def planChunks()(using ListingReads): Seq[String] =
+  def planChunks()(using ListingLedger): Seq[String] =
     OcineParser.filmIds(HttpRead.postPage(http, s"$baseUrl/api/v1/sessions", listingBody(baseUrl)))
       .getOrElse(throw new IllegalStateException(s"$baseUrl/api/v1/sessions answered without a cartelera"))
 
   /** One film's detail → its row. A throw reschedules only this film's chunk. */
-  def fetchChunk(filmId: String)(using ListingReads): Seq[CinemaMovie] =
+  def fetchChunk(filmId: String)(using ListingLedger): Seq[CinemaMovie] =
     OcineParser.film(
       HttpRead.page(http, s"$baseUrl/api/v1/pelicula/$filmId?lang=es"),
       baseUrl, cinema, notAfter = today.plusDays(ScrapeHorizon.MaxDays.toLong)

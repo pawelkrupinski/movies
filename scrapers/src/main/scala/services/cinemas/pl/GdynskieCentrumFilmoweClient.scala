@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ListingReads, ScrapeClock, ScrapeDates}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates}
 import services.cinemas.common.{SingleSiteScraper, ScrapedSlot, SlotsToMovies}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
@@ -54,7 +54,7 @@ class GdynskieCentrumFilmoweClient(http: HttpFetch, override val cinema: Cinema)
   // sub-second blips no longer surface as uptime noise.
   override val maxFetchAttempts: Int = 5
 
-  def fetch()(using ListingReads): Seq[CinemaMovie] = {
+  def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val html = HttpRead.page(http, RepertoireUrl)
     parseHtml(html, cinema)
   }
