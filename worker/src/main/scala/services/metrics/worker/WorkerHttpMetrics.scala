@@ -90,11 +90,15 @@ class WorkerHttpMetrics(countryCodes: Seq[String], registry: PrometheusRegistry)
    *  The counter asks it [[HttpOutcomeRecorder.forRequest]] per attempt, which binds
    *  the `service` label, and [[HttpOutcomeRecorder.forPath]], which binds `path`; a bare
    *  `record` (no URL known, no path named) is the phase's default service and `other`. */
-  def recorderFor(country: String, phase: String, sources: Set[String] = Set.empty): HttpOutcomeRecorder =
-    labelled(country, phase, WorkerHttpMetrics.Service.default(phase), HttpPath.Other, sources, None)
+  def recorderFor(country: String, phase: String, sources: => Set[String] = Set.empty): HttpOutcomeRecorder = {
+    // by name, read at the first attempt: the roster's catalogue is built from the very fetch chain this recorder
+    // is wired into, so reading it while that chain is built would wait on itself (as MonitoringHttpFetch's hosts do).
+    lazy val hosts = sources
+    labelled(country, phase, WorkerHttpMetrics.Service.default(phase), HttpPath.Other, hosts, None)
+  }
 
   /** `source` is the attempt's own `source` label, known once its URL is: only a cinema-site scrape has one. */
-  private def labelled(country: String, phase: String, service: String, path: String, sources: Set[String],
+  private def labelled(country: String, phase: String, service: String, path: String, sources: => Set[String],
                        source: Option[String]): HttpOutcomeRecorder =
     new HttpOutcomeRecorder {
       def record(outcome: String): Unit = {
