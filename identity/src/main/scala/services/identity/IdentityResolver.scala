@@ -80,11 +80,11 @@ object IdentityResolver {
   /** The whole resolve of `listings` over `inputs` ([[ResolveInputs]], no default: every caller says whose pins it
    *  reads). Its pins are the curation's hard constraints (`PinConstraints`): a pinned film replaces a listing's own
    *  match, a denied one is never eligible, a pinned group is must-linked above every derived tier, and a derived edge
-   *  the pins contradict is dropped. `ablation`: the rules a rule ablation run switches off ([[RuleAblation]]), none
+   *  the pins contradict is dropped. `ablated`: the rules a rule ablation run switches off ([[RuleAblation]]), none
    *  but there. */
   def resolve(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms, inputs: ResolveInputs,
-              ablation: RuleAblation = RuleAblation.None): Resolution =
-    resolveWith(listings, lookups, normalizer, inputs.calibration, Mutation.None, inputs.pins, inputs.decorations, None, ablation)
+              ablated: Set[String] = Set.empty): Resolution =
+    resolveWith(listings, lookups, normalizer, inputs.calibration, Mutation.None, inputs.pins, inputs.decorations, None, ablated)
 
   /** One candidate as a node's family scored it: the calibrated probability, the search rank, whether the node's own
    *  evidence denies it, whether the title names it, and whether its record is the listing's season or house production
@@ -151,8 +151,8 @@ object IdentityResolver {
                                     calibration: IdentityCalibration, mutation: Mutation,
                                     pins: PinConstraints = PinConstraints.None,
                                     decorations: TitleDecorations = TitleDecorations.None,
-                                    corpus: Option[CorpusContext] = None, ablation: RuleAblation = RuleAblation.None): Resolution = {
-    run(new ResolveStages(listings, lookups, normalizer, calibration, mutation, pins, decorations, corpus, ablation), mutation)
+                                    corpus: Option[CorpusContext] = None, ablated: Set[String] = Set.empty): Resolution = {
+    run(new ResolveStages(listings, lookups, normalizer, calibration, mutation, pins, decorations, corpus, ablated), mutation)
   }
 
   /** One family of a region's resolve ([[resolveRegion]]): its listings, its decisions, the keys it

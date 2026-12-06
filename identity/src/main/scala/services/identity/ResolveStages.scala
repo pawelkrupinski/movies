@@ -10,11 +10,14 @@ import IdentityResolver.Mutation
  *  and for [[NodeCandidates.of]]. */
 private[identity] final class ResolveStages(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms,
                                          calibration: IdentityCalibration, mutation: Mutation, pins: PinConstraints, decorations: TitleDecorations,
-                                         corpus: Option[CorpusContext], val ablation: RuleAblation) {
-  /** Every rule on ([[RuleAblation.None]]): every resolve but an ablation run's. */
+                                         corpus: Option[CorpusContext], ablated: Set[String]) {
+  /** Every rule on: every resolve but an ablation run's. */
   def this(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms, calibration: IdentityCalibration,
            mutation: Mutation, pins: PinConstraints, decorations: TitleDecorations, corpus: Option[CorpusContext] = None) =
-    this(listings, lookups, normalizer, calibration, mutation, pins, decorations, corpus, RuleAblation.None)
+    this(listings, lookups, normalizer, calibration, mutation, pins, decorations, corpus, Set.empty)
+
+  /** The rules this resolve switches off (`ablated`, a rule ablation run's), as its acceptance and edges read them. */
+  val ablation: RuleAblation = RuleAblation(ablated)
 
   private val arrival = mutation == Mutation.FirstWins
   // One listing per key, the smallest by the total order — never the first to arrive.

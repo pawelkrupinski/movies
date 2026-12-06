@@ -825,9 +825,10 @@ A reader no longer holds which ask is open on which thread, or why a search is a
 - **The identity and worker thread-locals (2026-12-06, the owner's "remove all thread locals wherever possible").**
   `BatchReads`' scope: `TrackedLookups.inBatch` hands the batch the lookups it reads through, a view counting to the
   batch's `BatchReads.Reading`, and `inResolve` a resolve's (`BatchAnswers` sharing the batch's answers with it), so a
-  read counts by the lookups it went through, not the thread a scope was set on. `RuleAblation`: a value the ablation
-  harness hands `IdentityResolver.resolve`, held by the resolve's `Acceptance` and constraint edges (and no
-  longer handed to `Regions.inOrder`'s threads). `LookupGaps`: gone -- its one recorder threw `LookupGap` as it recorded,
+  read counts by the lookups it went through, not the thread a scope was set on. `RuleAblation`: a value of the
+  resolve, made by `ResolveStages` from the rule names the ablation harness hands `IdentityResolver.resolve`, held by
+  its `Acceptance` and constraint edges (and no longer handed to `Regions.inOrder`'s threads). `LookupGaps`: gone --
+  its one recorder threw `LookupGap` as it recorded,
   so the per-thread count only repeated the failed read's `Unknown`, and the fill's round recorded none. Kept:
   `CreditRelation`'s per-thread ICU transliterator, a cache of an instance that locks itself per call.
 - **Step 3 (item 4), one round engine: already done.** `HeldAnswers.rounds` is the one round loop, with one held map

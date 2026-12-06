@@ -232,7 +232,7 @@ databag	services.identity.Corroboration	17
 databag	services.identity.FamilyAnatomy	15
 databag	services.identity.FilmKeys	16
 databag	services.identity.IdentityProjectionPlan	14
-databag	services.identity.IdentityResolver	28
+databag	services.identity.IdentityResolver	27
 databag	services.identity.ListingBson	10
 databag	services.identity.ListingExplanation	18
 databag	services.identity.ListingRetention	10
