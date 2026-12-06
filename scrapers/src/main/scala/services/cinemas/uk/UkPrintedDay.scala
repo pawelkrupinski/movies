@@ -1,9 +1,9 @@
 package services.cinemas.uk
 
-import java.time.{DayOfWeek, LocalDate}
+import java.time.{DayOfWeek, LocalDate, LocalTime}
 import java.util.Locale
 
-import services.cinemas.common.ScrapeDates
+import services.cinemas.common.{ScrapeClock, ScrapeDates}
 
 /**
  * A UK venue's printed day, "Sat 5th December", "Friday 11 December" or "Fri 15 January 2027", placed in a year. A day with no
@@ -28,6 +28,10 @@ private[uk] object UkPrintedDay {
   /** The date of a [[MonthFirstPattern]] match, on the same terms as [[date]]. */
   def monthFirstDate(printed: scala.util.matching.Regex.Match, today: LocalDate): Option[LocalDate] =
     dated(printed.group(1), printed.group(3), printed.group(2), Option(printed.group(4)), today)
+
+  /** The first printed day of `text` and the first clock after it ("Sat 5th December 7:00pm"): a [[Pattern]] day with its time, none when either is unreadable. */
+  def slot(text: String, today: LocalDate): Option[(LocalDate, LocalTime)] =
+    Pattern.findFirstMatchIn(text).flatMap(printed => date(printed, today).zip(ScrapeClock.meridiemClockIn(text.substring(printed.end))).headOption)
 
   private def dated(weekdayText: String, dayText: String, monthText: String, yearText: Option[String], today: LocalDate): Option[LocalDate] = {
     val weekday = Weekdays(weekdayText.toLowerCase(Locale.ROOT))
