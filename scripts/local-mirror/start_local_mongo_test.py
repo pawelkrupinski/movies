@@ -11,6 +11,8 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import threading
+import time
 import unittest
 import unittest.mock
 from typing import List
@@ -130,6 +132,33 @@ replication:
         self.assertEqual(["mongodb://127.0.0.1:28999/?directConnection=true", "--quiet", "--eval"], initiate[0][:3])
         self.assertIn('rs.initiate({_id:"rs0", members:[{_id:0, host:"127.0.0.1:28999"}]});', initiate[0][3])
 
+    def dangle(self, target: str) -> str:
+        """prefix/var/mongodb as a symlink to `target`, which is not there (an unmounted volume); the link's path."""
+        link = os.path.join(self.prefix, "var", "mongodb")
+        os.makedirs(os.path.dirname(link))
+        os.symlink(target, link)
+        return link
+
+    def test_a_dangling_dbpath_link_fails_loudly_and_starts_nothing(self) -> None:
+        missing = self.path("unmounted", "mongodb-mirror")
+        link = self.dangle(missing)
+        done = self.start(FORMULAS="mongodb-community@8.0\n", LOCAL_MONGO_MOUNT_WAIT_SECONDS="2")
+        self.assertEqual(1, done.code, done.output)
+        self.assertIn(f"{link} -> {missing} is not there after 2s", done.stderr)
+        self.assertEqual([], [c for c in self.calls("brew") if c[:1] == ["services"]])
+        self.assertEqual([], self.calls("mongod"))
+        self.assertTrue(os.path.islink(link))
+        self.assertFalse(os.path.exists(missing), "the dbPath's target was created: mongod would start on an empty dir")
+
+    def test_a_dbpath_link_waits_for_its_target_then_starts(self) -> None:
+        missing = self.path("unmounted", "mongodb-mirror")
+        self.dangle(missing)
+        threading.Timer(1.5, os.makedirs, [missing]).start()
+        done = self.start(FORMULAS="mongodb-community@8.0\n", LOCAL_MONGO_MOUNT_WAIT_SECONDS="30")
+        self.assertEqual(0, done.code, done.output)
+        self.assertIn("waiting for", done.stdout)
+        self.assertIn(["services", "restart", "mongodb-community@8.0"], self.calls("brew"))
+
 
 class PingDeadlineTest(unittest.TestCase):
     """The Python tool's own bound: every mongosh ping is run under a timeout (a hanging one -- mongosh waits 30 s for a
@@ -151,6 +180,45 @@ class PingDeadlineTest(unittest.TestCase):
         self.assertEqual([0.3], [round(sum(clock.slept), 1)])  # the deadline ran out on the injected clock, not the wall
         self.assertTrue(timeouts)
         self.assertTrue(all(isinstance(t, float) and 0 < t <= start_local_mongo.PING_TRY_SECONDS for t in timeouts), timeouts)
+
+
+class DbPathGuardTest(unittest.TestCase):
+    """The pure decision (the dbPath's state -> start / wait / fail) and its wait loop, on the in-memory Files and a
+    ManualClock: a volume mounting minutes late costs no real time."""
+
+    def setUp(self) -> None:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import start_local_mongo
+        self.module = start_local_mongo
+        self.states = start_local_mongo.DbPath
+
+    def test_decisions(self) -> None:
+        decide, state = self.module.mount_decision, self.states
+        self.assertEqual("start", decide(state(False, False), 0, 300))  # a plain dbPath: config makes it
+        self.assertEqual("start", decide(state(True, True), 0, 300))    # a link whose target is mounted
+        self.assertEqual("wait", decide(state(True, False), 299, 300))
+        self.assertEqual("fail", decide(state(True, False), 300, 300))
+
+    def test_waits_for_the_target_printing_each_check_then_starts(self) -> None:
+        from seams.tool_clock import ManualClock
+        from seams.tool_files import Files
+        files, clock, said = Files.in_memory(), ManualClock(), []
+        calls = []
+
+        def probe() -> object:
+            calls.append(clock.monotonic())
+            if clock.monotonic() >= 3:
+                files.make_directories("/Volumes/cache/mongodb-mirror")
+            return self.module.DbPath(True, files.is_dir("/Volumes/cache/mongodb-mirror"))
+        self.assertTrue(self.module.wait_for_mount(probe, clock, 300, said.append))
+        self.assertEqual([0.0, 1.0, 2.0, 3.0], calls)
+        self.assertEqual(3, len(said))
+
+    def test_gives_up_at_the_limit(self) -> None:
+        from seams.tool_clock import ManualClock
+        clock = ManualClock()
+        self.assertFalse(self.module.wait_for_mount(lambda: self.module.DbPath(True, False), clock, 5, lambda _: None))
+        self.assertEqual(5.0, clock.monotonic())
 
 
 if __name__ == "__main__":

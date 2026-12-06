@@ -18,6 +18,10 @@ outright (nothing started) on a machine whose `brew services` could not find/loa
 services` cannot start it for any reason, this falls back to a plain `mongod --config … --fork` -- same config, just not
 restarted at login. start_local_mongo_test.py holds both paths.
 
+The dbPath may be a symlink onto a volume that is not mounted yet at login (/opt/homebrew/var/mongodb ->
+/Volumes/kinowo-cache/mongodb-mirror): it waits, bounded (LOCAL_MONGO_MOUNT_WAIT_SECONDS, 300), for the target before
+starting, and fails loudly at the limit, never creating the dbPath, so mongod never starts on an empty data dir.
+
 Exit 0 once the set's member is PRIMARY; 1 when mongod did not answer within 60 s or reach PRIMARY within 30 s."""
 from __future__ import annotations
 
@@ -25,12 +29,13 @@ import os
 import re
 import subprocess
 import sys
-from typing import List, Optional, Sequence
+from typing import Callable, List, NamedTuple, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from processes import machine  # noqa: E402
 from mongo import mongo_local  # noqa: E402
 from seams.tool_clock import Clock, SystemClock  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
 
 FORMULA = re.compile(r"mongodb-community(@[0-9.]+)?")
 INITIATE = '''
@@ -68,11 +73,48 @@ def version_key(formula: str) -> List[int]:
     return [int(n) for n in re.findall(r"[0-9]+", formula)]
 
 
+MOUNT_WAIT_SECONDS = 300.0
+
+
+class DbPath(NamedTuple):
+    """What the dbPath is: a symlink or not, and whether what it leads to is a directory now."""
+    is_link: bool
+    target_present: bool
+
+
+def mount_decision(state: DbPath, waited: float, limit: float) -> str:
+    """start, wait or fail: only a link whose target is missing (a volume not mounted yet) is waited for; a plain
+    dbPath is mongod's to create."""
+    if not state.is_link or state.target_present:
+        return "start"
+    return "wait" if waited < limit else "fail"
+
+
+def wait_for_mount(probe: Callable[[], DbPath], clock: Clock, limit: float, say: Callable[[str], None]) -> bool:
+    """Whether the dbPath became ready within `limit` seconds, saying its state at every check."""
+    began = clock.monotonic()
+    while True:
+        waited = clock.monotonic() - began
+        decision = mount_decision(probe(), waited, limit)
+        if decision != "wait":
+            return decision == "start"
+        say(f"waiting for the data volume ({waited:.0f}s of {limit:.0f}s)")
+        clock.sleep(1.0)
+
+
+def dbpath_of(prefix: str) -> str:
+    return f"{prefix}/var/mongodb"
+
+
+def dbpath_state(files: Files, dbpath: str) -> DbPath:
+    return DbPath(os.path.islink(dbpath), files.is_dir(dbpath))  # is_dir follows the link: a dangling one is not
+
+
 def config(prefix: str, port: str) -> str:
     """Our config is the source of truth: loopback, our port, single-node replica set. `brew services` launches
     `mongod --config <it>`, so writing it here (default is a standalone on 27017) is what makes change streams work and
     keeps us off the prod tunnel's 27017. Its path."""
-    conf, dbpath, logpath = f"{prefix}/etc/mongod.conf", f"{prefix}/var/mongodb", f"{prefix}/var/log/mongodb/mongo.log"
+    conf, dbpath, logpath = f"{prefix}/etc/mongod.conf", dbpath_of(prefix), f"{prefix}/var/log/mongodb/mongo.log"
     os.makedirs(dbpath, exist_ok=True)
     os.makedirs(os.path.dirname(logpath), exist_ok=True)
     with open(conf, "w") as f:
@@ -153,8 +195,15 @@ def main() -> int:
     prefix = (output(["brew", "--prefix"], quiet=False) or "").strip()
     if not prefix:
         return 1
+    clock, dbpath = SystemClock(), dbpath_of(prefix)
+    limit = float(machine.environment().get("LOCAL_MONGO_MOUNT_WAIT_SECONDS", MOUNT_WAIT_SECONDS))
+    if not wait_for_mount(lambda: dbpath_state(Files.here(), dbpath), clock, limit, said):
+        target = os.readlink(dbpath) if os.path.islink(dbpath) else dbpath
+        said(f"{dbpath} -> {target} is not there after {limit:.0f}s: refusing to start mongod on an empty data dir",
+             error=True)
+        return 1
     conf = config(prefix, port)
-    mongo = LocalMongo(prefix, port, SystemClock())
+    mongo = LocalMongo(prefix, port, clock)
     return mongo.primary(mongo.started(installed_formula(), conf))
 
 
