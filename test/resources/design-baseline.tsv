@@ -3,7 +3,8 @@
 # general rule (test/resources/design-rules.tsv), frozen:
 #   suffix / abbreviation <file>:<name>                 Naming:
 #   effect / state / import-io <file>, effect <file>:<files|storage|network>, mixed <file>:<function>,
-#   optional-boolean <file> (`Option[Boolean]`, `bool | None`, `boolean | null`, `Bool?`, `Boolean?`)   Design:
+#   optional-boolean <file> (`Option[Boolean]`, `bool | None`, `boolean | null`, `Bool?`, `Boolean?`),
+#   thread-local <file> (Python's `threading.local`, `contextvars.ContextVar`)   Design:
 #   fanout <file>, databag <file>:<type>, datafanout <file>, distance / unplaced / dircycle <directory>,
 #   layer <from>-><to>                                  Coupling:
 # A row may only fall (update records it, no trailer); a row added or raised lands only with its kind's trailer.
@@ -14,6 +15,7 @@ limit	state	0
 limit	import-io	0
 limit	mixed	0
 limit	optional-boolean	0
+limit	thread-local	0
 limit	fanout	9
 limit	distance	0.2
 limit	layer	0

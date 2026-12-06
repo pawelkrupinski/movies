@@ -58,7 +58,7 @@ class NosyncMeasureTest(unittest.TestCase):
     def test_volatile_sleep_and_thread_construction_count(self) -> None:
         text = "@volatile var a = 1\nprivate volatile int b;\nThread.sleep(10)\nval t = new Thread(r)\nval u = Thread(r)\n// @volatile Thread.sleep(1)\n"
         found = {kind: measure.count_of(kind, "x/src/main/A.scala", text) for kind in measure.DESIGN_KINDS}
-        self.assertEqual({"lock-use": 0, "volatile-use": 2, "sleep-use": 1, "thread-new": 2}, found)
+        self.assertEqual({"lock-use": 0, "volatile-use": 2, "sleep-use": 1, "thread-new": 2, "thread-local": 0}, found)
 
     def test_a_sleep_counts_in_every_tree_called_passed_or_through_time_unit(self) -> None:
         text = "Thread.sleep(10)\nsleep: Long => Unit = Thread.sleep,\nTimeUnit.SECONDS.sleep(1)\nMILLISECONDS.sleep(5)\nsleep(5)\n"
@@ -72,6 +72,11 @@ class NosyncMeasureTest(unittest.TestCase):
         text = ("Thread.ofPlatform().daemon().name(n).start(r)\nThread.ofVirtual().unstarted(r)\nThread.startVirtualThread(r)\n"
                 "Thread . ofPlatform()\n// Thread.ofPlatform()\nval s = \"Thread.ofVirtual()\"\nmyThread.ofPlatform()\n")
         self.assertEqual(4, measure.count_of("thread-new", "x/src/test/A.scala", text))
+
+    def test_thread_locals_count_but_a_thread_local_random_does_not(self) -> None:
+        text = ("private val a = new ThreadLocal[String]\nval b = ThreadLocal.withInitial(() => 0)\nval c = new InheritableThreadLocal[Int]\n"
+                "val d = new DynamicVariable(1)\nThreadLocalRandom.current()\n// ThreadLocal\nval s = \"DynamicVariable\"\n")
+        self.assertEqual(4, measure.count_of("thread-local", "x/src/main/A.scala", text))
 
     def test_every_jvm_suffix_is_held(self) -> None:
         self.assertEqual([True, True, True, True, False], [measure.holds(p) for p in ("a.scala", "a.kt", "a.kts", "a.java", "a.py")])

@@ -36,6 +36,7 @@ import python_facts  # noqa: E402
 import rules_table  # noqa: E402
 import scala_names  # noqa: E402
 import splits  # noqa: E402
+import thread_locals  # noqa: E402
 from model import DataType, DispatchHead, Module, Name  # noqa: E402
 
 RULES = rules_table.load(ROOT)
@@ -84,6 +85,25 @@ class NamingTest(unittest.TestCase):
         rows = kinds(naming.rows([m], RULES))
         self.assertIn(("suffix", "worker/src/main/scala/a/A.scala:FooImpl"), rows)
         self.assertIn(("abbreviation", "worker/src/main/scala/a/A.scala:readCfg"), rows)
+
+
+class ThreadLocalTest(unittest.TestCase):
+    """The owner's "remove all thread locals wherever possible and add a ratchet", 2026-12-06."""
+
+    def test_python_counts_threading_local_and_context_var_however_written(self) -> None:
+        source = ("import threading\nimport contextvars\nfrom threading import local as tl\nfrom contextvars import ContextVar\n"
+                  "A = threading.local()\nB = contextvars.ContextVar('b')\nC = tl()\nD: ContextVar[int] = ContextVar('d')\n"
+                  "# threading.local()\nNOTE = 'ContextVar'\n")
+        self.assertEqual(5, py("tools/t.py", source).thread_locals)
+
+    def test_a_module_with_none_is_no_row_and_another_local_is_no_thread_local(self) -> None:
+        source = "import threading\nlocal = 1\nlock = threading.Lock()\n"
+        self.assertEqual(0, py("tools/t.py", source).thread_locals)
+        self.assertEqual([], thread_locals.rows([py("tools/t.py", source)]))
+
+    def test_a_row_names_the_file_and_its_count(self) -> None:
+        found = thread_locals.rows([py("tools/t.py", "import threading\nX = threading.local()\n")])
+        self.assertEqual([("thread-local", "tools/t.py", 1)], found)
 
 
 class OptionalBooleanTest(unittest.TestCase):

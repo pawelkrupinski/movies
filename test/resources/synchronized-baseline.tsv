@@ -3,7 +3,7 @@
 # compareAndSet), a queue drained by one writer, or at the very least a ReentrantLock held for compute only.
 #   sync-use <file> <n>   the file's monitor uses: `synchronized`, `@Synchronized`, wait / notify / notifyAll
 #   lock-use <file> <n>   the locks it constructs: ReentrantLock, ReentrantReadWriteLock, StampedLock
-#   volatile-use, thread-new (new Thread( or Thread.ofPlatform / ofVirtual / startVirtualThread)   likewise, one row per file (sleep-use: test/resources/sleep-exceptions.tsv)
+#   volatile-use, thread-new (new Thread( or Thread.ofPlatform / ofVirtual / startVirtualThread), thread-local (ThreadLocal, InheritableThreadLocal, DynamicVariable: pass the value down)   likewise, one row per file (sleep-use: test/resources/sleep-exceptions.tsv)
 # The limit is 0, so every row is a use to migrate. A row only falls, and a fall is recorded in the push making it
 # (`scripts/nosync-report --update`). A sync-use rise is refused whatever the commit says (no trailer admits one); a
 # rise of any other kind needs `Design: <why>` (a lock: why no atomic structure fits) in the commit's final trailer block.
@@ -11,6 +11,7 @@ limit	sync-use	0
 limit	lock-use	0
 limit	volatile-use	0
 limit	thread-new	0
+limit	thread-local	0
 lock-use	common/src/main/scala/tools/InMemoryStoreDocuments.scala	1
 lock-use	e2e/src/test/scala/services/movies/CorpusComparison.scala	1
 lock-use	testkit/src/main/scala/tools/LogCapture.scala	1
@@ -58,3 +59,19 @@ thread-new	worker/src/test/scala/tools/MemoLookupsSpec.scala	2
 thread-new	worker/src/test/scala/tools/PosterDecodeSpec.scala	2
 thread-new	worker/src/test/scala/tools/ResidentialProxyProbeSpec.scala	1
 thread-new	worker/src/test/scala/tools/SharedJsonBodiesSpec.scala	1
+thread-local	base/src/main/scala/tools/HttpPath.scala	1
+thread-local	base/src/main/scala/tools/concurrent/KeyedSerial.scala	1
+thread-local	http/src/main/scala/tools/OutcomeLoggedAbove.scala	1
+thread-local	http/src/main/scala/tools/RequestedHost.scala	1
+thread-local	identity/src/main/scala/services/identity/BatchReads.scala	1
+thread-local	identity/src/main/scala/services/identity/RuleAblation.scala	2
+thread-local	identity/src/main/scala/services/identity/measures/CreditRelation.scala	1
+thread-local	identity/src/test/scala/services/identity/agreement/FamilyVerdictsSpec.scala	1
+thread-local	scrapers/src/main/scala/services/cinemas/common/ListingReads.scala	1
+thread-local	testkit/src/main/scala/tools/costs/PerformanceBudget.scala	1
+thread-local	web/src/main/scala/controllers/SearchTitles.scala	1
+thread-local	worker/src/fixtures/scala/tools/RecordedCorpus.scala	1
+thread-local	worker/src/fixtures/scala/tools/SliceHttp.scala	1
+thread-local	worker/src/main/scala/services/lookupfill/LookupGaps.scala	1
+thread-local	worker/src/main/scala/services/lookupfill/ModelLookups.scala	2
+thread-local	worker/src/main/scala/tools/JsonBodies.scala	1
