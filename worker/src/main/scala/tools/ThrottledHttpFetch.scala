@@ -179,7 +179,7 @@ class ThrottledHttpFetch(
             val pause = backoff(e.retryAfter, n)
             gate(host, pause)
             if (n >= maxAttempts) {
-              logger.warn(s"HTTP ${e.code} from $host — exhausted $maxAttempts attempts; propagating.")
+              logger.error(s"HTTP ${e.code} from $host — exhausted $maxAttempts attempts; propagating.")
               throw e
             }
             logger.warn(s"HTTP ${e.code} from $host — pausing all calls to it for ${pause.toMillis}ms " +

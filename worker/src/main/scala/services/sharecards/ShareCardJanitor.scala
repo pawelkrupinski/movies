@@ -71,7 +71,7 @@ class ShareCardJanitor(
   // this run had just deleted, with the budget pass and the metrics skipped.
   private def refreshEach(filmId: String): Unit =
     try refresh(filmId)
-    catch { case scala.util.control.NonFatal(e) => logger.warn(s"share cards: re-projecting $filmId after retiring its card failed: $e", e) }
+    catch { case scala.util.control.NonFatal(e) => logger.error(s"share cards: re-projecting $filmId after retiring its card failed: $e", e) }
 
   private def record(kept: Seq[StoredFile], currentBytes: Map[String, Long]): Unit = {
     metrics.volume(store.room.free(), ShareCardRoom.volumeSize(store.root), store.room.minimumFreeBytes)

@@ -68,7 +68,7 @@ final class ProjectionWrite(cache: MovieCache, filmIds: FilmIdCounterStore, anno
   /** `film`, newly identified, announced to the enrichment chain: a failure is logged, never thrown. */
   private def announced(film: ProjectedFilm): Unit =
     Try(announce(CacheKey.stored(film.title, film.key), film.record)).failed.foreach(e =>
-      logger.warn(s"identity projection: announcing ${film.id} (${film.title}) failed", e))
+      logger.error(s"identity projection: announcing ${film.id} (${film.title}) failed", e))
 
   /** The written projection's log line, with its fields: which films, a handful, what a retire or decline burst is
    *  drilled into by. */

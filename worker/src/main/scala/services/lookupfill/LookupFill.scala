@@ -262,7 +262,7 @@ final class LookupFill(
 
   private val roundFailure: PartialFunction[Throwable, Unit] = {
     case _: InterruptedException => Thread.currentThread().interrupt()
-    case NonFatal(e)             => logger.warn("identity lookup fill: round failed", e)
+    case NonFatal(e)             => logger.error("identity lookup fill: round failed", e)
   }
 }
 

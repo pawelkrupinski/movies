@@ -59,7 +59,7 @@ final class ChunkRunDeadlines(
     val stored = store.storedKeys(run.cinema, run.runId)
     if (run.expectedKeys.toSet.subsetOf(stored)) coordinator.maybeReduce(run.cinema, run.runId, now)
     else if (run.isStale(now, staleAfter.value)) {
-      logger.warn(s"${run.cinema} run ${run.runId} abandoned (${stored.size}/${run.expectedKeys.size} chunks) — partial reduce")
+      logger.error(s"${run.cinema} run ${run.runId} abandoned (${stored.size}/${run.expectedKeys.size} chunks) — partial reduce")
       coordinator.reducePartial(run, now)
     } else { arm(run, now); Enqueued.Zero }
   }

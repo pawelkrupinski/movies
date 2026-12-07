@@ -392,7 +392,7 @@ final class IdentityProjection(
     try run.forall(settled)
     catch { case NonFatal(e) =>
       metrics.refused(IdentityProjectionMetrics.Refusal.Failed)
-      logger.warn("identity projection failed; the stored films keep serving", e)
+      logger.error("identity projection failed; the stored films keep serving", e)
       false
     }
 

@@ -55,7 +55,7 @@ class KeyedChunkPageMemo(rows: StoreReader[String, ChunkPageMemo.Entry] & StoreW
   def recall(cinema: String, key: String): Option[ChunkPageMemo.Entry] = Try(rows.get(id(cinema, key))).toOption.flatten
 
   def remember(cinema: String, key: String, entry: ChunkPageMemo.Entry): Unit =
-    Try(rows.put(id(cinema, key), entry)).failed.foreach(e => logger.warn(s"scrape_chunk_pages write for $cinema/$key failed: ${e.getMessage}"))
+    Try(rows.put(id(cinema, key), entry)).failed.foreach(e => logger.error(s"scrape_chunk_pages write for $cinema/$key failed: ${e.getMessage}"))
 }
 
 object KeyedChunkPageMemo {

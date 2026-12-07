@@ -116,7 +116,7 @@ class MongoUserStateRepository(
           case duplicate: MongoServerException if ErrorCategory.fromErrorCode(duplicate.getCode) == ErrorCategory.DUPLICATE_KEY =>
             attempt() -> Outcome.Conflict
         }
-        written.failed.foreach(exception => logger.warn(s"UserStateRepository.$what failed: ${exception.getMessage}"))
+        written.failed.foreach(exception => logger.error(s"UserStateRepository.$what failed: ${exception.getMessage}"))
         writeOutcomes.record(endpoint, written.fold(_ => Outcome.StoreFailure, _._2))
         written.toOption.flatMap { case (state, _) => Option(state) }
     }

@@ -49,7 +49,7 @@ final class QuestionRenewals(store: TmdbStore, documents: TmdbDocumentRetention,
       try agedRecords(now)
       catch {
         case scala.util.control.NonFatal(e) =>
-          logger.warn("identity lookup fill: no records or people fetched again for their age, this round", e); Nil
+          logger.error("identity lookup fill: no records or people fetched again for their age, this round", e); Nil
       }
     queries.map(Question.Candidate(_)) ++ records
   }

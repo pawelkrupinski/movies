@@ -170,7 +170,7 @@ trait AgreementWiring { self: WorkerWiring =>
   def identityHostTransition(host: String, transition: tools.HostCircuitBreakerHttpFetch.Transition): Unit =
     if (services.tmdb.HostRecovery.recovers(transition)) identityHostRecoveryExecutor.execute { () =>
       try identityHostRecovery.heard(host, transition)
-      catch { case scala.util.control.NonFatal(e) => logger.warn(s"[${country.code}] identity questions: $host back, but asking again failed", e) }
+      catch { case scala.util.control.NonFatal(e) => logger.error(s"[${country.code}] identity questions: $host back, but asking again failed", e) }
     }
   /** One thread for the hosts' recoveries; a recovery past a full queue runs on the request that brought it. */
   protected lazy val identityHostRecoveryExecutor: java.util.concurrent.ExecutorService =

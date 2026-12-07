@@ -98,7 +98,7 @@ trait ShareCardWiring { self: WorkerWiring =>
   lazy val shareCardRescrapes: ShareCardRescrapes = facebookRescrapeStore match {
     case Some(store) => new FacebookRescrapeQueue(store, country.code)
     case None =>
-      if (facebookGraph.isDefined) logger.error(s"share card: Facebook re-scrapes are OFF for ${country.code} — " +
+      if (facebookGraph.isDefined) logger.warn(s"share card: Facebook re-scrapes are OFF for ${country.code} — " +
         s"the fleet database ${fleetDatabaseName.value} could not be reached or used")
       ShareCardRescrapes.disabled(shareCardMetrics)
   }

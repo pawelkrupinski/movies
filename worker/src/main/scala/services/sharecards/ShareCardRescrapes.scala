@@ -23,6 +23,6 @@ object ShareCardRescrapes {
 class FacebookRescrapeQueue(store: FacebookRescrapeStore, country: String) extends ShareCardRescrapes with Logging {
   def request(filmId: String, notBefore: Instant): Unit =
     Try(store.add(Seq(RescrapeEntry(country, RescrapeTarget.FilmPages(country, filmId), notBefore)))).failed.foreach { e =>
-      logger.warn(s"share card: re-scrape of $filmId not queued: ${e.getClass.getSimpleName}: ${e.getMessage}")
+      logger.error(s"share card: re-scrape of $filmId not queued: ${e.getClass.getSimpleName}: ${e.getMessage}")
     }
 }

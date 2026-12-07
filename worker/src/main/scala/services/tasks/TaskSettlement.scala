@@ -43,6 +43,7 @@ final class TaskSettlement(
   /** Carry `settled` out on the queue, then tell the observer. */
   private def carryOut(task: Task, workerId: String, settled: TaskSettlement.Settled, handleMillis: Long): PollResult = {
     settled.warnings.foreach(logger.warn(_))
+    settled.errors.foreach(logger.error(_))
     val result = settled match {
       case completion: TaskSettlement.Settled.Complete => completed(task, workerId, completion)
       case release: TaskSettlement.Settled.Release     => released(task, workerId, release)
@@ -79,17 +80,19 @@ object TaskSettlement {
       refundAttempt = true, Outcome.NoHandler)
 
   /** What a task comes to on the queue: completed, or released back to waiting; `outcome` is the observer's, `warnings`
-   *  the lines logged for it. */
+   *  the lines logged for it at WARN (a failed attempt with a retry scheduled) and `errors` those logged at ERROR (the
+   *  task dropped: exhausted or permanently failed). */
   enum Settled {
     /** Off the queue; `chained`: a success, which fires the chain hook — otherwise a drop (exhausted or permanent). */
-    case Complete(outcome: String, chained: Boolean, warnings: Seq[String] = Nil)
+    case Complete(outcome: String, chained: Boolean, warnings: Seq[String] = Nil, errors: Seq[String] = Nil)
     /** Back to waiting, claimable from `notBefore` (at once when none); `refundAttempt` gives back the attempt `claim`
      *  charged. */
     case Release(error: Option[String], notBefore: Option[Instant], refundAttempt: Boolean, outcome: String,
-                 warnings: Seq[String] = Nil)
+                 warnings: Seq[String] = Nil, errors: Seq[String] = Nil)
 
     def outcome: String
     def warnings: Seq[String]
+    def errors: Seq[String]
   }
 
   /** Back to waiting at once, the attempt given back: a task its worker stopped holding. */
@@ -126,7 +129,7 @@ object TaskSettlement {
         Settled.Release(Some(open.getMessage), Some(capped(now.plusMillis(open.openForMs), now)), refundAttempt = true,
           Outcome.Deferred)
       case _ if TaskWorker.isDeterministic(exception) =>
-        Settled.Complete(Outcome.Permanent, chained = false,
+        Settled.Complete(Outcome.Permanent, chained = false, errors =
           Seq(s"Task ${task.taskType.name}/${task.dedupKey} failed permanently on attempt ${task.attempts} — " +
                s"dropping it without retry, a retry would replay it: ${exception.getMessage}"))
       case _ =>
@@ -147,9 +150,10 @@ object TaskSettlement {
    *  cannot exhaust a task it never let run. Not chained: the chain hook fires on success only. */
   private def retry(task: Task, error: Option[String], outcome: String, maxAttempts: TaskWorker.MaxAttempts, now: Instant,
                     warnings: Seq[String]): Settled =
-    if (task.attempts >= maxAttempts.value)
-      Settled.Complete(Outcome.Exhausted, chained = false, warnings :+
-        s"Task ${task.taskType.name}/${task.dedupKey} exhausted ${task.attempts} attempts — dropping it (last error: ${error.getOrElse("none")}).")
+    if (task.attempts >= maxAttempts.value) {
+      val dropped = s"Task ${task.taskType.name}/${task.dedupKey} exhausted ${task.attempts} attempts — dropping it (last error: ${error.getOrElse("none")})."
+      Settled.Complete(Outcome.Exhausted, chained = false, warnings, errors = Seq(dropped))
+    }
     else Settled.Release(error, Some(backoffUntil(task.attempts, now)), refundAttempt = false, outcome, warnings)
 
   // When this attempt failed transiently, hold the task back from re-claim until

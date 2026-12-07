@@ -125,7 +125,7 @@ final class MongoRetainedListingStore private (documents: tools.MongoStoreDocume
    *  tool over the local mirror) makes none: it writes nothing. One that fails is logged; the reads still answer, unindexed. */
   def ensureIndex(): Unit =
     scala.util.Try(documents.createIndex(MongoRetainedListingStore.WipeIndex))
-      .failed.foreach(e => logger.warn(s"identity_retained: index ${MongoRetainedListingStore.WipeIndex.toBsonDocument} not made: $e"))
+      .failed.foreach(e => logger.error(s"identity_retained: index ${MongoRetainedListingStore.WipeIndex.toBsonDocument} not made: $e"))
 }
 
 object MongoRetainedListingStore {

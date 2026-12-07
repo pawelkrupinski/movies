@@ -124,7 +124,7 @@ class MongoUserRepository(database: Option[MongoDatabase]) extends UserRepositor
     Try(Option(Await.result(c.findOneAndUpdate(Filters.eq("id", id), Updates.inc("sessionVersion", 1),
       new FindOneAndUpdateOptions().returnDocument(ReturnDocument.AFTER)).toFuture(), 10.seconds)))
       .recover { case exception =>
-        logger.warn(s"UserRepository.revokeSessions($id) failed: ${exception.getMessage}")
+        logger.error(s"UserRepository.revokeSessions($id) failed: ${exception.getMessage}")
         None
       }.get
   }

@@ -73,9 +73,9 @@ final class RecheckedAudit(
     val confirmed = ids.flatMap(id => check(id).filter(_.nonEmpty).map(id -> _))
     metrics.confirmed(confirmed.size)
     confirmed.take(LoggedIds).foreach { case (id, problems) =>
-      logger.warn(s"$name audit: $id still differs ${recheckAfter.value.toMinutes}m after it was first seen: ${problems.mkString("; ")}")
+      logger.error(s"$name audit: $id still differs ${recheckAfter.value.toMinutes}m after it was first seen: ${problems.mkString("; ")}")
     }
-    if (confirmed.sizeIs > LoggedIds) logger.warn(s"$name audit: ${confirmed.size - LoggedIds} more confirmed, not listed.")
+    if (confirmed.sizeIs > LoggedIds) logger.error(s"$name audit: ${confirmed.size - LoggedIds} more confirmed, not listed.")
     confirmed
   }
 

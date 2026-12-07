@@ -46,7 +46,7 @@ class TaskSettlementDecideSpec extends AnyFlatSpec with Matchers {
 
   it should "exhaust the task past its attempts" in {
     decide(Success(Reschedule(Some("503"))), attempts = 3) shouldBe
-      Settled.Complete(Outcome.Exhausted, chained = false,
+      Settled.Complete(Outcome.Exhausted, chained = false, errors =
         Seq("Task ScrapeChunk/key exhausted 3 attempts — dropping it (last error: 503)."))
   }
 
@@ -76,7 +76,7 @@ class TaskSettlementDecideSpec extends AnyFlatSpec with Matchers {
 
   "A deterministic failure" should "complete the task as permanent, without the chain hook" in {
     decide(Failure(new IllegalArgumentException("bad payload"))) shouldBe
-      Settled.Complete(Outcome.Permanent, chained = false,
+      Settled.Complete(Outcome.Permanent, chained = false, errors =
         Seq("Task ScrapeChunk/key failed permanently on attempt 1 — dropping it without retry, a retry would replay it: bad payload"))
   }
 
@@ -85,8 +85,10 @@ class TaskSettlementDecideSpec extends AnyFlatSpec with Matchers {
     decide(Failure(failure)) shouldBe
       Settled.Release(Some(tools.FailureText.of(failure)), Some(now.plusMillis(TaskWorker.retryBackoffFor(1).toMillis)),
         refundAttempt = false, Outcome.Failed, Seq("Task ScrapeChunk/key failed: timeout"))
-    decide(Failure(failure), attempts = 3).warnings shouldBe Seq(
-      "Task ScrapeChunk/key failed: timeout",
+    val exhausted = decide(Failure(failure), attempts = 3)
+    exhausted.warnings shouldBe Seq("Task ScrapeChunk/key failed: timeout")
+    // a give-up is an ERROR line, the retried attempt before it a WARN
+    exhausted.errors shouldBe Seq(
       s"Task ScrapeChunk/key exhausted 3 attempts — dropping it (last error: ${tools.FailureText.of(failure)}).")
   }
 }

@@ -133,7 +133,7 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey], clock: Cl
     if (spentQuota(failure)) budget.markSpent(now)
     if (refusals.incrementAndGet() >= RefusalsBeforePause) {
       pausedUntil.set(Some(now.plusMillis(RefusalPause.toMillis)))
-      logger.warn(s"OMDb refused its key ${refusals.get} times in a row — not asking it for ${RefusalPause.toMinutes} min " +
+      logger.error(s"OMDb refused its key ${refusals.get} times in a row — not asking it for ${RefusalPause.toMinutes} min " +
         s"(last: ${tools.RedactedUrl(Option(failure.getMessage).getOrElse(failure.toString)).linesIterator.nextOption().getOrElse("")})")
     }
   }

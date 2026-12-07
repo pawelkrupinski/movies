@@ -148,7 +148,7 @@ class MongoScrapeArchiveRepository(
       .decode(new org.bson.BsonDocumentReader(document), org.bson.codecs.DecoderContext.builder().build())) match {
       case Success(dto) => StoredScrapeDto.toDomain(dto)
       case Failure(exception) =>
-        logger.warn(s"ScrapeArchiveRepository.find(${cinema.displayName}): undecodable row " +
+        logger.error(s"ScrapeArchiveRepository.find(${cinema.displayName}): undecodable row " +
           s"(${exception.getClass.getSimpleName}: ${exception.getMessage}) — read as absent, for the next scrape to replace")
         None
     }
@@ -182,13 +182,13 @@ class MongoScrapeArchiveRepository(
           60.seconds)
       },
       onIncomplete   = exception =>
-        logger.warn(s"ScrapeArchiveRepository.contentStamps incomplete after retries: " +
+        logger.error(s"ScrapeArchiveRepository.contentStamps incomplete after retries: " +
           s"${exception.getClass.getSimpleName}: ${exception.getMessage}")
     )(batch => collected ++= batch)
 
     if (complete.isComplete) collected.result().map(d => d._id -> d.toDomain)
     else {
-      logger.warn(s"ScrapeArchiveRepository.contentStamps discarding ${collected.result().size} row(s) from an " +
+      logger.error(s"ScrapeArchiveRepository.contentStamps discarding ${collected.result().size} row(s) from an " +
         "incomplete scan — returning empty so unfetched cinemas are never counted as barren")
       Seq.empty
     }
@@ -398,7 +398,7 @@ class MongoScrapeArchiveRepository(
   private val ScanBackoff  = 2.seconds
 
   private def scanIncomplete(exception: Throwable): Unit =
-    logger.warn(s"ScrapeArchiveRepository.scan incomplete after retries — the rows read so far are a partial " +
+    logger.error(s"ScrapeArchiveRepository.scan incomplete after retries — the rows read so far are a partial " +
       s"archive, not a smaller one: ${exception.getClass.getSimpleName}: ${exception.getMessage}")
 }
 

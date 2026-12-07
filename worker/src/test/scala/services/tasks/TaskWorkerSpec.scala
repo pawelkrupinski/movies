@@ -263,6 +263,23 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     outcomes shouldBe Seq(WorkerTaskMetrics.Outcome.Exhausted)
   }
 
+  // The log-level rule (CLAUDE.md, "Log levels"): the failed attempt that will be tried again is a WARN, the give-up an ERROR.
+  it should "log the attempt it will retry at WARN and the drop of an exhausted task at ERROR" in {
+    val handler = new TaskHandler {
+      val taskType = ImdbRating
+      def handle(task: Task): HandlerOutcome = throw new RuntimeException("HTTP 503")
+    }
+    val levelsOf = (attemptsBefore: Int) => _root_.tools.LogCapture.thisThread(classOf[TaskSettlement].getName) {
+      val q = new InMemoryTaskQueue
+      q.enqueue(ImdbRating, "imdb|x", submittedAt = t0)
+      (1 until attemptsBefore).foreach { _ => val t = q.claim("w9", 1.minute, t0).get; q.release(t.id, "w9") }
+      val w = TaskWorkers(q, Seq(handler), maxAttempts = services.tasks.TaskWorker.MaxAttempts(3), clock = specClock, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking, stopwatch = tools.SpecStopwatch.Frozen)
+      val _ = w.claimAndRun("w0")
+    }.map(_.getLevel)
+    levelsOf(1) shouldBe Seq(ch.qos.logback.classic.Level.WARN)
+    levelsOf(3) shouldBe Seq(ch.qos.logback.classic.Level.WARN, ch.qos.logback.classic.Level.ERROR)
+  }
+
   it should "drop a task that has exhausted its attempts when the handler throws" in {
     val (q, outcomes, _) = exhaustedBy(new TaskHandler {
       val taskType = ImdbRating

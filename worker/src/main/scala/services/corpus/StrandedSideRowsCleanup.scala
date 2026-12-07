@@ -85,13 +85,13 @@ class StrandedSideRowsCleanup(
   private def cleanupTick(): TickRun = {
     val steps = Seq(
       Try(backstopIfDue()).recover {
-        case exception => logger.warn(s"Stranded side-row cleanup tick failed: ${exception.getMessage}"); throw exception
+        case exception => logger.error(s"Stranded side-row cleanup tick failed: ${exception.getMessage}"); throw exception
       },
       Try { removeRetiredVenues(); () }.recover {
-        case exception => logger.warn(s"Retired-venue side-row cleanup tick failed: ${exception.getMessage}"); throw exception
+        case exception => logger.error(s"Retired-venue side-row cleanup tick failed: ${exception.getMessage}"); throw exception
       },
       Try(afterSweeps()).recover {
-        case exception => logger.warn(s"Side-row cleanup's after-sweep report failed: ${exception.getMessage}"); throw exception
+        case exception => logger.error(s"Side-row cleanup's after-sweep report failed: ${exception.getMessage}"); throw exception
       })
     TickRun.completedWhen(steps.forall(_.isSuccess))
   }

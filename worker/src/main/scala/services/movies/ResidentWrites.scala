@@ -45,7 +45,7 @@ private[movies] final class ResidentWrites(repository: MovieRepository & MovieCh
     // caught up.
     val wrote = repository.updateIfPresent(id, key, diff.before, diff.after)
     if (!wrote) {
-      logger.warn(s"MovieCache.putIfPresent(${key.cleanTitle}, ${key.year.getOrElse("—")}): " +
+      logger.error(s"MovieCache.putIfPresent(${key.cleanTitle}, ${key.year.getOrElse("—")}): " +
         "the repository write reported failure for a row the cache still holds resident " +
         "— the Mongo document didn't match, or the write itself failed.")
       listingIntakeMetrics.recordWriteSkipped(ListingIntakeMetrics.SkipReason.RepositoryWriteFailed)

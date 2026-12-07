@@ -126,7 +126,7 @@ object FacebookDataDeletionController {
     }
 
     def log(logger: play.api.Logger): Unit = this match {
-      case Failed(fb, message)  => logger.warn(s"Facebook data-deletion: deleting the account of fb $fb failed: $message")
+      case Failed(fb, message)  => logger.error(s"Facebook data-deletion: deleting the account of fb $fb failed: $message")
       case Removed(fb, account) => logger.info(s"Facebook data-deletion: removed account $account (fb $fb)")
       case NoAccount(fb)        => logger.info(s"Facebook data-deletion: no local account for fb $fb — nothing to delete")
     }

@@ -33,7 +33,7 @@ class MongoFacebookRescrapeStore(collection: MongoCollection[Document]) extends 
     // and sorted in memory on every claim.
     Try(Await.result(collection.createIndex(
       Indexes.ascending("country", "kind", "enqueuedAt", "notBefore")).toFuture(), Timeout))
-      .fold(e => logger.warn(s"facebook_rescrapes index creation failed: ${e.getMessage}"),
+      .fold(e => logger.error(s"facebook_rescrapes index creation failed: ${e.getMessage}"),
             // The range-first order it replaced, kept by nothing: dropped only once the claim order is there.
             _ => tools.MongoIndex.dropSuperseded(collection, SupersededClaimIndex, "facebook_rescrapes"))
   }

@@ -70,7 +70,7 @@ private[readmodel] final class SweepVerdict(projection: SweptProjection, awaitSt
         s"applied itself — not drift: ${ReadModelSweeper.idsForLog(raced.map(_.rowId))}.")
     drifted.foreach { row =>
       row.causes.foreach { case (cause, documents) => metrics.recordDrift(cause, documents) }
-      logger.warn(s"read-model content check: row ${row.rowId} had drifted from its source — ${row.detail}.")
+      logger.error(s"read-model content check: row ${row.rowId} had drifted from its source — ${row.detail}.")
     }
     reportUnlisted(ReconcileKind.Prune, prunedUnlisted, applied)
     val (inFlight, missed) = healed.partition(applied)

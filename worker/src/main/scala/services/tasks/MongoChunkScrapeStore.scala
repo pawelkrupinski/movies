@@ -46,7 +46,7 @@ class MongoChunkScrapeStore(db: Option[MongoDatabase] = None) extends ChunkScrap
       Await.result(c.createIndex(Indexes.ascending("storedAt"),
         new JIndexOptions().expireAfter(TtlHours, TimeUnit.HOURS)).toFuture(), 10.seconds)
     }
-  }.recover { case e => logger.warn(s"scrape-run index creation failed: ${e.getMessage}") }
+  }.recover { case e => logger.error(s"scrape-run index creation failed: ${e.getMessage}") }
 
   def startRun(cinema: String, expectedKeys: Seq[String], now: Instant, staleAfter: FiniteDuration): Option[String] =
     runs.flatMap { c =>
@@ -56,7 +56,7 @@ class MongoChunkScrapeStore(db: Option[MongoDatabase] = None) extends ChunkScrap
       //    race = no active run existed.
       val inserted = Try { Await.result(c.insertOne(doc).toFuture(), 10.seconds); true }.recover {
         case e: MongoWriteException if tools.MongoErrors.isDuplicateKey(e) => false
-        case e => logger.warn(s"startRun insert for $cinema failed: ${e.getMessage}"); false
+        case e => logger.error(s"startRun insert for $cinema failed: ${e.getMessage}"); false
       }.getOrElse(false)
       if (inserted) Some(runId)
       else {
@@ -66,7 +66,7 @@ class MongoChunkScrapeStore(db: Option[MongoDatabase] = None) extends ChunkScrap
         Try {
           Await.result(c.findOneAndReplace(filter, doc,
             FindOneAndReplaceOptions().returnDocument(ReturnDocument.AFTER)).headOption(), 10.seconds)
-        }.recover { case e => logger.warn(s"startRun replace for $cinema failed: ${e.getMessage}"); None }
+        }.recover { case e => logger.error(s"startRun replace for $cinema failed: ${e.getMessage}"); None }
           .getOrElse(None)
           .map(_ => runId)
       }

@@ -52,7 +52,7 @@ class ScrapeCinemaHandler(
     chunkPlanner.flatMap(_.scraper(cinemaName)).orElse(scrapersByKey.get(cinemaName)) match {
       case None =>
         // Cinema no longer in the catalogue (deploy changed it) — drop the task.
-        logger.warn(s"No scraper for task $key; dropping.")
+        logger.error(s"No scraper for task $key; dropping.")
       // A gone venue is stamped as it skips — an unstamped cinema is what makes the reaper
       // re-enqueue it every tick and jump the queue ahead of healthy ones. Checked before the
       // chunked branch: every Filmstarts venue is chunked, and planning first kept 28 gone

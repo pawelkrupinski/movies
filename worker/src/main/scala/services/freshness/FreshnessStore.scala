@@ -205,7 +205,7 @@ class MongoFreshnessStore(
     Try(Await.result(
       c.createIndex(Indexes.compoundIndex(Indexes.ascending("kind"), Indexes.ascending("_id"))).toFuture(),
       10.seconds
-    )).recover { case exception => logger.warn(s"Freshness index create failed: ${exception.getMessage}") }
+    )).recover { case exception => logger.error(s"Freshness index create failed: ${exception.getMessage}") }
     val scrapeLabel = FreshnessKind.CinemaScrape.label
     try MongoFreshnessStore.hydrateInPhases(
       loadScrape  = () => hydrateInto(c, Filters.eq("kind", scrapeLabel), 15.seconds, "scrape"),

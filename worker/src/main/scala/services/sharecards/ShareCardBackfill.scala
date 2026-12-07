@@ -97,7 +97,7 @@ class ShareCardBackfill(
   private def written(what: String)(event: => Unit): Unit =
     writer.execute(() =>
       try event
-      catch { case scala.util.control.NonFatal(e) => logger.warn(s"share cards backfill: $what failed: ${e.getMessage}", e) })
+      catch { case scala.util.control.NonFatal(e) => logger.error(s"share cards backfill: $what failed: ${e.getMessage}", e) })
 
   /** Enqueue what the last sweep found missing while the render backlog has room: the pending films while the room
    *  lasts, then a retry of the posterless ones in what room is left. */

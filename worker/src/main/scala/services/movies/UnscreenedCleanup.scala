@@ -109,7 +109,7 @@ class UnscreenedCleanup(
   }
 
   private def quietly(what: String)(body: => Int): Runnable = () =>
-    Try(body).failed.foreach(exception => logger.warn(s"Unscreened-row $what failed: ${exception.getMessage}"))
+    Try(body).failed.foreach(exception => logger.error(s"Unscreened-row $what failed: ${exception.getMessage}"))
 
   private def unscreened(record: MovieRecord)(using LatestTitleYear): Boolean = !record.cinemaData.values.exists(alive)
 

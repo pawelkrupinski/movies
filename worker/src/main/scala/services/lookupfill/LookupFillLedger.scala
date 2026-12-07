@@ -42,7 +42,7 @@ final class LookupFillLedger(memory: QuestionMemory, fileAbsent: Int => Unit) ex
     memory.answered(LookupFillLedger.failing(memory.outcomes(round.answered)), now)
     val failures = round.failedByHost.toSeq.flatMap((host, failed) => LookupFillLedger.counted(host, memory.failed(failed, now, host)))
     LookupFillLedger.givenUp(failures, budget.hosts).foreach { case (id, times) =>
-      logger.warn(s"identity lookup fill: film $id's record failed $times reads in a row; filed absent")
+      logger.error(s"identity lookup fill: film $id's record failed $times reads in a row; filed absent")
       fileAbsent(id)
     }
   }

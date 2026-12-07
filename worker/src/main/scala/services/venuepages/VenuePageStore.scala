@@ -117,7 +117,7 @@ final class MongoVenuePageStore(database: MongoDatabase) extends VenuePageStore 
 
   private def acknowledged(key: VenuePageKey, write: scala.concurrent.Future[org.mongodb.scala.result.UpdateResult]): Boolean =
     Try(Await.result(write, 10.seconds)).fold(
-      exception => { logger.warn(s"venue_pages write failed for ${key.id}: ${exception.getMessage}"); false },
+      exception => { logger.error(s"venue_pages write failed for ${key.id}: ${exception.getMessage}"); false },
       _.wasAcknowledged())
 
   def foreach(onPage: VenuePage => Unit): tools.ScanOutcome =

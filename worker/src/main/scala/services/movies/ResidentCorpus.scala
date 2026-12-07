@@ -96,7 +96,7 @@ private[movies] final class ResidentCorpus(
       val film = Option(held).map(storedAt(key, _))
       // A listener that throws must not fail the write it is told of: the row is already held.
       to.forEach(listener => try listener(key, film) catch {
-        case scala.util.control.NonFatal(e) => logger.warn(s"MovieCache: a resident listener failed on '${key.cleanTitle}': ${e.getMessage}")
+        case scala.util.control.NonFatal(e) => logger.error(s"MovieCache: a resident listener failed on '${key.cleanTitle}': ${e.getMessage}")
       })
       held
     }); () }

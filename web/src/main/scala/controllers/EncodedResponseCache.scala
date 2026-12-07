@@ -116,7 +116,7 @@ class EncodedResponseCache(refreshExecutor: ExecutionContext,
         try render(key, version, renderBody)
         catch {
           case NonFatal(e) =>
-            logger.warn(s"Background render of $key at $version failed; the next request retries it", e)
+            logger.error(s"Background render of $key at $version failed; the next request retries it", e)
         }
         finally refreshing.remove(key)
       try refreshExecutor.execute(refresh)

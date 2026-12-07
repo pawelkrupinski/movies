@@ -29,7 +29,7 @@ abstract class KeyedAuthExchangeCodeStore(documents: Option[tools.StoreDocuments
     // WARN, not debug: the visitor lands signed out on the far side and has no
     // way to tell why, so this line is the only trace the handoff was even
     // attempted.
-    def lost(why: String): Unit = logger.warn(s"Auth exchange code not stored — the handoff will land signed out: $why")
+    def lost(why: String): Unit = logger.error(s"Auth exchange code not stored — the handoff will land signed out: $why")
     KeyedAuthExchangeCodeStore.notStoredBecause(Try(codes.insert(pending.code, pending))).foreach(lost)
   }
 

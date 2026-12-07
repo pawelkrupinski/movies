@@ -126,7 +126,7 @@ final class ListingRetainer(retainedStore: RetainedListingStore, heldBefore: () 
 
   /** A write of the departed listings: one that fails is logged, never the drain's failure -- the next move writes again. */
   private def persist(write: => Unit): Unit =
-    try write catch { case NonFatal(e) => logger.warn(s"identity model: the departed listings could not be written: $e") }
+    try write catch { case NonFatal(e) => logger.error(s"identity model: the departed listings could not be written: $e") }
 }
 
 object ListingRetainer {

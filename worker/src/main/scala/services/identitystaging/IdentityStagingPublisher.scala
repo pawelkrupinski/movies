@@ -64,9 +64,9 @@ final class IdentityStagingPublisher(country: String, staging: IdentityStaging, 
       try { done.get(StopBudget.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); () }
       catch {
         case e: java.util.concurrent.ExecutionException =>
-          logger.warn(s"identity staging ($country): the last publish before stopping failed", e.getCause)
+          logger.error(s"identity staging ($country): the last publish before stopping failed", e.getCause)
         case _: java.util.concurrent.TimeoutException =>
-          logger.warn(s"identity staging ($country): the last publish before stopping did not finish within $StopBudget")
+          logger.error(s"identity staging ($country): the last publish before stopping did not finish within $StopBudget")
       }
     }
   }
@@ -115,7 +115,7 @@ final class IdentityStagingPublisher(country: String, staging: IdentityStaging, 
   private def letGo(n: Long): Unit = if (n > 0) {
     dropped += n
     takeMetrics.dropped(n)
-    logger.warn(s"identity staging ($country): $n staging events let go before a publish wrote them")
+    logger.error(s"identity staging ($country): $n staging events let go before a publish wrote them")
   }
 }
 

@@ -10,5 +10,5 @@ import services.identity.measures.Listing
  *  its writer had that this reader refuses), said out loud -- the store then holds less than it was given. */
 private[services] object StoredListing extends play.api.Logging {
   def decoded(doc: BsonDocument, store: String): Option[Listing] =
-    Try(ListingBson.of(doc)).fold(e => { logger.warn(s"$store: a stored listing no longer decodes, left out: $e"); None }, Some(_))
+    Try(ListingBson.of(doc)).fold(e => { logger.error(s"$store: a stored listing no longer decodes, left out: $e"); None }, Some(_))
 }

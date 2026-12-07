@@ -59,7 +59,7 @@ final class PremiereRatingWatch(
       val keys = Try(build(now)) match {
         case Success(built)     => built
         case Failure(exception) =>
-          logger.warn(s"[${country.code}] premiere rating watch rebuild failed: ${exception.getMessage}")
+          logger.error(s"[${country.code}] premiere rating watch rebuild failed: ${exception.getMessage}")
           held.peek.map(_._2).getOrElse(Set.empty)
       }
       Some(now -> keys)

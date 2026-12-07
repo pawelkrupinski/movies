@@ -20,7 +20,7 @@ final class ProjectionDrift(normalizer: TitleNormalizer, metrics: IdentityProjec
     val missed = tick.changed.filterNot(ProjectionDrift.inside(scope, _)).map(f => f.id.value -> before.get(f.id).fold("new")(movedFrom(_, f))) ++
       plan.retired.map(_.value).filterNot(scope.films).map(_ -> "retired")
     metrics.drifted(missed.size)
-    if (missed.nonEmpty) logger.warn(s"identity projection drift: the whole projection changed ${missed.size} film(s) the scoped one " +
+    if (missed.nonEmpty) logger.error(s"identity projection drift: the whole projection changed ${missed.size} film(s) the scoped one " +
       s"would have left: ${missed.sortBy(_._1).take(20).map { case (id, what) => s"$id ($what)" }.mkString(", ")}")
   }
 

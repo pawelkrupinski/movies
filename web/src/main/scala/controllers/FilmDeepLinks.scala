@@ -108,7 +108,7 @@ final class FilmDeepLinks(readModel: WebReadModel, schedules: MovieControllerSer
                                 namesake: Option[FilmSchedule] = None): Option[FilmSchedule] =
     resolved.map { movie =>
       val note = FilmDeepLinks.fallbackNote(city, reference, movie._id, namesake.map(_.resolved._id))
-      if (note.fault) logger.warn(note.message) else logger.info(note.message)
+      if (note.fault) logger.error(note.message) else logger.info(note.message)
       schedules.filmSchedule(movie, cinemaFilmUrls = Seq.empty, showings = Seq.empty, city, schedules.nowIn(city).toLocalDate)
     }
 }

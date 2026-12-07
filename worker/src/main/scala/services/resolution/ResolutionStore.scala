@@ -188,7 +188,7 @@ class MongoResolutionStore(
         ids.size
       }
     }.recover { case exception =>
-      logger.warn(s"Resolution forget failed for $collectionName/'$cleanTitle': ${exception.getMessage}"); 0
+      logger.error(s"Resolution forget failed for $collectionName/'$cleanTitle': ${exception.getMessage}"); 0
     }.getOrElse(0)
   }
 

@@ -75,7 +75,7 @@ final class AsyncIdentityHistory(threadPools: tools.ThreadPools, inner: Identity
     val batch = queue.take(AsyncIdentityHistory.Batch, 200L)
     if (batch.nonEmpty)
       try { inner.append(batch); reachable.set(true) }
-      catch { case scala.util.control.NonFatal(e) => logger.warn(s"identity history: ${batch.size} entr(ies) not written: $e") }
+      catch { case scala.util.control.NonFatal(e) => logger.error(s"identity history: ${batch.size} entr(ies) not written: $e") }
   }
 
   /** How many entries wait to be written. */
@@ -88,7 +88,7 @@ final class AsyncIdentityHistory(threadPools: tools.ThreadPools, inner: Identity
     running.set(false)
     try writer.get(budget.toMillis.max(1L), java.util.concurrent.TimeUnit.MILLISECONDS)
     catch { case _: java.util.concurrent.TimeoutException =>
-      logger.warn(s"identity history: the writer did not finish within $budget (${queue.size} entr(ies) queued) -- interrupted")
+      logger.error(s"identity history: the writer did not finish within $budget (${queue.size} entr(ies) queued) -- interrupted")
       abandoned.set(true)
       writer.cancel(true)
     }
