@@ -189,6 +189,7 @@ repochecks:deploy.SharedSbtBuildSetupSpec	.github/actions/sbt-target-cache/actio
 repochecks:deploy.SharedUsersDatabaseConfigSpec	@gitops @code
 repochecks:deploy.StressAndEmulatorScheduleSpec	*/src/test/* web/src/it/* worker/src/it/* .github/workflows/android.yml .github/workflows/nightly-stress.yml .github/workflows/order-independence.yml scripts/ci/stress-races.sh scripts/ci/stress_races.py
 repochecks:deploy.ToolSelfTestsOffGateSpec	.github/workflows/ci.yml .github/workflows/tool-self-tests.yml scripts/ci/landing_check_for_tree.py scripts/hooks/pre-push scripts/lib/pre_push_hook/checks/pre_push_scripttests.py scripts/run-script-tests test/resources/fixtures/identity-judgements.tsv test/resources/fixtures/identity-unmatched/expected-matches.tsv scripts/lib/pre_push_hook/checks/pre_push_registry.py scripts/lib/pre_push_hook/plan/pre_push_plan.py
+repochecks:deploy.ForkDeathSpec	project/ForkedTests.scala project/ForkDeathWatchdog.scala project/build.properties
 repochecks:deploy.UnitTestForkSpec	build.sbt project/ForkedTests.scala .jvmopts
 worker:deploy.UnitTestSplitSpec	.github/workflows/ci.yml build.sbt worker/src/it/scala/*
 repochecks:deploy.UpstreamRunSpec	.github/actions/*.yaml .github/actions/*.yml .github/workflows/*.yaml .github/workflows/*.yml
