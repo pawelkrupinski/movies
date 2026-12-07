@@ -9,8 +9,11 @@ object OffThreadInit {
   /** Starts `body` once, beside the caller, on a virtual thread named `name-0` (what a thread dump shows). The executor
    *  made for it is shut down at once, which lets the body finish and then releases the executor: nothing is left to stop. */
   def start(name: String)(body: => Unit): Unit = {
-    val executor = Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name(s"$name-", 0L).factory())
-    executor.execute(() => body)
+    val executor = Executors.newVirtualThreadPerTaskExecutor()
+    executor.execute { () =>
+      Thread.currentThread().setName(s"$name-0")
+      body
+    }
     executor.shutdown()
   }
 }
