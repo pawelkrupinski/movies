@@ -12,7 +12,7 @@ import scala.util.{Failure, Success, Try}
 import models.*
 import play.api.libs.json.Json
 import services.cinemas.CinemaScraperCatalog
-import services.cinemas.common.CinemaScraper
+import services.cinemas.common.{CinemaScraper, ListingLedger, ListingReads}
 import services.cinemas.pl.FilmwebCinemaIdResolver.{Fuzzy, Override, OverrideSuppressed, Resolution, Source, Unmatched}
 import services.cinemas.pl.{FilmwebCinemaIdResolver, FilmwebShowtimesClient}
 import tools.DaemonExecutors
@@ -227,7 +227,7 @@ object FilmwebDiff {
     ourScrapers.map { scraper =>
       val cinema = scraper.cinema
       emit(s"… ${cinema.displayName}")
-      val fwTry = Try(new FilmwebShowtimesClient(run.filmweb, fwIdByCinema(cinema), cinema).fetch())
+      val fwTry = completeListing(new FilmwebShowtimesClient(run.filmweb, fwIdByCinema(cinema), cinema).fetch())
       run.filmwebPace.fetched(fwTry.isSuccess)
       val r = resolutionByCinema(cinema)
       diffFor(cinema, r.filmwebId, r.source, ourResults(cinema), fwTry, run.now, run.windowEnd, run.titles)
@@ -303,6 +303,15 @@ object FilmwebDiff {
     case _              => "none"
   }
 
+  /** One scrape's listing as the diff may compare it: the movies when every page it read answered, else a failure naming
+   *  the pages that did not ([[ListingReads]]) -- a listing short of a page would read as Filmweb's extras. A thrown
+   *  scrape is a failure too. */
+  private[diagnostics] def completeListing(fetch: ListingLedger ?=> Seq[CinemaMovie]): Try[Seq[CinemaMovie]] =
+    Try(ListingReads.during(fetch)).flatMap { (movies, reads) =>
+      if (reads.complete) Success(movies)
+      else Failure(new IllegalStateException(s"${reads.failed.size} listing page(s) failed, first: ${message(reads.failed.head)}"))
+    }
+
   /** Run every scraper's `fetch()` on a bounded pool, each result `Try`-wrapped
    *  (a thrown scraper can't sink the batch) and keyed back to its own cinema.
    *  The keying is by `scraper.cinema`, so parallelism can't misattribute one
@@ -312,7 +321,7 @@ object FilmwebDiff {
     given pool: scala.concurrent.ExecutionContextExecutorService =
       DaemonExecutors.boundedEC("fwdiff-ours", OurFetchWorkers)
     try {
-      val futures = scrapers.map(scraper => Future(scraper.cinema -> Try(scraper.fetch())))
+      val futures = scrapers.map(scraper => Future(scraper.cinema -> completeListing(scraper.fetch())))
       Await.result(Future.sequence(futures), Duration.Inf).toMap
     } finally pool.shutdown()
   }

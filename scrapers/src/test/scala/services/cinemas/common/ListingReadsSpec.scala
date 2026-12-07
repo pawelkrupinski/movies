@@ -73,11 +73,11 @@ class ListingReadsSpec extends AnyFlatSpec with Matchers {
     reads.complete shouldBe true
   }
 
-  "a record into the Unread ledger (fetch's default: no wrapper opened one)" should "be dropped" in {
-    noException should be thrownBy ListingReads.pageFailed(down)(using ListingLedger.Unread)
+  "a record into the unread ledger (a spec that reads no page outcome)" should "be dropped" in {
+    noException should be thrownBy ListingReads.pageFailed(down)(using summon[ListingLedger])
   }
 
-  "a scraper fetched with no ledger passed" should "read into Unread, and one passed a ledger record into it" in {
+  "a scraper fetched with a ledger passed" should "record its page failures into it" in {
     val stub = new StubCinemaScraper(Multikino, { ListingReads.pageFailed(down); Seq(film("Dune")) })
     stub.fetch() shouldBe Seq(film("Dune"))
     val (_, reads) = ListingReads.during(stub.fetch())

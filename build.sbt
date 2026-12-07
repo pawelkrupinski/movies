@@ -548,6 +548,12 @@ lazy val repochecks = (project in file("repochecks"))
 // Every venue client (`services.cinemas.{pl,uk,us,de,es,roster}`), the catalogues that list them, and the scrape
 // contract the worker drives them through (`services.cinemas.common`). A module of its own so an edit to one scraper
 // recompiles the scrapers, not the rest of the worker. Built on common and identity; the worker depends on it.
+// A spec drives a scraper without reading its page outcomes, so its `fetch()` finds an UNREAD ledger in scope: the one
+// `services.cinemas.UnreadLedger` (scrapers' fixtures) pre-imported into the test sources (the `it` config inherits them) of a module whose specs call
+// `fetch`. `CinemaScraper.fetch` has no default, so a production call site that forgets its ledger does not compile --
+// only a test source gets this one (`-Yimports` keeps scala's own three).
+lazy val unreadLedgerForSpecs = Test / scalacOptions += "-Yimports:java.lang,scala,scala.Predef,services.cinemas.UnreadLedger"
+
 lazy val scrapers = (project in file("scrapers"))
   .dependsOn(common, identity, testkit % "test;fixtures->compile")
   .configs(Fixtures)
@@ -566,6 +572,7 @@ lazy val scrapers = (project in file("scrapers"))
     Test / unmanagedClasspath += Attributed.blank((LocalRootProject / baseDirectory).value / "test" / "resources"),
   )
   .settings(unitReportSettings, testOrderSettings)
+  .settings(unreadLedgerForSpecs)
   .settings(ForkedTests.settings(Test, heap = "512m"))
   .settings(UnitClasspathGuard.settings)
   .settings(noApiDocs)
@@ -579,6 +586,7 @@ lazy val scrapers = (project in file("scrapers"))
 // change stream, so the two processes share no in-process state.
 lazy val identityJudgementsFile = Def.setting((LocalRootProject / baseDirectory).value / "test" / "resources" / "fixtures" / "identity-judgements.tsv")
 lazy val worker = (project in file("worker"))
+  .settings(unreadLedgerForSpecs)
   // The identity-slice tool files (`OlderRefsPackage`) import the identity adapters from both packages a ref may keep
   // them in, under `@nowarn("msg=unused import")`. At this ref neither import is unused, so that `@nowarn` suppresses
   // nothing here — which -Wunused:all reports — while an older ref still needs it.

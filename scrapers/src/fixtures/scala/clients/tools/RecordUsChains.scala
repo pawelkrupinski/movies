@@ -1,7 +1,7 @@
 package clients.tools
 
 import models.UsRoster
-import services.cinemas.common.GatsbyBoxOfficeClient
+import services.cinemas.common.{GatsbyBoxOfficeClient, ListingLedger, ListingReads}
 import services.cinemas.us.AlamoDrafthouseClient
 import tools.RealHttpFetch
 
@@ -43,8 +43,7 @@ object RecordUsChains {
     val alamoFetch = new RecordingHttpFetch("alamo-drafthouse", new RealHttpFetch())
     val alamo = new AlamoDrafthouseClient(alamoFetch, alamoFetch,
       "lakeline", cinema("Alamo Drafthouse Lakeline"), today = today)
-    val alamoFilms = alamo.fetch()
-    report("Alamo Lakeline", alamoFilms)
+    val alamoFilms = report("Alamo Lakeline", alamo.fetch())
     (alamoFilms.flatMap(_.filmUrl) :+ s"${AlamoDrafthouseClient.BaseUrl}/show/last-shot").foreach(alamo.fetchFilmDetail)
 
     // Showcase US — Legacy Place (Dedham MA), the deepest-horizon venue of the 13.
@@ -90,10 +89,14 @@ object RecordUsChains {
     report("Landmark (idle window)", landmarkIdle.fetch())
   }
 
-  private def report(label: String, films: Seq[models.CinemaMovie]): Unit = {
+  /** The scrape's films, counted, and how many of its pages failed: a recording with a page missing is no recording. */
+  private def report(label: String, scrape: ListingLedger ?=> Seq[models.CinemaMovie]): Seq[models.CinemaMovie] = {
+    val (films, reads) = ListingReads.during(scrape)
     val showtimes = films.flatMap(_.showtimes)
     val days      = showtimes.map(_.dateTime.toLocalDate).distinct.sorted
+    val pages     = if (reads.complete) "" else s", ${reads.failed.size} PAGE(S) FAILED -- do not keep this recording"
     println(f"$label%-24s ${films.size}%3d films, ${showtimes.size}%5d showtimes, " +
-      f"${days.size}%3d days ${days.headOption.getOrElse("-")} .. ${days.lastOption.getOrElse("-")}")
+      f"${days.size}%3d days ${days.headOption.getOrElse("-")} .. ${days.lastOption.getOrElse("-")}$pages")
+    films
   }
 }

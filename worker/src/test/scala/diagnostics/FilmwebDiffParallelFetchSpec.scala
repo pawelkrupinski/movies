@@ -4,6 +4,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import models.{Cinema, CinemaMovie, KinoMikro, KinoNaBoku, Movie}
 import services.cinemas.StubCinemaScraper
+import services.cinemas.common.ListingReads
 
 import scala.util.{Failure, Success}
 
@@ -17,9 +18,10 @@ class FilmwebDiffParallelFetchSpec extends AnyFlatSpec with Matchers {
     CinemaMovie(Movie(c.displayName + " film"), c, None, None, None, Nil, Nil, Nil)
 
   /** Sleeps so the parallel fetches overlap — a keying bug would surface. */
-  private def scraper(c: Cinema, boom: Boolean = false) = new StubCinemaScraper(c, {
+  private def scraper(c: Cinema, boom: Boolean = false, pageFailure: Boolean = false) = new StubCinemaScraper(c, {
     Thread.sleep(20)
     if (boom) throw new RuntimeException("scrape blew up")
+    if (pageFailure) ListingReads.pageFailed(new java.io.IOException("day page down"))
     Seq(movieFor(c))
   })
 
@@ -48,5 +50,17 @@ class FilmwebDiffParallelFetchSpec extends AnyFlatSpec with Matchers {
 
   it should "return an empty map for no scrapers" in {
     FilmwebDiff.fetchOursInParallel(Nil) shouldBe empty
+  }
+
+  "completeListing" should "hand on the movies of a scrape whose every page answered" in {
+    FilmwebDiff.completeListing(Seq(movieFor(KinoNaBoku))).get.map(_.cinema) shouldBe Seq(KinoNaBoku)
+  }
+
+  it should "fail a scrape that recorded a page failure, naming it, rather than compare a short listing" in {
+    val short = scraper(KinoNaBoku, pageFailure = true)
+
+    val results = FilmwebDiff.fetchOursInParallel(Seq(short))
+
+    results(KinoNaBoku).failed.get.getMessage should (include("1 listing page(s) failed") and include("day page down"))
   }
 }
