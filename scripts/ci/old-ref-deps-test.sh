@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The old refs' dependency cache key (old-ref-deps-key.sh) and the offline environment a job restored from it runs
-# under (jvm-offline-env.sh): the key follows the floors alone, and a JVM under that environment reaches no network.
+# under (jvm-offline-env.sh): the key follows the floors and the entry's revision, and a JVM under that environment
+# reaches no network.
 # Run: bash scripts/ci/old-ref-deps-test.sh
 set -uo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -15,9 +16,11 @@ check "the key script succeeds" "0" "$code"
 floors=$(bash "$REPO_ROOT/scripts/identity-slice-old-ref-test.sh" --floors)
 check "the old-ref test lists its floors, one a line, sorted" "$(printf '%s\n' "$floors" | sort -u)" "$floors"
 check "...every one a full sha" "" "$(printf '%s\n' "$floors" | grep -vE '^[0-9a-f]{40}$')"
-digest=$(printf '%s\n' "$floors" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-16)
+revision=$(sed -n 's/^revision=//p' "$REPO_ROOT/scripts/ci/old-ref-deps-key.sh")
+check "the entry has a revision past 1, the one saved over warm trees (Main 3420)" "true" "$([ "${revision:-0}" -ge 2 ] && echo true || echo false)"
+digest=$(printf '%s\nrevision %s\n' "$floors" "$revision" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-16)
 check "the prefix names the runner's OS" "prefix=sbt-old-ref-deps-Linux-" "$(printf '%s\n' "$out" | grep '^prefix=')"
-check "the key is the prefix and a digest of the floors alone" "key=sbt-old-ref-deps-Linux-$digest" \
+check "the key is the prefix and a digest of the floors and the entry's revision" "key=sbt-old-ref-deps-Linux-$digest" \
   "$(printf '%s\n' "$out" | grep '^key=')"
 check "...the same on another run" "$out" "$(RUNNER_OS=Linux bash "$REPO_ROOT/scripts/ci/old-ref-deps-key.sh")"
 

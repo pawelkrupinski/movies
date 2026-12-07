@@ -62,6 +62,19 @@ class OldRefDepsCacheSpec extends AnyFlatSpec with Matchers {
       RepoFile.positionOf(job, "bash scripts/identity-slice-old-ref-test.sh")
   }
 
+  it should "compile every floor cold in a run that saves it, so the entry holds what a cold compile fetches" in {
+    // Main 3420: the entry saved over compiled trees lacked the compiler bridge's sources, and once the trees' cache
+    // was evicted, every offline compile of a floor failed fetching them.
+    val job  = RepoFile.withoutComments(RepoFile.jobs(RepoFile.read(Main))("old-ref-compile"))
+    val cold = RepoFile.step(job, "Compile every floor cold when the old refs' dependencies are saved")
+    cold should include("if: ${{ steps.old-ref-deps.outputs.cache-hit != 'true' }}")
+    cold should include("rm -rf \"$RUNNER_TEMP/kinowo-identity/refs\"")
+    RepoFile.positionOf(job, "- name: Restore identity-slice's compiled old ref") should be <
+      RepoFile.positionOf(job, "- name: Compile every floor cold")
+    RepoFile.positionOf(job, "- name: Compile every floor cold") should be <
+      RepoFile.positionOf(job, "bash scripts/identity-slice-old-ref-test.sh")
+  }
+
   it should "save it once, from a green compile of every floor, on main only, its failed downloads forgotten" in {
     val job  = RepoFile.withoutComments(RepoFile.jobs(RepoFile.read(Main))("old-ref-compile"))
     val save = RepoFile.step(job, "Keep the old refs' dependencies")

@@ -16,6 +16,11 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 prefix="sbt-old-ref-deps-${RUNNER_OS:-$(uname -s)}-"
 floors=$(bash "$here/../identity-slice-old-ref-test.sh" --floors)
 [ -n "$floors" ] || { echo "old-ref-deps-key: the old-ref test names no floor" >&2; exit 1; }
-digest=$(printf '%s\n' "$floors" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-16)
+# THE ENTRY'S REVISION, beside the floors: an entry is never rewritten, so one saved short of something stands until
+# its key moves. Revision 2 (Main 3420, 2026-12-07): revision 1 was saved over compiled old-ref trees, so it never held
+# what only a COLD compile fetches (compiler-bridge_2.12-1.12.1's sources), and once the trees' cache was evicted every
+# offline compile failed on that download. A save now compiles every floor cold (main.yml's old-ref-compile row).
+revision=2
+digest=$(printf '%s\nrevision %s\n' "$floors" "$revision" | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-16)
 echo "prefix=$prefix"
 echo "key=$prefix$digest"
