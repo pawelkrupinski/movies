@@ -15,7 +15,7 @@ from harness.cli_harness import scratch_git, scratch_repo  # noqa: E402
 TOOL = os.path.join(HERE, "py_quality_ratchet.py")
 BASELINE = "test/resources/py-quality-baseline.tsv"
 LIMITS = "".join(f"limit\t{kind}\t10\n" for kind in ("cognitive", "cyclomatic", "inner-defs", "method-lines", "file-lines",
-                                                  "copies", "clone-tokens", "cycle", "pyright"))
+                                                  "copies", "clone-tokens", "cycle", "pyright", "pyright-other"))
 OVER = LIMITS + "cognitive\tscripts/tool.py:work\t12\n"
 
 

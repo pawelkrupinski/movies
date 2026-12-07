@@ -38,10 +38,12 @@ HAIRY = """def hairy(x):
     return 1 if x else 2
 """
 CLONE = "def table():\n    return [" + ", ".join(f"('row{n}', {n}, {n * 2})" for n in range(12)) + "]\n"
-# A fake pyright run: one error per `# type-error` line of each file asked, in pyright's --outputjson shape
+# A fake pyright run: one error per `# type-error` line of each file asked (annotation debt: reportMissingParameterType) or
+# `# type-error-other` line (reportArgumentType), in pyright's --outputjson shape
 NODE = """
 files = [a for a in argv[1:] if a.endswith('.py')]  # like pyright: .py only
-diagnostics = [{'file': os.path.abspath(f), 'severity': 'error' if '# type-error' in line else 'warning'}
+diagnostics = [{'file': os.path.abspath(f), 'severity': 'error' if '# type-error' in line else 'warning',
+                'rule': 'reportArgumentType' if '# type-error-other' in line else 'reportMissingParameterType'}
                for f in files for line in open(f) if '# type-error' in line or '# type-warning' in line]
 out(json.dumps({'generalDiagnostics': diagnostics}))
 exit(1 if diagnostics else 0)
@@ -167,6 +169,34 @@ class ReportTest(cli_harness.ToolCase):
         self.git(self.root, "commit", "-q", "--amend", "-m", "an untyped line\n\nTyping: the fake's one error")
         done = self.report("--check", "--range", f"{base}..HEAD")
         self.assertEqual(0, done.code, done.output)
+
+    def test_a_non_annotation_error_is_refused_even_with_a_typing_trailer(self) -> None:
+        self.files({"scripts/ci/plain.py": SIMPLE + "y = 2  # type-error-other\n"})
+        self.assert_check_fails("pyright-other scripts/ci/plain.py: 1, past the limit 0 (no baseline row)")
+        updated = self.report("--update")  # recorded as no row: refused outright, whatever the commit will say
+        self.assertEqual(1, updated.code, updated.output)
+        self.assertIn("no trailer admits one of pyright-other", updated.stderr)
+        self.assertNotIn("pyright-other\tscripts", self.baseline())
+        self.assertIn("limit\tpyright-other\t0\n", self.baseline())
+        # a hand-written row under a `Typing:` trailer is no way in either: the trailer admits the debt kind alone
+        base = self.git(self.root, "rev-parse", "HEAD")
+        self.write("checkout/test/resources/py-quality-baseline.tsv", self.baseline() + "pyright-other\tscripts/ci/plain.py\t1\n")
+        self.commit("a recorded other error\n\nTyping: it is only a fake's one error")
+        done = self.report("--check", "--range", f"{base}..HEAD")
+        self.assertEqual(1, done.code, done.output)
+        self.assertIn("no trailer admits a rise", done.output)
+        self.assertIn("pyright-other scripts/ci/plain.py raised <=0 -> 1", done.output)
+
+    def test_annotation_debt_still_falls_and_is_recorded_normally(self) -> None:
+        self.files({"scripts/ci/plain.py": SIMPLE + "a = 1  # type-error\nb = 2  # type-error\n"})
+        self.assertEqual(1, self.report("--update").code)  # a rise: recorded, said (it needs `Typing:`)
+        self.assertIn("pyright\tscripts/ci/plain.py\t2\n", self.baseline())
+        self.commit("two untyped lines\n\nTyping: the fake's two errors")
+        self.files({"scripts/ci/plain.py": SIMPLE + "a = 1  # type-error\n"})
+        self.assert_check_fails("pyright scripts/ci/plain.py 2 -> 1")  # a fall unrecorded: refused
+        self.assertEqual(0, self.report("--update").code)  # a fall needs no trailer
+        self.assertIn("pyright\tscripts/ci/plain.py\t1\n", self.baseline())
+        self.assertEqual(0, self.report("--check").code)
 
     def test_a_migrated_tools_row_is_refused_even_recorded_under_its_trailer(self) -> None:
         # an old file with its frozen row, which the migrated tool calls: still admitted by its row

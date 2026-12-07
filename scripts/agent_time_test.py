@@ -144,6 +144,16 @@ class AgentTimeTest(unittest.TestCase):
             self.assertEqual(agent_time.main([os.path.join(self.root, "nowhere")]), 2)
 
 
+class SecondsTest(unittest.TestCase):
+    def test_fractions_add_up_and_the_biggest_bucket_comes_first(self):
+        seconds = agent_time.Seconds()
+        for bucket, gap in (("model", 0.5), ("git", 2.25), ("model", 0.75), ("wait", 1.0)):
+            seconds.add(bucket, gap)
+        self.assertEqual([("git", 2.25), ("model", 1.25), ("wait", 1.0)], seconds.most_common())
+        self.assertEqual([("git", 2.25), ("model", 1.25)], seconds.most_common(2))
+        self.assertEqual(4.5, sum(seconds.values()))
+
+
 class CiWaitTest(unittest.TestCase):
     def test_a_ci_wait_is_a_ci_wait(self):
         launches = agent_time.Launches()

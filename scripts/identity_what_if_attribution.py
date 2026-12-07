@@ -8,7 +8,7 @@ import fnmatch
 import os
 import re
 import subprocess
-from typing import Dict, List, Optional, Sequence, Set, Tuple
+from typing import Collection, Dict, List, Optional, Sequence, Set, Tuple
 
 import tool_git  # noqa: E402
 
@@ -257,11 +257,11 @@ def attribute(changes: Sequence[Change], sources: Sources, roots: Roots) -> Tupl
     return patterns, None
 
 
-def matches(rule_ids: Sequence[str], patterns: Sequence[str]) -> bool:
+def matches(rule_ids: Sequence[str], patterns: Collection[str]) -> bool:
     return any(fnmatch.fnmatchcase(rule, pattern) for rule in rule_ids for pattern in patterns)
 
 
-def select(rows: Sequence[Dict[str, str]], patterns: Sequence[str]) -> Tuple[List[str], int, int]:
+def select(rows: Sequence[Dict[str, str]], patterns: Collection[str]) -> Tuple[List[str], int, int]:
     """The keys of every listing of a family any member of which a pattern names, and the families picked."""
     families = {}
     for r in rows:

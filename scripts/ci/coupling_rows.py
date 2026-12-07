@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import os
 import subprocess
-from typing import AbstractSet, Dict, List, Optional, Set, Tuple
+from typing import AbstractSet, Dict, List, Mapping, Optional, Set, Tuple, TypeVar
 
 import baseline_ratchet
 
@@ -45,7 +45,10 @@ def limits(rows: Rows) -> Dict[str, int]:
     return out
 
 
-def of_kind(rows: Rows, kind: str) -> Dict[str, int]:
+N = TypeVar("N", int, float)  # the Scala ratchets' rows are whole numbers, the Python and JS ones' any number
+
+
+def of_kind(rows: Mapping[Tuple[str, str], N], kind: str) -> Dict[str, N]:
     return {key: value for (k, key), value in rows.items() if k == kind}
 
 

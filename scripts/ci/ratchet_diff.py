@@ -18,6 +18,8 @@
 # printed `js <kind>` (js-quality-baseline.tsv, scripts/ci/js_quality_ratchet.py: no move credit); the Swift and Kotlin
 # ratchets', `swift <kind>` / `kotlin <kind>` ({swift,kotlin}-quality-baseline.tsv, scripts/ci/mobile_quality_ratchet.py);
 # the Nix, Terraform and Twirl-markup ratchets', `nix <kind>` ... ({nix,terraform,twirl}-quality-baseline.tsv, config_quality_ratchet.py);
+# the Python ratchet's `py <kind>` (py-quality-baseline.tsv, scripts/ci/py_quality_ratchet.py: `py pyright` the annotation debt, `py pyright-other` limit 0 and
+# no row, no trailer admits one; read from the committed baselines only);
 # the no-synchronized ratchet's `sync sync-use` / `sync lock-use` (synchronized-baseline.tsv, scripts/ci/nosync_report.py: limit 0; no trailer for the first, `Design:` for the second);
 # and the shell migration gate's shell-* rows (shell-baseline.tsv, scripts/design-rules/shell_gate.py). Each changed row is marked
 #   fell      its value fell
@@ -35,7 +37,7 @@ import argparse
 import os
 import subprocess
 import sys
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 # Its sibling ratchets' bytecode stays out of the checkout: under `python3 -I` (its test's run) PYTHONDONTWRITEBYTECODE
 # is ignored, and their __pycache__ landed in scripts/ci (Order independence #105).
@@ -53,7 +55,7 @@ from coupling_rows import parse as scala_rows  # noqa: E402  (the Scala ratchets
 METRICS: List[Tuple[str, str, str]] = ratchet_specs.metrics()
 SCALA = tuple(f.name for f in ratchet_specs.FAMILIES if f.scala)  # integer rows (scala_rows); the others' are the engine's (baseline_ratchet)
 
-Row = Tuple[str, str, Optional[int], Optional[int], str]  # metric, key, before, after, mark
+Row = Tuple[str, str, Optional[float], Optional[float], str]  # metric, key, before, after, mark
 
 
 def renames(base: str, head: Optional[str]) -> Dict[str, str]:
@@ -102,7 +104,7 @@ def limit_of(rows, metric: str) -> int:
     return coupling_ratchet.of_kind(rows, "limit").get(metric, 0)
 
 
-def _moved_from(metric: str, family: str, key: str, gone: Dict[str, int], moves: RefRenames) -> Optional[str]:
+def _moved_from(metric: str, family: str, key: str, gone: Dict[str, float], moves: RefRenames) -> Optional[str]:
     """The removed key a new `key` is the move of: a renamed source's quality row, a fan-out class of the same simple
     name; none for any other row."""
     if ratchet_specs.family_named(family).path_keyed:
@@ -113,7 +115,7 @@ def _moved_from(metric: str, family: str, key: str, gone: Dict[str, int], moves:
     return None
 
 
-def _added_row(metric: str, family: str, key: str, value: int, gone: Dict[str, int], moves: RefRenames,
+def _added_row(metric: str, family: str, key: str, value: float, gone: Dict[str, float], moves: RefRenames,
                untouched: Optional[Untouched]) -> Row:
     """The row of a key the new baseline has and the old lacked: a move of a removed key (taken off `gone`), measured or new."""
     origin = _moved_from(metric, family, key, gone, moves)
@@ -124,7 +126,7 @@ def _added_row(metric: str, family: str, key: str, value: int, gone: Dict[str, i
     return metric, key, None, value, "measured" if measured else "new"
 
 
-def diff_metric(metric: str, family: str, before: Dict[str, int], after: Dict[str, int], moves: RefRenames,
+def diff_metric(metric: str, family: str, before: Mapping[str, float], after: Mapping[str, float], moves: RefRenames,
                 untouched: Optional[Untouched] = None) -> List[Row]:
     gone = {k: v for k, v in before.items() if k not in after}
     out: List[Row] = [(metric, key, before[key], after[key], "fell" if after[key] < before[key] else "rose")
@@ -163,10 +165,10 @@ def _measured_rows(files: Dict[str, str]) -> Dict[str, Dict[Tuple[str, str], Any
     return measured_rows(texts, js_quality_ratchet.production_paths)
 
 
-def _total(metric: str, before: Dict[str, int], after: Dict[str, int], old: Any, new: Any, rows: List[Row]
-           ) -> Tuple[str, int, int, int, int, int, int, int, Dict[str, int]]:
+def _total(metric: str, before: Mapping[str, float], after: Mapping[str, float], old: Any, new: Any, rows: List[Row]
+           ) -> Tuple[str, int, int, float, float, int, int, float, Dict[str, int]]:
     """(metric, rows, sum, rows over the limit before and after, the limit, per-mark counts) of one metric."""
-    def over(values: Dict[str, int], lim: int) -> int:
+    def over(values: Mapping[str, float], lim: float) -> int:
         return sum(1 for v in values.values() if v > lim)
     marks = {m: sum(1 for r in rows if r[4] == m) for m in MARKS}
     return (metric, len(before), len(after), sum(before.values()), sum(after.values()),
@@ -184,7 +186,7 @@ def collect(base: str, head: Optional[str], measure_files: Optional[Dict[str, st
     totals = []
     for metric, baseline, family in METRICS:
         old = rows_at(base, baseline, family)
-        new = measured.get(family) if family in measured else rows_at(head or "HEAD", baseline, family)
+        new = measured[family] if family in measured else rows_at(head or "HEAD", baseline, family)
         before, after = coupling_ratchet.of_kind(old, metric), coupling_ratchet.of_kind(new, metric)
         rows = diff_metric(metric, family, before, after, moves, untouched)
         if ratchet_specs.family_named(family).prefixed:

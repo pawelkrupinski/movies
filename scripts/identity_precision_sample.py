@@ -269,7 +269,7 @@ def write_sample(path, rows):
 def read_sample(path):
     with open(path, encoding="utf-8", newline="") as f:
         header = f.readline().rstrip("\n").split("\t")
-        rows = [dict(zip(header, line.split("\t"))) for line in f.read().split("\n") if line.strip()]
+        rows: List[Dict[str, Any]] = [dict(zip(header, line.split("\t"))) for line in f.read().split("\n") if line.strip()]
     for r in rows:
         r["showtimes"], r["inclusion"], r["certain"] = int(r["showtimes"]), float(r["inclusion"]), r["certain"] == "True"
     return rows

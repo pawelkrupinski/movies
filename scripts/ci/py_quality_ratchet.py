@@ -8,7 +8,11 @@ scripts/, .github/scripts/, infra/bin/, infra/nix/bin/, infra/nix/files/, androi
   Length:       method-lines <file>:<function>[#n], file-lines <file>
   Duplication:  copies <file>|<file>... (the copies of every clone group spanning exactly those files), clone-tokens
   Coupling:     cycle <member>|<member>... (fan-out and distance are the design rules': scripts/design-rules/)
-  Typing:       pyright <file> (its strict pyright errors; a new file has none)
+  Typing:       pyright <file> (its ANNOTATION DEBT: reportUnknown*, reportMissingParameterType, reportMissingTypeArgument;
+                a new file has none)
+  (no trailer)  pyright-other: every OTHER strict pyright error rule (reportArgumentType, reportReturnType, reportAttributeAccess,
+                reportUnused*, ...): limit 0 and NO row, ever -- refused outright like nosync's `sync-use`: no `Typing:` trailer,
+                exemption or --update admits one (the owner, 2026-12-07: "don't allow these to raise for any reason in the future")
 
 Self-tests (`*_test.py`) are reported, never held. THE MIGRATED TOOLS (scripts/py-quality/migrated.py: every tool of
 scripts/shell-py-progress/migrate-tools.tsv and its new `.py` files) have NO row: one past a limit is refused whatever
@@ -32,13 +36,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the engine bes
 import baseline_ratchet  # noqa: E402
 
 BASELINE = "test/resources/py-quality-baseline.tsv"
+DEBT = "pyright"          # strict pyright's annotation debt per file: frozen rows, only falling, a rise under `Typing:`
+OTHER = "pyright-other"   # every other strict error rule: limit 0, no row, no trailer admits one
 HELD_ROOTS = ("scripts/", ".github/scripts/", "infra/bin/", "infra/nix/bin/", "infra/nix/files/", "android/scripts/", "ios/scripts/")
 TRAILERS: Dict[str, Tuple[str, ...]] = {
     "Complexity": ("cognitive", "cyclomatic", "inner-defs"),
     "Length": ("method-lines", "file-lines"),
     "Duplication": ("copies", "clone-tokens"),
     "Coupling": ("cycle",),
-    "Typing": ("pyright",),
+    "Typing": (DEBT,),
 }
 HEADER = """# THE PYTHON QUALITY BASELINE (scripts/py-quality-report --update writes it; scripts/ci/py_quality_ratchet.py holds
 # every push touching the Python tools to it). Every function, file, clone set and module of the Python under scripts/
@@ -48,12 +54,15 @@ HEADER = """# THE PYTHON QUALITY BASELINE (scripts/py-quality-report --update wr
 #   method-lines <file>:<function>[#n], file-lines <file>                       Length:
 #   copies <file>|<file>... (clone groups spanning exactly them), clone-tokens  Duplication:
 #   cycle <member>|<member>...                                                  Coupling:
-#   pyright <file> (strict errors)                                              Typing:
+#   pyright <file> (annotation debt: reportUnknown*, reportMissingParameterType, reportMissingTypeArgument)   Typing:
+#   pyright-other <file> (every other strict error rule): limit 0, never a row -- no trailer admits one
 # A row may only fall (--update records it, no trailer); a row added or raised, or a limit raised, lands only in a
-# commit carrying its kind's trailer (CLAUDE.md, "Code quality ratchets"). Self-tests are reported, not held."""
+# commit carrying its kind's trailer (CLAUDE.md, "Code quality ratchets"), except pyright-other, which no commit admits.
+# Self-tests are reported, not held."""
 HINT = ("Split the function or file, extract the clone, cut the import, type it -- or record it: scripts/py-quality-report"
         " --update, committed with the kind's trailer (`Complexity:`, `Length:`, `Duplication:`, `Coupling:`, `Typing:"
-        " <why>`) in the commit message's final trailer block.")
+        " <why>`) in the commit message's final trailer block. A `pyright-other` error (any strict rule but the annotation debt)"
+        " is fixed, never recorded: no trailer admits it.")
 
 
 def held(part: str) -> bool:
@@ -66,7 +75,8 @@ def held(part: str) -> bool:
 SPEC = baseline_ratchet.Spec(
     title="PYTHON QUALITY", tool="py quality", baseline=BASELINE, header=HEADER, hint=HINT,
     update_command="scripts/py-quality-report --update",
-    held_rows="held rows past a limit; self-tests reported, not held", trailers=TRAILERS, held=held)
+    held_rows="held rows past a limit; self-tests reported, not held", trailers=TRAILERS, held=held,
+    unadmitted=(OTHER,))  # no trailer admits a pyright-other row: the rule is "fix it", whatever the commit says
 
 
 MIGRATED_HINT = ("migrated tools stay under the bar — split it (a tool of scripts/shell-py-progress/migrate-tools.tsv"

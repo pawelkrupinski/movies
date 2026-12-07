@@ -22,7 +22,7 @@ country with no dump still gets its own. A class the list lacks still loads norm
 /data/heapdumps (docs/heap-dumps.md).
 """
 import gzip, re, struct, sys, zipfile
-from typing import IO, Iterator, List, Optional, Set, Tuple
+from typing import IO, Iterator, List, Optional, Set, Tuple, cast
 
 HIDDEN = re.compile(r'\$\$Lambda|LambdaForm\$|/0x[0-9a-f]+|\+0x|\$Proxy\d|jdk/internal/reflect/Generated|HiddenClass')
 
@@ -66,9 +66,12 @@ def class_records(f: IO[bytes], seekable: bool) -> Iterator[Tuple[int, bytes]]:
             f.read(length)
 
 
-def loaded_classes(path):
-    opener = gzip.open if path.endswith('.gz') else open
-    with opener(path, 'rb') as f:
+def open_dump(path: str) -> IO[bytes]:
+    return cast(IO[bytes], gzip.open(path, 'rb')) if path.endswith('.gz') else open(path, 'rb')
+
+
+def loaded_classes(path: str) -> Set[str]:
+    with open_dump(path) as f:
         id_size = heap_id_size(f, path)
         fmt = '>I' if id_size == 4 else '>Q'
         strings, name_ids = {}, []

@@ -10,6 +10,12 @@ review's fixes, 15,319 after (the Part 1 landings). `pyrightconfig.json` is unch
 `infra/test` and `data/uk/scripts`, and pyright runs under the pinned numpy venv (`scripts/numpy-requirements.txt`, via
 `scripts/python-venv`). Baseline re-frozen: 15,036 -> 4,135 pyright errors over 97 -> 92 files.
 
+**Split 2026-12-07** (the owner: "don't allow these to raise for any reason in the future"): the ratchet counts two kinds.
+Annotation debt (`reportUnknown*`, `reportMissingParameterType`, `reportMissingTypeArgument`) keeps its frozen per-file rows
+(`pyright`, only falling). Every other error rule is `pyright-other`: limit 0, no row, and no `Typing:` trailer, exemption or
+`--update` admits one (the engine's `unadmitted`, as nosync's `sync-use`). The 23 such errors left in 11 files were fixed
+(none a real bug: type-level slips, one annotation lying about `bool` for an `int`, dead names deleted).
+
 ## What the non-"Unknown" rules found (274 diagnostics)
 
 Classes: (a) a real bug, (b) a typing gap (behaviour fine, the types did not say so: fixed with a real type, narrowing

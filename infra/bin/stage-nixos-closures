@@ -348,7 +348,7 @@ def result_line(name: str, address: "str | None", state: str, detail: "str | Non
     return f"  FAILED       {name:<22} {address or '?'}  {state}: {detail}  {total}  {breakdown}"
 
 
-def activation_help(pending: "list[tuple[str, str, str]]") -> list[str]:
+def activation_help(pending: "list[tuple[str, str]]") -> list[str]:
     """How to activate what was staged, by hand.
 
     BOTH HALVES, AND THE FIRST IS THE ONE THAT IS EASY TO LEAVE OUT.
@@ -369,7 +369,7 @@ def activation_help(pending: "list[tuple[str, str, str]]") -> list[str]:
     """
     lines = [f"\n{len(pending)} host(s) have a newer closure staged and NOT activated. Nothing on "
              f"them has changed. To activate one, when you mean to:"]
-    for name, address, path in pending:
+    for address, path in pending:
         lines += [f"  ssh {admin_target(address)} \\",
                   f"    'sudo nix-env --profile /nix/var/nix/profiles/system --set {path} && \\",
                   f"     sudo {path}/bin/switch-to-configuration switch'"]
@@ -384,11 +384,17 @@ def activation_help(pending: "list[tuple[str, str, str]]") -> list[str]:
     return lines
 
 
+def staged_hosts(results: "list[tuple[str, str | None, str, str | None, dict[str, float]]]") -> "list[tuple[str, str]]":
+    """(address, closure path) of each host staged: a staged host has both."""
+    return [(address, detail) for _, address, state, detail, _ in results
+            if state == "staged" and address is not None and detail is not None]
+
+
 def report(results: "list[tuple[str, str | None, str, str | None, dict[str, float]]]") -> int:
     """Print one line per host, how to activate what was staged, and the verdict: 1 when a host could not be staged."""
     for result in results:
         print(result_line(*result))
-    pending = [(name, address, detail) for name, address, state, detail, _ in results if state == "staged"]
+    pending = staged_hosts(results)
     failed = [result for result in results if result[2] not in ("staged", "already running")]
     if pending:
         print("\n".join(activation_help(pending)))

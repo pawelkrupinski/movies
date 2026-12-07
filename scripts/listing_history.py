@@ -40,7 +40,7 @@ sys.path.insert(0, os.path.join(REPO, "scripts", "lib"))
 sys.path.insert(0, os.path.join(REPO, "scripts"))
 from processes import machine  # noqa: E402
 from mongo import mongo_local  # noqa: E402
-from listing_history_changes import TEXT, Change, logsql, parse_change, re2_escape, timestamp_of  # noqa: E402,F401  (the take-change lines, and the tests' names)
+from listing_history_changes import Change, logsql, parse_change, re2_escape  # noqa: E402,F401  (the take-change lines, and the tests' names)
 from listing_mirror import MIRROR_QUERY, State, mirror_lines, trace_reason  # noqa: E402
 
 LOGS = "http://10.20.0.11:9428/select/logsql/query"
@@ -269,7 +269,7 @@ def _label_lines(args: argparse.Namespace, run: Run, titles: "Set[str]") -> "Lis
     """scripts/label-lookup for every spelling the listing went by."""
     lines = ["", "LABELS (scripts/label-lookup):"]
     for title in sorted(titles) or [args.title]:
-        code, text = run([os.path.join(REPO, "scripts", "label-lookup"), args.cc, "--title", title, "--no-prod"]
+        _, text = run([os.path.join(REPO, "scripts", "label-lookup"), args.cc, "--title", title, "--no-prod"]
                          + (["--venue", args.venue] if args.venue else []))
         lines += [f"  {line}" for line in text.rstrip().splitlines()] if text.strip() else [f"  none for «{title}»"]
     return lines

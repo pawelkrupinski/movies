@@ -107,7 +107,7 @@ MOVIES = Repo("movies", (
     Baseline("test/resources/shell-baseline.tsv", "migration", "shell"),
 ), {
     ("quality", "scala"): FUNCTION_KINDS + ("fanout", "distance", "cycle-edge", "datafanout", "databag"),
-    ("quality", "py"): FUNCTION_KINDS + ("cycle", "pyright"),
+    ("quality", "py"): FUNCTION_KINDS + ("cycle", "pyright", "pyright-other"),
     ("quality", "js"): FUNCTION_KINDS + ("cycle",),
     ("quality", "swift"): MOBILE_KINDS,
     ("quality", "kotlin"): MOBILE_KINDS,

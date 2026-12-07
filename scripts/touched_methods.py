@@ -183,7 +183,7 @@ def file_mutants(report: Dict[str, Any], roots: Sequence[str]) -> Iterator[Tuple
 
 def mutation_rows(spans, reports, roots):
     """Each touched method's mutants, and the mutants of touched files outside every touched method (a count)."""
-    by_method = {s[1]: {"Killed": 0, "Survived": 0, "NoCoverage": 0, "Other": 0, "survivors": []} for s in spans}
+    by_method: Dict[str, Dict[str, Any]] = {s[1]: {"Killed": 0, "Survived": 0, "NoCoverage": 0, "Other": 0, "survivors": []} for s in spans}
     outside = 0
     for report_path in reports:
         with open(report_path, encoding="utf-8") as f:

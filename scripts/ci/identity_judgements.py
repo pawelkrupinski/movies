@@ -186,7 +186,7 @@ def country_views(rows: Sequence["Row"], cc: str) -> Tuple[Labels, List[Tuple[st
             {(title, film) for country, title, film in tolerated(rows, "served") if country == cc})
 
 
-def judgements_of(files: Files, path: str, cc: str) -> Tuple[Labels, List[Tuple[str, str, str, str]], Set[Tuple[str, str]]]:
+def judgements_of(files: Files, path: Optional[str], cc: str) -> Tuple[Labels, List[Tuple[str, str, str, str]], Set[Tuple[str, str]]]:
     """country_views of the judgements at `path`; none when no path is given."""
     return country_views(read(files, path), cc) if path else (Labels(), [], set())
 

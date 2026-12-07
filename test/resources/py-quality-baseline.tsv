@@ -6,9 +6,12 @@
 #   method-lines <file>:<function>[#n], file-lines <file>                       Length:
 #   copies <file>|<file>... (clone groups spanning exactly them), clone-tokens  Duplication:
 #   cycle <member>|<member>...                                                  Coupling:
-#   pyright <file> (strict errors)                                              Typing:
+#   pyright <file> (annotation debt: reportUnknown*, reportMissingParameterType, reportMissingTypeArgument)   Typing:
+#   pyright-other <file> (every other strict error rule): limit 0, never a row -- no trailer admits one
 # A row may only fall (--update records it, no trailer); a row added or raised, or a limit raised, lands only in a
-# commit carrying its kind's trailer (CLAUDE.md, "Code quality ratchets"). Self-tests are reported, not held.
+# commit carrying its kind's trailer (CLAUDE.md, "Code quality ratchets"), except pyright-other, which no commit admits.
+# Self-tests are reported, not held.
+limit	pyright-other	0
 limit	cognitive	10
 limit	cyclomatic	10
 limit	inner-defs	2
@@ -24,11 +27,10 @@ pyright	infra/bin/fleet-ssh	13
 pyright	infra/bin/fleet_hosts.py	13
 pyright	infra/bin/image_pins.py	123
 pyright	infra/bin/nix_path.py	12
-pyright	infra/bin/stage-nixos-closures	16
+pyright	infra/bin/stage-nixos-closures	14
 pyright	infra/nix/files/identity-regressions.py	86
 pyright	scripts/adopt_ci_budgets.py	2
-pyright	scripts/agent_time.py	1
-pyright	scripts/aot-class-list.py	9
+pyright	scripts/aot-class-list.py	4
 pyright	scripts/ci/check-security-headers.py	104
 pyright	scripts/ci/ci_http_calls.py	30
 pyright	scripts/ci/convergence_paths.py	24
@@ -43,7 +45,7 @@ pyright	scripts/ci/family_reach.py	15
 pyright	scripts/ci/family_shards.py	9
 pyright	scripts/ci/harness_aa.py	14
 pyright	scripts/ci/hotspots.py	19
-pyright	scripts/ci/identity_findings_report.py	96
+pyright	scripts/ci/identity_findings_report.py	94
 pyright	scripts/ci/identity_judgements_lint.py	60
 pyright	scripts/ci/identity_live_drift.py	29
 pyright	scripts/ci/identity_takes.py	19
@@ -53,7 +55,7 @@ pyright	scripts/ci/landing_check_for_tree.py	9
 pyright	scripts/ci/lint_per_file_check.py	39
 pyright	scripts/ci/lint_reads_trace.py	43
 pyright	scripts/ci/python_floor_lint.py	32
-pyright	scripts/ci/ratchet_diff.py	11
+pyright	scripts/ci/ratchet_diff.py	9
 pyright	scripts/ci/reusable_workflow_inputs.py	30
 pyright	scripts/ci/runner_cache.py	36
 pyright	scripts/ci/script_module.py	4
@@ -77,17 +79,17 @@ pyright	scripts/discover-cinemas/discover.py	28
 pyright	scripts/identity-stage-works.py	2
 pyright	scripts/identity_boot_cost.py	12
 pyright	scripts/identity_measure.py	33
-pyright	scripts/identity_precision_sample.py	83
-pyright	scripts/identity_rule_ablation.py	127
+pyright	scripts/identity_precision_sample.py	80
+pyright	scripts/identity_rule_ablation.py	125
 pyright	scripts/identity_slice_diff.py	11
-pyright	scripts/identity_what_if.py	9
+pyright	scripts/identity_what_if.py	8
 pyright	scripts/ios-simulators	12
 pyright	scripts/linux-tree-sync.py	25
-pyright	scripts/listing_history.py	36
+pyright	scripts/listing_history.py	33
 pyright	scripts/ml-identity/cross_country_experiment.py	18
 pyright	scripts/ops/dumpheap.py	13
 pyright	scripts/poster_hash.py	13
-pyright	scripts/recording_diff.py	20
+pyright	scripts/recording_diff.py	17
 pyright	scripts/rule_firing_prod.py	39
-pyright	scripts/touched_methods.py	61
+pyright	scripts/touched_methods.py	58
 pyright	scripts/zinc_orphans.py	2

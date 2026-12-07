@@ -437,7 +437,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         save()
         write_report(state, os.path.join(a.out, "report.md"))
         print(f"::notice::[ablation] stopped at the {a.deadline_minutes:g}-minute deadline in round {state['round']} "
-              f"({len(state['pending'])} configurations); a run with resume-run naming this one carries on from its last "
+              f"({len(state['pending'] or [])} configurations); a run with resume-run naming this one carries on from its last "
               f"resolved configuration", flush=True)
         return 0
     write_report(state, os.path.join(a.out, "report.md"))

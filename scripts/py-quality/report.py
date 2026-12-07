@@ -17,7 +17,7 @@ The measures (stdlib `ast` and `tokenize`, and pyright from scripts/py-quality's
   no import cycle                                                             imports.py
   (fan-out <= 9 over COLLABORATORS, distance, layers, the data guard, the design lint and the names are the general
   rule core's, scripts/design-rules/design_check.py, held to test/resources/design-baseline.tsv)
-  strict pyright errors: 0 for a new file                                      pyright.py
+  strict pyright errors, annotation debt (frozen rows) and every other rule (0)  pyright.py
   the migrated tools' files, held with NO row (a trailer admits none)          migrated.py"""
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ ROOTS = ("scripts", ".github/scripts", "infra/bin", "infra/nix/bin", "infra/nix/
 TABLE = rules_table.load(rules_table.checkout_root())
 LIMITS: Tuple[Tuple[str, float], ...] = (
     *((kind, TABLE.limit(kind)) for kind in ("cognitive", "cyclomatic", "inner-defs", "method-lines", "file-lines")),
-    ("copies", 0), ("clone-tokens", clones.MIN_TOKENS), ("cycle", 0), ("pyright", 0))
+    ("copies", 0), ("clone-tokens", clones.MIN_TOKENS), ("cycle", 0), (pyright.DEBT, 0), (pyright.OTHER, 0))
 Row = Tuple[str, str, float]
 
 
@@ -120,9 +120,9 @@ def pyright_rows(root: str, files: List[str], typed: Optional[List[str]], baseli
     the rest, which nothing in the push can have moved."""
     asked = files if typed is None else [p for p in typed if p in files]
     counts = pyright.errors(root, asked, machine.environment())
-    rows: List[Row] = [("pyright", p, n) for p, n in sorted(counts.items())]
-    if typed is not None:
-        rows += [(k, key, v) for (k, key), v in baseline.items() if k == "pyright" and key not in counts]
+    rows: List[Row] = [(kind, p, n) for kind, of_kind in counts.items() for p, n in sorted(of_kind.items())]
+    if typed is not None:  # only the debt has rows to carry: the other kind's baseline holds none
+        rows += [(k, key, v) for (k, key), v in baseline.items() if k == pyright.DEBT and key not in counts[pyright.DEBT]]
     return rows
 
 

@@ -1,8 +1,8 @@
-"""STRICT PYRIGHT, PINNED (scripts/py-quality/report.py's `pyright` rows): the type checker of scripts/py-quality's
+"""STRICT PYRIGHT, PINNED (scripts/py-quality/report.py's `pyright` and `pyright-other` rows): the type checker of scripts/py-quality's
 package.json and its lock, installed by `npm ci` OUTSIDE the checkout -- ~/.cache/kinowo/py-quality/<lock hash>
 ($KINOWO_TOOL_CACHE for ~/.cache/kinowo), shared by every worktree, as js-quality-report installs its tools (a
 node_modules in the tree is read by the next self-test's `grep -r`, Order independence #99) -- and run over the files
-asked with the checkout's pyrightconfig.json (strict, Python 3.9). A file's row is its count of errors."""
+asked with the checkout's pyrightconfig.json (strict, Python 3.9). A file's rows are its counts of errors, per kind."""
 from __future__ import annotations
 
 import hashlib
@@ -15,6 +15,8 @@ from typing import Any, Dict, Mapping, Optional, Sequence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "ci"))
+import py_quality_ratchet  # noqa: E402  (the kinds' names)
 from code_tools import pinned_npm_tools  # noqa: E402
 import tool_process  # noqa: E402
 
@@ -59,24 +61,39 @@ def ensure(env: Mapping[str, str]) -> str:
     return entry(installed)
 
 
+# THE TWO KINDS OF STRICT ERROR (the owner, 2026-12-07: "don't allow these to raise for any reason in the future"):
+#   DEBT   an annotation still to write -- reportUnknown*, reportMissingParameterType, reportMissingTypeArgument: today's
+#          per-file rows are frozen and only fall, a rise under `Typing:`
+#   OTHER  every other error rule (an argument, a return, an attribute, an unused name, ...): limit 0, no row ever --
+#          refused outright, no trailer, exemption or --update admits one (py_quality_ratchet.SPEC.unadmitted)
+DEBT, OTHER = py_quality_ratchet.DEBT, py_quality_ratchet.OTHER
+DEBT_RULES = ("reportUnknown", "reportMissingParameterType", "reportMissingTypeArgument")
+
+
+def kind_of(rule: Optional[str]) -> str:
+    """The kind an error of pyright's `rule` counts under (a diagnostic with no rule, a syntax error, is OTHER)."""
+    return DEBT if rule is not None and rule.startswith(DEBT_RULES) else OTHER
+
+
 STAGED = ".extensionless.py"  # pyright reads only .py: an extension-less tool is checked as a sibling copy of this name
 
 
-def errors(root: str, files: Sequence[str], env: Mapping[str, str]) -> Dict[str, int]:
-    """file (relative to `root`) -> its strict pyright errors, for each of `files` (none asked: none run). A file with no
-    .py extension is copied beside itself as `<file>.extensionless.py` for the run (its imports resolve as the tool's do)
-    and removed after; its errors count under its own name."""
+def errors(root: str, files: Sequence[str], env: Mapping[str, str]) -> Dict[str, Dict[str, int]]:
+    """kind (DEBT, OTHER) -> file (relative to `root`) -> its strict pyright errors of that kind, for each of `files` (none
+    asked: none run). A file with no .py extension is copied beside itself as `<file>.extensionless.py` for the run (its
+    imports resolve as the tool's do) and removed after; its errors count under its own name."""
+    counts: Dict[str, Dict[str, int]] = {DEBT: {f: 0 for f in files}, OTHER: {f: 0 for f in files}}
     if not files:
-        return {}
+        return counts
     pyright = ensure(env)
     staged = {f + STAGED: f for f in files if not f.endswith(".py")}
     report = run_staged(root, pyright, files, staged, env)
-    counts = {f: 0 for f in files}
     for diagnostic in report.get("generalDiagnostics", []):
         if diagnostic.get("severity") == "error":
             path = os.path.relpath(diagnostic["file"], root)
             path = staged.get(path, path)
-            counts[path] = counts.get(path, 0) + 1
+            of_kind = counts[kind_of(diagnostic.get("rule"))]
+            of_kind[path] = of_kind.get(path, 0) + 1
     return counts
 
 

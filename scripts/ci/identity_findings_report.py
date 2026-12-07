@@ -389,7 +389,7 @@ def _parser() -> argparse.ArgumentParser:
     return p
 
 
-def _report_run(a: argparse.Namespace, today: datetime.date, run_gh: Any, files: Files) -> Tuple[bool, int, int]:
+def _report_run(a: argparse.Namespace, today: datetime.date, run_gh: Any, files: Files) -> Tuple[int, int, int]:
     """(overdue, countries read, issues unwritten) of reporting run `a.run`'s findings."""
     def directory_of(cc: str) -> str:
         return os.path.join(a.diagnostics, cc) if a.diagnostics else download(a.run, cc, a.work, run_gh)

@@ -18,6 +18,7 @@ import js_quality_ratchet
 import mobile_quality_ratchet
 import nosync_measure
 import nosync_report
+import py_quality_ratchet
 import quality_ratchet
 
 SHELL_BASELINE = "test/resources/shell-baseline.tsv"
@@ -62,6 +63,8 @@ def build() -> List[Family]:
                  mobile_quality_ratchet.SPECS[language]) for language in sorted(mobile_quality_ratchet.BASELINES)],
         *[Family(language, config_quality_ratchet.BASELINES[language], _frozen(config_quality_ratchet.KINDS),
                  config_quality_ratchet.SPECS[language]) for language in sorted(config_quality_ratchet.BASELINES)],
+        Family("py", py_quality_ratchet.BASELINE, _frozen(py_quality_ratchet.SPEC.kinds), py_quality_ratchet.SPEC,
+               zero_limit=(py_quality_ratchet.DEBT, py_quality_ratchet.OTHER, "copies", "cycle"), measured=False),
         Family("sync", nosync_report.SPEC.baseline, nosync_measure.KINDS, nosync_report.SPEC, zero_limit=nosync_measure.KINDS),
         Family("design", DESIGN_BASELINE, DESIGN_KINDS, zero_limit=DESIGN_KINDS, measured=False),
         Family("estimates", estimate_lint.BASELINE, (estimate_lint.KIND,), estimate_lint.SPEC, zero_limit=(estimate_lint.KIND,), measured=False),

@@ -2,7 +2,7 @@
 state.json files are, and one state merged of them."""
 import os
 import sys
-from typing import Any, Dict, List, TypedDict
+from typing import Any, Dict, List
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from seams.tool_files import Files  # noqa: E402
@@ -24,17 +24,9 @@ def shard_states(files: Files, root: str) -> List[str]:
     return [path for path in files.under(root) if os.path.basename(path) == "state.json"]
 
 
-class MergedState(TypedDict):
-    round: int
-    settled: Dict[str, object]
-    interactions: List[object]
-    pending: List[object]
-    fired: Dict[str, object]
-
-
-def merge(states: List[Dict[str, Any]]) -> MergedState:
+def merge(states: List[Dict[str, Any]]) -> Dict[str, Any]:
     """One state of several shards' (each settling its own rules): their settled rules, interactions and fired counts."""
-    out: MergedState = {"round": max((s.get("round", 0) for s in states), default=0), "settled": {}, "interactions": [], "pending": [], "fired": {}}
+    out: Dict[str, Any] = {"round": max((s.get("round", 0) for s in states), default=0), "settled": {}, "interactions": [], "pending": [], "fired": {}}
     for s in states:
         out["settled"].update(s.get("settled", {}))
         out["interactions"] += s.get("interactions", [])

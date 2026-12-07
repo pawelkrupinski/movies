@@ -35,6 +35,7 @@ sys.path.insert(0, HERE)
 from recording_diff_compare import (  # noqa: E402
     compare_corpus as compare_corpus, compare_origins as compare_origins, field_values, fold, health, load_corpus as load_corpus,
     pair_listings, same_field, venues_of)
+from recording_health import Manifest  # noqa: E402
 from title_respelling import respelling as respelling  # noqa: E402,F401  (its tests')
 
 FIELD_MOVE_MIN = 2           # a venue's field change needs this many listings to be printed
@@ -79,8 +80,10 @@ def _pair_line(fa: "Dict[str, Any]", fb: "Dict[str, Any]", old: str, new: str, k
 def _own_pairs(fb: "Dict[str, Any]", mine: "Set[str]", ta: "List[str]", respelled: "List[Any]",
                retitled: "List[Any]") -> "List[Tuple[str, str, Optional[Union[str, List[str]]]]]":
     """The listings of one venue in both runs that the filter names: alike, re-spelled, or re-titled."""
-    return ([(t, t, None) for t in ta if t in fb] + [p for p in respelled if p[0] in mine or p[1] in mine]
-            + [(o, n, "retitled") for o, n in retitled if o in mine or n in mine])
+    pairs: "List[Tuple[str, str, Optional[Union[str, List[str]]]]]" = [(t, t, None) for t in ta if t in fb]
+    pairs += [p for p in respelled if p[0] in mine or p[1] in mine]
+    pairs += [(o, n, "retitled") for o, n in retitled if o in mine or n in mine]
+    return pairs
 
 
 def _venue_listing_lines(fa: "Dict[str, Any]", fb: "Dict[str, Any]", wanted: str, labels: "Tuple[str, str]") -> "List[str]":
@@ -245,8 +248,8 @@ def _title_view_lines(a: "List[Dict[str, Any]]", b: "List[Dict[str, Any]]", venu
     return [f"LISTINGS billed with {_quote(title_filter)}:", *listing_view(a, b, venue_filter, title_filter, labels), ""]
 
 
-def report(cc: str, a: "List[Dict[str, Any]]", b: "List[Dict[str, Any]]", origins_a: "Optional[Dict[str, Any]]",
-           origins_b: "Optional[Dict[str, Any]]", venue_filter: "Optional[str]" = None, limit: int = 15,
+def report(cc: str, a: "List[Dict[str, Any]]", b: "List[Dict[str, Any]]", origins_a: "Optional[Manifest]",
+           origins_b: "Optional[Manifest]", venue_filter: "Optional[str]" = None, limit: int = 15,
            coverage: "Optional[Tuple[Dict[str, Any], Dict[str, Any]]]" = None, labels: "Tuple[str, str]" = ("A", "B"),
            title_filter: "Optional[str]" = None) -> str:
     """The text report for one country; `a`/`b` corpora, `origins_*` manifests (None: not compared). With

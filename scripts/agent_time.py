@@ -22,7 +22,6 @@ import os
 import re
 import subprocess
 import sys
-from collections import Counter
 from typing import Any, Dict, List, NamedTuple, Optional, Set, Tuple, Union
 
 IDLE_GAP_SECONDS = 180
@@ -272,11 +271,22 @@ def background_launches(events: List[Event], launches: Launches) -> None:
                 launches.add(launched.group(1), commands[payload.tool_id])
 
 
+class Seconds(Dict[str, float]):
+    """Seconds per bucket: a Counter's `most_common`, with float values (Counter's are ints)."""
+
+    def add(self, bucket: str, seconds: float) -> None:
+        self[bucket] = self.get(bucket, 0.0) + seconds
+
+    def most_common(self, n: Optional[int] = None) -> List[Tuple[str, float]]:
+        ranked = sorted(self.items(), key=lambda item: item[1], reverse=True)
+        return ranked if n is None else ranked[:n]
+
+
 class Agent:
     def __init__(self, agent_id: str, events: List[Event], launches: Launches, since: Optional[datetime.datetime] = None):
         self.id = agent_id
         self.since = since  # count only the seconds after it (a datetime), None: all
-        self.buckets = Counter()
+        self.buckets = Seconds()
         self.steps: List[Tuple[datetime.datetime, float, str, str]] = []  # (start, seconds, bucket, what)
         self.span = (events[-1][0] - events[0][0]).total_seconds() if events else 0.0
         self._sweep(events, launches)
@@ -294,7 +304,7 @@ class Agent:
                 break
             gap = (following[0] - at).total_seconds()
             if gap > 0 and (self.since is None or at >= self.since):
-                self.buckets[self._gap_bucket(at, following, gap, open_calls, monitors, launches)] += gap
+                self.buckets.add(self._gap_bucket(at, following, gap, open_calls, monitors, launches), gap)
 
     def _open(self, at: datetime.datetime, payload: ToolUse, launches: Launches, background: Set[str],
               open_calls: Dict[Optional[str], OpenCall]) -> None:
@@ -366,9 +376,10 @@ def minutes(seconds: float) -> str:
 
 
 def report(agents: List[Agent], tasks_dir: str, longest: int = 10) -> str:
-    total = Counter()
+    total = Seconds()
     for agent in agents:
-        total.update(agent.buckets)
+        for bucket, seconds in agent.buckets.items():
+            total.add(bucket, seconds)
     whole = sum(total.values()) or 1.0
     lines = [f"agent-time: {tasks_dir}", f"{len(agents)} agents, {hours(whole)} agent-hours", "",
              f"  {'bucket':34s} {'hours':>6s} {'share':>6s}"]
