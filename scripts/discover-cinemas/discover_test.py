@@ -3,6 +3,10 @@
 
 Run: python3 scripts/discover-cinemas/discover_test.py
 """
+import contextlib
+import io
+import os
+import tempfile
 import unittest
 
 import discover as d
@@ -294,6 +298,24 @@ class FlicksThrottleTest(unittest.TestCase):
         def missing(url, ajax=False):
             raise d.FetchFailed(f"{url}: HTTP 404")
         self.assertFalse(d.probe_sessions("some-cinema", d.dt.date(2026, 12, 1), missing))
+
+
+class RetiredSourceTest(unittest.TestCase):
+    """Discover UK cinemas #28 (run 47839635068): flicks.co.uk, retired as a scrape source by the owner on 2026-12-03
+    (docs/scrape-source-policy.md: a source refusing every route is retired, never asked over and over), answered the
+    sitemap HTTP 403 and the run died. Retired, discovery asks Flicks nothing and says why in its report."""
+
+    def test_a_retired_flicks_is_asked_nothing_and_the_report_says_why(self):
+        asked = []
+        http = d.tool_http.Http.in_memory(lambda request: asked.append(request.url) or page(403))
+        with tempfile.TemporaryDirectory() as tmp:
+            report_path = os.path.join(tmp, "report.md")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(d.main(["--apply", "--report-path", report_path], http=http), 0)
+            report = d.read_text(report_path)
+        self.assertEqual(asked, [])
+        self.assertIn("flicks.co.uk", report)
+        self.assertIn("retired", report)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

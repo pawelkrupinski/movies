@@ -58,6 +58,10 @@ sys.path.insert(0, os.path.join(REPO, "scripts/lib"))
 from seams import tool_http  # noqa: E402
 
 FLICKS = "https://www.flicks.co.uk"
+# The owner retired flicks.co.uk as a source (docs/scrape-source-policy.md): while this names why, discovery asks it
+# nothing, as UkScraperCatalog.FlicksRetired keeps the worker from scraping it. Set it to None when Flicks answers again.
+FLICKS_RETIRED: Optional[str] = ("flicks.co.uk has answered 403 to every route since 2026-12-02 "
+                                 "(the owner retired it, 2026-12-03, df70ba7c0d)")
 SITEMAP = f"{FLICKS}/sitemap-cinemas.xml/"
 UA = "Mozilla/5.0 (compatible; kinowo-cinema-discovery/1.0)"
 SESSION_DAYS = 7  # today .. +6, matching FlicksClient.daysAhead
@@ -385,14 +389,35 @@ def render_report(plan: Plan, applied: bool) -> str:
     return "\n".join(lines)
 
 
+def retired_report(why: str) -> str:
+    return "\n".join([
+        "### Discovery source retired",
+        f"Nothing was asked: {why}. UK discovery reads Flicks' sitemap only, so it finds no new cinema until Flicks",
+        "answers again or another source is built (docs/scrape-source-policy.md, \"How a source comes back\").",
+    ])
+
+
+def write_report(report: str, path: Optional[str]) -> None:
+    print(report)
+    if path:
+        write_text(path, report + "\n")
+
+
 # ── main ────────────────────────────────────────────────────────────────────
-def main(argv=None) -> int:
+def parse_args(argv: Optional[list[str]]) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--apply", action="store_true", help="write the rows into roster.json (default: report only)")
     ap.add_argument("--report-path", help="also write the markdown report here (for the PR body)")
     ap.add_argument("--workers", type=int, default=6, help="concurrent venue-page fetches")
     ap.add_argument("--today", help="override today (YYYY-MM-DD), for tests")
-    args = ap.parse_args(argv)
+    return ap.parse_args(argv)
+
+
+def main(argv: Optional[list[str]] = None, http: Optional[tool_http.Http] = None) -> int:
+    args = parse_args(argv)
+    if FLICKS_RETIRED:
+        write_report(retired_report(FLICKS_RETIRED), args.report_path)
+        return 0
 
     today = dt.date.fromisoformat(args.today) if args.today else dt.date.today()
 
@@ -400,7 +425,7 @@ def main(argv=None) -> int:
     venues = json.loads(read_text(UK_VENUES))
     london = london_venues(read_text(UK_PAGES))
 
-    fetch = Flicks(tool_http.Http.here(), time.sleep, time.time).fetch
+    fetch = Flicks(http or tool_http.Http.here(), time.sleep, time.time).fetch
     flicks = sitemap_slugs(fetch(SITEMAP))
     wired = wired_slugs(groups)
     exclude = load_exclude(read_text(EXCLUDE_TXT))
@@ -431,10 +456,7 @@ def main(argv=None) -> int:
     if args.apply and plan.wire:
         uk_roster.dump(apply_plan(groups, plan))
 
-    report = render_report(plan, applied=args.apply and bool(plan.wire))
-    print(report)
-    if args.report_path:
-        write_text(args.report_path, report + "\n")
+    write_report(render_report(plan, applied=args.apply and bool(plan.wire)), args.report_path)
     return 0
 
 

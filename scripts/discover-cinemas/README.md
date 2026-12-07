@@ -5,6 +5,9 @@ and opens a PR wiring them into the catalog. Run by
 [`.github/workflows/discover-cinemas.yml`](../../.github/workflows/discover-cinemas.yml)
 every Monday 14:00 UTC (and on `workflow_dispatch`).
 
+**Paused while Flicks is retired** (since 2026-12-03, `docs/scrape-source-policy.md`): `discover.py` asks Flicks
+nothing and its report says so while `FLICKS_RETIRED` names the retirement; set it to `None` when Flicks answers again.
+
 ## How it works
 
 Every UK venue is declared once, as a row of [`data/uk/roster.json`](../../data/uk/roster.json):
