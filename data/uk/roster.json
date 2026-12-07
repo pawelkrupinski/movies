@@ -853,7 +853,7 @@
   ]},
   {"group": "fife", "venues": [
    {"object": "AdamSmithTheatreKirkcaldy", "displayName": "Adam Smith Theatre Kirkcaldy", "pillName": "Adam Smith Theatre Kirkcaldy", "flicks": "adam-smith-theatre-kirkcaldy", "primary": ["spektrix", "onfife", "Adam Smith Theatre"]},
-   {"object": "KinoGlenrothes", "displayName": "Kino Glenrothes", "pillName": "Kino Glenrothes", "flicks": "kino-glenrothes"},
+   {"object": "KinoGlenrothes", "displayName": "Kino Glenrothes", "pillName": "Kino Glenrothes", "flicks": "kino-glenrothes", "primary": ["veeziSessions", "https://ticketing.eu.veezi.com", "v4aqhfweg8a2b2d6wkn88y3a6g"]},
    {"object": "OdeonCinemaDunfermline", "displayName": "Odeon Cinema Dunfermline", "pillName": "Odeon Dunfermline", "flicks": "odeon-cinema-dunfermline", "primary": ["odeon", "508"]}
   ]},
   {"group": "north-yorkshire", "venues": [

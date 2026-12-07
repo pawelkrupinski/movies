@@ -19,7 +19,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
       s"SRC $c|${c.displayName}|${c.pillName}|${c.opening}|${c.hashCode}|${c.slug}|${v.primary}|${v.flicksFallback}"
     }.mkString("\n")
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(dump.getBytes(StandardCharsets.UTF_8))
-    digest.map("%02x".format(_)).mkString shouldBe "19c89351f87b8cc9b4228cd13d3a95f062a6231c0e3a5ef25efc141b6cc5bf66"
+    digest.map("%02x".format(_)).mkString shouldBe "090f2906251cc25d96137155061cb9b730e3e5b5ccf9ff4b29d8f511572ca368"
   }
 
   it should "hold the roster's own venue instances, each once" in {
@@ -44,6 +44,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
     primary("UltimatePicturePalaceOxford") shouldBe Some(UkFeed.UltimatePicturePalace("https://uppcinema.com"))
     primary("NorthamptonFilmhouse") shouldBe Some(UkFeed.NorthamptonFilmhouse("https://northamptonfilmhouse.com"))
     primary("GulbenkianTheatre") shouldBe Some(UkFeed.Gulbenkian("https://thegulbenkian.co.uk"))
+    primary("KinoGlenrothes") shouldBe Some(UkFeed.VeeziSessions(veezi, "v4aqhfweg8a2b2d6wkn88y3a6g"))
   }
 
   "UkFeed.parse" should "build each kind from its arguments, a Spektrix building optional" in {

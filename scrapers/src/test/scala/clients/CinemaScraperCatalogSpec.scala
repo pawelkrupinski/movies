@@ -363,7 +363,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 61
+    retired should have size 60
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -639,9 +639,9 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     jacro should have size 6
     jacro.find(_.cinema == UkRoster("WestwayCinemaFrome")).value.sourceUrl.value shouldBe "https://sandbcinemas.co.uk/frome/"
     val veezi = all.collect { case client: VeeziSessionsClient => client }
-    veezi should have size 5   // + the Palace Isle of Man and Curzon Sea Containers (2026-12-06)
+    veezi should have size 6   // + the Palace Isle of Man and Curzon Sea Containers (2026-12-06), Kino Glenrothes (2026-12-07)
     veezi.flatMap(_.scrapeHosts).toSet shouldBe Set("ticketing.eu.veezi.com")
-    veezi.flatMap(_.sourceUrl).distinct should have size 5   // one host, a sessions page of each venue's own
+    veezi.flatMap(_.sourceUrl).distinct should have size 6   // one host, a sessions page of each venue's own
     val own = all.filter(c => c.isInstanceOf[HolyheadCinemaClient] || c.isInstanceOf[BridlingtonForumClient])
     own should have size 2
     own.find(_.cinema == UkRoster("ForumBridlington")).value.scrapeHosts shouldBe Set("www.bridforum.com", "eu.internet-ticketing.com")
