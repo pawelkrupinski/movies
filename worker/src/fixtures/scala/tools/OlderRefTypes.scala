@@ -26,4 +26,19 @@ object OlderRefTypes {
 
   /** An operator's pin: `services.identity.Pin` before 2026-11-20, `services.identity.vocabulary.Pin` since. */
   type OperatorPin = Pin
+
+  /** A take's judgement as the slice tools print it, from what the ref's `UnmatchedClusters.verdict` returns: a
+   *  `TakeJudgements.Verdict` since 2026-12-07 (16810dfe43), an `Option[Boolean]` before (`Some(true)` right). The
+   *  ref's type cannot be named in both, so the value is read by shape. */
+  def judgementWord(verdict: Any): String = verdict match {
+    case Some(true)  => "RIGHT"
+    case Some(false) => "WRONG"
+    case None        => "UNJUDGED"
+    case named       => named.toString match {
+        case "Confirmed" => "RIGHT"
+        case "Denied"    => "WRONG"
+        case "Unjudged"  => "UNJUDGED"
+        case other       => other
+      }
+  }
 }

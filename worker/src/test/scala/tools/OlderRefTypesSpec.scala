@@ -1,0 +1,19 @@
+package tools
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import services.identity.TakeJudgements
+
+class OlderRefTypesSpec extends AnyFlatSpec with Matchers {
+  "judgementWord" should "read this checkout's TakeJudgements.Verdict" in {
+    OlderRefTypes.judgementWord(TakeJudgements.Verdict.Confirmed) shouldBe "RIGHT"
+    OlderRefTypes.judgementWord(TakeJudgements.Verdict.Denied) shouldBe "WRONG"
+    OlderRefTypes.judgementWord(TakeJudgements.Verdict.Unjudged) shouldBe "UNJUDGED"
+  }
+
+  it should "read the Option[Boolean] verdict of a ref from before 2026-12-07" in {
+    OlderRefTypes.judgementWord(Some(true)) shouldBe "RIGHT"
+    OlderRefTypes.judgementWord(Some(false)) shouldBe "WRONG"
+    OlderRefTypes.judgementWord(None) shouldBe "UNJUDGED"
+  }
+}
