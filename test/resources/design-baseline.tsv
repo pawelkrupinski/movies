@@ -902,7 +902,6 @@ mixed	scripts/design-rules/extractors.py:js_modules	5
 mixed	scripts/design-rules/extractors.py:read_js	5
 mixed	scripts/design-rules/fanout_lint.py:read_allow	5
 mixed	scripts/design-rules/fanout_lint.py:tool_files	3
-mixed	scripts/design-rules/scala_names.py:sources	5
 mixed	scripts/e2e/e2e_world.py:World.__init__	4
 mixed	scripts/e2e/e2e_world.py:World.env	3
 mixed	scripts/e2e/e2e_world.py:World.run	4

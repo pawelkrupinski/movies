@@ -4,9 +4,10 @@ many public defs each holds) and their members' names, read from the text. The S
 the `quality` module from scalameta)."""
 from __future__ import annotations
 
+import itertools
 import os
 import re
-from typing import List, Tuple
+from typing import Iterable, List, Tuple
 
 import optional_booleans
 from model import Module, Name
@@ -29,12 +30,13 @@ SUPPORT_MODULES = MODULES + ("repochecks",)
 SUPPORT_TREES = tuple(f"{module}/src/fixtures" for module in SUPPORT_MODULES) + ("testkit/src/main", "itkit/src/main")
 
 
+def scala_paths(root: str, walked: Iterable[Tuple[str, List[str], List[str]]]) -> List[str]:
+    """The `.scala` files of os.walk's (directory, subdirectories, files) rows, relative to `root`, sorted."""
+    return sorted(os.path.relpath(os.path.join(d, f), root) for d, _, files in walked for f in files if f.endswith(".scala"))
+
+
 def scala_files(root: str, trees: Tuple[str, ...]) -> List[str]:
-    out: List[str] = []
-    for tree in trees:
-        for d, _, files in os.walk(os.path.join(root, tree)):
-            out += [os.path.relpath(os.path.join(d, f), root) for f in files if f.endswith(".scala")]
-    return sorted(out)
+    return scala_paths(root, itertools.chain.from_iterable(os.walk(os.path.join(root, tree)) for tree in trees))
 
 
 def sources(root: str) -> List[str]:
