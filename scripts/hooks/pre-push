@@ -202,6 +202,9 @@
 #                 estimate lines ("expect", "~N MB", "saves", "N% faster") with no `probe:` within 3 lines, frozen in
 #                 test/resources/estimate-baseline.tsv: a new one is refused, a fall must be recorded -- CHECKABLE ESTIMATES
 #                 (the owner, 2026-12-03, refused 2026-12-06; CLAUDE.md, "Design rules": the probe command, its measured base)
+#   `frozenrows`  scripts/ci/frozen_rows_warn.py, on a change to any source a ratchet reads: a WARNING, never a refusal, listing the
+#                 frozen rows of every ratchet (scripts/ci/ratchet_specs.py) that sit in files the push touches and did not fall
+#                 -- FIX RATCHETED CODE IN THE AREA YOU TOUCH (the owner, 2026-12-07; CLAUDE.md, "Design rules"); ~2 s
 #   `schedules`   infra/nix/files/scheduled_dispatch.py check, on a change to a workflow or the external scheduler's
 #                 generated schedule: monitoring-1's dispatch timers are generated from the workflows' own crons
 #                 (scheduled-workflows.json), and every covered workflow treats the scheduler's repository_dispatch as

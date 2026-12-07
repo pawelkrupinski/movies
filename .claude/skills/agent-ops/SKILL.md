@@ -30,6 +30,9 @@ The rules themselves are in `CLAUDE.md`; this skill holds the mechanics. Dated i
   CLAUDE.md lists, the `chore/identity-capture` verdict push and `scripts/mobile-ship.sh`'s own release commit are the
   exceptions — see `CLAUDE.md`). Before typing `git push` or `gh pr create`, run `git rev-parse --abbrev-ref HEAD` and name the
   ref you push (`<sha>:main`); a push of anything but `main` violates the rule.
+- **Fix ratcheted code in the area you touch** (CLAUDE.md, "Design rules"): before landing, read the pre-push `frozenrows`
+  warning (or `scripts/ratchet-diff <base>..HEAD`); fix the frozen rows of the files you changed and record the falls in
+  the same push, or give the reason in your report.
 - **A refactor** (complexity, coupling, moves, splits; identity code too): follow the checklist "Landing a refactor"
   at the top of `docs/landing-process.md`.
 - **Landing:** rebase onto main → every relevant layer green locally → `~/bin/agentctl land --until-done` from your

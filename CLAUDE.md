@@ -462,6 +462,13 @@ decisions a body, a 50-line function, nesting 4) refuses a new shell tool past a
 migrate it to Python (`scripts/shell-py-progress/migrate-tools.tsv`, same path, CLI and output, plus a black-box
 `<tool>_test.py`); `test/resources/shell-baseline.tsv` only falls (no trailer raises it), its keeps are dated rows of
 `test/resources/shell-keeps.tsv`, and `shell_gate.py queue` lists the migration queue.
+**Fix ratcheted code in the area you touch** (the owner, 2026-12-07: "make it a general rule - fixing ratcheted code when in
+the area"; every ratchet, every language -- coupling, quality, the design rules, effects, `mixed`, thread locals, types,
+estimates, shell). A change touching a file or method that has frozen rows fixes them while there: all of them when cheap,
+otherwise at least those in the code it changed, the fall recorded in the same push (the ratchet's `--update`). Leaving one
+takes a reason in the lane's report. A new row is never the shortcut when the fix is in reach; a trailer is for a real
+exception. The pre-push `frozenrows` check WARNS (never refuses; `scripts/ci/frozen_rows_warn.py`) with the frozen rows, per
+ratchet, of the files the push touches that did not fall.
 **The last gaps, closed** (the owner, 2026-11-28; every one decided, none left unratcheted): (1) **a workflow's or composite
 action's `run:` block is shell** -- `scripts/design-rules/workflow_runs.py` reads each step's `run:` (keyed
 `<file>#<job>/<step>`) into the shell gate, held to the shell limits and to `run-lines` 15 (design-rules.tsv); a block past
@@ -494,7 +501,7 @@ added, in the same weekly list as the exemptions: `coupling-exemptions.yml`, `sc
 are `scripts/lib`'s `tool_files` (`Files`), `tool_state` (JSON/TSV state, `KeyValue` over SQLite), `tool_http`
 (`Http`; GitHub stays `tool_github`'s `gh`) and `tool_locks` (named cross-process locks), each one real
 and one in-memory implementation sharing the rules, held by one contract suite run against both. Migrate a function
-when you visit it, and move its unit tests to the in-memory implementations; keep real-filesystem INTEGRATION tests
+when you touch it ("Fix ratcheted code in the area you touch"), and move its unit tests to the in-memory implementations; keep real-filesystem INTEGRATION tests
 where the filesystem IS the behaviour (atomic writes and temporary-file races, lock files, SQLite locking, the CLI
 black-box harness).
 
@@ -538,7 +545,7 @@ fake implementations for testing"; the rule APPROVED 2026-11-30; every language;
    the work list). Logging and metrics never make a method mixed. Neither does handing a task to an executor (`execute`, `submit`, `schedule*`, `supplyAsync`, `Future { }`; a `SerialRunner` or `ExpiringSnapshot` holds no IO call): the task's body is the effect, charged once, at its lambda in the method defining it.
 Allowed: logging and metrics in the orchestrator after the decision; a composition root (`AppLoader`, `modules.*`, a
 tool's `main`, a page's `init`); streaming too large to hold, each chunk its own read -> decide -> write. A function
-mixing decisions with IO that you change is split, decision up and IO down -- gradually, on visit:
+mixing decisions with IO that you change is split, decision up and IO down ("Fix ratcheted code in the area you touch"):
 ```scala
 object RatingRefresh { def decide(movie: Movie, fetched: Option[Rating], now: Instant): Outcome = ... } // pure
 class RatingRefresher(movies: MovieRepository, imdb: ImdbRatingsSource, clock: Clock) {

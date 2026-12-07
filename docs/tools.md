@@ -200,7 +200,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/quality_ratchet.py` | The code-quality ratchets (the pre-push sbt check's quality step) | `scripts/ci/quality_ratchet.py` | hook pre-push; skill CLAUDE.md; 10 tools | quality_ratchet_test.py | Python |
 | `scripts/ci/ratchet_diff.py` | The ratchet diff: every frozen row that changed between two refs, before and after | `scripts/ci/ratchet_diff.py` | 3 tools | ratchet_diff_test.py | Python |
 | `scripts/ci/ratchet_report_cli.py` | WHAT THE FILE-LEVEL QUALITY REPORTS SHARE (scripts/ci/mobile_quality_report.py, scripts/ci/config_quality_report.py): the | `imported` | 4 tools | - | Python |
-| `scripts/ci/ratchet_specs.py` | THE REGISTRY OF THE RATCHETS (docs/design/ratchet-unification.md, "How to add a ratchet"): every baseline the ratchet | `imported` | skill CLAUDE.md; 2 tools | ratchet_specs_test.py | Python |
+| `scripts/ci/ratchet_specs.py` | THE REGISTRY OF THE RATCHETS (docs/design/ratchet-unification.md, "How to add a ratchet"): every baseline the ratchet | `imported` | hook pre-push; skill CLAUDE.md; 3 tools | ratchet_specs_test.py | Python |
 | `scripts/ci/recorded-countries.sh` | Which countries a recording captured complete | `scripts/ci/recorded-countries.sh` | wf record-scrape-fixtures, verify-scrape-recording | recorded-countries-test.sh | KEEP |
 | `scripts/ci/release-store-prune.sh` | Make room on a rolling store release before storing one result on it | `scripts/ci/release-store-prune.sh` | 2 tools | release-store-prune-test.sh | KEEP |
 | `scripts/ci/report_fields.py` | What the CI report tools share about a field, one copy each: a value written into a Markdown table cell, and an | `imported` | 5 tools | report_fields_test.py | Python |

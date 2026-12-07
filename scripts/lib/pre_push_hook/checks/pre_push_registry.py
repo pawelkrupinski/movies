@@ -41,6 +41,8 @@ CHECKS: Dict[str, Light] = {
     "shellgate": light.shellgate,
     # the owner, 2026-12-06: a new estimate with no probe is refused
     "estimates": lambda c: light.python_report(c, "estimates", "scripts/ci/estimate_lint.py"),
+    # the owner, 2026-12-07: frozen rows in the files a push touches that did not fall WARN, never refuse
+    "frozenrows": light.frozenrows,
     "scripttests": scripttests.scripttests,
     "sbt": sbt.sbt,
     "identity": area.identity,
