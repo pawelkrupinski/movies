@@ -109,15 +109,6 @@ object DaemonExecutors {
   private[tools] def virtualThreadExecutor(name: String): ExecutorService =
     Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name(s"$name-", 0L).factory())
 
-  /** Runs `task` once, beside the caller, on a virtual thread named `name-0`: for work too slow to wait for (a store's
-   *  index build, a harness's read) that has no pool of its own. The executor made for it is shut down at once, which
-   *  lets the task finish and then releases the executor, so there is nothing left to stop. The task owns its failures. */
-  def detached(name: String)(task: Runnable): Unit = {
-    val executor = virtualThreadExecutor(name)
-    executor.execute(task)
-    executor.shutdown()
-  }
-
   /** A caller-runs `ExecutorService`: every submitted task executes INLINE on
    *  the calling thread during `execute`, so a `submit(...).get(...)` round-trip
    *  never spawns a thread and can never time out (the task is already done by

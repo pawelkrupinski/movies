@@ -174,17 +174,6 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
     printed should not include "RejectedExecutionException"
   }
 
-  "detached" should "run the task beside the caller on a thread named for it, then leave nothing to stop" in {
-    val ranOn = Promise[Thread]()
-    DaemonExecutors.detached("detached-probe")(() => { ranOn.success(Thread.currentThread()); () })
-    val thread = scala.concurrent.Await.result(ranOn.future, SpecTimeouts.Io)
-    thread should not be Thread.currentThread()
-    thread.getName shouldBe "detached-probe-0"
-    thread.isDaemon shouldBe true
-    thread.join(SpecTimeouts.Io.toMillis)
-    thread.isAlive shouldBe false
-  }
-
   /** Run `body` with `System.err` redirected to a buffer, restore it, and
    *  return everything written. Used to assert the shutdown-race storm no
    *  longer reaches stderr. */

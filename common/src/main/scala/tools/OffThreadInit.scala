@@ -4,6 +4,6 @@ package tools
  *  the store never blocks boot on Mongo. The body owns its failure handling (each warns in its own words). */
 object OffThreadInit {
 
-  /** Starts `body` beside the caller on a thread called `name-0` ([[DaemonExecutors.detached]]). */
-  def start(name: String)(body: => Unit): Unit = DaemonExecutors.detached(name)(() => body)
+  /** Starts `body` beside the caller on a thread called `name-0` ([[tools.concurrent.DetachedTask]]). */
+  def start(name: String)(body: => Unit): Unit = tools.concurrent.DetachedTask.run(name)(() => body)
 }
