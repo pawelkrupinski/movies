@@ -29,13 +29,13 @@ TOOL = cli_harness.tool_path("scripts/identity_ci_run.py", "scripts/identity-ci-
 # listed (through the caller's --jq, as gh applies it), read as ci-wait reads it ($CONCLUSION), and its artifacts
 # ($ARTIFACT) downloaded
 GH = r'''
-import shutil, subprocess, time
+import shutil, subprocess
 def flag(name):
     return argv[argv.index(name) + 1] if name in argv else ""
 verb = " ".join(argv[:2])
 if verb == "workflow run":
     if env.get("KILL_PARENT"):
-        os.kill(os.getppid(), 15); time.sleep(30)
+        os.kill(os.getppid(), 15); exit(1)
     with open(env["DISPATCHES"], "a") as f:
         f.write(json.dumps(argv) + "\n")
     exit(0 if env.get("DISPATCH_OK") else 1)
