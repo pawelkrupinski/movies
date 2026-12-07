@@ -604,6 +604,25 @@ def record(event: Event): Unit = state.updateAndGet(Snapshot.withEvent(_, event)
 (storage, HTTP backend, clock), never in the rules; a fake that re-implements logic lets tests pass while real code
 is broken. Read the `writing-fakes` skill before writing any `Fake*` / `Stub*` / `InMemory*`.
 
+## Log levels: ERROR means someone must act
+
+**ERROR is a failure that needs someone to act; WARN is a failure the code handles by policy** (the owner, 2026-12-07: a
+14-day review of prod logs found ZERO ERROR lines from app pods -- every failure was a WARN, real bugs included (Filmweb
+ratings retrying forever, Ocine HTML answered as JSON) -- so no error-level query or alert could ever fire). Every
+language: the Scala worker and web, and the Python tools where they log.
+
+- **ERROR**: an unhandled or unexpected exception, retries exhausted or a give-up (a task dropped, a scan "incomplete
+  after retries"), a response in an unexpected format or content (an undecodable document, HTML where JSON was asked), a
+  failed write, lost data, a broken invariant.
+- **WARN**: a failure the code handles by policy: a single retry that will be tried again, a source briefly down (a 5xx or
+  timeout with a retry scheduled), an intentionally skipped page, a rate-limit backoff, a read that failed and keeps the
+  last good value until the next tick.
+- INFO and DEBUG are unchanged. Decide the level where the OUTCOME is known: a per-attempt line stays WARN or DEBUG, the
+  call's final failure is the ERROR (`RetryWithBackoff.giveUp`, `TaskSettlement`'s exhausted drop).
+- Tests assert the level of a representative path with `testkit`'s `tools.LogCapture` (never a second appender).
+- Prod's app ERROR rate is alerted (`infra/`'s `AppErrorLogRate` rule): a new ERROR site is a page, so raise it only for
+  what someone must act on.
+
 ## Cleanup and displaced-code audit: a phase of every task
 
 The work is done when the area is at least as clean as you found it and nothing the change made obsolete is left.
