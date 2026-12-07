@@ -135,6 +135,11 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.VillagePictureHouseCuddington(origin) => new VillagePictureHouseCuddingtonClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.MarketHallBrynmawr(origin) => new MarketHallBrynmawrClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.BroadwayLetchworth(origin) => new BroadwayLetchworthClient(http, origin, cinema, () => venueClock.instant)
+    case data: UkFeed.OwnDataSite => ownDataScraper(data, cinema)
+  }
+
+  // An own site read from the JSON its pages serve or embed.
+  private def ownDataScraper(site: UkFeed.OwnDataSite, cinema: Cinema): CinemaScraper = site match {
     case UkFeed.CrossHandsHall(origin) => new CrossHandsHallClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.MareelLerwick(origin) => new MareelLerwickClient(http, origin, cinema, () => venueClock.instant)
   }

@@ -150,6 +150,8 @@ object UkFeed {
   final case class RegentBlackpool(origin: String) extends PageReadSite
   /** A venue's own site read by a client of its own, one page or a page a film or day: grouped so each catalogue dispatch stays small. */
   sealed trait OwnPageSite extends PageReadSite
+  /** An own site read from the JSON its pages serve or embed. */
+  sealed trait OwnDataSite extends OwnPageSite
   /** The Royalty, Bowness-on-Windermere: its films page, a block a film with every day it shows ([[RoyaltyBownessClient]]). */
   final case class RoyaltyBowness(origin: String) extends OwnPageSite
   /** The Avenue, Belfast: its cinema page, every film with every day it shows, and each film's page for the director and genres ([[AvenueBelfastClient]]). */
@@ -169,9 +171,9 @@ object UkFeed {
   /** Broadway Cinema & Theatre, Letchworth: its what's-on page and a page for each other day with a screening ([[BroadwayLetchworthClient]]). */
   final case class BroadwayLetchworth(origin: String) extends OwnPageSite
   /** The Cross Hands Hall & Cinema (Carmarthenshire): its Squarespace films shop's JSON, every film and day in one request ([[CrossHandsHallClient]]). */
-  final case class CrossHandsHall(origin: String) extends OwnPageSite
+  final case class CrossHandsHall(origin: String) extends OwnDataSite
   /** Mareel, Lerwick (Shetland): Shetland Arts' Monad box office, its Film folder's list and each film's page ([[MareelLerwickClient]]). */
-  final case class MareelLerwick(origin: String) extends OwnPageSite
+  final case class MareelLerwick(origin: String) extends OwnDataSite
   /** A WTW Cinemas site (`wtwcinemas.co.uk/<town>`): its full schedule from the Jacro plugin's AJAX answer ([[WtwCinemasClient]]). */
   final case class WtwCinemas(origin: String) extends OriginSite
   /** An Indy Systems venue, by its site id on the platform's API and its own site's origin ([[IndyClient]]). */

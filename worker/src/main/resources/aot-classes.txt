@@ -8891,6 +8891,7 @@ services.cinemas.common.Srcset
 services.cinemas.common.Srcset$
 services.cinemas.common.SynopsisProse
 services.cinemas.common.SynopsisProse$
+services.cinemas.common.TitleMergedChunks
 services.cinemas.common.UptimeRecordingScraper
 services.cinemas.common.UptimeRecordingScraper$
 services.cinemas.common.VenueCategory
@@ -10295,6 +10296,7 @@ services.cinemas.uk.UkFeed$Odeon$
 services.cinemas.uk.UkFeed$Omniplex
 services.cinemas.uk.UkFeed$Omniplex$
 services.cinemas.uk.UkFeed$OriginSite
+services.cinemas.uk.UkFeed$OwnDataSite
 services.cinemas.uk.UkFeed$OwnPageSite
 services.cinemas.uk.UkFeed$OwnSite
 services.cinemas.uk.UkFeed$PageReadSite

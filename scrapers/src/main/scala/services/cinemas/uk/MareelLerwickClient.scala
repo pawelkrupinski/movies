@@ -3,7 +3,7 @@ package services.cinemas.uk
 import java.time.{Instant, LocalDate}
 
 import models.*
-import services.cinemas.common.{ChunkedCinemaScraper, ListingLedger, SlotsToMovies}
+import services.cinemas.common.{ListingLedger, TitleMergedChunks}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -21,7 +21,7 @@ class MareelLerwickClient(
   origin: String,
   venue:  Cinema,
   clock:  () => Instant
-) extends OriginSiteReads(source, origin) with ChunkedCinemaScraper {
+) extends OriginSiteReads(source, origin) with TitleMergedChunks {
 
   val cinema: Cinema = venue
 
@@ -32,10 +32,6 @@ class MareelLerwickClient(
 
   def fetchChunk(path: String)(using ListingLedger): Seq[CinemaMovie] =
     MareelLerwickParser.film(page(path), base + path, base, cinema, LocalDate.ofInstant(clock(), TimeZones.UnitedKingdom)).toSeq
-
-  /** One film per title. */
-  override def reduceChunks(chunks: Map[String, Seq[CinemaMovie]]): Seq[CinemaMovie] =
-    SlotsToMovies.mergeMovies(chunks.toSeq.sortBy(_._1).flatMap(_._2), _.movie.title)
 }
 
 object MareelLerwickClient {

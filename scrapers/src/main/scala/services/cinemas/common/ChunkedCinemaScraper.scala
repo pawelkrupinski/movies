@@ -91,3 +91,9 @@ object ChunkedCinemaScraper {
         group.head.copy(showtimes = group.flatMap(_.showtimes).distinctBy(sameShowtime).sortBy(_.dateTime))
       }
 }
+
+/** A chunked scraper whose chunks may repeat a film (a venue's duplicate pages of one film): one film per title, its showtimes unioned. */
+trait TitleMergedChunks extends ChunkedCinemaScraper {
+  override def reduceChunks(chunks: Map[String, Seq[CinemaMovie]]): Seq[CinemaMovie] =
+    SlotsToMovies.mergeMovies(chunks.toSeq.sortBy(_._1).flatMap(_._2), _.movie.title)
+}
