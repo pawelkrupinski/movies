@@ -31,7 +31,7 @@ class BootHealMissingSpec extends AnyFlatSpec with Matchers {
   }
 
   "A boot heal's written rows" should "split into those lost and those refiled, dropping rows not written" in {
-    ReadModelBootHeal.lostAndRefiled(Seq(("a", true, false), ("b", true, true), ("c", false, true), ("d", false, false))) shouldBe
+    ReadModelBootHeal.lostAndRefiled(Seq(("a", HealOutcome.Repaired, false), ("b", HealOutcome.Repaired, true), ("c", HealOutcome.Unrepaired, true), ("d", HealOutcome.Unrepaired, false), ("e", HealOutcome.NotProjected, false))) shouldBe
       ((Seq("a"), Seq("b")))
   }
 }

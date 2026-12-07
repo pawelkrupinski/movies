@@ -53,6 +53,13 @@ final case class MovieRecordPatch(
         retainedSynopses)
       .forall(_ == FieldUpdate.NoChange) && data.isEmpty
 
+  /** A field that is never absent in the record (a flag, a map): the update's value, `absent` for an unset, `existing` untouched. */
+  private def replaced[A](u: FieldUpdate[A], existing: A, absent: A): A = u match {
+    case FieldUpdate.SetTo(v)  => v
+    case FieldUpdate.Unset     => absent
+    case FieldUpdate.NoChange  => existing
+  }
+
   /** Apply the patch to `current`, returning a new `MovieRecord` with the
    *  changed fields overwritten and everything else preserved. Used by
    *  `InMemoryMovieRepository` to mirror Mongo's `$set`/`$unset` semantics.
@@ -77,22 +84,14 @@ final case class MovieRecordPatch(
       rottenTomatoes    = merge(rottenTomatoes,    current.rottenTomatoes),
       tmdbId            = merge(tmdbId,            current.tmdbId),
       tmdbBasis         = merge(tmdbBasis,         current.tmdbBasis),
-      tmdbProvisional   = tmdbProvisional match {
-                            case FieldUpdate.SetTo(v) => v
-                            case FieldUpdate.Unset    => false
-                            case FieldUpdate.NoChange => current.tmdbProvisional
-                          },
+      tmdbProvisional   = replaced(tmdbProvisional, current.tmdbProvisional, absent = false),
       wikidataId        = merge(wikidataId,        current.wikidataId),
       metacriticUrl     = merge(metacriticUrl,     current.metacriticUrl),
       rottenTomatoesUrl = merge(rottenTomatoesUrl, current.rottenTomatoesUrl),
       searchTitle       = merge(searchTitle,       current.searchTitle),
       tmdbAttempt       = merge(tmdbAttempt,       current.tmdbAttempt),
       metacriticShellSeenAt = merge(metacriticShellSeenAt, current.metacriticShellSeenAt),
-      retainedSynopses  = retainedSynopses match {
-                            case FieldUpdate.SetTo(v) => v
-                            case FieldUpdate.Unset    => Map.empty
-                            case FieldUpdate.NoChange => current.retainedSynopses
-                          },
+      retainedSynopses  = replaced(retainedSynopses, current.retainedSynopses, absent = Map.empty),
       data              = mergedData
     )
   }

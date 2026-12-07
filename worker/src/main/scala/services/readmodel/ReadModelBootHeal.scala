@@ -44,7 +44,7 @@ private[readmodel] final class ReadModelBootHeal(projection: SweptProjection) ex
     // Each row guarded, as in the sweep: one failed write must not leave every later row unhealed.
     val projected = missing.flatMap { row =>
       continuing(s"read model: healing ${row.id} at boot failed")(projection.exclusively(projection.heal(row.id, row.metadataHash, row.absentCards, row.absentVenues)))
-        .collect { case HealOutcome.Repaired => (row.id.value, true, row.refile); case HealOutcome.Unrepaired => (row.id.value, false, row.refile) } }
+        .map(outcome => (row.id.value, outcome, row.refile)) }
     val (lost, refiled) = ReadModelBootHeal.lostAndRefiled(projected)
     reportBootHeals(lost, refiled, complete)
   }.recover { case exception => logger.warn(s"read-model missing-card check failed, skipped: ${exception.getMessage}") }
@@ -104,10 +104,10 @@ private[readmodel] object ReadModelBootHeal {
       MissingAtBoot(id, metadataHash, absentCards, absentVenues, absentCards.isEmpty && absentVenues.forall(refiled(served.filed, filmIds, _))))
   }
 
-  /** The rows a boot heal wrote, as (id, written, refile): those lost (a write was missing) and those refiled (a venue
-   *  moved city). A row not written is neither. */
-  def lostAndRefiled(projected: Seq[(String, Boolean, Boolean)]): (Seq[String], Seq[String]) = {
-    val (refiledRows, lostRows) = projected.collect { case (id, true, refile) => (id, refile) }.partition(_._2)
+  /** The rows a boot heal wrote, as (id, outcome, refile): those lost (a write was missing) and those refiled (a venue
+   *  moved city). A row it did not repair is neither. */
+  def lostAndRefiled(projected: Seq[(String, HealOutcome, Boolean)]): (Seq[String], Seq[String]) = {
+    val (refiledRows, lostRows) = projected.collect { case (id, HealOutcome.Repaired, refile) => (id, refile) }.partition(_._2)
     (lostRows.map(_._1), refiledRows.map(_._1))
   }
 
