@@ -10,34 +10,27 @@ slot -- of the base and of the retired home base -- is removed under its own flo
 the mount table, the files; the decisions are tree_slots'."""
 import fcntl
 import os
-import shutil
 import sys
 import time
 from typing import Dict, List, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from script_tests import tree_slots  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
+from seams.tool_locks import flock_now  # noqa: E402
 
 
-def used_slots(bases: Sequence[str], slots: int) -> Dict[str, float]:
+def used_slots(files: Files, bases: Sequence[str], slots: int) -> Dict[str, float]:
     """{slot tree: its lock file's mtime} for every slot tree there is."""
-    found: Dict[str, float] = {}
-    for base in bases:
-        for n in range(slots):
-            tree = os.path.join(base, f"slot-{n}")
-            if os.path.isdir(tree) and os.path.exists(tree + ".lock"):
-                found[tree] = os.stat(tree + ".lock").st_mtime
-    return found
+    trees = [os.path.join(base, f"slot-{n}") for base in bases for n in range(slots)]
+    return {tree: files.mtime(tree + ".lock") for tree in trees if files.is_dir(tree) and files.exists(tree + ".lock")}
 
 
-def remove_unless_held(tree: str) -> None:
-    with open(tree + ".lock", "a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            return
-        shutil.rmtree(tree, ignore_errors=True)
-        print(f"run-script-tests: removed the idle Linux tree {tree}", file=sys.stderr)
+def remove_unless_held(files: Files, tree: str) -> None:
+    with open(tree + ".lock", "a") as lock:  # the lock's own descriptor: the flock lives and dies with it
+        if flock_now(lock.fileno(), fcntl.LOCK_EX):
+            files.remove_tree(tree)
+            print(f"run-script-tests: removed the idle Linux tree {tree}", file=sys.stderr)
 
 
 def main(argv: List[str]) -> None:
@@ -45,8 +38,9 @@ def main(argv: List[str]) -> None:
     env = os.environ
     volume = env.get("RUN_SCRIPT_TESTS_LINUX_VOLUME") or tree_slots.CACHE_VOLUME
     base = tree_slots.chosen_base(env, home, os.path.ismount(volume))
-    for tree in tree_slots.idle_slots(used_slots([base, *tree_slots.retired_bases(base, home)], slots), time.time()):
-        remove_unless_held(tree)
+    files = Files.here()
+    for tree in tree_slots.idle_slots(used_slots(files, [base, *tree_slots.retired_bases(base, home)], slots), time.time()):
+        remove_unless_held(files, tree)
     print(base)
 
 

@@ -426,7 +426,7 @@ effect	scripts/lib/vcs/tool_dispatch.py	1
 effect	scripts/lib/vcs/tool_github.py	1
 effect	scripts/lib/vcs/tool_github.py:files	5
 effect	scripts/linux-tree-slots.py	2
-effect	scripts/linux-tree-slots.py:files	5
+effect	scripts/linux-tree-slots.py:files	1
 effect	scripts/linux-tree-sync.py	2
 effect	scripts/linux-tree-sync.py:files	20
 effect	scripts/listing_history.py	2
@@ -1226,7 +1226,6 @@ mixed	scripts/lib/vcs/gh_download.py:rate_limit_wait	4
 mixed	scripts/lib/vcs/tool_github.py:GitHub.call	3
 mixed	scripts/lib/vcs/tool_github.py:GitHub.download	3
 mixed	scripts/lib/vcs/tool_github.py:GitHub.fetch_gzipped	3
-mixed	scripts/linux-tree-slots.py:used_slots	5
 mixed	scripts/linux-tree-sync.py:checkout_paths	7
 mixed	scripts/linux-tree-sync.py:copy_one	6
 mixed	scripts/linux-tree-sync.py:ensure_parent	6
