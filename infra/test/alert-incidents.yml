@@ -890,13 +890,28 @@ incidents:
       Ballet & Opera Alice, King, Gruffalo's Child, Met Fanciulla, Rieu Let It Snow; 12-04 02:40Z), build 895d1038 lost the Met
       "Silent Night" (12-05 13:50Z), us Royal Ballet "Alice" lost 12-05 09:30Z (c321c5f6), listings moved back to a film
       in uk 12-04 07:05Z and 12-05 10:05Z, and the uk drift check has found 5+ differing listings every night since
-      12-04 12:00Z (pl too from 12-05 00:45Z). The Met-relay takes were recorded as an accepted trade in
-      identity-judgements.tsv (2be0eb99b6). Still firing at the snapshot's end: set the end to the recovery.
-    source: ALERTS{alertname=~"Identity(BuildNetLosses|FilmListingsLost|IncrementalDrift|SuspectTakesRising|TakeOscillating)",country=~"uk|us|pl"} 12-03T20:10Z..12-05T20:00Z; commits df70ba7c0d, 15c9f04c9f, 641b65f555, 895d103887, c321c5f671 (Alert backtest #57)
+      12-04 12:00Z. The Met-relay takes were recorded as an accepted trade in identity-judgements.tsv (2be0eb99b6).
+      uk suspect takes rose again 12-05 20:11Z..12-06 13:29Z, and the 12-06 drift check still found the same
+      listings (Rieu "Let it Snow" at 6 venues, Met "Samson et Dalila" at 4). Still firing at the snapshot's end
+      (12-06 18:00Z): set the end to the recovery.
+    source: ALERTS{alertname=~"Identity(BuildNetLosses|FilmListingsLost|IncrementalDrift|SuspectTakesRising|TakeOscillating)",country=~"uk|us"} 12-03T20:10Z..12-05T20:00Z; commits df70ba7c0d, 15c9f04c9f, 641b65f555, 895d103887, c321c5f671 (Alert backtest #57); ALERTS{alertname=~"IdentityIncrementalDrift|IdentitySuspectTakesRising",country="uk"} 12-05T20:11Z..12-06T18:00Z; live-drift-uk.tsv of Identity live drift run 47606934876 (12-06 04:11Z) (Alert backtest #61)
     start: 2026-12-03T20:10:00Z
-    end: 2026-12-05T20:00:00Z
+    end: 2026-12-06T18:00:00Z
     grace: 10m
     expect_firing: [IdentityBuildNetLosses, IdentityFilmListingsLost, IdentityIncrementalDrift, IdentitySuspectTakesRising, IdentityTakeOscillating]
+
+  - id: identity-pl-szpony-swietego-mikolaja-drift-2026-12-05
+    description: >-
+      The pl drift check has found the same 10 listings of "Szpony Świętego Mikołaja" (Santa Claws, a "Najlepsze z
+      Najgorszych" screening at Dolnośląskie Centrum Filmowe, Kino Kosmos, Kino Muza, Kinoteka, Kino Pionier 1907 and
+      five more) every night since 12-05 00:45Z: prod's live take is tmdb 27766, a whole resolve takes none (OwnMatch,
+      the Dolnośląskie Centrum Filmowe node). Not in identity-flip-backlog.tsv. Still firing at the snapshot's end
+      (12-06 18:00Z): set the end to the recovery.
+    source: ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-05T00:45Z..12-06T18:00Z; live-drift-pl.tsv of Identity live drift runs 47587118941 (12-06 00:19Z), 47606934876 (12-06 04:11Z) and 47749534182 (12-07 04:28Z), 10 "lost" rows each, liveFilm tmdb:27766, wholeFilm none (Alert backtest #61)
+    start: 2026-12-05T00:45:00Z
+    end: 2026-12-06T18:00:00Z
+    grace: 10m
+    expect_firing: [IdentityIncrementalDrift]
 
   - id: fleet-reboot-owed-after-weekly-nixpkgs-2026-12-01
     description: >-
@@ -930,9 +945,10 @@ incidents:
       sent the whole 136-character title, so every Filmweb rating fetch for it failed and it never had a first rating
       run: one film in the pl fw backlog, its wait climbing to 245 h by the window's end. Each worker deploy's boot
       census published a single 0, which restarted the alert's hour hold, so it fired 51 times. Fixed by cutting the
-      query at a word within 120 characters (FilmwebClient.withinQueryLimit); still firing at the snapshot's end.
-    source: kinowo_worker_rating_resolved_not_run{country="pl",site="fw"} == 1 and _oldest_age_seconds climbing from 11-25 ~14:00Z to 245 h at 12-05T20:00Z; ALERTS{alertname="RatingFetchNeverRuns",country="pl",site="fw"} 51 episodes 11-25T16:30Z..12-05T20:00Z; enrichment_attempts "fw|tmdb:8316" failed "HTTP 400 for GET .../live/search?query=female+landscape..." (pl mirror, 12-06); live/search probed 120 chars -> 200, 121 -> 400 (2026-12-06) (Alert backtest #57)
+      query at a word within 120 characters (FilmwebClient.withinQueryLimit, 58f0e7e3a4, landed 12-06 14:28Z); the
+      film's first Filmweb rating landed 12-06 15:21Z, which ended it.
+    source: kinowo_worker_rating_resolved_not_run{country="pl",site="fw"} == 1 and _oldest_age_seconds climbing from 11-25 ~14:00Z to 245 h at 12-05T20:00Z; ALERTS{alertname="RatingFetchNeverRuns",country="pl",site="fw"} 51 episodes 11-25T16:30Z..12-05T20:00Z (Alert backtest #57) and 4 more 12-05T20:11Z..12-06T07:29Z (Alert backtest #61); enrichment_attempts "fw|tmdb:8316" failed "HTTP 400 for GET .../live/search?query=female+landscape..." (pl mirror, 12-06); live/search probed 120 chars -> 200, 121 -> 400 (2026-12-06); rating_cadence "fw|tmdb:8316" lastChange '' -> 6.5 at 2026-12-06T15:21:46Z (pl mirror, 12-07)
     start: 2026-11-25T14:00:00Z
-    end: 2026-12-05T20:00:00Z
+    end: 2026-12-06T15:22:00Z
     grace: 10m
     expect_firing: [RatingFetchNeverRuns]
