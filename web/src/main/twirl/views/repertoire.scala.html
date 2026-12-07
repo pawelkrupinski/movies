@@ -40,7 +40,9 @@
 @_loginModal(oauthProviders)
 @_hiddenModal()
 
-@_sharedJsConfig(allCinemas, cinemaPills, oauthProviders, pinnedToday, controllers.CinemaSeasons.byName(city.cinemas, renderedAt.toLocalDate))
+@defining(models.ListedVenues.named(city, allCinemas)) { listed =>
+@_sharedJsConfig(allCinemas, cinemaPills, listed.areas, oauthProviders, pinnedToday, controllers.CinemaSeasons.byName(listed.cinemas, renderedAt.toLocalDate))
+}
 @_sharedScripts(deferred = true)
 
 @* The listing's only heading. Visually hidden because the design opens straight

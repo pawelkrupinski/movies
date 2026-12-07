@@ -194,5 +194,5 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
 object UkScraperCatalog {
   /** Why no UK venue is scraped off flicks.co.uk. */
   def FlicksRetired: SourceRetired =
-    new SourceRetired("flicks.co.uk", "it has answered 403 to every route since 2026-12-02 (the owner retired it, 2026-12-03)")
+    new SourceRetired("flicks.co.uk", "it has answered 403 to every route since 2026-12-02 (the owner retired it, 2026-12-03)", LocalDate.of(2026, 12, 3))
 }

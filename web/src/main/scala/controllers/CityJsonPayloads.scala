@@ -55,9 +55,9 @@ final class CityJsonPayloads {
 
 object CityJsonPayloads {
 
-  /** The city's cinema universe + area grouping (static) — see [[ApiCityCinemas]]. */
-  def cinemas(city: City, today: LocalDate): ResponseBody =
-    ResponseBody.text(Json.stringify(Json.toJson(ApiCityCinemas.from(city, today))))
+  /** The city's listed cinemas + area grouping — see [[ApiCityCinemas]] and [[models.ListedVenues]]. */
+  def cinemas(venues: models.ListedVenues, today: LocalDate): ResponseBody =
+    ResponseBody.text(Json.stringify(Json.toJson(ApiCityCinemas.from(venues, today))))
 
   /** How many days from today a listing request wants, or `None` for everything.
    *

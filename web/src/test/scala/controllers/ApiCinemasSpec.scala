@@ -36,7 +36,8 @@ class ApiCinemasSpec extends AnyFlatSpec with Matchers {
     status(result) shouldBe OK
     val json  = Json.parse(contentAsString(result))
     val cinemas = (json \ "cinemas").as[Seq[String]]
-    cinemas shouldBe models.London.cinemaDisplayNames
+    // The test corpus shows nothing, so the unscraped venues (`models.UnscrapedVenues`) are off the list; every scraped one is on it.
+    cinemas shouldBe models.London.cinemas.map(_.displayName).filterNot(models.UnscrapedVenues.names)
 
     val areas = (json \ "areas").as[Seq[play.api.libs.json.JsValue]]
     areas.map(a => (a \ "name").as[String]) shouldBe Seq("Central", "North", "East", "South", "West")
@@ -46,6 +47,19 @@ class ApiCinemasSpec extends AnyFlatSpec with Matchers {
     val grouped = areas.flatMap(a => (a \ "cinemas").as[Seq[String]])
     grouped.toSet shouldBe cinemas.toSet
     grouped.distinct should have size grouped.size.toLong.toInt
+  }
+
+  // An unscraped venue (`models.UnscrapedVenues`: its source retired, no scraper yet) keeps its stored showtimes until
+  // they pass, then drops from the list; a scraped venue with none stays (`models.ListedVenues`).
+  "apiCinemas for London" should "drop an unscraped venue with no showtime to come and keep every scraped one" in {
+    val unscraped = models.UnscrapedVenues.names
+    val dropped   = models.London.cinemas.filter(c => unscraped(c.displayName)).map(_.displayName)
+    dropped should not be empty
+    val json    = Json.parse(contentAsString(controller(models.Country.UnitedKingdom).api.apiCinemas("london")(FakeRequest())))
+    val listed  = (json \ "cinemas").as[Seq[String]]
+    listed should contain noElementsOf dropped
+    listed.toSet shouldBe (models.London.cinemaDisplayNames.toSet -- dropped)
+    (json \ "areas").as[Seq[play.api.libs.json.JsValue]].flatMap(a => (a \ "cinemas").as[Seq[String]]) should contain noElementsOf dropped
   }
 
   "apiCinemas for a US page" should "list its own venues flat, with no areas" in {

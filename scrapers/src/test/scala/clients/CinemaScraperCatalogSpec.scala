@@ -369,6 +369,28 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
   }
 
+  // THE LIST of unscraped venues (`models.UnscrapedVenues`, every country) is the catalog's own answer, written down: users'
+  // lists drop an unscraped venue once its showtimes pass (`models.ListedVenues`), so the venue must stay recorded
+  // somewhere. A venue that gets a scraper, or loses its source, fails this until the file is regenerated:
+  // `UNSCRAPED_VENUES_REGEN=1 sbt "scrapers/testOnly clients.CinemaScraperCatalogSpec -- -z unscraped"`.
+  it should "hold the checked list of unscraped venues equal to the venues awaiting a source" in {
+    val rows = catalog().all.filter(_.awaitingSource).map { scraper =>
+      val retirement = scraper match {
+        case retired: services.cinemas.common.RetiredSourceScraper => retired.retirement
+        case other => fail(s"${other.cinema.displayName} awaits a source but is no RetiredSourceScraper: say why and since when")
+      }
+      val country = City.forCinema(scraper.cinema).value.country.code
+      Seq(country, scraper.cinema.displayName, retirement.source, retirement.since.toString, retirement.why).mkString("\t")
+    }.sorted
+    if (sys.env.contains("UNSCRAPED_VENUES_REGEN"))
+      java.nio.file.Files.writeString(java.nio.file.Path.of("common/src/main/resources/unscraped-venues.tsv"),
+        rows.map(_ + "\n").mkString, java.nio.charset.StandardCharsets.UTF_8)
+    else {
+      val checked = UnscrapedVenues.all.map(v => Seq(v.country, v.venue, v.source, v.since.toString, v.why).mkString("\t")).sorted
+      checked shouldBe rows
+    }
+  }
+
   // The Leatherhead, Tivoli Wimborne, Whitby Pavilion, UPP Oxford, Northampton Filmhouse and Gulbenkian left flicks.co.uk for their own sites (2026-12-06).
   it should "scrape six venues that left the retired flicks.co.uk from their own sites" in {
     val c = catalog(flicks = new ScriptedByUrlHttpFetch(_ => "<html></html>"))

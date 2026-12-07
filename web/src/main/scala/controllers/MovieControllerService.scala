@@ -283,6 +283,11 @@ object MovieControllerService {
    *  `pointer: coarse`. */
   val LargeCityShowtimeThreshold = 10000
 
+  /** The venues of `city` its lists hold, as of the instant `schedules` were cut at: the one decision the web page, its
+   *  filter and `/api/cinemas` (iOS and Android) share, so the three never disagree ([[ListedVenues]]). */
+  def listedVenues(city: City, schedules: Seq[FilmSchedule]): ListedVenues =
+    ListedVenues.of(city, schedules.iterator.flatMap(_.showings).flatMap(_._2).filter(_.showtimes.nonEmpty).map(_.cinema).toSet)
+
   /** Total individual showtimes across every film/date/cinema in `schedules` —
    *  the size the day carousel actually has to clone per swipe. */
   def totalShowtimes(schedules: Seq[FilmSchedule]): Int = {

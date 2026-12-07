@@ -93,7 +93,7 @@ class DecoratorTransparencySpec extends AnyFlatSpec with Matchers {
     // A venue whose only source was retired: never scheduled, so whether it awaits one, its single attempt and its
     // lack of a chunk fan-out are its own; everything else is the retired client's.
     classOf[RetiredSourceScraper] -> ((d: CinemaScraper) => new RetiredSourceScraper(d, new DetailEnricher {
-      def cinema = d.cinema; def detailGroup = "retired"; def fetchFilmDetail(ref: String) = None }, new SourceRetired("x", "y")),
+      def cinema = d.cinema; def detailGroup = "retired"; def fetchFilmDetail(ref: String) = None }, new SourceRetired("x", "y", java.time.LocalDate.of(2026, 12, 3))),
       Set("awaitingSource", "maxFetchAttempts", "chunkedScraper"))
   )
 

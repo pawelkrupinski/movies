@@ -13,7 +13,7 @@ class SharedJsConfigViewSpec extends AnyFlatSpec with Matchers {
 
   "the inline JS config" should "keep a cinema name containing </script> inside its script element" in {
     val hostile = "Kino</script><script>alert(1)</script>"
-    val html    = views.html._sharedJsConfig(Seq(hostile), Map(hostile -> "pill"), Set.empty).body
+    val html    = views.html._sharedJsConfig(Seq(hostile), Map(hostile -> "pill"), Nil, Set.empty).body
     html should not include "</script><script>alert(1)"
     // Still the same string once the browser parses the literal.
     html should include ("Kino\\u003c/script>\\u003cscript>alert(1)\\u003c/script>")

@@ -1,4 +1,4 @@
-@(allCinemas: Seq[String], cinemaPills: Map[String, String], oauthProviders: Set[String], pinnedToday: Option[java.time.LocalDate] = None, cinemaSeasons: play.api.libs.json.JsObject = play.api.libs.json.JsObject.empty)(implicit city: models.City, messages: play.api.i18n.Messages)
+@(allCinemas: Seq[String], cinemaPills: Map[String, String], cinemaAreas: Seq[models.CinemaAreaGroup], oauthProviders: Set[String], pinnedToday: Option[java.time.LocalDate] = None, cinemaSeasons: play.api.libs.json.JsObject = play.api.libs.json.JsObject.empty)(implicit city: models.City, messages: play.api.i18n.Messages)
 @*
    Inline-`<script>` block that emits the page-bound JS constants
    the shared scripts (`js/shared/`, `_sharedScripts`) read at top level:
@@ -27,7 +27,7 @@
      districts; empty for a flat city, in which case the picker renders one plain
      list. `window.`-scoped (not a lexical const) so buildCinemaPanel reads it and
      tests can override. *@
-  window.CINEMA_AREAS       = @controllers.ScriptJson.embed(play.api.libs.json.Json.toJson(city.areas.map(g => play.api.libs.json.Json.obj("name" -> g.area.label, "slug" -> g.area.slug, "cinemas" -> g.cinemaDisplayNames))));
+  window.CINEMA_AREAS       = @controllers.ScriptJson.embed(play.api.libs.json.Json.toJson(cinemaAreas.map(g => play.api.libs.json.Json.obj("name" -> g.area.label, "slug" -> g.area.slug, "cinemas" -> g.cinemaDisplayNames))));
   @* The page's seasonal venues (open-air, drive-in) by name: `{opens, closes, offSeason}`,
      `offSeason` decided on the server's clock (`controllers.CinemaSeasons`) so the filter
      panel never re-derives it. Emitted only where there are any; `cinemas.js` reads
