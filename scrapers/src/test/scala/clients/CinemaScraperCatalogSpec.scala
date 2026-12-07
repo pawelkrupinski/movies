@@ -439,6 +439,13 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     }
   }
 
+  // Haslemere Hall moved to its Monad box office, the platform Mareel reads too (one client, a film category's path each).
+  it should "read Haslemere Hall off its Monad box office" in {
+    val scraper = catalog().all.find(_.cinema == UkRoster("HaslemereHallCinema")).value
+    scraper.awaitingSource shouldBe false
+    scraper.scrapeHosts shouldBe Set("www.haslemerehall.co.uk")
+  }
+
   // Fourteen of those venues are Curzon's, read off its Vista ocapi (`CurzonClientSpec`): Curzon Chelsea has no venue
   // here, and Clevedon has no site in Curzon's own roster (Sea Containers sells through Veezi's sessions pages).
   it should "read the Curzon venues off Curzon's Vista ocapi, as a chain no longer awaiting a source" in {

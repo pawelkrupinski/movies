@@ -512,7 +512,7 @@ CromartyCinema	flicks	cromarty-cinema-cromarty
 EdenCourtTheatreInverness	flicks	eden-court-theatre-inverness	
 HighlandCinemaFortWilliam	indy	25|https://tickets.highlandcinema.co.uk	highland-cinema-fort-william
 LASPortRighArosCinemaPortree	indy	26|https://tickets.lasportrigh.co.uk	aros-portree
-MareelLerwickShetlandIslands	mareelLerwick	https://tickets.shetlandarts.org	mareel-lerwick-shetland-islands
+MareelLerwickShetlandIslands	monadBoxOffice	https://tickets.shetlandarts.org|/sales/categories/film	mareel-lerwick-shetland-islands
 MerlinCinemaThurso	admitOneSchedule	https://thurso.merlincinemas.co.uk/	merlin-thurso
 PhoenixKirkwallOkneyIslands	pickaquoyKirkwall	https://www.pickaquoy.co.uk	phoenix-kirkwall-okney-islands
 SpeyValleyCinemaAviemore	flicks	spey-valley-aviemore	
@@ -806,7 +806,7 @@ ChiddingfoldVillageHallCinema	chiddingfoldCinema	https://www.chiddingfoldcinema.
 CineworldAldershot	cineworld	x0njx-cineworld-cinema-aldershot	cineworld-aldershot
 EverymanCinemaOxted	everyman	X070Y	everyman-cinema-oxted
 EverymanCinemaReigate	everyman	X070X	everyman-cinema-reigate
-HaslemereHallCinema	flicks	haslemere-hall-cinema	
+HaslemereHallCinema	monadBoxOffice	https://www.haslemerehall.co.uk|/sales/genres/cinema	haslemere-hall-cinema
 OdeonCinemaGuildford	odeon	510	odeon-cinema-guildford
 ReelCinemasFarnham	reelJacro	https://reelcinemas.co.uk/farnham-surrey	reel-cinemas-farnham
 TheLightRedhill	glitterfish	https://redhill.thelight.co.uk	the-light-redhill

@@ -8,7 +8,7 @@ import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.uk.{MareelLerwickClient, MareelLerwickParser}
+import services.cinemas.uk.{MonadBoxOfficeClient, MonadBoxOfficeParser}
 
 import scala.jdk.CollectionConverters.*
 
@@ -26,7 +26,7 @@ class MareelLerwickSpec extends AnyFlatSpec with Matchers with OptionValues {
     override def post(url: String, body: String, contentType: String): String = { asked.add(s"POST $url $body"); super.post(url, body, contentType) }
   }
   private val cinema = UkRoster("MareelLerwickShetlandIslands")
-  private def client(now: String) = new MareelLerwickClient(http, base, cinema, () => Instant.parse(now))
+  private def client(now: String) = new MonadBoxOfficeClient(http, base, "/sales/categories/film", cinema, () => Instant.parse(now))
   private val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
   private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
@@ -83,8 +83,8 @@ class MareelLerwickSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   it should "fail on a list that was paged, and on a page that embeds no folder" in {
     val paged = """{"d":{"Results":[],"Count":23,"Pages":1,"Page":0,"PageSize":100}}"""
-    an[IllegalArgumentException] should be thrownBy MareelLerwickParser.filmPaths(paged)
-    an[IllegalArgumentException] should be thrownBy MareelLerwickParser.filmFolderId("<html>maintenance</html>")
-    an[IllegalArgumentException] should be thrownBy MareelLerwickParser.film("<html>maintenance</html>", base, base, cinema, LocalDate.of(2026, 12, 7))
+    an[IllegalArgumentException] should be thrownBy MonadBoxOfficeParser.filmPaths("/sales/categories/film", paged)
+    an[IllegalArgumentException] should be thrownBy MonadBoxOfficeParser.filmFolderId("<html>maintenance</html>")
+    an[IllegalArgumentException] should be thrownBy MonadBoxOfficeParser.film("<html>maintenance</html>", base, base, cinema, LocalDate.of(2026, 12, 7))
   }
 }

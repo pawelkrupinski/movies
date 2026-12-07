@@ -84,7 +84,7 @@ PRIMARY_ARGS = {
     "marketHallBrynmawr": ("origin",),
     "broadwayLetchworth": ("origin",),
     "crossHandsHall": ("origin",),
-    "mareelLerwick": ("origin",),
+    "monadBoxOffice": ("origin", "category"),
     "squarespaceCinema": ("origin", "path"),
     "veeziSessions": ("origin", "siteTokens"),
     "leighFilmFactory": ("origin",),
