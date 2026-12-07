@@ -29,11 +29,13 @@ TOOL = cli_harness.tool_path("scripts/identity_ci_run.py", "scripts/identity-ci-
 # listed (through the caller's --jq, as gh applies it), read as ci-wait reads it ($CONCLUSION), and its artifacts
 # ($ARTIFACT) downloaded
 GH = r'''
-import shutil, subprocess
+import shutil, subprocess, time
 def flag(name):
     return argv[argv.index(name) + 1] if name in argv else ""
 verb = " ".join(argv[:2])
 if verb == "workflow run":
+    if env.get("KILL_PARENT"):
+        os.kill(os.getppid(), 15); time.sleep(30)
     with open(env["DISPATCHES"], "a") as f:
         f.write(json.dumps(argv) + "\n")
     exit(0 if env.get("DISPATCH_OK") else 1)
@@ -61,6 +63,10 @@ exit(1)
 # git: the real one, but a measure/ push says when another push was under way meanwhile (an overlap), or -- with
 # $REJECT -- is rejected the way the remote rejected the racing ones
 GIT = '''#!/usr/bin/env bash
+if [ "$1" = push ] && [[ " $* " == *--delete* ]] && [ -n "${DELETE_FAILS_ONCE:-}" ] && mkdir "%(pushes)s/delete-refused" 2>/dev/null; then
+  echo "fatal: unable to access 'origin': Could not resolve host" >&2
+  exit 128
+fi
 if [ "$1" = push ] && [[ " $* " == *refs/heads/measure/* ]] && [[ " $* " != *--delete* ]]; then
   if [ -n "${REJECT:-}" ]; then
     echo "error: files './objects/tmp_objdir-incoming-x/pack/pack-1.keep' and './objects/pack/pack-1.keep' differ in contents" >&2
@@ -135,6 +141,22 @@ class IdentityCiRunTest(cli_harness.ToolCase):
                 if line.startswith("identity-ci-run: ")]
         self.assertEqual(["identity-ci-run: could not push measure/B: remote rejected (unable to migrate objects to "
                           "permanent storage)"], said)
+
+    def test_a_dispatch_no_run_answers_leaves_no_measure_branch_behind(self) -> None:
+        # gh took the dispatch but lists no run of the pushed commit: nothing would ever delete the branch
+        done = self.ci_run("--no-wait", DISPATCH_OK="1", DISPATCH_FIND_SECONDS="1", TIP="0" * 40)
+        self.assertEqual(2, done.code, done.stderr)
+        self.assertEqual("", self.measure_branches())
+
+    def test_a_terminated_run_leaves_no_measure_branch_behind(self) -> None:
+        done = self.ci_run("--no-wait", KILL_PARENT="1", DISPATCH_OK="1")
+        self.assertNotEqual(0, done.code, done.stderr)
+        self.assertEqual("", self.measure_branches())
+
+    def test_a_branch_the_remote_would_not_delete_at_first_is_deleted_by_the_second_ask(self) -> None:
+        done = self.ci_run("--no-wait", DELETE_FAILS_ONCE="1")  # the dispatch is refused: the branch goes, one delete lost
+        self.assertEqual(2, done.code, done.stderr)
+        self.assertEqual("", self.measure_branches())
 
     def test_each_command_is_a_job_of_its_own(self) -> None:
         self.ci_run("--command", "runMain Bench de --older a", "--command", "runMain Bench uk", "--", "worker/run x")

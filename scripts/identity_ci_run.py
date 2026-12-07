@@ -29,6 +29,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import signal
 import sys
 import tempfile
 from dataclasses import dataclass, field
@@ -183,28 +184,37 @@ class CiRun:
         return push
 
     def dispatched(self, commit: str, push: str) -> str:
-        """Before the dispatch the branch is ours to delete; after it, the run's."""
+        """The branch is ours to delete until a run of it is found: ANY failure before that -- a push the remote
+        rejects, a refused dispatch, a dispatch no run answers (nothing then deletes the branch), an interrupt, a
+        SIGTERM (main turns it into an exit) -- deletes it, so no failure strands a measure/ branch on the remote."""
         self.branch = self.ci.branch(commit)
-        error = self.ci.push(self.remote, push, self.branch)  # one measure/ push at a time on this machine
-        if error is not None:
-            self.delete_branch()
-            raise Die(f"could not push {self.branch}: {error}")
-        say(f"pushed {self.branch}")
-        inputs = ["-f", f"recording={self.o.recording}", "-f", f"countries={self.o.countries}",
-                  "-f", f"command={chr(10).join(self.o.commands)}", "-f", f"heap={self.o.heap}"]
         try:
-            run = self.ci.dispatch(WORKFLOW, self.branch, push, f"{TOOL} {commit[:9]}", inputs)
-        except identity_dispatch.DispatchFailed as e:
-            if not str(e).startswith("dispatched"):
-                self.delete_branch()
-            raise Die(str(e)) from None
+            run = self.pushed_and_dispatched(commit, push)
+        except BaseException:
+            self.delete_branch()
+            raise
         url = (self.github.read(["run", "view", run, "--json", "url", "--jq", ".url"], self.gh_timeout, quiet=True)
                or "").strip()
         say(f"run {url or run} (it deletes {self.branch} when it ends)")
         return run
 
+    def pushed_and_dispatched(self, commit: str, push: str) -> str:
+        error = self.ci.push(self.remote, push, self.branch)  # one measure/ push at a time on this machine
+        if error is not None:
+            raise Die(f"could not push {self.branch}: {error}")
+        say(f"pushed {self.branch}")
+        inputs = ["-f", f"recording={self.o.recording}", "-f", f"countries={self.o.countries}",
+                  "-f", f"command={chr(10).join(self.o.commands)}", "-f", f"heap={self.o.heap}"]
+        try:
+            return self.ci.dispatch(WORKFLOW, self.branch, push, f"{TOOL} {commit[:9]}", inputs)
+        except identity_dispatch.DispatchFailed as e:
+            raise Die(str(e)) from None
+
     def delete_branch(self) -> None:
-        self.git.ok("push", "-q", self.remote, "--delete", f"refs/heads/{self.branch}", timeout=120, quiet=True)
+        """Asked twice; said when the remote still holds it (a stray branch is for its owner to delete)."""
+        command = ["push", "-q", self.remote, "--delete", f"refs/heads/{self.branch}"]
+        if not (self.git.ok(*command, timeout=120, quiet=True) or self.git.ok(*command, timeout=120, quiet=True)):
+            say(f"could not delete {self.branch}: git push {self.remote} --delete {self.branch}")
 
     def lay(self, run: str) -> None:
         top = (self.git.out("rev-parse", "--show-toplevel", quiet=True) or os.getcwd()).strip()
@@ -222,6 +232,7 @@ def main(argv: List[str], env: Dict[str, str]) -> int:
         o = parse(argv)
         if o is None:
             return 0
+        signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(128 + signum))  # unwinds, so the branch is deleted
         return CiRun(o, env, tool_process.SubprocessRunner()).main()
     except UsageError as e:
         say(str(e))
