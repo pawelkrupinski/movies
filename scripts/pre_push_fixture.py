@@ -53,9 +53,10 @@ BUILD = "\n".join([
     '  "heavy2" -> Set("scripts.HeavyTwoSpec"))',
     "lazy val HeavySuites: Set[String] = HeavyRows.values.flatten.toSet",
     'lazy val WorkerRestSuites: Set[String] = Set("scripts.RestShardSpec")',
-    "lazy val workerRowSettings = rowSettings(\"WORKER_ROW\", Test, Seq(",
+    "lazy val workerRows: Seq[(String, String => Boolean)] = Seq(",
     '  "identity"  -> (suite => !HeavySuites(suite) &&',
-    '    Seq("services.identity.", "scripts.", "tools.").exists(suite.startsWith))))',
+    '    Seq("services.identity.", "scripts.", "tools.").exists(suite.startsWith)))',
+    "lazy val workerRowSettings = rowSettings(\"WORKER_ROW\", Test, workerRows)",
     "",
     'addCommandAlias("e2eCorpus",   "e2e/Test/testOnly services.movies.FilmScheduleEndToEndSpec")',
     ""])

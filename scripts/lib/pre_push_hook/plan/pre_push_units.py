@@ -103,7 +103,7 @@ def own_code_modules(changed: Iterable[str]) -> List[str]:
 
 QUOTED = re.compile(r'"([^"]*)"')
 BLOCKS = (("^lazy val HeavyRows", "heavy"), ("^lazy val HeavySuites", ""), ("^lazy val WorkerRestSuites", "rest"),
-          ("^lazy val workerRowSettings", "row"))
+          ("^lazy val workerRows", "row"))
 
 
 def next_block(line: str, block: str) -> str:
@@ -129,7 +129,7 @@ def line_rows(line: str, block: str) -> Tuple[List[Tuple[str, str]], str]:
         rows += quoted(block, line)
     if block == "rest" and re.search(r"\)\s*(//.*)?$", line):
         block = ""
-    if block == "row" and re.match(r"^\S", line) and not line.startswith("lazy val workerRowSettings"):
+    if block == "row" and re.match(r"^\S", line) and not line.startswith("lazy val workerRows"):
         block = ""
     return rows, block
 
