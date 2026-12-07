@@ -39,7 +39,7 @@ limit	distance-min-types	8
 limit	distance-measure	2
 limit	datafanout	15
 limit	databag	9
-module-edge	common->base	72
+module-edge	common->base	71
 module-edge	common->geodata	14
 module-edge	common->http	68
 module-edge	http->base	10

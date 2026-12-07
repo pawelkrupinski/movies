@@ -6,7 +6,6 @@ import play.api.Logging
 import services.evidence.LatestTitleYear
 import services.titles.TitleNormalizer
 import tools.Stoppable
-import tools.concurrent.KeyedSerial
 
 /**
  * Caffeine-backed `MovieCache` with write-through to `MovieRepository`.
@@ -81,10 +80,9 @@ class CaffeineMovieCache(
   // when its chain goes idle, so the memory is bounded by the titles in flight.
 
   /** Runs `body` after every earlier read-modify-write on rows whose
-   *  normalised cleanTitle matches `cleanTitle`, handed the title it holds. A body that takes the same title again passes
-   *  that on as `held`, and runs at once instead of waiting on itself. */
-  private[services] def withTitleLock[A](cleanTitle: String, held: KeyedSerial.Held[String])(body: KeyedSerial.Held[String] => A): A =
-    titleWrites.run(Seq(normalizer.sanitize(cleanTitle)), held)(body)
+   *  normalised cleanTitle matches `cleanTitle`. Not reentrant: no body takes the same title again. */
+  private[services] def withTitleLock[A](cleanTitle: String)(body: => A): A =
+    titleWrites.run(Seq(normalizer.sanitize(cleanTitle)))(body)
 
   def onChanged(listener: FilmId => Unit): Unit = resident.onChanged(listener)
 
@@ -117,7 +115,7 @@ class CaffeineMovieCache(
   private[services] def patchProjected(id: FilmId, key: CacheKey, before: MovieRecord, after: MovieRecord,
                                        only: Option[Set[Source]]): WriteOutcome = {
     val patched = CacheWrites.patchable(repository.hasScreenings, repository.hasSlots, before, after) &&
-      withTitleLock(key.cleanTitle)(_ => writes.patch(id, key, before, after, only))
+      withTitleLock(key.cleanTitle)(writes.patch(id, key, before, after, only))
     Option.when(patched)(WriteOutcome.Written).getOrElse(writeProjected(id, key, after))
   }
 
@@ -177,12 +175,12 @@ class CaffeineMovieCache(
 
   /** The read-modify-write both [[putIfPresent]] and [[putSlotsIfPresent]] make of a resident row.
    *
-   *  Serialised under the per-title lock that `recordCinemaScrape` and `rekey` also hold.
+   *  Serialised under the per-title lock that [[patchProjected]] and [[invalidateIf]] also hold.
    *  Caffeine's `computeIfPresent` is atomic for a single KEY, but a rating update racing a
-   *  concurrent `rekey` (which invalidates the old key and re-puts under a new one) could land on a
-   *  key being torn out from under it — the write silently lost. Sharing the title lock (reentrant;
-   *  always acquired before Caffeine's compute lock, so the order stays title→Caffeine and can't
-   *  deadlock) makes every read-modify-write on a row — scrape, rekey, rating — mutually exclusive.
+   *  concurrent re-key (the old key dropped and the row put under a new one) could land on a
+   *  key being torn out from under it — the write silently lost. Sharing the title lock (taken
+   *  before Caffeine's compute lock, so the order stays title→Caffeine and can't deadlock)
+   *  makes every read-modify-write on a row — projection, invalidation, rating — mutually exclusive.
    *  The slow rating HTTP fetch already happened in the caller; only the cache write is held here.
    *
    *  `compute` runs inside Caffeine's compute lock on the resident row: the row to keep resident and
@@ -194,7 +192,7 @@ class CaffeineMovieCache(
    *  Caffeine's own lock, so it cannot go through `store`, and need not. */
   private def updateResident[W](key: CacheKey)(compute: MovieRecord => Option[(MovieRecord, W)])(
       persist: (FilmId, MovieRecord, MovieRecord, W) => Boolean): Boolean =
-    withTitleLock(key.cleanTitle) { _ => fencingResident(key) {
+    withTitleLock(key.cleanTitle) { fencingResident(key) {
       val before = new java.util.concurrent.atomic.AtomicReference[MovieRecord]()
       val work   = new java.util.concurrent.atomic.AtomicReference[W]()
       val updated = computeResident(key) { current =>
@@ -260,7 +258,7 @@ class CaffeineMovieCache(
   private[services] def invalidate(key: CacheKey)(using LatestTitleYear): Unit = writes.invalidate(key, storedId(key))
 
   private[services] override def invalidateIf(key: CacheKey)(gone: MovieRecord => Boolean)(using LatestTitleYear): Boolean =
-    withTitleLock(key.cleanTitle)(_ => get(key).forall(gone) && writes.deleteAt(key, storedId(key)))
+    withTitleLock(key.cleanTitle)(get(key).forall(gone) && writes.deleteAt(key, storedId(key)))
 
   /** The id of the row the store holds at `key`, when it answers. */
   private def storedId(key: CacheKey)(using LatestTitleYear): Option[FilmId] = repository.findByKeyChecked(key).answered.map(_.id)
