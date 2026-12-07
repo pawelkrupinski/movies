@@ -717,7 +717,6 @@
    {"object": "VueCinemasNorthampton", "displayName": "Vue Cinemas Northampton", "pillName": "Vue Northampton", "flicks": "vue-cinemas-northampton", "primary": ["vue", "10005"]}
   ]},
   {"group": "central-scotland", "venues": [
-   {"object": "ChalmersAlloaCinema", "displayName": "Chalmers Alloa Cinema", "pillName": "Chalmers Alloa", "flicks": "chalmers-alloa-cinema"},
    {"object": "CineworldFalkirk", "displayName": "Cineworld Falkirk", "pillName": "Cineworld Falkirk", "flicks": "cineworld-falkirk", "primary": ["cineworld", "x06xa-cineworld-cinema-falkirk"]},
    {"object": "HippodromeBoNess", "displayName": "Hippodrome Bo'ness", "pillName": "Hippodrome Bo'ness", "flicks": "hippodrome-bo-ness", "primary": ["spektrix", "falkirkcommunitytrust", "Hippodrome"]},
    {"object": "MacrobertArtCentreStirling", "displayName": "Macrobert Art Centre Stirling", "pillName": "Macrobert Art Centre Stirling", "flicks": "macrobert-art-centre-stirling", "primary": ["spektrix", "macrobert"]},

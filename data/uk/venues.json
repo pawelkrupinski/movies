@@ -468,15 +468,6 @@
   "lon": 1.14971
  },
  {
-  "flicksSlug": "chalmers-alloa-cinema",
-  "cinemaObject": "ChalmersAlloaCinema",
-  "displayName": "Chalmers Alloa Cinema",
-  "town": "Alloa",
-  "address": "CHALMERS CHURCH, BANK STREET, ALLOA, CLACKMANNANSHIRE FK10 1HP",
-  "lat": 56.11384,
-  "lon": -3.79328
- },
- {
   "flicksSlug": "chalmers-arbroath-cinema",
   "cinemaObject": "ChalmersFilmhouseArbroath",
   "displayName": "Chalmers Filmhouse Arbroath",

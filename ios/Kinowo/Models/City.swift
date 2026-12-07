@@ -524,7 +524,7 @@ struct City: Codable, Hashable {
         City(slug: "st-helier", name: "St Helier", lat: 49.1880, lon: -2.1049, country: "uk", region: "Crown Dependencies"),
         City(slug: "st-neots", name: "St Neots area", lat: 52.2167, lon: -0.2667, country: "uk", region: "England", subregion: "Cambridgeshire"),
         City(slug: "st-peter-port", name: "St Peter Port area", lat: 49.4598, lon: -2.5353, country: "uk", region: "Crown Dependencies"),
-        City(slug: "stirling", name: "Stirling area", lat: 56.1190, lon: -3.9368, country: "uk", region: "Scotland"),
+        City(slug: "stirling", name: "Stirling", lat: 56.1190, lon: -3.9368, country: "uk", region: "Scotland"),
         City(slug: "stockton-on-tees", name: "Stockton-on-Tees", lat: 54.5685, lon: -1.3187, country: "uk", region: "England", subregion: "County Durham"),
         City(slug: "stornoway", name: "Stornoway", lat: 58.2092, lon: -6.3865, country: "uk", region: "Scotland"),
         City(slug: "stroud", name: "Stroud area", lat: 51.7500, lon: -2.2000, country: "uk", region: "England", subregion: "Gloucestershire"),

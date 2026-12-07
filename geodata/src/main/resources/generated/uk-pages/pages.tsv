@@ -237,7 +237,7 @@ st-austell	St Austell	50.3425	-4.7744	England	Cornwall	true	St Austell|Bodmin|Wa
 st-helier	St Helier	49.188	-2.1049	Crown Dependencies	Jersey	false	St Helier	CineworldStHelierJersey
 st-neots	St Neots	52.2167	-0.2667	England	Cambridgeshire	true	St Neots|Huntingdon	CineworldHuntingdon|CineworldStNeots
 st-peter-port	St Peter Port	49.4598	-2.5353	Crown Dependencies	Guernsey	true	St Peter Port|Forest	BeauSejourLeisureCentreGuernsey|TheMallardCinemaGuernsey
-stirling	Stirling	56.119	-3.9368	Scotland	Central Scotland	true	Stirling|Alloa	ChalmersAlloaCinema|MacrobertArtCentreStirling|VueCinemasStirling
+stirling	Stirling	56.119	-3.9368	Scotland	Central Scotland	false	Stirling	MacrobertArtCentreStirling|VueCinemasStirling
 stockton-on-tees	Stockton-on-Tees	54.5685	-1.3187	England	County Durham	false	Stockton-on-Tees	ARCStocktonOnTees|ShowcaseCinemaDeLuxTeesside
 stornoway	Stornoway	58.2092	-6.3865	Scotland	Western Isles	false	Stornoway	AnLanntairArtsCentreStornowayIsleOfLewis
 stroud	Stroud	51.75	-2.2	England	Gloucestershire	true	Stroud|Tewkesbury|Cinderford|Wotton-under-Edge	ElectricPictureHouseWottonUnderEdge|PalaceCinemaCinderford|RosesTheatreTewkesbury|VueCinemasStroud

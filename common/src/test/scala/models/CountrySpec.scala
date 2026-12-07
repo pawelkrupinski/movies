@@ -77,10 +77,14 @@ class CountrySpec extends AnyFlatSpec with Matchers {
   // Apr 2024; Palace Devizes, since 2021; Belmont, Oct 2022, only "targeted" for late
   // 2027) and two never were public cinemas (Blyth's Phoenix is a live theatre,
   // Heckfield Place a hotel's screening room for guests). Rich Mix only paused, so it stays.
+  // Rechecked 2026-12-07: Chalmers Alloa Cinema closed for good (Alloa Cinema Ltd SC574010
+  // dissolved 28 Jan 2025 per Companies House; Cinema Treasures lists it closed; its site is an
+  // empty "Loading..." shell). The other flicks-sourced venues triaged as sourceless stay: none
+  // had a dated permanent-closure source (Fuse Prudhoe says "closing for the foreseeable future").
   it should "list none of the UK venues that closed or never were public cinemas" in {
     val names = Country.UnitedKingdom.cities.flatMap(_.cinemas).map(_.displayName).toSet
     names intersect Set("Watermans Art Centre Brentford", "Palace Cinema Devizes", "Belmont Filmhouse",
-      "Phoenix Cinema Blyth", "The Assembly at Heckfield Place") shouldBe empty
+      "Phoenix Cinema Blyth", "The Assembly at Heckfield Place", "Chalmers Alloa Cinema") shouldBe empty
     names should contain ("Rich Mix Shoreditch")
   }
 

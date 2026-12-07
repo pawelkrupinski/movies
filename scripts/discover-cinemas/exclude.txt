@@ -22,3 +22,4 @@ palace-cinema-devizes           # closed since Jul 2021 for renovation, no reope
 belmont-filmhouse-aberdeen      # closed Oct 2022 on administration; reopening only targeted for late 2027 (parliament.scot S6M-20677, Feb 2026)
 phoenix-cinema-blyth            # not a cinema: the Phoenix Theatre, a live/amateur theatre (charity 1149700), no film screenings
 the-assembly-at-heckfield-place # not a public cinema: a hotel screening room for resident guests and Friends of Heckfield (heckfieldplace.com)
+chalmers-alloa-cinema           # closed: Alloa Cinema Ltd (SC574010) dissolved 28 Jan 2025 (Companies House 2026-12-07); Cinema Treasures lists it closed; alloacinema.co.uk is an empty 'Loading...' shell
