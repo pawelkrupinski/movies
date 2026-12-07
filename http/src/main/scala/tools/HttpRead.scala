@@ -136,7 +136,10 @@ object HttpRead {
   /** A body that leads with markup where JSON was asked for is told to the fetch chain ([[HttpFetch.noteUnexpectedContent]]),
    *  which counts it as the source's `unexpected_content`; the read itself then fails as before. */
   private def noted[A](fetch: HttpFetch, url: String, body: String)(check: String => ReadOutcome[A]): ReadOutcome[A] = {
-    if (body.dropWhile(c => c.isWhitespace || c == '\uFEFF').startsWith("<")) fetch.noteUnexpectedContent(url)
+    MarkupBody.leads(body) match {
+      case true  => fetch.noteUnexpectedContent(url)
+      case false => ()
+    }
     check(body)
   }
 
@@ -215,4 +218,9 @@ object ChallengePage {
    *  API-style request with a JSON block. Each search reads at most [[SearchedChars]], so a body read twice (by
    *  `FallbackHttpFetch` choosing its route, then by the `HttpRead` helper parsing it) costs little. */
   def detect(body: String): Option[String] = Signatures.collectFirst { case (matches, v) if matches(body) => v }
+}
+
+/** The pure decision behind [[HttpFetch.noteUnexpectedContent]]: does a body lead with markup (after blanks and a BOM)? */
+object MarkupBody {
+  def leads(body: String): Boolean = body.dropWhile(c => c.isWhitespace || c == '\uFEFF').startsWith("<")
 }
