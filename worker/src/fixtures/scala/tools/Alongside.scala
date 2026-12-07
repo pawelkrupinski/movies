@@ -22,7 +22,7 @@ object Alongside {
   def start[A](label: String)(body: => A): Started[A] = {
     val result = Promise[A]()
     // A thread per unit of beside-work, named for the label in a thread dump (`label-0`).
-    tools.concurrent.DetachedTask.run(label)(() => { result.complete(Try(body)); () })
+    OffThreadInit.start(label) { result.complete(Try(body)); () }
     new Started(result)
   }
 
