@@ -45,7 +45,7 @@ export interface ReleaseDeps {
 export interface ReleaseOptions {
   readonly dryRun: boolean;
   readonly requested?: string;
-  readonly force?: boolean;
+  readonly force: boolean;
   readonly notes: Notes;
   readonly overwriteNotes: boolean;
   /** Release to this store only, leaving the other exactly as it is (a one-store fix while the other is in review). */
@@ -265,7 +265,7 @@ async function bumpMain(deps: ReleaseDeps, git: Git, worktree: string, version: 
       cwd: worktree,
       timeoutMs: 10 * MINUTE,
       env: { PREPUSH_SKIP: "ios" },
-      mergeStderr: true,
+      stderr: "merged",
     });
     if (push.code === 0) {
       const remote = (await git.run(["ls-remote", RELEASE_REMOTE, "refs/heads/main"])).split("\t")[0];
@@ -291,7 +291,7 @@ async function logged(deps: ReleaseDeps, argv: readonly string[], cwd: string, l
   const run = deps.run(argv, {
     cwd,
     timeoutMs: 90 * MINUTE,
-    mergeStderr: true,
+    stderr: "merged",
     ...(env ? { env } : {}),
     onLine: (line) => {
       written = written.then(() => file.append(line)).catch((error: unknown) => (writeFailure ??= error instanceof Error ? error : new Error("log write failed")));

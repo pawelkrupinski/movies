@@ -31,7 +31,7 @@ export interface PlanInput {
   readonly appUnchangedSince: (sha: string) => boolean;
   readonly requested?: string;
   /** Ship even when nothing in the app paths changed. */
-  readonly force?: boolean;
+  readonly force: boolean;
   /** Release to this store only: whether there is anything to do is judged by it alone. */
   readonly only?: Platform;
 }

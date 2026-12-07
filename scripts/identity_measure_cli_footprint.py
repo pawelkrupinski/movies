@@ -4,6 +4,7 @@ under the head's rules (services.movies.NormalizerTraceCheck, compiled in the he
 measure must decide."""
 from __future__ import annotations
 
+import enum
 import gzip
 import hashlib
 import json
@@ -46,6 +47,16 @@ def rule_path(path: str) -> bool:
         or (path.startswith(TITLE_RULES) and path.endswith(".scala"))
 
 
+class Readings(enum.Enum):
+    """What the normalizer-trace check said of a country's title readings."""
+    ALIKE = "every reading reads alike"
+    OTHERWISE = "a reading reads otherwise, or cannot be made again"
+    UNCHECKED = "the readings could not be checked"
+
+
+READ_AS = {False: Readings.ALIKE, True: Readings.OTHERWISE}
+
+
 class Footprint:
     def __init__(self, c: Context, paths: TakePaths, results: Results) -> None:
         self.c, self.paths, self.results = c, paths, results
@@ -65,9 +76,9 @@ class Footprint:
         moved: List[str] = []
         for cc, trace in traces:
             verdict = self.check(check, cc, trace, out)
-            if verdict is None:
+            if verdict is Readings.UNCHECKED:
                 return None
-            moved += [cc] if verdict else []
+            moved += [cc] if verdict is Readings.OTHERWISE else []
         if moved:
             say(f"footprint: {','.join(moved)} can move -- the full measure decides ({self.spent()}s spent)")
             return None
@@ -180,8 +191,8 @@ class Footprint:
             return None
         return [*words[1:], "-cp", words[0], "services.movies.NormalizerTraceCheck"]
 
-    def check(self, check: List[str], cc: str, trace: str, out: str) -> Optional[bool]:
-        """Whether the country's readings read otherwise (or cannot be made again); None when they could not be
+    def check(self, check: List[str], cc: str, trace: str, out: str) -> Readings:
+        """Whether the country's readings read otherwise (or cannot be made again); UNCHECKED when they could not be
         checked."""
         differ, log = os.path.join(out, f"differ-{cc}.tsv"), os.path.join(out, f"check-{cc}.txt")
         rc = self.c.runner.run(tool_process.Command([*check, "--out", differ, trace], self.c.env, log=log))
@@ -199,8 +210,8 @@ class Footprint:
         elif rc != 0:
             sys.stderr.write(text)
             say(f"footprint: {cc}'s readings could not be checked -- the full measure")
-            return None
-        return rc != 0
+            return Readings.UNCHECKED
+        return READ_AS[rc != 0]
 
     def unmoved(self, countries: List[str], out: str) -> int:
         """No take can move: the measure's own table, every footprint country unmoved."""

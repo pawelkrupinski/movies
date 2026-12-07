@@ -9,6 +9,7 @@ scripts stay: they write the takes the measurement reads. And what the takes che
 expected-matches.tsv is the ratchet's output, regenerated from the judgements)."""
 from __future__ import annotations
 
+import enum
 import os
 import re
 import tempfile
@@ -25,6 +26,16 @@ READ_BY_THE_CHECK = ("worker/src/it/**", "worker/src/test/scala/services/identit
                      "test/resources/fixtures/identity-unmatched/**",
                      "!test/resources/fixtures/identity-unmatched/expected-matches.tsv",
                      "!test/resources/fixtures/identity-judgements.tsv")
+
+
+class PathMatch(enum.Enum):
+    """What matches.sh said of a set of paths."""
+    MOVES = "some path can move a take"
+    NONE_MOVE = "no path can move a take"
+    UNKNOWN = "matches.sh failed"
+
+
+TAKE_MOVING_WORD = {"true": PathMatch.MOVES}  # matches.sh's word for "some path can move a take"
 
 
 class TakePaths:
@@ -50,11 +61,13 @@ class TakePaths:
             f.write("".join(line + "\n" for line in kept))
         return path
 
-    def matches(self, patterns: str, paths: List[str]) -> Optional[bool]:
-        """Whether any of `paths` is a take-moving path; None when matches.sh failed."""
+    def matches(self, patterns: str, paths: List[str]) -> PathMatch:
+        """Whether any of `paths` is a take-moving path; UNKNOWN when matches.sh failed."""
         done = self.c.runner.capture(tool_process.Command([MATCHES, patterns], self.c.env,
                                                           input="".join(p + "\n" for p in paths)))
-        return None if done.code != 0 else done.stdout.strip() == "true"
+        if done.code != 0:
+            return PathMatch.UNKNOWN
+        return TAKE_MOVING_WORD.get(done.stdout.strip(), PathMatch.NONE_MOVE)
 
     def changed(self, a: str, b: str) -> Optional[List[str]]:
         out = self.c.git.out("diff", "--name-only", "--no-renames", a, b, quiet=True)
@@ -62,7 +75,7 @@ class TakePaths:
 
     def moving(self, a: str, b: str, patterns: str) -> List[str]:
         """The files a..b changed that can move a take."""
-        return [f for f in self.changed(a, b) or [] if self.matches(patterns, [f])]
+        return [f for f in self.changed(a, b) or [] if self.matches(patterns, [f]) is PathMatch.MOVES]
 
     def change_id(self, base: str, head: str, patterns: str) -> str:
         """base..head as one patch-id over its take-moving files; "empty" when it touches none; "" when none is made."""
@@ -127,7 +140,7 @@ class TakePaths:
 
     def unmoved(self, a: str, b: str, patterns: str) -> bool:
         files = self.changed(a, b)
-        return files is not None and self.matches(patterns, files) is False
+        return files is not None and self.matches(patterns, files) is PathMatch.NONE_MOVE
 
     def footprint(self, base: str, head: str) -> str:
         """The countries the change can move a take in, in the tools' order; empty when none."""

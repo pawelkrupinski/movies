@@ -22,7 +22,8 @@ sys.path.insert(0, os.path.join(HERE, "lib"))
 from seams.tool_clock import ManualClock  # noqa: E402
 
 A, B, C = "a" * 40, "b" * 40, "c" * 40  # three commits on main, in order: A, then B, then C
-DESCENDS = {(A, B): True, (A, C): True, (B, C): True, (B, A): False, (C, A): False, (C, B): False}
+Y, N = ci_wait.Ancestry.DESCENDS, ci_wait.Ancestry.DIVERGES
+DESCENDS = {(A, B): Y, (A, C): Y, (B, C): Y, (B, A): N, (C, A): N, (C, B): N}
 
 
 def run(id, sha=A, status="completed", conclusion="success", workflow="Main", created="2026-10-15T10:00:00Z",
@@ -55,7 +56,7 @@ class Gh:
         return 0, answer if isinstance(answer, str) else json.dumps(answer)
 
 
-def wait(argv, gh, git=lambda a, b: DESCENDS.get((a, b))):
+def wait(argv, gh, git=lambda a, b: DESCENDS.get((a, b), ci_wait.Ancestry.UNKNOWN)):
     out, err = io.StringIO(), io.StringIO()
     with redirect_stdout(out), redirect_stderr(err):
         status = ci_wait.main(argv + ["--interval", "30s"], gh=gh, git=git, clock=ManualClock())
@@ -100,7 +101,7 @@ class RunTest(unittest.TestCase):
         self.assertIn("timed out after 5 min", err)
 
     def test_a_wait_whose_caller_is_gone_ends_itself(self):
-        github = ci_wait.GitHub(Gh(view=[run(7, status="in_progress")]), git=lambda a, b: None)
+        github = ci_wait.GitHub(Gh(view=[run(7, status="in_progress")]), git=lambda a, b: ci_wait.Ancestry.UNKNOWN)
         alive = [True, False]
         with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
             status = ci_wait.wait([ci_wait.Target(run_id=7)], github, ManualClock(), 3600, 30, 10, lambda: alive.pop(0))
@@ -190,7 +191,7 @@ class ShaTest(unittest.TestCase):
         self.assertEqual((status, final[2]), (2, "timeout"))
 
     def test_an_unknown_ancestry_is_asked_again_not_taken_for_no(self):
-        answers = [None, True]
+        answers = [ci_wait.Ancestry.UNKNOWN, Y]
         gh = Gh(lists={"main.yml": [[run(10, sha=B), run(9, sha=A, conclusion="cancelled")]]})
         status, final, _ = wait(["--workflow", "main.yml", "--sha", A], gh, git=lambda a, b: answers.pop(0))
         self.assertEqual((status, final[0]), (0, "10"))
@@ -227,7 +228,7 @@ class SetTest(unittest.TestCase):
     def wait_set(self, argv, gh):
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
-            status = ci_wait.main(argv + ["--interval", "1"], gh=gh, git=lambda a, b: DESCENDS.get((a, b)),
+            status = ci_wait.main(argv + ["--interval", "1"], gh=gh, git=lambda a, b: DESCENDS.get((a, b), ci_wait.Ancestry.UNKNOWN),
                                   clock=ManualClock())
         return status, out.getvalue().strip().splitlines(), err.getvalue()
 

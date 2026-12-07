@@ -59,6 +59,7 @@ Exit: 0 LANDABLE, 1 BLOCKED, 2 could not check (a group or the measure could not
 # printed by identity_landing_check_verdict.py (the sbt logs by identity_landing_check_sbt.py).
 from __future__ import annotations
 
+import enum
 import os
 import shutil
 import sys
@@ -94,6 +95,13 @@ class Usage(Exception):
     """Asked wrongly: said with a pointer to --help, exit 2."""
 
 
+class DriftGroup(enum.Enum):
+    """Whether THE DRIFT GROUP runs: when the change touches a drift path, or whatever it touches, or never."""
+    BY_PATHS = "by paths"
+    ALWAYS = "always"
+    NEVER = "never"
+
+
 @dataclass
 class Options:
     ref: str = "HEAD"
@@ -104,13 +112,13 @@ class Options:
     specs: bool = True
     no_cache: bool = False
     no_what_if: str = ""
-    drift: Optional[bool] = None  # None: when the change touches a drift path
+    drift: DriftGroup = DriftGroup.BY_PATHS
 
 
 SWITCHES: Dict[str, Tuple[str, object]] = {
     "--full": ("mode", "full"), "--footprint-only": ("mode", "footprint-only"), "--local": ("local", True),
     "--no-measure": ("measure", False), "--no-specs": ("specs", False), "--no-cache": ("no_cache", True),
-    "--drift": ("drift", True), "--no-drift": ("drift", False)}
+    "--drift": ("drift", DriftGroup.ALWAYS), "--no-drift": ("drift", DriftGroup.NEVER)}
 VALUED = {"--head": "ref", "--base": "base", "--no-what-if": "no_what_if"}
 
 
@@ -215,8 +223,8 @@ def groups_of(change: Change, runner: tool_process.Runner, env: Mapping[str, str
 def drift_wanted(o: Options, change: Change, runner: tool_process.Runner, env: Mapping[str, str]) -> bool:
     """THE DRIFT GROUP (the header): on when the change touches a drift path; a --full measure runs the drift rows
     itself."""
-    if o.drift is not None or o.mode == "full":
-        return bool(o.drift)
+    if o.drift is not DriftGroup.BY_PATHS or o.mode == "full":
+        return o.drift is DriftGroup.ALWAYS
     github = os.path.join(HERE, "..", ".github")
     matched = changed_paths_say(change, runner, env, [os.path.join(github, "actions", "changed-paths", "matches.sh"),
                                                       os.path.join(github, "identity-drift-paths.txt")])

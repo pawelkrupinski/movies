@@ -17,7 +17,7 @@ import re
 import shutil
 import sys
 import tempfile
-from typing import Callable, Dict, Mapping, Optional, Sequence, Tuple
+from typing import Callable, Dict, Mapping, Optional, Sequence, Tuple, TypeVar
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
@@ -25,6 +25,9 @@ from processes import machine  # noqa: E402
 from cli import tool_countries  # noqa: E402
 from vcs import tool_github  # noqa: E402
 import tool_process  # noqa: E402
+
+
+Copied = TypeVar("Copied")
 
 
 class Failed(Exception):
@@ -103,24 +106,24 @@ class Archiver:
         shutil.rmtree(artifact)
 
     @staticmethod
-    def attempt(copy: Callable[[], Optional[bool]]) -> Tuple[bool, bool]:
-        """(whether the recording holds the asset, whether its copy held): a failed copy is said, never fatal."""
+    def attempt(copy: Callable[[], Copied], when_failed: Copied) -> Tuple[Copied, bool]:
+        """(what the copy answered, whether it held): a failed copy is said, never fatal, and answers `when_failed`."""
         try:
-            return copy() is not False, True
+            return copy(), True
         except Failed as why:
             print(f"::error::{why}", flush=True)
-            return True, False
+            return when_failed, False
 
     def recording(self, run: str) -> bool:
         """Whether every copy of the run held and something was archived."""
         print(f"recording {run}", flush=True)
         ok, copied = True, 0
         for cc in tool_countries.CODES:
-            present, held = self.attempt(lambda: self.tree(cc, run))
+            present, held = self.attempt(lambda: self.tree(cc, run), True)
             ok = ok and held
             copied += 1 if present and held else 0
             if present:
-                ok = self.attempt(lambda: self.corpus(cc, run))[1] and ok
+                ok = self.attempt(lambda: self.corpus(cc, run), None)[1] and ok
         if not copied:
             print(f"::error::recording {run}: nothing archived (no tree in {self.source} or {self.archive})", flush=True)
         return ok and copied > 0

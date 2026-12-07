@@ -163,7 +163,7 @@ class Replay:
 
     def __init__(self, ctx: Context, directory: str, out_file: str, trace: str) -> None:
         self.lines: List[str] = []
-        self.ok: Optional[bool] = None
+        self.ok = False  # until the replay's own answer lands
         self.started = ctx.clock()
         self.thread = threading.Thread(target=self._run, args=(ctx, directory, out_file, trace), daemon=True)
         self.thread.start()

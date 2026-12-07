@@ -18,6 +18,7 @@ Exit 0 when every tracked Python file -- *.py, and extension-less scripts with a
 """
 
 import ast
+import enum
 import io
 import json
 import os
@@ -44,11 +45,17 @@ def floor_of(root):
     return int(found.group(1)), int(found.group(2))
 
 
-def _python_by_name(name: str) -> Optional[bool]:
-    """True for a `.py` name, False for any other with an extension, None for one with none (its first line decides)."""
+class ByName(enum.Enum):
+    """What a file's name says of whether it is Python."""
+    PYTHON = "a `.py` name"
+    OTHER = "another extension"
+    UNNAMED = "no extension: its first line decides"
+
+
+def _python_by_name(name: str) -> ByName:
     if name.endswith(".py"):
-        return True
-    return False if "." in name else None
+        return ByName.PYTHON
+    return ByName.OTHER if "." in name else ByName.UNNAMED
 
 
 def _first_line(root: str, path: str) -> bytes:
@@ -63,8 +70,8 @@ def _first_line(root: str, path: str) -> bytes:
 def _is_python_file(root: str, path: str) -> bool:
     """A tracked `.py` file, or an extension-less one whose first line is a python shebang."""
     by_name = _python_by_name(os.path.basename(path))
-    if by_name is not None:
-        return by_name
+    if by_name is not ByName.UNNAMED:
+        return by_name is ByName.PYTHON
     first = _first_line(root, path)
     return first.startswith(b"#!") and b"python" in first
 

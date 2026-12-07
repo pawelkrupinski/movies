@@ -71,8 +71,8 @@ class PassFacts(typing.NamedTuple):
 
 
 def blocked_verdict(facts: PassFacts, reason: str, detail: str, forgiven: tuple[str, ...] = (),
-                    reboot_owed: bool | None = None) -> Verdict:
-    owed = bool(facts.reboot) if reboot_owed is None else reboot_owed
+                    owed_regardless: bool = False) -> Verdict:
+    owed = owed_regardless or bool(facts.reboot)
     return Verdict("blocked", reason, detail, facts.revision, facts.candidate, owed,
                    facts.activation_changed, facts.reboot, forgiven)
 

@@ -4,6 +4,7 @@ guards, `Pure-Move:` the puremove check and no identity area for a verified move
 check -- and --fast-only / --verify-only's narrowing). Every git question goes through `Repo`."""
 from __future__ import annotations
 
+import enum
 import re
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
@@ -217,13 +218,20 @@ CLAIMS = ("--format=%(trailers:key=Red-Unrelated,valueonly,unfold,separator=%x2C
           "%(trailers:key=Fixes-Red,valueonly,unfold,separator=%x2C)")
 
 
-def touches(repo: Repo, say: Say, paths: List[str], listing: str) -> Optional[bool]:
-    """Whether a path matches the listing's globs; None (blocked) when the matcher fails."""
+class Touch(enum.Enum):
+    """Whether the pushed paths match a listing's globs."""
+    TOUCHED = "a path matches"
+    UNTOUCHED = "no path matches"
+    BLOCKED = "the matcher failed"
+
+
+def touches(repo: Repo, say: Say, paths: List[str], listing: str) -> Touch:
+    """Whether a path matches the listing's globs; BLOCKED when the matcher fails."""
     code, out = repo.output([".github/actions/changed-paths/matches.sh", listing], "".join(p + "\n" for p in paths))
     if code != 0 or not out.strip():
         say.alarm(f"cannot match the pushed paths against {listing} -- blocked")
-        return None
-    return out.strip() == "true"
+        return Touch.BLOCKED
+    return Touch.TOUCHED if out.strip() == "true" else Touch.UNTOUCHED
 
 
 def claimed_reds(repo: Repo, ranges: Sequence[str]) -> str:
@@ -243,21 +251,21 @@ def drift_claims(repo: Repo, say: Say, is_file: Callable[[str], bool], push: Pus
     if not push.to_main or push.fast_only or not is_file(DRIFT_PATHS):
         return "", ""
     touched = touches(repo, say, paths, DRIFT_PATHS)
-    if touched is None:
+    if touched is Touch.BLOCKED:
         return None
     birth = drift_birth(repo, say, is_file, push, paths, touched)
     if birth is None:
         return None
-    return claimed_reds(repo, push.ranges) if touched else "", birth
+    return claimed_reds(repo, push.ranges) if touched is Touch.TOUCHED else "", birth
 
 
 def drift_birth(repo: Repo, say: Say, is_file: Callable[[str], bool], push: Push, paths: List[str],
-                touched: bool) -> Optional[str]:
+                touched: Touch) -> Optional[str]:
     """A CHECK'S BIRTH OR TIGHTENING: the gate's own files touched, or `New-Check:` on a push touching a drift path."""
     if is_file(DRIFT_GATE_PATHS):
         gate = touches(repo, say, paths, DRIFT_GATE_PATHS)
-        if gate is None:
+        if gate is Touch.BLOCKED:
             return None
-        if gate:
+        if gate is Touch.TOUCHED:
             return "the gate's own files"
-    return "New-Check:" if touched and any(repo.trailers("New-Check", r) for r in push.ranges) else ""
+    return "New-Check:" if touched is Touch.TOUCHED and any(repo.trailers("New-Check", r) for r in push.ranges) else ""
