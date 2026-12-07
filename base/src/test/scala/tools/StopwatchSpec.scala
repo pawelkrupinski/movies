@@ -41,8 +41,7 @@ class StopwatchSpec extends AnyFlatSpec with Matchers {
 
   it should "sum runs from many threads without losing one" in {
     val total   = new Stopwatch(() => 0L).total()
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    val threads = (1 to 8).map(_ => Thread.ofPlatform().unstarted(() => (1 to 1000).foreach(_ => total(()))))
+    val threads = (1 to 8).map(_ => DedicatedThreads.unstarted(() => (1 to 1000).foreach(_ => total(()))))
     threads.foreach(_.start()); threads.foreach(_.join())
     total.count shouldBe 8000L
   }

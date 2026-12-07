@@ -78,9 +78,8 @@ class MemoLookupsSpec extends AnyFlatSpec with Matchers {
     val inner = new OnePrefetchAtATime
     val memo  = new MemoLookups(inner)
     inner.hold.set(true)
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    val first  = Thread.ofPlatform().unstarted(() => memo.prefetch(Seq(CandidateQuery.Title("Film 1")), Nil, Nil))
-    val second = Thread.ofPlatform().unstarted(() => memo.prefetch(Seq(CandidateQuery.Title("Film 2")), Nil, Nil))
+    val first  = DedicatedThreads.unstarted(() => memo.prefetch(Seq(CandidateQuery.Title("Film 1")), Nil, Nil))
+    val second = DedicatedThreads.unstarted(() => memo.prefetch(Seq(CandidateQuery.Title("Film 2")), Nil, Nil))
     first.start()
     inner.entered.await()
     second.start()

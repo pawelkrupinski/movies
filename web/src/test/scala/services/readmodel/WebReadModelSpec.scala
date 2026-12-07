@@ -201,8 +201,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     rm.start()
     val second = new java.util.concurrent.atomic.AtomicReference[Thread]()
     repository.duringFirstReload.set(Some { () =>
-      // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-      val other = Thread.ofPlatform().unstarted(() => { rm.reload(); () })
+      val other = DedicatedThreads.unstarted(() => { rm.reload(); () })
       second.set(other)
       other.start()
       other.join(_root_.tools.SpecTimeouts.quiet(1.second).toMillis)   // runs to its end unless reloads take turns

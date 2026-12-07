@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import _root_.tools.DedicatedThreads
 import java.util.concurrent.atomic.AtomicReference
 import services.lookupfill.StoredTmdbLookups
 import services.tmdb.{CachedTmdbDocuments, CoalescedTmdbDocuments, IdentityTmdbLayer, InMemoryTmdbDocuments, TmdbDocumentRetention, TmdbDocuments, TmdbKind, TmdbStore}
@@ -166,8 +167,7 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     val readOld  = new java.util.concurrent.CountDownLatch(1)
     val landed   = new java.util.concurrent.CountDownLatch(1)
     w.backend.beforePut.set(() => { inFlight.countDown(); readOld.await() })
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    val writer = Thread.ofPlatform().unstarted(() => { w.cached.put(TmdbKind.Film, Seq("7" -> n(2))); landed.countDown() })
+    val writer = DedicatedThreads.unstarted(() => { w.cached.put(TmdbKind.Film, Seq("7" -> n(2))); landed.countDown() })
     writer.start()
     inFlight.await()
     w.backend.beforeAnswer.set(() => { w.backend.beforeAnswer.set(() => ()); readOld.countDown(); landed.await() })

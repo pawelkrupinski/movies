@@ -86,8 +86,7 @@ class SharedJsonBodiesSpec extends AnyFlatSpec with Matchers {
   extension (passes: Seq[String])
     private def par(parse: String => JsValue): Seq[JsValue] = {
       val trees   = new Array[JsValue](passes.size)
-      // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-      val threads = passes.zipWithIndex.map { case (s, i) => Thread.ofPlatform().unstarted(() => trees(i) = parse(s)) }
+      val threads = passes.zipWithIndex.map { case (s, i) => DedicatedThreads.unstarted(() => trees(i) = parse(s)) }
       threads.foreach(_.start()); threads.foreach(_.join())
       trees.toSeq
     }

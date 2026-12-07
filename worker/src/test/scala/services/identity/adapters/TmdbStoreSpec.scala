@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import _root_.tools.DedicatedThreads
 import services.identitymodel.IdentityModelService
 import services.lookupfill.{NormalizingHttpFetch, StoredFirstLookups, StoredTmdbLookups, TmdbIdentityLookups, TmdbNormalizer}
 import services.tmdb.{InMemoryTmdbDocuments, TmdbDocuments, TmdbKind, TmdbStore}
@@ -465,8 +466,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val lookups  = new StoredTmdbLookups(new TmdbStore(docs, w.clock), language, UnansweredTmdbLookups, new ObservationReads)
     val queries  = Seq(CandidateQuery.Imdb(title), CandidateQuery.ImdbTitled(title))
     val outcome  = new java.util.concurrent.atomic.AtomicReference[scala.util.Try[Unit]]()
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    val prefetch = Thread.ofPlatform().unstarted(() => outcome.set(scala.util.Try(lookups.prefetch(queries, Nil, Nil))))
+    val prefetch = DedicatedThreads.unstarted(() => outcome.set(scala.util.Try(lookups.prefetch(queries, Nil, Nil))))
     prefetch.start()
     reading.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
     lookups.prefetchAnswered() // the other thread's release, while the prefetch's read is out

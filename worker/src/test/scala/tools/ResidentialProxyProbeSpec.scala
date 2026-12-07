@@ -16,8 +16,7 @@ class ResidentialProxyProbeSpec extends AnyFlatSpec with Matchers {
   private def proxyAnswering(statusLine: String)(probe: Int => Boolean): (Boolean, String) = {
     val server  = new ServerSocket(0, 1, InetAddress.getLoopbackAddress)
     val request = new java.util.concurrent.atomic.AtomicReference[String]("")
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    val thread  = Thread.ofPlatform().unstarted(() => {
+    val thread  = DedicatedThreads.unstarted(() => {
       val socket = server.accept()
       try {
         val in   = new java.io.BufferedReader(new java.io.InputStreamReader(socket.getInputStream, ISO_8859_1))

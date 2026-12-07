@@ -1,5 +1,6 @@
 package services.metrics.worker
 
+import _root_.tools.DedicatedThreads
 import java.util.concurrent.atomic.AtomicBoolean
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -55,8 +56,7 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
     cache.refresh() // first render → "first"
     new String(cache.current(), "UTF-8") shouldBe "first"
 
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    val slow = Thread.ofPlatform().unstarted(() => cache.refresh()) // second render blocks inside render()
+    val slow = DedicatedThreads.unstarted(() => cache.refresh()) // second render blocks inside render()
     slow.start()
     inRender.await() // the refresh is now parked inside render()
 

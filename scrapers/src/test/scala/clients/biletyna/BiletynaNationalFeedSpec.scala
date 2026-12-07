@@ -1,5 +1,6 @@
 package clients.biletyna
 
+import _root_.tools.DedicatedThreads
 import clients.tools.{FakeHttpFetch, PatchedHttpFetch, RequestLogHttpFetch}
 import com.github.benmanes.caffeine.cache.Ticker
 import models._
@@ -122,8 +123,7 @@ class BiletynaNationalFeedSpec extends AnyFlatSpec with Matchers {
     }))
     val now   = new AtomicLong(0L)
     val loads = new java.util.concurrent.ConcurrentLinkedQueue[Thread]()
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    val feed  = new BiletynaNationalFeed(http, venues.map(_._2).toSet, (load: Runnable) => { loads.add(Thread.ofVirtual().start(load)); () },
+    val feed  = new BiletynaNationalFeed(http, venues.map(_._2).toSet, (load: Runnable) => { loads.add(DedicatedThreads.started(load)); () },
       ticker = () => now.get)
     val (cinema, page) = venues.head
     // read off the place page while the feed is held: a scrape waiting for the feed would have read it instead

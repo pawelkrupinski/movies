@@ -1,5 +1,6 @@
 package services.movies
 
+import _root_.tools.DedicatedThreads
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -13,8 +14,7 @@ class TitleLocksSpec extends AnyFlatSpec with Matchers {
   private def newCache() = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = SingleCountryNormalizer.titleNormalizer),
     normalizer = SingleCountryNormalizer.titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
 
-  // A raw thread: the case reads its State (WAITING) to know it is parked on the lock.
-  private def started(body: => Unit): Thread = { val t = Thread.ofPlatform().unstarted(() => body); t.setDaemon(true); t.start(); t }
+  private def started(body: => Unit): Thread = { DedicatedThreads.started(() => body) }
 
   private def awaitParked(thread: Thread): Unit = {
     val deadline = System.nanoTime() + SpecTimeouts.Io.toNanos

@@ -1,5 +1,6 @@
 package services.lookupfill
 
+import _root_.tools.DedicatedThreads
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -17,8 +18,7 @@ class LookupFillBudgetPaceSpec extends AnyFlatSpec with Matchers {
     }
     val budget  = new LookupFillBudget(5, turns)
     budget.acquire("tmdb", "u1") shouldBe true            // the first ask waits for nothing
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    val asking  = Thread.ofPlatform().unstarted(() => { budget.acquire("tmdb", "u2"); () })
+    val asking  = DedicatedThreads.unstarted(() => { budget.acquire("tmdb", "u2"); () })
     asking.start(); pacing.await()
     // Answered while the ask still waits its turn. Not read off the reader's Thread.State: a reader BLOCKED or WAITING
     // for a moment on the JVM's own locks (class loading, thread start and exit) read as the budget held (Main #3277).

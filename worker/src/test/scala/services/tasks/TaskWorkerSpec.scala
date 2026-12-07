@@ -1,5 +1,6 @@
 package services.tasks
 
+import _root_.tools.DedicatedThreads
 import java.util.concurrent.atomic.AtomicLong
 import services.tasktypes.TaskType
 
@@ -458,8 +459,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     val d     = new TaskDoorbell(tools.SpecStopwatch.Frozen)
     val since = d.generation
     val wokeAt = new AtomicLong(0L)
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    val parked = Thread.ofPlatform().unstarted(() => { d.awaitSince(since, 60000L); wokeAt.set(System.nanoTime()) })
+    val parked = DedicatedThreads.unstarted(() => { d.awaitSince(since, 60000L); wokeAt.set(System.nanoTime()) })
     parked.start()
     eventually(timeout(SpecTimeouts.Settle), interval(Span(5, Millis))) {
       parked.getState shouldBe Thread.State.TIMED_WAITING // parked on the doorbell

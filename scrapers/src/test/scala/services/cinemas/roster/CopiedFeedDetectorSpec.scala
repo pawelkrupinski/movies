@@ -1,5 +1,6 @@
 package services.cinemas.roster
 
+import _root_.tools.DedicatedThreads
 import tools.SpecTimeouts
 
 import io.prometheus.metrics.model.registry.PrometheusRegistry
@@ -178,8 +179,7 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
       def length: Int                               = 0
     }
     val seeded  = tools.DedicatedThreads.future(w.detector.seed(held))
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    val landing = Thread.ofPlatform().unstarted(() => w.detector.venueScraped(pickwick, watched))
+    val landing = DedicatedThreads.unstarted(() => w.detector.venueScraped(pickwick, watched))
     holding.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
     landing.start()
     try read.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true

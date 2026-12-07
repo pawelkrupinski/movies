@@ -1,5 +1,6 @@
 package services.movies
 
+import _root_.tools.DedicatedThreads
 import org.bson.{BsonDocument, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -23,8 +24,7 @@ class ResumeTokenClearOrderSpec extends AnyFlatSpec with Matchers {
 
     // The save lands once the clearing thread is waiting for it -- or never, if the clear does not wait.
     val clearing = Thread.currentThread()
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    val lander = Thread.ofPlatform().unstarted(() => {
+    val lander = DedicatedThreads.unstarted(() => {
       if (_root_.tools.Eventually.poll(_root_.tools.SpecTimeouts.Io.toMillis, pollMs = 5)(
             landedAtClear.get.isDefined || clearing.getState == Thread.State.TIMED_WAITING))
         inFlight.trySuccess(())

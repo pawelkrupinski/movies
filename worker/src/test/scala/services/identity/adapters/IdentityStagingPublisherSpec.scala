@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import _root_.tools.DedicatedThreads
 import services.identitystaging.{IdentityStagingPublisher, StagingSnapshots}
 import services.tmdb.QuestionMemory
 import org.scalatest.flatspec.AnyFlatSpec
@@ -466,8 +467,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     val live = publisher(docs)
     live.start(1.milli)
     entered.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true   // a tick writes, on the schedule's thread
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    val stopping = Thread.ofPlatform().name("stopping").unstarted(() => live.stop())
+    val stopping = DedicatedThreads.unstarted("stopping", () => live.stop())
     stopping.start()
     release.countDown()
     stopping.join(bound)

@@ -14,13 +14,20 @@ import scala.concurrent.{ExecutionContext, Future}
  * keeps `global` out of test sources.
  */
 object DedicatedThreads extends ExecutionContext {
-  private val started = new AtomicInteger(0)
+  private val created = new AtomicInteger(0)
 
   def execute(task: Runnable): Unit = {
-    // The one place a test gets a thread per task: an executor with a thread each IS this object, so it makes them itself.
-    Thread.ofPlatform().daemon().name(s"dedicated-test-thread-${started.incrementAndGet()}").start(task)
-    ()
+    unstarted(task).start()
   }
+
+  /** A daemon thread for `body`, not yet started: the case races or blocks this thread against the test's own and needs the
+   *  handle (join, state, interrupt). `name` shows in a thread dump. The one place a test makes a raw thread. */
+  def unstarted(name: String, body: Runnable): Thread = Thread.ofPlatform().daemon().name(name).unstarted(body)
+
+  def unstarted(body: Runnable): Thread = unstarted(s"dedicated-test-thread-${created.incrementAndGet()}", body)
+
+  /** [[unstarted]], started. */
+  def started(body: Runnable): Thread = { val thread = unstarted(body); thread.start(); thread }
 
   def reportFailure(cause: Throwable): Unit = cause.printStackTrace()
 

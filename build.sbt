@@ -313,6 +313,8 @@ lazy val base = (project in file("base"))
       jsoup,                 // TextNormalization's HTML-to-text
       scalatestPlay % Test,
     ),
+    // testkit's one source for a spec's raw threads (testkit builds on base, so base's specs compile the file themselves).
+    Test / unmanagedSources += (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / "tools" / "DedicatedThreads.scala",
   )
   .settings(unitReportSettings, testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "512m"))
