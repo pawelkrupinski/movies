@@ -21,10 +21,12 @@ class UnitTestSplitSpec extends AnyFlatSpec with Matchers {
   private def tasks(alias: String): Set[String] =
     RepoFile.commandAlias(alias).stripPrefix("all ").split("\\s+").filter(_.nonEmpty).toSet
 
-  /** The row names a `rowSettings(variable, …)` call in build.sbt selects explicitly, plus its catch-all `rest`. */
+  /** The row names a `rowSettings(variable, …)` call in build.sbt selects explicitly, plus its catch-all `rest`; the worker's
+   *  rows are the `workerRows` list that call and `rowForks` share. */
   private def rowsOf(variable: String): Set[String] = {
-    val at = buildSbt.indexOf(s"""rowSettings("$variable"""")
-    withClue(s"build.sbt has no rowSettings(\"$variable\", …): ")(at should be >= 0)
+    val anchor = if (variable == "WORKER_ROW") "lazy val workerRows" else s"""rowSettings("$variable""""
+    val at     = buildSbt.indexOf(anchor)
+    withClue(s"build.sbt has no `$anchor`: ")(at should be >= 0)
     val call = buildSbt.substring(at).split("\n\n").head   // the call runs to the next blank line
     """"(\w+)"\s*->""".r.findAllMatchIn(call).map(_.group(1)).toSet + "rest"
   }
@@ -52,6 +54,17 @@ class UnitTestSplitSpec extends AnyFlatSpec with Matchers {
     // …and on the worker project: on another, the worker rows would each run every worker suite.
     val worker = buildSbt.substring(buildSbt.indexOf("lazy val worker = "))
     worker.take(worker.indexOf("\nlazy val ", 1)) should include("workerRowSettings)")
+  }
+
+  /** A run with no row selected (a local `worker/test`, ci-sbt's whole `testUnit`) used to put every worker suite in ONE
+   *  2 GB fork: the heavy identity suites' working sets together filled it (live 1.95 GB, a Full GC every 0.6 s; in CI the
+   *  fork died of OutOfMemoryError and sbt waited on it for 2 h, runs 47674000217 and 47703085708). Each row is a fork of its own
+   *  there, as it is a runner's on CI. */
+  they should "fork each worker row's suites in a JVM of their own when no row is selected" in {
+    val worker = buildSbt.substring(buildSbt.indexOf("lazy val workerRowSettings"))
+    worker.take(worker.indexOf("\n\n")) should include("rowForks(\"WORKER_ROW\", Test, workerRows)")
+    val forks = buildSbt.substring(buildSbt.indexOf("def rowForks"))
+    forks.take(forks.indexOf("\n\n")) should (include("testGrouping") and include("Tests.SubProcess((config / forkOptions).value)"))
   }
 
   /** The deploy specs that read the gitops manifests are worker specs in the catch-all row; checking them out on

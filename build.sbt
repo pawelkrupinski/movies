@@ -199,6 +199,17 @@ def rowSettings(variable: String, config: Configuration, rows: Seq[(String, Stri
     config / testOptions += Tests.Filter(selected)
   }
 
+/** `rowSettings`' rows as forked test JVMs when no row is selected: each row's suites (and `rest`, the suites no row
+ *  selects) one fork group, so a run of the whole module holds one row's suites in the heap at a time, as CI's rows do. */
+def rowForks(variable: String, config: Configuration, rows: Seq[(String, String => Boolean)]): Seq[Setting[?]] =
+  if (sys.env.get(variable).exists(_.nonEmpty)) Nil
+  else Seq(config / testGrouping := {
+    val subProcess = Tests.SubProcess((config / forkOptions).value)
+    def rowOf(suite: String): String = rows.collectFirst { case (row, selects) if selects(suite) => row }.getOrElse("rest")
+    (config / definedTests).value.groupBy(test => rowOf(test.name)).toSeq.sortBy(_._1)
+      .map { case (row, tests) => Tests.Group(row, tests, subProcess) }
+  })
+
 // `itAll` on one runner was CPU-bound (828 s of suites on 4 cores, 2026-10-15): `IT_ROW=identity` runs the hard-cluster
 // convergence, whose parallel boots fill a runner's cores; `IT_ROW=rest` every other integration spec.
 lazy val IdentityIntegrationSuites = Set(
@@ -263,12 +274,17 @@ lazy val WorkerRestSuites: Set[String] = Set("scripts.IdentityDriftSlicesShard3S
 // among them. Each part is named: a part SliceParts adds lands on `identity` until it is listed here (UnitTestSplitSpec).
 lazy val IdentitySecondRowSuites: Set[String] =
   (1 to 4).flatMap(k => Seq(s"services.identity.PopulationMonotonicityPart${k}Spec", s"services.identity.ReadSetClosurePart${k}Spec")).toSet
-lazy val workerRowSettings = rowSettings("WORKER_ROW", Test, Seq(
+lazy val workerRows: Seq[(String, String => Boolean)] = Seq(
   "heavy1"    -> HeavyRows("heavy1"),
   "heavy2"    -> HeavyRows("heavy2"),
   "identity2" -> IdentitySecondRowSuites,
   "identity"  -> (suite => !HeavySuites(suite) && !WorkerRestSuites(suite) && !IdentitySecondRowSuites(suite) &&
-    Seq("services.identity.", "scripts.", "tools.").exists(suite.startsWith))))
+    Seq("services.identity.", "scripts.", "tools.").exists(suite.startsWith)))
+// A row (`WORKER_ROW`) is the filter CI gives each runner; with none set (a local run, ci-sbt's whole `testUnit`) every row
+// still gets a forked test JVM of its own, one after another (rowForks): the whole worker module in ONE 2 GB fork put every
+// heavy identity suite in the heap at once (live set 1.95 GB of 2.05, a Full GC every 0.6 s for 50 s; in CI the fork died
+// of OutOfMemoryError and sbt hung, runs 47674000217 and 47703085708), where each row alone peaks well under it.
+lazy val workerRowSettings = rowSettings("WORKER_ROW", Test, workerRows) ++ rowForks("WORKER_ROW", Test, workerRows)
 
 lazy val itReportSettings = Seq(
   IntegrationTest / testOptions += Tests.Argument(TestFrameworks.ScalaTest, "-o", "-u",
