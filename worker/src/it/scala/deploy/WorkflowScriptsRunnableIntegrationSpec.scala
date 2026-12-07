@@ -19,8 +19,9 @@ class WorkflowScriptsRunnableIntegrationSpec extends AnyFlatSpec with Matchers w
   /** Every repo path's mode in the git index. */
   private lazy val index: Map[String, String] = gitIndexModes()
 
-  /** The git hooks: what scripts/install-hooks.sh links into .git/hooks (their self-tests and data files are not). */
-  private val Hooks = Seq("scripts/hooks/pre-push", "scripts/hooks/pre-commit")
+  /** The shell git hooks: what scripts/install-hooks.sh links into .git/hooks (their self-tests and data files are not).
+   *  pre-push is Python since 2026-12-07: this reads shell, and scripts/e2e/pre_push_e2e_test.py runs the installed one. */
+  private val Hooks = Seq("scripts/hooks/pre-commit")
 
   private def ciScripts: Seq[Script] =
     RepoFile.workflows().map(_.getPath).sorted.flatMap { path =>
