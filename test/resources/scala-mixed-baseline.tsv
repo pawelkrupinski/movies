@@ -57,7 +57,7 @@ mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperC
 mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.originScraper	10
 mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.ownPageScraper	10
 mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.ownSiteScraper	10
-mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.pageReadScraper	6
+mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.pageReadScraper	7
 mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.scraper	4
 mixed	scrapers/src/main/scala/services/cinemas/uk/StamfordArtsClient.scala:StamfordArtsClient.paths	3
 mixed	web/src/main/scala/controllers/ImageLoadBeacon.scala:ImageLoadBeacon.recordOne	3

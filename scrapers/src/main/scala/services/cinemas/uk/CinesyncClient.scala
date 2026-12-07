@@ -1,9 +1,9 @@
 package services.cinemas.uk
 
-import java.time.{Instant, LocalDate}
+import java.time.Instant
 
 import models.*
-import services.cinemas.common.{ListingLedger, TitleMergedChunks}
+import services.cinemas.common.ListingLedger
 import tools.HttpFetch
 
 /**
@@ -26,12 +26,10 @@ class CinesyncClient(
   origin: String,
   venue:  Cinema,
   clock:  () => Instant
-) extends OriginSiteReads(source, origin) with TitleMergedChunks {
-
-  val cinema: Cinema = venue
+) extends OriginChunkedClient(source, origin, venue, clock) {
 
   def planChunks()(using ListingLedger): Seq[String] = CinesyncParser.moviePaths(page("/sitemap.xml"))
 
   def fetchChunk(path: String)(using ListingLedger): Seq[CinemaMovie] =
-    CinesyncParser.film(page(path), base + path, cinema, LocalDate.ofInstant(clock(), TimeZones.UnitedKingdom)).toSeq
+    CinesyncParser.film(page(path), base + path, cinema, today).toSeq
 }

@@ -151,7 +151,7 @@ object UkFeed {
   /** A venue's own site read by a client of its own, one page or a page a film or day: grouped so each catalogue dispatch stays small. */
   sealed trait OwnPageSite extends PageReadSite
   /** An own site read from the JSON its pages serve or embed. */
-  sealed trait OwnDataSite extends OwnPageSite
+  sealed trait OwnDataSite extends PageReadSite
   /** The Royalty, Bowness-on-Windermere: its films page, a block a film with every day it shows ([[RoyaltyBownessClient]]). */
   final case class RoyaltyBowness(origin: String) extends OwnPageSite
   /** The Avenue, Belfast: its cinema page, every film with every day it shows, and each film's page for the director and genres ([[AvenueBelfastClient]]). */

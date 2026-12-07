@@ -121,6 +121,7 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.HailshamPavilion(origin) => new HailshamPavilionClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.FraserCentre(origin) => new FraserCentreClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.RegentBlackpool(origin) => new RegentBlackpoolClient(http, origin, cinema, () => venueClock.instant)
+    case data: UkFeed.OwnDataSite => ownDataScraper(data, cinema)
     case own: UkFeed.OwnPageSite => ownPageScraper(own, cinema)
   }
 
@@ -135,7 +136,6 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.VillagePictureHouseCuddington(origin) => new VillagePictureHouseCuddingtonClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.MarketHallBrynmawr(origin) => new MarketHallBrynmawrClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.BroadwayLetchworth(origin) => new BroadwayLetchworthClient(http, origin, cinema, () => venueClock.instant)
-    case data: UkFeed.OwnDataSite => ownDataScraper(data, cinema)
   }
 
   // An own site read from the JSON its pages serve or embed.

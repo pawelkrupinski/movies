@@ -10029,6 +10029,7 @@ services.cinemas.uk.OdeonParser$
 services.cinemas.uk.OmniplexClient
 services.cinemas.uk.OmniplexParser
 services.cinemas.uk.OmniplexParser$
+services.cinemas.uk.OriginChunkedClient
 services.cinemas.uk.OriginSiteClient
 services.cinemas.uk.OriginSiteDetailClient
 services.cinemas.uk.OriginSiteReads

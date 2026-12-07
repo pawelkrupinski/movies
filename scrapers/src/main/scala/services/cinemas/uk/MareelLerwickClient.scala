@@ -1,9 +1,9 @@
 package services.cinemas.uk
 
-import java.time.{Instant, LocalDate}
+import java.time.Instant
 
 import models.*
-import services.cinemas.common.{ListingLedger, TitleMergedChunks}
+import services.cinemas.common.ListingLedger
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -21,9 +21,7 @@ class MareelLerwickClient(
   origin: String,
   venue:  Cinema,
   clock:  () => Instant
-) extends OriginSiteReads(source, origin) with TitleMergedChunks {
-
-  val cinema: Cinema = venue
+) extends OriginChunkedClient(source, origin, venue, clock) {
 
   def planChunks()(using ListingLedger): Seq[String] = {
     val folderId = MareelLerwickParser.filmFolderId(page(MareelLerwickClient.FilmCategory))
@@ -31,7 +29,7 @@ class MareelLerwickClient(
   }
 
   def fetchChunk(path: String)(using ListingLedger): Seq[CinemaMovie] =
-    MareelLerwickParser.film(page(path), base + path, base, cinema, LocalDate.ofInstant(clock(), TimeZones.UnitedKingdom)).toSeq
+    MareelLerwickParser.film(page(path), base + path, base, cinema, today).toSeq
 }
 
 object MareelLerwickClient {
