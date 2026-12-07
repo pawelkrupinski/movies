@@ -80,7 +80,9 @@ class MongoUserStateRepository(
 ) extends UserStateRepository with Logging {
   import UserStateWriteOutcomes.{Endpoint, Outcome}
 
-  private lazy val coll: Option[MongoCollection[UserState]] = database.map(MongoUserStateRepository.open(_, indexHealth))
+  // Eager, not lazy: `open` seeds the write-error series, and a lazy collection was opened only by the first read or
+  // write -- never, in a country nobody signs in to (es, uk, us), so AppMetricAbsent read the family as unwired.
+  private val coll: Option[MongoCollection[UserState]] = database.map(MongoUserStateRepository.open(_, indexHealth))
 
   def enabled: Boolean = coll.isDefined
 
