@@ -70,6 +70,19 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
     else reachMemo.getOrElseUpdate(node.id, scoring.generation.reachOf(CandidateQueries.of(node.evidence.titlesOnly)))
   private val reachMemo = mutable.HashMap.empty[String, CandidateGeneration.Reach]
 
+  /** The films a TMDB-keyed feed links `cluster`, read as ONE listing, to where the original title they carry is that
+   *  feed's copy of a title the venue does not bill ([[FeedLinkOverrule.copyingLink]], [[FeedLink.copiesAnotherTitle]]: a
+   *  copy spelling the billing names what the billing names) -- every node stating one copies so -- else none
+   *  ([[ListingScoring.Subject.copiedFrom]]). A cluster's pooled score only: a node's own score, which keeps nodes
+   *  apart or together, reads the copy as stated -- read as no title of another film there, DE "Das Ding mit Federn"'s
+   *  copied "The Thing with Feathers" stopped holding Mal seh'n's "THE THING WITH FEATHERS" (kinoheld's page carrying
+   *  the namesake short's credit) in its cluster, and that listing took the short alone. */
+  private def copiedFrom(cluster: Seq[EvidenceNode]): Set[Int] = {
+    val stating = cluster.filter(node => evidenceOf(node).measured.originalTitle.nonEmpty)
+    val copied  = stating.filter(node => FeedLink.copiesAnotherTitle(evidenceOf(node).measured)).map(links.copyingLink)
+    if (stating.nonEmpty && copied.size == stating.size && copied.forall(_.isDefined)) copied.flatten.map(_._2).toSet else Set.empty
+  }
+
   /** Whose claim `node`'s facts are, for the sources backing a film ([[SourceReliability.claimOf]]). */
   private def sourceOf(node: EvidenceNode): String = SourceReliability.claimOf(node.listings.head)
 
@@ -131,7 +144,8 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
     val subject = ListingScoring.Subject(listing, lead.venue, sourceOf(lead), lead.country,
       ranks = ranks, walked = reached.flatMap(_.walk).toSet, shared = cluster.flatMap(sharedOf).toSet,
       suggested = reached.flatMap(_.imdbOnly).toSet -- ranks.keySet, directedBy = reached.flatMap(_.directed).toSet,
-      imdbTitles = reached.flatMap(_.imdbTitled).groupMapReduce(_._1)(_._2)(_ ++ _), linked = linked)
+      imdbTitles = reached.flatMap(_.imdbTitled).groupMapReduce(_._1)(_._2)(_ ++ _), linked = linked,
+      copiedFrom = copiedFrom(cluster))
     score(subject, id => cluster.iterator.flatMap(denials.of(_, id)).nextOption(), textNames(cluster))
       .map(deniedByAMember(cluster))
       .map(placedByImdb(cluster))

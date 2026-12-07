@@ -3,7 +3,7 @@ package services.identity.agreement
 import services.identity.{FilmTable, IdentityCalibration}
 import services.identity.measures.{Listing, ListingShape}
 import services.identity.measures.Film
-import services.identity.vocabulary.{Answer, VenueNames, VoterFamily}
+import services.identity.vocabulary.{Answer, CatalogueId, CatalogueSources, VenueNames, VoterFamily}
 import models.KinoMuza
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -404,6 +404,21 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
     Agreement.agreed(Seq(billed.copy(page = Some("https://www.kinoheld.de/film/ganes"))), took) shouldBe None
     // the venue's own original title is its claim: the families' film stands
     Agreement.agreed(Seq(billed), took).flatMap(_.record.film.year) shouldBe Some(2019)
+  }
+
+  "A TMDB-keyed feed's copied original title" should "name only the film it links, never another the families take by it" in {
+    // DE Babylon Hagen's "Heimsuchung": Cineamo links Abdel-Salam's 2023 film (1089789m) and copies its English title
+    // "Smother", which Filmweb, Metacritic, RT and Wikidata searched and agreed as Di Meglio's 2008 "Smother"
+    val smother = film("Das Muttersöhnchen", 2007, "Vince Di Meglio", 92).copy(originalTitle = Some("Smother"))
+    def took(tmdb: String) = Seq(VoterFamily.Filmweb, VoterFamily.Metacritic, VoterFamily.RottenTomatoes, VoterFamily.Wiki)
+      .map(family => FamilyTook(FamilyPick(family, "1", SourceRecord(smother, Map("imdb" -> "tt0867591", "tmdb" -> tmdb)))))
+    val billed = listing(KinoMuza, "Heimsuchung").copy(originalTitle = Some("Smother"))
+    def linking(id: String) = billed.copy(catalogueIds = Seq(CatalogueId(CatalogueSources.Cineamo, id)))
+    Agreement.agreed(Seq(linking("1089789m")), took("16699")) shouldBe None
+    // the copy names the film the feed links: the families taking that film stand
+    Agreement.agreed(Seq(linking("16699m")), took("16699")).flatMap(_.record.film.year) shouldBe Some(2007)
+    // the venue's own original title is its claim
+    Agreement.agreed(Seq(billed), took("16699")).flatMap(_.record.film.year) shouldBe Some(2007)
   }
 
   "A listing billing a cut of the film" should "run as the record, at the cut's running time" in {

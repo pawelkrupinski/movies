@@ -1,7 +1,7 @@
 package services.identity
 
 import services.identity.measures.IdentityMeasures.ListingFilm
-import services.identity.measures.{Candidate, IdentityMeasures, MeasuredListing, Scored, StageRelays}
+import services.identity.measures.{Candidate, IdentityMeasures, Measure, MeasuredListing, Scored, StageRelays}
 import services.identity.vocabulary.Denial
 
 /** One [[FamilyScope.score]] of `listing` against its family's pool: the pool as the listing's titles relate to it, the candidates it reaches
@@ -10,7 +10,7 @@ private[identity] final class ListingScoring(pool: FamilyPool, scoring: Candidat
                                              subject: ListingScoring.Subject, deniedByNode: Int => Option[Denial],
                                              names: String => Boolean) {
   import scoring.{backing, calibration, evidenceDenial, houses, namesItsSeasonProduction}
-  import subject.{country, directedBy, imdbTitles, linked, listing, ranks, shared, source, suggested, venue, walked}
+  import subject.{copiedFrom, country, directedBy, imdbTitles, linked, listing, ranks, shared, source, suggested, venue, walked}
 
   private val related    = pool.candidates.map(candidate => candidate.tmdbId -> pool.titleRelation(listing, candidate)).toMap
   // The ONE film IMDb lists under the listing's title (an AKA TMDB does not carry), when no film beside it carries the
@@ -40,14 +40,22 @@ private[identity] final class ListingScoring(pool: FamilyPool, scoring: Candidat
   private val close     = reachable.count(candidate => rivalling(candidate.tmdbId))
   private val groups    = IdentityMeasures.titleGroups(listing)
   private val textNamed = IdentityMeasures.textNamedDirectors(listing, names, reachable.map(_.film))
+  // A TMDB-keyed feed's copied original title is its link's ([[ListingScoring.Subject.copiedFrom]]): no title measure
+  // of another film reads it, but its own measure's disagreement with that film stands
+  private def titled(candidate: Candidate, rivals: Int): Map[String, Measure] = {
+    def of(facts: MeasuredListing) = IdentityMeasures.listingFilmTitled(facts, candidate.film, ranks.get(candidate.tmdbId), rivals,
+      backing.corroborating((groups ++ IdentityMeasures.searchGroups(listing, candidate.film)).distinct, candidate.film, venue, source),
+      relationOf(candidate.tmdbId), country)
+    val stated = of(listing)
+    if (copiedFrom.isEmpty || copiedFrom(candidate.tmdbId)) stated
+    else of(untranslated) ++ stated.get("originalTitle").filterNot(_ == Measure.Category("match")).map("originalTitle" -> _)
+  }
   private val measured  = reachable.map(measure)
 
   private def measure(candidate: Candidate): Scored = {
     val rivals   = close - (if (rivalling(candidate.tmdbId)) 1 else 0)
     val measures = IdentityMeasures.creditedByText(candidate.film, textNamed, IdentityMeasures.creditedByTitle(listing, candidate.film,
-      IdentityMeasures.creditedBySearch(IdentityMeasures.listingFilmTitled(listing, candidate.film, ranks.get(candidate.tmdbId), rivals,
-        backing.corroborating((groups ++ IdentityMeasures.searchGroups(listing, candidate.film)).distinct, candidate.film, venue, source),
-        relationOf(candidate.tmdbId), country), directedBy(candidate.tmdbId))))
+      IdentityMeasures.creditedBySearch(titled(candidate, rivals), directedBy(candidate.tmdbId))))
     val probability = calibration.probability(ListingFilm, measures)
     val byNode = acceptance.ablation.live(deniedByNode(candidate.tmdbId))
     Scored(candidate, probability, measures, byNode.orElse(acceptance.ablation.live(evidenceDenial(listing, candidate.film, measures, country))), listing, ranks.get(candidate.tmdbId),
@@ -185,9 +193,20 @@ private[identity] object ListingScoring {
    *  are (`source`, [[SourceReliability.claimOf]]) and the venue's country; and what its queries reached -- each film's
    *  search rank (`ranks`), the films its walks reached (`walked`), those a title it shares reached (`shared`), those
    *  only IMDb suggested (`suggested`), those its directors' credits reached (`directedBy`), the titles IMDb lists each
-   *  film under (`imdbTitles`), and the films a feed links it to (`linked`). */
+   *  film under (`imdbTitles`), and the films a feed links it to (`linked`).
+   *
+   *  `copiedFrom`: the films a TMDB-keyed feed links the listing to, where its original title is that feed's copy of the
+   *  linked record's title, one the venue does not bill (Cineamo's is the record's ENGLISH title): it agrees with those
+   *  films alone -- beside any other it is the link's pull, restated, and no title measure reads it; its own measure's
+   *  disagreement with another stands (dropped, Magazin's "Terra", linked to a 2018 documentary with "Earth" copied, took the 2007
+   *  "Battle for Terra"). DE Toni und Tonino's "Jakob der Lügner", linked to
+   *  Beyer's 1974 film (2200m) with its "Jacob the Liar" copied, read that copy as a `match` (+1.63) of Kassovitz's 1999
+   *  "Jakob the Liar", one typo apart, and pooled it over the cut (2026-12-06). The linked film keeps the copy's match:
+   *  read as no measure of it, "Die Tribute von Panem - Sunrise on the Reaping" lost its film at 376 venues. A copy
+   *  spelling the billing ("Nonna", "Perla", "The Fence") is the venue's title again and measures as it does: set aside
+   *  beside every namesake, the operator's wrong picks took over (Bali-Kino's "NONNA", the 2016 10-minute short). */
   final case class Subject(listing: MeasuredListing, venue: String, source: String, country: Option[String],
                            ranks: Map[Int, Int], walked: Set[Int], shared: Set[Int], suggested: Set[Int] = Set.empty,
                            directedBy: Set[Int] = Set.empty, imdbTitles: Map[Int, Set[String]] = Map.empty,
-                           linked: Set[Int] = Set.empty)
+                           linked: Set[Int] = Set.empty, copiedFrom: Set[Int] = Set.empty)
 }

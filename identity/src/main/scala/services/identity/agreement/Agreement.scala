@@ -76,11 +76,9 @@ object Agreement {
     val picks = verdicts.flatMap(_.pick).sortBy(_.family.ordinal)
     // a family taking a film the listing's title does not name is no evidence on the listing's (US "A Night at the
     // Opera": Wikidata's "The Old Maid", by the director the venue credits)
-    // nor is one only the feed's copied original title names where that copy is a near-spelling of the billing: what the
-    // feed's search for the billing hit, restated, not a title of the venue's (DE Filmforum Landsberg's "Ganes", the Ladin
-    // band: kinoheld copied "Ganges" and its credit from the 2019 documentary its search hit)
+    // nor is one only the feed's copied original title names where that copy names no film of its own ([[namingAs]])
     val named = filmsOf(picks).filter(group => asStated.nonEmpty &&
-      asStated.forall(listing => namesIt(if (copiesItsSearchHit(listing)) listing.copy(originalTitle = None) else listing, group.map(_.record.film))))
+      asStated.forall(listing => namesIt(namingAs(listing, group.map(_.record)), group.map(_.record.film))))
     // each group is the picks of one film, so every film weighed has a taker: a lean or a corroboration alone makes none
     named.map(group => supported(listings, asStated, group, verdicts, modelVote, thisYear)).sortBy(film => -film.support).headOption.flatMap { film =>
       val dissent = named.filterNot(_.exists(pick => film.agreed.families(pick.family))).map(_.size).sum
@@ -325,8 +323,27 @@ object Agreement {
       apart :+ (joined.flatten :+ pick).sortBy(_.family.ordinal)
     }
 
+  /** `listing` as it may name the film of `records`: without the original title a feed copied where that copy names no
+   *  film of its own -- a near-spelling of the billing ([[copiesItsSearchHit]]), or a TMDB-keyed feed's copy of the
+   *  record it links beside ANOTHER film's records ([[copiesAnothersTitle]]). */
+  private def namingAs(listing: Listing, records: Seq[SourceRecord]): Listing =
+    if (copiesItsSearchHit(listing) || copiesAnothersTitle(listing, records)) listing.copy(originalTitle = None) else listing
+
+  /** Is the listing's original title a TMDB-keyed feed's copy of the film it links ([[SourceReliability.tmdbLinked]]:
+   *  Cineamo copies that record's English title), weighed beside `records` of another film -- a TMDB id among them, never
+   *  the linked one? The copy is the link restated, as the model reads it ([[services.identity.CopiedTitleDenial]]): it
+   *  names the linked film, no other. DE Babylon Hagen's "Heimsuchung", linked to Abdel-Salam's 2023 film (1089789m)
+   *  with its English title "Smother" copied, was agreed by Filmweb, Metacritic, RT and Wikidata as Di Meglio's 2008
+   *  "Smother" (tmdb 16699), which the billing does not name (2026-12-06). */
+  private def copiesAnothersTitle(listing: Listing, records: Seq[SourceRecord]): Boolean = {
+    val tmdb = records.flatMap(_.crossIds.get("tmdb"))
+    listing.originalTitle.isDefined && SourceReliability.copiesOriginalTitle(listing) && tmdb.nonEmpty &&
+      SourceReliability.tmdbLinked(listing).exists { case (_, linked) => !tmdb.contains(linked.toString) }
+  }
+
   /** Is the listing's original title a feed's copy ([[SourceReliability.copiesOriginalTitle]]) one edit from its billing's —
-   *  the record the feed's search for the billing hit, not the venue's own spelling of another title? */
+   *  the record the feed's search for the billing hit, not the venue's own spelling of another title? DE Filmforum
+   *  Landsberg's "Ganes", the Ladin band: kinoheld copied "Ganges" and its credit from the 2019 documentary its search hit. */
   private[identity] def copiesItsSearchHit(listing: Listing): Boolean = listing.originalTitle.exists { original =>
     val (copy, billed) = (IdentityMeasures.key(original), IdentityMeasures.key(listing.cleanTitle))
     copy != billed && tools.EditDistance.within(copy, billed, 1) && SourceReliability.copiesOriginalTitle(listing)
