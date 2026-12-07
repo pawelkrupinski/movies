@@ -83,6 +83,8 @@ PRIMARY_ARGS = {
     "villagePictureHouseCuddington": ("origin",),
     "marketHallBrynmawr": ("origin",),
     "broadwayLetchworth": ("origin",),
+    "crossHandsHall": ("origin",),
+    "mareelLerwick": ("origin",),
     "squarespaceCinema": ("origin", "path"),
     "veeziSessions": ("origin", "siteTokens"),
     "leighFilmFactory": ("origin",),

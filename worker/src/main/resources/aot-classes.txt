@@ -9880,6 +9880,9 @@ services.cinemas.uk.CinesyncParser
 services.cinemas.uk.CinesyncParser$
 services.cinemas.uk.CineworldClient
 services.cinemas.uk.CineworldClient$
+services.cinemas.uk.CrossHandsHallClient
+services.cinemas.uk.CrossHandsHallParser
+services.cinemas.uk.CrossHandsHallParser$
 services.cinemas.uk.CurzonClient
 services.cinemas.uk.CurzonParser
 services.cinemas.uk.CurzonParser$
@@ -9993,6 +9996,10 @@ services.cinemas.uk.LewesDepotParser$$anon$1
 services.cinemas.uk.LewesDepotParser$$anon$2
 services.cinemas.uk.LewesDepotParser$Line
 services.cinemas.uk.LewesDepotParser$Line$
+services.cinemas.uk.MareelLerwickClient
+services.cinemas.uk.MareelLerwickClient$
+services.cinemas.uk.MareelLerwickParser
+services.cinemas.uk.MareelLerwickParser$
 services.cinemas.uk.MarketHallBrynmawrClient
 services.cinemas.uk.MarketHallBrynmawrParser
 services.cinemas.uk.MarketHallBrynmawrParser$
@@ -10226,6 +10233,8 @@ services.cinemas.uk.UkFeed$Cinesync
 services.cinemas.uk.UkFeed$Cinesync$
 services.cinemas.uk.UkFeed$Cineworld
 services.cinemas.uk.UkFeed$Cineworld$
+services.cinemas.uk.UkFeed$CrossHandsHall
+services.cinemas.uk.UkFeed$CrossHandsHall$
 services.cinemas.uk.UkFeed$Curzon
 services.cinemas.uk.UkFeed$Curzon$
 services.cinemas.uk.UkFeed$DiaryProgramme
@@ -10272,6 +10281,8 @@ services.cinemas.uk.UkFeed$LeighFilmFactory
 services.cinemas.uk.UkFeed$LeighFilmFactory$
 services.cinemas.uk.UkFeed$LewesDepot
 services.cinemas.uk.UkFeed$LewesDepot$
+services.cinemas.uk.UkFeed$MareelLerwick
+services.cinemas.uk.UkFeed$MareelLerwick$
 services.cinemas.uk.UkFeed$MarketHallBrynmawr
 services.cinemas.uk.UkFeed$MarketHallBrynmawr$
 services.cinemas.uk.UkFeed$NickelLondon

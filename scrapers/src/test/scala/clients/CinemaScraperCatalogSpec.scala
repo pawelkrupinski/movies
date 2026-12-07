@@ -363,7 +363,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     asked.get shouldBe 0
     arc shouldBe a [services.cinemas.common.DetailEnricher]
     val retired = c.all.filter(_.awaitingSource)
-    retired should have size 64
+    retired should have size 62
     retired.foreach(_.listingFeed shouldBe ListingFeed.OwnSource)
     c.all.filterNot(_.awaitingSource).flatMap(_.scrapeHosts) should not contain FlicksMarket.UnitedKingdom.host
     c.flicksFallbackSlugs.values.map(_.market).toSet shouldBe Set(FlicksMarket.UnitedStates)
@@ -423,6 +423,16 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
         "VillagePictureHouseCuddington" -> Set("cuddingtonvillage.com"), "PhoenixKirkwallOkneyIslands" -> Set("www.pickaquoy.co.uk"),
         "AnLanntairArtsCentreStornowayIsleOfLewis" -> Set("lanntair.com"), "FestivalDraytonCentre" -> Set("www.festivaldraytoncentre.com"),
         "RedCarpetBartonMarina" -> Set("redcarpetcinema.co.uk")).foreach { case (name, hosts) =>
+      val scraper = all.find(_.cinema == UkRoster(name)).value
+      scraper.awaitingSource shouldBe false
+      scraper.scrapeHosts shouldBe hosts
+    }
+  }
+
+  // Two more moved off flicks.co.uk: the Cross Hands Hall's Squarespace shop and Mareel's Monad box office.
+  it should "read the Cross Hands Hall and Mareel Lerwick off their own sites" in {
+    val all = catalog().all
+    Seq("CrossHandsHallCinema" -> Set("crosshandshallandcinema.co.uk"), "MareelLerwickShetlandIslands" -> Set("tickets.shetlandarts.org")).foreach { case (name, hosts) =>
       val scraper = all.find(_.cinema == UkRoster(name)).value
       scraper.awaitingSource shouldBe false
       scraper.scrapeHosts shouldBe hosts

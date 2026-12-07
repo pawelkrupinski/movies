@@ -275,7 +275,7 @@
   {"group": "dyfed", "venues": [
    {"object": "AberystwythArtsCentre", "displayName": "Aberystwyth Arts Centre", "pillName": "Aberystwyth Arts Centre", "flicks": "aberystwyth-arts-centre", "primary": ["ticketsolve", "aberystwythartscentre-tickets"]},
    {"object": "CommodoreCinemaAberystwyth", "displayName": "Commodore Cinema Aberystwyth", "pillName": "Commodore Aberystwyth", "flicks": "commodore-aberystwyth", "primary": ["cinesync", "https://www.commodorecinema.com"]},
-   {"object": "CrossHandsHallCinema", "displayName": "Cross Hands Hall & Cinema", "pillName": "Cross Hands Hall &", "flicks": "public-hall-cinema-cross-hands"},
+   {"object": "CrossHandsHallCinema", "displayName": "Cross Hands Hall & Cinema", "pillName": "Cross Hands Hall &", "flicks": "public-hall-cinema-cross-hands", "primary": ["crossHandsHall", "https://crosshandshallandcinema.co.uk"]},
    {"object": "Libanus1877", "displayName": "Libanus 1877", "pillName": "Libanus 1877", "flicks": "libanus-1877-borth"},
    {"object": "OdeonCinemaLlanelli", "displayName": "Odeon Cinema Llanelli", "pillName": "Odeon Llanelli", "flicks": "odeon-cinema-llanelli", "primary": ["odeon", "760"]},
    {"object": "PalaceCinemaHaverfordwest", "displayName": "Palace Cinema Haverfordwest", "pillName": "Palace Haverfordwest", "flicks": "palace-haverfordwest", "primary": ["cinesync", "https://www.haverfordwestcinema.co.uk"]},
@@ -603,7 +603,7 @@
    {"object": "EdenCourtTheatreInverness", "displayName": "Eden Court Theatre Inverness", "pillName": "Eden Court Theatre Inverness", "flicks": "eden-court-theatre-inverness"},
    {"object": "HighlandCinemaFortWilliam", "displayName": "Highland Cinema Fort William", "pillName": "Highland Fort William", "flicks": "highland-cinema-fort-william", "primary": ["indy", "25", "https://tickets.highlandcinema.co.uk"]},
    {"object": "LASPortRighArosCinemaPortree", "displayName": "LAS Port Righ (Aros Cinema Portree)", "pillName": "LAS Port Righ (Aros Portree)", "flicks": "aros-portree", "primary": ["indy", "26", "https://tickets.lasportrigh.co.uk"]},
-   {"object": "MareelLerwickShetlandIslands", "displayName": "Mareel Lerwick, Shetland Islands", "pillName": "Mareel Lerwick, Shetland Islands", "flicks": "mareel-lerwick-shetland-islands"},
+   {"object": "MareelLerwickShetlandIslands", "displayName": "Mareel Lerwick, Shetland Islands", "pillName": "Mareel Lerwick, Shetland Islands", "flicks": "mareel-lerwick-shetland-islands", "primary": ["mareelLerwick", "https://tickets.shetlandarts.org"]},
    {"object": "MerlinCinemaThurso", "displayName": "Merlin Cinema Thurso", "pillName": "Merlin Thurso", "flicks": "merlin-thurso", "primary": ["admitOneSchedule", "https://thurso.merlincinemas.co.uk/"]},
    {"object": "PhoenixKirkwallOkneyIslands", "displayName": "Phoenix Kirkwall, Okney Islands", "pillName": "Phoenix Kirkwall, Okney Islands", "flicks": "phoenix-kirkwall-okney-islands", "primary": ["pickaquoyKirkwall", "https://www.pickaquoy.co.uk"]},
    {"object": "SpeyValleyCinemaAviemore", "displayName": "Spey Valley Cinema Aviemore", "pillName": "Spey Valley Aviemore", "flicks": "spey-valley-aviemore"},

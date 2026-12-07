@@ -218,7 +218,7 @@ OmniplexOmagh	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/omagh	
 RitzMultiplexCookstown	indy	29|https://www.ritzmultiplex.com	ritz-multiplex-cookstown
 AberystwythArtsCentre	ticketsolve	aberystwythartscentre-tickets	aberystwyth-arts-centre
 CommodoreCinemaAberystwyth	cinesync	https://www.commodorecinema.com	commodore-aberystwyth
-CrossHandsHallCinema	flicks	public-hall-cinema-cross-hands	
+CrossHandsHallCinema	crossHandsHall	https://crosshandshallandcinema.co.uk	public-hall-cinema-cross-hands
 Libanus1877	flicks	libanus-1877-borth	
 OdeonCinemaLlanelli	odeon	760	odeon-cinema-llanelli
 PalaceCinemaHaverfordwest	cinesync	https://www.haverfordwestcinema.co.uk	palace-haverfordwest
@@ -512,7 +512,7 @@ CromartyCinema	flicks	cromarty-cinema-cromarty
 EdenCourtTheatreInverness	flicks	eden-court-theatre-inverness	
 HighlandCinemaFortWilliam	indy	25|https://tickets.highlandcinema.co.uk	highland-cinema-fort-william
 LASPortRighArosCinemaPortree	indy	26|https://tickets.lasportrigh.co.uk	aros-portree
-MareelLerwickShetlandIslands	flicks	mareel-lerwick-shetland-islands	
+MareelLerwickShetlandIslands	mareelLerwick	https://tickets.shetlandarts.org	mareel-lerwick-shetland-islands
 MerlinCinemaThurso	admitOneSchedule	https://thurso.merlincinemas.co.uk/	merlin-thurso
 PhoenixKirkwallOkneyIslands	pickaquoyKirkwall	https://www.pickaquoy.co.uk	phoenix-kirkwall-okney-islands
 SpeyValleyCinemaAviemore	flicks	spey-valley-aviemore	

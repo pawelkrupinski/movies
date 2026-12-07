@@ -168,6 +168,10 @@ object UkFeed {
   final case class MarketHallBrynmawr(origin: String) extends OwnPageSite
   /** Broadway Cinema & Theatre, Letchworth: its what's-on page and a page for each other day with a screening ([[BroadwayLetchworthClient]]). */
   final case class BroadwayLetchworth(origin: String) extends OwnPageSite
+  /** The Cross Hands Hall & Cinema (Carmarthenshire): its Squarespace films shop's JSON, every film and day in one request ([[CrossHandsHallClient]]). */
+  final case class CrossHandsHall(origin: String) extends OwnPageSite
+  /** Mareel, Lerwick (Shetland): Shetland Arts' Monad box office, its Film folder's list and each film's page ([[MareelLerwickClient]]). */
+  final case class MareelLerwick(origin: String) extends OwnPageSite
   /** A WTW Cinemas site (`wtwcinemas.co.uk/<town>`): its full schedule from the Jacro plugin's AJAX answer ([[WtwCinemasClient]]). */
   final case class WtwCinemas(origin: String) extends OriginSite
   /** An Indy Systems venue, by its site id on the platform's API and its own site's origin ([[IndyClient]]). */
@@ -280,6 +284,8 @@ object UkFeed {
     "festivalDrayton" -> (FestivalDrayton(_)),
     "anLanntairStornoway" -> (AnLanntairStornoway(_)),
     "pickaquoyKirkwall" -> (PickaquoyKirkwall(_)),
+    "crossHandsHall" -> (CrossHandsHall(_)),
+    "mareelLerwick" -> (MareelLerwick(_)),
     "villagePictureHouseCuddington" -> (VillagePictureHouseCuddington(_)),
     "marketHallBrynmawr" -> (MarketHallBrynmawr(_)),
     "broadwayLetchworth" -> (BroadwayLetchworth(_)),
