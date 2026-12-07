@@ -1007,7 +1007,7 @@ object IdentityDrift {
    *  [[keep]] writes both into the slice. [[cut]] repeats that until the slice is CLOSED. */
   final class SliceRun(dir: Path, widenFrom: Option[SliceRun.Widen] = None) {
     val slice: IdentitySlice.Slice = IdentitySlice.readSlice(dir)
-    private val noting    = widenFrom.map(w => new tools.SliceHttp.Noting(w.fetch, w.metOnThread))
+    private val noting    = widenFrom.map(w => new tools.SliceHttp.Noting(w.fetch, w.metGap))
     val replaying         = new tools.SliceHttp.Replaying(slice.http, noting)
     private val filed     = widenFrom.fold(slice.filed)(_.filed)
     // each store's READ answers alone: a store holds the whole capture's family answers, and a family check's lattice
@@ -1037,12 +1037,12 @@ object IdentityDrift {
   }
 
   object SliceRun {
-    /** Where a cut reads what its slice lacks: the recording's fetch (`metOnThread` telling its gaps) and prod's filed answers. */
-    final case class Widen(fetch: tools.HttpFetch, metOnThread: () => Long, filed: tools.FiledAnswers)
+    /** Where a cut reads what its slice lacks: the recording's fetch (`metGap` telling its gaps) and prod's filed answers. */
+    final case class Widen(fetch: tools.HttpFetch, metGap: tools.SliceHttp.Request => Boolean, filed: tools.FiledAnswers)
     object Widen {
       def of(recording: Recording, filed: tools.FiledAnswers): Widen = {
         val opened = IdentitySlice.openRecording(recording, filed)
-        Widen(opened.fetch, () => opened.leaf.metOnThread, filed)
+        Widen(opened.fetch, opened.leaf.hasMet, filed)
       }
     }
   }

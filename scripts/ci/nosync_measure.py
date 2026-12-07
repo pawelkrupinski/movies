@@ -32,7 +32,9 @@ THREAD = re.compile(r"(?<![\w$.])(?:new\s+)?Thread\s*\("                        
                     r"|(?<![\w$])Thread\s*\.\s*(?:ofPlatform|ofVirtual|startVirtualThread)\b")  # or the builders that make one just the same
 LOCK = re.compile(r"(?<![\w$])(?:ReentrantReadWriteLock|ReentrantLock|StampedLock)\s*\(")  # a lock CONSTRUCTED: one row per lock, not per .lock() call
 THREAD_LOCAL = re.compile(r"(?<![\w$])(?:Inheritable)?ThreadLocal\b"                         # a hidden per-thread argument: pass the value down instead
-                          r"|(?<![\w$])DynamicVariable\b")                                   # (ThreadLocalRandom is a different word and counts nothing)
+                          r"|(?<![\w$])DynamicVariable\b"                                    # (ThreadLocalRandom is a different word and counts nothing)
+                          r"|(?<![\w$])Thread\s*\.\s*currentThread\s*\(\s*\)\s*\.\s*(?:getId|threadId)\b"  # state keyed by the thread's id ...
+                          r"|\b(?:put|putIfAbsent|get|getOrElse|contains|add|remove|compute|computeIfAbsent|merge|update)\s*\(\s*Thread\s*\.\s*currentThread\s*(?:\(\s*\))?\s*[,)]")  # ... or by the thread itself: ThreadLocal in disguise
 PATTERNS = {LOCK_KIND: LOCK, VOLATILE_KIND: VOLATILE, SLEEP_KIND: SLEEP, THREAD_KIND: THREAD, THREAD_LOCAL_KIND: THREAD_LOCAL}
 USE = re.compile(
     r"(?<![\w$])@?[Ss]ynchronized\b"                                          # synchronized { }, x.synchronized, synchronized(, @Synchronized

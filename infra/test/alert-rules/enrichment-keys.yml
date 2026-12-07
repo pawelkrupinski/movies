@@ -10,13 +10,13 @@ evaluation_interval: 1m
 tests:
   - interval: 1m
     input_series:
-      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="pl",phase="enrich",path="enrich",service="omdb",outcome="http_401"}'
+      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="pl",phase="enrich",service="omdb",outcome="http_401"}'
         values: '0x10 5x30 10x30 15x30 20x30 25x30'
-      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="pl",phase="enrich",path="enrich",service="omdb",outcome="success"}'
+      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="pl",phase="enrich",service="omdb",outcome="success"}'
         values: '100x160'
-      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="uk",phase="enrich",path="enrich",service="tmdb",outcome="http_401"}'
+      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="uk",phase="enrich",service="tmdb",outcome="http_401"}'
         values: '0x10 1x150'
-      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="uk",phase="enrich",path="enrich",service="tmdb",outcome="success"}'
+      - series: 'kinowo_worker_http_total{job="kinowo-worker",country="uk",phase="enrich",service="tmdb",outcome="success"}'
         values: '0+10x160'
     alert_rule_test:
       - eval_time: 40m

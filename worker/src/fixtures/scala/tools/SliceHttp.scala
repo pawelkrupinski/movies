@@ -35,14 +35,13 @@ object SliceHttp {
     def render: String = s"$method $url${body.fold("")(b => s" ${b.take(160)}")}"
   }
 
-  /** `inner` (a [[RecordedCorpus.Opened]]'s fetch), every request's outcome noted; `metOnThread` tells a gap. */
-  final class Noting(inner: HttpFetch, metOnThread: () => Long) extends HttpFetch {
+  /** `inner` (a [[RecordedCorpus.Opened]]'s fetch), every request's outcome noted; `metGap` tells a request the recording could not answer. */
+  final class Noting(inner: HttpFetch, metGap: Request => Boolean) extends HttpFetch {
     val noted = new ConcurrentHashMap[Request, Outcome]()
     private def note[A](request: Request)(read: => A)(answered: A => Outcome): A = {
-      val before = metOnThread()
       try {
         val answer = read
-        noted.put(request, if (metOnThread() != before) Outcome.Gap else answered(answer))
+        noted.put(request, if (metGap(request)) Outcome.Gap else answered(answer))
         answer
       } catch {
         case e: Exception =>
@@ -71,22 +70,18 @@ object SliceHttp {
 
     val lacking = ConcurrentHashMap.newKeySet[Request]()
     val gapsMet = ConcurrentHashMap.newKeySet[Request]()
-    private val gapTally = new GapTally
-    def metOnThread: Long = gapTally.mine
+    private val gapCount = new java.util.concurrent.atomic.AtomicLong()
     /** The requests read from the full recording because the slice lacked them. */
     def widened: Map[Request, Outcome] = widen.fold(Map.empty[Request, Outcome])(_.noted.asScala.toMap)
     def gaps: TmdbIdentityLookups.Gaps = new TmdbIdentityLookups.Gaps {
-      def answered[A](read: => A): Answer[A] = {
-        val before = metOnThread
-        scala.util.Try(read).toOption.filter(_ => metOnThread == before)
-          .fold[Answer[A]](Answer.Unknown)(Answer.Known(_))
-      }
+      private val turns = new services.identity.CountedGaps(() => gapCount.get)
+      def answered[A](read: => A): Answer[A] = turns.answered(read)
     }
     private def replay(request: Request, empty: => Any)(fromRecording: HttpFetch => Any): Any =
       notes.get(request).orElse(widen.flatMap(w => Option(w.noted.get(request)))) match {
         case Some(Outcome.Body(text))   => text
         case Some(Outcome.Bytes(bytes)) => bytes
-        case Some(Outcome.Gap)          => gapsMet.add(request); gapTally.met(); empty
+        case Some(Outcome.Gap)          => gapsMet.add(request); gapCount.incrementAndGet(); empty
         case Some(f: Outcome.Failed)    => throw revive(f, request)
         case None => widen match {
           // the recording's outcome, noted by `recording` whatever it was (a failure too), then replayed as a note

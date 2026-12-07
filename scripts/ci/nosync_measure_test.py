@@ -78,6 +78,12 @@ class NosyncMeasureTest(unittest.TestCase):
                 "val d = new DynamicVariable(1)\nThreadLocalRandom.current()\n// ThreadLocal\nval s = \"DynamicVariable\"\n")
         self.assertEqual(4, measure.count_of("thread-local", "x/src/main/A.scala", text))
 
+    def test_state_keyed_by_the_current_thread_counts_as_a_thread_local(self) -> None:
+        text = ("private val a = new ConcurrentHashMap[Long, LongAdder]()\na.get(Thread.currentThread().threadId())\n"
+                "seen.add(Thread.currentThread().getId)\nowners.put(Thread.currentThread, 1)\n"
+                "Thread.currentThread().interrupt()\nowner.get eq Thread.currentThread\nnames.add(Thread.currentThread.getName)\n")
+        self.assertEqual(3, measure.count_of("thread-local", "x/src/main/A.scala", text))
+
     def test_every_jvm_suffix_is_held(self) -> None:
         self.assertEqual([True, True, True, True, False], [measure.holds(p) for p in ("a.scala", "a.kt", "a.kts", "a.java", "a.py")])
 

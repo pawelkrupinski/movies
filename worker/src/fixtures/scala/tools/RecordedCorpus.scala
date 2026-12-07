@@ -29,14 +29,8 @@ object RecordedCorpus {
     // 2026-11-18, services.identityadapters since).
     import services.identity.*, services.identity.adapters.*, services.identityadapters.*, services.tmdb.*, services.agreementasks.*, services.identitystaging.*, services.lookupfill.*, services.identityvenuepages.*, services.identityprojection.*, services.identitymodel.*
 
-    /** The gaps met so far, as `TmdbIdentityLookups` tells a gap from an answer: per thread, lookups reading side by side. */
-    def gaps: TmdbIdentityLookups.Gaps = new TmdbIdentityLookups.Gaps {
-      def answered[A](read: => A): Answer[A] = {
-        val before = leaf.metOnThread
-        scala.util.Try(read).toOption.filter(_ => leaf.metOnThread == before)
-          .fold[Answer[A]](Answer.Unknown)(Answer.Known(_))
-      }
-    }
+    /** The gaps met so far, as `TmdbIdentityLookups` tells a gap from an answer: the leaf's one counter, lookups taking turns. */
+    def gaps: TmdbIdentityLookups.Gaps = new services.identity.CountedGaps(() => leaf.met)
   }
 
   /** A replay's world is its recording (R1, the owner, 2026-12-04: every wait ends): each question had its one try when
@@ -123,16 +117,18 @@ object RecordedCorpus {
    *  still sees every gap as `Unknown` through `met`, which counts EVERY gap met — `missing`
    *  names each once, so counting it would read a repeated gap as the empty answer. */
   final class GapLeaf(missing: MissingFixtures) extends HttpFetch {
-    private val gaps = new GapTally
-    def met: Long = gaps.total
-    /** The gaps met on the calling thread: what tells one lookup's gap from another's when they read side by side. */
-    def metOnThread: Long = gaps.mine
-    private def gap(method: String, url: String): Unit = {
-      gaps.met(); missing.record(s"$method $url", s"$method $url")
+    private val gaps    = new java.util.concurrent.atomic.AtomicLong()
+    private val gapKeys = java.util.concurrent.ConcurrentHashMap.newKeySet[SliceHttp.Request]()
+    def met: Long = gaps.get()
+    /** Whether `request` met a gap: what tells one request's gap from another's when they read side by side. */
+    def hasMet(request: SliceHttp.Request): Boolean = gapKeys.contains(request)
+    private def gap(request: SliceHttp.Request): Unit = {
+      val key = s"${request.method} ${request.url}"
+      gaps.incrementAndGet(); gapKeys.add(request); missing.record(key, key)
     }
-    override def get(url: String): String = { gap("GET", url); "{}" }
-    override def get(url: String, headers: Map[String, String]): String = { gap("GET", url); "{}" }
-    override def getBytes(url: String): Array[Byte] = { gap("BYTES", url); Array.emptyByteArray }
-    override def post(url: String, body: String, contentType: String): String = { gap("POST", url); "{}" }
+    override def get(url: String): String = { gap(SliceHttp.Request("GET", url, None)); "{}" }
+    override def get(url: String, headers: Map[String, String]): String = { gap(SliceHttp.Request("GET", url, None)); "{}" }
+    override def getBytes(url: String): Array[Byte] = { gap(SliceHttp.Request("BYTES", url, None)); Array.emptyByteArray }
+    override def post(url: String, body: String, contentType: String): String = { gap(SliceHttp.Request("POST", url, Some(body))); "{}" }
   }
 }

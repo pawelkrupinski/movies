@@ -719,7 +719,7 @@ object IdentitySlice {
     val core      = (selection.core ++ before.toSeq.flatMap(_.core.map(_.key))).flatMap(index.byKey.get).toSeq.sortBy(_.sortKey)
     val coreKeys  = core.map(_.key).toSet
     val context   = ((selection.context ++ before.toSeq.flatMap(_.context.map(_.key))) -- coreKeys).flatMap(index.byKey.get).toSeq.sortBy(_.sortKey)
-    val noting    = new SliceHttp.Noting(opened.fetch, () => opened.leaf.metOnThread)
+    val noting    = new SliceHttp.Noting(opened.fetch, opened.leaf.hasMet)
     val decided   = decide(core, context, readsOf(opened, noting, opened.gaps, recording.recordedAt, Some(filed), prod), selector)
     val was       = before.fold(tools.FiledAnswers.of(recording.country))(_.filed)
     val slice = Slice(recording.country, recording.root.toString, recording.recordedAt, selector, seeds ++ before.toSeq.flatMap(_.seeds),
@@ -735,7 +735,7 @@ object IdentitySlice {
    *  returns what it lacked. */
   def replaySlice(slice: Slice, recording: Option[RecordedCorpus.Opened], labels: Seq[UnmatchedClusters.Label], out: Option[java.io.PrintWriter],
                   orders: Int = 0, modes: Int = 0, prod: tools.ProdState = tools.ProdState.none): Seq[String] = {
-    val widen     = recording.map(r => new SliceHttp.Noting(r.fetch, () => r.leaf.metOnThread))
+    val widen     = recording.map(r => new SliceHttp.Noting(r.fetch, r.leaf.hasMet))
     val replaying = new SliceHttp.Replaying(slice.http, widen)
     val reads     = new Reads(slice.country, replaying, replaying.gaps, Clock.fixed(slice.recordedAt, ZoneOffset.UTC), slice.filed, prod)
     val started   = tools.Stopwatch.start()

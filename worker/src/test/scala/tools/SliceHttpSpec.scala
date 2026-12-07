@@ -24,7 +24,7 @@ class SliceHttpSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
 
   private def noted() = {
     val (fetch, leaf) = recording()
-    val noting = new SliceHttp.Noting(fetch, () => leaf.metOnThread)
+    val noting = new SliceHttp.Noting(fetch, leaf.hasMet)
     noting.get("https://h/body")
     noting.post("https://h/graphql", "{q}", "application/json")
     noting.getBytes("https://h/poster.jpg")
@@ -61,7 +61,7 @@ class SliceHttpSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
 
   it should "be read from the recording when one is given to widen from, and named as widened" in {
     val (fetch, leaf) = recording()
-    val replay = new SliceHttp.Replaying(Map.empty, widen = Some(new SliceHttp.Noting(fetch, () => leaf.metOnThread)))
+    val replay = new SliceHttp.Replaying(Map.empty, widen = Some(new SliceHttp.Noting(fetch, leaf.hasMet)))
     replay.get("https://h/body") shouldBe "answer"
     replay.gaps.answered(replay.get("https://h/elsewhere")) shouldBe Answer.Unknown
     replay.lacking shouldBe empty

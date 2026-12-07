@@ -514,7 +514,7 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   /** The whole of `original` as the recording a cut widens from: its HTTP answers and its filed ones. */
   private def recordingOf(original: IdentitySlice.Slice): IdentityDrift.SliceRun.Widen = {
     val recording = new tools.SliceHttp.Replaying(original.http)
-    IdentityDrift.SliceRun.Widen(recording, () => recording.metOnThread, original.filed)
+    IdentityDrift.SliceRun.Widen(recording, recording.gapsMet.contains, original.filed)
   }
 
   "a drift slice's cut" should "close: what the slice lacks read from the recording until, alone, it lacks nothing and finds what the recording finds" in {

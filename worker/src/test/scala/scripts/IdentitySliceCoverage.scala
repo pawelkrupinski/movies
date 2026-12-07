@@ -79,7 +79,7 @@ object IdentitySliceCoverage {
   /** The slice's own recording at `root`, opened Mongo-free with the slice's filed answers (its gaps answered as the cut's were). */
   def recordingAt(root: Path): RecordingOf = slice => {
     val opened = IdentitySlice.openRecording(IdentitySlice.Recording(root, slice.country), slice.filed)
-    new SliceHttp.Noting(opened.fetch, () => opened.leaf.metOnThread)
+    new SliceHttp.Noting(opened.fetch, opened.leaf.hasMet)
   }
 
   /** `dir`'s answers topped up from its recording until it decides alone lacking nothing (at most `rounds` rounds): the

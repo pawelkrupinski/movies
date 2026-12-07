@@ -10,7 +10,6 @@ import tools._
 
 import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters._
-import services.identity.vocabulary.Answer
 
 /**
  * The recorded corpora the whole-corpus [[IdentityResolver]] tools read (`IdentityResolveDump`, the
@@ -35,20 +34,13 @@ object IdentityShadow {
   /** `misses` counts every request the recording could not answer, each time it is asked — so a
    *  lookup that meets a gap is `Unknown` however often the gap was met before. */
   final class Corpus(val label: String, val country: Country, val rows: Seq[ArchivedScrape], rawFetch: HttpFetch,
-                     val misses: () => Long, val missedKeys: () => Seq[String], threadMisses: Option[() => Long] = None,
+                     val misses: () => Long, val missedKeys: () => Seq[String],
                      /** The TMDB and IMDb answers read live in place of the recording's gaps ([[LiveGapLeaf.answered]]). */
                      val liveAnswers: () => Map[String, String] = () => Map.empty,
                      /** The recording's capture of the listings prod's model kept for their facts alone ([[tools.ProdRetained]]). */
                      val retained: Seq[Listing] = Nil) {
-    /** How the lookups tell a gap from an answer: by the gaps met on the asking thread when the corpus counts them per
-     *  thread (lookups then read side by side), else by the replay's one counter, lookups taking turns. */
-    def gaps: TmdbIdentityLookups.Gaps = threadMisses.fold[TmdbIdentityLookups.Gaps](new CountedGaps(misses))(onThread =>
-      new TmdbIdentityLookups.Gaps {
-        def answered[A](read: => A): Answer[A] = {
-          val before = onThread()
-          scala.util.Try(read).toOption.filter(_ => onThread() == before).fold[Answer[A]](Answer.Unknown)(Answer.Known(_))
-        }
-      })
+    /** How the lookups tell a gap from an answer: by the replay's one counter, lookups taking turns. */
+    def gaps: TmdbIdentityLookups.Gaps = new CountedGaps(misses)
     val normalizer: TitleNormalizer = TitleNormalizer.forCountry(country)
     val fetch = new CountingFetch(rawFetch)
     def isHardCluster: Boolean = label.startsWith("hc-")
@@ -73,7 +65,7 @@ object IdentityShadow {
           val l = new LiveGapLeaf(key, leaf); liveLeaf.set(Some(l)); l
         })
         new Corpus(s"full-${c.code}", c, opened.rows, opened.fetch, () => opened.leaf.met, () => opened.missing.keys.map(_._2),
-          Some(() => opened.leaf.metOnThread), () => liveLeaf.get.fold(Map.empty[String, String])(_.answered),
+          () => liveLeaf.get.fold(Map.empty[String, String])(_.answered),
           tools.ProdRetained.readIn(corpusDir, c.code))
       }
     }

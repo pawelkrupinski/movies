@@ -30,7 +30,7 @@ class IdentitySliceCoverageSpec extends AnyFlatSpec with Matchers with tools.Scr
   /** A recording holding `notes`: what a re-pin reads the lacking answers from. */
   private def fromNotes(notes: Map[SliceHttp.Request, SliceHttp.Outcome]): IdentitySliceCoverage.RecordingOf = _ => {
     val recording = new SliceHttp.Replaying(notes)
-    new SliceHttp.Noting(recording, () => recording.metOnThread)
+    new SliceHttp.Noting(recording, recording.gapsMet.contains)
   }
 
   "the slice answer coverage" should "name every search a case asks that its fixture lacks, and --repin should pin them from its recording" in {
