@@ -9,7 +9,7 @@ final case class UnscrapedVenue(country: String, venue: String, source: String, 
 /** THE LIST of every unscraped venue, all countries -- the venues whose scraper is `awaitingSource`
  *  (`services.cinemas.common.CinemaScraper`). Checked in as `unscraped-venues.tsv` (country, venue, retired source,
  *  since, why), and held equal to the scrape catalog's own answer by `CinemaScraperCatalogSpec`: a venue that gets a
- *  scraper, or loses its source, fails that spec until the file is regenerated (`UNSCRAPED_VENUES_REGEN=1`). A venue
+ *  scraper, or loses its source, fails that spec until the file holds the rows its failure prints. A venue
  *  stays listed HERE after it drops from the lists users see; it leaves this file only by getting a scraper. */
 object UnscrapedVenues {
   private val Table = "unscraped-venues.tsv"

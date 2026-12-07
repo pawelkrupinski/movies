@@ -371,8 +371,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
 
   // THE LIST of unscraped venues (`models.UnscrapedVenues`, every country) is the catalog's own answer, written down: users'
   // lists drop an unscraped venue once its showtimes pass (`models.ListedVenues`), so the venue must stay recorded
-  // somewhere. A venue that gets a scraper, or loses its source, fails this until the file is regenerated:
-  // `UNSCRAPED_VENUES_REGEN=1 sbt "scrapers/testOnly clients.CinemaScraperCatalogSpec -- -z unscraped"`.
+  // somewhere. A venue that gets a scraper, or loses its source, fails this until the file holds the rows the failure prints.
   it should "hold the checked list of unscraped venues equal to the venues awaiting a source" in {
     val rows = catalog().all.filter(_.awaitingSource).map { scraper =>
       val retirement = scraper match {
@@ -382,13 +381,8 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
       val country = City.forCinema(scraper.cinema).value.country.code
       Seq(country, scraper.cinema.displayName, retirement.source, retirement.since.toString, retirement.why).mkString("\t")
     }.sorted
-    if (sys.env.contains("UNSCRAPED_VENUES_REGEN"))
-      java.nio.file.Files.writeString(java.nio.file.Path.of("common/src/main/resources/unscraped-venues.tsv"),
-        rows.map(_ + "\n").mkString, java.nio.charset.StandardCharsets.UTF_8)
-    else {
-      val checked = UnscrapedVenues.all.map(v => Seq(v.country, v.venue, v.source, v.since.toString, v.why).mkString("\t")).sorted
-      checked shouldBe rows
-    }
+    val checked = UnscrapedVenues.all.map(v => Seq(v.country, v.venue, v.source, v.since.toString, v.why).mkString("\t")).sorted
+    withClue("the rows of common/src/main/resources/unscraped-venues.tsv should be:\n" + rows.mkString("\n") + "\n")(checked shouldBe rows)
   }
 
   // The Leatherhead, Tivoli Wimborne, Whitby Pavilion, UPP Oxford, Northampton Filmhouse and Gulbenkian left flicks.co.uk for their own sites (2026-12-06).
