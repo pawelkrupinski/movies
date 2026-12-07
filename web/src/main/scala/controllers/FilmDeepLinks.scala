@@ -102,7 +102,7 @@ final class FilmDeepLinks(readModel: WebReadModel, schedules: MovieControllerSer
    *  read model's copy of the movie with no showings. `reference` names whichever
    *  key the caller looked up, so the log line stays actionable. An ended run is
    *  INFO; a `namesake` — another film answering the same address that DOES play in
-   *  this city — is a WARN, because the link landed on a row a re-key or an identity
+   *  this city — is an ERROR, because the link landed on a row a re-key or an identity
    *  split left behind. */
   private def readModelFallback(city: City, resolved: Option[ResolvedMovie], reference: String,
                                 namesake: Option[FilmSchedule] = None): Option[FilmSchedule] =
@@ -114,7 +114,7 @@ final class FilmDeepLinks(readModel: WebReadModel, schedules: MovieControllerSer
 }
 
 object FilmDeepLinks {
-  /** What serving a film with no live schedule says: a `fault` (WARN) when a namesake plays in the city, else traffic (INFO). */
+  /** What serving a film with no live schedule says: a `fault` (ERROR) when a namesake plays in the city, else traffic (INFO). */
   final case class FallbackNote(fault: Boolean, message: String)
 
   def fallbackNote(city: City, reference: String, filmId: String, namesakeId: Option[String]): FallbackNote =
