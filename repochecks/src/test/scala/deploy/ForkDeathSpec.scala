@@ -23,15 +23,24 @@ class ForkDeathSpec extends AnyFlatSpec with Matchers {
   /** At most [[ForkDeathWatchdog]]'s grace and one poll after the fork's death, plus sbt's exit. */
   private val SecondsFromDeath = 60L
 
+  /** The ScalaTest jars this spec runs on, handed to the tiny project as unmanaged jars: a managed `scalatest` would be
+   *  fetched from Maven Central on every CI run, as the build resolves `scalatest_3` only at scalatestplus-play's
+   *  3.2.17 and CI's dependency cache holds no other (Main #3442: a 429 on `scalatest_3-3.2.20.pom`). */
+  private val scalatestJars: Seq[String] =
+    Seq(classOf[AnyFlatSpec], classOf[org.scalatest.Suite], classOf[org.scalatest.compatible.Assertion],
+      classOf[org.scalactic.Prettifier], classOf[scala.xml.Elem])
+      .map(marker => Path.of(marker.getProtectionDomain.getCodeSource.getLocation.toURI).toString)
+      .distinct
+
   private def writeTinyProject(dir: Path, deathStamp: Path): Unit = {
     Files.createDirectories(dir.resolve("project"))
     Files.createDirectories(dir.resolve("specs"))
     Files.writeString(dir.resolve("project/build.properties"), RepoFile.read("project/build.properties"))
     Seq("ForkedTests", "ForkDeathWatchdog").foreach(name => Files.writeString(dir.resolve(s"project/$name.scala"), RepoFile.read(s"project/$name.scala")))
     Files.writeString(dir.resolve("build.sbt"),
-      """name := "tiny"
+      s"""name := "tiny"
         |scalaVersion := "3.10.1"
-        |libraryDependencies += "org.scalatest" %% "scalatest" % "3.2.20" % Test
+        |Test / unmanagedJars ++= Seq(${scalatestJars.map(jar => "\"" + jar + "\"").mkString(", ")}).map(file).classpath
         |Test / scalaSource := baseDirectory.value / "specs"
         |ForkedTests.settings(Test, heap = "64m")
         |""".stripMargin)
