@@ -369,10 +369,11 @@ from __future__ import annotations
 
 import os
 import sys
+from dataclasses import dataclass
 from typing import List, MutableMapping, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
-from pre_push_hook.plan.pre_push_names import DRY_RUN_MODES, GIT_VARIABLES, PLAN_MODES  # noqa: E402
+from pre_push_hook.pre_push_names import DRY_RUN_MODES, GIT_VARIABLES, PLAN_MODES  # noqa: E402
 from processes import machine  # noqa: E402
 from seams.tool_files import Files, LocalDisk  # noqa: E402
 
@@ -383,52 +384,100 @@ ABSOLUTE_HOOKS_PATH = ("\033[33m! pre-push\033[0m core.hooksPath is absolute ({p
                        "scripts/install-hooks.sh sets it back to the relative scripts/hooks\n")
 
 
+@dataclass(frozen=True)
+class Facts:
+    """What the entry reads of the world once, before it decides."""
+    args: Sequence[str]
+    delegated: str            # PREPUSH_DELEGATED_FROM: set when another copy already handed over to this one
+    toplevel_status: int      # git rev-parse --show-toplevel
+    root: str
+    hooks_path: str           # git config core.hooksPath
+    hook_checkout: str        # the checkout this copy of the hook lies in
+    other_copy: str           # the pushing checkout's own copy of the hook, "" when this one is it or there is none
+    python_found: bool
+
+
+@dataclass(frozen=True)
+class Decision:
+    """What the entry does: say `message`, then replace itself with `argv` (run in `cwd`), else exit with `exit_code`."""
+    message: str = ""
+    argv: Sequence[str] = ()
+    cwd: Optional[str] = None
+    delegate_from: str = ""   # set into PREPUSH_DELEGATED_FROM for a copy it hands over to
+    exit_code: int = 0
+
+
 def python_run(hook: str, args: Sequence[str]) -> List[str]:
     """The command that answers or runs the hook's arguments: the hook's own scripts/pre_push.py, isolated, no bytecode."""
     return ["python3", "-I", "-B", os.path.join(os.path.dirname(hook), "..", "pre_push.py"), hook, *args]
 
 
-def other_copy(hook: str, root: str, files: Files) -> Optional[str]:
-    """The pushing checkout's own copy of the hook, when the checkout is not the hook's own and the copy is another file."""
-    checkout = os.path.realpath(root)
-    own = os.path.join(checkout, "scripts", "hooks", "pre-push")
-    hook_checkout = os.path.realpath(os.path.join(os.path.dirname(hook), "..", ".."))
-    found = checkout != hook_checkout and files.is_file(own) and not os.path.samefile(own, hook)
-    return own if found else None
+def hook_checkout_of(hook: str) -> str:
+    return os.path.realpath(os.path.join(os.path.dirname(hook), "..", ".."))
 
 
-def hand_over(hook: str, root: str, args: Sequence[str], env: MutableMapping[str, str]) -> None:
+def pushing_copy(root: str) -> str:
+    return os.path.join(os.path.realpath(root), "scripts", "hooks", "pre-push")
+
+
+def is_other_copy(same_checkout: bool, copy_is_file: bool, same_file: bool) -> bool:
+    return not same_checkout and copy_is_file and not same_file
+
+
+def same_file(first: str, second: str) -> bool:
+    try:
+        return os.path.samefile(first, second)
+    except OSError:
+        return False
+
+
+def read_facts(hook: str, args: Sequence[str], env: MutableMapping[str, str]) -> Facts:
+    status, found = machine.captured(["git", "rev-parse", "--show-toplevel"])
+    root = found.rstrip("\n")
+    _, hooks_path = machine.captured(["git", "config", "--get", "core.hooksPath"])
+    own, hook_checkout = pushing_copy(root), hook_checkout_of(hook)
+    copy = is_other_copy(os.path.realpath(root) == hook_checkout, Files(LocalDisk(), "/").is_file(own), same_file(own, hook))
+    return Facts(args, env.get(DELEGATED, ""), status, root, hooks_path.strip(), hook_checkout, own if copy else "",
+                 machine.on_path("python3", env.get("PATH", "")) is not None)
+
+
+def decide(hook: str, facts: Facts) -> Decision:
     """The pushing worktree's own hook runs, whatever core.hooksPath says (rewritten to the root checkout's absolute path
     three times on 2026-10-14, every worktree's push ran the ROOT checkout's older copy): handed over once (DELEGATED),
-    never for a dry run, which names the file it means."""
-    if (args and args[0] in DRY_RUN_MODES) or env.get(DELEGATED):
-        return
-    _, hooks_path = machine.captured(["git", "config", "--get", "core.hooksPath"])
-    if hooks_path.strip().startswith(("/", "~")):
-        sys.stderr.write(ABSOLUTE_HOOKS_PATH.format(path=hooks_path.strip()))
-    own = other_copy(hook, root, Files(LocalDisk(), "/"))
-    if own is not None:
-        env[DELEGATED] = os.path.realpath(os.path.join(os.path.dirname(hook), "..", ".."))
-        machine.replace([own, *args])
+    never for a dry run, which names the file it means. Else the run itself, from the checkout's root."""
+    if facts.toplevel_status != 0:
+        return Decision(exit_code=1)
+    handing = not (facts.args and facts.args[0] in DRY_RUN_MODES) and not facts.delegated
+    warning = ABSOLUTE_HOOKS_PATH.format(path=facts.hooks_path) if handing and facts.hooks_path.startswith(("/", "~")) else ""
+    if handing and facts.other_copy:
+        return Decision(warning, [facts.other_copy, *facts.args], delegate_from=facts.hook_checkout)
+    if not facts.python_found:
+        return Decision(warning + NO_PYTHON, exit_code=1)
+    return Decision(warning, python_run(hook, ["--run", *facts.args]), cwd=facts.root)
+
+
+def act(decision: Decision, env: MutableMapping[str, str]) -> int:
+    sys.stderr.write(decision.message)
+    env.pop(DELEGATED, None)
+    if decision.delegate_from:
+        env[DELEGATED] = decision.delegate_from
+    if decision.argv:
+        machine.replace(decision.argv, cwd=decision.cwd)
+    return decision.exit_code
+
+
+def is_plan_mode(args: Sequence[str]) -> bool:
+    return bool(args) and args[0] in PLAN_MODES
 
 
 def enter(argv: Sequence[str], env: MutableMapping[str, str]) -> int:
     hook, args = os.path.abspath(argv[0]), list(argv[1:])
     env["PYTHONDONTWRITEBYTECODE"] = "1"
-    if args and args[0] in PLAN_MODES:
+    if is_plan_mode(args):
         machine.replace(python_run(hook, args))
     for name in GIT_VARIABLES:
         env.pop(name, None)
-    status, found = machine.captured(["git", "rev-parse", "--show-toplevel"])
-    if status != 0:
-        return 1
-    root = found.rstrip("\n")
-    hand_over(hook, root, args, env)
-    env.pop(DELEGATED, None)
-    if machine.on_path("python3", env.get("PATH", "")) is None:
-        sys.stderr.write(NO_PYTHON)
-        return 1
-    machine.replace(python_run(hook, ["--run", *args]), cwd=root)
+    return act(decide(hook, read_facts(hook, args, env)), env)
 
 
 if __name__ == "__main__":

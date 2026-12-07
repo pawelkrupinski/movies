@@ -243,6 +243,7 @@ layer	py	ios/scripts	7	the iOS app's release tools, over the library
 layer	py	scripts/local-mirror	7	the local prod mirror's tools, over the library
 layer	py	scripts/e2e	7	the tools' end-to-end harness and scenarios, over the library (cli_harness, machine, tool_files)
 layer	py	scripts/claude-hooks	7	the agents' Claude Code hooks
+layer	py	scripts/hooks	7	git's hook entry points: pre-push (the Python entry over scripts/pre_push.py and the library) and its self-test
 layer	py	scripts/discover-cinemas	7	the venue discovery bot
 layer	py	scripts/ops	7	one-off operator tools
 layer	py	scripts/design-rules	8	the general rule core, over the quality measure and the ratchet engine it reads
