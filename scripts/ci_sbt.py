@@ -20,7 +20,7 @@ step (`sbt -batch <command>`), never the run's as a whole --
   0  the command passed (the step succeeded)
   1  the command failed (the step failed: a test, a compile error -- what a local nonzero exit is)
   2  no verdict: the run could not be made, a step before the command failed (checkout, setup, MongoDB), it was
-     cancelled or timed out (KINOWO_CI_SBT_TIMEOUT seconds, default 10800), or it could not be read. Never a failure:
+     cancelled, or its step ran into the workflow's 60-minute bound (said `timed-out`), or it timed out (KINOWO_CI_SBT_TIMEOUT seconds, default 10800), or it could not be read. Never a failure:
      scripts/fail-before must not read an infrastructure red as "fails before".
 Polls every KINOWO_CI_SBT_POLL seconds (30). KINOWO_IDENTITY_CI_RUN names the dispatcher (the tests' seam)."""
 from __future__ import annotations
@@ -32,6 +32,7 @@ import shutil
 import sys
 import tempfile
 import time
+from datetime import datetime
 from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional, Tuple, cast
 
@@ -45,6 +46,8 @@ from processes import tool_shell  # noqa: E402
 TOOL = "ci-sbt"
 HERE = os.path.dirname(os.path.abspath(__file__))
 GH_TIMEOUT = 90
+# identity-run.yml's "Run the command" timeout-minutes for a run with no recording, which is what ci-sbt dispatches
+COMMAND_STEP_TIMEOUT_MINUTES = 60
 
 
 class NoVerdict(Exception):
@@ -95,12 +98,29 @@ def option(o: Options, argv: List[str], i: int) -> int:
     return i + 1
 
 
+def minutes_run(step: Mapping[str, Any]) -> float:
+    """How long a step ran, from its timestamps; 0 when it has none."""
+    try:
+        began = datetime.fromisoformat(str(step["startedAt"]).replace("Z", "+00:00"))
+        ended = datetime.fromisoformat(str(step["completedAt"]).replace("Z", "+00:00"))
+    except (KeyError, ValueError):
+        return 0.0
+    return (ended - began).total_seconds() / 60
+
+
+def command_conclusion(step: Mapping[str, Any]) -> str:
+    """The step's conclusion; `timed-out` for a failure that ran to the workflow's bound (identity-run.yml: a step cut by
+    its `timeout-minutes` concludes failure, which a failing test also does)."""
+    conclusion = str(step.get("conclusion"))
+    return "timed-out" if conclusion == "failure" and minutes_run(step) >= COMMAND_STEP_TIMEOUT_MINUTES else conclusion
+
+
 def command_steps(run_view: Mapping[str, Any]) -> List[str]:
     """The conclusion of the "Run the command" step of every run job (one shard: the command names no {cc})."""
     jobs = cast(List[Dict[str, Any]], run_view.get("jobs") or [])
     steps = [cast(Dict[str, Any], s) for j in jobs if str(j.get("name") or "").startswith("run ")
              for s in cast(List[Any], j.get("steps") or [])]
-    return [str(s.get("conclusion")) for s in steps if s.get("name") == "Run the command"]
+    return [command_conclusion(s) for s in steps if s.get("name") == "Run the command"]
 
 
 def verdict(run_view: Mapping[str, Any]) -> str:

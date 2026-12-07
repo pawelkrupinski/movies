@@ -99,8 +99,11 @@ jobs:
         needs: [ plan ]
         # mongod 8.3 refuses kernels 6.19-7.0.13: github.com's 24.04 and 26.04 images boot them, 22.04 boots 6.8 (MongoServerVersionParitySpec)
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-22.04' }}
-        # The longest green run took 162 min (run 965, five countries in one job); the mean is 10. CiRowTimeoutSpec.
-        timeout-minutes: 200
+        # A run with no recording is scripts/ci-sbt's measure lane (a testUnit, a fail-before proof): the last 40 green ones
+        # took p95 30.6 min, max 39.1 (gh run list / view, 2026-12-07), so 75 holds the command step's 60 and the reap and
+        # upload after it. A run over a recording is a replay sweep: the longest green took 162 min (run 965, five countries
+        # in one job); the mean is 10. CiRowTimeoutSpec.
+        timeout-minutes: ${{ needs.plan.outputs.recording == '' && 75 || 200 }}
         strategy:
             # one country's red is no reason to throw away the others' output
             fail-fast: false
@@ -148,6 +151,9 @@ jobs:
                   MONGO_MAJORITY_JOURNAL: 'false'
             - name: Run the command
               shell: bash
+              # the step's own bound (the job's would also cancel the artifact upload with the sbt log): max green 38 min
+              # without a recording, 190 with one
+              timeout-minutes: ${{ needs.plan.outputs.recording == '' && 60 || 190 }}
               env:
                   MONGODB_URI: mongodb://127.0.0.1:27017/?directConnection=true
                   SBT_OPTS: -Xmx${{ needs.plan.outputs.heap }}
@@ -156,6 +162,7 @@ jobs:
                   SHARD_OUT: ${{ matrix.shard.out }}
                   SHARD_LOG: ${{ matrix.shard.log }}
               run: |
+                  . scripts/ci/bounded-step.sh
                   set -uo pipefail
                   fixtures="$RUNNER_TEMP/recording/pair/test/resources/fixtures" out="$RUNNER_TEMP/identity-run"
                   mkdir -p "$out"
@@ -165,6 +172,9 @@ jobs:
                   cmd=$(fill "$CC" "$dir") log="$out/$SHARD_LOG"
                   echo "sbt $cmd"
                   sbt -batch "$cmd" 2>&1 | tee "$log"
+            - name: End what a timed-out step left running
+              if: always()
+              run: scripts/ci/bounded-step.sh --reap
             - uses: actions/upload-artifact@v6
               if: always()
               with:

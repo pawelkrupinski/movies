@@ -105,6 +105,20 @@ class CiSbtTest(cli_harness.ToolCase):
         self.answer(view("cancelled", "cancelled"))
         self.assertEqual(2, self.ci_sbt("--quiet", "--", "worker/Test/test").code)
 
+    def test_a_command_step_that_ran_to_the_workflows_bound_is_a_timeout_not_a_failure(self) -> None:
+        self.answer(json.dumps({"status": "completed", "conclusion": "failure", "jobs": [
+            {"name": "run (all)", "steps": [{"name": "Run the command", "conclusion": "failure",
+                                            "startedAt": "2026-12-07T10:00:00Z", "completedAt": "2026-12-07T11:00:05Z"}]}]}))
+        done = self.ci_sbt("--quiet", "--", "worker/Test/test")
+        self.assertEqual(2, done.code, done.output)
+        self.assertIn("NO VERDICT: the command step is timed-out (run failure)\n", done.stderr)
+
+    def test_a_command_step_that_failed_in_time_is_a_failure(self) -> None:
+        self.answer(json.dumps({"status": "completed", "conclusion": "failure", "jobs": [
+            {"name": "run (all)", "steps": [{"name": "Run the command", "conclusion": "failure",
+                                            "startedAt": "2026-12-07T10:00:00Z", "completedAt": "2026-12-07T10:39:00Z"}]}]}))
+        self.assertEqual(1, self.ci_sbt("--quiet", "--", "worker/Test/test").code)
+
     def test_a_run_that_never_reached_the_command_is_no_verdict(self) -> None:
         self.answer(json.dumps({"status": "completed", "conclusion": "failure", "jobs": [
             {"name": "plan", "steps": [{"name": "plan", "conclusion": "failure"}]}]}))

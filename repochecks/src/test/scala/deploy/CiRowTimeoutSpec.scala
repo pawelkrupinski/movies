@@ -45,11 +45,45 @@ class CiRowTimeoutSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  private lazy val identityRun = RepoFile.jobs(RepoFile.read(".github/workflows/identity-run.yml"))("run")
+  private def beforeSteps(job: String) = job.linesIterator.takeWhile(!_.trim.startsWith("steps:")).mkString("\n")
+  /** The longest green no-recording run (scripts/ci-sbt's measure lane: testUnit, fail-before proofs): job 39.1 min, its
+   *  command step 38 min, p95 30.6, of the last 40 green runs (gh run list / view, 2026-12-07). */
+  private val LongestGreenMeasureStepMinutes = 38
+  private val CiSbtCommandBoundMinutes       = 60
+
+  /** `timeout-minutes: ${{ needs.plan.outputs.recording == '' && A || B }}` read as (A, B): A for a run with no recording
+   *  (scripts/ci-sbt's), B for a replay sweep over one. */
+  private def bounds(timeout: String): (Int, Int) = timeout.trim match {
+    case s"$${{ needs.plan.outputs.recording == '' && $a || $b }}" => (a.trim.toInt, b.trim.toInt)
+    case other                                                      => fail(s"`$other` is not `$${{ needs.plan.outputs.recording == '' && A || B }}`")
+  }
+
+  private def jobTimeout(job: String): String =
+    RepoFile.withoutComments(beforeSteps(job)).linesIterator.map(_.trim).collectFirst { case s"timeout-minutes: $t" => t }
+      .getOrElse(fail("identity-run's run job has no timeout-minutes"))
+
   "identity-run's run job" should "be cut well before 600 minutes, but never before a legitimate run ends" in {
-    val run = RepoFile.jobs(RepoFile.read(".github/workflows/identity-run.yml"))("run")
-    val t   = timeoutOf(run).getOrElse(fail("identity-run's run job has no timeout-minutes"))
-    t should be >= LongestGreenIdentityRunMinutes * 6 / 5
-    t should be <= 240
+    val (measure, recording) = bounds(jobTimeout(identityRun))
+    recording should be >= LongestGreenIdentityRunMinutes * 6 / 5
+    recording should be <= 240
+    withClue("a run with no recording is ci-sbt's measure lane, which two hung runs held for 1-2 h: ") {
+      measure should be >= CiSbtCommandBoundMinutes + 10
+      measure should be <= 90
+    }
+  }
+
+  "identity-run's command step" should "carry its own bound, run bounded and be reaped, so a hung sbt is cut and its log uploaded" in {
+    val steps = WorkflowText.steps(identityRun)
+    val step  = steps.find(_.get("name").contains("Run the command")).getOrElse(fail("no `Run the command` step"))
+    val (measure, recording) = bounds(step.getOrElse("timeout-minutes", fail("the command step has no timeout-minutes of its own: the job's cancels the log upload")))
+    measure shouldBe CiSbtCommandBoundMinutes
+    measure should be >= LongestGreenMeasureStepMinutes * 3 / 2
+    recording should be < bounds(jobTimeout(identityRun))._2
+    step.getOrElse("run", "").dropWhile(c => c == '|' || c.isWhitespace) should startWith(". scripts/ci/bounded-step.sh")
+    val after = steps.dropWhile(!_.get("name").contains("Run the command")).drop(1).head
+    after.get("run") shouldBe Some("scripts/ci/bounded-step.sh --reap")
+    after.get("if") shouldBe Some("always()")
   }
 
   private lazy val ablate      = RepoFile.jobs(RepoFile.read(".github/workflows/identity-rule-ablation.yml"))("ablate")
