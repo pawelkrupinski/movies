@@ -384,6 +384,32 @@ groups:
             Nearly every cinema scrape request to {{ $labels.source }} ({{ $labels.country }}) has been answered HTTP 403 (a block or a bot challenge) for twenty-four hours. Per docs/scrape-source-policy.md a source that refuses every route for more than a day is a person's retirement decision, made with the evidence: see which venues scrape it (the red rows on /{{ $labels.country }}/uptime), try its routes once by hand -- never a Cloudflare, bot-detection or CAPTCHA bypass -- and, if none answers, retire it through RetiredSourceScraper as flicks.co.uk was (df70ba7c0d). A source that has a route that works is a new client, not a bypass.
 
       # -----------------------------------------------------------------------------------------
+      # A SOURCE ANSWERING WITH A PAGE WHERE JSON WAS ASKED FOR.
+      #
+      # Ocine Girona's server answered film details with a web app's HTML shell in morning bursts (11-26,
+      # 12-03, 12-05: 1,644 chunks failed "Unexpected character '<'") and nothing counted it: the wire said
+      # 200. HttpRead's JSON helpers now tell the fetch chain when a 2xx body leads with markup, and
+      # CountingHttpFetch adds `outcome="unexpected_content"` to the source's series (beside the attempt's
+      # `success`). At least 5 such bodies an hour (a lone one is a hiccup) for 2h: the endpoint is serving
+      # its shell, not its data -- the venue keeps its previous listing meanwhile (the run is incomplete),
+      # so this is a warning, never a page. `other` is no source and is left out.
+      - alert: ScrapeSourceUnexpectedContent
+        expr: >-
+          sum by (country, source) (increase(kinowo_worker_source_http_total{source!="other",outcome="unexpected_content"}[1h])) >= 5
+        for: 2h
+        labels:
+          severity: warning
+          domain: third-party
+        annotations:
+          summary: "{{ $labels.country }}: {{ $labels.source }} has answered {{ $value | humanize }} JSON reads an hour with a web page"
+          description: >-
+            For two hours {{ $labels.source }} ({{ $labels.country }}) has answered requests that expect JSON with an
+            HTML page (a web app's shell, an error page) at five or more an hour: the read fails as unexpected
+            content and the venue keeps its previous listing. Look at the venue's row on /{{ $labels.country }}/uptime for the
+            failing path, fetch it once by hand, and see whether the source moved its API or serves the shell
+            only to us at some hours (Ocine Girona did, in the mornings).
+
+      # -----------------------------------------------------------------------------------------
       # A CHAIN'S DETAIL ENRICHMENT IS FAILING.
       #
       # Cinema City, Cineworld and Regal fetch each film's detail once per network and record it

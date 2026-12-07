@@ -1,6 +1,6 @@
 package tools
 
-import clients.tools.AnyMethodByUrlHttpFetch
+import clients.tools.{AnyMethodByUrlHttpFetch, FakeHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -146,5 +146,28 @@ class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
       "https://a.example/1" -> HttpOutcome.Success,
       "https://b.example/2" -> HttpOutcome.Success,
       "https://c.example/3" -> HttpOutcome.Success)
+  }
+
+  // Ocine Girona answered film details with a web app's HTML shell (fixture: the body worker-es logged on 2026-12-05).
+  // The wire said 200, so the attempt is a success, and the JSON read that could not parse it adds `unexpected_content`:
+  // the source's metric shows the page that was not the data, through any decorator between the read and this counter.
+  private val ocineDetail = "https://tickets.ocinegirona.es/api/v1/pelicula/11260?lang=es"
+
+  "a JSON read answered with an HTML page" should "record unexpected_content beside the wire's success" in {
+    val seen  = mutable.ListBuffer.empty[String]
+    val fetch = new MemoizedHttpFetch(new CountingHttpFetch(new FakeHttpFetch("ocine-html-shell"), (o: String) => { seen += o; () }))
+    HttpRead.jsonObject(fetch, ocineDetail)(o => ReadOutcome.Answered(o)) shouldBe a [ReadOutcome.Failed]
+    seen.toList shouldBe List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
+  }
+
+  it should "leave an HTML page read as HTML a plain success" in {
+    val seen  = mutable.ListBuffer.empty[String]
+    val fetch = new CountingHttpFetch(new FakeHttpFetch("ocine-html-shell"), (o: String) => { seen += o; () })
+    HttpRead.page(fetch, ocineDetail) should startWith ("<")
+    seen.toList shouldBe List(HttpOutcome.Success)
+  }
+
+  it should "be in `all`, so its series is seeded" in {
+    HttpOutcome.all should contain (HttpOutcome.UnexpectedContent)
   }
 }

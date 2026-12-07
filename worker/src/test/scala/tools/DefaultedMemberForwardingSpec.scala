@@ -82,6 +82,10 @@ class DefaultedMemberForwardingSpec extends AnyFlatSpec with Matchers {
           classOf[services.lookupfill.LiveAsks.Counted], classOf[RetryingHttpFetch])
         .map(c => (c: Class[?], getAsync) -> "the default async get goes through the decorator's own get").toMap ++
       Map(
+        // The counter is where the hook ends: it records `unexpected_content` itself, and the leaf below counts nothing.
+        (classOf[CountingHttpFetch], "noteUnexpectedContent(String)") -> "innermost counter: records the outcome itself",
+        // Its legs are routes of one chain that counts at its own leaf; a read's verdict on the body is not a leg's answer.
+        (classOf[FallbackHttpFetch], "noteUnexpectedContent(String)") -> "which leg answered is not known here, and the counter sits inside each",
         // A detail page does not vary by request header; both caches key on the URL alone.
         (classOf[CachingDetailFetch], headerGet)      -> "detail pages do not vary by header; keyed on the URL",
         (classOf[MongoCachingDetailFetch], headerGet) -> "detail pages do not vary by header; keyed on the URL"

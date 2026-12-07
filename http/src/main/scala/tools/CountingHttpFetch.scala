@@ -30,6 +30,9 @@ class CountingHttpFetch(delegate: HttpFetch, recorder: HttpOutcomeRecorder) exte
     }(thrown => attempt.record(HttpOutcome.classify(thrown)))
   }
 
+  /** The innermost counter is where the hook ends: the leaf counts nothing, so this records itself. */
+  override def noteUnexpectedContent(url: String): Unit = recorderFor(url).record(HttpOutcome.UnexpectedContent)
+
   /** The async fan-out records on completion. A `CompletableFuture` reports its
    *  failure wrapped in a `CompletionException`, so unwrap the cause before
    *  classifying; `whenComplete` is pass-through (it returns the same result /

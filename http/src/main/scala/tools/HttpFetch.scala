@@ -48,6 +48,10 @@ trait HttpFetch {
 
   def post(url: String, body: String, contentType: String = "application/json"): String
 
+  /** A read of `url` expected JSON and the 2xx body it got was markup ([[HttpRead]] says so). Nothing to do by default;
+   *  [[ForwardingHttpFetch]] passes it down and [[CountingHttpFetch]] records `unexpected_content` for the source. */
+  def noteUnexpectedContent(url: String): Unit = ()
+
   /** POST with extra request headers (an API that names its tenant in one, the way `get(url, headers)` carries a GET's).
    *  There is NO silent fallback to the header-less `post`: dropping a header the API needs sends the request to the
    *  wrong tenant or none, so an implementation that cannot send headers says so. [[ForwardingHttpFetch]] and

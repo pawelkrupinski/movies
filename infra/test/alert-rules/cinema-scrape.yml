@@ -619,3 +619,30 @@ tests:
             exp_annotations:
               summary: "uk: www.smallcinema.co.uk has answered 100% of our scrapes 403 for over a day -- it is blocking us"
               description: "Nearly every cinema scrape request to www.smallcinema.co.uk (uk) has been answered HTTP 403 (a block or a bot challenge) for twenty-four hours. Per docs/scrape-source-policy.md a source that refuses every route for more than a day is a person's retirement decision, made with the evidence: see which venues scrape it (the red rows on /uk/uptime), try its routes once by hand -- never a Cloudflare, bot-detection or CAPTCHA bypass -- and, if none answers, retire it through RetiredSourceScraper as flicks.co.uk was (df70ba7c0d). A source that has a route that works is a new client, not a bypass."
+
+  # ────────────────────────────────────────────────────────────────────────────────────────────
+  # A SOURCE ANSWERING JSON READS WITH A PAGE (outcome="unexpected_content"). The Ocine shell fires
+  # after 2h of 6+ an hour (60m in, still pending). Quiet: a source with a lone hiccup, a burst that
+  # lasted one hour only, and the `other` bucket.
+  # ────────────────────────────────────────────────────────────────────────────────────────────
+  - interval: 10m
+    input_series:
+      - series: 'kinowo_worker_source_http_total{job="kinowo-worker",country="es",source="tickets.ocinegirona.es",outcome="unexpected_content"}'
+        values: '0+1x40'
+      - series: 'kinowo_worker_source_http_total{job="kinowo-worker",country="pl",source="www.kino.pl",outcome="unexpected_content"}'
+        values: '0x10 1x30'
+      - series: 'kinowo_worker_source_http_total{job="kinowo-worker",country="de",source="www.cinemaxx.de",outcome="unexpected_content"}'
+        values: '0x6 0+2x6 12x30'
+      - series: 'kinowo_worker_source_http_total{job="kinowo-worker",country="uk",source="other",outcome="unexpected_content"}'
+        values: '0+5x40'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: ScrapeSourceUnexpectedContent
+        exp_alerts: []
+      - eval_time: 4h
+        alertname: ScrapeSourceUnexpectedContent
+        exp_alerts:
+          - exp_labels: { domain: third-party, severity: warning, country: es, source: tickets.ocinegirona.es }
+            exp_annotations:
+              summary: "es: tickets.ocinegirona.es has answered 6 JSON reads an hour with a web page"
+              description: "For two hours tickets.ocinegirona.es (es) has answered requests that expect JSON with an HTML page (a web app's shell, an error page) at five or more an hour: the read fails as unexpected content and the venue keeps its previous listing. Look at the venue's row on /es/uptime for the failing path, fetch it once by hand, and see whether the source moved its API or serves the shell only to us at some hours (Ocine Girona did, in the mornings)."

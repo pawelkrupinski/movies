@@ -122,7 +122,7 @@ object HttpRead {
   /** A JSON endpoint queried by POST (GraphQL) whose root is an object. */
   def postJsonObject[A](fetch: HttpFetch, url: String, body: String, contentType: String = "application/json")
                        (parse: JsObject => ReadOutcome[A]): ReadOutcome[A] =
-    ReadOutcome.of(fetch.post(url, body, contentType)).flatMap(checkJsonObject(url, _)(parse))
+    ReadOutcome.of(fetch.post(url, body, contentType)).flatMap(noted(fetch, url, _)(checkJsonObject(url, _)(parse)))
 
   /** Check an already-fetched body as JSON of the expected root — for clients whose
    *  transport is not a plain `HttpFetch.get` (a POST, a cached detail fetch). */
@@ -131,7 +131,14 @@ object HttpRead {
 
   private def json[R <: JsValue, A](fetch: HttpFetch, url: String, headers: Map[String, String], rootName: String)
                                    (root: PartialFunction[JsValue, R])(parse: R => ReadOutcome[A]): ReadOutcome[A] =
-    read(fetch, url, headers)(asJson(url, _, rootName)(root)(parse))
+    read(fetch, url, headers)(noted(fetch, url, _)(asJson(url, _, rootName)(root)(parse)))
+
+  /** A body that leads with markup where JSON was asked for is told to the fetch chain ([[HttpFetch.noteUnexpectedContent]]),
+   *  which counts it as the source's `unexpected_content`; the read itself then fails as before. */
+  private def noted[A](fetch: HttpFetch, url: String, body: String)(check: String => ReadOutcome[A]): ReadOutcome[A] = {
+    if (body.dropWhile(c => c.isWhitespace || c == '\uFEFF').startsWith("<")) fetch.noteUnexpectedContent(url)
+    check(body)
+  }
 
   private def asJson[R <: JsValue, A](url: String, body: String, rootName: String)
                                      (root: PartialFunction[JsValue, R])(parse: R => ReadOutcome[A]): ReadOutcome[A] =

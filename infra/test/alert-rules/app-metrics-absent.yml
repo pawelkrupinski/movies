@@ -1006,7 +1006,7 @@ tests:
         description: 'The worker answers its scrape (`up`) but has published no kinowo_worker_source_http series for this
           country for 15m. Every worker metric family exists from boot, so this is a fault, not a quiet day: the family was
           unwired, renamed, or the class that writes it is no longer built. Until it is back these alerts read nothing and
-          cannot fire: cinema-scrape.rules ScrapeSourceBlocked.'
+          cannot fire: cinema-scrape.rules ScrapeSourceBlocked, cinema-scrape.rules ScrapeSourceUnexpectedContent.'
     - exp_labels:
         country: de
         domain: monitoring
