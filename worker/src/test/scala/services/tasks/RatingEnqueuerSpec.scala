@@ -20,7 +20,7 @@ class RatingEnqueuerSpec extends AnyFlatSpec with Matchers {
   private val now = Instant.parse("2026-07-06T00:00:00Z")
 
   private def enqueuer(queue: TaskQueue, country: Country = Country.default) =
-    new RatingEnqueuer(queue, new InMemoryFreshnessStore, new DueWindow(4.hours), country)
+    new RatingEnqueuer(queue, new InMemoryFreshnessStore, new DueWindow(4.hours), new RatingGiveUps, country)
 
   "RatingEnqueuer" should "enqueue Filmweb RIGHT AFTER IMDb — before RT/MC — under a per-tick cap" in {
     // Filmweb is a full enrichment peer of IMDb now (RatingSources order), so
@@ -49,7 +49,7 @@ class RatingEnqueuerSpec extends AnyFlatSpec with Matchers {
   it should "force-re-enqueue every source even when its freshness stamp is still fresh (a re-resolve stripped the scores)" in {
     val queue     = new InMemoryTaskQueue
     val freshness = new InMemoryFreshnessStore
-    val enq       = new RatingEnqueuer(queue, freshness, new DueWindow(4.hours))
+    val enq       = new RatingEnqueuer(queue, freshness, new DueWindow(4.hours), new RatingGiveUps)
     val key       = CacheKey("Film", None, titleNormalizer)
     val row       = MovieRecord(imdbId = Some("tt1"), tmdbId = Some(2))
     // Stamp all four sources fresh — the cadence now judges each "recently checked".
@@ -74,7 +74,7 @@ class RatingEnqueuerSpec extends AnyFlatSpec with Matchers {
   it should "clear the freshness stamp of a not-yet-eligible source so it re-fetches as soon as its id lands" in {
     val queue     = new InMemoryTaskQueue
     val freshness = new InMemoryFreshnessStore
-    val enq       = new RatingEnqueuer(queue, freshness, new DueWindow(4.hours))
+    val enq       = new RatingEnqueuer(queue, freshness, new DueWindow(4.hours), new RatingGiveUps)
     val key       = CacheKey("Film", None, titleNormalizer)
     // TMDB-resolved, but the imdbId hasn't been recovered yet.
     val row       = MovieRecord(tmdbId = Some(2))
@@ -100,5 +100,40 @@ class RatingEnqueuerSpec extends AnyFlatSpec with Matchers {
     queue.waitingCount(TaskType.FilmwebRating) shouldBe 0
     Seq(TaskType.ImdbRating, TaskType.RtRating, TaskType.McRating)
       .foreach(queue.waitingCount(_) shouldBe 1)
+  }
+
+  // R3: a question the queue gave up on is asked again only when a fact in it changes. The drop left no freshness
+  // stamp (the never-run census must still see the film), so the reaper found the key due on its next tick and asked
+  // it afresh: two Akademia Polskiego Filmu event titles went through their 12 attempts about 500 times each.
+  it should "leave a rating question the queue gave up on unasked until its title changes or a re-enrich forces it" in {
+    val freshness = new InMemoryFreshnessStore
+    val giveUps   = new RatingGiveUps
+    val row       = MovieRecord(tmdbId = Some(2))
+    val asked     = CacheKey("Akademia Polskiego Filmu: Ostatni etap", None, titleNormalizer)
+    def filmwebOnce(key: CacheKey, force: Boolean = false): Long = {
+      val queue = new InMemoryTaskQueue
+      new RatingEnqueuer(queue, freshness, new DueWindow(4.hours), giveUps).enqueueDueFor(key, row, now, force = force)
+      queue.waitingCount(TaskType.FilmwebRating)
+    }
+    val dedupKey = RatingTasks.dedupKey(FreshnessKind.FilmwebRating, asked, row.tmdbId)
+    filmwebOnce(asked) shouldBe 1
+
+    giveUps.dropped(Task("t1", TaskType.FilmwebRating, dedupKey, RatingTasks.payload(asked), attempts = 12))
+
+    filmwebOnce(asked) shouldBe 0                                                         // the same question: not again
+    filmwebOnce(CacheKey("Ostatni etap", None, titleNormalizer)) shouldBe 1              // a new title is a new question
+    filmwebOnce(asked, force = true) shouldBe 1                                           // a re-enrich asks afresh
+    filmwebOnce(asked) shouldBe 1                                                         // ...and the give-up is over
+  }
+
+  it should "forget a give-up once its key is answered, and never remember a task that is no rating" in {
+    val giveUps = new RatingGiveUps
+    val payload = Map("title" -> "Film")
+    giveUps.dropped(Task("t1", TaskType.FilmwebRating, "fw|tmdb:2", payload, attempts = 12))
+    giveUps.gaveUp("fw|tmdb:2", payload) shouldBe true
+    giveUps.answered(Task("t2", TaskType.FilmwebRating, "fw|tmdb:2", payload, attempts = 1))
+    giveUps.gaveUp("fw|tmdb:2", payload) shouldBe false
+    giveUps.dropped(Task("t3", TaskType.ScrapeChunk, "fw|tmdb:2", payload, attempts = 12))
+    giveUps.gaveUp("fw|tmdb:2", payload) shouldBe false
   }
 }

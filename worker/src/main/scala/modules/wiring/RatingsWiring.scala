@@ -7,7 +7,7 @@ import services.cadence.{MongoRatingCadenceStore, RatingCadenceStore}
 import services.enrichment.{FilmwebRatings, ImdbRatings, ImdbRowUpdates, MetascoreRatings, MongoOmdbAttemptStore, OmdbAttemptStore, OmdbBackfill, OmdbBackoff, OmdbSearch, RatingColumns, RatingSiteFilms, RottenTomatoesRatings, SiteRatings}
 import services.events.ImdbIdMissing
 import services.freshness.FreshnessKind
-import services.tasks.{BulkCadenceRecorder, ClaimedEnqueueReaper, EnrichTaskKeys, EnrichmentReaper, OmdbBackfillReaper, RatingEnqueuer, RatingHandler, TaskHandler}
+import services.tasks.{BulkCadenceRecorder, ClaimedEnqueueReaper, EnrichTaskKeys, EnrichmentReaper, OmdbBackfillReaper, RatingEnqueuer, RatingGiveUps, RatingHandler, TaskHandler}
 import services.tasktypes.TaskType
 import settings.{EnrichmentMaxEnqueuePerTick, EnrichmentTickInterval, OmdbBackfillInterval}
 
@@ -119,7 +119,10 @@ trait RatingsWiring { self: WorkerWiring =>
   // The per-row rating-enqueue decision, shared by the reaper's corpus walk and the
   // newcomer-fold kick (`MovieService.announceResolvedNewMovie`) so the two agree on
   // eligibility + the tmdbId-keyed due gate. ONE instance, handed to both.
-  lazy val ratingEnqueuer = new RatingEnqueuer(taskQueue, freshnessStore, ratingDueWindow, country)
+  // The rating questions the queue gave up on: the task settlement records each drop, the enqueuer leaves it unasked
+  // until a fact in it changes.
+  lazy val ratingGiveUps = new RatingGiveUps
+  lazy val ratingEnqueuer = new RatingEnqueuer(taskQueue, freshnessStore, ratingDueWindow, ratingGiveUps, country)
   lazy val enrichmentReaper = new EnrichmentReaper(movieCache, freshnessStore, ratingEnqueuer,
     maxEnqueuePerTick = maxEnrichmentEnqueuePerTick, clock = clock)
   // Its schedule: a tick every `enrichmentTickInterval`, one machine a window, held until the rating stamps hydrated.

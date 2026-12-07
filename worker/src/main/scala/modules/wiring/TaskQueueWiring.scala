@@ -62,8 +62,10 @@ trait TaskQueueWiring { self: WorkerWiring =>
     // Each completed task announces itself (TaskFinished): the chunked-scrape coordinator
     // enqueues a run's reduce off its last chunk, and a share-card render re-projects its film.
     // Claims / outcomes / handler durations are reported to the Prometheus metrics (`taskPipelineMetrics`).
+    // A task dropped without an answer is remembered when it is a rating question, so the reaper does not ask it again.
     val settlement = new services.tasks.TaskSettlement(taskQueue, taskPipelineMetrics,
-      onCompleted = task => eventBus.publish(TaskFinished(task.taskType, task.dedupKey, task.payload)), clock = clock)
+      onCompleted = task => { ratingGiveUps.answered(task); eventBus.publish(TaskFinished(task.taskType, task.dedupKey, task.payload)) },
+      onDropped = ratingGiveUps.dropped, clock = clock)
     val handlers = Seq(scrapeCinemaHandler, enrichDetailsHandler, readVenuePageHandler, scrapeChunkHandler, scrapeChunkReduceHandler) ++
       ratingHandlers ++ operatorHandlers ++ shareCardHandlers ++ auditHandlers ++ agreementHandlers
     managedResources.stopping(new TaskWorker(taskQueue, new services.tasks.TaskDispatch(handlers, settlement, stopwatch),

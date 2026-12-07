@@ -234,6 +234,28 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     (q, outcomes.toSeq, result)
   }
 
+  // The reaper re-asked an exhausted rating key on its very next tick — two Akademia Polskiego Filmu event titles
+  // went through their 12 attempts about 500 times each (2026-11-23..12-06) — because nothing told it the queue
+  // had given the question up. The drop hook does; the chain hook stays a success's.
+  it should "tell the drop hook, not the chain hook, of a task it exhausted or failed permanently" in {
+    def hooked(answer: Task => HandlerOutcome, attemptsBefore: Int): (Seq[String], Seq[String]) = {
+      val q = new InMemoryTaskQueue
+      q.enqueue(ImdbRating, "imdb|x", Map("title" -> "Film"), submittedAt = t0)
+      (0 until attemptsBefore).foreach { _ => val t = q.claim("w9", 1.minute, t0).get; q.release(t.id, "w9") }
+      val dropped, chained = scala.collection.mutable.Buffer.empty[String]
+      val handler = new TaskHandler { val taskType = ImdbRating; def handle(task: Task) = answer(task) }
+      TaskWorkers(q, Seq(handler), maxAttempts = services.tasks.TaskWorker.MaxAttempts(3),
+        onCompleted = chained += _.dedupKey, onDropped = dropped += _.dedupKey,
+        clock = specClock, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking, stopwatch = tools.SpecStopwatch.Frozen)
+        .claimAndRun("w0")
+      (dropped.toSeq, chained.toSeq)
+    }
+    hooked(_ => throw new RuntimeException("HTTP 400"), attemptsBefore = 2) shouldBe (Seq("imdb|x"), Nil)
+    hooked(_ => throw new IllegalArgumentException("requirement failed"), attemptsBefore = 0) shouldBe (Seq("imdb|x"), Nil)
+    hooked(_ => HandlerOutcome.Done, attemptsBefore = 2) shouldBe (Nil, Seq("imdb|x"))
+    hooked(_ => throw new RuntimeException("HTTP 503"), attemptsBefore = 0) shouldBe (Nil, Nil)   // retried, neither
+  }
+
   it should "drop a task that has exhausted its attempts on Reschedule instead of retrying again" in {
     val (q, outcomes, result) = exhaustedBy(new RecordingHandler(ImdbRating, HandlerOutcome.Reschedule(Some("still broken"))))
     result shouldBe PollResult.Completed

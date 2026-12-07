@@ -42,7 +42,7 @@ class MovieServiceAnnounceResolvedSpec extends AnyFlatSpec with Matchers {
     val queue     = new InMemoryTaskQueue
     // The real production enqueuer over an in-memory queue — same eligibility + due
     // gate the EnrichmentReaper uses, so this exercises the actual newcomer kick.
-    val enqueuer  = new RatingEnqueuer(queue, freshness, new DueWindow(4.hours))
+    val enqueuer  = new RatingEnqueuer(queue, freshness, new DueWindow(4.hours), new services.tasks.RatingGiveUps)
     val service = new MovieService(
       new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned), bus, deadTmdb, freshness = freshness,
       enqueueNewcomerRatings = (key, record) => { enqueuer.enqueueDueFor(key, record, Instant.parse("2026-06-21T00:00:00Z")); () },

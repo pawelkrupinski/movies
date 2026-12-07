@@ -29,6 +29,9 @@ class RatingEnqueuer(
   // this enqueue gate and that execution gate agree on what counts as due — see
   // [[DueWindow]].
   dueWindow: DueWindow,
+  // The questions the queue gave up on, which stay unasked until a fact in them changes (R3) — the SAME instance
+  // the task settlement records drops into.
+  giveUps: RatingGiveUps,
   // The country this enqueuer serves — selects which rating sources apply. Defaults
   // to Poland so tests and single-country paths keep the historical (Filmweb-on)
   // behaviour; the worker wiring passes the actual per-country value so a non-Filmweb
@@ -72,13 +75,15 @@ class RatingEnqueuer(
       // `imdbRating` sat null. Clearing the schedule is what "forced" means;
       // eligibility below decides only what can be enqueued *now*, and a source
       // whose id lands a moment later is picked up by the very next reaper tick.
-      if (force) { freshness.invalidate(dedupKey); freshness.invalidate(legacyKey) }
+      if (force) { freshness.invalidate(dedupKey); freshness.invalidate(legacyKey); giveUps.forget(dedupKey) }
       if (s.eligible(record)) {
         // Honour a stamp left under the legacy title-based key so switching to
         // tmdbId-keyed freshness doesn't re-queue a row that's fresh under its old
         // key. (Drop the fallback once no legacy stamps remain — see EnrichmentReaper.)
         val lastFetched = freshness.lastFetchedAt(dedupKey).orElse(freshness.lastFetchedAt(legacyKey))
-        if (dueWindow.isDue(dedupKey, lastFetched, now)) queue.enqueued(s.taskType, dedupKey, RatingTasks.payload(key), submittedAt = now)
+        val payload     = RatingTasks.payload(key)
+        if (dueWindow.isDue(dedupKey, lastFetched, now) && !giveUps.gaveUp(dedupKey, payload))
+          queue.enqueued(s.taskType, dedupKey, payload, submittedAt = now)
         else Enqueued.Zero
       } else Enqueued.Zero
     }

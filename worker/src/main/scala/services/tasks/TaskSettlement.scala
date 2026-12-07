@@ -18,12 +18,15 @@ import tools.Stopwatch
  * @param onCompleted invoked with the task the instant it completes successfully (Done/Skipped), never on a
  *                    reschedule. The composition root wires this to publish a `TaskFinished` event so consumers
  *                    (e.g. the chunk-scrape coordinator) can chain follow-up work.
+ * @param onDropped   invoked with a task completed WITHOUT success — exhausted, or failed permanently — so the work's
+ *                    own reaper can tell a question it gave up on from one never asked ([[RatingGiveUps]]).
  */
 final class TaskSettlement(
   queue:       TaskConsumer,
   observer:    TaskObserver = TaskObserver.NoOp,
   maxAttempts: TaskWorker.MaxAttempts = TaskWorker.MaxAttempts(TaskWorker.DefaultMaxAttempts),
   onCompleted: Task => Unit = _ => (),
+  onDropped:   Task => Unit = _ => (),
   clock:       Clock
 ) extends Logging {
   import TaskWorker.PollResult
@@ -48,10 +51,10 @@ final class TaskSettlement(
     result
   }
 
-  /** Off the queue; a success fires the chain hook (a buggy one must not fail the completed task). */
+  /** Off the queue; a success fires the chain hook, a drop the drop hook (a buggy one must not fail the completed task). */
   private def completed(task: Task, workerId: String, completion: TaskSettlement.Settled.Complete): PollResult = {
     queue.complete(task.id, workerId)
-    if (completion.chained) Try(onCompleted(task))
+    if (completion.chained) Try(onCompleted(task)) else Try(onDropped(task))
     PollResult.Completed
   }
 
@@ -78,7 +81,7 @@ object TaskSettlement {
   /** What a task comes to on the queue: completed, or released back to waiting; `outcome` is the observer's, `warnings`
    *  the lines logged for it. */
   enum Settled {
-    /** Off the queue; `chained`: a success, which fires the chain hook. */
+    /** Off the queue; `chained`: a success, which fires the chain hook — otherwise a drop (exhausted or permanent). */
     case Complete(outcome: String, chained: Boolean, warnings: Seq[String] = Nil)
     /** Back to waiting, claimable from `notBefore` (at once when none); `refundAttempt` gives back the attempt `claim`
      *  charged. */

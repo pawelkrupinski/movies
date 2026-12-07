@@ -20,6 +20,7 @@ object TaskWorkers {
     reapInterval:      TaskWorker.ReapInterval = TaskWorker.ReapInterval(30.seconds),
     maxAttempts:       TaskWorker.MaxAttempts = TaskWorker.MaxAttempts(TaskWorker.DefaultMaxAttempts),
     onCompleted:       Task => Unit = _ => (),
+    onDropped:         Task => Unit = _ => (),
     observer:          TaskObserver = TaskObserver.NoOp,
     stopGrace:         FiniteDuration = TaskWorker.StopGrace,
     clock:             Clock,
@@ -28,7 +29,7 @@ object TaskWorkers {
     sleep:             FiniteDuration => Unit,
     stopwatch:         tools.Stopwatch
   ): TaskWorker = {
-    val settlement = new TaskSettlement(queue, observer, maxAttempts, onCompleted, clock)
+    val settlement = new TaskSettlement(queue, observer, maxAttempts, onCompleted, onDropped, clock)
     new TaskWorker(queue, new TaskDispatch(handlers, settlement, stopwatch),
       new TaskLeaseReaper(queue, reapInterval, clock, ticks, threadPools),
       processingTimeout, retryBackoff, idleBackstop, poolSize, observer, stopGrace, clock, sleep, stopwatch, threadPools)
