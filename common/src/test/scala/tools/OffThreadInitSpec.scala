@@ -12,11 +12,11 @@ class OffThreadInitSpec extends AnyFlatSpec with Matchers {
     val ranOn = new AtomicReference[Thread]()
     val done  = new CountDownLatch(1)
     OffThreadInit.start("init-probe") { ranOn.set(Thread.currentThread()); done.countDown() }
-    done.await(60, TimeUnit.SECONDS) shouldBe true
+    done.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
     val thread = ranOn.get
     thread should not be Thread.currentThread()
     thread.getName shouldBe "init-probe-0"
-    thread.join(60000L)
+    thread.join(SpecTimeouts.Io.toMillis)
     thread.isAlive shouldBe false
   }
 }
