@@ -83,9 +83,12 @@ class DefaultedMemberForwardingSpec extends AnyFlatSpec with Matchers {
         .map(c => (c: Class[?], getAsync) -> "the default async get goes through the decorator's own get").toMap ++
       Map(
         // The counter is where the hook ends: it records `unexpected_content` itself, and the leaf below counts nothing.
-        (classOf[CountingHttpFetch], "noteUnexpectedContent(String)") -> "innermost counter: records the outcome itself",
-        // Its legs are routes of one chain that counts at its own leaf; a read's verdict on the body is not a leg's answer.
-        (classOf[FallbackHttpFetch], "noteUnexpectedContent(String)") -> "which leg answered is not known here, and the counter sits inside each",
+        (classOf[CountingHttpFetch], "noteUnexpectedContent(String, List)") -> "innermost counter: records the outcome itself",
+        // Its legs are routes of one chain, each with its own counter: the reply names the leg that answered
+        // (HttpReply.answeredBy) and the note goes to that leg alone.
+        (classOf[FallbackHttpFetch], "getReply(String, Map)")             -> "adds the answering leg to the reply",
+        (classOf[FallbackHttpFetch], "postReply(String, String, String)") -> "adds the answering leg to the reply",
+        (classOf[FallbackHttpFetch], "noteUnexpectedContent(String, List)") -> "goes to the leg the reply names, not to the chain",
         // A detail page does not vary by request header; both caches key on the URL alone.
         (classOf[CachingDetailFetch], headerGet)      -> "detail pages do not vary by header; keyed on the URL",
         (classOf[MongoCachingDetailFetch], headerGet) -> "detail pages do not vary by header; keyed on the URL"

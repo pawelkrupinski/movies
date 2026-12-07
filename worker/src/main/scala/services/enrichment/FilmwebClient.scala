@@ -165,10 +165,7 @@ class FilmwebClient(http: HttpFetch) {
    *  body must be a JSON object — these were parsed in `Try(...).toOption`, which read a
    *  Cloudflare page or an error document as "Filmweb has no such film / no rating". */
   private def api[A](url: String)(parse: (String, JsObject) => ReadOutcome[A]): Option[A] =
-    HttpRead.text(http, url) { body =>
-      if (body.isEmpty) ReadOutcome.none("Filmweb: no content for this id")
-      else HttpRead.checkJsonObject(url, body)(parse(url, _))
-    }.toOptionOrThrow
+    HttpRead.jsonObjectUnlessEmpty(http, url, "Filmweb: no content for this id")(parse(url, _)).toOptionOrThrow
 
   /** Refresh just the rating for a stored canonical Filmweb URL. The URL ends
    *  in `-{id}` (or `-{id}/`); we parse the trailing id and hit only the

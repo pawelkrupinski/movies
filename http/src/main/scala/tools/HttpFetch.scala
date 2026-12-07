@@ -48,9 +48,19 @@ trait HttpFetch {
 
   def post(url: String, body: String, contentType: String = "application/json"): String
 
-  /** A read of `url` expected JSON and the 2xx body it got was markup ([[HttpRead]] says so). Nothing to do by default;
-   *  [[ForwardingHttpFetch]] passes it down and [[CountingHttpFetch]] records `unexpected_content` for the source. */
-  def noteUnexpectedContent(url: String): Unit = ()
+  /** `get` that also tells what the reply said about itself: its `Content-Type`, and (through a [[FallbackHttpFetch]]) which
+   *  leg answered. The default has only the body, so a content type is simply unknown ([[HttpReply]]). [[RealHttpFetch]] reads
+   *  the header off the wire; [[ForwardingHttpFetch]] forwards it. The JSON reads of [[HttpRead]] ask through this. */
+  def getReply(url: String, headers: Map[String, String]): HttpReply =
+    HttpReply(if (headers.isEmpty) get(url) else get(url, headers))
+
+  /** [[getReply]] for a POST. */
+  def postReply(url: String, body: String, contentType: String): HttpReply = HttpReply(post(url, body, contentType))
+
+  /** A read of `url` expected JSON and the reply it got was not ([[HttpRead]] says so, [[MarkupBody]] decides). `answeredBy` is
+   *  the [[HttpReply.answeredBy]] of that reply. Nothing to do by default; [[ForwardingHttpFetch]] passes it down,
+   *  [[FallbackHttpFetch]] to the leg that answered, and [[CountingHttpFetch]] records `unexpected_content` for the source. */
+  def noteUnexpectedContent(url: String, answeredBy: List[String]): Unit = ()
 
   /** POST with extra request headers (an API that names its tenant in one, the way `get(url, headers)` carries a GET's).
    *  There is NO silent fallback to the header-less `post`: dropping a header the API needs sends the request to the
@@ -60,6 +70,10 @@ trait HttpFetch {
     if (headers.isEmpty) post(url, body, contentType)
     else throw new UnsupportedOperationException(s"${getClass.getSimpleName} does not send POST headers (url=$url)")
 }
+
+/** A 2xx body with what the reply said about itself: `contentType` (`None` when unknown, which is fine, never a fault) and
+ *  `answeredBy`, the names of the [[FallbackHttpFetch]] legs that answered, outermost first. */
+final case class HttpReply(body: String, contentType: Option[String] = None, answeredBy: List[String] = Nil)
 
 /**
  * Test convenience: extend this when the unit under test never calls

@@ -170,4 +170,55 @@ class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
   it should "be in `all`, so its series is seeded" in {
     HttpOutcome.all should contain (HttpOutcome.UnexpectedContent)
   }
+
+  // A JSON body is not what makes a reply unexpected when the server says it is a page: the content type travels with the
+  // reply (HttpFetch.getReply), and the same decision (MarkupBody) counts it.
+  private class TypedFetch(contentType: Option[String], body: String) extends GetOnlyHttpFetch {
+    override def get(url: String): String = body
+    override def getReply(url: String, headers: Map[String, String]): HttpReply = HttpReply(body, contentType)
+  }
+
+  private def jsonReadCounted(fetch: HttpFetch): List[String] = {
+    val seen = mutable.ListBuffer.empty[String]
+    val _ = HttpRead.jsonObject(new CountingHttpFetch(fetch, (o: String) => { seen += o; () }), "u")(o => ReadOutcome.Answered(o))
+    seen.toList
+  }
+
+  "a JSON read whose reply says it is HTML" should "record unexpected_content though the body is JSON" in {
+    jsonReadCounted(new TypedFetch(Some("text/html; charset=UTF-8"), """{"a":1}""")) shouldBe
+      List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
+  }
+
+  it should "leave application/json, other types and a missing type a plain success" in {
+    Seq(Some("application/json"), Some("text/plain"), Some("application/octet-stream"), None).foreach { contentType =>
+      withClue(s"$contentType: ") { jsonReadCounted(new TypedFetch(contentType, """{"a":1}""")) shouldBe List(HttpOutcome.Success) }
+    }
+  }
+
+  "a POSTed JSON read answered with a page" should "record unexpected_content" in {
+    val seen  = mutable.ListBuffer.empty[String]
+    val fetch = new CountingHttpFetch(new HtmlPost, (o: String) => { seen += o; () })
+    val _ = HttpRead.postJsonObject(fetch, "u", "{}")(o => ReadOutcome.Answered(o))
+    seen.toList shouldBe List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
+  }
+
+  /** A leaf answering every POST with JSON its content type calls a page. */
+  private class HtmlPost extends HttpFetch {
+    override def get(url: String): String = ""
+    override def post(url: String, body: String, contentType: String): String = """{"a":1}"""
+    override def postReply(url: String, body: String, contentType: String): HttpReply = HttpReply("""{"a":1}""", Some("text/html"))
+  }
+
+  // Filmweb answers an unknown film with an empty 204 (none), and its JSON through the same counted read as any other.
+  "jsonObjectUnlessEmpty" should "answer none for an empty body and count an HTML page as unexpected_content" in {
+    val seen  = mutable.ListBuffer.empty[String]
+    val count: HttpOutcomeRecorder = (o: String) => { seen += o; () }
+    val empty = HttpRead.jsonObjectUnlessEmpty(new CountingHttpFetch(new AnyMethodByUrlHttpFetch(_ => ""), count), "u", "none")(o => ReadOutcome.Answered(o))
+    empty shouldBe a [ReadOutcome.Absent]
+    seen.toList shouldBe List(HttpOutcome.Success)
+    seen.clear()
+    val page = HttpRead.jsonObjectUnlessEmpty(new CountingHttpFetch(new FakeHttpFetch("ocine-html-shell"), count), ocineDetail, "none")(o => ReadOutcome.Answered(o))
+    page shouldBe a [ReadOutcome.Failed]
+    seen.toList shouldBe List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
+  }
 }

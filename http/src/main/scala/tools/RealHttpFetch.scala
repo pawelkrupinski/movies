@@ -48,8 +48,13 @@ class RealHttpFetch(
     replies.bytes(url, transport.send(buildRequest(url, Map.empty)))
   }
 
-  override def get(url: String, headers: Map[String, String]): String =
-    replies.body("GET", url, replies.sentLogged("GET", url, transport.send(buildRequest(url, headers))))
+  override def get(url: String, headers: Map[String, String]): String = getReply(url, headers).body
+
+  override def getReply(url: String, headers: Map[String, String]): HttpReply =
+    replies.reply("GET", url, replies.sentLogged("GET", url, transport.send(buildRequest(url, headers))))
+
+  override def postReply(url: String, body: String, contentType: String): HttpReply =
+    replies.reply("POST", url, replies.sentLogged("POST", url, transport.send(postRequest(url, body, contentType))))
 
   /** GET, also reporting the URL the redirects ended on — for a caller that
    *  must know whether the address it holds is the one the upstream serves (the
@@ -73,7 +78,7 @@ class RealHttpFetch(
     post(url, body, contentType, Map.empty)
 
   override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String =
-    replies.body("POST", url, replies.sentLogged("POST", url, transport.send(postRequest(url, body, contentType, headers))))
+    replies.reply("POST", url, replies.sentLogged("POST", url, transport.send(postRequest(url, body, contentType, headers)))).body
 
   /** Package-private so the spec can assert what actually goes on the wire — the
    *  header a host policy demands is only observable on the built request. */

@@ -9,7 +9,7 @@ import play.api.Logging
 import play.api.libs.json.{JsArray, JsObject, JsValue, Json}
 import services.identity.measures.*
 import services.identity.vocabulary.{PopularityBucket, ProseWords}
-import tools.{ForwardingHttpFetch, HttpFetch}
+import tools.{ForwardingHttpFetch, HttpFetch, HttpReply}
 
 /**
  * Each identity response, as it arrives, into [[TmdbStore]]'s normalized documents — read through
@@ -99,15 +99,24 @@ final class NormalizingHttpFetch(underlying: HttpFetch, normalizer: TmdbNormaliz
   protected def around[T](url: String)(call: HttpFetch => T): T = call(underlying)
   override def get(url: String): String                              = filed(url)(underlying.get(url))
   override def get(url: String, headers: Map[String, String]): String = filed(url)(underlying.get(url, headers))
-  override def post(url: String, body: String, contentType: String): String = {
-    val outcome = Try(underlying.post(url, body, contentType))
-    normalizer.filedPost(url, body, outcome)
+  override def getReply(url: String, headers: Map[String, String]): HttpReply =
+    filedReply(url)(underlying.getReply(url, headers))
+  override def postReply(url: String, body: String, contentType: String): HttpReply =
+    filedPost(url, body)(underlying.postReply(url, body, contentType))
+  override def post(url: String, body: String, contentType: String): String =
+    filedPost(url, body)(HttpReply(underlying.post(url, body, contentType))).body
+
+  private def filed(url: String)(call: => String): String = filedReply(url)(HttpReply(call)).body
+
+  private def filedReply(url: String)(call: => HttpReply): HttpReply = {
+    val outcome = Try(call)
+    normalizer.filed("GET", url, outcome.map(_.body))
     outcome.get
   }
 
-  private def filed(url: String)(call: => String): String = {
+  private def filedPost(url: String, body: String)(call: => HttpReply): HttpReply = {
     val outcome = Try(call)
-    normalizer.filed("GET", url, outcome)
+    normalizer.filedPost(url, body, outcome.map(_.body))
     outcome.get
   }
 }

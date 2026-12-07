@@ -48,6 +48,21 @@ class FallbackHttpFetch(
 
   override def get(url: String): String = tryEach("get", url, _.get(url))(identity)
 
+  // The legs' replies carry which leg answered, so a read's verdict on a body ([[noteUnexpectedContent]]) reaches that leg.
+  override def getReply(url: String, headers: Map[String, String]): HttpReply =
+    answeredBy(tryEachNamed("get", url, _.getReply(url, headers))(_.body))
+
+  override def postReply(url: String, body: String, contentType: String): HttpReply =
+    answeredBy(tryEachNamed("post", url, _.postReply(url, body, contentType))(_.body))
+
+  /** The leg that answered `reply` is told, so its own counter records it; a reply no leg is named in is nobody's. */
+  override def noteUnexpectedContent(url: String, answeredBy: List[String]): Unit =
+    answeredBy.headOption.flatMap(leg => backends.collectFirst { case (`leg`, backend) => backend }).foreach(
+      _.noteUnexpectedContent(url, answeredBy.tail))
+
+  private def answeredBy(answer: (String, HttpReply)): HttpReply =
+    answer._2.copy(answeredBy = answer._1 :: answer._2.answeredBy)
+
   // Headers must ride the chain — must NOT inherit the base default
   // (`get(url, headers) = get(url)`), which silently DROPS them. Odeon
   // authenticates its Vista ocapi with an `Authorization: Bearer`, so inheriting
@@ -75,14 +90,18 @@ class FallbackHttpFetch(
    *  is that leg FAILING, not answering: a challenged residential exit IP is exactly what the
    *  next route (Zyte) exists to get past, and returning the interstitial skipped it, failed the
    *  read anyway, and booked the proxy leg as having served. `text` is how a body is searched. */
-  private def tryEach[T](verb: String, url: String, call: HttpFetch => T)(text: T => String): T = {
+  private def tryEach[T](verb: String, url: String, call: HttpFetch => T)(text: T => String): T =
+    tryEachNamed(verb, url, call)(text)._2
+
+  /** [[tryEach]], with the name of the leg that answered. */
+  private def tryEachNamed[T](verb: String, url: String, call: HttpFetch => T)(text: T => String): (String, T) = {
     val ask = new Ask(verb, url)
     @scala.annotation.tailrec
-    def from(legs: List[(String, HttpFetch)], failed: Vector[FallbackHttpFetch.LegFailure]): T = legs match {
+    def from(legs: List[(String, HttpFetch)], failed: Vector[FallbackHttpFetch.LegFailure]): (String, T) = legs match {
       case Nil => ask.allFailed(failed)
       case (name, backend) :: rest =>
         ask.leg(name, call(backend), text) match {
-          case Right(answer) => ask.answered(); answer
+          case Right(answer) => ask.answered(); (name, answer)
           case Left(failure) => from(rest, failed :+ failure)
         }
     }

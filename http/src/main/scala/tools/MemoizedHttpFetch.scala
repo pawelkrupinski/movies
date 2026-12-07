@@ -34,6 +34,10 @@ class MemoizedHttpFetch(underlying: HttpFetch) extends ForwardingHttpFetch {
     else winner.join().get
   }
 
+  /** A header-less reply is the memoised `get`'s body (its content type is not kept); one with headers is forwarded. */
+  override def getReply(url: String, headers: Map[String, String]): HttpReply =
+    if (headers.isEmpty) HttpReply(get(url)) else super.getReply(url, headers)
+
   /** Every other member is forwarded, not memoised: headers can change what comes back (the URL alone is the wrong
    *  key for that), and no resolution ladder fetches bytes or posts. */
   protected def around[T](url: String)(call: HttpFetch => T): T = call(underlying)
