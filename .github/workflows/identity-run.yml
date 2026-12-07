@@ -119,6 +119,12 @@ jobs:
               with:
                   phase: start
                   token: ${{ github.token }}
+            # THE JOB'S CEILING, in its log: its `timeout-minutes` is an expression the timings reporter cannot read off
+            # this file, so it reads this line instead (scripts/ci/ci_timings.py `CEILING_LINE`), the same expression,
+            # which ci_timings_test.py holds it to.
+            - name: Report the job's ceiling
+              shell: bash
+              run: echo "ci-job-ceiling ${{ needs.plan.outputs.recording == '' && 75 || 200 }} minutes"
             - name: Lay out the recording
               if: needs.plan.outputs.recording != ''
               shell: bash
