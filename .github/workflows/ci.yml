@@ -805,7 +805,7 @@ jobs:
             - uses: actions/cache@v5
               with:
                   path: ios/.build
-                  key: spm-build-${{ runner.os }}-${{ hashFiles('ios/Package.swift', 'ios/Package.resolved') }}
+                  key: spm-build-${{ runner.os }}-${{ hashFiles('ios/Package.swift') }}
                   restore-keys: |
                       spm-build-${{ runner.os }}-
 
