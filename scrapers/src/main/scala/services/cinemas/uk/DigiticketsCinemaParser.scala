@@ -1,12 +1,12 @@
 package services.cinemas.uk
 
-import java.time.{LocalDate, LocalTime}
+import java.time.LocalDate
 
 import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{AgeRating, ScrapeHorizon}
+import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
 
 /**
@@ -55,7 +55,7 @@ object DigiticketsCinemaParser {
   private val Cast     = """(?i)^Cast:\s*(.+)$""".r
   private val Note     = """(?i)^Suitable for \d+ years.*""".r
   private val Day      = """(?i)^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\.?,?\s+\d{1,2}.*""".r
-  private val Clock    = """\b(\d{1,2}):(\d{2})\b""".r
+  private val Clock    = raw"""\b${ScrapeClock.ClockParts}\b""".r
 
   /** The title without its certificate and run dates, the run's first day and the certificate the title carried. */
   private def titled(printed: String): (String, Option[LocalDate], Option[String]) = printed match {
@@ -67,6 +67,6 @@ object DigiticketsCinemaParser {
   /** The screenings a paragraph prints: a day and each 24-hour time after it ("Friday 4 December 14:00 &amp; 19:00"). */
   private def days(paragraph: String, url: String, today: LocalDate): Seq[Showtime] =
     UkPrintedDay.Pattern.findFirstMatchIn(paragraph).flatMap(UkPrintedDay.date(_, today)).toSeq.flatMap { day =>
-      Clock.findAllMatchIn(paragraph).map(time => Showtime(day.atTime(LocalTime.of(time.group(1).toInt, time.group(2).toInt)), Some(url), None, Nil)).toSeq
+      Clock.findAllMatchIn(paragraph).flatMap(ScrapeClock.clockAt(_, 1)).map(time => Showtime(day.atTime(time), Some(url), None, Nil)).toSeq
     }
 }

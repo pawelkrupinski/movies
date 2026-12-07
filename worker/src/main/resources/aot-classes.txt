@@ -9900,6 +9900,8 @@ services.cinemas.uk.DiaryProgrammeParser$$anon$1
 services.cinemas.uk.DigiticketsCinemaClient
 services.cinemas.uk.DigiticketsCinemaParser
 services.cinemas.uk.DigiticketsCinemaParser$
+services.cinemas.uk.DigiticketsCinemaParser$$anon$1
+services.cinemas.uk.DigiticketsCinemaParser$$anon$2
 services.cinemas.uk.ElectricCinemaClient
 services.cinemas.uk.ElectricCinemaParser
 services.cinemas.uk.ElectricCinemaParser$
@@ -9983,6 +9985,8 @@ services.cinemas.uk.KingsLynnCornExchangeClient
 services.cinemas.uk.KingsLynnCornExchangeClient$
 services.cinemas.uk.KingsLynnCornExchangeParser
 services.cinemas.uk.KingsLynnCornExchangeParser$
+services.cinemas.uk.KingsLynnCornExchangeParser$$anon$1
+services.cinemas.uk.KingsLynnCornExchangeParser$$anon$2
 services.cinemas.uk.KinoDigitalClient
 services.cinemas.uk.KinoDigitalParser
 services.cinemas.uk.KinoDigitalParser$
