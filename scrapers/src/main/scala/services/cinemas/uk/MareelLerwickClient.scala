@@ -4,7 +4,7 @@ import java.time.{Instant, LocalDate}
 
 import models.*
 import services.cinemas.common.{ChunkedCinemaScraper, ListingLedger, SlotsToMovies}
-import tools.HttpFetch
+import tools.{HttpFetch, HttpRead}
 
 /**
  * Mareel, Lerwick (Shetland), read off Shetland Arts' box office (`data/uk/roster.json` primary `mareelLerwick`,
@@ -27,7 +27,7 @@ class MareelLerwickClient(
 
   def planChunks()(using ListingLedger): Seq[String] = {
     val folderId = MareelLerwickParser.filmFolderId(page(MareelLerwickClient.FilmCategory))
-    MareelLerwickParser.filmPaths(http.post(base + MareelLerwickClient.ListCall, MareelLerwickParser.listRequest(folderId)))
+    MareelLerwickParser.filmPaths(HttpRead.postPage(http, base + MareelLerwickClient.ListCall, MareelLerwickParser.listRequest(folderId)))
   }
 
   def fetchChunk(path: String)(using ListingLedger): Seq[CinemaMovie] =
