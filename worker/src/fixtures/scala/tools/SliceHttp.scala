@@ -36,12 +36,18 @@ object SliceHttp {
   }
 
   /** `inner` (a [[RecordedCorpus.Opened]]'s fetch), every request's outcome noted; `metGap` tells a request the recording could not answer. */
-  final class Noting(inner: HttpFetch, metGap: Request => Boolean) extends HttpFetch {
+  final class Noting private (inner: HttpFetch, metGap: Request => Boolean, misses: () => Long) extends HttpFetch {
+    def this(inner: HttpFetch, metGap: Request => Boolean) = this(inner, metGap, () => 0L)
+    /** For a ref's own SliceHttpSpec (from before 2026-12-07), compiled against this file by scripts/identity-slice
+     *  (main.yml's old-ref compile, Main 3415): a gap is `misses` growing while the request is read, true when requests
+     *  are read one at a time, as that spec reads them. */
+    def this(inner: HttpFetch, misses: () => Long) = this(inner, _ => false, misses)
     val noted = new ConcurrentHashMap[Request, Outcome]()
     private def note[A](request: Request)(read: => A)(answered: A => Outcome): A = {
+      val before = misses()
       try {
         val answer = read
-        noted.put(request, if (metGap(request)) Outcome.Gap else answered(answer))
+        noted.put(request, if (metGap(request) || misses() != before) Outcome.Gap else answered(answer))
         answer
       } catch {
         case e: Exception =>
@@ -60,7 +66,7 @@ object SliceHttp {
   /** The request a slice does not hold — thrown, so the lookup reading it reads `Unknown`, and named in `lacking`. */
   final class SliceLacks(request: Request) extends RuntimeException(s"the slice holds no answer to ${request.render}")
 
-  /** A slice's notes as the fetch: the recording's outcomes replayed, a gap counted on the thread as the recording's
+  /** A slice's notes as the fetch: the recording's outcomes replayed, a gap counted as the recording's
    *  gap leaf counts it ([[gaps]]), anything else LACKING — or, with `widen`, read from the full recording and noted. */
   @nowarn("msg=unused import")
   final class Replaying(notes: Map[Request, Outcome], widen: Option[Noting] = None) extends HttpFetch {
@@ -73,10 +79,7 @@ object SliceHttp {
     private val gapCount = new java.util.concurrent.atomic.AtomicLong()
     /** The requests read from the full recording because the slice lacked them. */
     def widened: Map[Request, Outcome] = widen.fold(Map.empty[Request, Outcome])(_.noted.asScala.toMap)
-    def gaps: TmdbIdentityLookups.Gaps = new TmdbIdentityLookups.Gaps {
-      private val turns = new services.identity.CountedGaps(() => gapCount.get)
-      def answered[A](read: => A): Answer[A] = turns.answered(read)
-    }
+    def gaps: TmdbIdentityLookups.Gaps = RecordedCorpus.CountedGaps(() => gapCount.get)
     private def replay(request: Request, empty: => Any)(fromRecording: HttpFetch => Any): Any =
       notes.get(request).orElse(widen.flatMap(w => Option(w.noted.get(request)))) match {
         case Some(Outcome.Body(text))   => text

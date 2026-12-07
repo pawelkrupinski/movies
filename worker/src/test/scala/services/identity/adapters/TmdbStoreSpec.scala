@@ -971,7 +971,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     var misses = 0L
     val fetch  = new AnyMethodByUrlHttpFetch(url => { misses += 1; throw new HttpStatusException(404, "GET", url, None) })
     val live = new TmdbIdentityLookups(new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("k"))),
-      new services.enrichment.ImdbClient(fetch), Nil, new CountedGaps(() => misses))
+      new services.enrichment.ImdbClient(fetch), Nil, _root_.tools.RecordedCorpus.CountedGaps(() => misses))
     live.candidates(CandidateQuery.ImdbTitled("B-Movie")) shouldBe Answer.Unknown
     live.candidates(CandidateQuery.Imdb("B-Movie")) shouldBe Answer.Unknown
   }

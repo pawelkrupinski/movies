@@ -30,7 +30,7 @@ object RecordedCorpus {
     import services.identity.*, services.identity.adapters.*, services.identityadapters.*, services.tmdb.*, services.agreementasks.*, services.identitystaging.*, services.lookupfill.*, services.identityvenuepages.*, services.identityprojection.*, services.identitymodel.*
 
     /** The gaps met so far, as `TmdbIdentityLookups` tells a gap from an answer: the leaf's one counter, lookups taking turns. */
-    def gaps: TmdbIdentityLookups.Gaps = new services.identity.CountedGaps(() => leaf.met)
+    def gaps: TmdbIdentityLookups.Gaps = CountedGaps(() => leaf.met)
   }
 
   /** A replay's world is its recording (R1, the owner, 2026-12-04: every wait ends): each question had its one try when
@@ -110,6 +110,26 @@ object RecordedCorpus {
       held(CachingEnrichmentFetch.keyOf("POST", url, Some(body)), url)(this.body)(leaf.post(url, body, contentType))
   }
 
+  /** A replay counting the requests it could not answer in one counter (`misses`): a lookup during which it grew met a
+   *  gap. The counter is the replay's, not the lookup's, so lookups take turns (one permit; a read is a client call, never
+   *  another lookup, so a turn never nests). JDK-only and in this tool file: scripts/identity-slice compiles it into refs
+   *  from before `tools.concurrent` and `toAnswer` (main.yml's old-ref compile, Main 3415). */
+  @nowarn("msg=unused import")
+  object CountedGaps {
+    import services.identity.*, services.identity.adapters.*, services.identityadapters.*, services.tmdb.*, services.agreementasks.*, services.identitystaging.*, services.lookupfill.*, services.identityvenuepages.*, services.identityprojection.*, services.identitymodel.*
+
+    def apply(misses: () => Long): TmdbIdentityLookups.Gaps = new TmdbIdentityLookups.Gaps {
+      private val turn = new java.util.concurrent.Semaphore(1)
+      def answered[A](read: => A): Answer[A] = {
+        turn.acquire()
+        try {
+          val before = misses()
+          scala.util.Try(read).toOption.filter(_ => misses() == before).fold[Answer[A]](Answer.Unknown)(Answer.Known(_))
+        } finally turn.release()
+      }
+    }
+  }
+
   /** The end of a full corpus's chain: a request the recorded tree and verdicts cannot answer is
    *  NAMED in `missing` and answered EMPTY, as a remembered 404 would be. A hermetic leaf throws
    *  instead, and on the US corpus one such throw inside a director walk aborted the whole boot;
@@ -120,6 +140,9 @@ object RecordedCorpus {
     private val gaps    = new java.util.concurrent.atomic.AtomicLong()
     private val gapKeys = java.util.concurrent.ConcurrentHashMap.newKeySet[SliceHttp.Request]()
     def met: Long = gaps.get()
+    /** [[met]], for a ref's own SliceHttpSpec (from before 2026-12-07) compiled against this file by scripts/identity-slice:
+     *  the leaf counts its gaps in one counter now, not per thread. */
+    def metOnThread: Long = met
     /** Whether `request` met a gap: what tells one request's gap from another's when they read side by side. */
     def hasMet(request: SliceHttp.Request): Boolean = gapKeys.contains(request)
     private def gap(request: SliceHttp.Request): Unit = {

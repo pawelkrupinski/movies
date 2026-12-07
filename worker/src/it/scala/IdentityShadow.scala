@@ -40,7 +40,7 @@ object IdentityShadow {
                      /** The recording's capture of the listings prod's model kept for their facts alone ([[tools.ProdRetained]]). */
                      val retained: Seq[Listing] = Nil) {
     /** How the lookups tell a gap from an answer: by the replay's one counter, lookups taking turns. */
-    def gaps: TmdbIdentityLookups.Gaps = new CountedGaps(misses)
+    def gaps: TmdbIdentityLookups.Gaps = RecordedCorpus.CountedGaps(misses)
     val normalizer: TitleNormalizer = TitleNormalizer.forCountry(country)
     val fetch = new CountingFetch(rawFetch)
     def isHardCluster: Boolean = label.startsWith("hc-")
