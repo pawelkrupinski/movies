@@ -15,10 +15,15 @@ import scala.jdk.CollectionConverters.*
  *
  * The spec builds a tiny project beside the repo's own build files (the same ForkedTests settings, a 64 MB heap, one
  * test that fills it), runs `sbt -batch test` on it in a subprocess and gives it a bound, so a regression fails this
- * spec instead of hanging CI.
+ * spec instead of hanging CI. The bound runs from the fork's death, which the test stamps as it starts filling the heap:
+ * sbt's own boot before it (the project definition compiled, the dependencies resolved) took 57 s of a 108 s run on a
+ * CI runner (Main #3435) and is no part of what the watchdog promises.
  */
 class ForkDeathSpec extends AnyFlatSpec with Matchers {
-  private def writeTinyProject(dir: Path): Unit = {
+  /** At most [[ForkDeathWatchdog]]'s grace and one poll after the fork's death, plus sbt's exit. */
+  private val SecondsFromDeath = 60L
+
+  private def writeTinyProject(dir: Path, deathStamp: Path): Unit = {
     Files.createDirectories(dir.resolve("project"))
     Files.createDirectories(dir.resolve("specs"))
     Files.writeString(dir.resolve("project/build.properties"), RepoFile.read("project/build.properties"))
@@ -31,9 +36,10 @@ class ForkDeathSpec extends AnyFlatSpec with Matchers {
         |ForkedTests.settings(Test, heap = "64m")
         |""".stripMargin)
     Files.writeString(dir.resolve("specs/FillsTheHeapSpec.scala"),
-      """import org.scalatest.flatspec.AnyFlatSpec
+      s"""import org.scalatest.flatspec.AnyFlatSpec
         |class FillsTheHeapSpec extends AnyFlatSpec {
         |  "a forked test" should "run out of memory" in {
+        |    java.nio.file.Files.writeString(java.nio.file.Path.of("$deathStamp"), System.currentTimeMillis.toString)
         |    val held = new java.util.ArrayList[Array[Byte]]
         |    while (true) held.add(new Array[Byte](1 << 20))
         |  }
@@ -43,11 +49,13 @@ class ForkDeathSpec extends AnyFlatSpec with Matchers {
 
   "an sbt run whose forked test JVM dies of OOM" should "fail within the bound, saying the fork died" in {
     val dir = Files.createTempDirectory("fork-death")
-    writeTinyProject(dir)
+    val deathStamp = dir.resolve("fork-filling-since")
+    writeTinyProject(dir, deathStamp)
     val log     = dir.resolve("sbt.log")
     val started = System.nanoTime
     val sbt     = new ProcessBuilder("sbt", "-batch", "test").directory(dir.toFile).redirectErrorStream(true).redirectOutput(log.toFile).start()
     val ended   = sbt.waitFor(150, TimeUnit.SECONDS)
+    val exitedAt = System.currentTimeMillis
     val seconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime - started)
     if (!ended) { sbt.descendants.iterator.asScala.foreach(_.destroyForcibly); sbt.destroyForcibly }
     val output = Files.readString(log)
@@ -55,7 +63,8 @@ class ForkDeathSpec extends AnyFlatSpec with Matchers {
     withClue(s"output:\n$output\n") {
       sbt.exitValue should not be 0
       output should include regex "forked test JVM of \\S+/test exited without finishing its run"
-      seconds should be < 90L
+      Files.exists(deathStamp) shouldBe true
+      TimeUnit.MILLISECONDS.toSeconds(exitedAt - Files.readString(deathStamp).trim.toLong) should be < SecondsFromDeath
     }
   }
 }
