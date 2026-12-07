@@ -31,8 +31,7 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
     try {
       pool.execute(() => { release.await(); order.add(0); () })
       pool.execute(() => { order.add(1); () })
-      // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-      val third = Thread.ofPlatform().unstarted(() => pool.execute(() => { order.add(2); () }))
+      val third = DedicatedThreads.unstarted(() => pool.execute(() => { order.add(2); () }))
       third.start()
       // The third submit waits for room rather than running on its thread.
       third.join(SpecTimeouts.quiet(200.millis).toMillis)
@@ -73,7 +72,7 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
     pool.shutdown()
     val tasks = java.util.List.of[java.util.concurrent.Callable[Int]](() => 1, () => 2)
     val done  = new CountDownLatch(1)
-    val caller = Thread.ofPlatform().unstarted(() => { pool.invokeAll(tasks); done.countDown() })
+    val caller = DedicatedThreads.unstarted(() => { pool.invokeAll(tasks); done.countDown() })
     caller.setDaemon(true)
     caller.start()
     try done.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true finally caller.interrupt()
@@ -100,7 +99,7 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
     pool.execute(() => try release.await() catch { case _: InterruptedException => () })
     pool.execute(() => ())                                       // fills the queue
     val submitted = new java.util.concurrent.atomic.AtomicReference[java.util.concurrent.Future[Int]]()
-    val producer  = Thread.ofPlatform().unstarted(() => submitted.set(pool.submit(() => 1)))
+    val producer  = DedicatedThreads.unstarted(() => submitted.set(pool.submit(() => 1)))
     producer.setDaemon(true)
     producer.start()
     Eventually.eventually(producer.getState shouldBe Thread.State.WAITING, pollMs = 5)
@@ -173,6 +172,17 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
       worker.get.join(java.time.Duration.ofSeconds(5)) shouldBe true
     }
     printed should not include "RejectedExecutionException"
+  }
+
+  "detached" should "run the task beside the caller on a thread named for it, then leave nothing to stop" in {
+    val ranOn = Promise[Thread]()
+    DaemonExecutors.detached("detached-probe")(() => { ranOn.success(Thread.currentThread()); () })
+    val thread = scala.concurrent.Await.result(ranOn.future, SpecTimeouts.Io)
+    thread should not be Thread.currentThread()
+    thread.getName shouldBe "detached-probe-0"
+    thread.isDaemon shouldBe true
+    thread.join(SpecTimeouts.Io.toMillis)
+    thread.isAlive shouldBe false
   }
 
   /** Run `body` with `System.err` redirected to a buffer, restore it, and
