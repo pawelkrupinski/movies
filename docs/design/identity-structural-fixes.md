@@ -128,7 +128,7 @@ TMDB's lookups override both, so they stay.
 **What 4b moves, and why the harnesses cannot see it.** Only a question given up on reads otherwise, and none of the
 measuring worlds hold one: the local prod mirror does not sync `identity_question_markers` (`debug-mirror-collections`),
 and recordings answer a gap as never asked. So what-if, the CI measure and drift replay 4b as 0 moved by construction;
-in prod it moves only takes whose TMDB question failed 8 times in a row (~16 h of failures, an outage-only case).
+in prod it moves only takes whose TMDB question failed 8 times in a row (~16 h of failures, an outage-only case). (probe: scripts/identity-what-if de pl uk us es (takes whose TMDB question failed 8 times), base: not yet measured)
 
 **4d: every remaining collapse named.** `Answer.toOption` and `isKnown` are gone (renamed `answered` / `isAnswered`,
 whose doc says a decision may read an unanswered one as none only where it is typed as awaiting it); the compiler listed

@@ -5,7 +5,7 @@ are gone. Stage 1 (measure and shadow) landed 2026-12-01; its 11 misses were two
 2026-12-02. The switch went on the replay of section 4a, clean in all five countries before it and again over the
 switched code, not on a week of prod (section 5). What watches prod now: section 4, item 6. The owner decided on
 2026-11-30 to give each TMDB search its own filing id in place of the shared `QueryFiled`. The cost of re-deciding stored verdicts is no concern (owner, 2026-11-30). This document covers the
-problem, the design, the expected saving, how equivalence is proved, and the rollout.
+problem, the design, the expected saving, how equivalence is proved, and the rollout. (probe: scripts/sbt-warm "worker/IntegrationTest/runMain integration.AgreementSearchFilingCost --country de --ticks 30", base: not yet measured)
 
 ## 1. The problem
 
@@ -52,13 +52,13 @@ What the table shows:
   afresh outside any receipt (`TmdbReadTracking.queried`). This probe cannot see those; only an in-process probe can.
 - **A search is filed in essentially every hour in every country, and DE files about 140 an hour.** In practice almost
   every tick pays the full re-read.
-- The lane's mirror probe priced that re-read at **~74 MB and ~87 ms a tick on DE**: about 8 KB and 10 µs per search.
+- The lane's mirror probe priced that re-read at **~74 MB and ~87 ms a tick on DE**: about 8 KB and 10 µs per search. (probe: the read-only mongosh script of "Appendix: the probe", base: 2026-11-30 1df30ad88, the figure as stated here)
   That was 82% of the allocation and 84% of the time of a tick with a search filed (90 MB, 104 ms after 914e0174db).
   Prod's agreement phase costs ~7,400 s and ~932 GB a day, ~326 MB a tick. That is ~2,860 ticks a day, if every tick
-  allocated alike, which is an estimate. The re-read is the largest single share of what is left.
+  allocated alike, which is an estimate. The re-read is the largest single share of what is left. (probe: scripts/sbt-warm "worker/IntegrationTest/runMain integration.AgreementSearchFilingCost --country de --ticks 30", base: not yet measured)
 - **A search is almost never shared.** The median search is named by one receipt, the worst by 22 (UK). So the shared
   id costs ~7,000 re-reads to reach, on average, about one receipt that could have moved.
-- A per-apply memo of search reads (the lane's alternative) saves only the ~20% of re-reads that repeat within one
+- A per-apply memo of search reads (the lane's alternative) saves only the ~20% of re-reads that repeat within one (probe: scripts/sbt-warm "worker/IntegrationTest/runMain integration.AgreementSearchFilingCost --country de --ticks 30", base: not yet measured)
   apply (8.9k reads, 7.1k distinct). It leaves the fan-out itself in place.
 
 ## 2. The design
@@ -209,16 +209,16 @@ document filing names is re-read once for every receipt naming it:
 | re-reads a tick today, when a search was filed | ~7.3k (+ takes) | ~7.3k | ~6.5k | ~2.1k | ~0.2k |
 
 On DE, with ~2,860 ticks a day (derived from the lane's 932 GB/day at 326 MB a tick), per-search keys re-read **~0.5
-searches a tick**, against ~8.9k. Each search re-read costs ~8 KB and 10 µs on the mirror probe, so the saving is
+searches a tick**, against ~8.9k. Each search re-read costs ~8 KB and 10 µs on the mirror probe, so the saving is (probe: the read-only mongosh script of "Appendix: the probe", base: 2026-11-30 1df30ad88, the figure as stated here)
 essentially the whole re-read share of a tick:
 
 - **Mirror-probe rates:** ~74 MB and ~87 ms saved per tick with a search filed, so up to ~210 GB and ~250 s a day on
   DE.
-- **Prod's rate:** a prod tick allocates ~3.6x the probe's (326 vs 90 MB). If the search re-read keeps its ~80% share
+- **Prod's rate:** a prod tick allocates ~3.6x the probe's (326 vs 90 MB). If the search re-read keeps its ~80% share (probe: scripts/sbt-warm "worker/IntegrationTest/runMain integration.AgreementSearchFilingCost --country de --ticks 30", base: not yet measured)
   there, the saving is ~260 MB a tick, which is **most of the 932 GB/day**. The lane's comment says "likely most of
   prod's remaining ~326 MB/tick". Stage 2's deploy confirms or refutes it from the agreement phase's allocation series.
 
-Fewer version moves (2.3) let more ticks skip the stage, which this estimate does not count.
+Fewer version moves (2.3) let more ticks skip the stage, which this estimate does not count. (probe: scripts/sbt-warm "worker/IntegrationTest/runMain integration.AgreementSearchFilingCost --country de --ticks 30", base: not yet measured)
 
 ### Measured after stage 2 (2026-12-03, DE mirror, `AgreementSearchFilingCost`, medians of 30 ticks, two runs each)
 
@@ -230,22 +230,22 @@ probe: `AgreementSearchFilingCost` (the command above); base: the "before the sw
 | the switch (b727bd6f4a, origin/main) | 104.1 / 105.8 MB | **90.2 / 91.9 MB**, 84 / 71 ms |
 | filing ids held once made (`Dependency.filing`) | 91.5 / 91.9 MB | 89.8 / 90.0 MB |
 
-Runs agree within 2 MB. Wall times are on a laptop running other agents' work (load ~4x its cores), so they are
+Runs agree within 2 MB. Wall times are on a laptop running other agents' work (load ~4x its cores), so they are (probe: scripts/sbt-warm "worker/IntegrationTest/runMain integration.AgreementSearchFilingCost --country de --ticks 30", base: 2026-12-03 e092021ab, the figure as stated here)
 noisy.
 
 - **The saving is real and larger than estimated.** It is ~170 MB and ~160 ms per search-filed tick, not ~74 MB.
   That tick now costs what a quiet one does. The earlier "no saving" reading set the switch's search-filed tick
   (91 MB) beside its own quiet tick (105 MB). The right comparison is with the search-filed tick before the switch.
-- **The estimate's floor was wrong.** It took the tick to fall to ~16 MB, because the lane had measured the re-read as
+- **The estimate's floor was wrong.** It took the tick to fall to ~16 MB, because the lane had measured the re-read as (probe: scripts/sbt-warm "worker/IntegrationTest/runMain integration.AgreementSearchFilingCost --country de --ticks 30", base: 2026-12-03 e092021ab, the figure as stated here)
   ~82% of a 90 MB tick. On 2026-12-01 the probe read a 24.8 MB quiet tick. By the switch,
   a quiet tick was ~95 MB: this harness hands three decisions over each tick, and since then the answer snapshot's
   keyed rounds (`HeldAnswers.rounds`, about half of the tick in the allocation profile) decide them. That floor
   belongs to the resolver answer snapshot, not to filing. The ~16 MB figure does not apply.
-- **The switch itself cost ~10 MB on the quiet tick.** Every apply that a filing came before asks each kept receipt's
+- **The switch itself cost ~10 MB on the quiet tick.** Every apply that a filing came before asks each kept receipt's (probe: scripts/sbt-warm "worker/IntegrationTest/runMain integration.AgreementSearchFilingCost --country de --ticks 30", base: 2026-12-03 e092021ab, the figure as stated here)
   every read for its filing id (`Memo.unfiled`). A search's id was made afresh each time through a regex
   (`queryId`'s `replaceFirst`), and a family question's id by concatenation. The probe's JFR allocation profile put
   `Dependency.filing` at ~25% of the tick. Each read now holds its id once made (a lazy val), and `queryId` no longer
-  compiles a regex. The quiet tick fell to ~92 MB. The heap that holds the ids is bounded by the receipts' reads: DE
+  compiles a regex. The quiet tick fell to ~92 MB. The heap that holds the ids is bounded by the receipts' reads: DE (probe: scripts/sbt-warm "worker/IntegrationTest/runMain integration.AgreementSearchFilingCost --country de --ticks 30", base: 2026-12-03 e092021ab, the figure as stated here)
   holds 60,130 reads with 1.8M chars of ids, about 4 MB.
 - **Budget:** `PerformanceBudgets.AgreementReceiptFilingCheck` (`MemoSpec`). It covers 100 checks of a receipt of 40
   reads against a filing it does not read: 83 KB measured, a ceiling of 200 KB, and 1.79 MB before the ids were held.

@@ -20,7 +20,7 @@ validation: `docs/identity-experiments/2026-11-11-clip-poster-margin.md`.
   construction wherever prod is wrong.
 - List every new FP and every lost TP: a precision figure hides which films moved.
 - Reproduce production's hash bit for bit (`scripts/poster_hash.py`: vips as the worker runs it). A pure PIL resize
-  matches only ~82% of prod's hashes, enough to move a 4-bit vote.
+  matches only ~82% of prod's hashes, enough to move a 4-bit vote. (probe: scripts/poster_hash.py against prod's stored hashes (the share a PIL resize matches), base: 2026-11-11 d7b812790, the figure as stated here)
 - For a new signal with no tool yet, extract the candidate sets the way `poster_eval.build` does, rather than sampling
   pairs from the judgements.
 

@@ -144,7 +144,7 @@ Decided by the owner (2026-10-31): a take counts as SETTLED only when every ques
 UP ON (its retries exhausted), not once each was asked: one whose ask failed and sits in its retry backoff (a TMDB 5xx,
 a 429) leaves the take Pending (`TakeOutcome.Pending`), since its retry may yet answer and move it. Given up on
 (`QuestionMemory.givenUp`): answered, durably unanswered, or failed `QuestionPolicies.giveUpFailures` times in a row --
-a poster's and a model record's own counts (8), every other kind's `SettleGiveUpFailures` (8, ~16 h at 5 min doubling
+a poster's and a model record's own counts (8), every other kind's `SettleGiveUpFailures` (8, ~16 h at 5 min doubling (probe: scripts/identity-slice --explain <cc> --venue V --title T (a question's give-up schedule), base: not yet measured)
 to 6 h). A kind with no give-up of its own keeps being asked on its backoff past it; no take waits on it any more.
 
 ## The questions

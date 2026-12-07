@@ -47,7 +47,7 @@ alone.
 | DE | 29,846 | 6,958 | 8.90 GB | 8.71 GB | 98% | 155 MB |
 | US | 79,791 | 1,995 | 7.38 GB | 7.14 GB | 97% | 140 MB |
 | ES | 5,821 | 437 | 1.53 GB | 1.50 GB | 98% | 31 MB |
-| **total** | | | **27.8 GB** | **27.1 GB** | | **~525 MB** |
+| **total** | | | **27.8 GB** | **27.1 GB** | | **~525 MB** (probe: scripts/identity-boot-cost (an unchanged take-up per country, LiveCorpus.seen alone), base: 2026-11-21 8586bb272, the figure as stated here) |
 
 The brief's ratio holds: the context build is 97-98% of an unchanged boot. Its explanation does not hold.
 
@@ -60,7 +60,7 @@ DE's `seen`, by allocation site:
 | documents read by the prefetch (`StoredTmdbLookups.prefetch`: Mongo, cache encode and decode, hits) | 10% | 0.86 GB |
 | node queries, node keys, walks (`CandidateQueries.of`, `CandidateGeneration.nodeKey`, `ownWalk`) | 10% | 0.9 GB |
 | **film record decoding** (`IdentityAnswerBson.filmOf`, `withRuntimes`) | **4-5%** | 0.4 GB |
-| the rest (evidence, refile, candidates, houses, venue titles) | ~11% | 0.9 GB |
+| the rest (evidence, refile, candidates, houses, venue titles) | ~11% | 0.9 GB (probe: JFR profile (jdk.ObjectAllocationSample) of CorpusBootProbe over three seen passes on DE, base: 2026-11-21 8586bb272, the figure as stated here) |
 
 Decoding the candidate records is about 5%, not half. The cost is one line:
 `isBroadcastLabel(piece)` runs once for every billed work of every candidate film
@@ -153,14 +153,14 @@ Each is its own measured lane.
 
 | | |
 |---|---|
-| **Measured basis** | Record decoding is 0.27-0.4 GB of DE's `seen` (4-8%, before or after 3a). That is the most this option could ever save. In a fresh JVM a digest saves less than that, because the context still needs every candidate's `Film`. `refile` builds `Candidate.of` from it, and `ownTitleKeys`, the season works, the billings and the venue titles all read it at build time. So an unchanged digest still means the film must be decoded. Skipping the decode needs the derived facts persisted too, and that is option 2. |
+| **Measured basis** | Record decoding is 0.27-0.4 GB of DE's `seen` (4-8%, before or after 3a). That is the most this option could ever save. In a fresh JVM a digest saves less than that, because the context still needs every candidate's `Film`. `refile` builds `Candidate.of` from it, and `ownTitleKeys`, the season works, the billings and the venue titles all read it at build time. So an unchanged digest still means the film must be decoded. Skipping the decode needs the derived facts persisted too, and that is option 2. (probe: scripts/identity-boot-cost over the 90 pinned slices, base: 2026-11-21 8586bb272, the figure as stated here) |
 | **Storage** | About 40 B per film. PL 21k, UK 38k, DE 54k, US 45k and ES 13k films come to about 7 MB in total, written whenever a record is filed. |
 | **Memory** | A `LongMap` of digests, about 2-4 MB per country. |
 | **Invalidation** | A digest per document, rewritten on each TMDB filing. A partial write leaves the digest and the record out of step, so it needs the two in one document. |
 | **Drift risk** | Low, but it pays for almost nothing. |
 | **Complexity** | About 150 lines across the TMDB store and the corpus, plus a store field. |
 
-**Verdict: not worth building.** It saves at most about 5% and cannot save the decode in a cold JVM.
+**Verdict: not worth building.** It saves at most about 5% and cannot save the decode in a cold JVM. (probe: scripts/identity-boot-cost, base: not yet measured)
 
 ## Option 2: a snapshot of the built context
 
@@ -168,14 +168,14 @@ Each is its own measured lane.
 |---|---|
 | **Measured basis** | The context retains 31-155 MB of heap (about 525 MB over the five countries). After 3a its build costs 0.5-4.1 GB per country (12.4 GB in total). |
 | **Storage** (estimate) | Encoded as BSON at about 0.4 × the retained heap: PL ~30 MB, UK ~50 MB, DE ~62 MB, US ~56 MB, ES ~12 MB. That is **~210 MB in total**, against the 9.5-208 MB per country `identity_model_families` already holds (477 MB in total). The candidate records alone are 8-30 MB per country (`$bsonSize` of `record`, 585 B each). |
-| **Boot** (estimate) | A decode of the snapshot allocates roughly 3-5 × its bytes: PL ~0.1-0.15 GB, DE ~0.2-0.3 GB. Against post-3a DE that saves about 3.8 of 4.1 GB. |
+| **Boot** (estimate) | A decode of the snapshot allocates roughly 3-5 × its bytes: PL ~0.1-0.15 GB, DE ~0.2-0.3 GB. Against post-3a DE that saves about 3.8 of 4.1 GB. (probe: CorpusBootProbe on branch design/corpus-persist (snapshot encoded size, decode allocation), base: not yet measured) |
 | **Memory** | None at rest, if it is read once at boot and dropped. While it is written, a second encoded copy (up to 62 MB on DE) is held. |
 | **Write cost** | This is what decides against it. The context moves on almost every scrape, because a node or a candidate changes. Rewriting the whole snapshot on each change is 12-62 MB per write, at a scrape cadence of minutes: gigabytes of Mongo writes an hour, per country. The alternative is to write only at shutdown (lost on a kill or OOM, which are exactly the boots that matter) or on a timer. A snapshot written on a timer is stale by construction, so a boot must replay what moved since it was taken, and that is the incremental machinery done a second time. Per-key documents (a Mongo mirror of every map in `LiveCorpus`, about 25 of them) avoid the rewrite but become a second persistent model, with every write path doubled. |
 | **Invalidation and correctness** | The snapshot is valid only if it equals `CorpusContext.of` over the listings held, as they are answered now. Its key would have to cover the identity stamps, a codec version, a digest of the held listing set, and a version of every TMDB document and venue page it read: a corpus version bumped on every `TmdbStore` and `VenuePageIndex` filing. A stamp or codec change makes it stand for nothing, and the boot rebuilds. A partial write needs a generation id with a manifest written last, and a boot that finds no complete manifest rebuilds. A missed bump does not fail loudly. It boots a context that disagrees with its inputs, and every family's slice digest then reads differently, or worse, the same. |
 | **Drift risk** | Real. A snapshot that is stale or wrongly decoded changes the facts families are checked against (`stands`: `corpus.slice(reads).digest`), and so which families re-resolve and what they read. Proving it safe needs: <br>(a) a `LiveCorpusSpec`-style equivalence after every event, comparing the restored context with the built one; <br>(b) `IdentityDrift` replays with a restart taken from a snapshot at every seed; <br>(c) a what-if over all countries; <br>(d) a permanent shadow check in production that rebuilds and compares, which gives the saving back. |
 | **Complexity** | About 800-1,200 lines: an encoder and decoder for every map and the node, evidence and candidate types, a corpus-version counter threaded through two stores, the manifest, and the shadow check. It adds a new collaborator, a `CorpusSnapshotStore`, wired into `LiveCorpus` (whose fan-out is at the limit) and `IncrementalResolver`. It adds edges from the identity core to the store layer, whose coupling the ratchet would make us justify. It also lands in `services/corpus`'s neighbourhood, which the `review/worker-core` lane is reviewing. |
 
-**Verdict: not now.** After 3a the most it can still save is 0.5-3.8 GB per boot. It would cost 210 MB of storage,
+**Verdict: not now.** After 3a the most it can still save is 0.5-3.8 GB per boot. It would cost 210 MB of storage, (probe: CorpusBootProbe on branch design/corpus-persist (post-3a boot allocation per country), base: not yet measured)
 a write path at scrape cadence and a new class of stale-state drift. It would also rule out the next simple
 allocation cuts measuring cleanly.
 
@@ -184,7 +184,7 @@ allocation cuts measuring cleanly.
 | | |
 |---|---|
 | **Lazy records** | Every film is read during the build (`refile`, the billings, `retitle`), so laziness defers nothing at boot. |
-| **Fewer fields** | The record decode is 0.27 GB of DE's 3.4 GB. Dropping fields the context never reads (`castPairs`, `certificates`, `releases`) would save a fraction of that. The resolve reads those fields later, so they would have to be decoded on demand, with a cache: complexity for about 3%. |
+| **Fewer fields** | The record decode is 0.27 GB of DE's 3.4 GB. Dropping fields the context never reads (`castPairs`, `certificates`, `releases`) would save a fraction of that. The resolve reads those fields later, so they would have to be decoded on demand, with a cache: complexity for about 3%. (probe: JFR profile of CorpusBootProbe on DE (the record decode's share of seen), base: not yet measured) |
 
 **Verdict: not worth it** on its own.
 
@@ -198,7 +198,7 @@ allocation cuts measuring cleanly.
    the cold-cache encode and decode round trip, and the indexed billings. Together they are about 1.4 GB of DE's
    remaining 3.4 GB.
 3. **Do not build options 1 or 2.** Option 1 cannot save the decode it targets. Option 2's write cost and
-   stale-state drift risk outweigh the 0.5-3.8 GB per boot it could still save after 3a. Revisit option 2 only if the
+   stale-state drift risk outweigh the 0.5-3.8 GB per boot it could still save after 3a. Revisit option 2 only if the (probe: scripts/identity-boot-cost, base: not yet measured)
    boot stays above budget once the follow-ups land. If it is revisited, start from a snapshot written only at
    graceful shutdown with a full-rebuild fallback, and put a shadow comparison before any trust.
 

@@ -244,7 +244,7 @@ catalogue match; `broadcast.take` via `Broadcast.take`). Rules: the fill `venues
 Load-bearing: the alone rules' list order and `season-production` pre-empting; `billsSeveralWorks` before them;
 `editionNamed` before `takesNoBill`; the must-link tiers (`take(1)`); cannot-wins; event before verdict (cost); agreed
 before the fall-through; the stage-work branch letting a broadcast override an agreed screen adaptation; `superseded`
-first among corrections (it saves every read); posters → programmes → families (each gated on the last).
+first among corrections (it saves every read); posters → programmes → families (each gated on the last). (probe: scripts/identity-boot-cost, base: not yet measured)
 
 Accidental or fragile:
 - `catalogued` runs LAST, after the fill, though an exact id is the stronger evidence — where both take, the fill
@@ -348,5 +348,5 @@ loops' own overhead is the confirming `grow` round (grouping, `takenAlone` memo 
 Deferred: unifying the edition detectors (§3 (a) 5: their semantics differ — a family record's edition, a title's
 qualifier, a poster's number — so one would change decisions), `UnifiedEvidence` re-reading the agreement's concepts
 as signals (§3 (a) 12: a fill-model redesign, not a refactor), the one-off parameters (§3 (d): left for the refit),
-`ConstraintSolver`'s cannot-set merge (small-to-large saves only the `++=`, the back-reference loop stays), the
+`ConstraintSolver`'s cannot-set merge (small-to-large saves only the `++=`, the back-reference loop stays), the (probe: scripts/identity-boot-cost, base: not yet measured)
 `catalogue`-after-`fill` order (no capture cluster has both; kept, now named in the registry).

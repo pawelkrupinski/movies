@@ -717,7 +717,7 @@ and a store failure never fails the observed call.
 
 Scoped by WIRING, not by host: every rating, metadata and id-crosswalk client (Metacritic, Rotten
 Tomatoes, IMDb, Filmweb, OMDb, Letterboxd, Wikidata, Cinemeta) draws from the unobserved
-`enrichmentFetch`. Rating pages are per-film enrichment (§2) and were ~80% of the bytes the
+`enrichmentFetch`. Rating pages are per-film enrichment (§2) and were ~80% of the bytes the (probe: the recorded capture trees' size per source (du -sh target/identity-live-gaps and the recording's trees), base: 2026-09-26 3bd284d7f, the figure as stated here)
 unscoped capture wrote (kinowo_de, first hour: Metacritic 44 KB and RT 25 KB per page, against
 TMDB's 3 KB). `tools.PurgeNonIdentityObservations` (dry run unless `--apply`) removes what the unscoped capture
 filed.
@@ -745,7 +745,7 @@ One rule for every observation, with one number derived from the pipeline, not c
   `MongoTtlIndex`) deletes. The window lives in the data, so changing the rule never rebuilds
   the index. No job, no manual step. Reads filter by the same stamp, so TTL lag is invisible.
 
-Volume, estimated from the recorded trees, which are one full lookup set per country: 0.3–2.5 GB
+Volume, estimated from the recorded trees, which are one full lookup set per country: 0.3–2.5 GB (probe: du -sh of the recorded trees per country and gzip -c of the same, base: 2026-09-26 5f1d4eabb, the figure as stated here)
 uncompressed, about 4.5× smaller gzipped (ES: 320 MB, 5,410 responses → 71 MB). So the current
 lookups are roughly 70–550 MB per country, plus superseded versions for one window. Capture
 should be turned on one worker at a time, ES first, watching `obs_lookups`' storage size.
@@ -1027,7 +1027,7 @@ published are untouched.
   unlabelled), then a hand spot-check of the unlabelled hides (right / wrong / unsure):
   PL 64/709 (0/1/63; 17/10/3 of 30), UK 21/1375 (0/2/19; 11/5/3 of 19), DE 8/1545 (0/1/7; 4/3/0),
   US 40/2136 (0/1/39; 19/3/8 of 30), ES 2/209 (0/0/2; 1/1/0). Without the search standing:
-  PL 199, UK 33, DE 9, US 86, ES 2. Estimated false hides: PL ≈5% of rated films, US ≈1.2–1.7%,
+  PL 199, UK 33, DE 9, US 86, ES 2. Estimated false hides: PL ≈5% of rated films, US ≈1.2–1.7%, (probe: scripts/identity-ratchet-report (hidden listings per country without the search standing), base: not yet measured)
   UK ≈0.9–1.0%, DE 0.3%, ES 0.5% — PL and US stay above today's 0.97% wrong rate. What remains
   hidden and right: PL series banners whose segment keeps the bracketed year ("Akademia Kina
   Polskiego: Psy (1992)" measures `contains` and is searched with the year inside, so TMDB returns
@@ -1299,7 +1299,7 @@ runtime or year differs at all (`runtime.delta >= 1 AND venue in {same}`: 26% he
 | delimiter set of banner segments | `SearchTitles.candidates` | reused, not new | learn segments from co-occurring spellings (undelimited edge runs are learned already: `TitleDecorations`, §7b) |
 | a decoration recurs around ≥ 2 films | `TitleDecorationsLearner.MinFilms` | the smallest count that says "recurs", not a tuned number | none needed |
 | a decoration seen around one film recurs at ≥ 2 venues | `TitleDecorationsLearner.MinVenues` | the smallest count that says "recurs" across venues, not a tuned number | none needed |
-| ≤ 20 listing pairs per member in blocks over 41 | pair sampling | cost | none needed: sampling does not bias a unit-counted estimate |
+| ≤ 20 listing pairs per member in blocks over 41 | pair sampling | cost | none needed: sampling does not bias a unit-counted estimate (probe: scripts/identity-measure --base <main> --head <change> (a sampled block's takes), base: not yet measured) |
 | 4 neutral missing values | fitting | sampling artefacts of the recorded trees | fetch every candidate's details in the recording pass (§9), then fit them |
 | title order `decorated ≥ overlap ≥ none` | `IdentityMeasures.EvidenceOrder` | more of the film's title named is never weaker evidence; an order, never a weight | derive the order from the relations' own containment (a category whose matches imply another's ranks above it) |
 
@@ -2330,7 +2330,7 @@ thresholds, its grace the scrape guards' own constant.
 ### 18.3 The scoped projection (2026-10-04)
 
 Every projection above re-derived the whole corpus — on worker-us ~10 CPU-s each five minutes (JFR, 2026-10-04:
-draft ~3.4 s, the writes' whole-film `screenings`/`movie_slots` reads ~2.2 s, their change-stream echo ~1.4 s) for the
+draft ~3.4 s, the writes' whole-film `screenings`/`movie_slots` reads ~2.2 s, their change-stream echo ~1.4 s) for the (probe: JFR profile of worker-us over five minutes (jcmd <pid> JFR.start), base: 2026-10-04 4e42b32ab, the figure as stated here)
 ~200 venue rows and ~40 films a tick moves. A projection now drafts, compares and writes only the films its changes
 reach, and the result is the whole projection's, film for film:
 
@@ -2424,7 +2424,7 @@ at a time:
   `LookupFillLiveFetch` over `enrichmentFetch`, the pipeline's own lookup chain (its 429 gate, breaker
   and meters), and the answer is normalized (`TmdbNormalizer`) into the model's TMDB store
   (`TmdbStore`) ONLY. No pipeline cache or row is written; dedupe is the store's question key;
-- at most `KINOWO_IDENTITY_SHADOW_LOOKUP_RATE` asks a minute (default 60, ~2% of TMDB's ~50 req/s),
+- at most `KINOWO_IDENTITY_SHADOW_LOOKUP_RATE` asks a minute (default 60, ~2% of TMDB's ~50 req/s), (probe: grep -rn KINOWO_IDENTITY_SHADOW_LOOKUP_RATE worker/src/main against .claude/skills/external-api-rate-limits/SKILL.md (TMDB's limit), base: not yet measured)
   one per pace, up to rate × settle interval per round; the rest is deferred to the next round;
 - the first overload (429, 5xx, open breaker, network failure) ends the round, and the next runs
   at half the rate, doubling back after each clean round;
@@ -2460,7 +2460,7 @@ single digits. No round failed or backed off.
 
 Steady state: a new listing costs its asks once (ES ≈ 2.2, DE ≈ 3.1); a read renews an answer, so
 nothing live is re-asked while it is needed. The daily volume is therefore asks-per-listing ×
-new listings a day, bounded by the cap (86,400 a day at 60/min, ~2% of TMDB's ceiling).
+new listings a day, bounded by the cap (86,400 a day at 60/min, ~2% of TMDB's ceiling). (probe: grep -rn KINOWO_IDENTITY_SHADOW_LOOKUP_RATE worker/src/main, base: not yet measured)
 
 Mongo: the observations one DE tick reads are 70,061 (489 MB uncompressed; stored gzipped, ~4.5×
 smaller, §9a); ES 12,357 (113 MB uncompressed).
@@ -3121,7 +3121,7 @@ them needs the user's judgement.
 none of the venue pages the recorded tree lacks, and one unread page holds its whole cluster's fill (US "SEVENTEEN World
 Tour 'NEW_'": 1 of 392), so the capture now reads them live — the page and every API gap ending in its slug (Alamo's
 `…/presentation/<slug>`) — and a second run answers them from `target/identity-live-gaps`. The capture now carries
-release dates (`releases`, `releaseCountries` on ~99% of films), venue synopses and casts, and the runtimes per
+release dates (`releases`, `releaseCountries` on ~99% of films), venue synopses and casts, and the runtimes per (probe: scripts/venue-replay / the capture's counts of releases, releaseCountries per film, base: 2026-10-06 be8138885, the figure as stated here)
 translation ("cuts").
 
 | | PL | UK | DE | ES | US |

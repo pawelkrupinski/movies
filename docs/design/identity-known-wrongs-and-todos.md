@@ -124,7 +124,7 @@ Order by the live tally: 4 (relays, 33 of 70 live wrong listings), then 2, 3, 1,
   another season's record is denied. Covers Penrith "RB&O 26/27" ×3 (accepted loss from 0cef7a16a; gap documented
   in `IdentityMeasures.stageWorkQueries`), NT Live Hamlet, Notre-Dame, League of Legends.
 - [ ] **2. A take needs one independent corroborating fact** (year, director/cast, runtime band, feed id, or a strong
-  same-title cluster); otherwise unmatched. Expect bare-title right losses; measure and present the trade.
+  same-title cluster); otherwise unmatched. Expect bare-title right losses; measure and present the trade. (probe: scripts/identity-measure --base <main> --head <change> (right losses), base: not yet measured)
 - [ ] **3. Count each fact/vote once per origin** (page/feed/upstream venue), in SourceReliability.
   Partly done 2026-10-18 (`origin-pages`): a listings site's entry page counts once among corroborating venues; a
   feed's catalogue id and upstream venues still count per venue (the whole form lost 25 right takes: docs/identity-experiments.md).
@@ -318,7 +318,7 @@ Each a production change: measure with `scripts/identity-measure`, land one at a
 - [ ] identity-measure's run on an old commit (b7d2d7ec2) had every takes row fail under main's CI; not investigated.
 - [ ] A `ci / test` prometheus FileNotFoundError was reported once on main; not reproduced.
 - [ ] Judge a random sample of the ~95% unjudged served listings per country (`scripts/identity-judge-cards`) to
-  estimate the unknown wrong rate.
+  estimate the unknown wrong rate. (probe: scripts/identity-judge-cards (the unjudged share of served listings per country), base: not yet measured)
 - [x] Tooling review leftovers (CI): fixed 2026-10-18 -- convergence-fill's lane is per country set, the measure
   base-boot key carries the recorded pair (tree and fill assets), the dead `report` job is gone from
   identity-model-convergence (dispatch-only), an unreadable recording-health input now fails the leg unjudged,

@@ -376,7 +376,7 @@ wrong. Per stage:
 - **`tools.Equivalence.assertEquivalent`:** the frozen copy of the lazy path against the snapshot path, over
   `FamilyIndex`'s recorded families, byte for byte, with a deliberately broken reading caught first.
 - **Drift slices:** `IdentityDriftSlicesSpec`, all 35 slices on 12 seeds, plus `PopulationMonotonicitySpec`.
-- **What-if, all five countries:** `scripts/identity-what-if de pl uk us es` from the stage's head, expecting 0 moved
+- **What-if, all five countries:** `scripts/identity-what-if de pl uk us es` from the stage's head, expecting 0 moved (probe: scripts/identity-what-if de pl uk us es, base: not yet measured)
   model takes. That is minutes a country against the mirror.
 - **Drift seeds and convergence:** `scripts/identity-drift-ci` on the gate seeds of `drift-gate-seeds.tsv`, and
   `scripts/identity-measure --full` (convergence, the takes rows, `HardClusterConvergence` including the UK outage
@@ -698,7 +698,7 @@ answer". The audit (lane `live-asks-out`, before any code) found three things th
   US 8, UK and ES none). UK's live asks peak at 438 a minute; the fill runs at 60 a minute
   (`WorkerWiring.DefaultLookupFillRate`), each round after a 30 s - 2 min drain debounce
   (`MovieChangeStream.Debounce.Worker`), one dependent round (pages, searches, records, director walks) per drain. Moved
-  to the fill as it is, a UK burst's ~2k asks take ~35 min a round instead of the take-up's seconds, and under R1 every
+  to the fill as it is, a UK burst's ~2k asks take ~35 min a round instead of the take-up's seconds, and under R1 every (probe: scripts/identity-measure --base <main> --head <change> (a UK burst's fill round), base: not yet measured)
   new listing behind them shows no film meanwhile. Raising the fill to the live path's throughput keeps the same
   requests on the same chain: the asking only moves.
 - **The agreement stage's own TMDB reads are orphaned.** The stage reads TMDB through `cutoverLookups`

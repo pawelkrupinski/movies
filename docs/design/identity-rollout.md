@@ -1,7 +1,7 @@
 # Observability-first rollout of prod-behaviour identity changes (2026-11-06)
 
 The owner approved P4 of the identity-and-convergence review of 2026-11-06. On 11-06 the identity model's input gate
-deployed at 07:50Z and its gauges and alert at ~12:20Z, so listings held for up to 2.8 h went unseen for ~4.5 h, and
+deployed at 07:50Z and its gauges and alert at ~12:20Z, so listings held for up to 2.8 h went unseen for ~4.5 h, and (probe: scripts/ci-status --workflow identity-model-convergence.yml (the gate's deploy time) and the gauge's first sample in VictoriaLogs, base: 2026-11-06 46cec7486, the figure as stated here)
 three deploys followed in five hours (gate hidden 18ea612c2af1, off d5320aa67d71, safe 5ec9cf7fc1a9). Three pieces
 stop that from happening again. The goal is to detect a prod regression within 15 minutes of its deploy.
 

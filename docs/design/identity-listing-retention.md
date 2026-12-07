@@ -62,7 +62,7 @@ runner (run 42361106859). Model takes.
 - **Kept grows linearly with no plateau by 18 days**: DE ~680 a day of history, UK ~810. Extrapolated, a 60-day window
   would keep more listings than are billed (DE at ~45-50 days).
 - **Resolve time**: within noise at DE 9 days (one run per point; DE's 2-day point read 77.8 s), +14% at UK 9 days,
-  +22% to +56% at 18. Seven days is the largest window the ~10% budget supports. It keeps about 5k listings in DE and
+  +22% to +56% at 18. Seven days is the largest window the ~10% budget supports. It keeps about 5k listings in DE and (probe: scripts/identity-boot-cost (resolve time at DE and UK per retention window), base: 2026-11-07 5690da082, the figure as stated here)
   6k in UK, well under the billed sets.
 - **Takes**: no right -> wrong. The right lost (DE "KARLA" at Kommunales Kino Pforzheim; UK "Candyman (1992)" at four
   Curzons, Pending) and UK's one new wrong (Beehive "Nostalgic Cinema: The Secret Garden", Pending) come with windows
@@ -90,7 +90,7 @@ title, facts, venue, links and timestamps. `updatedAt` is written on every inser
   (`MongoRetainedListingStore.expiredBefore`: `expiredAt > 0`, `updatedAt` < T; not `$exists`, which reads every index key) is a range on it. `MongoRetainedListingStoreIntegrationSpec` holds both to IXSCAN
   over ten expired rows for every live one, and holds that the reader examines only the live rows and the marker.
 - **Disk.** Unique keys departing a day, measured on the mirror's `identity_history` from 10-29 to 11-06: DE ~410, UK ~530,
-  US ~1,730, ES ~180 (PL keeps no history). Only ~1% of keys depart twice in that week, so unique rows grow at roughly
+  US ~1,730, ES ~180 (PL keeps no history). Only ~1% of keys depart twice in that week, so unique rows grow at roughly (probe: scripts/local-mirror/freshness <cc>, then a read-only mongosh count of distinct departed keys a day in the mirror's identity_history, base: 2026-11-07 4b3b9418e, the figure as stated here)
   the departure rate, ~2.9k a day across countries. At 310-900 B a row (the mirror's average object size per country)
   that is about 0.5-1 GB a year. The mongodb-exporter's collstats collector runs for the `identity_retained` collections
   alone (`roles/mongodb-exporter.nix`), and `IdentityRetainedArchiveLarge` (`mongodb.rules`) fires past 2 GB of data and

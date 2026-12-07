@@ -36,8 +36,10 @@ WINDOW = 3
 DESIGN_DIRECTORY = "docs/design"
 UNIT = r"(?:[KMG]B|ms|µs|s|min|h|%|x|GB/day|MB/tick)"
 ESTIMATE = re.compile(
-    rf"(?:\bexpect(?:s|ed|ing)?\b|\bsaves?\b|\bsaving\b|~\s?\d[\d.,]*\s?{UNIT}(?![\w])|\d+\s?%\s+(?:faster|fewer|less|cheaper|smaller)"
+    rf"(?:(?<!nothing\s)(?<!nobody\s)\bexpect(?:s|ing)?\b|\bexpected\s+(?:saving|cost|gain|win|reduction|speed-?up|improvement|to\s+(?:save|cut|drop|fall|rise|cost|take))\b"
+    rf"|\bsaves?\b|\bsaving\b(?!\s+and\s+restor)|~\s?\d[\d.,]*\s?{UNIT}(?![\w])|\d+\s?%\s+(?:faster|fewer|less|cheaper|smaller)"
     r"|\bestimate[ds]?\b)", re.IGNORECASE)
+TABLE_SEPARATOR = re.compile(r"^\s*\|?[\s:|-]*-[\s:|-]*\|[\s:|-]*$")  # the `|---|---|` line under a Markdown table's header
 PROBE = re.compile(r"\bprobe:", re.IGNORECASE)
 KIND = "estimate"
 BASELINE = "test/resources/estimate-baseline.tsv"
@@ -66,7 +68,12 @@ def findings(path: str, text: str) -> List[Finding]:
     lines = text.splitlines()
     probed = [i for i, line in enumerate(lines) if PROBE.search(line)]
     return [Finding(path, i + 1, line.strip()) for i, line in enumerate(lines)
-            if ESTIMATE.search(line) and not any(abs(i - p) <= WINDOW for p in probed)]
+            if ESTIMATE.search(line) and not table_header(lines, i) and not any(abs(i - p) <= WINDOW for p in probed)]
+
+
+def table_header(lines: Sequence[str], i: int) -> bool:
+    """Whether line `i` is a Markdown table's header row (the next line is the separator): a column named `Estimate` is no estimate."""
+    return lines[i].lstrip().startswith("|") and i + 1 < len(lines) and bool(TABLE_SEPARATOR.match(lines[i + 1]))
 
 
 def design_docs(files: Files, root: str) -> List[str]:

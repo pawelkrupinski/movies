@@ -50,6 +50,21 @@ class Findings(unittest.TestCase):
     def test_prose_without_an_estimate_is_not_found(self) -> None:
         self.assertEqual([], self.lines("The resolver reads 4 families.\n"))
 
+    def test_a_file_name_or_a_bare_expected_is_no_estimate_but_an_expected_saving_is(self) -> None:
+        for line in ("pinned by `expected-schedules.txt` and `expected.tsv`", "treat it as expected, or read the key", "an expected\nversion"):
+            self.assertEqual([], self.lines(line), line)
+        self.assertEqual([1], self.lines("the expected cost is high"))
+        self.assertEqual([1], self.lines("we expect a fall"))
+        self.assertEqual([], self.lines("there is nothing expects routine review"))
+
+    def test_a_table_header_naming_estimate_is_no_estimate_but_its_rows_are_read(self) -> None:
+        table = "| Stage | Estimate |\n|---|---|\n| one | ~2 s |\n"
+        self.assertEqual([3], self.lines(table))
+
+    def test_saving_and_restoring_state_is_no_estimate(self) -> None:
+        self.assertEqual([], self.lines("nested asks saving and restoring the scope"))
+        self.assertEqual([1], self.lines("the saving is large"))
+
     def test_the_report_counts_the_warnings(self) -> None:
         found = lint.findings("docs/design/x.md", "We expect it.\n")
         self.assertIn("docs/design/x.md:1:", lint.report(found))

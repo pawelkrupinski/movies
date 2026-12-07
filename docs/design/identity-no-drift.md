@@ -140,7 +140,7 @@ a push's run in flight for the same commit may have left drift rows out, so it i
 ## The convergence legs' cost: the debounce (the owner, 2026-12-06)
 
 Main's Identity model convergence ran ~30 times a day, ~204 leg-minutes each: about 720 runner-hours a week (US 10,593,
-DE 8,040, UK 7,405, PL 5,522, ES 2,779 job-minutes over 5.6 days). A per-country footprint gate saves nothing: 166 of
+DE 8,040, UK 7,405, PL 5,522, ES 2,779 job-minutes over 5.6 days). A per-country footprint gate saves nothing: 166 of (probe: gh run list --workflow identity-model-convergence.yml --json createdAt,updatedAt, base: 2026-12-06 3fd5f0626, the figure as stated here)
 166 ranges reached all five countries. So the legs are debounced as the drift rows are (above, step 2), by the same rule
 (`scripts/ci/run_debounce.py`, shared by `drift_debounce.py` and `convergence_debounce.py`): a run of main's suite leaves
 EVERY leg out -- its preflight still dispatches its Identity takes run -- when the newest run that ran the legs (a
@@ -238,7 +238,7 @@ hours. The capture-replay case above proves one case; the A/A run proves the who
   differs between the two (model or final; lost, changed or gained) as `HARNESS FAULT`, never a move to judge; it posts
   no `identity takes (<cc>)` status (that one names the next run's base). Its paths (identity-takes-check.sh,
   identity_takes_diff.py, IdentityResolveDump, UnmatchedClustersRatchet) are in the same paths file, so a push touching
-  either harness runs both rows. Rows `unproven` until their first green, as above; cost ~2x a takes row per leg.
+  either harness runs both rows. Rows `unproven` until their first green, as above; cost ~2x a takes row per leg. (probe: gh run list --workflow identity-model-convergence.yml --json createdAt,updatedAt, base: not yet measured)
 
 ## The harness
 
@@ -393,7 +393,7 @@ this, a backlog was read on only as events came. For `N` verdicts stored under o
 backfill takes `k = ceil(N / 500)` applies. With no event at all, that is about `15 + 15·(k − 5)` min once `k ≥ 5`:
 - 2,500 verdicts take 15 min;
 - 5,000 take ~1¼ h;
-- 10,000 take ~4 h;
+- 10,000 take ~4 h; (probe: scripts/identity-boot-cost, base: not yet measured)
 - 12,500 take the 6 h of the `IdentityAgreementBackfillStalled` alert (`for: 6h`, `> 0`).
 Scrapes and answers only shorten it, since every one is another apply. Prod reached 0 within hours the last time.
 
@@ -539,7 +539,7 @@ Each of these was something read without the read itself saying when to look aga
 - **The year.** It was digested in one form when recorded (its text) and in another when compared (`Known(<year>)`), so
   no verdict stood a re-read (fixed by hand in 9627359ec).
 - **Over-unchecking.** An attempt marked anywhere unchecked every verdict whose receipt *named* an attempt, not those
-  whose recorded *value* moved: ~58 s and 11 GB an apply on DE and UK (fixed by hand in d16de25b2).
+  whose recorded *value* moved: ~58 s and 11 GB an apply on DE and UK (fixed by hand in d16de25b2). (probe: scripts/identity-boot-cost, base: 2026-10-27 9389a75dd, the figure as stated here)
 - **The venue page.** Its detail fed the venue slot, but no change was reported to the scoped projection (fixed by hand
   in 5c27f0498, through a side set `VenuePageIndex.moved` the projection drains).
 - **Inline asks.** Whether a cluster was "new" was keyed by its cluster key (fixed by hand in 6eb4deba2 to key plus
@@ -578,7 +578,7 @@ This works two ways:
   comparing each by value (`again`). A filing that changed nothing leaves the entry standing at the cost of that one
   read. Only a moved one sends it to be decided again. Before this, a verdict one filing named was read again whole
   (`stands`). Every TMDB search was then filed under one id, so any search filed anywhere re-read every DE verdict
-  that read a search, at ~4 s and 1.5 GB an apply (2026-10-27). Corrections already compared their TMDB lookups this
+  that read a search, at ~4 s and 1.5 GB an apply (2026-10-27). Corrections already compared their TMDB lookups this (probe: scripts/identity-boot-cost, base: 2026-12-03 b727bd6f4, the figure as stated here)
   way (run 1641). Since 2026-12-03 each search is filed under its own id, routed from the store documents it read
   (`agreement.SearchFilings`; design/search-filing-ids.md), so a filing re-reads only the receipts naming its search.
 - **Push.** `moved(kind, now)` is for the inputs no store files: the year and attempts. It walks the index's
@@ -706,7 +706,7 @@ unchanged.
   instead of 8, another each ISO week. Coverage traded away: a giant family sees 1 random order a week (8 subsets)
   instead of 8, though every order any week draws is as good as any other and a week's orders differ; the lattice and
   level tiers (every family of 63 or fewer) are walked in full.
-- **Weekly.** 37 of 40 identity commits reach every family, so a nightly walk's cache saves little, and each night pays every
+- **Weekly.** 37 of 40 identity commits reach every family, so a nightly walk's cache saves little, and each night pays every (probe: gh run list --workflow identity-family-explorer.yml --json createdAt,updatedAt, base: not yet measured)
   row's setup again: seven nights cost about 7 x 290 runner-minutes, one weekly full walk about 290 (against the first
   run's 500). Every family is walked at least once a week; a flip a commit introduces shows up within seven days.
 - **Warm.** `scripts/ci/identity-family-nightly.sh` keeps the verdict cache (and the commit it was made at) on the release
@@ -778,7 +778,7 @@ in a row disagree and a third agrees with the first: an intermediate population 
   DE: time from a listing's arrival to its family's first quiet T -- T 30 min: p50 0.5 h, p90 4.3 h; T 2 h: p50 3.1 h,
   p90 17.5 h, 1 % never settle in the week; T 6 h: p50 10 h, p90 36 h, 14 % never; T 24 h: 59 % never; UK alike), and prod's flip watch (which counts decided takes) stops counting the
   short reversals. If the owner wants the intermediate film itself hidden, the held take must serve none (agree or
-  none, dropped 2026-10-31) -- that would add T to time-to-match (today p50 35 min, p90 ~99 min) for new listings.
+  none, dropped 2026-10-31) -- that would add T to time-to-match (today p50 35 min, p90 ~99 min) for new listings. (probe: scripts/listing-history (time to match, p50 and p90), base: 2026-11-05 928d035f2, the figure as stated here)
 - **Final takes**: none move. At a settled moment the take is the whole resolve of the current inputs, as today; a family
   past H is decided as it stands. Only the moment a take counts as decided moves.
 - **Compute**: one settledness read per family per projection (a max over first-seen/leaving times of the read set's
@@ -841,7 +841,7 @@ this sub-minute class.
 | P1 | at the change, DE 11-03/04 + UK 11-03 | 0.00 | 0/26 | - | 15 changes in 2 country-days |
 
 The ahead framing has ~107k live listings a day, with 24 listing-days that reversed in the test. Ahead of time,
-nothing tried predicts a reversal at a usable cost: the risk score flags ~9% of all listings every day and its recall
+nothing tried predicts a reversal at a usable cost: the risk score flags ~9% of all listings every day and its recall (probe: the flip-prediction scripts of FLIP-PREDICTION-STATE.md (flip-prediction/*.py), base: not yet measured)
 swings between fits. The counterfactual flags 0.7% of the listings it covers and caught none of the six reversals. The
 reversals are not one-sibling perturbations of the 00:00 population: they come from listings that arrive during the
 day (all 21 UK reversals on 11-03 were BTS live-viewing listings that arrived at 11:45) and from the two-phase write
@@ -863,7 +863,7 @@ Recommendation: settle only R-lost changes, i.e. hold a model-stage loss for abo
 user-visible reversals, against 82% for a blanket 1 h settle, and delays 9x fewer takes by 60x less time. It never
 delays a gain. The structural form is the same rule stated exactly: do not publish a model-stage loss while answers
 the projection asked for are still unfiled, i.e. the decision's `awaits` / `unanswered`, which the history does not
-record yet. The remaining ~23% (model-model re-keys, poster votes undone, departures days apart) is not predictable
+record yet. The remaining ~23% (model-model re-keys, poster votes undone, departures days apart) is not predictable (probe: the flip-prediction scripts of FLIP-PREDICTION-STATE.md (flip-prediction/*.py), base: not yet measured)
 ahead from history features; the per-family convergence check and own facts remain the route there.
 
 **The prod monitor** (2026-11-05). The worker counts the same reversals as its projection writes them
