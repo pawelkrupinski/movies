@@ -105,7 +105,6 @@ mixed	worker/src/main/scala/services/tasks/EnrichmentReaper.scala:EnrichmentReap
 mixed	worker/src/main/scala/services/tasks/PremiereRatingWatch.scala:PremiereRatingWatch.current	4
 mixed	worker/src/main/scala/services/tasks/ProxyParking.scala:ProxyParking.releaseIfRecovered	3
 mixed	worker/src/main/scala/services/tasks/QueueEnrichmentRetrigger.scala:QueueEnrichmentRetrigger.retrigger	3
-mixed	worker/src/main/scala/services/tasks/RatingEnqueuer.scala:RatingEnqueuer.enqueueDueFor	4
 mixed	worker/src/main/scala/services/tasks/RatingTasks.scala:RatingTasks.recordAttempt	4
 mixed	worker/src/main/scala/services/tasks/ReducedRun.scala:ReducedRun.of	4
 mixed	worker/src/main/scala/services/tasks/ScrapeEnqueuer.scala:ScrapeEnqueuer.enqueueUpTo	4

@@ -69,14 +69,15 @@ class OcineClient(
    *  the film -- an HTML page where the JSON belongs (the server answered a web app's shell for every detail in morning
    *  bursts on 11-26, 12-03 and 12-05: 1,644 chunks thrown as "Unexpected character '<'") -- is recorded on the
    *  ledger instead, so the run reduces as incomplete and the venue keeps its listing. */
-  def fetchChunk(filmId: String)(using ListingLedger): Seq[CinemaMovie] =
-    OcineClient.DetailRead.of(HttpRead.jsonObject(http, s"$baseUrl/api/v1/pelicula/$filmId?lang=es")(root =>
-      ReadOutcome.Answered(OcineParser.film(root, baseUrl, cinema, notAfter = today.plusDays(ScrapeHorizon.MaxDays.toLong))))
-    ) match {
+  def fetchChunk(filmId: String)(using ListingLedger): Seq[CinemaMovie] = {
+    val notAfter = today.plusDays(ScrapeHorizon.MaxDays.toLong)
+    val read     = HttpRead.jsonObject(http, s"$baseUrl/api/v1/pelicula/$filmId?lang=es")(OcineClient.filmOf(_, baseUrl, cinema, notAfter))
+    OcineClient.DetailRead.of(read) match {
       case OcineClient.DetailRead.Film(rows)             => rows
       case OcineClient.DetailRead.NotTheFilm(notTheFilm) => ListingReads.pageFailed(notTheFilm); Nil
       case OcineClient.DetailRead.Failed(failure)        => throw failure
     }
+  }
 }
 
 object OcineClient {
@@ -88,6 +89,10 @@ object OcineClient {
     case NotTheFilm(failure: UnexpectedBodyException)
     case Failed(failure: Throwable)
   }
+
+  /** A film's detail object read as its row (none when it has nothing on sale). */
+  def filmOf(root: play.api.libs.json.JsObject, baseUrl: String, cinema: Cinema, notAfter: LocalDate): ReadOutcome[Option[CinemaMovie]] =
+    ReadOutcome.Answered(OcineParser.film(root, baseUrl, cinema, notAfter))
 
   object DetailRead {
     def of(read: ReadOutcome[Option[CinemaMovie]]): DetailRead = read match {

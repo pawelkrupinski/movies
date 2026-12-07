@@ -8980,6 +8980,14 @@ services.cinemas.es.ArtesieteParser$
 services.cinemas.es.ArtesieteParser$$anon$1
 services.cinemas.es.OcineClient
 services.cinemas.es.OcineClient$
+services.cinemas.es.OcineClient$DetailRead
+services.cinemas.es.OcineClient$DetailRead$
+services.cinemas.es.OcineClient$DetailRead$Failed
+services.cinemas.es.OcineClient$DetailRead$Failed$
+services.cinemas.es.OcineClient$DetailRead$Film
+services.cinemas.es.OcineClient$DetailRead$Film$
+services.cinemas.es.OcineClient$DetailRead$NotTheFilm
+services.cinemas.es.OcineClient$DetailRead$NotTheFilm$
 services.cinemas.es.OcineParser
 services.cinemas.es.OcineParser$
 services.cinemas.es.SpanishFeedText
