@@ -19,6 +19,15 @@ class CachingDetailFetchSpec extends AnyFlatSpec with Matchers {
     under.calls shouldBe 1
   }
 
+  it should "answer a reply (what HttpRead asks for) from the same memory as a get" in {
+    val under = countingFetch(Map("u" -> (() => "BODY")))
+    val c = new CachingDetailFetch(under, ttl = 1.hour)
+    c.getReply("u", Map.empty).body shouldBe "BODY"
+    c.get("u") shouldBe "BODY"
+    c.getReply("u", Map("X" -> "1")).body shouldBe "BODY"
+    under.calls shouldBe 1
+  }
+
   it should "re-fetch once the TTL has elapsed" in {
     val tick = new MutableClock(java.time.Instant.EPOCH)
     val under = countingFetch(Map("u" -> (() => "BODY")))

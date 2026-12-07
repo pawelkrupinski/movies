@@ -38,6 +38,9 @@ abstract class RememberingDetailFetch(underlying: HttpFetch) extends ForwardingH
 
   override final def get(url: String, headers: Map[String, String]): String = get(url)
 
+  /** A reply is the remembered body (its content type is not kept); a read of a detail page must not skip the memory. */
+  override final def getReply(url: String, headers: Map[String, String]): HttpReply = HttpReply(get(url))
+
   protected final def around[T](url: String)(call: HttpFetch => T): T = call(underlying)
 }
 
