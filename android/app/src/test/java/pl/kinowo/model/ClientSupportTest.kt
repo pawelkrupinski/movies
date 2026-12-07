@@ -24,14 +24,14 @@ class ClientSupportTest {
 
     @Test
     fun comparesComponentWiseNotAsStrings() {
-        assertEquals(true, ClientVersion.isAtLeast("1.10", "1.9"))
-        assertEquals(false, ClientVersion.isAtLeast("1.9", "1.10"))
-        assertEquals(true, ClientVersion.isAtLeast("1.0", "1.0.0"))
-        assertEquals(true, ClientVersion.isAtLeast("1.0.0", "1.0"))
-        assertEquals(false, ClientVersion.isAtLeast("1.0", "1.0.1"))
-        assertEquals(true, ClientVersion.isAtLeast("2", "1.99.99"))
-        assertNull(ClientVersion.isAtLeast("dev", "1.0"))
-        assertNull(ClientVersion.isAtLeast("1.0", "x"))
+        assertEquals(ClientVersion.Comparison.AtLeast, ClientVersion.isAtLeast("1.10", "1.9"))
+        assertEquals(ClientVersion.Comparison.Below, ClientVersion.isAtLeast("1.9", "1.10"))
+        assertEquals(ClientVersion.Comparison.AtLeast, ClientVersion.isAtLeast("1.0", "1.0.0"))
+        assertEquals(ClientVersion.Comparison.AtLeast, ClientVersion.isAtLeast("1.0.0", "1.0"))
+        assertEquals(ClientVersion.Comparison.Below, ClientVersion.isAtLeast("1.0", "1.0.1"))
+        assertEquals(ClientVersion.Comparison.AtLeast, ClientVersion.isAtLeast("2", "1.99.99"))
+        assertEquals(ClientVersion.Comparison.Unparseable, ClientVersion.isAtLeast("dev", "1.0"))
+        assertEquals(ClientVersion.Comparison.Unparseable, ClientVersion.isAtLeast("1.0", "x"))
     }
 
     @Test

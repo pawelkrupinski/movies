@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.kinowo.deeplink.DeepLink
+import pl.kinowo.deeplink.ImaxParam
 import pl.kinowo.filter.DateFilter
 import pl.kinowo.filter.FormatFilter
 import pl.kinowo.filter.SortOption
@@ -231,7 +232,9 @@ class DeepLinkTest {
         assertEquals("duna", f.query)
         assertEquals("2D", f.dimension)
         assertEquals("NAP", f.language)
-        assertEquals(true, f.imax)
+        assertEquals(ImaxParam.On, f.imax)
+        assertEquals(ImaxParam.Off, DeepLink.parse("https://kinowo.net/poznan/?imax=0")!!.filters.imax)
+        assertEquals(ImaxParam.Absent, DeepLink.parse("https://kinowo.net/poznan/?dim=2D")!!.filters.imax)
         assertEquals(18, f.fromHour)
         assertEquals(30, f.fromMinute)
         assertEquals(SortOption.RATING, f.sort)

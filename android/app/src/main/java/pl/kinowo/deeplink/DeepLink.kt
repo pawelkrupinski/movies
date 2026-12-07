@@ -212,6 +212,9 @@ data class DeepLink(
     }
 }
 
+/** What a link says of the IMAX-only filter: no `imax` param (leave the user's choice alone), `imax=1`, or any other value. */
+enum class ImaxParam { Absent, On, Off }
+
 /**
  * The filter state a link carries, decoded from the query the web's
  * `buildShareURL()` emits. Scalar axes map straight onto the app's filter
@@ -225,7 +228,7 @@ data class DeepLinkFilters(
     val query: String? = null,
     val dimension: String? = null,   // "2D" | "3D"
     val language: String? = null,    // one of the linked country's version tokens ("NAP" | "DUB" in Poland)
-    val imax: Boolean? = null,
+    val imax: ImaxParam = ImaxParam.Absent,
     val fromHour: Int? = null,
     val fromMinute: Int? = null,
     val sort: SortOption? = null,
@@ -245,7 +248,11 @@ data class DeepLinkFilters(
         base.copy(
             dimension = dimension ?: base.dimension,
             language = language ?: base.language,
-            imax = imax ?: base.imax,
+            imax = when (imax) {
+                ImaxParam.Absent -> base.imax
+                ImaxParam.On -> true
+                ImaxParam.Off -> false
+            },
             fromHour = fromHour ?: base.fromHour,
             fromMinute = fromHour?.let { fromMinute ?: 0 } ?: base.fromMinute,
         )
@@ -283,7 +290,7 @@ data class DeepLinkFilters(
                 query = params.first("q"),
                 dimension = params.first("dim")?.takeIf { it == "2D" || it == "3D" },
                 language = params.first("lang")?.takeIf { it in versionTokens.accepted },
-                imax = if (params.has("imax")) params.first("imax") == "1" else null,
+                imax = if (!params.has("imax")) ImaxParam.Absent else if (params.first("imax") == "1") ImaxParam.On else ImaxParam.Off,
                 fromHour = from?.first,
                 fromMinute = from?.second,
                 sort = params.first("sort")?.let { v -> SortOption.entries.firstOrNull { it.name.equals(v, ignoreCase = true) } },

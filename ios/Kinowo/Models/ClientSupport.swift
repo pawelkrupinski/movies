@@ -17,14 +17,17 @@ enum ClientVersion {
         return numbers.count == parts.count ? numbers : nil
     }
 
-    /// True when `version` is at least `minimum`, compared component-wise with
-    /// missing components read as 0 (so 1.10 > 1.9 and 1.0 == 1.0.0); nil when
-    /// either side doesn't parse.
-    static func isAtLeast(_ version: String, minimum: String) -> Bool? {
-        guard let v = parse(version), let m = parse(minimum) else { return nil }
+    /// What a version says against a minimum: at least it, below it, or one of them doesn't parse.
+    enum Comparison { case atLeast, below, unparseable }
+
+    /// `.atLeast` when `version` is at least `minimum`, compared component-wise with
+    /// missing components read as 0 (so 1.10 > 1.9 and 1.0 == 1.0.0); `.unparseable`
+    /// when either side doesn't parse.
+    static func isAtLeast(_ version: String, minimum: String) -> Comparison {
+        guard let v = parse(version), let m = parse(minimum) else { return .unparseable }
         let width = max(v.count, m.count)
         let pad = { (s: [Int]) in s + Array(repeating: 0, count: width - s.count) }
-        return zip(pad(v), pad(m)).first { $0 != $1 }.map { $0 > $1 } ?? true
+        return (zip(pad(v), pad(m)).first { $0 != $1 }.map { $0 > $1 } ?? true) ? .atLeast : .below
     }
 }
 
@@ -46,7 +49,7 @@ struct ClientSupport: Decodable, Equatable {
         /// locking someone out of a working app is the worse failure.
         func isSupported(version: String) -> Bool {
             guard isGated, let minimum = minimumVersion else { return true }
-            return ClientVersion.isAtLeast(version, minimum: minimum) ?? true
+            return ClientVersion.isAtLeast(version, minimum: minimum) != .below
         }
 
         /// Where to send a client on `version`: the store URL when it must

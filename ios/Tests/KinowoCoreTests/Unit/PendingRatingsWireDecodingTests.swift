@@ -28,6 +28,14 @@ final class PendingRatingsWireDecodingTests: XCTestCase {
         XCTAssertFalse(ratings.isEmpty, "the ratings row must render for rating-less pills")
     }
 
+    func testAnAbsentPendingKeyDecodesAsNotPending() throws {
+        let json = #"{"imdb":7.0,"filmweb":6.5,"filmwebURL":"https://www.filmweb.pl/film/X-1"}"#
+        let ratings = try JSONDecoder().decode(Film.Ratings.self, from: Data(json.utf8))
+        XCTAssertFalse(ratings.filmwebRatingPending)
+        XCTAssertEqual(ratings.imdb, 7.0)
+        XCTAssertEqual(ratings.filmwebURL?.absoluteString, "https://www.filmweb.pl/film/X-1")
+    }
+
     func testAFilmwebSearchLinkIsNotPending() {
         let search = URL(string: "https://www.filmweb.pl/search?query=X")
         let ratings = Film.Ratings(imdb: nil, imdbURL: nil, metascore: nil, metacriticURL: nil,

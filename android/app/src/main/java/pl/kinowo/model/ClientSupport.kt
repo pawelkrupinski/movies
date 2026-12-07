@@ -50,19 +50,22 @@ object ClientVersion {
         return parts.map { it.toIntOrNull() ?: return null }
     }
 
+    /** What a version says against a minimum: at least it, below it, or one of them doesn't parse. */
+    enum class Comparison { AtLeast, Below, Unparseable }
+
     /** Whether [version] is at least [minimum], comparing component-wise with
-     *  missing components read as 0 (1.10 > 1.9, 1.0 == 1.0.0); null when either
-     *  doesn't parse. */
-    fun isAtLeast(version: String, minimum: String): Boolean? {
-        val v = parse(version) ?: return null
-        val m = parse(minimum) ?: return null
+     *  missing components read as 0 (1.10 > 1.9, 1.0 == 1.0.0); [Comparison.Unparseable]
+     *  when either doesn't parse. */
+    fun isAtLeast(version: String, minimum: String): Comparison {
+        val v = parse(version) ?: return Comparison.Unparseable
+        val m = parse(minimum) ?: return Comparison.Unparseable
         val width = maxOf(v.size, m.size)
         for (i in 0 until width) {
             val a = v.getOrElse(i) { 0 }
             val b = m.getOrElse(i) { 0 }
-            if (a != b) return a > b
+            if (a != b) return if (a > b) Comparison.AtLeast else Comparison.Below
         }
-        return true
+        return Comparison.AtLeast
     }
 
     /**
@@ -72,6 +75,6 @@ object ClientVersion {
      */
     fun isSupported(version: String, platform: ClientSupport.Platform?): Boolean {
         val min = platform?.takeIf { it.isGated }?.minimumVersion ?: return true
-        return isAtLeast(version, min) ?: true
+        return isAtLeast(version, min) != Comparison.Below
     }
 }

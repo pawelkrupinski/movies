@@ -1,5 +1,8 @@
 import SwiftUI
 
+/// The interface orientation the window last reported: none yet (the launch's first report), portrait, or landscape.
+private enum InterfaceOrientation { case unreported, portrait, landscape }
+
 struct ContentView: View {
     @Environment(RepertoireStore.self) var store
     @Environment(DetailsStore.self) var details
@@ -19,8 +22,8 @@ struct ContentView: View {
     /// old orientation's width. Not the vertical size class: the unfolded iPhone
     /// Duo's inner display (669 x 951 pt) is regular both ways, so it kept
     /// landscape's four columns, clipped at both edges, rotated to portrait.
-    @State private var interfaceLandscape: Bool?
-    /// Bumped on every change of `interfaceLandscape` after its first report:
+    @State private var interfaceOrientation = InterfaceOrientation.unreported
+    /// Bumped on every change of `interfaceOrientation` after its first report:
     /// the launch's first report must not rebuild the tree mid-layout.
     @State private var rotationGeneration = 0
 
@@ -104,7 +107,7 @@ struct ContentView: View {
                 // orientation's width (the grid then overflows the portrait screen,
                 // "zoomed-in"); rebuilding on UIKit's interface orientation re-resolves
                 // every geometry measurement against the real window. See
-                // `interfaceLandscape`.
+                // `interfaceOrientation`.
                 .id(rotationGeneration)
                 .background(InterfaceOrientationReader { adoptOrientation(landscape: $0) })
                 // Card widths, the detail poster and the top bar's scale all derive
@@ -290,8 +293,9 @@ struct ContentView: View {
     }
 
     private func adoptOrientation(landscape: Bool) {
-        if let previous = interfaceLandscape, previous != landscape { rotationGeneration += 1 }
-        interfaceLandscape = landscape
+        let adopted: InterfaceOrientation = landscape ? .landscape : .portrait
+        if interfaceOrientation != .unreported, interfaceOrientation != adopted { rotationGeneration += 1 }
+        interfaceOrientation = adopted
     }
 
     private func offerAreaPickerIfFirstVisit(to catalog: CinemaCatalog) {

@@ -59,6 +59,13 @@ class JsonDecodingTest {
     }
 
     @Test
+    fun `an absent pending key decodes as not pending`() {
+        val ratings = LenientJson.decodeFromString<Ratings>("""{"imdb":7.0,"filmweb":6.5,"filmwebURL":"https://www.filmweb.pl/film/X-1"}""")
+        assertFalse(ratings.filmwebRatingPending)
+        assertEquals(7.0, ratings.imdb!!, 0.0)
+    }
+
+    @Test
     fun `a Filmweb search link or a rated source is not pending`() {
         val search = Ratings(filmwebURL = "https://www.filmweb.pl/search?query=X")
         assertFalse(search.filmwebPending)

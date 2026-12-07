@@ -98,9 +98,9 @@ data class Ratings(
     val filmweb: Double? = null,
     val filmwebURL: String? = null,
     /** `true` when [filmwebURL] is the film's own Filmweb page but Filmweb has no rating yet
-     *  (a new release). Absent otherwise (and from builds of the server that predate it);
+     *  (a new release). `false` when the key is absent (the server omits it otherwise, and builds that predate it);
      *  without it [filmwebURL] can be a search page, which is not worth a pill. */
-    val filmwebRatingPending: Boolean? = null,
+    val filmwebRatingPending: Boolean = false,
 ) {
     /** An IMDb id is known (`imdbURL` exists only for one) but there is no score yet. */
     val imdbPending: Boolean
@@ -108,7 +108,7 @@ data class Ratings(
 
     /** A Filmweb page is known but Filmweb has no score yet. */
     val filmwebPending: Boolean
-        get() = filmweb == null && filmwebRatingPending == true && !filmwebURL.isNullOrEmpty()
+        get() = filmweb == null && filmwebRatingPending && !filmwebURL.isNullOrEmpty()
 
     /** No pill to draw: no score and no rating-less IMDb / Filmweb link. */
     val isEmpty: Boolean

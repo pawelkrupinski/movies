@@ -211,6 +211,9 @@ struct GenreSpellings: Equatable {
     }
 }
 
+/// What a link says of the IMAX-only filter: no `imax` param (leave the user's choice alone), `imax=1`, or any other value.
+enum ImaxParam: Equatable { case absent, on, off }
+
 /// The filter state a link can carry, decoded from the query string the web's
 /// `buildShareURL()` emits. Scalar axes (`date`, `q`, `dim`, `lang`, `imax`,
 /// `from`, `sort`) map straight onto the app's filter state. The multi-value
@@ -223,7 +226,7 @@ struct DeepLinkFilters: Equatable {
     var query: String?
     var dimension: String?     // "2D" | "3D"
     var language: String?      // one of the linked country's version tokens ("NAP" | "DUB" in Poland)
-    var imax: Bool?
+    var imax: ImaxParam = .absent
     var fromHour: Int?
     var fromMinute: Int?
     var sort: SortOption?
@@ -266,7 +269,7 @@ struct DeepLinkFilters: Equatable {
         query = first("q")
         dimension = first("dim").flatMap { ["2D", "3D"].contains($0) ? $0 : nil }
         language = first("lang").flatMap { languageTokens.contains($0) ? $0 : nil }
-        imax = queryItems.contains { $0.name == "imax" } ? (first("imax") == "1") : nil
+        imax = !queryItems.contains { $0.name == "imax" } ? .absent : (first("imax") == "1" ? .on : .off)
         if let from = first("from"), let parsed = DeepLinkFilters.parseFrom(from) {
             fromHour = parsed.hour
             fromMinute = parsed.minute
@@ -287,7 +290,11 @@ struct DeepLinkFilters: Equatable {
         var f = base
         if let dimension { f.dimension = dimension }
         if let language { f.language = language }
-        if let imax { f.imax = imax }
+        switch imax {
+        case .absent: break
+        case .on: f.imax = true
+        case .off: f.imax = false
+        }
         if let fromHour {
             f.fromHour = fromHour
             f.fromMinute = fromMinute ?? 0

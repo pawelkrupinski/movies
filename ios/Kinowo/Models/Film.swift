@@ -116,10 +116,10 @@ struct Film: Identifiable, Hashable, Codable {
         let filmweb: Double?
         let filmwebURL: URL?
         /// `true` when `filmwebURL` is the film's own Filmweb page but Filmweb has no
-        /// rating yet (a new release). Optional and defaulted: the server omits the key
-        /// otherwise, and builds that predate it simply never read it. Without it
-        /// `filmwebURL` can be a search page, which is not worth a pill.
-        var filmwebRatingPending: Bool? = nil
+        /// rating yet (a new release). `false` when the key is absent (the server omits it
+        /// otherwise, and builds that predate it): the decoder below reads the wire's optional key as a plain flag.
+        /// Without it `filmwebURL` can be a search page, which is not worth a pill.
+        var filmwebRatingPending: Bool = false
 
         static let empty = Ratings(
             imdb: nil, imdbURL: nil,
@@ -132,7 +132,7 @@ struct Film: Identifiable, Hashable, Codable {
         var imdbPending: Bool { imdb == nil && imdbURL != nil }
 
         /// A Filmweb page is known but Filmweb has no score yet.
-        var filmwebPending: Bool { filmweb == nil && filmwebRatingPending == true && filmwebURL != nil }
+        var filmwebPending: Bool { filmweb == nil && filmwebRatingPending && filmwebURL != nil }
 
         /// No pill to draw: no score and no rating-less IMDb / Filmweb link.
         var isEmpty: Bool {
@@ -189,6 +189,22 @@ struct Film: Identifiable, Hashable, Codable {
             else { return nil }
             return String(s[range])
         }
+    }
+}
+
+extension Film.Ratings {
+    /// The wire's optional `filmwebRatingPending` (omitted by the server unless true) read as a plain flag: absent is `false`.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        imdb = try c.decodeIfPresent(Double.self, forKey: .imdb)
+        imdbURL = try c.decodeIfPresent(URL.self, forKey: .imdbURL)
+        metascore = try c.decodeIfPresent(Int.self, forKey: .metascore)
+        metacriticURL = try c.decodeIfPresent(URL.self, forKey: .metacriticURL)
+        rottenTomatoes = try c.decodeIfPresent(Int.self, forKey: .rottenTomatoes)
+        rottenTomatoesURL = try c.decodeIfPresent(URL.self, forKey: .rottenTomatoesURL)
+        filmweb = try c.decodeIfPresent(Double.self, forKey: .filmweb)
+        filmwebURL = try c.decodeIfPresent(URL.self, forKey: .filmwebURL)
+        filmwebRatingPending = try c.decodeIfPresent(Bool.self, forKey: .filmwebRatingPending) ?? false
     }
 }
 
