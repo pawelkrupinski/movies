@@ -73,14 +73,18 @@ class MongoCachingDetailFetch(
         // rollback — which `$set` its own field and left the gzip. Such documents expire within one TTL of it.
         Option(document.getString("body")).map(Right(_))
           .orElse(Option(document.getInteger("goneStatus")).map(status => Left(status.intValue())))
-          .orElse(document.get("bodyGzip").flatMap(stored => Try(MongoCachingDetailFetch.decompress(stored.asBinary().getData)).toOption).map(Right(_)))
+          .orElse(document.get("bodyGzip").flatMap(stored => Try(tools.GzipText.decompress(stored.asBinary().getData)).toOption).map(Right(_)))
       }
 
+  // A body is stored gzipped ([[tools.GzipText]]): a refresh past a document's `expireAt` re-inserts it whole, so its size
+  // is paid in oplog once per URL per TTL -- a Flicks film page is 200-370 KB of HTML (`kinowo_us.detail_cache`, measured
+  // 2026-10-12: ~300 KB per insert, 107 MB/h of oplog) and ~25 KB gzipped. The whole page rather than the parsed fields,
+  // because this is an [[HttpFetch]]: a reader gets back exactly the string the site sent, hit or miss.
   private def store(c: MongoCollection[Document], url: String, outcome: Either[Int, String]): Unit =
     tools.MongoDetachedWrite.start {
       val payload = outcome.fold(
         status => Updates.combine(Updates.set("goneStatus", status), Updates.unset("bodyGzip"), Updates.unset("body")),
-        body   => Updates.combine(Updates.set("bodyGzip", new org.bson.BsonBinary(MongoCachingDetailFetch.compress(body))),
+        body   => Updates.combine(Updates.set("bodyGzip", new org.bson.BsonBinary(tools.GzipText.compress(body))),
                                   Updates.unset("body"), Updates.unset("goneStatus")))
       val now = clock.millis()
       c.updateOne(
@@ -103,22 +107,4 @@ final case class DetailCacheChain(name: String)
 object MongoCachingDetailFetch {
   /** The one collection every chain's detail cache shares. */
   val Collection = "detail_cache"
-
-  /** A body as stored: gzipped UTF-8. A refresh past a document's `expireAt` re-inserts it whole, so its
-   *  size is paid in oplog once per URL per TTL: a Flicks film page is 200-370 KB of HTML
-   *  (`kinowo_us.detail_cache`, measured 2026-10-12: ~300 KB per insert, 107 MB/h of oplog) and ~25 KB
-   *  gzipped. The whole page rather than the parsed fields because this is an [[HttpFetch]]: a reader
-   *  gets back exactly the string the site sent, hit or miss. */
-  private[services] def compress(body: String): Array[Byte] = {
-    val bytes = new java.io.ByteArrayOutputStream(body.length / 6 + 64)
-    val gzip  = new java.util.zip.GZIPOutputStream(bytes)
-    try gzip.write(body.getBytes(java.nio.charset.StandardCharsets.UTF_8)) finally gzip.close()
-    bytes.toByteArray
-  }
-
-  /** Throws on a corrupt payload, which [[MongoCachingDetailFetch]] reads as a miss and re-fetches. */
-  private[services] def decompress(stored: Array[Byte]): String = {
-    val gzip = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(stored))
-    try new String(gzip.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8) finally gzip.close()
-  }
 }

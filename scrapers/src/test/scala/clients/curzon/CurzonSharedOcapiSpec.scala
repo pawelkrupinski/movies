@@ -65,6 +65,15 @@ class CurzonSharedOcapiSpec extends AnyFlatSpec with Matchers with OptionValues 
     ownCalls.get shouldBe 6
   }
 
+  it should "keep the answers it holds gzipped: the round's day held in under a quarter of its text" in {
+    val src = shared(new AtomicInteger(0))
+    clients(src).foreach { c => c.planChunks(); c.fetchChunk(day) }
+    val text = Seq(recorded("film-screening-dates-", estate.mkString("-")), recorded(s"showtimes-$day-", estate.mkString("-")))
+      .map(_.getBytes(java.nio.charset.StandardCharsets.UTF_8).length.toLong).sum
+    src.heldBytes should be > 0L
+    src.heldBytes should be < text / 4
+  }
+
   it should "be fetched again once older than its TTL, and not before" in {
     val calls = new AtomicInteger(0)
     val now   = new AtomicReference(Instant.parse("2026-12-05T10:00:00Z"))
