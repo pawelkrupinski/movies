@@ -1,6 +1,16 @@
 import SwiftUI
 import UIKit
 
+/// The orientation the window last reported: none yet (the launch's first report), portrait or landscape.
+enum ReportedOrientation {
+    case unreported, portrait, landscape
+
+    init(landscape: Bool) { self = landscape ? .landscape : .portrait }
+
+    /// Whether a report of `landscape` is a rotation: not the launch's first report, and a change.
+    func isRotation(to landscape: Bool) -> Bool { self != .unreported && self != ReportedOrientation(landscape: landscape) }
+}
+
 /// Reports whether the hosting window scene is in a landscape interface
 /// orientation, read from UIKit (`UIWindowScene.effectiveGeometry`, which is
 /// key-value observable), not from SwiftUI's layout pass.

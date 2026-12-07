@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// The interface orientation the window last reported: none yet (the launch's first report), portrait, or landscape.
-private enum InterfaceOrientation { case unreported, portrait, landscape }
-
 struct ContentView: View {
     @Environment(RepertoireStore.self) var store
     @Environment(DetailsStore.self) var details
@@ -22,7 +19,7 @@ struct ContentView: View {
     /// old orientation's width. Not the vertical size class: the unfolded iPhone
     /// Duo's inner display (669 x 951 pt) is regular both ways, so it kept
     /// landscape's four columns, clipped at both edges, rotated to portrait.
-    @State private var interfaceOrientation = InterfaceOrientation.unreported
+    @State private var interfaceOrientation = ReportedOrientation.unreported
     /// Bumped on every change of `interfaceOrientation` after its first report:
     /// the launch's first report must not rebuild the tree mid-layout.
     @State private var rotationGeneration = 0
@@ -293,9 +290,8 @@ struct ContentView: View {
     }
 
     private func adoptOrientation(landscape: Bool) {
-        let adopted: InterfaceOrientation = landscape ? .landscape : .portrait
-        if interfaceOrientation != .unreported, interfaceOrientation != adopted { rotationGeneration += 1 }
-        interfaceOrientation = adopted
+        if interfaceOrientation.isRotation(to: landscape) { rotationGeneration += 1 }
+        interfaceOrientation = ReportedOrientation(landscape: landscape)
     }
 
     private func offerAreaPickerIfFirstVisit(to catalog: CinemaCatalog) {
