@@ -82,6 +82,14 @@ object SamePerson {
       .replace('đ', 'd').replace('Đ', 'd')
       .replace("ß", "ss")
 
+  /** A lower-case name word with the long ō read as the plain o it is written as elsewhere: passport
+   *  Hepburn spells Ōtomo "Ohtomo" where TMDB writes "Otomo" (Verify scrape recording #100, Tyneside's
+   *  "Akira"). Only an "oh" before a consonant: a final "oh" is a name of its own (the Korean surname Oh). */
+  private[services] def foldLongVowel(word: String): String =
+    LongVowelOh.replaceAllIn(word, "o")
+
+  private val LongVowelOh = "oh(?=[bcdfgjklmnpqrstvwxz])".r
+
   /** One written-out credit standing for the other. Containment rather than
    *  equality catches a name the venue joins and prefixes; the length floor keeps a
    *  short token from being swallowed by an unrelated longer one. */

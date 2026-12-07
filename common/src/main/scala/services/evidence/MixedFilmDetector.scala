@@ -275,9 +275,10 @@ object MixedFilmDetector {
 
   /** The fold reads letters NFD leaves alone the way [[SamePerson]] does: `sanitize` deletes
    *  them, and "Ozan Açıktan" keyed as "acktan" denied the "Ozan Aciktan" a German venue prints
-   *  (Verify scrape recording #31). */
+   *  (Verify scrape recording #31). A long ō romanised "oh" reads as "o" ([[SamePerson.foldLongVowel]]). */
   private def nameKey(name: String, normalizer: TitleNormalizer): String =
-    SamePerson.foldUndecomposed(name).split("[^\\p{L}\\p{N}]+").map(normalizer.sanitize).filter(_.nonEmpty).sorted.mkString(" ")
+    SamePerson.foldUndecomposed(name).split("[^\\p{L}\\p{N}]+").map(normalizer.sanitize).filter(_.nonEmpty)
+      .map(SamePerson.foldLongVowel).sorted.mkString(" ")
 
   /** Does something OTHER than the title agree that these are two films?
    *

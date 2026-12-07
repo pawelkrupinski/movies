@@ -216,6 +216,18 @@ class MixedFilmDetectorSpec extends AnyFlatSpec with Matchers {
     MixedFilmDetector.deniesFilm(venue, tmdb, titleNormalizer) shouldBe false
   }
 
+  /** Verify scrape recording #100, kinowo_uk: Tyneside Newcastle lists "Akira [2026]" (its
+   *  re-release) by "Katsuhiro Ohtomo"; TMDB 149 is the 1988 film by "Katsuhiro Otomo". One man,
+   *  Ōtomo, in two romanisations: passport Hepburn writes the long ō as "oh", plain Hepburn drops the
+   *  macron. Read as two people, the re-release year made the venue deny its own film. */
+  it should "read a long vowel romanised as oh the same as a plain o" in {
+    val venue = SourceData(title = Some("Akira [2026]"), releaseYear = Some(2026), director = Seq("Katsuhiro Ohtomo"))
+    val tmdb  = SourceData(title = Some("Akira"), releaseYear = Some(1988), director = Seq("Katsuhiro Otomo"))
+
+    MixedFilmDetector.creditSamePerson(Seq("Katsuhiro Ohtomo"), Seq("Katsuhiro Otomo"), titleNormalizer) shouldBe true
+    MixedFilmDetector.deniesFilm(venue, tmdb, titleNormalizer) shouldBe false
+  }
+
   /** The veto is whole-name, not per-word: two directors sharing a given name are
    *  still two directors, and matching the way `titleWords` does would fuse them. */
   it should "tell films apart when the two directors merely share a given name" in {
