@@ -1041,11 +1041,11 @@ hp="$testroot/hp"; mkdir -p "$hp"
 scratch_repo "$hp/origin.git" --bare
 scratch_repo "$hp/clone"
 mkdir -p "$hp/clone/scripts/hooks"
-# stamp <copy> <word>: the hook with a line, right after its hand-over (or in its plan-mode branch), recording which copy went on to run
+# stamp <copy> <word>: the hook with a line where it goes on to run (not where it hands over; or in its plan-mode branch), recording which copy went on to run
 stamp() { awk -v w="$2" -v m="$hp/ran" \
     '/^        machine.replace\(python_run\(hook, args\)\)/ { print "        open(\"" m "\", \"a\").write(\"" w "\\n\")" }
-     { print }
-     /^    env.pop\(DELEGATED, None\)/ { print "    open(\"" m "\", \"a\").write(\"" w "\\n\")" }' \
+     /^        machine.replace\(decision.argv/ { print "        if not decision.exports:\n            open(\"" m "\", \"a\").write(\"" w "\\n\")" }
+     { print }' \
   "$REPO_ROOT/scripts/hooks/pre-push" > "$1"; chmod +x "$1"; cp "$REPO_ROOT/scripts/hooks-path.sh" "$REPO_ROOT/scripts/root-checkout-check" "$(dirname "$1")/../"; spec_copy_conventions "$(dirname "$1")/.."; spec_copy_hook_files "$(dirname "$1")/.."; }
 stamp "$hp/clone/scripts/hooks/pre-push" old
 echo base > "$hp/clone/README"; scratch_git "$hp/clone" add -A; scratch_git "$hp/clone" commit -qm base
