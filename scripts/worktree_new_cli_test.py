@@ -12,6 +12,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
+import worktree_new_cli  # noqa: E402
 import worktree_place  # noqa: E402
 
 LINK = worktree_place.Link("/h/projects/wt", "/v/worktrees")
@@ -29,6 +30,13 @@ class PlacementTest(unittest.TestCase):
         self.assertEqual(worktree_place.link_step(LINK, "link", "/v/worktrees/"), "keep")
         self.assertEqual(worktree_place.link_step(LINK, "link", "/elsewhere"), "conflict")
         self.assertEqual(worktree_place.link_step(LINK, "directory", None), "conflict")
+
+
+class VolumeOfTest(unittest.TestCase):
+    def test_an_empty_variable_names_no_volume(self) -> None:
+        self.assertEqual(worktree_new_cli.volume_of({"KINOWO_WT_VOLUME": ""}), worktree_place.VOLUME)
+        self.assertEqual(worktree_new_cli.volume_of({}), worktree_place.VOLUME)
+        self.assertEqual(worktree_new_cli.volume_of({"KINOWO_WT_VOLUME": "/v"}), "/v")
 
 
 class WorktreeNewTest(cli_harness.ToolCase):

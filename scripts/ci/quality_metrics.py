@@ -15,7 +15,7 @@ CI timings' metrics path (grafana_otlp.py: Grafana's token gate in front of the 
   family quality   Scala's complexity / length / duplication / coupling baselines, py-quality's (pyright: the strict
                    errors), js-quality's, the Swift and Kotlin ratchets' (swift / kotlin-quality-baseline.tsv), the Nix,
                    Terraform and Twirl-markup ratchets' ({nix,terraform,twirl}-quality-baseline.tsv);
-                   agentctl's quality/quality-baseline.tsv and its mypy-errors
+                   agentctl's quality/quality-baseline.tsv and types-baseline.tsv (pyright-errors, the annotation debt)
   family design    the general rule core's design-baseline.tsv, each key's language by its path, and the Scala mixed
                    measure's scala-mixed-baseline.tsv; an `effect` row is
                    effect-clock-process-env (ONE row a module for those three: the baseline does not split them) or
@@ -124,7 +124,7 @@ AGENTCTL = Repo("agentctl", (
     Baseline("quality/types-baseline.tsv", "quality", "py"),
     Baseline("quality/design-baseline.tsv", "design", "py"),
 ), {
-    ("quality", "py"): FUNCTION_KINDS + ("cycle", "fan-out", "mypy-errors"),
+    ("quality", "py"): FUNCTION_KINDS + ("cycle", "fan-out", "pyright-errors"),
     ("design", "py"): NAMING + MODULE_DESIGN,
 })
 

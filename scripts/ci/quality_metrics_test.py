@@ -126,15 +126,15 @@ class QualityMetricsTest(unittest.TestCase):
 
     def test_agentctl_reads_at_its_last_commit_by_the_movies_stamp(self) -> None:
         agentctl = Scratch(os.path.join(self.dir.name, "agentctl"))
-        agentctl.commit({"quality/types-baseline.tsv": "limit\tmypy-errors\t0\nmypy-errors\talpha\t20\n",
+        agentctl.commit({"quality/types-baseline.tsv": "limit\tpyright-errors\t0\npyright-errors\talpha\t20\n",
                          "tests/test_no_new_ctx_parameters.py": CTX,
                          "tests/test_no_service_locators.py": LOCATORS}, "2026-11-19T00:00:00Z")
-        agentctl.commit({"quality/types-baseline.tsv": "mypy-errors\talpha\t99\n"}, "2026-11-21T00:00:00Z")
+        agentctl.commit({"quality/types-baseline.tsv": "pyright-errors\talpha\t99\n"}, "2026-11-21T00:00:00Z")
         lines = printed("--repo-dir", self.movies.root, "--agentctl", agentctl.root)
         rows = lambda **labels: value(lines, qm.ROWS, repo="agentctl", **labels)  # noqa: E731
         total = lambda **labels: value(lines, qm.SUM, repo="agentctl", **labels)  # noqa: E731
         stamp = " 1795169700"
-        self.assertEqual("20" + stamp, total(family="quality", language="py", measure="mypy-errors"))
+        self.assertEqual("20" + stamp, total(family="quality", language="py", measure="pyright-errors"))
         self.assertEqual("2" + stamp, rows(family="ceilings", language="py", measure="ctx-parameters"))
         self.assertEqual("6" + stamp, total(family="ceilings", language="py", measure="ctx-parameters"))
         self.assertEqual("1" + stamp, total(family="ceilings", language="py", measure="locators"))
@@ -144,7 +144,7 @@ class QualityMetricsTest(unittest.TestCase):
 
     def test_one_revisions_payload_is_what_main_prints_for_it_in_a_bare_clone(self) -> None:
         agentctl = Scratch(os.path.join(self.dir.name, "agentctl"))
-        agentctl.commit({"quality/types-baseline.tsv": "mypy-errors\talpha\t20\n"}, "2026-11-19T00:00:00Z")
+        agentctl.commit({"quality/types-baseline.tsv": "pyright-errors\talpha\t20\n"}, "2026-11-19T00:00:00Z")
         bare = os.path.join(self.dir.name, "movies.git")
         scratch_git(self.dir.name, "clone", "-q", "--bare", self.movies.root, bare)
         sha = scratch_git(self.movies.root, "rev-parse", "HEAD").strip()
