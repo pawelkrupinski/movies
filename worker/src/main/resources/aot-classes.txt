@@ -8721,6 +8721,7 @@ services.cinemas.common.DetailFetchOutcome$Fetched
 services.cinemas.common.DetailFetchOutcome$Fetched$
 services.cinemas.common.DetailFetchOutcome$Gone
 services.cinemas.common.DetailFetchOutcome$Gone$
+services.cinemas.common.DocumentDetails
 services.cinemas.common.EmptyListing
 services.cinemas.common.EmptyListing$
 services.cinemas.common.EmptyListing$$anon$5
@@ -8817,6 +8818,7 @@ services.cinemas.common.MultiListingScraper
 services.cinemas.common.NearTermProgramme
 services.cinemas.common.NearTermProgramme$
 services.cinemas.common.OnlyMovieEventsFilter
+services.cinemas.common.PageDetails
 services.cinemas.common.PageReader
 services.cinemas.common.PageReaders
 services.cinemas.common.PagedChunkScraper
