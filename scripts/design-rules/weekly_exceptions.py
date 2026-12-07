@@ -5,7 +5,7 @@ escape on two conditions -- a specific reason, and the rows listed weekly so he 
 ONE listing over the registry of exception tables (exception_tables.py), where the coupling exemptions' and the design
 trailers' listings were two:
 
-  scripts/design-rules/weekly_exceptions.py [--since 7d] [--rev REV] [--standing]
+  scripts/design-rules/weekly_exceptions.py [--since 7d] [--rev REV] [--standing] [--commit SHA --json]
 
 prints, as Markdown, a count summary, then each commit of REV (default origin/main, else HEAD) since `since`, NEWEST FIRST,
 that adds a row to an exception table or whose final trailer block holds one of the escape trailers (`Design:`,
@@ -14,19 +14,28 @@ that admit it, and the rows it added (`+ <table>: <the row>`: the rows still sta
 the table no longer holds is counted as struck since, not listed). A trailer's commit also lists the rows it ADDED or RAISED in the ratchet baselines
 that trailer admits (WATCHED; a baseline the commit created is one line, a fall is no row). A commit adding an `adapter` row
 to design-rules.tsv is listed too, trailer or not, with the reason from its message. `--standing` instead prints the
-MONTHLY listing: every row standing in the tables that keep an exception on purpose (Table.standing). Exit 0 always."""
+MONTHLY listing: every row standing in the tables that keep an exception on purpose (Table.standing). Exit 0 always.
+
+Each listed commit also shows its EXCEPTION REVIEW's verdict (exception_reviews.py: agentctl's `exception list --all --json`,
+"not reviewed" when agentctl is absent). `--commit SHA --json` (repeatable) is the per-commit mode agentctl's reviewer reads:
+a JSON list of {sha, parent, subject, day, escapes: [{trailer, reason}], rows, skipped: [{class, detail}]} -- the escapes and
+rows a reviewer reads, and under `skipped` the classes the ratchet proves itself (pure-move, split, rename, fall)."""
 from __future__ import annotations
 
+import argparse
+import json
 import os
 import re
 import sys
 from collections import Counter
-from typing import Dict, List, NamedTuple, Sequence, Set, Tuple
+from typing import Any, Dict, List, Mapping, NamedTuple, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # table_cli.py beside it, under `python3 -I` too
 import table_cli  # noqa: E402  (importing it puts the engine and the seams on the path)
 import exception_tables  # noqa: E402
+import exception_reviews  # noqa: E402
 import exemptions  # noqa: E402
+import row_moves  # noqa: E402
 import fix_replay_exemptions  # noqa: E402  (its weekly command line)
 import tool_git  # noqa: E402
 import trailers  # noqa: E402
@@ -62,10 +71,11 @@ def keyed_additions(before: str, after: str, now: str) -> List[str]:
     marked once `now` (the table at REV) lacks the key."""
     old, current = exemptions.parse(before), exemptions.parse(now)
     old_limits, new_limits = exemptions.limits(before), exemptions.limits(after)
+    moved = set(row_moves.renamed(before, after))  # the rename rule keeps its row: no new exception
     keys = {key for key in exemptions.parse(after)
             if key not in old or exemptions.loosened(old_limits.get(key), new_limits.get(key))}
     return [line + ("" if tuple(line.split("\t")[:2]) in current else " (struck since)")
-            for line in added_lines(before, after) if tuple(line.split("\t")[:2]) in keys]
+            for line in added_lines(before, after) if tuple(line.split("\t")[:2]) in keys and line not in moved]
 
 
 def table_rows(sha: str, table: exemptions.Table, rev: str, repo: tool_git.GitRepo, touched: Set[str]) -> List[str]:
@@ -82,8 +92,9 @@ def risen_rows(before: str, after: str) -> List[str]:
     """The rows of `after` whose (kind, key) `before` lacked or whose last column (a number) it raised: a fall or an
     untouched row is no addition."""
     old = {tuple(line.split("\t")[:2]): line.split("\t")[-1] for line in before.splitlines() if line.strip() and not line.startswith("#")}
-    return [line for line in added_lines(before, after)
-            if (key := tuple(line.split("\t")[:2])) not in old or _raised(old[key], line.split("\t")[-1])]
+    moved = set(row_moves.renamed(before, after))
+    return [line for line in added_lines(before, after) if line not in moved
+            and ((key := tuple(line.split("\t")[:2])) not in old or _raised(old[key], line.split("\t")[-1]))]
 
 
 def _raised(was: str, now: str) -> bool:
@@ -178,12 +189,13 @@ def summary(found: List[Listed]) -> str:
             f"{struck} struck since; commits per trailer: {by_trailer}.")
 
 
-def entry_lines(e: Listed) -> List[str]:
-    """One commit's lines: its trailers, then the rows still standing (the first ROWS_SHOWN) -- a struck row is no longer an
-    exception to review, so it is only counted (pure)."""
+def entry_lines(e: Listed, reviews: Mapping[str, exception_reviews.Review]) -> List[str]:
+    """One commit's lines: its trailers, its review's verdict (or that it has none), then the rows still standing (the
+    first ROWS_SHOWN) -- a struck row is no longer an exception to review, so it is only counted (pure)."""
     standing = [row for row in e.rows if not row.endswith(STRUCK)]
     lines = [f"- {e.day} {e.sha[:9]} {e.subject}"]
     lines += [f"  {line}" for line in e.trailer_lines]
+    lines.append(f"  {exception_reviews.review_line(e.sha, reviews)}")
     lines += [f"  + {row}" for row in standing[:ROWS_SHOWN]]
     if len(standing) > ROWS_SHOWN:
         lines.append(f"  ... and {len(standing) - ROWS_SHOWN} more standing row(s): git show {e.sha[:9]}")
@@ -192,15 +204,15 @@ def entry_lines(e: Listed) -> List[str]:
     return lines
 
 
-def listing(found: List[Listed], since: str, rev: str) -> str:
-    """The report, the newest commit first (pure)."""
+def listing(found: List[Listed], since: str, rev: str, reviews: Mapping[str, exception_reviews.Review]) -> str:
+    """The report, the newest commit first, each escape with its review's verdict (pure)."""
     lines = [f"# Exception rows and trailers since {since} (on {rev})", ""]
     if not found:
         lines.append("No exception rows added and no `Design:` trailers.")
     else:
         lines += [summary(found), ""]
         for e in reversed(found):
-            lines += entry_lines(e)
+            lines += entry_lines(e, reviews)
     lines += ["", "Each is a row an agent excepted from a rule, or a new effect, mixed function or adapter row landed on its reason; "
               "to strike one, drop its row (no trailer needed) and cut the code below the rule; a reason you do not accept: say so."]
     return "\n".join(lines) + "\n"
@@ -231,18 +243,98 @@ def standing_listing(rev: str, repo: tool_git.GitRepo) -> str:
     return "\n".join(lines) + "\n"
 
 
+SPLIT_PREFIX = "split of"
+
+
+def reviewable_trailers(sha: str, repo: tool_git.GitRepo) -> Tuple[List[Dict[str, str]], List[Dict[str, str]]]:
+    """(the escape trailers a reviewer reads, the skipped ones) of `sha`, each `{trailer, reason}` / `{class, detail}`: a
+    `Coupling: split of ...` value is the split rule's own proof, so it is skipped (pure but for the commit's message)."""
+    escapes: List[Dict[str, str]] = []
+    skipped: List[Dict[str, str]] = []
+    for name in exception_tables.ESCAPE_TRAILERS:
+        for value in (v.strip() for v in repo.trailer_values(sha, name)):
+            if value and name == "Coupling" and value.lower().startswith(SPLIT_PREFIX):
+                skipped.append({"class": "split", "detail": value})
+            elif value:
+                escapes.append({"trailer": name, "reason": value})
+    return escapes, skipped
+
+
+def moved_changes(sha: str, touched: Set[str], repo: tool_git.GitRepo) -> List[Dict[str, str]]:
+    """The renames and falls of `sha` in every table and watched baseline it touched: rows no escape lists."""
+    paths = [t.path for t in exception_tables.TABLES] + [p for ps in exception_tables.WATCHED.values() for p in ps]
+    out: List[Dict[str, str]] = []
+    for path in dict.fromkeys(p for p in paths if p in touched):
+        counts = row_moves.counts(trailers.text_at(f"{sha}^", path, repo), trailers.text_at(sha, path, repo))
+        out += [{"class": name, "detail": f"{os.path.basename(path)}: {n} row(s)"} for name, n in counts.items() if n]
+    return out
+
+
+def escape_record(sha: str, day: str, touched: Set[str], rev: str, repo: tool_git.GitRepo) -> Dict[str, Any]:
+    """`sha`'s escapes as the exception review reads them (`--commit SHA --json`): its trailers with reasons and the rows it
+    added or raised in every registered table and baseline, with what is skipped and why -- a `Pure-Move:` commit, a split,
+    a renamed row, a fall -- named under `skipped`, never silently dropped."""
+    parent = repo.resolve(f"{sha}^") or ""
+    record: Dict[str, Any] = {"sha": sha, "parent": parent, "subject": repo.subject(sha), "day": day,
+                              "escapes": [], "rows": [], "skipped": []}
+    if trailers.carries(sha, "Pure-Move", repo):
+        record["skipped"] = [{"class": "pure-move", "detail": "; ".join(repo.trailer_values(sha, "Pure-Move"))}]
+        return record
+    escapes, skipped = reviewable_trailers(sha, repo)
+    by_table = {t.path: table_rows(sha, t, rev, repo, touched) for t in exception_tables.TABLES}
+    names = list(dict.fromkeys(e["trailer"] for e in escapes))
+    record["escapes"], record["skipped"] = escapes, skipped + moved_changes(sha, touched, repo)
+    record["rows"] = listed_rows(sha, rev, by_table, names, adapter_rows(sha, rev, repo, touched), repo, touched)
+    return record
+
+
+def commit_records(shas: Sequence[str], rev: str, git: tool_git.Git, repo: tool_git.GitRepo) -> "List[Dict[str, Any]] | None":
+    """`escape_record` of each of `shas` (any rev a commit is named by), None when one names no commit."""
+    out: List[Dict[str, Any]] = []
+    for name in shas:
+        sha = repo.resolve(name)
+        if sha is None:
+            return None
+        day = git.line("show", "-s", "--format=%cs", sha) or ""
+        out.append(escape_record(sha, day, set(repo.changed_in(sha)), rev, repo))
+    return out
+
+
 DOCSTRING = __doc__ or ""  # None under python -OO
 
 
+def parse_arguments(argv: List[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=DOCSTRING.splitlines()[0])
+    parser.add_argument("--since", default="7d")
+    parser.add_argument("--rev", default="")
+    parser.add_argument("--standing", action="store_true")
+    parser.add_argument("--commit", action="append", default=[], metavar="SHA",
+                        help="with --json: this commit's escapes, one JSON list over every --commit given")
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args(argv)
+    if bool(args.commit) != args.json:
+        parser.error("--commit and --json go together")
+    return args
+
+
 def main(argv: List[str]) -> int:
-    standing = "--standing" in argv
-    since, rev = fix_replay_exemptions.weekly_options([a for a in argv if a != "--standing"], DOCSTRING.splitlines()[0])
+    args = parse_arguments(argv)
+    rev = args.rev or fix_replay_exemptions.default_rev()
     git, repo = tool_git.Git.here(), tool_git.SubprocessGitRepo.here()
-    if standing:
+    if args.standing:
         sys.stdout.write(standing_listing(rev, repo))
         return 0
-    found = [e for sha, day, touched in commits_since(git, since, rev) if (e := listed(sha, day, touched, rev, repo)) is not None]
-    sys.stdout.write(listing(found, since, rev))
+    if args.commit:
+        records = commit_records(args.commit, rev, git, repo)
+        if records is None:
+            sys.stderr.write(f"weekly_exceptions: no such commit among {', '.join(args.commit)}\n")
+            return 2
+        sys.stdout.write(json.dumps(records, indent=1) + "\n")
+        return 0
+    found = [e for sha, day, touched in commits_since(git, args.since, rev) if (e := listed(sha, day, touched, rev, repo)) is not None]
+    agentctl = exception_reviews.find_agentctl(os.environ, os.path.expanduser("~"), os.path.isfile)
+    reviews = exception_reviews.read_reviews(tool_git.shared_runner(), os.environ, agentctl)
+    sys.stdout.write(listing(found, args.since, rev, reviews))
     return 0
 
 

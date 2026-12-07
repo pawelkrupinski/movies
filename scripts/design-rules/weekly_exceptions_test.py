@@ -4,7 +4,9 @@ each commit that adds (or loosens) a row of any exception table and each commit 
 block, with the trailer values that admit it, the rows it added and whether a row has been struck since."""
 from __future__ import annotations
 
+import json
 import os
+import stat
 import sys
 import unittest
 
@@ -193,6 +195,112 @@ class ReviewableListingTest(ScratchRepositoryCase):
         out = self.report()
         self.assertIn("  ... and 4 more standing row(s): git show ", out)
         self.assertLess(len(out.splitlines()), 25)
+
+
+class CommitJsonTest(ScratchRepositoryCase):
+    """`--commit SHA --json`: the per-commit mode agentctl's exception review reads instead of keeping its own copy of the
+    registry: trailers with reasons, the rows added or raised, and the classes skipped."""
+    COMPLEXITY = "test/resources/complexity-baseline.tsv"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.commit({self.COMPLEXITY: "limit\tcognitive\t10\ncognitive\ta/A.scala:A.run\t20\ncognitive\ta/A.scala:A.fall\t30\n",
+                     COUPLING: ROOT_ROW}, "base")
+
+    def records(self, *shas: str) -> "list[dict[str, object]]":
+        done = self.run_python(TOOL, *[x for sha in shas for x in ("--commit", sha)], "--json")
+        self.assertEqual(0, done.returncode, done.stderr)
+        return json.loads(done.stdout)
+
+    def one(self, sha: str) -> "dict[str, object]":
+        [record] = self.records(sha)
+        return record
+
+    def test_a_trailer_and_the_rows_it_raised_and_added_to_a_registered_table(self) -> None:
+        sha = self.commit({self.COMPLEXITY: "limit\tcognitive\t10\ncognitive\ta/A.scala:A.run\t25\ncognitive\ta/A.scala:A.fall\t12\n",
+                           COUPLING: ROOT_ROW + CLASS_ROW},
+                          f"raise and exempt\n\nComplexity: the parser needs the branch\nCoupling: exempt Clustering — {STAGE_WHY}\n{CO}")
+        record = self.one(sha)
+        self.assertEqual((sha, "raise and exempt"), (record["sha"], record["subject"]))
+        self.assertEqual([{"trailer": "Coupling", "reason": f"exempt Clustering — {STAGE_WHY}"},
+                          {"trailer": "Complexity", "reason": "the parser needs the branch"}], record["escapes"])
+        self.assertIn(f"coupling-exemptions.tsv: {CLASS_ROW.rstrip()}", record["rows"])
+        self.assertIn("complexity-baseline.tsv: cognitive\ta/A.scala:A.run\t25", record["rows"])
+        self.assertEqual([{"class": "fall", "detail": "complexity-baseline.tsv: 1 row(s)"}], record["skipped"])
+        self.assertTrue(str(record["parent"]) and record["day"])
+
+    def test_a_row_in_a_registered_table_is_an_escape_without_any_trailer(self) -> None:
+        keep = "keep\tscripts/x.sh\t2026-12-02\truns before any Python venv exists in a fresh clone of the repository\n"
+        record = self.one(self.commit({KEEPS: keep}, "a keep"))
+        self.assertEqual([], record["escapes"])
+        self.assertEqual([f"shell-keeps.tsv: {keep.rstrip()}"], record["rows"])
+
+    def test_a_pure_move_and_a_split_are_skipped_and_named(self) -> None:
+        moved = self.one(self.commit({self.COMPLEXITY: "limit\tcognitive\t10\ncognitive\tb/B.scala:B.run\t20\n"},
+                                     f"move it\n\nPure-Move: verified\nDesign: moved\n{CO}"))
+        self.assertEqual(([], []), (moved["escapes"], moved["rows"]))
+        self.assertEqual([{"class": "pure-move", "detail": "verified"}], moved["skipped"])
+        split = self.one(self.commit({"x.txt": "1\n"}, f"split it\n\nCoupling: split of Big into A, B\nDesign: a real one\n{CO}"))
+        self.assertEqual([{"trailer": "Design", "reason": "a real one"}], split["escapes"])
+        self.assertEqual([{"class": "split", "detail": "split of Big into A, B"}], split["skipped"])
+
+    def test_a_renamed_row_is_no_new_exception(self) -> None:
+        keep = "keep\tscripts/x.sh\t2026-12-02\truns before any Python venv exists in a fresh clone of the repository\n"
+        self.commit({KEEPS: keep}, "a keep")
+        record = self.one(self.commit({KEEPS: keep.replace("scripts/x.sh", "scripts/y.sh")}, f"rename it\n\n{CO}"))
+        self.assertEqual([], record["rows"])
+        self.assertEqual([{"class": "rename", "detail": "shell-keeps.tsv: 1 row(s)"}], record["skipped"])
+
+    def test_several_commits_are_one_list_in_order_and_an_unknown_one_fails(self) -> None:
+        a = self.commit({"x.txt": "1\n"}, f"first\n\nLength: why one\n{CO}")
+        b = self.commit({"x.txt": "2\n"}, f"second\n\nTyping: why two\n{CO}")
+        self.assertEqual([a, b], [r["sha"] for r in self.records(a[:9], b)])
+        done = self.run_python(TOOL, "--commit", "nosuchrev", "--json")
+        self.assertEqual(2, done.returncode)
+        self.assertIn("no such commit", done.stderr)
+        self.assertEqual(2, self.run_python(TOOL, "--commit", a).returncode, "--commit without --json is refused")
+
+
+class ReviewVisibilityTest(ScratchRepositoryCase):
+    """The weekly list shows, per escape, whether agentctl's reviewer judged it (`agentctl exception list --all --json`),
+    and degrades to "not reviewed" without agentctl."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.commit({"x.txt": "0\n"}, "base")
+        self.sha = self.commit({"x.txt": "1\n"}, f"tools: an effect moved\n\nDesign: {REASON}\n{CO}")
+        self.bin = os.path.join(self.dir.name, "agentctl")
+
+    def fake_agentctl(self, body: str, exit_code: int = 0) -> None:
+        with open(self.bin, "w") as f:
+            f.write(f"#!/bin/sh\ncat <<'EOF'\n{body}\nEOF\nexit {exit_code}\n")
+        os.chmod(self.bin, os.stat(self.bin).st_mode | stat.S_IXUSR)
+
+    def report(self, **env: str) -> str:
+        saved = os.environ.copy()
+        os.environ.update(env)
+        try:
+            done = self.run_python(TOOL, "--since", "7d")
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+        self.assertEqual(0, done.returncode, done.stderr)
+        return done.stdout
+
+    def test_without_agentctl_every_escape_reads_not_reviewed(self) -> None:
+        self.assertIn("  review: not reviewed\n", self.report(HOME=self.dir.name, AGENTCTL=""))  # no ~/bin/agentctl there
+
+    def test_a_verdict_and_a_pending_review_are_shown_and_anything_unreadable_degrades(self) -> None:
+        self.fake_agentctl(json.dumps([{"sha": self.sha, "review": "er-1", "verdict": "REWORK", "by": "reviewer-1",
+                                        "why": "the arm holds a lambda that decides", "fix": "lift it into a pure plan"}]))
+        self.assertIn("  review: REWORK by reviewer-1 -- the arm holds a lambda that decides; fix: lift it into a pure plan\n",
+                      self.report(AGENTCTL=self.bin))
+        self.fake_agentctl(json.dumps([{"sha": self.sha, "review": "er-1", "verdict": None}]))
+        self.assertIn("  review: pending (a reviewer has the batch)\n", self.report(AGENTCTL=self.bin))
+        self.fake_agentctl("not json")
+        self.assertIn("  review: not reviewed\n", self.report(AGENTCTL=self.bin))
+        self.fake_agentctl("[]", exit_code=3)
+        self.assertIn("  review: not reviewed\n", self.report(AGENTCTL=self.bin))
 
 
 if __name__ == "__main__":
