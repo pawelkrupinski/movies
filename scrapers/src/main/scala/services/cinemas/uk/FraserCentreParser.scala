@@ -53,17 +53,10 @@ object FraserCentreParser {
       val title   = billedTitle(lines.head)._1
       val booking = Option(row.selectFirst("a[href*=ticketsource.com]")).map(_.attr("abs:href")).filter(_.nonEmpty)
       val format  = if (row.text.contains("Smart Glasses accessible")) List("WatchWord Smart Glasses") else Nil
-      lines.tail.flatMap(showing(_, today)).filter(dateTime => ScrapeHorizon.includes(today)(dateTime.toLocalDate)).map(Slot(title, _, booking, format, row))
+      lines.tail.flatMap(UkPrintedDay.spokenSlot(_, today)).filter(dateTime => ScrapeHorizon.includes(today)(dateTime.toLocalDate)).map(Slot(title, _, booking, format, row))
     }
   }
 
-  /** A line "Thursday 10th December 10.30am": its day, in the year its weekday falls in, at its time. */
-  private def showing(line: String, today: LocalDate): Option[LocalDateTime] =
-    for {
-      day   <- UkPrintedDay.Pattern.findFirstMatchIn(line)
-      date  <- UkPrintedDay.date(day, today)
-      time  <- UkPrintedTime.first(line.substring(day.end))
-    } yield date.atTime(time)
 
   private def filmOf(title: String, row: Element, cinema: Cinema, showtimes: Seq[Showtime]): CinemaMovie = {
     val lines = linesOf(row)

@@ -30,7 +30,7 @@ LonsdaleAlhambraPenrith	savoy	https://penrithcinema.co.uk/LonsdalePenrith.dll/	l
 ParkwayWorkington	glitterfish	https://workington.parkwaycinemas.co.uk	plaza-workington
 ReelCinemaMorecambe	admitOneAdvance	https://morecambe.reelcinemas.co.uk/morecambe/whatson	reel-cinema-morecambe
 RoxyUlverston	taposProgramme	https://roxyulverston.co.uk	roxy-ulverston
-RoyaltyBownessOnWindemere	flicks	royalty-bowness-on-windemere	
+RoyaltyBownessOnWindemere	royaltyBowness	https://www.theroyaltybowness.co.uk	royalty-bowness-on-windemere
 TheRitzCinemaWorkington	savoy	https://theritzcinema.co.uk/TheRitzWorkington.dll/	the-ritz-cinema-workington
 VueCinemasBarrow	vue	10078	vue-cinemas-barrow
 VueCinemasCarlisle	vue	10056	vue-cinemas-carlisle
@@ -64,7 +64,7 @@ LockworksCinemaWolverhampton	admitOneAllFilms	https://www.lockworkscinema.co.uk/
 OdeonCinemaStokeOnTrent	odeon	430	odeon-cinema-stoke-on-trent
 OdeonCinemaTamworth	odeon	930	odeon-cinema-tamworth
 OdeonLuxeStafford	odeon	857	odeon-luxe-stafford
-RedCarpetBartonMarina	flicks	red-carpet-barton-under-needwood	
+RedCarpetBartonMarina	redCarpetBarton	https://redcarpetcinema.co.uk	red-carpet-barton-under-needwood
 TheLightWalsall	glitterfish	https://walsall.thelight.co.uk	the-light-cinemas-walsall
 VueCinemasNewcastleUnderLyme	vue	10053	vue-cinemas-newcastle-under-lyme
 CineworldLlandudno	cineworld	x06xe-cineworld-cinema-llandudno	cineworld-llandudno
@@ -95,7 +95,7 @@ PicturedromeBognorRegis	admitOnePanels	https://bognor-regis.picturedromecinemas.
 WindmillLittlehampton	savoy	https://windmillcinema.co.uk/WindmillCinema.dll/	windmill-littlehampton
 BaldockArtsHeritageCentre	flicks	baldock-arts-and-heritage-centre	
 BEAMHertfordTheatre	spektrix	beamhertford	hertford-theatre
-BroadwayLetchworth	flicks	broadway-letchworth	
+BroadwayLetchworth	broadwayLetchworth	https://www.broadway-letchworth.com	broadway-letchworth
 CineworldHemelHempstead	cineworld	x06sl-cineworld-cinema-hemel-hempstead	cineworld-hemel-hempstead
 CineworldStevenage	cineworld	x06xn-cineworld-cinema-stevenage	cineworld-stevenage
 CineworldWatford	cineworld	x11db-cineworld-cinema-watford	cineworld-watford
@@ -507,14 +507,14 @@ CourtyardHereford	spektrix	courtyardhereford	courtyard-hereford
 GatewayCinemaRossOnWye	veeziSessions	https://ticketing.eu.veezi.com|8m5mjt7qktk3rm7rn58bpvqm8m	gateway-ross-on-wye
 OdeonCinemaHereford	odeon	848	odeon-cinema-hereford
 RichardBoothSBookshopHayOnWye	flicks	richard-booth-s-cinema-hay-on-wye	
-AnLanntairArtsCentreStornowayIsleOfLewis	flicks	an-lanntair-arts-centre-stornoway-isle-of-lewis	
+AnLanntairArtsCentreStornowayIsleOfLewis	anLanntairStornoway	https://lanntair.com	an-lanntair-arts-centre-stornoway-isle-of-lewis
 CromartyCinema	flicks	cromarty-cinema-cromarty	
 EdenCourtTheatreInverness	flicks	eden-court-theatre-inverness	
 HighlandCinemaFortWilliam	indy	25|https://tickets.highlandcinema.co.uk	highland-cinema-fort-william
 LASPortRighArosCinemaPortree	indy	26|https://tickets.lasportrigh.co.uk	aros-portree
 MareelLerwickShetlandIslands	flicks	mareel-lerwick-shetland-islands	
 MerlinCinemaThurso	admitOneSchedule	https://thurso.merlincinemas.co.uk/	merlin-thurso
-PhoenixKirkwallOkneyIslands	flicks	phoenix-kirkwall-okney-islands	
+PhoenixKirkwallOkneyIslands	pickaquoyKirkwall	https://www.pickaquoy.co.uk	phoenix-kirkwall-okney-islands
 SpeyValleyCinemaAviemore	flicks	spey-valley-aviemore	
 VueCinemasInverness	vue	10049	vue-cinemas-inverness
 WestSideCinemaStromness	flicks	west-side-cinema-stromness	
@@ -568,7 +568,7 @@ VueCinemasCramlington	vue	10085	vue-cinemas-cramlington
 AssemblyRoomsLudlow	ticketsolve	ludlowassemblyrooms	assembly-rooms-ludlow
 CineworldShrewsbury	cineworld	x06xk-cineworld-cinema-shrewsbury	cineworld-shrewsbury
 CineworldTelford	cineworld	x0u5o-cineworld-cinema-telford	cineworld-telford
-FestivalDraytonCentre	flicks	festival-drayton-centre-market-drayton	
+FestivalDraytonCentre	festivalDrayton	https://www.festivaldraytoncentre.com	festival-drayton-centre-market-drayton
 MaonaCinemaOswestry	savoyBoxOffice	https://maonacinema.savoysystems.co.uk/MaonaCinema.dll/	maona-cinema-oswestry
 OdeonLuxeTelford	odeon	916	odeon-luxe-telford
 OldMarketHallShrewsbury	spektrix	theatresevern|Old Market Hall	old-market-hall-shrewsbury
@@ -581,7 +581,7 @@ OmniplexBelfast	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/kenn
 OmniplexLisburn	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/lisburn	omniplex-lisburn
 QueenSFilmTheatreBelfast	qftBelfast	https://queensfilmtheatre.com	queen-s-film-theatre-belfast
 StrandArtsCentreBelfast	jacroSite	https://strandartscentre.com	strand-arts-centre-belfast
-TheAvenueCinemaBelfast	flicks	the-avenue-cinema-belfast	
+TheAvenueCinemaBelfast	avenueBelfast	https://www.theavenuecinema.com	the-avenue-cinema-belfast
 CineworldPlymouth	cineworld	x12iu-cineworld-cinema-plymouth	cineworld-plymouth
 FilmhouseNewlyn	savoy	https://newlynfilmhouse.com/NewlynFilmhouse.dll/	filmhouse-newlyn
 FloraCinemaHelston	admitOneSchedule	https://helston.merlincinemas.co.uk/	flora-helston
@@ -679,7 +679,7 @@ EverymanCinemaMarlow	everyman	G01RL	everyman-cinema-marlow
 OdeonCinemaAylesbury	odeon	845	odeon-cinema-aylesbury
 OdeonCinemaMiltonKeynes	odeon	849	odeon-cinema-milton-keynes
 OmniplexHighWycombeFormerlyEmpire	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/high-wycombe	empire-cinema-high-wycombe
-VillagePictureHouseCuddington	flicks	village-picture-house-cuddington	
+VillagePictureHouseCuddington	villagePictureHouseCuddington	https://cuddingtonvillage.com	village-picture-house-cuddington
 CineworldBradford	cineworld	x06x2-cineworld-cinema-bradford	cineworld-bradford
 CineworldLeeds	cineworld	x106z-cineworld-cinema-leeds-white-rose	cineworld-leeds
 CineworldWakefield	cineworld	x06xp-cineworld-cinema-wakefield	cineworld-wakefield
@@ -719,7 +719,7 @@ TivoliTheatreWimborne	tivoliWimborne	https://www.tivoliwimborne.co.uk	tivoli-wim
 VueCinemasPoole	vue	20000	vue-poole
 BakerStreetCinemaAbergavenny	jacroSite	https://abergavennycinema.co.uk	baker-street-cinema-abergavenny
 CineworldSpyttyParkNewport	cineworld	x078t-cineworld-cinema-newport-wales-spytty-park	cineworld-spytty-park-newport
-MarketHallCinemaBrynmawr	flicks	market-hall-cinema-brynmawr	
+MarketHallCinemaBrynmawr	marketHallBrynmawr	https://markethallcinema.co.uk	market-hall-cinema-brynmawr
 MaximeCinemaBlackwood	admitOnePanels	https://blackwood.picturedromecinemas.co.uk/whatson	maxime-blackwood
 RiverfrontNewport	flicks	riverfront-newport	
 SavoyTheatreMonmouth	ticketsolveLayout	monmouth-savoy|Unreserved Seating	savoy-monmouth

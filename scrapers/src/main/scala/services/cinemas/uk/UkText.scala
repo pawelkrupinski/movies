@@ -1,5 +1,7 @@
 package services.cinemas.uk
 
+import models.Movie
+
 /** Text as a UK venue's page shows it: a non-breaking space (jsoup keeps `&nbsp;` as one) is a space, a run of them one. */
 private[uk] object UkText {
   extension (text: String)
@@ -12,6 +14,13 @@ private[uk] object UkText {
       Some(hours + minutes).filter(_ > 0)
     }
 
+  /** A film as a listing prints its title: one ending in a bracketed production year ("Elf (2003)") is the film's title and its year, the printed title kept as the raw one. */
+  def movieTitled(printed: String): Movie = printed match {
+    case BracketedYear(title, year) => Movie(title = title.plain, releaseYear = Some(year.toInt), rawTitle = Some(printed))
+    case _                          => Movie(title = printed)
+  }
+
+  private val BracketedYear = """^(.*\S)\s*\(((?:19|20)\d\d)\)$""".r
   private val Hours   = """(?i)(\d+)\s*h(?:ours?|rs?)?\b""".r
   private val Minutes = """(?i)(\d+)\s*m(?:in(?:ute)?s?)?\b""".r
 }

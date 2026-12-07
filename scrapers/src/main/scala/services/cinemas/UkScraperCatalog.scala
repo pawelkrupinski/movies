@@ -5,7 +5,7 @@ import java.time.LocalDate
 import models.*
 import tools.HttpFetch
 import services.cinemas.common.{CinemaScraper, FlicksClient, GatsbyBoxOfficeClient, RetiredSourceScraper, SourceRetired, VueCinemasPlatformClient}
-import services.cinemas.uk.{SingleVenueClient, FraserCentreClient, HailshamPavilionClient, RegentBlackpoolClient, TicketTailorClient, CinemaCloudClient, QftBelfastClient, AdmitOneDetailsClient, EventsCalendarCinemaClient, BridlingtonForumClient, HolyheadCinemaClient, WooCommerceCinemaClient, WixEventsCinemaClient, WixEventsCinemaParser, KinoTeatrClient, ChiddingfoldCinemaClient, AdmitOneClient, BfiCinemasClient, BfiProgramme, CapitolHorshamClient, CastleCinemaClient, CinesyncClient, CineworldClient, CurzonClient, CurzonSharedOcapi, DiaryProgrammeClient, ElectricCinemaClient, FullartonClient, GlitterfishGuideClient, ImcCinemasClient, IndyClient, KinoDigitalClient, LeighFilmFactoryClient, NickelLondonClient, NovaCinemaClient, OdeonClient, OmniplexClient, PeckhamplexClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, GwynHallClient, JacroSiteClient, LewesDepotClient, ReelJacroClient, SaffronScreenClient, SavoyClient, ScottCinemasClient, SherborneCinemaClient, SjtScarboroughClient, SpektrixClient, SquarespaceCinemaClient, StamfordArtsClient, TaposProgrammeClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources, VeeziSessionsClient, VistaChain, VistaOcapi, WtwCinemasClient}
+import services.cinemas.uk.{SingleVenueClient, FraserCentreClient, HailshamPavilionClient, RegentBlackpoolClient, RoyaltyBownessClient, AvenueBelfastClient, RedCarpetBartonClient, FestivalDraytonClient, AnLanntairStornowayClient, PickaquoyKirkwallClient, VillagePictureHouseCuddingtonClient, MarketHallBrynmawrClient, BroadwayLetchworthClient, TicketTailorClient, CinemaCloudClient, QftBelfastClient, AdmitOneDetailsClient, EventsCalendarCinemaClient, BridlingtonForumClient, HolyheadCinemaClient, WooCommerceCinemaClient, WixEventsCinemaClient, WixEventsCinemaParser, KinoTeatrClient, ChiddingfoldCinemaClient, AdmitOneClient, BfiCinemasClient, BfiProgramme, CapitolHorshamClient, CastleCinemaClient, CinesyncClient, CineworldClient, CurzonClient, CurzonSharedOcapi, DiaryProgrammeClient, ElectricCinemaClient, FullartonClient, GlitterfishGuideClient, ImcCinemasClient, IndyClient, KinoDigitalClient, LeighFilmFactoryClient, NickelLondonClient, NovaCinemaClient, OdeonClient, OmniplexClient, PeckhamplexClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, GwynHallClient, JacroSiteClient, LewesDepotClient, ReelJacroClient, SaffronScreenClient, SavoyClient, ScottCinemasClient, SherborneCinemaClient, SjtScarboroughClient, SpektrixClient, SquarespaceCinemaClient, StamfordArtsClient, TaposProgrammeClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources, VeeziSessionsClient, VistaChain, VistaOcapi, WtwCinemasClient}
 
 /**
  * Every UK venue's scraper, as [[CinemaScraperCatalog]] files them: the chains' own sites and the
@@ -121,6 +121,15 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.HailshamPavilion(origin) => new HailshamPavilionClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.FraserCentre(origin) => new FraserCentreClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.RegentBlackpool(origin) => new RegentBlackpoolClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.RoyaltyBowness(origin) => new RoyaltyBownessClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.AvenueBelfast(origin) => new AvenueBelfastClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.RedCarpetBarton(origin) => new RedCarpetBartonClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.FestivalDrayton(origin) => new FestivalDraytonClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.AnLanntairStornoway(origin) => new AnLanntairStornowayClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.PickaquoyKirkwall(origin) => new PickaquoyKirkwallClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.VillagePictureHouseCuddington(origin) => new VillagePictureHouseCuddingtonClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.MarketHallBrynmawr(origin) => new MarketHallBrynmawrClient(http, origin, cinema, () => venueClock.instant)
+    case UkFeed.BroadwayLetchworth(origin) => new BroadwayLetchworthClient(http, origin, cinema, () => venueClock.instant)
   }
 
   // An own site read from its HTML pages.

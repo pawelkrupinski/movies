@@ -1,6 +1,6 @@
 package services.cinemas.uk
 
-import java.time.{DayOfWeek, LocalDate, LocalTime}
+import java.time.{DayOfWeek, LocalDate, LocalDateTime, LocalTime}
 import java.util.Locale
 
 import services.cinemas.common.{ScrapeClock, ScrapeDates}
@@ -32,6 +32,14 @@ private[uk] object UkPrintedDay {
   /** The first printed day of `text` and the first clock after it ("Sat 5th December 7:00pm"): a [[Pattern]] day with its time, none when either is unreadable. */
   def slot(text: String, today: LocalDate): Option[(LocalDate, LocalTime)] =
     Pattern.findFirstMatchIn(text).flatMap(printed => date(printed, today).zip(ScrapeClock.meridiemClockIn(text.substring(printed.end))).headOption)
+
+  /** [[slot]] for a time said in words ([[UkPrintedTime]]): "Thursday 10th December  8.00 pm", "Friday 8th January, 8pm" (the minutes optional). */
+  def spokenSlot(text: String, today: LocalDate): Option[LocalDateTime] =
+    for {
+      printed <- Pattern.findFirstMatchIn(text)
+      date    <- date(printed, today)
+      time    <- UkPrintedTime.first(text.substring(printed.end))
+    } yield date.atTime(time)
 
   private def dated(weekdayText: String, dayText: String, monthText: String, yearText: Option[String], today: LocalDate): Option[LocalDate] = {
     val weekday = Weekdays(weekdayText.toLowerCase(Locale.ROOT))

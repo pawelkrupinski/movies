@@ -1,0 +1,1218 @@
+
+<!DOCTYPE html>
+<html class="
+               h-full
+             "
+      lang="en-gb">
+  <head>
+    <meta charset="utf-8" />
+    <title>
+  What’s On
+        - Broadway Cinema &amp; Theatre, Letchworth
+    </title>
+      <meta name="description" content="Find out all the latest film listings, film screening times and trailers at Broadway Cinema. Book your cinema tickets now." />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+  </head>
+  <body class="
+                 min-h-full bg-white flex flex-col font-sans text-base text-gray-900 theme-cinema-theatre section-cinema
+               ">
+    <div id="cookie-banner"
+         class="fixed right-4 bottom-4 left-4 z-50 print:hidden"
+         x-cloak
+      x-data="{
+        cookiesAccepted: $persist(null),
+        acceptCookies() {
+          this.cookiesAccepted = true;
+          this.enableTracking();
+        },
+        rejectCookies() {
+          this.cookiesAccepted = false;
+        },
+        enableTracking() {
+          this.enableGoogleAnalytics();
+        },
+        enableGoogleAnalytics() {
+          const script = document.createElement('script');
+          script.async = true;
+          script.src = 'https://www.googletagmanager.com/gtag/js?id=G\u002DFYYJDHTQEV';
+          document.head.appendChild(script);
+          script.onload = function() {
+            window.dataLayer = window.dataLayer || [];
+            function gtag() {
+              window.dataLayer.push(arguments);
+            }
+            gtag('js', new Date());
+            gtag('config', 'G\u002DFYYJDHTQEV');
+          };
+        },
+      }"
+         x-init="if (cookiesAccepted) { enableTracking(); }"
+         x-show="cookiesAccepted == null">
+      <div class="mx-auto max-w-lg bg-gray-900 p-4 text-center text-white">
+        <p class="mt-0 text-sm">
+          We use cookies to provide you with a better service. Carry on browsing if you’re happy with this.
+          <a href="/cookies-policy/"
+             class="dim text-white underline">More information</a>
+        </p>
+        <div class="flex justify-center">
+          <button id="cookie-banner__accept-button"
+                  class="dim bg-white px-4 py-2 text-sm font-semibold uppercase leading-none text-gray-900"
+                  @click.stop="acceptCookies">Accept</button>
+          <button id="cookie-banner__accept-button"
+                  class="dim px-4 py-2 text-sm font-semibold uppercase leading-none"
+                  @click.stop="rejectCookies">No thanks</button>
+        </div>
+      </div>
+    </div>
+    <a href="#main" class="sr-only">Skip to main content</a>
+  <div class="bg-gray-900">
+    <div class="container overflow-hidden md:px-8">
+      <ul class="flex h-12 items-center justify-between uppercase">
+        <li class="relative w-full sm:w-2/3 md:w-1/2">
+            <span class="icon absolute -left-8 -top-2 z-0 block h-16 w-16 text-gray-700"
+                  aria-hidden="true"></span>
+          <ul class="items center relative z-10 -mx-2 my-4 flex justify-between whitespace-nowrap text-sm text-white sm:justify-normal">
+                <li class="px-2">
+                  <a href="/accounts/login/" class="dim text-white">Sign In</a>
+                </li>
+                <li class="px-2">
+                  <a href="/accounts/register/" class="dim text-white">Join MyBroadway</a>
+                </li>
+          </ul>
+        </li>
+        <li class="relative hidden text-right sm:flex sm:items-center md:text-right">
+          <span class="icon absolute -left-8 -top-2 z-0 block h-12 w-12 -rotate-[60deg] text-gray-700"
+                aria-hidden="true"></span>
+            <a href="tel:01462 681088" class="dim relative z-10 block text-white">
+              01462 681088
+            </a>
+        </li>
+      </ul>
+    </div>
+  </div>
+  <header class="has-bg relative text-white">
+    <div class="container relative z-40 my-4 flex items-center justify-between">
+      <div class="order-2 w-3/5 shrink-0 text-center lg:w-1/3">
+        <a href="/" class="block text-current">
+          <img src="
+  /static/images/logos/broadway-cinema-theatre-logo-white.0ce1c495309b.svg
+"
+               alt="Broadway Cinema &amp; Theatre"
+               class="mx-auto block h-full w-72" />
+        </a>
+      </div>
+      <div class="order-1 w-1/5">
+        <div class="lg:hidden" x-data="{ open: false }">
+          <div>
+            <a href="#menu"
+               class="block w-6 text-gray-900"
+               @click.prevent="open = true">
+              <span class="block" aria-hidden="true">
+                <span class="my-1 block h-1 w-6 bg-current"></span>
+                <span class="my-1 block h-1 w-6 bg-current"></span>
+                <span class="my-1 block h-1 w-6 bg-current"></span>
+              </span>
+              <span class="sr-only">Menu</span>
+            </a>
+          </div>
+          <div id="menu"
+     class="invisible fixed inset-0 z-50 target:visible"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="menu-title"
+     x-init="$el.classList.remove('invisible')"
+     x-show="open"
+     x-trap.inert.noscroll="open"
+     @keydown.escape.prevent.stop="open = false">
+  <div class="fixed inset-0
+              bg-black/95"
+       x-show="open"
+       x-transition:enter.opacity.duration.500ms
+       x-transition:leave.opacity.duration.0ms></div>
+  <div class="h-full relative text-white"
+       x-show="open"
+       x-transition:enter.opacity.duration.500ms.delay.50ms
+       x-transition:leave.opacity.duration.0ms>
+      <div class="absolute top-3 right-4">
+        <a href="#!"
+           tabindex="0"
+           class="dim block outline-none text-white"
+           @click.prevent="open = false">
+          <span class="relative block w-6 h-6" aria-hidden="true">
+            <span class="absolute top-3 left-0 block h-1 w-6 origin-center rotate-45 bg-current"></span>
+            <span class="absolute top-3 left-0 block h-1 w-6 bg-current origin-center -rotate-45"></span>
+          </span>
+          <span class="sr-only">Close</span>
+        </a>
+      </div>
+    <h2 id="menu-title" class="sr-only">
+      Main menu
+    </h2>
+  <nav aria-label="Main menu"
+       class="flex h-full flex-col overflow-y-auto overscroll-contain">
+    <div class="flex-grow p-8">
+<ul>
+    <li class="my-4">
+      <a href="https://www.broadway-letchworth.com/cinema/"
+         class="block p-2 text-2xl font-medium uppercase text-teal-500">
+        Cinema
+      </a>
+<ul>
+    <li class=" my-1">
+      <a href="https://www.broadway-letchworth.com/cinema/whats-on/"
+         class="block px-2 py-1 text-white
+                text-white/75">What’s On</a>
+    </li>
+    <li class=" my-1">
+      <a href="https://www.broadway-letchworth.com/cinema/kids-club/"
+         class="block px-2 py-1 text-white
+                ">Kids Club</a>
+    </li>
+    <li class=" my-1">
+      <a href="https://www.broadway-letchworth.com/cinema/event-cinema/"
+         class="block px-2 py-1 text-white
+                ">Event Cinema</a>
+    </li>
+    <li class=" my-1">
+      <a href="https://www.broadway-letchworth.com/cinema/special-screenings/"
+         class="block px-2 py-1 text-white
+                ">Special Screenings</a>
+    </li>
+    <li class=" my-1">
+      <a href="https://www.broadway-letchworth.com/cinema/arts-society/"
+         class="block px-2 py-1 text-white
+                ">Arts Society</a>
+    </li>
+    <li class=" my-1">
+      <a href="https://www.broadway-letchworth.com/cinema/letchworth-film-club/"
+         class="block px-2 py-1 text-white
+                ">Film Club</a>
+    </li>
+    <li class=" my-1">
+      <a href="https://www.broadway-letchworth.com/cinema/environmental-films/"
+         class="block px-2 py-1 text-white
+                ">Little Green Cinema</a>
+    </li>
+    <li class=" my-1">
+      <a href="https://www.broadway-letchworth.com/cinema/hong-kong-films/"
+         class="block px-2 py-1 text-white
+                ">Hong Kong Films</a>
+    </li>
+    <li class=" my-1">
+      <a href="https://www.broadway-letchworth.com/cinema/christopher-nolan-season/"
+         class="block px-2 py-1 text-white
+                ">Christopher Nolan Season</a>
+    </li>
+</ul>
+    </li>
+    <li class="my-4">
+      <a href="https://www.broadway-letchworth.com/theatre/"
+         class="block p-2 text-2xl font-medium uppercase text-teal-500">
+        Theatre
+      </a>
+<ul>
+    <li class=" my-1">
+      <a href="https://www.broadway-letchworth.com/theatre/whats-on/"
+         class="block px-2 py-1 text-white
+                ">What’s On</a>
+    </li>
+</ul>
+    </li>
+    <li class="my-4">
+      <a href="https://www.broadway-letchworth.com/your-visit/"
+         class="block p-2 text-2xl font-medium uppercase text-teal-500">
+        Your Visit
+      </a>
+<ul>
+    <li class=" my-1">
+      <a href="https://www.broadway-letchworth.com/your-visit/getting-here/"
+         class="block px-2 py-1 text-white
+                ">Getting Here</a>
+    </li>
+    <li class=" my-1">
+      <a href="https://www.broadway-letchworth.com/your-visit/how-to-book-tickets/"
+         class="block px-2 py-1 text-white
+                ">How to Book Tickets</a>
+    </li>
+    <li class=" my-1">
+      <a href="https://www.broadway-letchworth.com/your-visit/food-drink/"
+         class="block px-2 py-1 text-white
+                ">Food &amp; Drink</a>
+    </li>
+    <li class=" my-1">
+      <a href="https://www.broadway-letchworth.com/your-visit/opening-hours-times/"
+         class="block px-2 py-1 text-white
+                ">Opening Hours &amp; Times</a>
+    </li>
+    <li class=" my-1">
+      <a href="https://www.broadway-letchworth.com/your-visit/faq/"
+         class="block px-2 py-1 text-white
+                ">FAQs</a>
+    </li>
+</ul>
+    </li>
+    <li class="my-4">
+      <a href="https://www.broadway-letchworth.com/private-hire/"
+         class="block p-2 text-2xl font-medium uppercase text-teal-500">
+        Private Hire
+      </a>
+    </li>
+    <li class="my-4">
+      <a href="https://www.broadway-letchworth.com/my-broadway/"
+         class="block p-2 text-2xl font-medium uppercase text-teal-500">
+        MyBroadway
+      </a>
+    </li>
+</ul>
+</div>
+  </nav>
+  </div>
+</div>
+        </div>
+      </div>
+      <div class="order-3 my-4 w-1/5">
+        <div x-data="{ open: false }">
+          <div class="text-right lg:hidden">
+            <a href="#search"
+               class="inline-block text-gray-900"
+               @click.prevent="open = true">
+              <span class="icon h-8 w-8" aria-hidden="true"></span>
+              <span class="sr-only">Search</span>
+            </a>
+          </div>
+          <div id="search"
+     class="invisible fixed inset-0 z-50 target:visible"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="search-title"
+     x-init="$el.classList.remove('invisible')"
+     x-show="open"
+     x-trap.inert.noscroll="open"
+     @keydown.escape.prevent.stop="open = false">
+  <div class="fixed inset-0
+              bg-black/95"
+       x-show="open"
+       x-transition:enter.opacity.duration.500ms
+       x-transition:leave.opacity.duration.0ms></div>
+  <div class="h-full relative text-white"
+       x-show="open"
+       x-transition:enter.opacity.duration.500ms.delay.50ms
+       x-transition:leave.opacity.duration.0ms>
+      <div class="absolute top-3 right-4">
+        <a href="#!"
+           tabindex="0"
+           class="dim block outline-none text-white"
+           @click.prevent="open = false">
+          <span class="relative block w-6 h-6" aria-hidden="true">
+            <span class="absolute top-3 left-0 block h-1 w-6 origin-center rotate-45 bg-current"></span>
+            <span class="absolute top-3 left-0 block h-1 w-6 bg-current origin-center -rotate-45"></span>
+          </span>
+          <span class="sr-only">Close</span>
+        </a>
+      </div>
+    <h2 id="search-title" class="sr-only">
+      Search
+    </h2>
+  <div class="h-full flex items-center">
+    <div class="mx-auto max-w-prose p-8" @click.outside="open = false">
+      <h2>Search for films, shows &amp; more…</h2>
+      <form action="/search/"
+      method="get"
+      class="relative overflow-hidden bg-white text-gray-900">
+  <label for="query" class="sr-only">Search</label>
+  <input type="search"
+         name="query"
+         placeholder="Search"
+         id="query"
+         class="form-input relative z-10 w-full border-gray-200 bg-transparent" />
+  <span class="icon absolute -top-4 right-0 z-0 h-16 w-16 text-gray-200"
+        aria-hidden="true"></span>
+</form>
+    </div>
+  </div>
+  </div>
+</div>
+        </div>
+        <div class="hidden lg:block">
+          <form action="/search/"
+      method="get"
+      class="relative overflow-hidden bg-white text-gray-900">
+  <label for="query-1" class="sr-only">Search</label>
+  <input type="search"
+         name="query"
+         placeholder="Search"
+         id="query-1"
+         class="form-input relative z-10 w-full border-gray-200 bg-transparent" />
+  <span class="icon absolute -top-4 right-0 z-0 h-16 w-16 text-gray-200"
+        aria-hidden="true"></span>
+</form>
+        </div>
+      </div>
+    </div>
+    <div class="container relative z-10 my-4 hidden lg:block">
+      <nav aria-label="Main menu" class="mx-2">
+<ul class="relative flex justify-between">
+    <li>
+      <a href="https://www.broadway-letchworth.com/cinema/"
+         class="dim block p-2 text-xl font-medium uppercase text-current
+                opacity-75">Cinema</a>
+    </li>
+    <li>
+      <a href="https://www.broadway-letchworth.com/theatre/"
+         class="dim block p-2 text-xl font-medium uppercase text-current
+                ">Theatre</a>
+    </li>
+    <li>
+      <a href="https://www.broadway-letchworth.com/your-visit/"
+         class="dim block p-2 text-xl font-medium uppercase text-current
+                ">Your Visit</a>
+    </li>
+    <li>
+      <a href="https://www.broadway-letchworth.com/private-hire/"
+         class="dim block p-2 text-xl font-medium uppercase text-current
+                ">Private Hire</a>
+    </li>
+    <li>
+      <a href="https://www.broadway-letchworth.com/my-broadway/"
+         class="dim block p-2 text-xl font-medium uppercase text-current
+                ">MyBroadway</a>
+    </li>
+</ul>
+    <div class="border-t border-t-current opacity-50"></div>
+    <nav aria-label="Sub menu">
+<ul class="my-2 flex flex-wrap items-start justify-center gap-x-4 gap-y-2">
+    <li>
+      <a href="https://www.broadway-letchworth.com/cinema/whats-on/"
+         class="dim block px-2 py-1 leading-normal
+                  text-teal-800 has-bg:bg-white has-bg:text-gray-900
+                ">What’s On</a>
+    </li>
+    <li>
+      <a href="https://www.broadway-letchworth.com/cinema/kids-club/"
+         class="dim block px-2 py-1 leading-normal
+                  text-current
+                ">Kids Club</a>
+    </li>
+    <li>
+      <a href="https://www.broadway-letchworth.com/cinema/event-cinema/"
+         class="dim block px-2 py-1 leading-normal
+                  text-current
+                ">Event Cinema</a>
+    </li>
+    <li>
+      <a href="https://www.broadway-letchworth.com/cinema/special-screenings/"
+         class="dim block px-2 py-1 leading-normal
+                  text-current
+                ">Special Screenings</a>
+    </li>
+    <li>
+      <a href="https://www.broadway-letchworth.com/cinema/arts-society/"
+         class="dim block px-2 py-1 leading-normal
+                  text-current
+                ">Arts Society</a>
+    </li>
+    <li>
+      <a href="https://www.broadway-letchworth.com/cinema/letchworth-film-club/"
+         class="dim block px-2 py-1 leading-normal
+                  text-current
+                ">Film Club</a>
+    </li>
+    <li>
+      <a href="https://www.broadway-letchworth.com/cinema/environmental-films/"
+         class="dim block px-2 py-1 leading-normal
+                  text-current
+                ">Little Green Cinema</a>
+    </li>
+    <li>
+      <a href="https://www.broadway-letchworth.com/cinema/hong-kong-films/"
+         class="dim block px-2 py-1 leading-normal
+                  text-current
+                ">Hong Kong Films</a>
+    </li>
+    <li>
+      <a href="https://www.broadway-letchworth.com/cinema/christopher-nolan-season/"
+         class="dim block px-2 py-1 leading-normal
+                  text-current
+                ">Christopher Nolan Season</a>
+    </li>
+</ul>
+    </nav>
+      </nav>
+    </div>
+  <div class="absolute inset-0 overflow-hidden cinema:bg-red-500 theatre:bg-purple-500">
+    <div class="relative h-full md:container">
+      <div class="viewfinder viewfinder-fluid-lg cinema:viewfinder-geometric theatre:viewfinder-stripes h-full before:-bottom-24 before:left-4 before:rotate-[135deg] after:-top-16 after:-right-24 after:rotate-45 md:before:-left-1/3 md:before:bottom-1/2 md:before:rotate-[220deg] md:after:-right-1/2 md:after:top-1/3 md:after:rotate-[130deg]">
+      </div>
+    </div>
+  </div>
+  <div class="container my-8">
+      <div class="relative z-20 mx-auto max-w-md text-center md:flex md:max-w-3xl md:items-center md:gap-8 md:text-left">
+        <div class="hidden w-1/3 border-4 border-white md:block">
+    <div class="aspect-6/4 overflow-hidden">
+      <img src="/media/images/lesmis2.2e16d0ba.fill-325x217-c0.jpg"
+     srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
+     data-srcset="/media/images/lesmis2.2e16d0ba.fill-325x217-c0.jpg 325w,
+     /media/images/lesmis2.2e16d0ba.fill-650x433-c0.jpg 650w,
+     /media/images/lesmis2.2e16d0ba.fill-1300x867-c0.jpg 1300w , /media/images/lesmis2.2e16d0ba.fill-2600x1733-c0.jpg 2600w "
+     alt="Les Miserables"
+     class="lazy block w-full"
+     x-cloak
+     x-data="lazy"
+     x-bind="image"
+       data-sizes="auto" @resize.window.debounce="setSizes"
+      />
+<noscript>
+  <img src="/media/images/lesmis2.2e16d0ba.fill-325x217-c0.jpg"
+       alt="Les Miserables"
+       class="block w-full" />
+</noscript>
+    </div>
+        </div>
+        <div class="md:w-2/3">
+          <h1 class="my-4 uppercase">What’s On</h1>
+          <div class="nested-invert">
+<div class="nested-heading nested-link nested-blockquote nested-intro nested-list ">
+  <p data-block-key="la7gy">Did you know that we only programme new releases one week in advance? This is because we are a small independent cinema, and we need be flexible in the timetables for our four screens. Films go live on our website on a Monday evening for the following week.</p>
+</div>
+          </div>
+        </div>
+      </div>
+  </div>
+  </header>
+  <main id="main" class="grow">
+    <div id="content" class="container my-8 overflow-hidden" hx-history-elt="">
+      <div class="shows">
+        <div class="shows__calendar">
+    <div id="calendar">
+<div class="mx-auto w-full bg-gray-100 p-4">
+  <table class="w-full table-fixed border-collapse">
+    <thead>
+      <tr>
+        <td class="p-2 text-center">
+            <span class="opacity-30 arrow-left" aria-hidden="true"></span>
+        </td>
+        <td colspan="5" class="p-2 text-center font-bold">December 2026</td>
+        <td class="p-2 text-center">
+            <a href="/cinema/whats-on/2027/01/02/"
+               class="dim block"
+               title="Next month"
+               aria-label="Next month"
+               hx-get="/cinema/whats-on/2027/01/02/"
+               hx-target="#calendar">
+              <span class="arrow-right" aria-hidden="true"></span>
+            </a>
+        </td>
+      </tr>
+      <tr class="bg-gray-900 text-white">
+        <td class="p-2 text-center">
+          <span aria-hidden="true">Mo</span>
+          <span class="sr-only">Monday</span>
+        </td>
+        <td class="p-2 text-center">
+          <span aria-hidden="true">Tu</span>
+          <span class="sr-only">Tuesday</span>
+        </td>
+        <td class="p-2 text-center">
+          <span aria-hidden="true">We</span>
+          <span class="sr-only">Wednesday</span>
+        </td>
+        <td class="p-2 text-center">
+          <span aria-hidden="true">Th</span>
+          <span class="sr-only">Thursday</span>
+        </td>
+        <td class="p-2 text-center">
+          <span aria-hidden="true">Fr</span>
+          <span class="sr-only">Friday</span>
+        </td>
+        <td class="p-2 text-center">
+          <span aria-hidden="true">Sa</span>
+          <span class="sr-only">Saturday</span>
+        </td>
+        <td class="p-2 text-center">
+          <span aria-hidden="true">Su</span>
+          <span class="sr-only">Sunday</span>
+        </td>
+      </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td class="px-1 py-1 text-center text-gray-500
+                       pt-2">
+                <div class="px-0.5 py-1 lg:py-2
+                            "
+                     aria-label="
+                                   Mon 30 Nov
+                                 ">
+                  <span aria-hidden="true">30</span>
+                </div>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       pt-2">
+                <div class="px-0.5 py-1 lg:py-2
+                              text-gray-900
+                            "
+                     aria-label="
+                                   1
+                                 ">
+                  <span aria-hidden="true">1</span>
+                </div>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       pt-2">
+                <div class="px-0.5 py-1 lg:py-2
+                              text-gray-900
+                            "
+                     aria-label="
+                                   2
+                                 ">
+                  <span aria-hidden="true">2</span>
+                </div>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       pt-2">
+                <div class="px-0.5 py-1 lg:py-2
+                              text-gray-900
+                            "
+                     aria-label="
+                                   3
+                                 ">
+                  <span aria-hidden="true">3</span>
+                </div>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       pt-2">
+                <div class="px-0.5 py-1 lg:py-2
+                              text-gray-900
+                            "
+                     aria-label="
+                                   4
+                                 ">
+                  <span aria-hidden="true">4</span>
+                </div>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       pt-2">
+                <div class="px-0.5 py-1 lg:py-2
+                              text-gray-900
+                            "
+                     aria-label="
+                                   5
+                                 ">
+                  <span aria-hidden="true">5</span>
+                </div>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       pt-2">
+                <div class="px-0.5 py-1 lg:py-2
+                              text-gray-900
+                            "
+                     aria-label="
+                                   6
+                                 ">
+                  <span aria-hidden="true">6</span>
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <div class="px-0.5 py-1 lg:py-2
+                              text-blue-700
+                            "
+                     aria-label="
+                                   7
+                                 ">
+                  <span aria-hidden="true">7</span>
+                </div>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <div class="px-0.5 py-1 lg:py-2
+                              text-gray-900
+                            "
+                     aria-label="
+                                   8
+                                 ">
+                  <span aria-hidden="true">8</span>
+                </div>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <a href="/cinema/whats-on/2026/12/09/"
+                   class="dim block bg-gray-200 px-0.5 py-1 leading-loose lg:py-2
+                          "
+                   aria-label="
+                    9
+                  "
+                     hx-get="/cinema/whats-on/2026/12/09/"
+                     hx-target="#listing"
+                     hx-swap="innerHTML show:#main:top"
+                     hx-push-url="true"
+                  >9</a>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <a href="/cinema/whats-on/2026/12/10/"
+                   class="dim block bg-gray-200 px-0.5 py-1 leading-loose lg:py-2
+                          "
+                   aria-label="
+                    10
+                  "
+                     hx-get="/cinema/whats-on/2026/12/10/"
+                     hx-target="#listing"
+                     hx-swap="innerHTML show:#main:top"
+                     hx-push-url="true"
+                  >10</a>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <div class="px-0.5 py-1 lg:py-2
+                              text-gray-900
+                            "
+                     aria-label="
+                                   11
+                                 ">
+                  <span aria-hidden="true">11</span>
+                </div>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <a href="/cinema/whats-on/2026/12/12/"
+                   class="dim block bg-gray-200 px-0.5 py-1 leading-loose lg:py-2
+                          cinema:bg-red-300 theatre:bg-purple-300"
+                   aria-label="
+                    12, today
+                  "
+                     hx-get="/cinema/whats-on/2026/12/12/"
+                     hx-target="#listing"
+                     hx-swap="innerHTML show:#main:top"
+                     hx-push-url="true"
+                  >12</a>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <a href="/cinema/whats-on/2026/12/13/"
+                   class="dim block bg-gray-200 px-0.5 py-1 leading-loose lg:py-2
+                          "
+                   aria-label="
+                    13
+                  "
+                     hx-get="/cinema/whats-on/2026/12/13/"
+                     hx-target="#listing"
+                     hx-swap="innerHTML show:#main:top"
+                     hx-push-url="true"
+                  >13</a>
+            </td>
+        </tr>
+        <tr>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <div class="px-0.5 py-1 lg:py-2
+                              text-gray-900
+                            "
+                     aria-label="
+                                   14
+                                 ">
+                  <span aria-hidden="true">14</span>
+                </div>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <div class="px-0.5 py-1 lg:py-2
+                              text-gray-900
+                            "
+                     aria-label="
+                                   15
+                                 ">
+                  <span aria-hidden="true">15</span>
+                </div>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <a href="/cinema/whats-on/2026/12/16/"
+                   class="dim block bg-gray-200 px-0.5 py-1 leading-loose lg:py-2
+                          "
+                   aria-label="
+                    16
+                  "
+                     hx-get="/cinema/whats-on/2026/12/16/"
+                     hx-target="#listing"
+                     hx-swap="innerHTML show:#main:top"
+                     hx-push-url="true"
+                  >16</a>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <a href="/cinema/whats-on/2026/12/17/"
+                   class="dim block bg-gray-200 px-0.5 py-1 leading-loose lg:py-2
+                          "
+                   aria-label="
+                    17
+                  "
+                     hx-get="/cinema/whats-on/2026/12/17/"
+                     hx-target="#listing"
+                     hx-swap="innerHTML show:#main:top"
+                     hx-push-url="true"
+                  >17</a>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <a href="/cinema/whats-on/2026/12/18/"
+                   class="dim block bg-gray-200 px-0.5 py-1 leading-loose lg:py-2
+                          "
+                   aria-label="
+                    18
+                  "
+                     hx-get="/cinema/whats-on/2026/12/18/"
+                     hx-target="#listing"
+                     hx-swap="innerHTML show:#main:top"
+                     hx-push-url="true"
+                  >18</a>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <a href="/cinema/whats-on/2026/12/19/"
+                   class="dim block bg-gray-200 px-0.5 py-1 leading-loose lg:py-2
+                          "
+                   aria-label="
+                    19
+                  "
+                     hx-get="/cinema/whats-on/2026/12/19/"
+                     hx-target="#listing"
+                     hx-swap="innerHTML show:#main:top"
+                     hx-push-url="true"
+                  >19</a>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <a href="/cinema/whats-on/2026/12/20/"
+                   class="dim block bg-gray-200 px-0.5 py-1 leading-loose lg:py-2
+                          "
+                   aria-label="
+                    20
+                  "
+                     hx-get="/cinema/whats-on/2026/12/20/"
+                     hx-target="#listing"
+                     hx-swap="innerHTML show:#main:top"
+                     hx-push-url="true"
+                  >20</a>
+            </td>
+        </tr>
+        <tr>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <div class="px-0.5 py-1 lg:py-2
+                              text-gray-900
+                            "
+                     aria-label="
+                                   21
+                                 ">
+                  <span aria-hidden="true">21</span>
+                </div>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <div class="px-0.5 py-1 lg:py-2
+                              text-gray-900
+                            "
+                     aria-label="
+                                   22
+                                 ">
+                  <span aria-hidden="true">22</span>
+                </div>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <a href="/cinema/whats-on/2026/12/23/"
+                   class="dim block bg-gray-200 px-0.5 py-1 leading-loose lg:py-2
+                          "
+                   aria-label="
+                    23
+                  "
+                     hx-get="/cinema/whats-on/2026/12/23/"
+                     hx-target="#listing"
+                     hx-swap="innerHTML show:#main:top"
+                     hx-push-url="true"
+                  >23</a>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <a href="/cinema/whats-on/2026/12/24/"
+                   class="dim block bg-gray-200 px-0.5 py-1 leading-loose lg:py-2
+                          "
+                   aria-label="
+                    24
+                  "
+                     hx-get="/cinema/whats-on/2026/12/24/"
+                     hx-target="#listing"
+                     hx-swap="innerHTML show:#main:top"
+                     hx-push-url="true"
+                  >24</a>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <div class="px-0.5 py-1 lg:py-2
+                              text-gray-900
+                            "
+                     aria-label="
+                                   25
+                                 ">
+                  <span aria-hidden="true">25</span>
+                </div>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <a href="/cinema/whats-on/2026/12/26/"
+                   class="dim block bg-gray-200 px-0.5 py-1 leading-loose lg:py-2
+                          "
+                   aria-label="
+                    26
+                  "
+                     hx-get="/cinema/whats-on/2026/12/26/"
+                     hx-target="#listing"
+                     hx-swap="innerHTML show:#main:top"
+                     hx-push-url="true"
+                  >26</a>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <a href="/cinema/whats-on/2026/12/27/"
+                   class="dim block bg-gray-200 px-0.5 py-1 leading-loose lg:py-2
+                          "
+                   aria-label="
+                    27
+                  "
+                     hx-get="/cinema/whats-on/2026/12/27/"
+                     hx-target="#listing"
+                     hx-swap="innerHTML show:#main:top"
+                     hx-push-url="true"
+                  >27</a>
+            </td>
+        </tr>
+        <tr>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <div class="px-0.5 py-1 lg:py-2
+                              text-gray-900
+                            "
+                     aria-label="
+                                   28
+                                 ">
+                  <span aria-hidden="true">28</span>
+                </div>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <div class="px-0.5 py-1 lg:py-2
+                              text-gray-900
+                            "
+                     aria-label="
+                                   29
+                                 ">
+                  <span aria-hidden="true">29</span>
+                </div>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <a href="/cinema/whats-on/2026/12/30/"
+                   class="dim block bg-gray-200 px-0.5 py-1 leading-loose lg:py-2
+                          "
+                   aria-label="
+                    30
+                  "
+                     hx-get="/cinema/whats-on/2026/12/30/"
+                     hx-target="#listing"
+                     hx-swap="innerHTML show:#main:top"
+                     hx-push-url="true"
+                  >30</a>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <a href="/cinema/whats-on/2026/12/31/"
+                   class="dim block bg-gray-200 px-0.5 py-1 leading-loose lg:py-2
+                          "
+                   aria-label="
+                    31
+                  "
+                     hx-get="/cinema/whats-on/2026/12/31/"
+                     hx-target="#listing"
+                     hx-swap="innerHTML show:#main:top"
+                     hx-push-url="true"
+                  >31</a>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <div class="px-0.5 py-1 lg:py-2
+                            "
+                     aria-label="
+                                   Fri 1 Jan
+                                 ">
+                  <span aria-hidden="true">1</span>
+                </div>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <a href="/cinema/whats-on/2027/01/02/"
+                   class="dim block bg-gray-200 px-0.5 py-1 leading-loose lg:py-2
+                          "
+                   aria-label="
+                    Sat 2 Jan
+                  "
+                     hx-get="/cinema/whats-on/2027/01/02/"
+                     hx-target="#listing"
+                     hx-swap="innerHTML show:#main:top"
+                     hx-push-url="true"
+                  >2</a>
+            </td>
+            <td class="px-1 py-1 text-center text-gray-500
+                       ">
+                <a href="/cinema/whats-on/2027/01/03/"
+                   class="dim block bg-gray-200 px-0.5 py-1 leading-loose lg:py-2
+                          "
+                   aria-label="
+                    Sun 3 Jan
+                  "
+                     hx-get="/cinema/whats-on/2027/01/03/"
+                     hx-target="#listing"
+                     hx-swap="innerHTML show:#main:top"
+                     hx-push-url="true"
+                  >3</a>
+            </td>
+        </tr>
+    </tbody>
+  </table>
+</div>
+</div>
+        </div>
+        <div id="listing" class="shows__listing">
+    <ul class="-mx-2 my-6 flex justify-between"
+        hx-boost="true"
+        hx-target="#listing"
+        hx-swap="innerHTML show:#main:top"
+        hx-push-url="true">
+        <li class="mx-2">
+          <a href="/cinema/whats-on/2026/12/10/"
+             class="dim">
+            <span class="arrow-left align-middle" aria-hidden="true"></span>
+            <span class="inline-block align-middle">
+              Thu 10 Dec
+            </span>
+          </a>
+        </li>
+        <li class="mx-2">
+          <a href="/cinema/whats-on/2026/12/13/"
+             class="dim">
+            <span class="inline-block align-middle">Sun 13 Dec</span>
+            <span class="arrow-right align-middle" aria-hidden="true"></span>
+          </a>
+        </li>
+    </ul>
+    <h2 class="flex overflow-hidden">
+  <div class="bg-teal-500 px-2 py-1 text-white">
+      Sat 12 Dec
+  </div>
+  <div class="clip-angle-1 w-8 self-stretch bg-teal-500"></div>
+</h2>
+    <article class="my-8 show-teaser">
+      <div class="show-teaser__poster">
+        <a href="/cinema/whats-on/home-alone-2/" class="block dim">
+  <div class="aspect-4/6 bg-gray-100">
+    <img src="https://booking.broadway-letchworth.com/CDN/media/entity/get/FilmPosterGraphic/A000004773?allowPlaceHolder=true&amp;referenceScheme=Global&amp;height=270"
+        srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
+        data-srcset="https://booking.broadway-letchworth.com/CDN/media/entity/get/FilmPosterGraphic/A000004773?allowPlaceHolder=true&amp;referenceScheme=Global&amp;height=270 325w,
+                      https://booking.broadway-letchworth.com/CDN/media/entity/get/FilmPosterGraphic/A000004773?allowPlaceHolder=true&amp;referenceScheme=Global&amp;height=520 650w"
+        data-sizes="auto"
+        alt="Home Alone"
+        class="lazy block h-full w-full object-cover object-center"
+        x-cloak
+        x-data="lazy"
+        x-bind="image"
+        @resize.window.debounce="setSizes" />
+    <noscript>
+      <img src="https://booking.broadway-letchworth.com/CDN/media/entity/get/FilmPosterGraphic/A000004773?allowPlaceHolder=true&amp;referenceScheme=Global&amp;height=270"
+          alt="Home Alone"
+          class="block h-full w-full object-cover object-center" />
+    </noscript>
+  </div>
+        </a>
+      </div>
+      <div class="show-teaser__title">
+        <h3 class="my-0">
+          <a href="/cinema/whats-on/home-alone-2/" class="dim">Home Alone</a>
+            <span class="inline-block h-8 w-8 align-middle">
+    <img src="/static/images/icons/ratings/pg.c206694bc9bf.svg"
+         alt="PG"
+         title="PG"
+         class="h-8 w-8" />
+            </span>
+        </h3>
+      </div>
+      <div class="show-teaser__synopsis">
+<div class="nested-heading nested-link nested-blockquote nested-intro nested-list ">
+  An eight-year-old troublemaker, mistakenly left home alone, must defend his home against a pair of burglars on Christmas Eve.
+</div>
+      </div>
+      <div class="show-teaser__sessions">
+        <ul class="grid grid-cols-2 gap-1">
+          <li>
+  <a href="/shows/book/9999/50695/"
+     class="dim block px-3 py-1 text-center leading-normal text-white outline-0
+              bg-red-500
+            "
+     aria-label="10:30 AM">
+    10:30
+  </a>
+</li>
+        </ul>
+      </div>
+    </article>
+        </div>
+        <div class="shows__promotions">
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+<aside class="w-full">
+  <a href="/my-broadway/"
+     class="dim"
+     title="Broadway Plus NEW">
+    <div class="aspect-10/8 overflowh-hidden">
+      <img src="/media/images/LadyB.2e16d0ba.fill-325x260-c0.jpg"
+     srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
+     data-srcset="/media/images/LadyB.2e16d0ba.fill-325x260-c0.jpg 325w,
+     /media/images/LadyB.2e16d0ba.fill-650x520-c0.jpg 650w,
+     /media/images/LadyB.2e16d0ba.fill-1300x1040-c0.jpg 1300w , /media/images/LadyB.2e16d0ba.fill-2600x2080-c0.jpg 2600w "
+     alt="Broadway Plus NEW"
+     class="lazy block w-full"
+     x-cloak
+     x-data="lazy"
+     x-bind="image"
+       data-sizes="auto" @resize.window.debounce="setSizes"
+      />
+<noscript>
+  <img src="/media/images/LadyB.2e16d0ba.fill-325x260-c0.jpg"
+       alt="Broadway Plus NEW"
+       class="block w-full" />
+</noscript>
+    </div>
+  </a>
+</aside>
+<aside class="w-full">
+  <a href="/cinema/babies-screening/"
+     class="dim"
+     title="Babies Screenings">
+    <div class="aspect-10/8 overflowh-hidden">
+      <img src="/media/images/Babies-Screenings.2e16d0ba.fill-325x260-c0.jpg"
+     srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="
+     data-srcset="/media/images/Babies-Screenings.2e16d0ba.fill-325x260-c0.jpg 325w,
+     /media/images/Babies-Screenings.2e16d0ba.fill-650x520-c0.jpg 650w,
+     /media/images/Babies-Screenings.2e16d0ba.fill-1300x1040-c0.jpg 1300w , /media/images/Babies-Screenings.2e16d0ba.fill-2600x2080-c0.jpg 2600w "
+     alt="Babies Screenings"
+     class="lazy block w-full"
+     x-cloak
+     x-data="lazy"
+     x-bind="image"
+       data-sizes="auto" @resize.window.debounce="setSizes"
+      />
+<noscript>
+  <img src="/media/images/Babies-Screenings.2e16d0ba.fill-325x260-c0.jpg"
+       alt="Babies Screenings"
+       class="block w-full" />
+</noscript>
+    </div>
+  </a>
+</aside>
+            </div>
+        </div>
+      </div>
+    </div>
+  </main>
+  <footer id="footer" class="relative overflow-hidden bg-gray-700 text-white">
+    <div class="relative z-10 overflow-hidden text-center">
+      <div class="container my-4">
+        <div class="md:flex md:justify-between">
+          <div class="md:w-1/3 md:text-left">
+            <address class="my-8 not-italic uppercase md:my-4">
+              <strong class="text-lg">Broadway Cinema &amp; Theatre</strong>
+              <br />
+              Eastcheap
+              <br />
+              Letchworth Garden City
+              <br />
+              SG6 3DD
+            </address>
+              <p class="font-bold">
+                <a href="tel:01462 681088" class="dim text-white">01462 681088</a>
+              </p>
+          </div>
+          <div class="md:w-1/3"><ul class="my-10 flex justify-center">
+  <li class="mx-3">
+    <a href="https://twitter.com/Broadway_Cinema"
+       rel="noopener"
+       target="_blank"
+       title="Twitter"
+       class="dim block text-white">
+      <span class="icon h-8 w-8" aria-hidden="true"></span>
+      <span class="sr-only">Twitter</span>
+    </a>
+  </li>
+  <li class="mx-3">
+    <a href="https://www.facebook.com/broadwaycinemalgc"
+       rel="noopener"
+       target="_blank"
+       title="Facebook"
+       class="dim block text-white">
+      <span class="icon h-8 w-8" aria-hidden="true">
+      </span>
+      <span class="sr-only">Facebook</span>
+    </a>
+  </li>
+  <li class="mx-3">
+    <a href="https://www.instagram.com/broadway_cinema_theatre/"
+       rel="noopener"
+       target="_blank"
+       title="Instagram"
+       class="dim block text-white">
+      <span class="icon h-8 w-8" aria-hidden="true"></span>
+      <span class="sr-only">Instagram</span>
+    </a>
+  </li>
+</ul>
+</div>
+          <div class="md:w-1/3 md:text-right">
+            <p class="text-xs">
+              A charitable service of
+              <br />
+              <img src="/static/images/logos/letchworth-garden-city-heritage-foundation-white.4860b247c0f9.svg"
+                   alt="Letchworth Garden City Heritage Foundation"
+                   class="my-2 inline-block h-16 w-28" />
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="mx-auto my-6 max-w-6xl border-t border-white/25"></div>
+<ul class="my-6">
+    <li class="m-2 inline-block">
+      <a href="https://www.broadway-letchworth.com/your-visit/about-us/contact-form/"
+         class="dim block text-white">Contact Us</a>
+    </li>
+    <li class="m-2 inline-block">
+      <a href="https://www.broadway-letchworth.com/cookies-policy/"
+         class="dim block text-white">Cookies Policy</a>
+    </li>
+    <li class="m-2 inline-block">
+      <a href="https://www.broadway-letchworth.com/terms-conditions/"
+         class="dim block text-white">Terms &amp; Conditions</a>
+    </li>
+    <li class="m-2 inline-block">
+      <a href="https://www.broadway-letchworth.com/privacy-policy/"
+         class="dim block text-white">Privacy Policy</a>
+    </li>
+    <li class="m-2 inline-block">
+      <a href="https://www.broadway-letchworth.com/accessibility/"
+         class="dim block text-white">Accessibility</a>
+    </li>
+</ul>
+      <p class="my-8">&copy; 2026 Letchworth Garden City Heritage Foundation</p>
+    </div>
+    <div class="clip-circle-1 md:clip-ellipse-2 absolute z-0 inset-0 bg-gray-800"></div>
+  </footer>
+  </body>
+</html>
