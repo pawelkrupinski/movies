@@ -353,3 +353,4 @@ repochecks:deploy.PrecheckBuildCachePlanSpec	.github/workflows/precheck-build-ca
 worker:tools.RoundKeyBudgetCoverageSpec	identity/src/main/scala/services/identity/agreement/* identity/src/test/scala/services/identity/agreement/*	holds every round key shape of the agreement stage to a budget scenario: reads the agreement sources and the budgets spec
 worker:services.lookupfill.VenueDetailsSpec	test/resources/fixtures/flicks/www.flicks.us/movie/a-night-at-the-opera.html
 worker:services.identity.adapters.IdentityAgreementMetricsSpec	*/src/main/scala/*
+repochecks:deploy.HashFilesInputsSpec	.github/workflows/* ios/Package.swift
