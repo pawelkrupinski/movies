@@ -280,7 +280,7 @@ object FilterDescription {
 
   private val CinemaFilter = CheckboxFilter(
     parameter  = "cinema",
-    universeOf = (city, schedules) => MovieControllerService.listedVenues(city, schedules).cinemaDisplayNames.toSet,
+    universeOf = (city, _) => city.cinemaDisplayNames.toSet,
     includedSingularPreposition = Localized("w ", "at ", "en ", "im "),
     includedPluralPreposition   = Localized("w ", "at ", "en ", "in "),
     excludedPreposition         = Localized("bez ", "without ", "sin ", "ohne "),
