@@ -332,8 +332,7 @@ def main(argv: List[str]) -> int:
         sys.stdout.write(json.dumps(records, indent=1) + "\n")
         return 0
     found = [e for sha, day, touched in commits_since(git, args.since, rev) if (e := listed(sha, day, touched, rev, repo)) is not None]
-    agentctl = exception_reviews.find_agentctl(os.environ, os.path.expanduser("~"), os.path.isfile)
-    reviews = exception_reviews.read_reviews(tool_git.shared_runner(), os.environ, agentctl)
+    reviews = exception_reviews.read_reviews(git.runner, git.env, exception_reviews.agentctl_path(git.env))
     sys.stdout.write(listing(found, args.since, rev, reviews))
     return 0
 

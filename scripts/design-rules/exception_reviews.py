@@ -5,14 +5,14 @@ reviewed commit:
 
   {"sha": FULL SHA, "review": ID, "verdict": "ACCEPT" | "REWORK" | null (no verdict yet), "by": WHO, "why": TEXT, "fix": TEXT}
 
-No agentctl on the machine (a CI runner), a command that fails or JSON that does not parse is NO REVIEWS: every escape
-reads "not reviewed", never an error (a report, never a gate)."""
+No agentctl on the machine (a CI runner: the runner answers 127), a command that fails or JSON that does not parse is NO
+REVIEWS: every escape reads "not reviewed", never an error (a report, never a gate)."""
 from __future__ import annotations
 
 import json
 import os
 import sys
-from typing import Callable, Dict, Mapping, NamedTuple, Optional
+from typing import Dict, Mapping, NamedTuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 import tool_process  # noqa: E402
@@ -41,12 +41,15 @@ def parse_reviews(text: str) -> Dict[str, Review]:
             for r in rows if isinstance(r, dict) and r.get("sha")}
 
 
-def read_reviews(runner: tool_process.Runner, env: Mapping[str, str], agentctl: Optional[str]) -> Dict[str, Review]:
+def reviews_of(code: int, stdout: str) -> Dict[str, Review]:
+    """What a finished `exception list` call says: its reviews, none when it failed (a missing agentctl is exit 127)."""
+    return parse_reviews(stdout) if code == 0 else {}
+
+
+def read_reviews(runner: tool_process.Runner, env: Mapping[str, str], agentctl: str) -> Dict[str, Review]:
     """The reviews agentctl holds ({} with no agentctl, a failing call or unreadable output)."""
-    if not agentctl:
-        return {}
     done = runner.capture(tool_process.Command([agentctl, "exception", "list", "--all", "--json"], env, timeout=TIMEOUT))
-    return parse_reviews(done.stdout) if done.code == 0 else {}
+    return reviews_of(done.code, done.stdout)
 
 
 def clipped(text: str) -> str:
@@ -65,7 +68,6 @@ def review_line(sha: str, reviews: Mapping[str, Review]) -> str:
     return f"review: {review.verdict} by {review.by or '?'} -- {clipped(review.why)}{fix}"
 
 
-def find_agentctl(env: Mapping[str, str], home: str, is_file: Callable[[str], bool]) -> Optional[str]:
-    """The agentctl to ask: $AGENTCTL, else ~/bin/agentctl when it exists (`is_file`, the caller's check), else None."""
-    default = os.path.join(home, "bin", "agentctl")
-    return env.get("AGENTCTL") or (default if is_file(default) else None)
+def agentctl_path(env: Mapping[str, str]) -> str:
+    """The agentctl to ask: $AGENTCTL, else ~/bin/agentctl (a runner that cannot find it answers 127: no reviews)."""
+    return env.get("AGENTCTL") or os.path.join(env.get("HOME", "."), "bin", "agentctl")
