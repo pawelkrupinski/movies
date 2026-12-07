@@ -5,9 +5,8 @@ import org.scalatest.matchers.should.Matchers
 
 /**
  * A call that forgets the ledger of its scrape does not compile, so a page failure is never dropped by omission: the
- * scrape contract's methods that take one have no default for it. (A spec source has the unread ledger pre-imported --
- * `UnreadLedger` -- so a snippet type-checked here would find it; the compiler's own default-argument getters, which
- * exist exactly when a default does, are what is read instead.)
+ * scrape contract's methods that take one have no default for it. (The compiler's own default-argument getters, which
+ * exist exactly when a default does, are what is read.)
  */
 class ListingLedgerRequiredSpec extends AnyFlatSpec with Matchers {
 

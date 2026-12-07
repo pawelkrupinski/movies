@@ -5,6 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.ScriptedCinemaScraper
 import services.cinemas.ScriptedCinemaScraper.OneMovie
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.RetryingCinemaScraper
 
 import scala.concurrent.duration._

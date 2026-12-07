@@ -5,6 +5,7 @@ import org.scalatest.OptionValues
 import clients.tools.{FakeHttpFetch, FixtureFile, ScriptedByUrlHttpFetch}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{WebediaMarket, WebediaShowtimesClient, WebediaShowtimesPage}
 
 import java.time.{LocalDate, LocalDateTime}

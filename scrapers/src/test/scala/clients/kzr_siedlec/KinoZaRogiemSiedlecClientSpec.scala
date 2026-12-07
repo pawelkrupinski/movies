@@ -5,6 +5,7 @@ import clients.tools.{FakeHttpFetch, FilmPages}
 import org.scalatest.matchers.should.Matchers
 import models.KinoZaRogiemSiedlec
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoZaRogiemSiedlecClient
 
 import java.time.{LocalDate, LocalDateTime}

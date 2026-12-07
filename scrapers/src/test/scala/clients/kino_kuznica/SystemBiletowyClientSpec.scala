@@ -7,6 +7,7 @@ import clients.tools.FakeHttpFetch
 import models._
 import org.scalatest.flatspec.AnyFlatSpec
 import play.api.libs.json.JsString
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.{EventCategory, Institution, SystemBiletowyClient, VisualSoftPortal}
 
 import java.time.LocalDateTime

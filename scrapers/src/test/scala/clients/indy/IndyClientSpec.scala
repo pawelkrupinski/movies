@@ -9,6 +9,7 @@ import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.Json
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.{IndyClient, IndyShowingsParser}
 import services.identity.vocabulary.CatalogueSources
 import tools.HttpFetch

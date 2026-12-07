@@ -5,6 +5,7 @@ import clients.tools.FakeHttpFetch
 import models.{KinoLuna, KinoOskard, Showtime}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.Bilety24Client
 
 import java.time.LocalDateTime

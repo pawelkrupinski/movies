@@ -1,5 +1,6 @@
 package clients.flicks
 
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.EmptyListing
 import models.UkRoster
 import org.scalatest.OptionValues

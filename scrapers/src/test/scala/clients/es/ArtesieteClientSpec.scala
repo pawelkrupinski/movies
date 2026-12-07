@@ -5,6 +5,7 @@ import models.{Cinema, CinemaMovie, SpanishRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.es.{ArtesieteClient, ArtesieteParser}
 
 import java.time.{LocalDate, LocalDateTime}

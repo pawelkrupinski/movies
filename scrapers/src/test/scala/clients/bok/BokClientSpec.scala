@@ -4,6 +4,7 @@ import org.scalatest.matchers.should.Matchers
 import models.{KinoGlebocka66, KinoNaBoku, Showtime}
 import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.BokClient
 
 import java.time.{LocalDate, LocalDateTime}

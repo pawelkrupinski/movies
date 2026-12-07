@@ -4,6 +4,7 @@ import clients.tools.ScriptedByUrlHttpFetch
 import models.{Cinema, CinemaMovie, KinoMikro}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{CinemaScraper, ListingLedger}
 import services.cinemas.de.GermanFeed
 import services.fallback.{FallbackEvent, FallbackState, FallbackStore, InMemoryFallbackStore}

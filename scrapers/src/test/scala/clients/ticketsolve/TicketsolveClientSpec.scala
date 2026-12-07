@@ -5,6 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.OptionValues
 import clients.tools.{FakeHttpFetch, FixtureFile}
 import models.UkRoster
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.TicketsolveClient
 
 import java.time.{LocalDate, LocalDateTime}

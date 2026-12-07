@@ -5,6 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.UptimeMonitor
 import services.cinemas.ScriptedCinemaScraper.{NoShowtimes, OneMovie}
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{CinemaScraper, FallbackAfter, FirstAnsweringScraper, ListingLedger, ListingReads, SourceFallbackScraper}
 import services.fallback.InMemoryFallbackStore
 

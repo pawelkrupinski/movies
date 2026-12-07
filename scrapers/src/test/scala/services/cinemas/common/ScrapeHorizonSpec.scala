@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.time.{LocalDate, YearMonth}
+import services.cinemas.UnreadLedger.unreadLedger
 
 /** The horizon walk tolerates a probe failing — a blip reads as a blank step — but a
  *  walk in which EVERY probe failed is a dead source, and must fail rather than hand the

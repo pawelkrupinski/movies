@@ -1,6 +1,7 @@
 package clients.vue
 
 import java.util.concurrent.atomic.AtomicBoolean
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.ListingFeed
 import clients.tools.{FakeHttpFetch, FixtureFile, RequestLogHttpFetch}
 import models.UkRoster

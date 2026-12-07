@@ -1,5 +1,6 @@
 package clients.us
 
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.ListingFeed
 import clients.tools.FakeHttpFetch
 import models.{Cinema, CinemaMovie, UsRoster}

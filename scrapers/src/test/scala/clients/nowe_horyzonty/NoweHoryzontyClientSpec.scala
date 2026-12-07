@@ -4,6 +4,7 @@ import org.scalatest.matchers.should.Matchers
 import models.{KinoNoweHoryzonty, Showtime}
 import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.FilmDetail
 import services.cinemas.pl.NoweHoryzontyClient
 import services.cinemas.common.ScrapeHorizon

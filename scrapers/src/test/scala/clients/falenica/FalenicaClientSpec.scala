@@ -4,6 +4,7 @@ import models.{Showtime, StacjaFalenica}
 import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.FalenicaClient
 
 import java.time.LocalDateTime

@@ -1,5 +1,6 @@
 package clients.webedia
 
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.EmptyListing
 import clients.tools.{FakeHttpFetch, FixtureFile, ScriptedByUrlHttpFetch}
 import models.SpanishCinema

@@ -4,6 +4,7 @@ import clients.tools.FakeHttpFetch
 import models.{Multikino, MultikinoZloteTarasy}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.MultikinoClient
 import services.movies.SingleCountryNormalizer.titleNormalizer
 

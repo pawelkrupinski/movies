@@ -5,6 +5,7 @@ import models.{KinoPlon, KinoSokolniaKepno}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.{IksorisOrigin, IksorisRepertoireClient}
 import tools.HttpStatusException
 

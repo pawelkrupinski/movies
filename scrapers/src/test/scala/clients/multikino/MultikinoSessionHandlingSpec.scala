@@ -3,6 +3,7 @@ package clients.multikino
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import tools.HttpFetch
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.MultikinoClient
 
 import scala.collection.mutable

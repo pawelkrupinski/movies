@@ -4,6 +4,7 @@ import clients.tools.FakeHttpFetch
 import models.{KinoKameralne, KinoKryterium, KinoOstrovia, VenueClock}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.{CinemaEgress, PolishScraperCatalog}
 import services.cinemas.pl.{PolishVenue, PolishVenueRegistry}
 import services.movies.SingleCountryNormalizer.titleNormalizer

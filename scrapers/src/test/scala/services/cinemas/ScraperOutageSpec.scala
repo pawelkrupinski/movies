@@ -5,6 +5,7 @@ import tools.SpecTimeouts
 import clients.tools.FailingHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.CinemaScraper
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import tools.CachingDetailFetch

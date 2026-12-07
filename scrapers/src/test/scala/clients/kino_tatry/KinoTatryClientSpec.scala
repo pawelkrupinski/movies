@@ -5,6 +5,7 @@ import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch}
 import models.KinoTatry
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoTatryClient
 
 import java.time.{LocalDate, LocalDateTime}

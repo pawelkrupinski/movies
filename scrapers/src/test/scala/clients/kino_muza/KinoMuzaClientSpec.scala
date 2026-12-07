@@ -5,6 +5,7 @@ import org.jsoup.Jsoup
 import clients.tools.{FakeHttpFetch, FixtureFile}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoMuzaClient
 
 import java.time.LocalDateTime

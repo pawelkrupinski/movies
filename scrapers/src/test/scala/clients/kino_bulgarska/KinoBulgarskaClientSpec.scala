@@ -4,6 +4,7 @@ import models.{KinoBulgarska, Showtime}
 import clients.tools.FakeHttpFetch
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{DetailFetchOutcome, FilmDetail}
 import services.cinemas.pl.KinoBulgarskaClient
 

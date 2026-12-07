@@ -4,6 +4,7 @@ import org.scalatest.matchers.should.Matchers
 import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import tools.GetOnlyHttpFetch
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.HeliosClient
 
 import java.util.concurrent.CompletableFuture

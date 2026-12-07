@@ -6,6 +6,7 @@ import tools.HttpStatusException
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import models.KinoPatria
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoPatriaClient
 
 import java.time.{LocalDate, LocalDateTime}

@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import clients.tools.FakeHttpFetch
 import models.{KinoPort, Showtime}
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoPortClient
 
 import java.time.{LocalDate, LocalDateTime}

@@ -7,6 +7,7 @@ import play.api.libs.json.Json
 import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.{BiletynaClient, BiletynaPlacePage}
 import java.time.LocalDateTime
 

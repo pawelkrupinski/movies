@@ -3,6 +3,7 @@ package services.cinemas
 import services.cinemas.ScriptedCinemaScraper.{NoShowtimes, OneMovie}
 import services.alerts.FallbackAlert
 import models.{Cinema, CinemaMovie, Multikino, UkRoster}
+import services.cinemas.UnreadLedger.unreadLedger
 import services.fallback.{FallbackEvent, FallbackState, InMemoryFallbackStore}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec

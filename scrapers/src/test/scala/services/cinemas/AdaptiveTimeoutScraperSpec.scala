@@ -9,6 +9,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.OptionValues._
 import org.scalatest.flatspec.AnyFlatSpec
 import services.cinemas.ScriptedCinemaScraper.OneMovie
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{AdaptiveTimeoutScraper, CineamoClient, CinemaScraper}
 
 import java.time.LocalDate

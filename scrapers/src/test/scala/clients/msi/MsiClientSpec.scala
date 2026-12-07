@@ -7,6 +7,7 @@ import org.scalatest.OptionValues
 import tools.HttpStatusException
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.MsiClient
 import services.cinemas.common.ScrapeHorizon
 

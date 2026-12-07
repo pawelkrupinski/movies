@@ -2,6 +2,7 @@ package clients.tools
 
 import models._
 import tools.RealHttpFetch
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas._
 import services.cinemas.pl.{CinemaCityClient, HeliosClient, HeliosVenues, KinoZorzaClient, MultikinoClient}
 

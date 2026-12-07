@@ -5,6 +5,7 @@ import models.{CinemaMovie, GermanCinema}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.LoneElement
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{KinoheldClient, ListingReads}
 import services.identity.measures.SourceReliability
 import tools.HttpFetch

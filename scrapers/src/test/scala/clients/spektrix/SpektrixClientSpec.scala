@@ -6,6 +6,7 @@ import org.scalatest.OptionValues
 import clients.tools.FakeHttpFetch
 import models.UkRoster
 import play.api.libs.json.{JsObject, Json}
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.SpektrixClient
 
 import java.time.{LocalDate, LocalDateTime}

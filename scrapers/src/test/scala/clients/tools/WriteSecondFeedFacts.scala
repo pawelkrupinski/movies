@@ -1,6 +1,7 @@
 package clients.tools
 
 import models.GermanCinema
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{CineamoClient, KinoheldClient, KinoheldVenue}
 import tools.{HostWait, PacedHttpFetch, RealHttpFetch, Sleep}
 

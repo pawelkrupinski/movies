@@ -4,6 +4,7 @@ import clients.tools.FakeHttpFetch
 import models.{CinemaCityChain, CinemaCityKinepolis, CinemaCityPoznanPlaza}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.DayChunks
 import services.cinemas.pl.{CinemaCityClient, CinemaCityScraper}
 import services.movies.SingleCountryNormalizer.titleNormalizer

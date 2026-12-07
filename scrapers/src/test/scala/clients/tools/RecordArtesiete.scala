@@ -1,6 +1,7 @@
 package clients.tools
 
 import models.SpanishRoster
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.es.{ArtesieteClient, ArtesieteParser}
 import tools.RealHttpFetch
 

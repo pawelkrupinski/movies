@@ -4,6 +4,7 @@ import models.{KinoKepa, Showtime}
 import org.scalatest.matchers.should.Matchers
 import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.PromKepaClient
 
 import java.time.LocalDateTime

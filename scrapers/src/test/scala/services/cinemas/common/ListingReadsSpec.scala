@@ -5,6 +5,7 @@ import models.{CinemaMovie, KinoMuza, Movie, Multikino, Showtime}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.StubCinemaScraper
+import services.cinemas.UnreadLedger.unreadLedger
 import services.scrapes.InMemoryScrapeArchiveRepository
 
 import java.io.IOException

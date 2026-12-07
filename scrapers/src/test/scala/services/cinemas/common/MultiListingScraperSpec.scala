@@ -4,6 +4,7 @@ import models.{Cinema, CinemaMovie, KinoKoneckieCentrumKultury, Movie, Showtime}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.StubCinemaScraper
+import services.cinemas.UnreadLedger.unreadLedger
 
 import java.time.LocalDateTime
 

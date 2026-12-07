@@ -1,6 +1,7 @@
 package clients.tools
 
 import models.GermanRoster
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.KinoprogrammClient
 import tools.{HostWait, PacedHttpFetch, RealHttpFetch, Sleep}
 

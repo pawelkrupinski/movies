@@ -5,6 +5,7 @@ import clients.tools.FakeHttpFetch
 import models.{KinoBCK, KinoKulturaBelchatow, KinoRCKDrzewica}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.{IksorisBookingClient, IksorisBookingPage, IksorisOrigin}
 
 import java.time.LocalDateTime

@@ -5,6 +5,7 @@ import models.UkRoster
 import org.scalatest.{LoneElement, OptionValues}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.ScrapeHorizon
 import services.cinemas.uk.{CurzonClient, CurzonParser, VistaAuthHarvester, VistaBearer, VistaChain, VistaOcapi}
 

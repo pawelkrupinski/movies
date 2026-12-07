@@ -5,6 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import models.{Cinema, Multikino}
 import org.scalatest.flatspec.AnyFlatSpec
 import services.UptimeMonitor
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{RetryingCinemaScraper, ScrapeOutcome, ScrapeOutcomeListener, UptimeRecordingScraper}
 
 import scala.concurrent.duration._

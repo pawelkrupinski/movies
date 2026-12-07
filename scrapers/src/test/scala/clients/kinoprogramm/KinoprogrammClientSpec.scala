@@ -4,6 +4,7 @@ import clients.tools.{FakeHttpFetch, FixtureFile, WriteKinoprogramm}
 import models.{Cinema, GermanRoster}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.KinoprogrammClient
 import tools.{GetOnlyHttpFetch, HttpFetch}
 

@@ -10,6 +10,7 @@ import java.time.LocalDate
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters._
 import scala.util.Try
+import services.cinemas.UnreadLedger.unreadLedger
 
 /**
  * The diagnostic catalogue (`FilmwebDiff`) reaches the venues that refuse a datacenter runner —

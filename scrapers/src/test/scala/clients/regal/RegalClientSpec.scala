@@ -5,6 +5,7 @@ import models.{Cinema, UsRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.us.{RegalClient, RegalParser, RegalVenues}
 
 import java.time.{LocalDate, LocalDateTime}

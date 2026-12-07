@@ -6,6 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.nio.charset.StandardCharsets
+import services.cinemas.UnreadLedger.unreadLedger
 
 /** Every UK venue's sources, read from `generated/uk-sources/sources.tsv` (`data/uk/scripts/generate_roster.py`)
  *  through [[UkFeed.parse]] into [[UkSourcesData]]. */

@@ -6,6 +6,7 @@ import com.github.benmanes.caffeine.cache.Ticker
 import models._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.{BiletynaClient, BiletynaNationalFeed, BiletynaPlacePage}
 import tools.HttpFetch
 

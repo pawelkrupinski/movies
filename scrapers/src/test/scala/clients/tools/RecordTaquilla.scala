@@ -2,6 +2,7 @@ package clients.tools
 
 import models.SpanishRoster
 import play.api.libs.json._
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.es.{TaquillaClient, TaquillaVenue}
 import tools.RealHttpFetch
 

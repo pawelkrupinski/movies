@@ -6,6 +6,7 @@ import clients.tools.{ConstantHttpFetch, FailingHttpFetch, FakeHttpFetch}
 import tools.{HttpFetch, RefusedRedirectException, UnexpectedBodyException}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoKreskaClient
 
 import java.net.URI

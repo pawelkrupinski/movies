@@ -6,6 +6,7 @@ import models.KinoAwangarda2
 import tools.HttpStatusException
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoAwangarda2Client
 
 import java.time.{LocalDate, LocalDateTime}

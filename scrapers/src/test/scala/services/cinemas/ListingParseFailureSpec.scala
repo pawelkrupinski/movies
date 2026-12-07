@@ -4,6 +4,7 @@ import clients.tools.{ConstantHttpFetch, UrlFragmentHttpFetch}
 import models.{CinemaCityPoznanPlaza, KinoDiana, KinoFarys, KinoJOK, KinoLen}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.{BiletynaClient, BiletynaPlacePage, Cinema1Client, CinemaCityClient, FilmwebShowtimesClient, Institution, KinoCentrumCswClient, KinoJOKClient, SystemBiletowyClient, VisualSoftPortal}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 

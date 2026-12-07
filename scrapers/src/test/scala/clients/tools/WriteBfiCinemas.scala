@@ -3,6 +3,7 @@ package clients.tools
 import models._
 import org.jsoup.Jsoup
 import tools.RealHttpFetch
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.{BfiCinemasClient, BfiProgramme}
 
 import java.nio.charset.StandardCharsets.UTF_8

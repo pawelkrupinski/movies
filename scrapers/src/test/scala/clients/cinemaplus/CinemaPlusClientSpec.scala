@@ -5,6 +5,7 @@ import models.UsRoster
 import org.scalatest.{LoneElement, OptionValues}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.ListingReads
 import services.cinemas.us.CinemaPlusClient
 

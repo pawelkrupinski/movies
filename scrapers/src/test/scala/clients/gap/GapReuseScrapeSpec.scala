@@ -4,6 +4,7 @@ import org.scalatest.matchers.should.Matchers
 import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import models.{Cinema, CinemaMovie, HeliosOutletPark, KinoCkLublin, KinoWisla}
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.{Bilety24Client, HeliosClient, HeliosVenues, NoveKinoClient}
 
 import java.time.LocalDate

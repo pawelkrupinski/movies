@@ -5,6 +5,7 @@ import clients.tools.{FakeHttpFetch, PatchedHttpFetch}
 import models.{KinoCKiTIlza, KinoDKGora, KinoJaworzyna, KinoMeduza, KinoMilenium, KinoOpolanka, KinoRadosc, KinoRejs, KinoStarowka, KinoTon, KinoWielickaMediateka, KinoZaciszeWasosz}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.EkobiletClient
 
 import java.time.{LocalDate, LocalDateTime}
