@@ -244,7 +244,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/stress_races.py` | Run the race / concurrency harnesses many times over, to surface the interleavings a single CI run almost never meets. | `scripts/ci/stress_races.py` | 1 tool | stress_races_test.py | Python |
 | `scripts/ci/timings_poller.py` | Report every completed GitHub Actions run's timings to Prometheus from outside Actions (monitoring-1's timer) | `scripts/ci/timings_poller.py` | wf identity-drift-explorer; 3 tools | timings_poller_test.py | Python |
 | `scripts/ci/trailers.py` | THE TRAILER PLACEMENT RULE: git reads a `Key: value` line as a trailer only in the message's final trailer block -- | `python3 scripts/ci/trailers.py` | hook commit-msg, post-commit, pre-push; skill CLAUDE.md; 39 tools | trailers_test.py | Python |
-| `scripts/ci/tree-unchanged.sh` | A test run must leave every checked-in file exactly as it found it | `scripts/ci/tree-unchanged.sh` | wf ci, discover-cinemas | - | KEEP |
+| `scripts/ci/tree-unchanged.sh` | A test run must leave every checked-in file exactly as it found it | `scripts/ci/tree-unchanged.sh` | wf ci | - | KEEP |
 | `scripts/ci/trend_events.py` | A run as flat JSON events for VictoriaLogs and back (scripts/ci/ci_trends.py's `export`; the schema is in | `imported` | 3 tools | - | Python |
 | `scripts/ci/trend_export.py` | The collector (scripts/ci/ci_trends.py `export`, run on ci-runner every few minutes): every completed run of the | `imported` | 1 tool | - | Python |
 | `scripts/ci/trend_format.py` | The text the trend tools print (scripts/ci/ci_trends.py): minutes and shares, the `report` aggregate and its per-run | `imported` | 2 tools | - | Python |
