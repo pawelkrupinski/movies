@@ -1,0 +1,83 @@
+# UNIT TESTS FOR THE ERROR-LINE RATE RULES (app-errors.rules). The series is a counter of ERROR lines per tier
+# (services.metrics.LogLevelMetrics), seeded at 0, so every reading here starts from 0 and the rule is `increase()` over
+# an hour held for a while. The worker's floor is 20 an hour held 30 minutes, the web's 5 an hour held 15 minutes.
+rule_files:
+  - ../../nix/files/monitoring/rules/app-errors.rules
+
+evaluation_interval: 1m
+
+tests:
+  # A QUIET WORKER LOGS A STRAY ERROR NOW AND THEN, which is what the floor is for: 10 in an hour (a transient host
+  # down for one scrape) must not page, however long it lasts; WARN lines never count.
+  - interval: 1m
+    name: a few errors an hour and a stream of warnings stay quiet
+    input_series:
+      - series: 'kinowo_worker_log_events_total{level="error",country="de",job="kinowo-worker"}'
+        values: '0+0.1x180'
+      - series: 'kinowo_worker_log_events_total{level="warn",country="de",job="kinowo-worker"}'
+        values: '0+50x180'
+      - series: 'kinowo_web_log_events_total{level="error",country="pl",job="kinowo-web"}'
+        values: '0x180'
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: WorkerErrorLogRate
+        exp_alerts: []
+      - eval_time: 3h
+        alertname: WebErrorLogRate
+        exp_alerts: []
+
+  # A CAUSE THAT REPEATS: two ERROR lines a minute (120 an hour) from minute 60 on, on the PL worker only (DE logged six
+  # and stopped). It is over the floor from minute 61 and fires once it has held 30 minutes.
+  - interval: 1m
+    name: a worker logging errors at a sustained rate fires, for that country only
+    input_series:
+      - series: 'kinowo_worker_log_events_total{level="error",country="pl",job="kinowo-worker"}'
+        values: '0x60 0+2x120'
+      - series: 'kinowo_worker_log_events_total{level="error",country="de",job="kinowo-worker"}'
+        values: '0+1x6 6+0x174'
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: WorkerErrorLogRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              domain: pipeline
+              country: pl
+              job: kinowo-worker
+              level: error
+            exp_annotations:
+              summary: "pl worker is logging ERROR lines at a sustained rate"
+              description: >-
+                The value is the ERROR lines this worker logged in the last hour (the rule's floor is 20 an hour, held for
+                30 minutes). An ERROR is a failure that needs someone to act -- retries exhausted, a task dropped, a failed
+                write, an undecodable document, an unexpected exception -- not one the code already handles. Read them:
+                LogsQL `{tier="worker",country="pl"} level:ERROR` in VictoriaLogs, grouped by
+                `| stats by (logger) count()` for the source that dominates. A rate that holds is one cause repeating
+                (a host down for a whole scrape, a parser that now reads a page differently), rarely many.
+      # 19 minutes into the breach, it has not held 30 yet
+      - eval_time: 80m
+        alertname: WorkerErrorLogRate
+        exp_alerts: []
+
+  - interval: 1m
+    name: a web pod logging more than five errors an hour fires once it has held fifteen minutes
+    input_series:
+      - series: 'kinowo_web_log_events_total{level="error",country="pl",job="kinowo-web"}'
+        values: '0x60 0+1x120'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: WebErrorLogRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              domain: serving
+              country: pl
+              job: kinowo-web
+              level: error
+            exp_annotations:
+              summary: "pl web is logging ERROR lines at a sustained rate"
+              description: >-
+                The value is the ERROR lines this web pod logged in the last hour (the rule's floor is 5 an hour, held for
+                15 minutes). An ERROR is a failure that needs someone to act: a failed write, an unexpected exception, a
+                read-model row it cannot decode. Read them: LogsQL `{tier="web",country="pl"} level:ERROR` in
+                VictoriaLogs, grouped by `| stats by (logger) count()`.

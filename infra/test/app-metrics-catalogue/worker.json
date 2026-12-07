@@ -86,6 +86,7 @@
     {"name": "kinowo_worker_identity_take_reversals", "tier": "worker", "type": "counter", "sample": "kinowo_worker_identity_take_reversals_total", "boot": "0", "labels": {}},
     {"name": "kinowo_worker_identity_takes", "tier": "worker", "type": "gauge", "sample": "kinowo_worker_identity_takes", "boot": "0", "labels": {"basis": ["Agreed", "BelowThreshold", "Broadcast", "Catalogue", "Corrected", "Event", "Filled", "NoCandidate", "NoEvidence", "OwnMatch", "Pinned", "PooledMatch", "Poster", "Vetoed", "Withdrawn"]}},
     {"name": "kinowo_worker_integration_enabled", "tier": "worker", "type": "gauge", "sample": "kinowo_worker_integration_enabled", "boot": "none", "labels": {}},
+    {"name": "kinowo_worker_log_events", "tier": "worker", "type": "counter", "sample": "kinowo_worker_log_events_total", "boot": "0", "labels": {"level": ["error", "warn"]}},
     {"name": "kinowo_worker_mongo_unauthorized", "tier": "worker", "type": "counter", "sample": "kinowo_worker_mongo_unauthorized_total", "boot": "none", "labels": {}},
     {"name": "kinowo_worker_mongo_write_errors", "tier": "worker", "type": "counter", "sample": "kinowo_worker_mongo_write_errors_total", "boot": "none", "labels": {}},
     {"name": "kinowo_worker_movie_change_events", "tier": "worker", "type": "counter", "sample": "kinowo_worker_movie_change_events_total", "boot": "0", "labels": {"op": ["delete", "insert", "other", "replace", "update"]}},

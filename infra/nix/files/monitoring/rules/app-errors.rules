@@ -1,0 +1,53 @@
+---
+# THE APPLICATIONS' ERROR LINES -- the one alert that reads the log level.
+#
+# WHY IT EXISTS (the owner, 2026-12-07). A 14-day review of prod logs found ZERO ERROR lines from the app pods: every failure
+# was logged at WARN, real bugs included (Filmweb ratings retrying forever, Ocine HTML answered as JSON), so no error-level
+# query or alert could ever fire. CLAUDE.md "Log levels" now says what ERROR is -- a failure that needs someone to act
+# (an unexpected exception, retries exhausted or a give-up, an unexpected response, a failed write, lost data, a broken
+# invariant) -- and the code was reclassified to it. This rule is the other half: an ERROR is a page, so a rate of them
+# that holds is one.
+#
+# THE SERIES is `kinowo_<tier>_log_events_total{level}`, counted in-process by an appender on the root logger
+# (services.metrics.LogLevelMetrics) and scraped like every other family: the scrape labels it with the app's country, and
+# both levels are seeded at 0 so the first ERROR is an increase from 0.
+#
+# THE THRESHOLDS come from the reclassification's own history, not a guess. The lines the worker raised to ERROR, counted
+# over the 14 days to 2026-12-07 in VictoriaLogs (their WARN twins), and replayed as a rolling-hour count held for 30
+# minutes: more than 20 an hour fires 21 episodes in 14 days over the five workers (PL 10, UK 4, US 3, DE 2, ES 2: 10.4
+# firing hours on PL, 1.5 or fewer on each other country); more than 10 an hour would fire 76 (PL 49), more than 40 only
+# PL's 8. PL is the standing source: its retries-exhausted give-ups ran in 316 of the 336 hours,
+# and it fires until its cause is fixed, which is the point of the rule. The web raised nothing it logged in those 14 days,
+# so its floor is low: more than 5 an hour, held for 15 minutes.
+groups:
+  - name: app-errors
+    rules:
+      - alert: WorkerErrorLogRate
+        expr: increase(kinowo_worker_log_events_total{level="error"}[1h]) > 20
+        for: 30m
+        labels:
+          severity: warning
+          domain: pipeline
+        annotations:
+          summary: "{{ $labels.country }} worker is logging ERROR lines at a sustained rate"
+          description: >-
+            The value is the ERROR lines this worker logged in the last hour (the rule's floor is 20 an hour, held for
+            30 minutes). An ERROR is a failure that needs someone to act -- retries exhausted, a task dropped, a failed
+            write, an undecodable document, an unexpected exception -- not one the code already handles. Read them:
+            LogsQL `{tier="worker",country="{{ $labels.country }}"} level:ERROR` in VictoriaLogs, grouped by
+            `| stats by (logger) count()` for the source that dominates. A rate that holds is one cause repeating
+            (a host down for a whole scrape, a parser that now reads a page differently), rarely many.
+
+      - alert: WebErrorLogRate
+        expr: increase(kinowo_web_log_events_total{level="error"}[1h]) > 5
+        for: 15m
+        labels:
+          severity: warning
+          domain: serving
+        annotations:
+          summary: "{{ $labels.country }} web is logging ERROR lines at a sustained rate"
+          description: >-
+            The value is the ERROR lines this web pod logged in the last hour (the rule's floor is 5 an hour, held for
+            15 minutes). An ERROR is a failure that needs someone to act: a failed write, an unexpected exception, a
+            read-model row it cannot decode. Read them: LogsQL `{tier="web",country="{{ $labels.country }}"} level:ERROR` in
+            VictoriaLogs, grouped by `| stats by (logger) count()`.

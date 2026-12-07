@@ -372,6 +372,9 @@ lazy val common = (project in file("common"))
       prometheusCore,
       prometheusText,
       prometheusJvm,
+      // The log-level counter's appender (services.metrics.LogLevelMetrics) is a logback class. Provided: the
+      // worker declares logback itself and the web gets it from Play, so common names the API without shipping a copy.
+      logbackClassic % Provided,
       // common's test config covers ONLY its own specs (models, codecs, Mongo,
       // DaemonExecutors, …) — the shared fakes live in `testkit`, not here, so
       // common's test surface stays lean and self-contained.

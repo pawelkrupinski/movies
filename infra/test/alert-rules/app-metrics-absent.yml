@@ -23,6 +23,8 @@ tests:
     values: '0x30'
   - series: kinowo_web_http_request_duration_seconds_count{job="kinowo-web",country="pl"}
     values: '0x30'
+  - series: kinowo_web_log_events_total{job="kinowo-web",country="pl"}
+    values: '0x30'
   - series: kinowo_web_mongo_unauthorized_total{job="kinowo-web",country="pl"}
     values: '0x30'
   - series: kinowo_web_mongo_write_errors_total{job="kinowo-web",country="pl"}
@@ -88,6 +90,8 @@ tests:
   - series: kinowo_worker_identity_take_reversals_total{job="kinowo-worker",country="pl"}
     values: '0x30'
   - series: kinowo_worker_integration_enabled{job="kinowo-worker",country="pl"}
+    values: '0x30'
+  - series: kinowo_worker_log_events_total{job="kinowo-worker",country="pl"}
     values: '0x30'
   - series: kinowo_worker_mongo_unauthorized_total{job="kinowo-worker",country="pl"}
     values: '0x30'
@@ -223,6 +227,17 @@ tests:
           for this country for 15m. Every web metric family exists from boot, so this is a fault, not a quiet day: the family
           was unwired, renamed, or the class that writes it is no longer built. Until it is back these alerts read nothing
           and cannot fire: web-latency.rules WebEndpointLatencyHigh, web-latency.rules WebPageLatencyHigh.'
+    - exp_labels:
+        country: de
+        domain: monitoring
+        metric: kinowo_web_log_events
+        severity: warning
+      exp_annotations:
+        summary: de's web is up but publishes no kinowo_web_log_events
+        description: 'The web answers its scrape (`up`) but has published no kinowo_web_log_events series for this country
+          for 15m. Every web metric family exists from boot, so this is a fault, not a quiet day: the family was unwired,
+          renamed, or the class that writes it is no longer built. Until it is back these alerts read nothing and cannot fire:
+          app-errors.rules WebErrorLogRate.'
     - exp_labels:
         country: de
         domain: monitoring
@@ -589,6 +604,17 @@ tests:
           this country for 15m. Every worker metric family exists from boot, so this is a fault, not a quiet day: the family
           was unwired, renamed, or the class that writes it is no longer built. Until it is back these alerts read nothing
           and cannot fire: worker-pipeline.rules WorkerIntegrationDisabled.'
+    - exp_labels:
+        country: de
+        domain: monitoring
+        metric: kinowo_worker_log_events
+        severity: warning
+      exp_annotations:
+        summary: de's worker is up but publishes no kinowo_worker_log_events
+        description: 'The worker answers its scrape (`up`) but has published no kinowo_worker_log_events series for this country
+          for 15m. Every worker metric family exists from boot, so this is a fault, not a quiet day: the family was unwired,
+          renamed, or the class that writes it is no longer built. Until it is back these alerts read nothing and cannot fire:
+          app-errors.rules WorkerErrorLogRate.'
     - exp_labels:
         country: de
         domain: monitoring
@@ -1055,6 +1081,8 @@ tests:
     values: '0x30'
   - series: kinowo_web_http_request_duration_seconds_count{job="kinowo-web",country="pl"}
     values: '0x30'
+  - series: kinowo_web_log_events_total{job="kinowo-web",country="pl"}
+    values: '0x30'
   - series: kinowo_web_mongo_unauthorized_total{job="kinowo-web",country="pl"}
     values: '0x30'
   - series: kinowo_web_mongo_write_errors_total{job="kinowo-web",country="pl"}
@@ -1120,6 +1148,8 @@ tests:
   - series: kinowo_worker_identity_take_reversals_total{job="kinowo-worker",country="pl"}
     values: '0x30'
   - series: kinowo_worker_integration_enabled{job="kinowo-worker",country="pl"}
+    values: '0x30'
+  - series: kinowo_worker_log_events_total{job="kinowo-worker",country="pl"}
     values: '0x30'
   - series: kinowo_worker_mongo_unauthorized_total{job="kinowo-worker",country="pl"}
     values: '0x30'
@@ -1225,6 +1255,8 @@ tests:
     values: '0x30'
   - series: kinowo_web_http_request_duration_seconds_count{job="kinowo-web",country="pl"}
     values: '0x30'
+  - series: kinowo_web_log_events_total{job="kinowo-web",country="pl"}
+    values: '0x30'
   - series: kinowo_web_mongo_unauthorized_total{job="kinowo-web",country="pl"}
     values: '0x30'
   - series: kinowo_web_mongo_write_errors_total{job="kinowo-web",country="pl"}
@@ -1290,6 +1322,8 @@ tests:
   - series: kinowo_worker_identity_take_reversals_total{job="kinowo-worker",country="pl"}
     values: '0x30'
   - series: kinowo_worker_integration_enabled{job="kinowo-worker",country="pl"}
+    values: '0x30'
+  - series: kinowo_worker_log_events_total{job="kinowo-worker",country="pl"}
     values: '0x30'
   - series: kinowo_worker_mongo_unauthorized_total{job="kinowo-worker",country="pl"}
     values: '0x30'

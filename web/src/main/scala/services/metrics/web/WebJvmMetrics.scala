@@ -1,7 +1,7 @@
 package services.metrics.web
 
 import io.prometheus.metrics.model.registry.PrometheusRegistry
-import services.metrics.{JvmProcessMetrics, PrometheusExposition}
+import services.metrics.{JvmProcessMetrics, LogLevelMetrics, PrometheusExposition}
 
 /**
  * The web app's Prometheus registry, carrying the JVM + process resource
@@ -35,6 +35,8 @@ class WebJvmMetrics {
   val registry: PrometheusRegistry = new PrometheusRegistry()
 
   JvmProcessMetrics.register(registry)
+  // The process's WARN and ERROR lines (`kinowo_web_log_events_total`), alerted on by `AppErrorLogged`.
+  LogLevelMetrics.web(registry).attach()
 
   /** The registry's current snapshot as Prometheus text exposition — `jvm_*`,
    *  `process_*` AND the `kinowo_web_http_*` request families — appended to the

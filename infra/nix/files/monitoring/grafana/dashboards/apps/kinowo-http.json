@@ -1981,6 +1981,60 @@
           "legendFormat": "{{country}} {{tick}} period"
         }
       ]
+    },
+    {
+      "id": 35,
+      "type": "timeseries",
+      "title": "Log lines \u2014 ERROR and WARN per hour, by country",
+      "description": "`kinowo_web_log_events_total{level}`, counted by an appender on the root logger (services.metrics.LogLevelMetrics). ERROR is a failure that needs someone to act (CLAUDE.md, Log levels); WARN one the code handles by policy. `WebErrorLogRate` (rules/app-errors.rules) fires on more than 5 an hour, held 15 minutes. Zero ERROR is the healthy reading.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 167
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-prometheus"
+          },
+          "expr": "sum by (country, level) (increase(kinowo_web_log_events_total{country=~\"$country\"}[1h]))",
+          "legendFormat": "{{country}} {{level}}"
+        }
+      ]
     }
   ],
   "annotations": {
