@@ -181,7 +181,7 @@ object IdentityUnifiedDataset {
         val taken = today.film.map(id => s"tmdb:$id").orElse(today.fallback.filter(_.source == "imdb").map(f => s"imdb:${f.id}")).getOrElse("")
         val judged = contenders.map { k =>
           val verdict = listings.map(x => UnmatchedClusters.verdict(UnmatchedClusters.Take(code, x.venue, x.rawTitle, k.tmdb, k.imdb, "", k.title, k.familyIds), labels))
-          Judged(k.film, k.signals, verdict.count(_.contains(true)), verdict.count(_.contains(false)))
+          Judged(k.film, k.signals, verdict.count(_ == TakeJudgements.Verdict.Confirmed), verdict.count(_ == TakeJudgements.Verdict.Denied))
         }
         val (labelling, weakExcluded) = labelsOf(judged, taken, fromFixture)
         if (weakExcluded) count("weak-excluded")

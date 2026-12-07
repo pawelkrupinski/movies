@@ -1,5 +1,6 @@
 package tools
 
+import services.identity.TakeJudgements
 import org.bson.BsonArray
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -40,8 +41,8 @@ class IdentityJudgementsSpec extends AnyFlatSpec with Matchers with ScratchDirec
   it should "let a venue's row override every venue's" in {
     val labels = IdentityJudgements.labels(IdentityJudgements.read(file(Header,
       "pl\t*\tLalka\ttmdb:81315\twrong\topen\t\t\t\t\t", "pl\tKino Iluzjon\tLalka\ttmdb:81315\tright\topen\t\t\t\t\t")))
-    UnmatchedClusters.verdict(take("Kino Iluzjon", "Lalka", 81315), labels) shouldBe Some(true)
-    UnmatchedClusters.verdict(take("Helios", "Lalka", 81315), labels) shouldBe Some(false)
+    UnmatchedClusters.verdict(take("Kino Iluzjon", "Lalka", 81315), labels) shouldBe TakeJudgements.Verdict.Confirmed
+    UnmatchedClusters.verdict(take("Helios", "Lalka", 81315), labels) shouldBe TakeJudgements.Verdict.Denied
   }
 
   it should "tolerate a known-wrong row's billing at every venue in each gate its scope names, and an undecided suspect in the served one" in {

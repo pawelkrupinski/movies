@@ -114,7 +114,7 @@ object IdentityConjunctionProbe {
             val bits = k.tmdb.toSeq.flatMap(id => distances.flatMap(_.get(id).flatten)).minOption
             Seq(code, ListingKey.serialised(model.members.minBy(ListingKey.serialised)), listings.map(_.venue).distinct.size.toString,
               listings.size.toString, rawTitle, k.film, k.title,
-              verdict.count(_.contains(true)).toString, verdict.count(_.contains(false)).toString,
+              verdict.count(_ == TakeJudgements.Verdict.Confirmed).toString, verdict.count(_ == TakeJudgements.Verdict.Denied).toString,
               if (takenNow.isEmpty) "" else if (k.film == takenNow) "this" else "other", contenders.size.toString,
               film.flatMap(_.popularity).fold("")(p => f"$p%.2f"), film.flatMap(_.year).fold("")(_.toString),
               film.flatMap(_.runtime).fold("")(_.toString), film.flatMap(_.released).fold("")(_.toString),

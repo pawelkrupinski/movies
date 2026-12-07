@@ -1,6 +1,6 @@
 package integration
 
-import tools.SpecTimeouts
+import tools.{ProdFilm, SpecTimeouts}
 
 import services.movies.ListedShowtimes
 
@@ -117,6 +117,6 @@ class ProdCoverageIntegrationSpec extends AnyFlatSpec with Matchers with BeforeA
   it should "record whether production's model itself took each film, from its decisions at the film's listings" in {
     val films = ProdCoverage.films(database, Instant.now()).map(film => film.id -> film.modelTook).toMap
 
-    films shouldBe Map("side|2024" -> Some(true), "embedded|1982" -> Some(false))
+    films shouldBe Map("side|2024" -> ProdFilm.ModelTake.NamedByModel, "embedded|1982" -> ProdFilm.ModelTake.TakenPastModel)
   }
 }

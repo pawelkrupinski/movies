@@ -31,7 +31,7 @@ object IdentityJudgements {
 
   final case class Row(country: String, venue: String, rawTitle: String, film: String, verdict: String, state: String, scope: Set[String],
                        filmTitle: String, reason: String, judged: String, evidence: String) {
-    def judgedRight: Option[Boolean] = verdict match { case "right" => Some(true); case "wrong" => Some(false); case _ => None }
+    def isJudgement: Boolean = verdict == "right" || verdict == "wrong"
     /** The billing a tolerance covers at every venue: (country, raw title, film). */
     def billing: (String, String, String) = (country, normalise(rawTitle), film)
   }
@@ -64,7 +64,7 @@ object IdentityJudgements {
 
   /** The rows judging a film right or wrong, as the verdict reads them ([[UnmatchedClusters.verdict]]). */
   def labels(rows: Seq[Row]): Seq[UnmatchedClusters.Label] =
-    rows.flatMap(row => row.judgedRight.map(UnmatchedClusters.Label(row.country, row.venue, row.rawTitle, row.film, _, row.evidence)))
+    rows.filter(_.isJudgement).map(row => UnmatchedClusters.Label(row.country, row.venue, row.rawTitle, row.film, row.verdict == "right", row.evidence))
 
   def labels(path: Path): Seq[UnmatchedClusters.Label] = labels(read(path))
 

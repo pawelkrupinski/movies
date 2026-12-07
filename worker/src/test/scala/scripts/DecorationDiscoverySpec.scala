@@ -3,6 +3,7 @@ package scripts
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scripts.DecorationDiscovery._
+import services.identity.TakeJudgements.Verdict.{Confirmed => Confirmed_, Denied => Denied_, Unjudged => Unjudged_}
 import services.identity.vocabulary.TitleDecorations
 import services.titles.rules.TitleRuleTable
 
@@ -62,13 +63,13 @@ class DecorationDiscoverySpec extends AnyFlatSpec with Matchers {
   }
 
   "Judging" should "tell a gain from a loss, a switch and a wrong take" in {
-    judge("tmdb:1", "tmdb:1", billsSeveral = false, labelled = None) shouldBe None
-    judge("", "tmdb:1", billsSeveral = false, labelled = Some(true)) shouldBe Some(Right)
-    judge("", "tmdb:1", billsSeveral = false, labelled = Some(false)) shouldBe Some(Wrong)
-    judge("", "tmdb:1", billsSeveral = false, labelled = None) shouldBe Some(Unjudged)
-    judge("", "tmdb:1", billsSeveral = true, labelled = Some(true)) shouldBe Some(Wrong)
-    judge("tmdb:1", "", billsSeveral = false, labelled = None) shouldBe Some(Lost)
-    judge("tmdb:1", "tmdb:2", billsSeveral = false, labelled = Some(true)) shouldBe Some(Switched)
+    judge("tmdb:1", "tmdb:1", billsSeveral = false, labelled = Unjudged_) shouldBe None
+    judge("", "tmdb:1", billsSeveral = false, labelled = Confirmed_) shouldBe Some(Right)
+    judge("", "tmdb:1", billsSeveral = false, labelled = Denied_) shouldBe Some(Wrong)
+    judge("", "tmdb:1", billsSeveral = false, labelled = Unjudged_) shouldBe Some(Unjudged)
+    judge("", "tmdb:1", billsSeveral = true, labelled = Confirmed_) shouldBe Some(Wrong)
+    judge("tmdb:1", "", billsSeveral = false, labelled = Unjudged_) shouldBe Some(Lost)
+    judge("tmdb:1", "tmdb:2", billsSeveral = false, labelled = Confirmed_) shouldBe Some(Switched)
   }
 
   "An evaluation" should "be kept only on a right take with nothing wrong, switched or unanswered" in {

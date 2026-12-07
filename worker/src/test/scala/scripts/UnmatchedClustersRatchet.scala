@@ -1,5 +1,6 @@
 package scripts
 
+import services.identity.TakeJudgements
 import tools.{CommandLine, IdentityJudgements, UnmatchedClusters}
 import tools.UnmatchedClusters.{Gap, Take}
 
@@ -108,12 +109,12 @@ object UnmatchedClustersRatchet {
       captures.map(capture => capture.country.code -> UnmatchedClusters.hostsMissingDetail(capture)).filter(_._2.nonEmpty)
 
     lazy val wrongAudit: Either[String, UnmatchedClusters.WrongAudit] = reported.map(taken =>
-      UnmatchedClusters.auditWrong(taken.filter(take => UnmatchedClusters.verdict(take, labels).contains(false)),
+      UnmatchedClusters.auditWrong(taken.filter(take => UnmatchedClusters.verdict(take, labels) == TakeJudgements.Verdict.Denied),
         IdentityJudgements.tolerated(judged, IdentityJudgements.Scope.Capture).keySet.filter(billing => countries(billing._1))))
 
-    lazy val unjudged: Either[String, Seq[Take]] = reported.map(_.filter(take => UnmatchedClusters.verdict(take, labels).isEmpty))
+    lazy val unjudged: Either[String, Seq[Take]] = reported.map(_.filter(take => UnmatchedClusters.verdict(take, labels) == TakeJudgements.Verdict.Unjudged))
 
-    lazy val right: Either[String, Seq[Take]] = reported.map(_.filter(take => UnmatchedClusters.verdict(take, labels).contains(true)))
+    lazy val right: Either[String, Seq[Take]] = reported.map(_.filter(take => UnmatchedClusters.verdict(take, labels) == TakeJudgements.Verdict.Confirmed))
 
     /** The expected right takes no longer taken; with the right takes moved, the new list written to `<out>` -- by an
      *  unscoped run only: a scoped one's list would drop every other country's. */

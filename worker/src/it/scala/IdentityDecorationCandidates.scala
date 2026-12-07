@@ -141,9 +141,9 @@ object IdentityDecorationCandidates {
             else if (services.identity.measures.ListingShape.billsSeveral(listing) || MultiFilmBill.billsTwoWorks(MeasuredListing(listing.title, Some(listing.rawTitle), decorations = base))) "wrong"
             else UnmatchedClusters.verdict(UnmatchedClusters.Take(cc, key.venue, key.rawTitle, t.film.stripPrefix("tmdb:").toIntOption.filter(_ => t.film.startsWith("tmdb:")),
               Option.when(t.film.startsWith("imdb:"))(t.film.stripPrefix("imdb:")), "", t.title), labels) match {
-              case Some(true)  => "right"
-              case Some(false) => "wrong"
-              case None        => "unjudged"
+              case TakeJudgements.Verdict.Confirmed => "right"
+              case TakeJudgements.Verdict.Denied    => "wrong"
+              case TakeJudgements.Verdict.Unjudged  => "unjudged"
             }
           Judged(cc, key.venue, key.rawTitle, was, s"${t.film} ${t.title}".trim, verdict, by.map(d => s"${d.side}:${d.decoration}"))
         }.sortBy(j => (j.country, j.venue, j.rawTitle))

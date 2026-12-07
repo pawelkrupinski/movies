@@ -1,5 +1,6 @@
 package tools
 
+import services.identity.TakeJudgements
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.UnmatchedClusters.{Label, Take}
@@ -59,9 +60,9 @@ class UnmatchedClustersFindingsSpec extends AnyFlatSpec with Matchers with Scrat
       Label("pl", "Kino Iluzjon", "Lalka", "tmdb:81315", right = true, "the archive bills Has' 1968 film"),
       Label("pl", "Kino Iluzjon", "Lalka", "imdb:tt0064570", right = true, "the archive bills Has' 1968 film"))
     def lalka(venue: String, tmdb: Int, imdb: String) = Take("pl", venue, "Lalka", Some(tmdb), Some(imdb), "OwnMatch", "Lalka")
-    UnmatchedClusters.verdict(lalka("Kino Iluzjon", 81315, "tt0064570"), labels) shouldBe Some(true)
-    UnmatchedClusters.verdict(lalka("Kino Kadr", 81315, "tt0064570"), labels) shouldBe Some(false)
-    UnmatchedClusters.verdict(lalka("Kino Kadr", 1321666, "tt37082105"), labels) shouldBe Some(true)
+    UnmatchedClusters.verdict(lalka("Kino Iluzjon", 81315, "tt0064570"), labels) shouldBe TakeJudgements.Verdict.Confirmed
+    UnmatchedClusters.verdict(lalka("Kino Kadr", 81315, "tt0064570"), labels) shouldBe TakeJudgements.Verdict.Denied
+    UnmatchedClusters.verdict(lalka("Kino Kadr", 1321666, "tt37082105"), labels) shouldBe TakeJudgements.Verdict.Confirmed
   }
 
   // The shrink-only tolerance of the WRONG takes no safe fix removes (the judgements' known-wrong rows of scope `capture`,

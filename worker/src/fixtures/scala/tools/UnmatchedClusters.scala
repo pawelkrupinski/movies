@@ -236,11 +236,11 @@ object UnmatchedClusters {
     def of(status: String, take: Take, was: String = "") =
       Finding(status, take.country, take.venue, take.rawTitle, take.film, take.title, take.basis, take.ids.toSeq.sorted, was, take.explanation)
     val now = takes.map(take => take -> verdict(take, labels)).map {
-      case (take, Some(false)) => of("WRONG", take)
-      case (take, None)        => of("UNJUDGED", take)
-      case (take, _)           => of(if (expected(line(take))) "RIGHT" else "NEW", take)
+      case (take, TakeJudgements.Verdict.Denied)    => of("WRONG", take)
+      case (take, TakeJudgements.Verdict.Unjudged)  => of("UNJUDGED", take)
+      case (take, TakeJudgements.Verdict.Confirmed) => of(if (expected(line(take))) "RIGHT" else "NEW", take)
     }
-    val right  = takes.filter(take => verdict(take, labels).contains(true)).map(line).toSet
+    val right  = takes.filter(take => verdict(take, labels) == TakeJudgements.Verdict.Confirmed).map(line).toSet
     val byLine = takes.groupBy(take => (take.country, take.venue, take.rawTitle))
     val gone = (expected -- right).toSeq.sorted.map { case (cc, venue, raw, film) =>
       byLine.getOrElse((cc, venue, raw), Nil).find(_.film != film) match {
@@ -278,18 +278,14 @@ object UnmatchedClusters {
   /** A billing as every judgement keys it ([[IdentityJudgements.normalise]]). */
   def singleSpaced(raw: String): String = IdentityJudgements.normalise(raw)
 
-  /** A take's verdict by the labels: `Some(true)` right, `Some(false)` wrong — a label denies its film, or the labels
-   *  name its listing's right film in a database the take has an id in and this is not it — `None` unjudged. The take's
-   *  own venue's label calling a film right overrules every venue's ("*") calling it wrong: PL Kino Iluzjon's "Lalka" is
-   *  Has' 1968 film, the bare "Lalka" everywhere else Kawalski's 2026 one. */
-  def verdict(take: Take, labels: Seq[Label]): Option[Boolean] = {
-    import services.identity.TakeJudgements.{Verdict, decide}
-    decide(take.ids, labels.filter(_.covers(take)).map(l => services.identity.TakeJudgements.Judgement(l.country, l.venue, l.rawTitle, l.film, l.right))) match {
-      case Verdict.Confirmed => Some(true)
-      case Verdict.Denied    => Some(false)
-      case Verdict.Unjudged  => None
-    }
-  }
+  /** A take's verdict by the labels ([[TakeJudgements.decide]]): [[TakeJudgements.Verdict.Denied]] — a label denies its
+   *  film, or the labels name its listing's right film in a database the take has an id in and this is not it —,
+   *  [[TakeJudgements.Verdict.Confirmed]], or [[TakeJudgements.Verdict.Unjudged]]. The take's own venue's label calling a
+   *  film right overrules every venue's ("*") calling it wrong: PL Kino Iluzjon's "Lalka" is Has' 1968 film, the bare
+   *  "Lalka" everywhere else Kawalski's 2026 one. */
+  def verdict(take: Take, labels: Seq[Label]): TakeJudgements.Verdict =
+    TakeJudgements.decide(take.ids,
+      labels.filter(_.covers(take)).map(l => TakeJudgements.Judgement(l.country, l.venue, l.rawTitle, l.film, l.right)))
 
   def takeLine(take: Take): String = Seq(take.country, take.venue, take.rawTitle, take.film, take.title).mkString("\t")
   def readTakeLines(path: Path): Set[(String, String, String, String)] =

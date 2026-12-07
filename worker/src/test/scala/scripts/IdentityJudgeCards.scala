@@ -1,5 +1,6 @@
 package scripts
 
+import services.identity.TakeJudgements
 import tools.SpecPool
 import models.Country
 import services.identity.IdentityLookups
@@ -83,6 +84,13 @@ object IdentityJudgeCards {
     }
   }
 
+  /** A take's verdict as a card holds it: right, wrong, or open. */
+  private def labelledOf(verdict: TakeJudgements.Verdict): Option[Boolean] = verdict match {
+    case TakeJudgements.Verdict.Confirmed => Some(true)
+    case TakeJudgements.Verdict.Denied    => Some(false)
+    case TakeJudgements.Verdict.Unjudged  => None
+  }
+
   private def verdictWord(verdict: Option[Boolean]) = verdict.fold("open")(if (_) "right" else "wrong")
 
   /** TMDB live, for the records a capture never read: only with a key, and never asked twice for one film. */
@@ -93,7 +101,7 @@ object IdentityJudgeCards {
 
   def cardsOf(capture: Capture, labels: Seq[Label], all: Boolean, live: Option[IdentityLookups], today: java.time.LocalDate): Seq[Card] = {
     val outcome  = UnmatchedClusters.replay(capture)
-    val takes    = UnmatchedClusters.takes(capture, outcome).filter(take => all || UnmatchedClusters.verdict(take, labels).isEmpty)
+    val takes    = UnmatchedClusters.takes(capture, outcome).filter(take => all || UnmatchedClusters.verdict(take, labels) == TakeJudgements.Verdict.Unjudged)
     val byVenue  = capture.listings.groupBy(l => (l.venue, l.rawTitle))
     val takenBy  = UnmatchedClusters.takes(capture, outcome).groupBy(_.rawTitle).view.mapValues(_.map(_.film).toSet).toMap
     val groups   = takes.groupBy(take => (take.rawTitle, take.film)).toSeq.sortBy(_._1)
@@ -116,7 +124,7 @@ object IdentityJudgeCards {
       }
       Card(capture.country.code, raw, film, group, listing, record, details.flatMap(_.synopsis).headOption,
         listings.flatMap(_.catalogueIds).map(c => s"${c.source}:${c.id}").distinct.sorted,
-        if (all) UnmatchedClusters.verdict(group.head, labels) else None,
+        if (all) labelledOf(UnmatchedClusters.verdict(group.head, labels)) else None,
         everyVenue = takenBy.get(raw).contains(Set(film)),
         suspicions = group.flatMap(take => suspect.getOrElse((take.venue, take.rawTitle, take.film), Nil)).distinct)
     }

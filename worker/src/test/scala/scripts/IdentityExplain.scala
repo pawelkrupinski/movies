@@ -1,5 +1,6 @@
 package scripts
 
+import services.identity.TakeJudgements
 import models.Country
 import services.identity.OlderRefs
 import models.ListingKey
@@ -117,7 +118,8 @@ object IdentityExplain {
       // One line per film taken and verdict: a chain's venues taking one film print once, with how many.
       val judged = listings.sortBy(_.sortKey).flatMap(l => takes.getOrElse((l.venue, l.rawTitle), Nil)).distinctBy(t => (t.venue, t.rawTitle, t.film)).map { take =>
         val about = labels.filter(_.covers(take)).map(l => s"${if (l.right) "right" else "wrong"} ${l.film} (${l.note})").distinct
-        val verdict = UnmatchedClusters.verdict(take, labels) match { case Some(true) => "RIGHT"; case Some(false) => "WRONG"; case None => "UNJUDGED" }
+        val verdict = UnmatchedClusters.verdict(take, labels) match {
+          case TakeJudgements.Verdict.Confirmed => "RIGHT"; case TakeJudgements.Verdict.Denied => "WRONG"; case TakeJudgements.Verdict.Unjudged => "UNJUDGED" }
         (s"${take.film} '${take.title}' via ${take.basis} — $verdict${if (about.nonEmpty) about.mkString(" [", "; ", "]") else ""}", take.venue)
       }
       judged.groupBy(_._1).toSeq.sortBy(_._1).foreach { case (line, venues) =>

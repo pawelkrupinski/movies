@@ -33,7 +33,7 @@ class MatchedTakesLabelSpec extends AnyFlatSpec with Matchers {
   private val listed = IdentityJudgements.tolerated(judged, IdentityJudgements.Scope.Rows).keySet
   private def key(take: Take) = (take.country, IdentityJudgements.normalise(take.rawTitle), take.film)
 
-  private lazy val wrong = rows.filter(_.today).map(take).filter(UnmatchedClusters.verdict(_, labels).contains(false))
+  private lazy val wrong = rows.filter(_.today).map(take).filter(UnmatchedClusters.verdict(_, labels) == TakeJudgements.Verdict.Denied)
 
   "the model's matched takes" should "take no film a judgement denies or contradicts, beyond those known-wrong in scope rows" in {
     val standing = wrong.filterNot(t => listed.contains(key(t)))

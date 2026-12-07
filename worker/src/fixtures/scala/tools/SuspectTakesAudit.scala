@@ -1,5 +1,6 @@
 package tools
 
+import services.identity.TakeJudgements
 import services.identity.agreement.SuspectTakes
 import services.identity.agreement.SuspectTakes.{Suspicion, Take}
 
@@ -33,7 +34,7 @@ object SuspectTakesAudit {
     }, take.decision.basis.toString, take.record.title, take.decision.agreed,
       Option.when(!take.film.startsWith("tmdb:") && !take.film.startsWith("imdb:"))(take.film))
 
-  def verdict(country: String, take: Take, labels: Seq[UnmatchedClusters.Label]): Option[Boolean] =
+  def verdict(country: String, take: Take, labels: Seq[UnmatchedClusters.Label]): TakeJudgements.Verdict =
     UnmatchedClusters.verdict(labelled(country, take), labels)
 
   /** Each billing's suspect take in `corpus`, its reasons over every venue billing it. */
@@ -58,9 +59,9 @@ object SuspectTakesAudit {
             tolerated: Set[(String, String, String)]): Verdict = {
     val all       = suspects(country, corpus, screeningYear)
     val byTitle   = labels.filter(_.country == country).groupBy(label => clean(label.rawTitle))
-    val verdicts  = corpus.takes.map(take => take -> byTitle.get(clean(take.listing.rawTitle)).flatMap(verdict(country, take, _)))
-    val judged    = verdicts.collect { case (take, Some(_)) => key(country, take) }.toSet
-    val wrongAll  = verdicts.collect { case (take, Some(false)) => take }.distinctBy(key(country, _))
+    val verdicts  = corpus.takes.map(take => take -> byTitle.get(clean(take.listing.rawTitle)).fold[TakeJudgements.Verdict](TakeJudgements.Verdict.Unjudged)(verdict(country, take, _)))
+    val judged    = verdicts.collect { case (take, v) if v != TakeJudgements.Verdict.Unjudged => key(country, take) }.toSet
+    val wrongAll  = verdicts.collect { case (take, TakeJudgements.Verdict.Denied) => take }.distinctBy(key(country, _))
     def keyed(line: (String, String, String)) = (line._1, clean(line._2), line._3)
     val listed    = tolerated.map(keyed)
     val fresh     = all.filterNot(s => judged(s.key) || listed(s.key))

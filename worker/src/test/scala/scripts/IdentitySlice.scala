@@ -442,7 +442,7 @@ object IdentitySlice {
         val take   = UnmatchedClusters.Take(country.code, key.venue, key.rawTitle, d.film, record.filter(_.imdbNumber > 0).map(f => f"tt${f.imdbNumber}%07d")
           .orElse(d.fallback.filter(_.source == "imdb").map(_.id)), d.basis.toString, title, d.agreed, d.fallback.filter(_.source != "imdb").map(f => s"${f.source}:${f.id}"))
         val verdict = if (d.film.isEmpty && d.fallback.isEmpty) "-" else UnmatchedClusters.verdict(take, labels) match {
-          case Some(true) => "RIGHT"; case Some(false) => "WRONG"; case None => "UNJUDGED" }
+          case TakeJudgements.Verdict.Confirmed => "RIGHT"; case TakeJudgements.Verdict.Denied => "WRONG"; case TakeJudgements.Verdict.Unjudged => "UNJUDGED" }
         TakeRow(selector, key, filmOf(d), title, d.basis.toString, d.confidence, model.decisionOf.get(key).map(filmOf).getOrElse("none"),
           d.trace.rulesOf(key) ++ model.decisionOf.get(key).toSeq.flatMap(_.trace.rulesOf(key)).distinct, node.flatMap(_.blocker).getOrElse(""),
           // the stage that decided last appends its why; the model's first line is its own
