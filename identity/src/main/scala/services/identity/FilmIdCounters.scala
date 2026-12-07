@@ -107,7 +107,7 @@ abstract class KeyedFilmIdCounterStore(entries: tools.KeyedStore[String, Long]) 
    *  Any other failure throws — the seeding tool must not read it as "nothing to add". */
   def insert(counters: Seq[FilmIdCounter]): Int = {
     val landed = entries.insertAll(counters.map(e => e.filmId -> e.counter))
-    if (landed < counters.size) logger.warn(s"${MongoFilmIdCounterStore.Collection}: ${counters.size - landed} entr(ies) refused as already mapped")
+    if (landed < counters.size) logger.error(s"${MongoFilmIdCounterStore.Collection}: ${counters.size - landed} entr(ies) refused as already mapped")
     landed
   }
 }
@@ -164,7 +164,7 @@ object MongoFilmIdCounterStore extends Logging {
     (id.filter(_.isString).map(_.asString.getValue), counter) match {
       case (Some(filmId), Some(c)) => Some(FilmIdCounter(filmId, c))
       case (_, reserved) =>
-        logger.warn(s"$Collection: entry ${id.getOrElse("(no _id)")} does not decode (${doc.toJson.take(200)}) — skipped" +
+        logger.error(s"$Collection: entry ${id.getOrElse("(no _id)")} does not decode (${doc.toJson.take(200)}) — skipped" +
           reserved.fold("")(c => s", its counter $c kept reserved"))
         reserved.map(c => FilmIdCounter(s"$UndecodedPrefix${id.fold("")(_.toString)}", c))
     }

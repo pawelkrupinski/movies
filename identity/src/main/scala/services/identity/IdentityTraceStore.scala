@@ -85,7 +85,7 @@ final class MongoIdentityTraceStore(db: MongoDatabase, threadPools: tools.Thread
   // One writer thread, each family's drop and write landing in the order the model replaced it; a resolve only
   // hands its families over. A trace is diagnostics: a failed write is logged and never fails a projection.
   private val writes = new CoalescedTraceWrites(write, (removed, e) =>
-    logger.warn(s"identity traces: ${removed.size} family drop(s) and their re-resolved traces not written: $e"),
+    logger.error(s"identity traces: ${removed.size} family drop(s) and their re-resolved traces not written: $e"),
     threadPools.singleThreadExecutor("identity-traces", CoalescedTraceWrites.Queued))
 
   def replace(removed: Set[String], added: Seq[FamilyTraces]): Unit = writes.replace(removed, added)

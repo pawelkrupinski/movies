@@ -34,7 +34,7 @@ object KeyedPinStore extends Logging {
     def encode(pin: Pin): Document = MongoPinStore.encode(pin)
     def decode(document: Document): Option[Pin] = {
       val pin = MongoPinStore.decode(document)
-      if (pin.isEmpty) logger.warn(s"identity_pins: undecodable pin ${document.get("_id")}; ignored")
+      if (pin.isEmpty) logger.error(s"identity_pins: undecodable pin ${document.get("_id")}; ignored")
       pin
     }
   }

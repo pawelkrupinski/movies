@@ -101,7 +101,7 @@ final class TaskLeases(rows: TaskRows) extends Logging {
   /** [[TaskConsumer.complete]]: the task is removed, while `workerId` still holds it. */
   def complete(id: String, workerId: String): Unit =
     Try(rows.deleteOne(heldBy(id, workerId)))
-      .recover { case exception => logger.warn(s"TaskQueue.complete($id) failed: ${exception.getMessage}") }
+      .recover { case exception => logger.error(s"TaskQueue.complete($id) failed: ${exception.getMessage}") }
       .get
 
   /** [[TaskConsumer.release]]: back to waiting, held until `notBefore` (a stale hold cleared without

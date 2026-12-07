@@ -48,7 +48,7 @@ sealed trait VenueRoster {
     admits(slotKey) || { warnRefused(store, filmId, Set(slotKey)); false }
 
   private def warnRefused(store: String, filmId: String, slotKeys: Set[String]): Unit =
-    VenueRoster.logger.warn(s"[$store] refused to write $filmId under venue(s) outside this country's roster: " +
+    VenueRoster.logger.error(s"[$store] refused to write $filmId under venue(s) outside this country's roster: " +
       slotKeys.toSeq.map(venueOf).distinct.sorted.mkString(", "))
 }
 

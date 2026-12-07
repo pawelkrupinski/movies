@@ -81,7 +81,7 @@ object DistinctVenuePairs extends Logging {
   private val resolved: (Set[Set[Cinema]], Seq[String]) = resolve(byName, Cinema.byDisplayName.get)
   val unresolved: Seq[String] = resolved._2
   if (unresolved.nonEmpty)
-    logger.warn(s"DistinctVenuePairs: ${unresolved.size} venue name(s) on no roster, their pairs ignored: ${unresolved.mkString(", ")}")
+    logger.error(s"DistinctVenuePairs: ${unresolved.size} venue name(s) on no roster, their pairs ignored: ${unresolved.mkString(", ")}")
 
   val all: Set[Set[Cinema]] = cased ++ resolved._1
 

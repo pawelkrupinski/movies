@@ -48,7 +48,7 @@ final class ChangeStreamFanout[A, V](name: String) extends Logging {
 
   def dispatchUpsert(record: A): Unit = listeners.forEach { l =>
     try l.onUpsert(record)
-    catch { case NonFatal(exception) => logger.warn(s"$name change-stream apply failed: $exception", exception) }
+    catch { case NonFatal(exception) => logger.error(s"$name change-stream apply failed: $exception", exception) }
   }
 
   /** Offer every listener a part of the record; the verdicts of those that did not apply it — empty
@@ -64,14 +64,14 @@ final class ChangeStreamFanout[A, V](name: String) extends Logging {
       }
       catch { case NonFatal(exception) =>
         unapplied += VenueVerdict.Declined(ChangeStreamFanout.PartFailed)
-        logger.warn(s"$name change-stream part apply failed: $exception", exception) }
+        logger.error(s"$name change-stream part apply failed: $exception", exception) }
     }
     unapplied.result()
   }
 
   def dispatchDelete(id: String): Unit = listeners.forEach { l =>
     try l.onDelete(id)
-    catch { case NonFatal(exception) => logger.warn(s"$name change-stream delete apply failed: $exception", exception) }
+    catch { case NonFatal(exception) => logger.error(s"$name change-stream delete apply failed: $exception", exception) }
   }
 }
 

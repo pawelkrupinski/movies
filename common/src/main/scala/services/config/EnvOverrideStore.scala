@@ -92,7 +92,7 @@ class MongoEnvOverrideStore private[config] (backing: Seq[OverrideDocuments]) ex
   private def stored(what: String)(write: OverrideDocuments => Try[Unit]): Boolean =
     documents.forall { d =>
       write(d).fold(
-        e => { logger.warn(s"EnvOverrideStore.$what failed, not applied: ${e.getMessage}"); false },
+        e => { logger.error(s"EnvOverrideStore.$what failed, not applied: ${e.getMessage}"); false },
         _ => true)
     }
 }

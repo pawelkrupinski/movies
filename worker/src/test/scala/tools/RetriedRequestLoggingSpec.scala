@@ -64,6 +64,20 @@ class RetriedRequestLoggingSpec extends AnyFlatSpec with Matchers {
       }
     }
 
+  // The log-level rule (CLAUDE.md, "Log levels"): the retries ran out, so someone must act -- ERROR; the attempt that
+  // will be asked again is no more than DEBUG, and a lone 5xx with no retry above it is a WARN (a source briefly down).
+  "a request failing every attempt" should "log its give-up at ERROR" in
+    withServer(500) { url =>
+      val events = logged(url)(an[HttpStatusException] should be thrownBy retrying.get(url))
+      events.filter(_.getLevel.isGreaterOrEqual(Level.WARN)).map(_.getLevel) shouldBe Seq(Level.ERROR)
+    }
+
+  "a lone server error no retry layer covers" should "log at WARN, the source being briefly down" in
+    withServer(500) { url =>
+      val events = logged(url)(an[HttpStatusException] should be thrownBy new RealHttpFetch().get(url))
+      events.filter(_.getLevel.isGreaterOrEqual(Level.WARN)).map(_.getLevel) shouldBe Seq(Level.WARN)
+    }
+
   "a request that recovers on a retry" should "warn nothing" in
     withServer(500, 200) { url =>
       val events = logged(url)(retrying.get(url) shouldBe "page")

@@ -22,7 +22,7 @@ import play.api.Logger
 object ScheduledTick {
   def logged[A](name: String, logger: Logger)(tick: => A): Unit =
     try { tick; () }
-    catch { case NonFatal(e) => logger.warn(s"$name tick failed: $e", e) }
+    catch { case NonFatal(e) => logger.error(s"$name tick failed: $e", e) }
 
   /** [[logged]], and `ticks.completed(name, interval, at)` when the run returned rather than threw — and did not return
    *  [[TickRun.Incomplete]]. The run carries no instant of its own, so `at` is the recorder's [[TickRecorder.now]], read once, where the run ended. */
@@ -33,7 +33,7 @@ object ScheduledTick {
         case _                  => ticks.completed(name, interval, ticks.now())
       }
     }
-    catch { case NonFatal(e) => logger.warn(s"$name tick failed: $e", e) }
+    catch { case NonFatal(e) => logger.error(s"$name tick failed: $e", e) }
 }
 
 /**

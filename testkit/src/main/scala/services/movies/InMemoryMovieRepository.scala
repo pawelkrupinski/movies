@@ -230,7 +230,7 @@ class InMemoryMovieRepository(
       store.exists { case (other, r) => other != id && MoviesUpsert.heldBy(storedKey, e.tmdbId)(identity(r)) }
     if (held) {
       // Mongo's upsert says so too; without it a refused write here was silent.
-      InMemoryMovieRepository.logger.warn(s"MovieRepository.upsert(${key.cleanTitle}, ${key.year.getOrElse("—")}) refused: another " +
+      InMemoryMovieRepository.logger.error(s"MovieRepository.upsert(${key.cleanTitle}, ${key.year.getOrElse("—")}) refused: another " +
         s"document already holds its key or its tmdbId=${e.tmdbId.getOrElse("?")} — the film keeps its previous document")
       return WriteOutcome.IdentityHeld
     }

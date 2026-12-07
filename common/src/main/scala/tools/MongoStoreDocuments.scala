@@ -30,7 +30,7 @@ final class MongoStoreDocuments(collection: MongoCollection[BsonDocument], expir
     tools.OffThreadInit.start(s"$name-init") {
       Try(Await.result(collection.createIndex(Indexes.ascending(e.field),
         IndexOptions().expireAfter(e.after.toSeconds, TimeUnit.SECONDS)).toFuture(), timeout))
-        .failed.foreach(failure => logger.warn(s"$name TTL index not created: ${failure.getMessage}"))
+        .failed.foreach(failure => logger.error(s"$name TTL index not created: ${failure.getMessage}"))
     }
   }
 

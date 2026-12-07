@@ -110,12 +110,12 @@ object RetryWithBackoff extends Logging {
       }
     }
 
-    /** Log the call's outcome once -- WARN when it was retried, or could have been, and its caller still wanted it --
+    /** Log the call's outcome once -- ERROR (retries exhausted) when it was retried, or could have been, and its caller still wanted it --
      *  and throw its last failure. */
     private def giveUp(attempt: Int, failure: Throwable): Nothing = {
       val attempts = if (attempt == 1) "1 attempt" else s"$attempt attempts"
       val line     = s"$label failed after $attempts: ${describe(failure)}"
-      if ((attempt > 1 || retryOn(failure)) && !CallerCancelled(failure)) logger.warn(line) else logger.debug(line)
+      if ((attempt > 1 || retryOn(failure)) && !CallerCancelled(failure)) logger.error(line) else logger.debug(line)
       throw failure
     }
   }

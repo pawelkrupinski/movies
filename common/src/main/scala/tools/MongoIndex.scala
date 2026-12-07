@@ -74,7 +74,7 @@ object MongoIndex extends Logging {
           if conflict.getErrorCode == IndexKeySpecsConflict || conflict.getErrorCode == IndexOptionsConflict =>
         reconcile(database, collection, ns, keys.toBsonDocument, options, label, pause)
       case Failure(exception) =>
-        logger.warn(s"$label: index on $ns ${keys.toBsonDocument.toJson} could not be created: ${exception.getMessage}")
+        logger.error(s"$label: index on $ns ${keys.toBsonDocument.toJson} could not be created: ${exception.getMessage}")
         Outcome.NotInPlace(exception.getMessage)
     }
   }
@@ -86,7 +86,7 @@ object MongoIndex extends Logging {
     val wantedName = Option(options.getName).getOrElse(IndexSettlement.defaultName(keys))
     Try(Await.result(database.getCollection[Document](collection).listIndexes().toFuture(), Timeout).map(_.toBsonDocument)) match {
       case Failure(exception) =>
-        logger.warn(s"$label: index `$wantedName` on $ns conflicts with an existing one, which could not be read: ${exception.getMessage}")
+        logger.error(s"$label: index `$wantedName` on $ns conflicts with an existing one, which could not be read: ${exception.getMessage}")
         Outcome.NotInPlace(exception.getMessage)
       case Success(indexes) =>
         IndexSettlement.onSameKeys(indexes, keys, wantedName) match {

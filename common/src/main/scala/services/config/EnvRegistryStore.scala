@@ -85,7 +85,7 @@ class MongoEnvRegistryStore(sharedDb: Option[MongoDatabase]) extends EnvRegistry
       }
       ()
     }
-    written.failed.foreach(e => logger.warn(s"EnvRegistryStore.publish($app) failed: ${e.getMessage}"))
+    written.failed.foreach(e => logger.error(s"EnvRegistryStore.publish($app) failed: ${e.getMessage}"))
     written.isSuccess
   }
 

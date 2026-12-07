@@ -60,7 +60,7 @@ private[services] final class UptimeSync(
     val stored = documents.flatMap(storedBucket)
     stored.foreach(added)
     if (stored.nonEmpty) logger.info(s"Hydrated ${stored.size} uptime bucket(s) from Mongo.")
-  }.failed.foreach(exception => logger.warn(s"Uptime hydrate failed after $HydrateMaxAttempts attempts: ${exception.getMessage}"))
+  }.failed.foreach(exception => logger.error(s"Uptime hydrate failed after $HydrateMaxAttempts attempts: ${exception.getMessage}"))
 
   /** Whether this process holds un-flushed local changes to `stored`'s bucket. */
   private def locallyDirty(stored: StoredBucket): Boolean =

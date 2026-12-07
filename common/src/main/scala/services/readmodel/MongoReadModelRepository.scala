@@ -128,7 +128,7 @@ class MongoReadModelRepository(
         Await.result(projection.fold(found)(found.projection).sort(Sorts.ascending("_id")).limit(limit).batchSize(tools.MongoReplies.Default).toFuture(), 60.seconds)
       },
       onIncomplete   = exception =>
-        logger.warn(s"$label keyset scan failed after retries: ${exception.getClass.getSimpleName}: ${exception.getMessage} — $means")
+        logger.error(s"$label keyset scan failed after retries: ${exception.getClass.getSimpleName}: ${exception.getMessage} — $means")
     )(onPage)
 
   /** Decode a page of raw documents into `A`, SKIPPING (and logging with the `_id`) any that
@@ -140,7 +140,7 @@ class MongoReadModelRepository(
         case scala.util.Success(a) => Some(a)
         case scala.util.Failure(exception) =>
           val id = Try(doc.getString("_id").getValue).getOrElse("<unknown>")
-          logger.warn(s"$label: skipping undecodable document _id=$id: ${exception.getClass.getSimpleName}: ${exception.getMessage}")
+          logger.error(s"$label: skipping undecodable document _id=$id: ${exception.getClass.getSimpleName}: ${exception.getMessage}")
           decodeFailures.recordDecodeFailure(collection)
           None
       }
@@ -279,7 +279,7 @@ class MongoReadModelRepository(
     catch {
       case NonFatal(exception) if tools.MongoWriteErrors.isClientClosed(exception) => ()
       case NonFatal(exception) =>
-        logger.warn(s"ReadModelRepository.$op($id) failed: ${exception.getMessage}")
+        logger.error(s"ReadModelRepository.$op($id) failed: ${exception.getMessage}")
         throw exception
     }
 
@@ -332,10 +332,10 @@ class MongoReadModelRepository(
         override def onNext(change: ChangeStreamDocument[org.bson.BsonDocument]): Unit = change.getOperationType match {
           case OperationType.DELETE =>
             Option(change.getDocumentKey).flatMap(k => Option(k.getString("_id")))
-              .foreach(v => ChangeStreamCallback.guarded(e => logger.warn(s"$label delete-apply failed: ${e.getMessage}"))(onDelete(v.getValue)))
+              .foreach(v => ChangeStreamCallback.guarded(e => logger.error(s"$label delete-apply failed: ${e.getMessage}"))(onDelete(v.getValue)))
           case _ =>
             decoder.postImage(change).presentOption
-              .foreach(d => ChangeStreamCallback.guarded(e => logger.warn(s"$label upsert-apply failed: ${e.getMessage}"))(onUpsert(d)))
+              .foreach(d => ChangeStreamCallback.guarded(e => logger.error(s"$label upsert-apply failed: ${e.getMessage}"))(onUpsert(d)))
         }
         override def onError(e: Throwable): Unit = {
           alive.set(false)

@@ -214,7 +214,7 @@ final class MovieChangeApply(
      *  failing (its retry is not yet running). */
     def fail(filmId: String, acks: Seq[() => Unit]): Boolean = {
       if (failing.isEmpty)
-        logger.warn(s"MovieRepository change stream ($cursor): re-reading $filmId failed — its change is NOT " +
+        logger.error(s"MovieRepository change stream ($cursor): re-reading $filmId failed — its change is NOT " +
           "applied yet, and this cursor's resume position stays before it until it is, so a restart replays it.")
       val first = !failing.contains(filmId)
       failing.update(filmId, failing.getOrElse(filmId, Seq.empty) ++ acks)

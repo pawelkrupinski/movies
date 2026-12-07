@@ -117,7 +117,7 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
       fetchPage      = (afterId, limit) => Await.result(
         c.find(afterId.fold(Filters.empty())(Filters.gt("_id", _))).sort(Sorts.ascending("_id")).limit(limit).batchSize(replies).toFuture(), 60.seconds),
       onIncomplete   = exception =>
-        logger.warn(s"$storeName.findAll keyset scan failed after retries: ${exception.getClass.getSimpleName}: ${exception.getMessage}")
+        logger.error(s"$storeName.findAll keyset scan failed after retries: ${exception.getClass.getSimpleName}: ${exception.getMessage}")
     ))(Seq(_))
 
   /** One stored row, or None when it is absent OR unreadable — the two cases a point write treats alike, because both

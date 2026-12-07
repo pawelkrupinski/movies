@@ -129,7 +129,7 @@ final class SideCollectionWatch[Dto: ClassTag](
         // The event stays unacknowledged (a restart replays it) and its demand slot unreleased, since
         // `onChange` may have queued it before throwing and releasing here too would release it twice;
         // it throws only as the apply executor shuts down.
-        case Some(id) => ChangeStreamCallback.guarded(e => logger.warn(s"$name watch onChange($id) failed: $e", e))(onChange(id, applied))
+        case Some(id) => ChangeStreamCallback.guarded(e => logger.error(s"$name watch onChange($id) failed: $e", e))(onChange(id, applied))
         // Nothing to hand the caller, so nothing will release this event's demand but us —
         // left unreleased, every skipped event narrowed the window until the cursor stalled.
         // Acknowledged at once: there is nothing to apply, and an event never acknowledged

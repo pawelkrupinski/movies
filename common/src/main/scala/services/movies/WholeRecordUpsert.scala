@@ -129,7 +129,7 @@ private[movies] final class WholeRecordUpsert(
         .map(_.exists(d => MoviesUpsert.heldBy(key, e.tmdbId)(MoviesUpsert.Identity(d.key, d.tmdbId))))
 
   private def logIdentityHeld(label: String, e: MovieRecord, detail: String): Unit =
-    logger.warn(s"$label refused: another document already holds its " +
+    logger.error(s"$label refused: another document already holds its " +
       s"key or its tmdbId=${e.tmdbId.getOrElse("?")} — the film keeps its previous document$detail")
 
   /** An upsert's slots write — FIRST, and `movies` only drops its embedded copy once it has

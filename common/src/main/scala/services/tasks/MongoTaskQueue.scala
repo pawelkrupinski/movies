@@ -72,7 +72,7 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
       new JIndexOptions().unique(true).partialFilterExpression(Filters.eq("active", true)), "Task queue", tools.Sleep.BlockingMillis)
     Await.result(c.createIndex(Indexes.compoundIndex(Indexes.ascending("state"), Indexes.ascending("submittedAt"))).toFuture(), 10.seconds)
     Await.result(c.createIndex(Indexes.compoundIndex(Indexes.ascending("state"), Indexes.ascending("leaseExpiresAt"))).toFuture(), 10.seconds)
-  }.recover { case exception => logger.warn(s"Task queue index creation failed: ${exception.getMessage}") }
+  }.recover { case exception => logger.error(s"Task queue index creation failed: ${exception.getMessage}") }
 
   override def enqueue(
     taskType:    TaskType,
@@ -98,7 +98,7 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
         // task was silently lost.
         case exception: MongoWriteException if tools.MongoErrors.isDuplicateKey(exception) => EnqueueResult.Duplicate
         case exception =>
-          logger.warn(s"TaskQueue.enqueue($dedupKey) failed: ${exception.getMessage}")
+          logger.error(s"TaskQueue.enqueue($dedupKey) failed: ${exception.getMessage}")
           EnqueueResult.Failed(exception.getMessage)
       }.get
   }
@@ -116,7 +116,7 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
         matched
       }.recover {
         case exception =>
-          logger.warn(s"TaskQueue.raise($dedupKey) failed: ${exception.getMessage}")
+          logger.error(s"TaskQueue.raise($dedupKey) failed: ${exception.getMessage}")
           false
       }.get
   }
@@ -132,7 +132,7 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
       val update = Updates.combine(fields.toSeq.map { case (k, v) => Updates.set(s"payload.$k", v) }*)
       Try(Await.result(c.updateOne(filter, update).toFuture(), 10.seconds).getMatchedCount > 0).recover {
         case exception =>
-          logger.warn(s"TaskQueue.amendWaiting($dedupKey) failed: ${exception.getMessage}")
+          logger.error(s"TaskQueue.amendWaiting($dedupKey) failed: ${exception.getMessage}")
           false
       }.get
   }
@@ -177,7 +177,7 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
             s"and queued over ${MongoTaskQueue.RetiredTaskTypeAfter.toDays} days ago.")
         }
       }
-    }.recover { case exception => logger.warn(s"TaskQueue retired-type sweep failed: ${exception.getMessage}") }
+    }.recover { case exception => logger.error(s"TaskQueue retired-type sweep failed: ${exception.getMessage}") }
     ()
   }
 

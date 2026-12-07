@@ -96,7 +96,7 @@ object MongoTtlIndex extends Logging {
         }.recover { case exception =>
           // The read said there is no index, so a create that fails is a real failure: the
           // collection goes unreaped (or a concurrent writer's index conflicts with ours).
-          logger.warn(s"$label: $name has no TTL index on `$field` and one could not be created: ${exception.getMessage}")
+          logger.error(s"$label: $name has no TTL index on `$field` and one could not be created: ${exception.getMessage}")
           mismatches.record(key)
         }
     }
@@ -134,7 +134,7 @@ object MongoTtlIndex extends Logging {
         create(collection, field, wantedSeconds).recover { case exception =>
           // Not this process's to fix either, so it is a note rather than a mismatch: on a
           // cold collection the owner creates the index on its own next construction.
-          logger.warn(s"$label: $name TTL index on `$field` could not be created here: ${exception.getMessage}")
+          logger.error(s"$label: $name TTL index on `$field` could not be created here: ${exception.getMessage}")
         }
       ()
     }
@@ -195,7 +195,7 @@ object MongoTtlIndex extends Logging {
       create(collection, field, wantedSeconds).get
     } match {
       case Failure(exception) =>
-        logger.warn(s"$label: $name TTL index on `$field` could not be rebuilt to ${wantedSeconds}s: ${exception.getMessage}")
+        logger.error(s"$label: $name TTL index on `$field` could not be rebuilt to ${wantedSeconds}s: ${exception.getMessage}")
         mismatches.record(key)
       case Success(_) =>
         TtlIndexDecision.readBackMismatch(currentExpiry(collection, field), wantedSeconds) match {
@@ -203,7 +203,7 @@ object MongoTtlIndex extends Logging {
             logger.info(s"$label: $name TTL index on `$field` now expires after ${wantedSeconds}s.")
             mismatches.resolved(key)
           case Some(readBack) =>
-            logger.warn(s"$label: $name TTL index on `$field` reads back as $readBack " +
+            logger.error(s"$label: $name TTL index on `$field` reads back as $readBack " +
               s"after a rebuild to ${wantedSeconds}s — the collection may now have NO TTL index and will grow.")
             mismatches.record(key)
         }

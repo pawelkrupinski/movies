@@ -73,7 +73,7 @@ final class MoviesKeysetPages(val batchSize: Int, batchAttempts: Int, batchBacko
       keyOf          = keyOf,
       fetchPage      = fetchPage,
       onIncomplete   = exception => {
-        logger.warn(s"MovieRepository $what scan failed after retries: " +
+        logger.error(s"MovieRepository $what scan failed after retries: " +
           s"${exception.getClass.getSimpleName}: ${exception.getMessage} — scan incomplete")
         onFailure(exception)
       }

@@ -111,7 +111,7 @@ object RepositoryWrite {
         logger.debug(s"$what skipped — Mongo client closing.")
         onFailure(WriteOutcome.Declined("client-closing"))
       case NonFatal(exception) =>
-        logger.warn(s"$what failed: ${exception.getMessage}")(using MarkerContext(FailedMarker))
+        logger.error(s"$what failed: ${exception.getMessage}")(using MarkerContext(FailedMarker))
         metrics.recordWriteFailed(collection, op, exception.getClass.getSimpleName)
         onFailure(WriteOutcome.Failed(collection, op, exception))
     }

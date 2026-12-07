@@ -126,7 +126,7 @@ object TlsTrust extends Logging {
    *  client it composes — never kept here for the whole JVM. */
   def newContext(): SSLContext =
     build().recover { case exception =>
-      logger.warn(s"TlsTrust: falling back to default SSLContext (${exception.getMessage})")
+      logger.error(s"TlsTrust: falling back to default SSLContext (${exception.getMessage})")
       SSLContext.getDefault
     }.get
 
@@ -146,7 +146,7 @@ object TlsTrust extends Logging {
         case Some(stream) =>
           Using.resource(stream)(in => Some(cf.generateCertificate(in).asInstanceOf[X509Certificate]))
         case None =>
-          logger.warn(s"TlsTrust: bundled cert resource not found: $path")
+          logger.error(s"TlsTrust: bundled cert resource not found: $path")
           None
       }
     }

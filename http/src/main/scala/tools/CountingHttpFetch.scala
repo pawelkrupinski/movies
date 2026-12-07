@@ -19,7 +19,7 @@ import java.util.concurrent.CompletableFuture
  * Every synchronous member is counted through the one [[ForwardingHttpFetch]] hook, into the
  * recorder [[HttpOutcomeRecorder.forRequest]] picks for the attempt's URL.
  */
-class CountingHttpFetch(delegate: HttpFetch, recorder: HttpOutcomeRecorder) extends ForwardingHttpFetch {
+class CountingHttpFetch(delegate: HttpFetch, recorder: HttpOutcomeRecorder) extends ForwardingHttpFetch with play.api.Logging {
 
   protected def around[T](url: String)(call: HttpFetch => T): T = {
     val attempt = recorderFor(url)
@@ -30,8 +30,13 @@ class CountingHttpFetch(delegate: HttpFetch, recorder: HttpOutcomeRecorder) exte
     }(thrown => attempt.record(HttpOutcome.classify(thrown)))
   }
 
-  /** The innermost counter is where the hook ends: the leaf counts nothing, so this records itself. */
-  override def noteUnexpectedContent(url: String, answeredBy: List[String]): Unit = recorderFor(url).record(HttpOutcome.UnexpectedContent)
+  /** The innermost counter is where the hook ends: the leaf counts nothing, so this records itself -- and says so at
+   *  ERROR (CLAUDE.md, Log levels): a source answering a page where JSON was asked is a response in an unexpected
+   *  format, which someone must act on, not a failure the code handles. */
+  override def noteUnexpectedContent(url: String, answeredBy: List[String]): Unit = {
+    logger.error(s"HTTP ${RedactedUrl(url)} answered a page where JSON was asked (unexpected content)")
+    recorderFor(url).record(HttpOutcome.UnexpectedContent)
+  }
 
   /** The async fan-out records on completion. A `CompletableFuture` reports its
    *  failure wrapped in a `CompletionException`, so unwrap the cause before

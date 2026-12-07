@@ -101,7 +101,7 @@ class MongoRatingCadenceStore(db: Option[MongoDatabase] = None) extends RatingCa
         Filters.eq("_id", key),
         tools.MongoUpdates.setEach(MongoRatingCadenceStore.encodeRecord(s)),
         new UpdateOptions().upsert(true)
-      ))(exception => logger.warn(s"Rating-cadence write failed for $key: ${exception.getMessage}"))
+      ))(exception => logger.error(s"Rating-cadence write failed for $key: ${exception.getMessage}"))
     }
   }
 
