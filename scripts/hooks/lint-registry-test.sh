@@ -69,7 +69,7 @@ check "...nor one whose own code the paths change (its rule against the other si
   "$(has "$(perfile scripts/x.sh repochecks/src/test/scala/deploy/NoSettingFallbackSpec.scala)" repochecks:deploy.NoSettingFallbackSpec)"
 check "...and --lint-plan still runs it" "yes" "$(has "$(lints scripts/x.sh)" repochecks:deploy.NoSettingFallbackSpec)"
 check "every selected spec is a registry row" "" \
-  "$(comm -23 <(printf '%s\n' scripts/x.sh worker/src/main/scala/A.scala | PREPUSH_GITOPS=1 scripts/hooks/pre-push --lint-plan | LC_ALL=C sort -u) <(rows | LC_ALL=C sort -u) | tr '\n' ' ' | sed 's/ $//')"
+  "$(LC_ALL=C comm -23 <(printf '%s\n' scripts/x.sh worker/src/main/scala/A.scala | PREPUSH_GITOPS=1 scripts/hooks/pre-push --lint-plan | LC_ALL=C sort -u) <(rows | LC_ALL=C sort -u) | tr '\n' ' ' | sed 's/ $//')"
 printf '\033[36m▸\033[0m a row selects its spec for every path the spec reads\n'
 # scripts/ci/lint_registry_reads.py: the repo paths named by string literals in each registered spec, each put to the
 # hook as a push (a spec reading tools/devpanel/scripts/devpanel.py with an @repo-only row turned Main #2236 red).
