@@ -38,7 +38,7 @@ A directory, cut from ONE "Record scrape fixtures" recording (`--recording RUN`,
 
 1. The recording opened Mongo-free (`tools.RecordedCorpus`: tree → remembered verdicts → gap leaf — the chain
    `IdentityShadow` and the capture use).
-2. Once per (recording, country, CODE): the whole corpus resolved (`IdentitySlicing.index`, ~25 s for DE idle, ~50 s (probe: scripts/identity-slice <cc> --explain (the index build's wall time), base: 2026-10-15 bc85654ba, the figure as stated here)
+2. Once per (recording, country, CODE): the whole corpus resolved (`IdentitySlicing.index`, ~25 s for DE idle, ~50 s (probe: scripts/identity-slice <cc> --explain (the index build's wall time), base: not yet measured)
    under load) and kept as `index-<cc>-<code key>.json.gz` — each listing's family and each node's context keys. The
    code key (`Keys.code_key`, scripts/identity_slice_cli_keys.py) hashes what resolves it: the ref's main code, `worker/src/fixtures`, the build,
    and this checkout's tool files dropped in — never the commit, so a commit or an edit changing no code (a judgement,
@@ -47,7 +47,7 @@ A directory, cut from ONE "Record scrape fixtures" recording (`--recording RUN`,
 3. Per slice: model (`IdentitySlicing.resolve`), then the agreement stage with its family question rounds, posters
    and catalogue fills answered through the same fetch (`IdentitySlice.decide`). Extraction decides through a NOTING
    fetch; what it read is the slice. A slice extracted at a second ref is merged (union), so one slice serves both.
-4. Replay: the same decision through `SliceHttp.Replaying` — ~1 s a slice. (probe: scripts/identity-slice <cc> --venue V --title T (a replayed slice's wall time), base: 2026-10-14 c782ace82, the figure as stated here)
+4. Replay: the same decision through `SliceHttp.Replaying` — ~1 s a slice. (probe: scripts/identity-slice <cc> --venue V --title T (a replayed slice's wall time), base: not yet measured)
 
 Each ref runs in ONE JVM with this checkout's tool files dropped into its tree (`identity_tree`, shared with
 `--explain`), so a ref from before the tool works; both refs replay the same recording. Those files must therefore
@@ -151,7 +151,7 @@ round until it decides alone lacking nothing. Only the answers move: listings, c
 stay as pinned (`scripts/identity-slice-refresh` re-cuts a case whole when its listings must move too). After a re-pin,
 `IdentitySliceCasesSpec` says whether the takes still hold; commit the `http.jsonl.gz` files with the change.
 
-The pre-push hook's identity area runs it FIRST (`scripts/hooks/local-tests.txt`'s `identity first` line), ~30 s warm, ~2.5 min under load, (probe: scripts/hooks/pre-push --range <A..B> (the identity first line's wall time), base: 2026-11-05 f3c72a0a6, the figure as stated here)
+The pre-push hook's identity area runs it FIRST (`scripts/hooks/local-tests.txt`'s `identity first` line), ~30 s warm, ~2.5 min under load, (probe: scripts/hooks/pre-push --range <A..B> (the identity first line's wall time), base: not yet measured)
 before the area's specs: a missing answer refuses the push naming every slice and request, not main a case at a time. A
 drift slice is replayed by the whole decision here (its spec replays the incremental sequence, 12 seeds, and reads a
 miss as unknown, saying so): a miss only the incremental sequence meets is `--emit-drift-slice`'s cut to close.

@@ -717,7 +717,7 @@ and a store failure never fails the observed call.
 
 Scoped by WIRING, not by host: every rating, metadata and id-crosswalk client (Metacritic, Rotten
 Tomatoes, IMDb, Filmweb, OMDb, Letterboxd, Wikidata, Cinemeta) draws from the unobserved
-`enrichmentFetch`. Rating pages are per-film enrichment (§2) and were ~80% of the bytes the (probe: the recorded capture trees' size per source (du -sh target/identity-live-gaps and the recording's trees), base: 2026-09-26 3bd284d7f, the figure as stated here)
+`enrichmentFetch`. Rating pages are per-film enrichment (§2) and were ~80% of the bytes the (probe: the recorded capture trees' size per source (du -sh target/identity-live-gaps and the recording's trees), base: not yet measured)
 unscoped capture wrote (kinowo_de, first hour: Metacritic 44 KB and RT 25 KB per page, against
 TMDB's 3 KB). `tools.PurgeNonIdentityObservations` (dry run unless `--apply`) removes what the unscoped capture
 filed.
@@ -745,7 +745,7 @@ One rule for every observation, with one number derived from the pipeline, not c
   `MongoTtlIndex`) deletes. The window lives in the data, so changing the rule never rebuilds
   the index. No job, no manual step. Reads filter by the same stamp, so TTL lag is invisible.
 
-Volume, estimated from the recorded trees, which are one full lookup set per country: 0.3–2.5 GB (probe: du -sh of the recorded trees per country and gzip -c of the same, base: 2026-09-26 5f1d4eabb, the figure as stated here)
+Volume, estimated from the recorded trees, which are one full lookup set per country: 0.3–2.5 GB (probe: du -sh of the recorded trees per country and gzip -c of the same, base: not yet measured)
 uncompressed, about 4.5× smaller gzipped (ES: 320 MB, 5,410 responses → 71 MB). So the current
 lookups are roughly 70–550 MB per country, plus superseded versions for one window. Capture
 should be turned on one worker at a time, ES first, watching `obs_lookups`' storage size.
@@ -2330,7 +2330,7 @@ thresholds, its grace the scrape guards' own constant.
 ### 18.3 The scoped projection (2026-10-04)
 
 Every projection above re-derived the whole corpus — on worker-us ~10 CPU-s each five minutes (JFR, 2026-10-04:
-draft ~3.4 s, the writes' whole-film `screenings`/`movie_slots` reads ~2.2 s, their change-stream echo ~1.4 s) for the (probe: JFR profile of worker-us over five minutes (jcmd <pid> JFR.start), base: 2026-10-04 4e42b32ab, the figure as stated here)
+draft ~3.4 s, the writes' whole-film `screenings`/`movie_slots` reads ~2.2 s, their change-stream echo ~1.4 s) for the (probe: JFR profile of worker-us over five minutes (jcmd <pid> JFR.start), base: not yet measured)
 ~200 venue rows and ~40 films a tick moves. A projection now drafts, compares and writes only the films its changes
 reach, and the result is the whole projection's, film for film:
 
@@ -3121,7 +3121,7 @@ them needs the user's judgement.
 none of the venue pages the recorded tree lacks, and one unread page holds its whole cluster's fill (US "SEVENTEEN World
 Tour 'NEW_'": 1 of 392), so the capture now reads them live — the page and every API gap ending in its slug (Alamo's
 `…/presentation/<slug>`) — and a second run answers them from `target/identity-live-gaps`. The capture now carries
-release dates (`releases`, `releaseCountries` on ~99% of films), venue synopses and casts, and the runtimes per (probe: scripts/venue-replay / the capture's counts of releases, releaseCountries per film, base: 2026-10-06 be8138885, the figure as stated here)
+release dates (`releases`, `releaseCountries` on ~99% of films), venue synopses and casts, and the runtimes per (probe: scripts/venue-replay / the capture's counts of releases, releaseCountries per film, base: not yet measured)
 translation ("cuts").
 
 | | PL | UK | DE | ES | US |

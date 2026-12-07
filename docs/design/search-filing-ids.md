@@ -52,7 +52,7 @@ What the table shows:
   afresh outside any receipt (`TmdbReadTracking.queried`). This probe cannot see those; only an in-process probe can.
 - **A search is filed in essentially every hour in every country, and DE files about 140 an hour.** In practice almost
   every tick pays the full re-read.
-- The lane's mirror probe priced that re-read at **~74 MB and ~87 ms a tick on DE**: about 8 KB and 10 µs per search. (probe: the read-only mongosh script of "Appendix: the probe", base: 2026-11-30 1df30ad88, the figure as stated here)
+- The lane's mirror probe priced that re-read at **~74 MB and ~87 ms a tick on DE**: about 8 KB and 10 µs per search. (probe: the read-only mongosh script of "Appendix: the probe", base: not yet measured)
   That was 82% of the allocation and 84% of the time of a tick with a search filed (90 MB, 104 ms after 914e0174db).
   Prod's agreement phase costs ~7,400 s and ~932 GB a day, ~326 MB a tick. That is ~2,860 ticks a day, if every tick
   allocated alike, which is an estimate. The re-read is the largest single share of what is left. (probe: scripts/sbt-warm "worker/IntegrationTest/runMain integration.AgreementSearchFilingCost --country de --ticks 30", base: not yet measured)
@@ -209,7 +209,7 @@ document filing names is re-read once for every receipt naming it:
 | re-reads a tick today, when a search was filed | ~7.3k (+ takes) | ~7.3k | ~6.5k | ~2.1k | ~0.2k |
 
 On DE, with ~2,860 ticks a day (derived from the lane's 932 GB/day at 326 MB a tick), per-search keys re-read **~0.5
-searches a tick**, against ~8.9k. Each search re-read costs ~8 KB and 10 µs on the mirror probe, so the saving is (probe: the read-only mongosh script of "Appendix: the probe", base: 2026-11-30 1df30ad88, the figure as stated here)
+searches a tick**, against ~8.9k. Each search re-read costs ~8 KB and 10 µs on the mirror probe, so the saving is (probe: the read-only mongosh script of "Appendix: the probe", base: not yet measured)
 essentially the whole re-read share of a tick:
 
 - **Mirror-probe rates:** ~74 MB and ~87 ms saved per tick with a search filed, so up to ~210 GB and ~250 s a day on
