@@ -11,7 +11,7 @@ import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
+import services.cinemas.common.{CinemaScraper, PageDetails, FilmDetail}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -22,8 +22,8 @@ import tools.{HttpFetch, HttpRead}
  * per film for runtime / genres / director / country / year / synopsis. A
  * missing or slow detail fetch degrades to listing-only data for that film.
  */
-class DcfClient(http: HttpFetch
-) extends CinemaScraper with DetailEnricher {
+class DcfClient(protected val http: HttpFetch
+) extends CinemaScraper with PageDetails {
 
   val cinema: Cinema = DolnoslaskieCentrumFilmowe
 
@@ -79,11 +79,8 @@ class DcfClient(http: HttpFetch
    *  movie's filmUrl (EventBase + filmId). None on a fetch failure so the task
    *  stays stale and is retried by the next scrape rather than recording an
    *  empty result as fresh.
-   *
-   *  A durable 404/410 escapes rather than folding into None, so a page that is
-   *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(DcfClient.parseDetail)
+   */
+  protected def detailParser: String => FilmDetail = DcfClient.parseDetail
 
   private def posterOf(block: Element): Option[String] =
     Option(block.selectFirst("div.film__poster .thumbnail-cover"))

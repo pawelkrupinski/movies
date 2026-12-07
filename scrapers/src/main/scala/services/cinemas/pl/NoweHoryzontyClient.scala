@@ -11,7 +11,7 @@ import org.jsoup.Jsoup
 import play.api.libs.json.Json
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScraperParse}
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{ChunkedCinemaScraper, SingleSiteScraper, DayChunks, DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapeHorizon}
+import services.cinemas.common.{ChunkedCinemaScraper, SingleSiteScraper, DayChunks, PageDetails, FilmDetail, ScrapeHorizon}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -31,8 +31,8 @@ import tools.{HttpFetch, HttpRead}
  * countries / genres / director / synopsis. `today` is injected so the day
  * window (and thus the fixture replay) is deterministic.
  */
-class NoweHoryzontyClient(http: HttpFetch, today: => LocalDate
-) extends ChunkedCinemaScraper with SingleSiteScraper with DetailEnricher {
+class NoweHoryzontyClient(protected val http: HttpFetch, today: => LocalDate
+) extends ChunkedCinemaScraper with SingleSiteScraper with PageDetails {
 
   val cinema: Cinema = KinoNoweHoryzonty
   override val detailGroup: String = "nowe-horyzonty"
@@ -106,11 +106,8 @@ class NoweHoryzontyClient(http: HttpFetch, today: => LocalDate
   /** Deferred per-film detail fetch — the EnrichDetails task calls this with the
    *  movie's filmUrl (`https://www.kinonh.pl/op.s?id=<id>`). None on fetch failure
    *  so the task stays stale and is retried.
-   *
-   *  A durable 404/410 escapes rather than folding into None, so a page that is
-   *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(NoweHoryzontyClient.parseDetail)
+   */
+  protected def detailParser: String => FilmDetail = NoweHoryzontyClient.parseDetail
 
   /** Pull the `lista` HTML blob out of a `rep.json` response. */
   private def listaHtml(body: String): Option[String] =

@@ -8,7 +8,7 @@ import models.*
 import org.jsoup.nodes.Document
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{DocumentDetails, FilmDetail, ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper, SlotsToMovies}
 import services.titles.NonMovieEventClassifier
 import tools.{HttpFetch, HttpRead}
 
@@ -39,11 +39,11 @@ import tools.{HttpFetch, HttpRead}
  * wait on it (`defersTmdbResolution = false`).
  */
 class ArsenalBerlinClient(
-  http: HttpFetch,
+  protected val http: HttpFetch,
   override val cinema: Cinema,
   /** The day the yearless dates are placed from, asked per scrape: today in Germany. */
   today: => LocalDate
-) extends SingleSiteScraper with DetailEnricher {
+) extends SingleSiteScraper with DocumentDetails {
   import ArsenalBerlinClient._
 
   protected def siteUrl: String = CalendarPage
@@ -51,9 +51,7 @@ class ArsenalBerlinClient(
   override val detailGroup: String = "arsenal-berlin"
   override def defersTmdbResolution: Boolean = false
 
-  /** A durable 404/410 escapes rather than folding into None ([[DetailFetchOutcome]]). */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.document(http, ref).map(parseDetail)
+  protected def detailParser: Document => FilmDetail = parseDetail
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val from       = today

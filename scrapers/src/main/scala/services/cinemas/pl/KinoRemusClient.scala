@@ -9,7 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{AgeRating, CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapeImages, ScraperParse, ScrapeRuntime, SlotsToMovies}
+import services.cinemas.common.{AgeRating, CinemaScraper, PageDetails, FilmDetail, ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapeImages, ScraperParse, ScrapeRuntime, SlotsToMovies}
 import services.titles.FormatTags
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead}
@@ -37,7 +37,7 @@ import tools.{HttpFetch, HttpRead}
  * generic box office with no field telling a screening from a stage event, and
  * the culture house also stages concerts and plays.
  */
-class KinoRemusClient(http: HttpFetch, override val cinema: Cinema) extends CinemaScraper with OnlyMovieEventsFilter with DetailEnricher {
+class KinoRemusClient(protected val http: HttpFetch, override val cinema: Cinema) extends CinemaScraper with OnlyMovieEventsFilter with PageDetails {
 
   import KinoRemusClient._
 
@@ -57,9 +57,7 @@ class KinoRemusClient(http: HttpFetch, override val cinema: Cinema) extends Cine
   override val detailGroup: String = "kino-remus"
   override def defersTmdbResolution: Boolean = false
 
-  /** See [[DetailFetchOutcome.page]]. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(parseDetail)
+  protected def detailParser: String => FilmDetail = parseDetail
 }
 
 object KinoRemusClient {

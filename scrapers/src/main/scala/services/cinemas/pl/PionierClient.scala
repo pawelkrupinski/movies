@@ -9,7 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element, TextNode}
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeRuntime, SingleSiteScraper}
-import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapedSlot, SlotsToMovies}
+import services.cinemas.common.{DocumentDetails, FilmDetail, ScrapedSlot, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -45,9 +45,9 @@ import tools.{HttpFetch, HttpRead}
  * dump with the prose, so a clean cut isn't reliable except where the page puts
  * the synopsis in its own `<p>`.)
  */
-class PionierClient(http: HttpFetch, override val cinema: Cinema = KinoPionier
+class PionierClient(protected val http: HttpFetch, override val cinema: Cinema = KinoPionier
 )
-    extends SingleSiteScraper with DetailEnricher {
+    extends SingleSiteScraper with DocumentDetails {
 
   import PionierClient._
 
@@ -59,11 +59,8 @@ class PionierClient(http: HttpFetch, override val cinema: Cinema = KinoPionier
    *  cast and runtime off the `<b>Label:</b>value` block, plus a stand-alone
    *  synopsis paragraph when the page keeps one. None on a fetch failure so the
    *  task stays stale and retries rather than recording an empty result.
-   *
-   *  A durable 404/410 escapes rather than folding into None, so a page that is
-   *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.document(http, ref).map(parseDetail)
+   */
+  protected def detailParser: Document => FilmDetail = parseDetail
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val document = Jsoup.parse(HttpRead.page(http, PageUrl))

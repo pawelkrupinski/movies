@@ -9,7 +9,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScraperParse, ScrapeRuntime}
 import services.cinemas.common.SlotsToMovies
-import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
+import services.cinemas.common.{SingleSiteScraper, PageDetails, FilmDetail}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -43,18 +43,16 @@ import tools.{HttpFetch, HttpRead}
  * credits Georgia Oakley, the 2026 one.
  */
 class KinoZorzaClient(
-  http:             HttpFetch,
+  protected val http:             HttpFetch,
   override val cinema: Cinema = KinoZorza,
   today:            => LocalDate
-) extends SingleSiteScraper with DetailEnricher {
+) extends SingleSiteScraper with PageDetails {
 
   import KinoZorzaClient._
 
   override val detailGroup: String = "kino-zorza"
 
-  /** The film page's facts; None on a transient failure, a durable 404/410 escaping. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(parseDetail)
+  protected def detailParser: String => FilmDetail = parseDetail
 
   protected def siteUrl: String = BaseUrl
 

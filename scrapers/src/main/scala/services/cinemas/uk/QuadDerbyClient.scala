@@ -11,7 +11,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import play.api.Logging
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingLedger, ScrapeImages, ScraperParse}
+import services.cinemas.common.{CinemaScraper, DocumentDetails, FilmDetail, ListingLedger, ScrapeImages, ScraperParse}
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead}
 
@@ -28,8 +28,8 @@ import tools.{HttpFetch, HttpRead}
  * together spell the box office's name for it. A film the programme bills otherwise ("The Blob"
  * for "Geek Bank Presents: The Blob (18)") keeps no page rather than a guessed one.
  */
-class QuadDerbyClient(http: HttpFetch, today: => LocalDate)
-  extends SpektrixClient(http, "derbyquad", UkRoster("QuadDerby"), today) with DetailEnricher with Logging {
+class QuadDerbyClient(protected val http: HttpFetch, today: => LocalDate)
+  extends SpektrixClient(http, "derbyquad", UkRoster("QuadDerby"), today) with DocumentDetails with Logging {
 
   import QuadDerbyClient._
 
@@ -46,9 +46,7 @@ class QuadDerbyClient(http: HttpFetch, today: => LocalDate)
 
   override val detailGroup: String = "quad-derby"
 
-  /** A durable 404/410 escapes, so a page gone for good is stamped rather than retried — see [[DetailFetchOutcome]]. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.document(http, ref).map(parseDetail)
+  protected def detailParser: Document => FilmDetail = parseDetail
 }
 
 object QuadDerbyClient {

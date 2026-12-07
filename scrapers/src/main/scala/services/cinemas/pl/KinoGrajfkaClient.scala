@@ -8,7 +8,7 @@ import scala.util.Try
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPageScraper, ScrapedSlot, SlotsToMovies, ScrapeClock, ScrapeDates, ScraperParse}
+import services.cinemas.common.{PageDetails, FilmDetail, ListingPageScraper, ScrapedSlot, SlotsToMovies, ScrapeClock, ScrapeDates, ScraperParse}
 import tools.HttpFetch
 
 /**
@@ -47,15 +47,13 @@ import tools.HttpFetch
  * plain text after them. Read as the deferred detail ([[fetchFilmDetail]]).
  */
 class KinoGrajfkaClient(
-  http:                HttpFetch,
+  protected val http:                HttpFetch,
   override val cinema: Cinema
-) extends ListingPageScraper(http, KinoGrajfkaClient.RepertoireUrl, KinoGrajfkaClient.RepertoireUrl) with DetailEnricher {
+) extends ListingPageScraper(http, KinoGrajfkaClient.RepertoireUrl, KinoGrajfkaClient.RepertoireUrl) with PageDetails {
 
   override val detailGroup: String = "kino-grajfka"
 
-  /** The detail page's credits line; None on a transient failure, a durable 404/410 escaping. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(KinoGrajfkaClient.parseDetail)
+  protected def detailParser: String => FilmDetail = KinoGrajfkaClient.parseDetail
   protected def parsePage(html: String): Seq[CinemaMovie] =
     KinoGrajfkaClient.parse(html, cinema)
 }

@@ -9,7 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{CreditedScreening, ListingFacts, ListingPageScraper, SlotsToMovies, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
-import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail}
+import services.cinemas.common.{PageDetails, FilmDetail}
 import services.titles.FormatTags
 import tools.HttpFetch
 
@@ -29,8 +29,8 @@ import tools.HttpFetch
  * The date is parsed from the `data-date` attribute (`DD.MM.YYYY`), so the
  * year is unambiguous and no inference is needed.
  */
-class KinoParadoxClient(http: HttpFetch, override val cinema: Cinema)
-    extends ListingPageScraper(http, KinoParadoxClient.RepertoireUrl, KinoParadoxClient.BaseUrl) with DetailEnricher {
+class KinoParadoxClient(protected val http: HttpFetch, override val cinema: Cinema)
+    extends ListingPageScraper(http, KinoParadoxClient.RepertoireUrl, KinoParadoxClient.BaseUrl) with PageDetails {
 
   import KinoParadoxClient._
 
@@ -46,18 +46,8 @@ class KinoParadoxClient(http: HttpFetch, override val cinema: Cinema)
   /** Deferred per-film detail — the EnrichDetails task calls this with the slot's
    *  `/naekranie/<slug>` filmUrl (UTF-8). None when nothing useful parsed, so the
    *  task stays stale and retries rather than recording an empty result fresh.
-   *
-   *  A durable 404/410 escapes rather than folding into None, so a page that is
-   *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]].
-   *
-   *  A page that LOADED is a detail even when it carries no fields. Filtering the
-   *  empty ones out folded them into `Failed`, which is never stamped — so
-   *  `DueWindow.isDue` stayed true and `DetailReaper` re-enqueued the film every
-   *  tick, forever (Kino Bulgarska: 1,438 failures to 56 successes in 24h on one
-   *  film). An empty `FilmDetail` merges as a no-op, so keeping it costs nothing
-   *  and stamps the film back onto the normal refresh window. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(parseDetail)
+   */
+  protected def detailParser: String => FilmDetail = parseDetail
 }
 
 object KinoParadoxClient {

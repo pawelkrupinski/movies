@@ -10,7 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{AgeRating, BookedScreening, CinemaScraper, DayPickerProgramme, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingLedger, ScrapeClock, ScrapeImages, ScraperParse, ScrapeRuntime, SlotsToMovies}
+import services.cinemas.common.{AgeRating, BookedScreening, CinemaScraper, DayPickerProgramme, PageDetails, FilmDetail, ListingLedger, ScrapeClock, ScrapeImages, ScraperParse, ScrapeRuntime, SlotsToMovies}
 import services.titles.FormatTags
 import tools.HttpFetch
 
@@ -39,10 +39,10 @@ import tools.HttpFetch
  * [[DetailEnricher]] with resolution deferred until the detail lands.
  */
 class KinoStylowyClient(
-  http:  HttpFetch,
+  protected val http:  HttpFetch,
   override val cinema: Cinema = KinoStylowy,
   today: => LocalDate
-) extends CinemaScraper with DetailEnricher {
+) extends CinemaScraper with PageDetails {
 
   import KinoStylowyClient._
 
@@ -54,9 +54,7 @@ class KinoStylowyClient(
 
   override val detailGroup: String = "kino-stylowy"
 
-  /** See [[DetailFetchOutcome.page]]. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(parseDetail)
+  protected def detailParser: String => FilmDetail = parseDetail
 }
 
 object KinoStylowyClient {

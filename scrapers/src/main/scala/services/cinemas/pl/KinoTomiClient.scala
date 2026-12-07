@@ -10,7 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{AgeRating, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPageScraper, ScrapedSlot, SlotsToMovies, ScrapeClock, ScrapeImages, ScrapeRuntime, ScraperParse}
+import services.cinemas.common.{AgeRating, PageDetails, FilmDetail, ListingPageScraper, ScrapedSlot, SlotsToMovies, ScrapeClock, ScrapeImages, ScrapeRuntime, ScraperParse}
 import services.titles.FormatTags
 import tools.HttpFetch
 
@@ -40,7 +40,7 @@ import tools.HttpFetch
  * Obelix: Mission Cleopatra, 2002, both read "Rok: 2026") — so it is never
  * emitted as a year hint.
  */
-class KinoTomiClient(http: HttpFetch, override val cinema: Cinema = KinoTomi) extends ListingPageScraper(http, KinoTomiClient.RepertoireUrl, KinoTomiClient.RepertoireUrl) with DetailEnricher {
+class KinoTomiClient(protected val http: HttpFetch, override val cinema: Cinema = KinoTomi) extends ListingPageScraper(http, KinoTomiClient.RepertoireUrl, KinoTomiClient.RepertoireUrl) with PageDetails {
 
   import KinoTomiClient._
   protected def parsePage(html: String): Seq[CinemaMovie] =
@@ -48,9 +48,7 @@ class KinoTomiClient(http: HttpFetch, override val cinema: Cinema = KinoTomi) ex
 
   override val detailGroup: String = "kino-tomi"
 
-  /** See [[DetailFetchOutcome.page]]. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(parseDetail)
+  protected def detailParser: String => FilmDetail = parseDetail
 }
 
 object KinoTomiClient {

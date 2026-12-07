@@ -7,7 +7,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapedSlot, SlotsToMovies, VenueCredits}
+import services.cinemas.common.{DocumentDetails, FilmDetail, ScrapedSlot, SlotsToMovies, VenueCredits}
 import services.titles.FormatTags
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
@@ -46,10 +46,10 @@ import tools.{HttpFetch, HttpRead}
  * One instance per venue, captured by its `organizerUrl` + `cinema`, so adding
  * a bilety24-hosted cinema is a catalog line, not a new client (OCP).
  */
-class Bilety24OrganizerClient(http: HttpFetch, organizerUrl: String, override val cinema: Cinema,
+class Bilety24OrganizerClient(protected val http: HttpFetch, organizerUrl: String, override val cinema: Cinema,
                               titles: TitleNormalizer
 )
-    extends SingleSiteScraper with DetailEnricher {
+    extends SingleSiteScraper with DocumentDetails {
 
 
   protected def siteUrl: String = organizerUrl
@@ -68,11 +68,8 @@ class Bilety24OrganizerClient(http: HttpFetch, organizerUrl: String, override va
   /** Deferred per-film detail off the `/kino/<slug>` event page — the venue's
    *  stated film facts, synopsis and poster. None on a fetch failure so the task
    *  stays stale and retries rather than recording an empty result as fresh.
-   *
-   *  A durable 404/410 escapes rather than folding into None, so a page that is
-   *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.document(http, ref).map(Bilety24OrganizerClient.parseDetail)
+   */
+  protected def detailParser: Document => FilmDetail = Bilety24OrganizerClient.parseDetail
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] =
     Bilety24OrganizerClient.parse(HttpRead.page(http, organizerUrl), cinema, titles)

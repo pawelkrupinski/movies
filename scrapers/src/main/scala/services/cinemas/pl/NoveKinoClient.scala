@@ -9,7 +9,7 @@ import org.jsoup.Jsoup
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages}
+import services.cinemas.common.{PageDetails, FilmDetail, ListingPages}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -22,8 +22,8 @@ import tools.{HttpFetch, HttpRead}
  * runtime ("Czas trwania: 120 minut") / synopsis. Parameterised by the
  * cinema's URL slug so one client serves any Nove Kino venue.
  */
-class NoveKinoClient(http: HttpFetch, slug: String, override val cinema: Cinema
-) extends SingleSiteScraper with DetailEnricher {
+class NoveKinoClient(protected val http: HttpFetch, slug: String, override val cinema: Cinema
+) extends SingleSiteScraper with PageDetails {
 
 
   private val BaseUrl    = "https://www.novekino.pl"
@@ -71,11 +71,8 @@ class NoveKinoClient(http: HttpFetch, slug: String, override val cinema: Cinema
   /** Deferred per-film detail fetch — the EnrichDetails task calls this with the
    *  movie's filmUrl (`…/film.php?id=<id>`). None on fetch failure so the task
    *  stays stale and is retried.
-   *
-   *  A durable 404/410 escapes rather than folding into None, so a page that is
-   *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(NoveKinoClient.parseDetail)
+   */
+  protected def detailParser: String => FilmDetail = NoveKinoClient.parseDetail
 
   private def parsePage(html: String): Seq[RawSlot] =
     Jsoup.parse(html).select("tr.repertoire-movie-tr").asScala.toSeq.flatMap { row =>

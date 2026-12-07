@@ -10,7 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import play.api.libs.json.{JsObject, JsString, Json}
-import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{PageDetails, FilmDetail, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -60,11 +60,11 @@ final case class ModernEventsCalendarPage(url: String)
  * `og:image` poster and an embedded YouTube trailer.
  */
 class ModernEventsCalendarClient(
-  http:  HttpFetch,
+  protected val http:  HttpFetch,
   page:  ModernEventsCalendarPage,
   override val cinema: Cinema,
   today: => LocalDate
-) extends SingleSiteScraper with DetailEnricher with OnlyMovieEventsFilter {
+) extends SingleSiteScraper with PageDetails with OnlyMovieEventsFilter {
 
   import ModernEventsCalendarClient._
 
@@ -91,8 +91,7 @@ class ModernEventsCalendarClient(
     toMovies((slotsIn(html) ++ later.result()).filterNot(_.dateTime.toLocalDate.isBefore(today)), cinema)
   }
 
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(parseDetail)
+  protected def detailParser: String => FilmDetail = parseDetail
 }
 
 object ModernEventsCalendarClient {

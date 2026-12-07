@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ChunkedCinemaScraper, DayChunks, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingLedger, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{ChunkedCinemaScraper, DayChunks, PageDetails, FilmDetail, ListingLedger, ScrapeClock, ScrapeHorizon, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead, ReadOutcome}
 
@@ -66,18 +66,16 @@ import tools.{HttpFetch, HttpRead, ReadOutcome}
  * other "Dyrygent"; its page credits Andrzej Wajda, 1980.
  */
 class KinoMarzenieClient(
-  http:        HttpFetch,
+  protected val http:        HttpFetch,
   override val cinema: Cinema = KinoMarzenie,
   today:       => LocalDate
-) extends ChunkedCinemaScraper with SingleSiteScraper with DetailEnricher {
+) extends ChunkedCinemaScraper with SingleSiteScraper with PageDetails {
 
   import KinoMarzenieClient._
 
   override val detailGroup: String = "kino-marzenie"
 
-  /** The film page's facts; None on a transient failure, a durable 404/410 escaping. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(parseDetail)
+  protected def detailParser: String => FilmDetail = parseDetail
 
   protected def siteUrl: String = RepertoireUrl
 

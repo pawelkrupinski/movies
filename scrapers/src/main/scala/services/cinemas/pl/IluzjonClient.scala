@@ -10,7 +10,7 @@ import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, ScrapeRuntime}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
+import services.cinemas.common.{SingleSiteScraper, PageDetails, FilmDetail}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -26,8 +26,8 @@ import tools.{HttpFetch, HttpRead}
  * The detail page is then fetched per unique film for the metadata the listing
  * doesn't expose — runtime, director, countries, synopsis, original title.
  */
-class IluzjonClient(http: HttpFetch, today: => LocalDate
-) extends SingleSiteScraper with DetailEnricher {
+class IluzjonClient(protected val http: HttpFetch, today: => LocalDate
+) extends SingleSiteScraper with PageDetails {
 
 
   val cinema: Cinema = KinoIluzjon
@@ -70,11 +70,8 @@ class IluzjonClient(http: HttpFetch, today: => LocalDate
    *  movie's filmUrl (e.g. `https://www.iluzjon.fn.org.pl/filmy/info/<id>/<slug>.html`).
    *  None on fetch failure so the task stays stale and is retried rather than
    *  recording an empty result as fresh.
-   *
-   *  A durable 404/410 escapes rather than folding into None, so a page that is
-   *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(IluzjonClient.parseDetail)
+   */
+  protected def detailParser: String => FilmDetail = IluzjonClient.parseDetail
 
   private def rowSlot(row: Element, date: LocalDate): Option[RawSlot] =
     Option(row.selectFirst("span.hour a")).flatMap { link =>

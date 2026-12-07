@@ -4,7 +4,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 import models.{Cinema, CinemaMovie, RegalChain, Source}
-import services.cinemas.common.{ChunkedCinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingFeed, ListingLedger, ScrapeHorizon, SingleSiteScraper}
+import services.cinemas.common.{ChunkedCinemaScraper, PageDetails, FilmDetail, ListingFeed, ListingLedger, ScrapeHorizon, SingleSiteScraper}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -59,11 +59,11 @@ import tools.{HttpFetch, HttpRead}
  * residential proxy the UK chains use (see the ⚠ above).
  */
 class RegalClient(
-  http:        HttpFetch,
+  protected val http:        HttpFetch,
   theatreCode: String,
   override val cinema: Cinema,
   today:       => LocalDate
-) extends ChunkedCinemaScraper with SingleSiteScraper with DetailEnricher {
+) extends ChunkedCinemaScraper with SingleSiteScraper with PageDetails {
 
   import RegalClient._
 
@@ -105,10 +105,8 @@ class RegalClient(
    *  movie — which for this chain IS the `/api/Movies?hoCode=` URL (see
    *  `RegalParser.parseDay`). None on a transient failure so the task stays
    *  stale and is retried rather than recording an empty result as fresh; a
-   *  durable 404/410 escapes so a film that is gone for good gets stamped
-   *  instead of retried every tick. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(RegalParser.parseDetail)
+   */
+  protected def detailParser: String => FilmDetail = RegalParser.parseDetail
 
   /** The days to scrape, read off the batch's own index response rather than
    *  guessed as a fixed grid — one cheap (and batch-shared) call names precisely

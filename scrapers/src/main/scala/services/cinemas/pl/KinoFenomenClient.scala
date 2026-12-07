@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.{ListingLedger, ScrapeDates, ScraperParse, ScrapeRuntime}
-import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, SlotsToMovies, BookedScreening}
+import services.cinemas.common.{SingleSiteScraper, PageDetails, FilmDetail, SlotsToMovies, BookedScreening}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -32,9 +32,9 @@ import tools.{HttpFetch, HttpRead}
  * The listing covers the next few weeks in one page — no pagination needed.
  */
 class KinoFenomenClient(
-  http: HttpFetch,
+  protected val http: HttpFetch,
   override val cinema: Cinema = KinoFenomen
-) extends SingleSiteScraper with DetailEnricher {
+) extends SingleSiteScraper with PageDetails {
 
   import KinoFenomenClient._
 
@@ -73,18 +73,8 @@ class KinoFenomenClient(
 
   /** Deferred per-film detail — the EnrichDetails task calls this with the slot's
    *  `/artist/view/id/<id>` filmUrl. None when nothing useful parsed.
-   *
-   *  A durable 404/410 escapes rather than folding into None, so a page that is
-   *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]].
-   *
-   *  A page that LOADED is a detail even when it carries no fields. Filtering the
-   *  empty ones out folded them into `Failed`, which is never stamped — so
-   *  `DueWindow.isDue` stayed true and `DetailReaper` re-enqueued the film every
-   *  tick, forever (Kino Bulgarska: 1,438 failures to 56 successes in 24h on one
-   *  film). An empty `FilmDetail` merges as a no-op, so keeping it costs nothing
-   *  and stamps the film back onto the normal refresh window. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(parseDetail)
+   */
+  protected def detailParser: String => FilmDetail = parseDetail
 }
 
 object KinoFenomenClient {
