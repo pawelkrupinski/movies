@@ -949,7 +949,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/vcs/tool_dispatch.py` | DISPATCHING A WORKFLOW and finding the run it made, the one way the tools do it (scripts/lib; it took over the | `imported` | wf identity-model-convergence, main; 12 tools | tool_dispatch_test.py | Python |
 | `scripts/lib/vcs/tool_github.py` | GITHUB THROUGH `gh`, the one way the Python tools ask it (scripts/lib): every call bounded (a hung API read is no | `imported` | skill CLAUDE.md; 29 tools | tool_github_test.py | Python |
 | `scripts/lib/web_templates/twirl_scripts.py` | THE INLINE `<script>` OF A TWIRL TEMPLATE, read as the production JavaScript it is (the owner's 2026-11-28 decision: | `imported` | skill CLAUDE.md; 2 tools | twirl_scripts_test.py | Python |
-| `scripts/linux-tree-slots.py` | choose where run-script-tests --linux keeps its tree slots and remove the idle ones; prints the base | `scripts/linux-tree-slots.py` | 2 tools | - | Python |
+| `scripts/linux-tree-slots.py` | choose where run-script-tests --linux keeps its tree slots and remove the idle ones; prints the base | `scripts/linux-tree-slots.py` | 2 tools | linux_tree_slots_test.py | Python |
 | `scripts/linux-tree-sync.py` | Copy a checkout's files (tracked and untracked, never ignored) into DEST, and keep DEST in step with it. | `scripts/linux-tree-sync.py` | 2 tools | linux_tree_sync_test.py | Python |
 | `scripts/listing_mirror.py` | WHAT THE LOCAL PROD MIRROR HOLDS of a listing (scripts/listing_history.py): the mongosh query over its identity | `imported` | 1 tool | - | Python |
 | `scripts/log.sh` | The four coloured output helpers long-running scripts print through (sourced) | `scripts/log.sh` | wf android; 5 tools | - | KEEP |
