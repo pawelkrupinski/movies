@@ -48,7 +48,7 @@ class QuadDerbyClient(http: HttpFetch, today: => LocalDate)
 
   /** A durable 404/410 escapes, so a page gone for good is stamped rather than retried — see [[DetailFetchOutcome]]. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(html => parseDetail(Jsoup.parse(html, ref)))
+    DetailFetchOutcome.document(http, ref).map(parseDetail)
 }
 
 object QuadDerbyClient {

@@ -107,8 +107,7 @@ class KinoMuzaClient(http: HttpFetch, today: => LocalDate,
    *  A durable 404/410 escapes rather than folding into None, so a page that is
    *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map { html =>
-      val document = Jsoup.parse(html)
+    DetailFetchOutcome.document(http, ref).map { document =>
       FilmDetail(
         synopsis   = parseSynopsis(document),
         posterUrl  = parsePoster(document),

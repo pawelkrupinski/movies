@@ -5,7 +5,6 @@ import java.time.{LocalDate, LocalDateTime}
 import scala.jdk.CollectionConverters.*
 
 import models.*
-import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
@@ -54,7 +53,7 @@ class ArsenalBerlinClient(
 
   /** A durable 404/410 escapes rather than folding into None ([[DetailFetchOutcome]]). */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(html => parseDetail(Jsoup.parse(html, ref)))
+    DetailFetchOutcome.document(http, ref).map(parseDetail)
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val from       = today

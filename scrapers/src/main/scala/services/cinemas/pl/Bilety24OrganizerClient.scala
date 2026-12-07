@@ -72,7 +72,7 @@ class Bilety24OrganizerClient(http: HttpFetch, organizerUrl: String, override va
    *  A durable 404/410 escapes rather than folding into None, so a page that is
    *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(html => Bilety24OrganizerClient.parseDetail(Jsoup.parse(html)))
+    DetailFetchOutcome.document(http, ref).map(Bilety24OrganizerClient.parseDetail)
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] =
     Bilety24OrganizerClient.parse(HttpRead.page(http, organizerUrl), cinema, titles)
