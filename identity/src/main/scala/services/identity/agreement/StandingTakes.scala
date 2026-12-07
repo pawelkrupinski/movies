@@ -16,7 +16,8 @@ import services.identity.vocabulary.Question
  * listing JOINING a settled cluster is served its take too (the owner, 2026-12-05: "keep current take for everyone
  * including new one until it changes"): the take stands over the grown cluster until the agreement settles, and every
  * listing then changes once, straight to the settled take -- unless a joiner was served another film settled in another
- * cluster, or a listing left: then nothing stands, and the cluster is served no film until it settles. No bound: the
+ * cluster, or a listing left: then nothing stands, and the cluster is served no film until it settles, unless its take
+ * waits on the film the listings left in it were served settled. No bound: the
  * hold ends when its waits do, and every wait does (a question tried and given up on is settled, [[StageWaits.waitsOf]]);
  * past a bound R1 could serve only none, never the new film.
  * A restart holds nothing: what stood before it is not kept -- which cluster has settled since is ([[settledSinceBoot]]), so
@@ -78,11 +79,13 @@ final class StandingTakes {
   }
 
   /** `take`, of cluster `id`, waits on `waits`: served as it stands when it takes no film or the cluster's last settled
-   *  film; else the last settled take over the same listings stands in its place, or with none the cluster is served no
-   *  film ([[undecided]]) until its answers are in. */
+   *  film -- over listings that were all served it, some having left (DE "SPIONE UNTER UNS", Identity takes #750: no
+   *  none in between the film they were served and the same film settled again); else the last settled take over the
+   *  same listings stands in its place, or with none the cluster is served no film ([[undecided]]) until its answers
+   *  are in. */
   private def standing(id: String, take: ResolverDecision, waits: Set[Question], pass: AgreementPass): ResolverDecision = {
     val before = standingOver(id, take.members)
-    if (before.fold(!filmed(take))(sameFilm(_, take))) { holds -= id; take }
+    if (before.fold(!filmed(take) || keepsSettledFilm(id, take))(sameFilm(_, take))) { holds -= id; take }
     else before match {
       case None         => holds -= id; undecided(id, take, pass)
       case Some(before) =>
@@ -93,6 +96,10 @@ final class StandingTakes {
   }
 
   private def sameFilm(a: ResolverDecision, b: ResolverDecision) = a.film == b.film && a.fallback == b.fallback
+
+  /** Whether `take` takes the film cluster `id` last settled on, over listings all served that film settled. */
+  private def keepsSettledFilm(id: String, take: ResolverDecision): Boolean =
+    settledTakes.get(id).exists(settled => sameFilm(settled, take) && take.members.forall(settled.listings))
 
   /** Cluster `id`'s settled take over `members`: its own, or -- listings having joined it, none left -- the same take
    *  over them all, now its settled one, unless a joiner is another cluster's with another film settled. */

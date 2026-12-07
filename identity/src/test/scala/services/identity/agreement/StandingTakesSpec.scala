@@ -141,4 +141,15 @@ class StandingTakesSpec extends AnyFlatSpec with Matchers {
     served(standing, reshaped, reshaped, Set(record))._1 shouldBe theSameInstanceAs (reshaped)
     standing.holdOf("7", reshaped.members) shouldBe None
   }
+
+  // DE "SPIONE UNTER UNS" (Identity takes #750, seed 64): a listing left the cluster settled on 1422031, its take waited on
+  // the same film, and the listings left in it were served none in between -- 1422031 -> none -> 1422031
+  it should "keep serving the film it settled on while the take waits on that same film" in {
+    val standing = new StandingTakes
+    val agreed   = took(Some(913760), muza, multikino)
+    served(standing, agreed, agreed)
+    val reshaped = took(Some(913760), muza)
+    served(standing, reshaped, reshaped, Set(record))._1 shouldBe theSameInstanceAs (reshaped)
+    served(standing, took(Some(1), muza), took(Some(1), muza), Set(record))._1.film shouldBe None   // another film: nothing stands
+  }
 }
