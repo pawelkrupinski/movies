@@ -38,7 +38,7 @@ class RegistryTest(unittest.TestCase):
             self.assertTrue(t.kinds, t.path)
 
     def test_the_escape_trailers_admit_a_table_and_the_watched_files_exist(self) -> None:
-        admitted = {name for t in exception_tables.TABLES for name in t.trailers}
+        admitted = {name for t in exception_tables.TABLES for name in t.trailers} | set(exception_tables.WATCHED)
         for name in exception_tables.ESCAPE_TRAILERS:
             self.assertIn(name, admitted)
         for paths in exception_tables.WATCHED.values():
@@ -58,7 +58,7 @@ class WeeklyExceptionsTest(ScratchRepositoryCase):
 
     def entry(self, subject: str) -> str:
         """The report's entry for the commit with `subject`, or ""."""
-        return next((e for e in self.report().split("\n- ") if e.split("\n")[0].endswith(subject)), "")
+        return next((e.rstrip("\n") + "\n" for e in self.report().split("\n- ") if e.split("\n")[0].endswith(subject)), "")
 
     def test_a_design_trailer_is_listed_with_its_reason_and_the_rows_it_added(self) -> None:
         sha = self.commit({BASELINE: "# rows\neffect\ta.py\t1\n# new\nmixed\tb.py:f\t3\n",
@@ -78,9 +78,11 @@ class WeeklyExceptionsTest(ScratchRepositoryCase):
         self.assertIn(f" {sha[:9]} Clustering exempt\n", out)
         self.assertIn(f"  Coupling: exempt Clustering — {STAGE_WHY}\n", out)
         self.assertIn(f"  + coupling-exemptions.tsv: {CLASS_ROW.rstrip()}\n", out)
-        self.assertNotIn("(struck since)", out)
+        self.assertNotIn("row(s) struck since)", out)
         self.commit({COUPLING: ROOT_ROW}, f"Clustering cut\n\n{CO}")
-        self.assertIn(f"  + coupling-exemptions.tsv: {CLASS_ROW.rstrip()} (struck since)\n", self.report())
+        out = self.report()
+        self.assertNotIn(f"  + coupling-exemptions.tsv: {CLASS_ROW.rstrip()}", out)
+        self.assertIn("  (1 of its 1 row(s) struck since)\n", out)
 
     def test_a_raised_limit_is_listed_and_a_lowered_one_is_not(self) -> None:
         sleep = f"sleep-use\ta/S.scala\t2026-12-02\t{SLEEP_WHY}\t"
@@ -97,7 +99,9 @@ class WeeklyExceptionsTest(ScratchRepositoryCase):
 
     def test_a_trailer_without_rows_is_listed_as_such(self) -> None:
         self.commit({"x.txt": "x\n"}, f"tools: an effect moved\n\nDesign: {REASON}\n{CO}")
-        self.assertIn("  (no table row added)\n", self.report())
+        out = self.entry("tools: an effect moved")
+        self.assertIn(f"  Design: {REASON}\n", out)
+        self.assertNotIn("  + ", out)
 
     def test_a_design_line_outside_the_final_block_and_a_commit_without_a_row_are_not_listed(self) -> None:
         self.commit({"x.txt": "x\n"}, f"tools: prose\n\nDesign: {REASON}\n\nsome more words\n\n{CO}")
@@ -141,6 +145,54 @@ class QuietWeekTest(ScratchRepositoryCase):
     def test_a_week_with_nothing_says_so(self) -> None:
         self.commit({"x.txt": "x\n"}, "tools: nothing excepted")
         self.assertIn("No exception rows added and no `Design:` trailers.", self.run_python(TOOL, "--since", "7d").stdout)
+
+
+class ReviewableListingTest(ScratchRepositoryCase):
+    """The owner's 2026-12-07 ask: a count summary on top, the newest commit first, each trailer kind listed with the rows it
+    raised, a baseline it created as one line, a fall no row, and every row marked once struck."""
+    COMPLEXITY = "test/resources/complexity-baseline.tsv"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.commit({self.COMPLEXITY: "limit\tcognitive\t10\ncognitive\ta/A.scala:A.run\t20\ncognitive\ta/A.scala:A.fall\t30\n"}, "base")
+
+    def report(self) -> str:
+        return self.run_python(TOOL, "--since", "7d").stdout
+
+    def test_a_complexity_trailer_lists_the_rows_it_raised_and_not_the_falls(self) -> None:
+        self.commit({self.COMPLEXITY: "limit\tcognitive\t10\ncognitive\ta/A.scala:A.run\t25\ncognitive\ta/A.scala:A.fall\t12\n"},
+                    f"a raise\n\nComplexity: the parser needs the branch\n{CO}")
+        out = self.report()
+        self.assertIn("  Complexity: the parser needs the branch\n", out)
+        self.assertIn("  + complexity-baseline.tsv: cognitive\ta/A.scala:A.run\t25\n", out)
+        self.assertNotIn("A.fall", out)
+
+    def test_the_newest_commit_comes_first_under_a_count_summary(self) -> None:
+        self.commit({"x.txt": "1\n"}, f"first\n\nLength: why one\n{CO}")
+        self.commit({"x.txt": "2\n"}, f"second\n\nTyping: why two\n{CO}")
+        out = self.report()
+        self.assertLess(out.index("Summary: 2 commit(s) listed; 0 row(s) added"), out.index(" second\n"))
+        self.assertLess(out.index(" second\n"), out.index(" first\n"))
+        self.assertIn("commits per trailer: Length 1, Typing 1.", out)
+
+    def test_a_created_baseline_is_one_line_and_a_row_struck_since_is_counted_not_listed(self) -> None:
+        self.commit({"test/resources/length-baseline.tsv": "limit\tmethod-lines\t50\nmethod-lines\ta/B.scala:B.m\t60\n"},
+                    f"new baseline\n\nLength: first freeze\n{CO}")
+        self.commit({self.COMPLEXITY: "limit\tcognitive\t10\ncognitive\ta/A.scala:A.fall\t30\ncognitive\ta/C.scala:C.m\t18\n"},
+                    f"a new row\n\nComplexity: needs it\n{CO}")
+        self.commit({self.COMPLEXITY: "limit\tcognitive\t10\ncognitive\ta/A.scala:A.fall\t30\n"}, f"cut it\n\n{CO}")
+        out = self.report()
+        self.assertIn("  + length-baseline.tsv: created with 2 rows\n", out)
+        self.assertNotIn("C.scala:C.m", out)
+        self.assertIn("  (1 of its 1 row(s) struck since)\n", out)
+        self.assertIn("2 row(s) added, 1 still standing, 1 struck since", out)
+
+    def test_a_long_row_list_is_cut_to_a_count(self) -> None:
+        rows = "".join(f"cognitive\ta/F{i}.scala:F.m\t20\n" for i in range(12))
+        self.commit({self.COMPLEXITY: "limit\tcognitive\t10\n" + rows}, f"many\n\nComplexity: a freeze\n{CO}")
+        out = self.report()
+        self.assertIn("  ... and 4 more standing row(s): git show ", out)
+        self.assertLess(len(out.splitlines()), 25)
 
 
 if __name__ == "__main__":

@@ -25,7 +25,15 @@ import sleep_rule  # noqa: E402
 TABLES: Tuple[exemptions.Table, ...] = (
     coupling_exemptions.TABLE, design_check.EXEMPTIONS, sleep_rule.EXCEPTIONS, shell_gate.KEEPS_TABLE, data_tables.TABLE,
     fanout_lint.ALLOW_TABLE, mixed_keeps.TABLE)
-ESCAPE_TRAILERS: Tuple[str, ...] = ("Design",)  # a commit carrying one is listed whether or not it adds a table row
+# a commit carrying one is listed whether or not it adds a table row (the owner, 2026-12-07: every trailer that admits a rise)
+ESCAPE_TRAILERS: Tuple[str, ...] = ("Design", "Coupling", "Complexity", "Length", "Duplication", "Typing", "Naming")
 WATCHED: Dict[str, Tuple[str, ...]] = {
     "Design": (design_check.BASELINE, "test/resources/design-rules.tsv", "test/resources/scala-mixed-baseline.tsv",
-               "test/resources/synchronized-baseline.tsv")}
+               "test/resources/synchronized-baseline.tsv"),
+    "Coupling": ("test/resources/coupling-baseline.tsv",),
+    "Complexity": ("test/resources/complexity-baseline.tsv", "test/resources/js-quality-baseline.tsv",
+                   "test/resources/py-quality-baseline.tsv"),
+    "Length": ("test/resources/length-baseline.tsv",),
+    "Duplication": ("test/resources/duplication-baseline.tsv",),
+    "Typing": ("test/resources/py-quality-baseline.tsv",),
+    "Naming": (design_check.BASELINE,)}
