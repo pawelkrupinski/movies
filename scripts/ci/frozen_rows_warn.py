@@ -16,7 +16,6 @@ from typing import Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import coupling_ratchet  # noqa: E402
 import ratchet_diff  # noqa: E402
 import ratchet_specs  # noqa: E402
 import tool_git  # noqa: E402
@@ -72,7 +71,7 @@ def rows_of(ref: str) -> Rows:
     out: Rows = {}
     for kind, baseline, family in ratchet_specs.metrics():
         scoped = family if ratchet_specs.family_named(family).prefixed else ""
-        out[(scoped, kind)] = coupling_ratchet.of_kind(ratchet_diff.rows_at(ref, baseline, family), kind)
+        out[(scoped, kind)] = {key: float(value) for (k, key), value in ratchet_diff.rows_at(ref, baseline, family).items() if k == kind}
     return out
 
 
