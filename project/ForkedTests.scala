@@ -90,9 +90,9 @@ object ForkedTests {
   /** Fails a run whose forked JVM died without finishing (an OOM) within about a minute: [[ForkDeathWatchdog]]. Web's
    *  Play-forked Test JVM takes it beside [[options]]. */
   def deathWatch(config: Configuration): Seq[Setting[_]] = Seq(
-    config / testOptions += Def.task {
+    config / testOptions ++= Def.task {
       val label = s"${thisProject.value.id}/${config.name}"
-      Tests.Setup(() => ForkDeathWatchdog.start(label))
+      Seq(Tests.Setup(() => ForkDeathWatchdog.start(label)), Tests.Cleanup(() => ForkDeathWatchdog.stop(label)))
     }.value,
   )
 

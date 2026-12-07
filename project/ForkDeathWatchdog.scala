@@ -1,5 +1,5 @@
-import java.util.concurrent.{Executors, ScheduledExecutorService, ThreadFactory, TimeUnit}
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.{ConcurrentHashMap, Executors, ScheduledExecutorService, TimeUnit}
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
 
 import scala.jdk.CollectionConverters._
 
@@ -39,29 +39,45 @@ object ForkDeathWatchdog {
   private def forkAlive(): Boolean =
     ProcessHandle.current.descendants.anyMatch(_.info.commandLine.filter(_.contains("sbt.ForkMain")).isPresent)
 
-  private final class Watch(label: String) extends Runnable {
-    private val since = new AtomicReference(Map.empty[Thread, Long])
+  /** One label's watch. Retired by the group's cleanup, which sbt runs when the FORK exits, before `done()`: it ends
+   *  itself after two polls with the group retired and no thread inside `done()`. */
+  private final class Watch(label: String, scheduler: ScheduledExecutorService) extends Runnable {
+    private val since       = new AtomicReference(Map.empty[Thread, Long])
+    private val retired     = new AtomicBoolean(false)
+    private val quietPolls  = new AtomicInteger(0)
+    def retire(): Unit = retired.set(true)
     def run(): Unit =
       try {
-        val (kept, dead) = overdue(blockedInDone(), forkAlive(), since.get, System.currentTimeMillis, Grace)
+        val blocked = blockedInDone()
+        val (kept, dead) = overdue(blocked, forkAlive(), since.get, System.currentTimeMillis, Grace)
         since.set(kept)
         dead.foreach { thread =>
           System.err.println(s"[error] forked test JVM of $label exited without finishing its run (out of memory? see target/oom-*.hprof); failing the task")
           thread.interrupt()
         }
+        if (retired.get && blocked.isEmpty && quietPolls.incrementAndGet() >= 2) { watches.remove(label); scheduler.shutdown() }
       } catch { case e: Exception => System.err.println(s"[warn] fork-death watchdog failed: $e") }
   }
 
-  /** One scheduler for the server JVM's life: its single daemon thread costs a poll every few seconds. */
-  private lazy val scheduler: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor((task: Runnable) => {
-    val thread = new Thread(task, "fork-death-watchdog"); thread.setDaemon(true); thread
-  }: Thread)
-  private val started = new AtomicReference(Set.empty[String])
+  private val watches = new ConcurrentHashMap[String, Watch]
 
-  /** A test group's setup: the watch for `label` ("web/Test"), once per label. */
-  def start(label: String): Unit =
-    if (started.getAndUpdate(_ + label).contains(label)) () else {
-      scheduler.scheduleWithFixedDelay(new Watch(label), Poll, Poll, TimeUnit.SECONDS)
+  private def newScheduler(): ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { (task: Runnable) =>
+    val thread = Executors.defaultThreadFactory.newThread(task)
+    thread.setDaemon(true)
+    thread.setName("fork-death-watchdog")
+    thread
+  }
+
+  /** A test group's setup: the watch for `label` ("web/Test"), once per label at a time. */
+  def start(label: String): Unit = {
+    val scheduler = newScheduler()
+    val watch     = new Watch(label, scheduler)
+    if (watches.putIfAbsent(label, watch) == null) {
+      scheduler.scheduleWithFixedDelay(watch, Poll, Poll, TimeUnit.SECONDS)
       ()
-    }
+    } else scheduler.shutdown()
+  }
+
+  /** The group's cleanup (the fork has exited): the watch ends once nothing waits in `done()`. */
+  def stop(label: String): Unit = Option(watches.get(label)).foreach(_.retire())
 }

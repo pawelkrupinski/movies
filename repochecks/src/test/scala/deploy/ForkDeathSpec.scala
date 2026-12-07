@@ -20,16 +20,17 @@ import scala.jdk.CollectionConverters.*
 class ForkDeathSpec extends AnyFlatSpec with Matchers {
   private def writeTinyProject(dir: Path): Unit = {
     Files.createDirectories(dir.resolve("project"))
-    Files.createDirectories(dir.resolve("src/test/scala"))
+    Files.createDirectories(dir.resolve("specs"))
     Files.writeString(dir.resolve("project/build.properties"), RepoFile.read("project/build.properties"))
     Seq("ForkedTests", "ForkDeathWatchdog").foreach(name => Files.writeString(dir.resolve(s"project/$name.scala"), RepoFile.read(s"project/$name.scala")))
     Files.writeString(dir.resolve("build.sbt"),
       """name := "tiny"
         |scalaVersion := "3.10.1"
         |libraryDependencies += "org.scalatest" %% "scalatest" % "3.2.20" % Test
+        |Test / scalaSource := baseDirectory.value / "specs"
         |ForkedTests.settings(Test, heap = "64m")
         |""".stripMargin)
-    Files.writeString(dir.resolve("src/test/scala/FillsTheHeapSpec.scala"),
+    Files.writeString(dir.resolve("specs/FillsTheHeapSpec.scala"),
       """import org.scalatest.flatspec.AnyFlatSpec
         |class FillsTheHeapSpec extends AnyFlatSpec {
         |  "a forked test" should "run out of memory" in {
