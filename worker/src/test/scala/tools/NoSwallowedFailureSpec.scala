@@ -244,10 +244,10 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
       "Try(Json.parse(body).as[JsArray]).map(_.value.flatMap(entry).toMap).getOrElse(Map.empty)") ->
       "room/format enrichment of screenings the NUXT listing already carries: a malformed body loses rooms, not screenings",
     ("worker/src/main/scala/services/tasks/MongoChunkScrapeStore.scala", "startRun",
-      "case e => logger.warn(s\"startRun insert for $cinema failed: ${e.getMessage}\"); false") ->
+      "case e => logger.error(s\"startRun insert for $cinema failed: ${e.getMessage}\"); false") ->
       "false is \"not inserted\"; the supersede step below then decides, and a run that cannot start is skipped this tick",
     ("worker/src/main/scala/services/tasks/MongoChunkScrapeStore.scala", "startRun",
-      "}.recover { case e => logger.warn(s\"startRun replace for $cinema failed: ${e.getMessage}\"); None }") ->
+      "}.recover { case e => logger.error(s\"startRun replace for $cinema failed: ${e.getMessage}\"); None }") ->
       "None is \"no run started\": the chunked scrape is skipped this tick and the next reaper tick tries again",
     // ── moved off the TODO-HttpRead backlog, each read and judged ──
     ("scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeParser.scala", "parseDetails",

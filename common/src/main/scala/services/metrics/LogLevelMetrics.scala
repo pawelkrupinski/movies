@@ -27,7 +27,7 @@ final class LogLevelMetrics private (registry: PrometheusRegistry, familyName: S
     .labelNames("level")
     .register(registry)
 
-  LogLevelMetrics.Counted.foreach(level => events.labelValues(level.toString.toLowerCase))
+  LogLevelMetrics.Counted.foreach(level => events.labelValues(level.toString.toLowerCase(java.util.Locale.ROOT)))
 
   /** Counts what the ROOT logger's appenders receive (so a line a logger's own level drops is not counted). */
   def attach(): LogLevelMetrics = attachTo(LogLevelMetrics.root())
@@ -36,7 +36,7 @@ final class LogLevelMetrics private (registry: PrometheusRegistry, familyName: S
    *  process-global, so a second wiring (a test's) must not count twice. */
   def attachTo(logger: LogbackLogger): LogLevelMetrics = {
     Option(logger.getAppender(LogLevelMetrics.AppenderName)).foreach { stale => logger.detachAppender(stale); stale.stop() }
-    val appender = new LogLevelMetrics.CountingAppender(level => events.labelValues(level.toString.toLowerCase).inc())
+    val appender = new LogLevelMetrics.CountingAppender(level => events.labelValues(level.toString.toLowerCase(java.util.Locale.ROOT)).inc())
     appender.setName(LogLevelMetrics.AppenderName)
     appender.setContext(logger.getLoggerContext)
     appender.start()
