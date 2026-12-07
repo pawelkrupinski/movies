@@ -325,9 +325,10 @@ class NonMovieEventClassifierSpec extends AnyFlatSpec with Matchers {
 
   it should "name a sneak evening billed with its venue's own strand" in {
     // Endstation Kino's feed, DE recording of the pinned run 573: dotted words, "Abend" for the evening, no film.
-    Seq("endstation.horror.sneak.abend", "endstation.sneak.abend", "Sneak Abend").foreach(t =>
+    // Filmrauschpalast's "Filmrausch-Sneak" (DE recording of run 47718159681): the venue's own name, no film.
+    Seq("endstation.horror.sneak.abend", "endstation.sneak.abend", "Sneak Abend", "Filmrausch-Sneak").foreach(t =>
       withClue(t)(NonMovieEventClassifier.isNonScreening(t) shouldBe true))
-    Seq("Endstation Sehnsucht", "Der Abend", "Hope Sneak Abend").foreach(t =>
+    Seq("Endstation Sehnsucht", "Der Abend", "Hope Sneak Abend", "Filmrausch").foreach(t =>
       withClue(t)(NonMovieEventClassifier.isNonScreening(t) shouldBe false))
   }
 

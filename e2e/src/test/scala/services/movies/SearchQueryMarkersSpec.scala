@@ -169,7 +169,10 @@ object SearchQueryMarkersSpec {
     // Endstation Kino's sneak evenings, no film named (the word table's "abend" and the venue's own strand).
     AllowedListing.anywhere("endstation.sneak.abend") -> "endstation.sneak.abend",
     AllowedListing.anywhere("endstation.horror.sneak.abend") -> "endstation.horror.sneak.abend",
-    AllowedListing("Endstation Kino", "horror.sneak.abend") -> "horror.sneak.abend")
+    AllowedListing("Endstation Kino", "horror.sneak.abend") -> "horror.sneak.abend",
+    // Filmrauschpalast's sneak under the venue's own name, in the recording of run 47718159681 (2026-12-07), which
+    // predates the word table's "filmrausch".
+    AllowedListing.anywhere("Filmrausch-Sneak") -> "Filmrausch-Sneak")
 
   export tools.SearchQueryMarkers.{billsSeveralFilms, markersIn, strippedBy, vocabulary}
 }
