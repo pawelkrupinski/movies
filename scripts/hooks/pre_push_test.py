@@ -27,7 +27,7 @@ GIT_CLEARED = {cleared}
 with open(os.environ["STUB_LOG"], "a") as log:
     log.write(json.dumps({"stub": os.path.realpath(__file__), "argv": sys.argv[1:], "cwd": os.path.realpath(os.getcwd()),
                           "isolated": sys.flags.isolated, "no_bytecode": os.environ.get("PYTHONDONTWRITEBYTECODE"),
-                          "git": sorted(k for k in os.environ if k in GIT_CLEARED),
+                          "cleared": sorted(k for k in os.environ if k in GIT_CLEARED),
                           "delegated": os.environ.get("PREPUSH_DELEGATED_FROM"), "stdin": sys.stdin.read()}) + "\\n")
 sys.exit(int(os.environ.get("STUB_EXIT", "0")))
 '''.replace("{cleared}", repr(set(CLEARED)))
@@ -69,7 +69,7 @@ class PlanModeEntryTest(EntryCase):
         sub = self.path("repo", "scripts")
         self.enter("--plan", cwd=sub, env={"GIT_DIR": "/nowhere", "PREPUSH_DELEGATED_FROM": "/elsewhere"})
         [seen] = self.started()
-        self.assertEqual((sub, ["GIT_DIR"], "/elsewhere"), (seen["cwd"], seen["git"], seen["delegated"]))
+        self.assertEqual((sub, ["GIT_DIR"], "/elsewhere"), (seen["cwd"], seen["cleared"], seen["delegated"]))
 
     def test_a_plan_mode_hands_the_exit_status_back(self):
         self.assertEqual(7, self.enter("--plan", env={"STUB_EXIT": "7"}).code)
@@ -91,7 +91,7 @@ class RunEntryTest(EntryCase):
         [seen] = self.started()
         self.assertEqual([f"{self.checkout}/{HOOK}", "--run", "origin", "url"], seen["argv"])
         self.assertEqual((self.checkout, [], "1", 1, "refs\n"),
-                         (seen["cwd"], seen["git"], seen["no_bytecode"], seen["isolated"], seen["stdin"]))
+                         (seen["cwd"], seen["cleared"], seen["no_bytecode"], seen["isolated"], seen["stdin"]))
 
     def test_a_dry_run_is_handed_its_range(self):
         for mode in DRY_RUNS:
