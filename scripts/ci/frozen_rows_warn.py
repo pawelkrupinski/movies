@@ -39,7 +39,7 @@ def sources_of(key: str) -> List[str]:
 
 def not_fallen(before: Rows, after: Rows, touched: Set[str]) -> List[Held]:
     """The rows of `after` present in `before` at the same or a higher value, whose source file `touched` holds (pure)."""
-    held = []
+    held: List[Held] = []
     for (family, kind), rows in after.items():
         metric = f"{family} {kind}" if family else kind
         for key, value in rows.items():
