@@ -705,6 +705,7 @@ lazy val web = (project in file("web"))
     // Play forks web's Test JVM, which doesn't read .jvmopts: the same pins as every other test JVM (headless, so AWT
     // rendering never steals focus; production's en_US number format) — project/ForkedTests.scala.
     Test / javaOptions ++= ForkedTests.options(Test, heap = "1g").value,
+    ForkedTests.deathWatch(Test),
     // Suites in parallel inside that fork, as every other module's run (ForkedTests.settings): sbt's default for a forked
     // run is one suite at a time, which made web's 198 suites a serial 3.7 min of the `worker` row (CI, 2026-10-27).
     // BOTH keys: sbt's forked run reads `parallelExecution` too, which PlayScala sets false, so with only
