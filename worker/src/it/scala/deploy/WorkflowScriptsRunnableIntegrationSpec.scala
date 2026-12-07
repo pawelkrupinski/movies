@@ -19,9 +19,8 @@ class WorkflowScriptsRunnableIntegrationSpec extends AnyFlatSpec with Matchers w
   /** Every repo path's mode in the git index. */
   private lazy val index: Map[String, String] = gitIndexModes()
 
-  /** The shell git hooks: what scripts/install-hooks.sh links into .git/hooks (their self-tests and data files are not).
-   *  pre-push is Python since 2026-12-07: this reads shell, and scripts/e2e/pre_push_e2e_test.py runs the installed one. */
-  private val Hooks = Seq("scripts/hooks/pre-commit")
+  /** The git hooks: what scripts/install-hooks.sh links into .git/hooks (their self-tests and data files are not). */
+  private val Hooks = Seq("scripts/hooks/pre-push", "scripts/hooks/pre-commit")
 
   private def ciScripts: Seq[Script] =
     RepoFile.workflows().map(_.getPath).sorted.flatMap { path =>
@@ -41,8 +40,22 @@ class WorkflowScriptsRunnableIntegrationSpec extends AnyFlatSpec with Matchers w
   private def steps(yml: String): Seq[RepoFile.RunStep] =
     (RepoFile.runSteps(yml) ++ RepoFile.runSteps(yml, "script:")).map(s => s.copy(script = yamlScalar(s.script)))
 
+  /** The hooks written in shell (a Python hook, pre-push since 2026-12-07, has no shell command line to read). */
   private def hookScripts: Seq[Script] =
-    Hooks.map(path => Script(path, RepoFile.read(path), None, computedCdIsRoot = true, ownDirectory = Some("scripts/hooks")))
+    Hooks.filter(isShell).map(path => Script(path, RepoFile.read(path), None, computedCdIsRoot = true, ownDirectory = Some("scripts/hooks")))
+
+  private def isShell(path: String): Boolean = !hookFirstLine(path).contains("python")
+
+  private def hookFirstLine(path: String): String = RepoFile.read(path).linesIterator.nextOption().getOrElse("")
+
+  /** What is wrong with a hook as git runs it, shell or Python: not in the index, not 100755, or no shebang. */
+  private def hookProblems(path: String): Seq[String] =
+    index.get(path) match {
+      case None                      => Seq(s"$path is not in the index")
+      case Some(mode) if mode != "100755" => Seq(s"$path has mode $mode in the index (not 100755)")
+      case Some(_) if !hookFirstLine(path).startsWith("#!") => Seq(s"$path has no shebang")
+      case Some(_)                   => Seq.empty
+    }
 
   private def localUses: Seq[(String, String)] = for {
     path <- RepoFile.ciFiles()
@@ -58,7 +71,7 @@ class WorkflowScriptsRunnableIntegrationSpec extends AnyFlatSpec with Matchers w
     // A sweep that finds nothing to check passes vacuously: the lexer or the step reader broke, not the CI got clean.
     all.flatMap(_.references).count(_._2.use == Use.Run) should be > 50
     withClue("a script CI or a hook runs that cannot run there (fix: `git update-index --chmod=+x <path>` and a `#!` line):\n") {
-      all.flatMap(problems(index, _)).distinct shouldBe empty
+      (all.flatMap(problems(index, _)) ++ Hooks.flatMap(hookProblems)).distinct shouldBe empty
     }
   }
 
