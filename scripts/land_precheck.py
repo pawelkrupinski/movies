@@ -38,6 +38,8 @@ Six steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a FA
   lints   the lint specs the hook's registry (scripts/hooks/lint-registry.tsv) selects for the pushed paths, in one
           scripts/sbt-warm call (seconds on a warm checkout; a cold one compiles first), admitted by the governor as a
           landing check's JVM (KINOWO_GOV_CLASS=check, scripts/jvm-gate)
+  tree    last: no tracked file differs from the start of the run -- a check never modifies the tree it checks (a lint spec
+          rewriting a generated file FAILs here naming it, instead of leaving a tree `agentctl land` refuses)
 A rebase or rules FAIL ends the precheck there: the gates, ratchets and lints are SKIPped (`refused already`), so a refusal the cheap
 steps find comes back in seconds, never after the lints' wait on sbt.
 NOT the script self-tests (dropped 2026-11-17): the landing check runs them on every change, on CI's Linux when it runs
@@ -320,6 +322,18 @@ class Precheck:
         for step in steps:
             print(f"precheck {step} SKIP (0 s): refused already by{self.failed}")
 
+    def tracked_changes(self) -> str:
+        return self.git.out("status", "--porcelain", "--untracked-files=no", quiet=True) or ""
+
+    def tree_unchanged(self, before: str) -> None:
+        """A check never modifies the tree it checks (2026-12-07: a lint spec rewrote the apps' catalog seeds, and the lane's
+        dirty tree then refused its own landing): a tracked file changed since the start is a FAIL naming it."""
+        since = machine.monotonic()
+        after = self.tracked_changes()
+        if after == before:
+            return self.report("tree", "PASS", since)
+        self.report("tree", "FAIL", since, "a check rewrote checked-in files, regenerate and commit them:\n" + after)
+
     def finish(self) -> int:
         took = self.seconds(self.started)
         if self.failed:
@@ -342,8 +356,10 @@ class Precheck:
         merge_base = self.git.out("merge-base", base_sha, head_sha, quiet=True)
         if merge_base is None:
             raise Died(f"no merge base of {self.options.base} and {self.options.head}")
+        before = self.tracked_changes()
         if self.options.gates_only:
             self.gates(base_sha, head_sha)
+            self.tree_unchanged(before)
             return self.finish()
         self.rebase(base_sha, head_sha, merge_base.strip())
         self.rules(base_sha, head_sha)
@@ -360,6 +376,7 @@ class Precheck:
             return self.finish()
         self.ratchets(base_sha, head_sha)
         self.lints(base_sha, head_sha)
+        self.tree_unchanged(before)
         return self.finish()
 
 

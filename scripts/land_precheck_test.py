@@ -37,7 +37,7 @@ SBT_WARM = r'''#!/usr/bin/env bash
 echo "sbt-warm $*" >> "$STUB_LOG"
 echo "class=${KINOWO_GOV_CLASS:-}" >> "$STUB_LOG"
 case "$*" in
-    *testOnly*) [ -z "${SBT_OUT:-}" ] || echo "$SBT_OUT"; [ -z "${SBT_FAIL:-}" ] ;;
+    *testOnly*) [ -z "${SBT_REWRITE:-}" ] || echo rewritten >> "$SBT_REWRITE"; [ -z "${SBT_OUT:-}" ] || echo "$SBT_OUT"; [ -z "${SBT_FAIL:-}" ] ;;
     *) [ -z "${COMPILE_OUT:-}" ] || echo "$COMPILE_OUT"; [ -z "${COMPILE_FAIL:-}" ] ;;
 esac
 '''
@@ -250,6 +250,22 @@ class LandPrecheckTest(cli_harness.ToolCase):
         self.assertEqual(1, done.code, done.output)
         self.assertEqual(1, self.count("precheck lints FAIL"))
         self.assertRegex(done.stdout.splitlines()[-1], r"^PRECHECK FAIL: lints \([0-9]+ s\)$")
+
+    def test_a_check_that_rewrites_a_tracked_file_fails_the_precheck_naming_it(self) -> None:
+        done = self.precheck(SBT_REWRITE="notes.md")
+        self.assertEqual(1, done.code, done.output)
+        self.assertEqual(1, self.count("precheck tree FAIL"), done.output)
+        self.assertIn("notes.md", done.output)
+        self.assertRegex(done.stdout.splitlines()[-1], r"^PRECHECK FAIL: tree \([0-9]+ s\)$")
+
+    def test_checks_that_leave_the_tree_alone_pass_the_tree_step(self) -> None:
+        done = self.precheck()
+        self.assertEqual(1, self.count(r"^precheck tree PASS \([0-9]+ s\)$"), done.output)
+
+    def test_a_tree_dirty_before_the_run_is_not_blamed_on_a_check(self) -> None:
+        self.write("repo/notes.md", "edited before\n")
+        done = self.precheck()
+        self.assertEqual(1, self.count(r"^precheck tree PASS"), done.output)
 
     def test_the_fails_lines_are_the_failures_never_the_specs_that_passed(self) -> None:
         spec_out = "\n".join([

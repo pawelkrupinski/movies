@@ -35,6 +35,6 @@ class DiscoveryPullRequestArtefactsSpec extends AnyFlatSpec with Matchers {
     scripts should include ("data/uk/scripts/geocode_towns.py")
     scripts should include ("data/uk/scripts/build_pages.py")
     scripts should include ("data/uk/scripts/generate_roster.py")
-    scripts should include ("tools.CatalogSeedSpec")
+    scripts should include ("tools.CatalogSeed")
   }
 }

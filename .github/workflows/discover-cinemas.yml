@@ -149,13 +149,12 @@ jobs:
               run: sbt "worker/compile"
 
             # A new venue in a new town is a new page, so the apps' bundled catalog
-            # seeds move with it — and CatalogSeedSpec (with tree-unchanged.sh) would
-            # turn the PR red without them. The spec rewrites stale seeds and fails;
-            # the second run must pass on what it wrote.
+            # seeds move with it — and CatalogSeedSpec would turn the PR red without
+            # them. tools.CatalogSeed rewrites them (the spec only compares).
             - name: Regenerate the apps' catalog seeds
               if: steps.changed.outputs.wired == 'true'
               run: |
-                  sbt "web/Test/testOnly tools.CatalogSeedSpec" || sbt "web/Test/testOnly tools.CatalogSeedSpec"
+                  sbt "web/Test/runMain tools.CatalogSeed"
 
             # A fresh branch off main every run, never a force-push over a stale one --
             # see .github/actions/drop-bot-branch.
