@@ -130,10 +130,10 @@ class RatingEnqueuerSpec extends AnyFlatSpec with Matchers {
     val giveUps = new RatingGiveUps
     val payload = Map("title" -> "Film")
     giveUps.dropped(Task("t1", TaskType.FilmwebRating, "fw|tmdb:2", payload, attempts = 12))
-    giveUps.gaveUp("fw|tmdb:2", payload) shouldBe true
+    giveUps.snapshot shouldBe Map("fw|tmdb:2" -> payload)
     giveUps.answered(Task("t2", TaskType.FilmwebRating, "fw|tmdb:2", payload, attempts = 1))
-    giveUps.gaveUp("fw|tmdb:2", payload) shouldBe false
+    giveUps.snapshot shouldBe empty
     giveUps.dropped(Task("t3", TaskType.ScrapeChunk, "fw|tmdb:2", payload, attempts = 12))
-    giveUps.gaveUp("fw|tmdb:2", payload) shouldBe false
+    giveUps.snapshot shouldBe empty
   }
 }

@@ -4,7 +4,7 @@ import java.time.{LocalDate, ZoneId}
 
 import models.{Cinema, CinemaMovie}
 import services.cinemas.common.{ChunkedCinemaScraper, ListingFeed, ListingLedger, ListingReads, ScrapeHorizon, SingleSiteScraper}
-import tools.{HttpFetch, HttpRead, ReadFailure, ReadOutcome}
+import tools.{HttpFetch, HttpRead, ReadFailure, ReadOutcome, UnexpectedBodyException}
 
 /**
  * Ocine (Spain) — each venue off its OWN ticketing server,
@@ -70,15 +70,33 @@ class OcineClient(
    *  bursts on 11-26, 12-03 and 12-05: 1,644 chunks thrown as "Unexpected character '<'") -- is recorded on the
    *  ledger instead, so the run reduces as incomplete and the venue keeps its listing. */
   def fetchChunk(filmId: String)(using ListingLedger): Seq[CinemaMovie] =
-    HttpRead.jsonObject(http, s"$baseUrl/api/v1/pelicula/$filmId?lang=es")(root =>
-      ReadOutcome.Answered(OcineParser.film(root, baseUrl, cinema, notAfter = today.plusDays(ScrapeHorizon.MaxDays.toLong)))
+    OcineClient.DetailRead.of(HttpRead.jsonObject(http, s"$baseUrl/api/v1/pelicula/$filmId?lang=es")(root =>
+      ReadOutcome.Answered(OcineParser.film(root, baseUrl, cinema, notAfter = today.plusDays(ScrapeHorizon.MaxDays.toLong))))
     ) match {
-      case ReadOutcome.Failed(ReadFailure.UnexpectedBody(notTheFilm)) => ListingReads.pageFailed(notTheFilm); Nil
-      case read                                                       => read.required.toSeq
+      case OcineClient.DetailRead.Film(rows)             => rows
+      case OcineClient.DetailRead.NotTheFilm(notTheFilm) => ListingReads.pageFailed(notTheFilm); Nil
+      case OcineClient.DetailRead.Failed(failure)        => throw failure
     }
 }
 
 object OcineClient {
+
+  /** What a film's detail read came to: the film (its row, or none when it has nothing on sale), a body that is not
+   *  the film (HTML where the JSON belongs, or JSON of another shape), or a read that failed on the wire. */
+  enum DetailRead {
+    case Film(rows: Seq[CinemaMovie])
+    case NotTheFilm(failure: UnexpectedBodyException)
+    case Failed(failure: Throwable)
+  }
+
+  object DetailRead {
+    def of(read: ReadOutcome[Option[CinemaMovie]]): DetailRead = read match {
+      case ReadOutcome.Answered(row)                               => Film(row.toSeq)
+      case ReadOutcome.Failed(ReadFailure.UnexpectedBody(notFilm)) => NotTheFilm(notFilm)
+      case ReadOutcome.Failed(failure)                             => Failed(failure.exception)
+      case ReadOutcome.Absent(reason)                              => Failed(reason.exception)
+    }
+  }
 
   /** `ticketingServer` is the host, `tickets.ocine<venue>.es`, with the port
    *  where a venue serves off a non-standard one — Porto Pi answers only on

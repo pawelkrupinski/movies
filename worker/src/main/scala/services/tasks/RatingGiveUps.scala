@@ -28,9 +28,11 @@ final class RatingGiveUps {
   /** `task` completed (done or skipped as fresh): any give-up on its key is over. */
   def answered(task: Task): Unit = forget(task.dedupKey)
 
-  /** Whether the question `dedupKey` asked with `payload` was given up on. */
-  def gaveUp(dedupKey: String, payload: Map[String, String]): Boolean =
-    Option(givenUp.get(dedupKey)).contains(payload)
+  /** Every give-up now: dedup key -> the payload it was given up with. */
+  def snapshot: Map[String, Map[String, String]] = {
+    import scala.jdk.CollectionConverters.*
+    givenUp.asScala.toMap
+  }
 
   def forget(dedupKey: String): Unit = { givenUp.remove(dedupKey); () }
 }

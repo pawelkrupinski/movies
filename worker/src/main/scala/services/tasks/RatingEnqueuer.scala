@@ -63,29 +63,44 @@ class RatingEnqueuer(
    *  forced re-enrich. */
   def enqueueDueFor(key: CacheKey, record: MovieRecord, now: Instant, limit: Int = Int.MaxValue, force: Boolean = false): Enqueued = {
     given LatestTitleYear = LatestTitleYear.at(now) // the caller's one read of the time (CLAUDE.md, "Read once")
-    Enqueued.upTo(limit, sources.iterator) { (s, _) =>
-      val dedupKey  = RatingTasks.dedupKey(s.kind, key, record.tmdbId)
-      val legacyKey = RatingTasks.dedupKey(s.kind, key)
-      // A forced refresh clears both stamps so the source reads as never-fetched
-      // and re-fetches now (the re-resolve strip healer). Done for EVERY source,
-      // not just the currently-eligible ones: a forced re-resolve strips the row
-      // and recovers its imdbId ASYNCHRONOUSLY (`ImdbIdMissing` → `ImdbIdResolver`),
-      // so IMDb is still ineligible here and would otherwise keep its pre-strip
-      // stamp — leaving the reaper to judge it fresh for hours while the stripped
-      // `imdbRating` sat null. Clearing the schedule is what "forced" means;
-      // eligibility below decides only what can be enqueued *now*, and a source
-      // whose id lands a moment later is picked up by the very next reaper tick.
-      if (force) { freshness.invalidate(dedupKey); freshness.invalidate(legacyKey); giveUps.forget(dedupKey) }
-      if (s.eligible(record)) {
-        // Honour a stamp left under the legacy title-based key so switching to
-        // tmdbId-keyed freshness doesn't re-queue a row that's fresh under its old
-        // key. (Drop the fallback once no legacy stamps remain — see EnrichmentReaper.)
-        val lastFetched = freshness.lastFetchedAt(dedupKey).orElse(freshness.lastFetchedAt(legacyKey))
-        val payload     = RatingTasks.payload(key)
-        if (dueWindow.isDue(dedupKey, lastFetched, now) && !giveUps.gaveUp(dedupKey, payload))
-          queue.enqueued(s.taskType, dedupKey, payload, submittedAt = now)
-        else Enqueued.Zero
-      } else Enqueued.Zero
-    }
+    val questions = sources.map(s => RatingEnqueuer.Question(s, RatingTasks.dedupKey(s.kind, key, record.tmdbId), RatingTasks.dedupKey(s.kind, key)))
+    if (force) questions.foreach(clearSchedule)
+    val payload = RatingTasks.payload(key)
+    val due     = RatingEnqueuer.due(questions.filter(_.source.eligible(record)).map(q => q -> lastFetched(q)), payload,
+      giveUps.snapshot, dueWindow, now)
+    Enqueued.upTo(limit, due.iterator)((q, _) => queue.enqueued(q.source.taskType, q.dedupKey, payload, submittedAt = now))
   }
+
+  // A forced refresh clears both stamps so the source reads as never-fetched
+  // and re-fetches now (the re-resolve strip healer). Done for EVERY source,
+  // not just the currently-eligible ones: a forced re-resolve strips the row
+  // and recovers its imdbId ASYNCHRONOUSLY (`ImdbIdMissing` → `ImdbIdResolver`),
+  // so IMDb is still ineligible here and would otherwise keep its pre-strip
+  // stamp — leaving the reaper to judge it fresh for hours while the stripped
+  // `imdbRating` sat null. Clearing the schedule is what "forced" means;
+  // eligibility decides only what can be enqueued *now*, and a source
+  // whose id lands a moment later is picked up by the very next reaper tick.
+  // A re-enrich also ends any give-up on the question.
+  private def clearSchedule(question: RatingEnqueuer.Question): Unit = {
+    freshness.invalidate(question.dedupKey)
+    freshness.invalidate(question.legacyKey)
+    giveUps.forget(question.dedupKey)
+  }
+
+  // Honour a stamp left under the legacy title-based key so switching to
+  // tmdbId-keyed freshness doesn't re-queue a row that's fresh under its old
+  // key. (Drop the fallback once no legacy stamps remain — see EnrichmentReaper.)
+  private def lastFetched(question: RatingEnqueuer.Question): Option[Instant] =
+    freshness.lastFetchedAt(question.dedupKey).orElse(freshness.lastFetchedAt(question.legacyKey))
+}
+
+object RatingEnqueuer {
+  /** One source's rating question about a row: its tmdbId-keyed dedup key and the legacy title-keyed one. */
+  final case class Question(source: RatingSources.RatingSource, dedupKey: String, legacyKey: String)
+
+  /** Of the eligible `asked` questions (each with when it last ran), those due on `dueWindow` at `now` and not given
+   *  up on with this very `payload` (`givenUp`: the give-ups' dedup key -> payload), in source order. */
+  def due(asked: Seq[(Question, Option[Instant])], payload: Map[String, String], givenUp: Map[String, Map[String, String]],
+          dueWindow: DueWindow, now: Instant): Seq[Question] =
+    asked.collect { case (q, last) if dueWindow.isDue(q.dedupKey, last, now) && !givenUp.get(q.dedupKey).contains(payload) => q }
 }
