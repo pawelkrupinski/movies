@@ -4,6 +4,17 @@ import models.{FilmId, StoredMovieRecord}
 import services.evidence.LatestTitleYear
 import services.movies.{MovieChangeFeed, MovieRepositoryReader}
 
+/** What a heal did: it repaired a missing card or venue, it found only the slots-only view's phantoms, or it projected
+ *  nothing (the row is gone by the time it is read whole, or no longer ready). */
+enum HealOutcome {
+  case Repaired, Unrepaired, NotProjected
+}
+
+object HealOutcome {
+  def of(ready: Boolean, repaired: Boolean): HealOutcome =
+    if (!ready) NotProjected else if (repaired) Repaired else Unrepaired
+}
+
 /** What a sweep ([[ReadModelSweeper]], its [[CorpusSweep]] and their parts) asks of the projector it sweeps: its writer,
  *  its source rows, its per-row projection, and the memo of what it last wrote — which a sweep reads and corrects,
  *  since the read model, not the memo, is the truth. Every method but the stores, `exclusively` and `partition`
@@ -32,9 +43,9 @@ trait SweptProjection {
   def projectRow(row: StoredMovieRecord, trigger: ReadModelProjectionMetrics.ProjectTrigger)(using LatestTitleYear): Int
   /** Re-project only the cards of a row read without its showtimes: the cards rewritten. */
   def projectCards(partition: ReadModelProjection.Partition)(using LatestTitleYear): Int
-  /** Re-project a row some of whose cards or venues are missing: whether it repaired one, `None`
-   *  when nothing was projected. */
-  def heal(id: FilmId, metadataHash: Int, absentCards: Seq[String], absentVenues: Seq[String])(using LatestTitleYear): Option[Boolean]
+  /** Re-project a row some of whose cards or venues are missing: whether it repaired one, or
+   *  [[HealOutcome.NotProjected]] when nothing was projected. */
+  def heal(id: FilmId, metadataHash: Int, absentCards: Seq[String], absentVenues: Seq[String])(using LatestTitleYear): HealOutcome
   /** The venues a heal found to be phantoms of this row, while its metadata is what it was. */
   def phantomsOf(rowId: String, metadataHash: Int): Set[String]
   /** The card ids a row projects to, remembered when the projector has none for it yet. */

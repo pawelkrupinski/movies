@@ -17,10 +17,6 @@ enum VersionedWrite {
 }
 
 object VersionedWrite {
-  /** From a store's answer: whether the guard matched, `None` when the write failed. */
-  def of(matched: Option[Boolean]): VersionedWrite = matched match {
-    case Some(true)  => Landed
-    case Some(false) => Moved
-    case None        => Failed
-  }
+  /** From a store's answer: whether the guard matched. */
+  def of(matched: Boolean): VersionedWrite = if (matched) Landed else Moved
 }

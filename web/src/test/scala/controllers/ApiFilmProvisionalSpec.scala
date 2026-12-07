@@ -17,7 +17,7 @@ class ApiFilmProvisionalSpec extends AnyFlatSpec with Matchers {
       cinemaFilmUrls = Seq(Helios -> "https://helios.pl/film/rose"), record = record)
 
   "the repertoire film" should "say provisional while its identity take is Pending" in {
-    val json = Json.toJson(ApiFilm.from(film(MovieRecord(tmdbId = Some(901251), tmdbProvisional = Some(true))), java.util.Locale.ENGLISH))
+    val json = Json.toJson(ApiFilm.from(film(MovieRecord(tmdbId = Some(901251), tmdbProvisional = true)), java.util.Locale.ENGLISH))
     (json \ "provisional").toOption shouldBe Some(JsBoolean(true))
   }
 

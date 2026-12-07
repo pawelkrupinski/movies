@@ -282,9 +282,14 @@ object UnmatchedClusters {
    *  name its listing's right film in a database the take has an id in and this is not it — `None` unjudged. The take's
    *  own venue's label calling a film right overrules every venue's ("*") calling it wrong: PL Kino Iluzjon's "Lalka" is
    *  Has' 1968 film, the bare "Lalka" everywhere else Kawalski's 2026 one. */
-  def verdict(take: Take, labels: Seq[Label]): Option[Boolean] =
-    services.identity.TakeJudgements.decide(take.ids,
-      labels.filter(_.covers(take)).map(l => services.identity.TakeJudgements.Judgement(l.country, l.venue, l.rawTitle, l.film, l.right)))
+  def verdict(take: Take, labels: Seq[Label]): Option[Boolean] = {
+    import services.identity.TakeJudgements.{Verdict, decide}
+    decide(take.ids, labels.filter(_.covers(take)).map(l => services.identity.TakeJudgements.Judgement(l.country, l.venue, l.rawTitle, l.film, l.right))) match {
+      case Verdict.Confirmed => Some(true)
+      case Verdict.Denied    => Some(false)
+      case Verdict.Unjudged  => None
+    }
+  }
 
   def takeLine(take: Take): String = Seq(take.country, take.venue, take.rawTitle, take.film, take.title).mkString("\t")
   def readTakeLines(path: Path): Set[(String, String, String, String)] =

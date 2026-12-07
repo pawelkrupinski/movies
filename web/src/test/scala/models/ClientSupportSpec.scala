@@ -14,30 +14,30 @@ class ClientSupportSpec extends AnyFlatSpec with Matchers {
   "ClientVersion.isAtLeast" should "compare component-wise, not as strings" in {
     // The one that a naive string compare gets backwards, and the reason this
     // exists at all rather than `version >= minimum`.
-    ClientVersion.isAtLeast("1.10", "1.9") shouldBe Some(true)
-    ClientVersion.isAtLeast("1.9", "1.10") shouldBe Some(false)
-    ClientVersion.isAtLeast("2.0", "10.0") shouldBe Some(false)
+    ClientVersion.isAtLeast("1.10", "1.9") shouldBe ClientVersion.Comparison.AtLeast
+    ClientVersion.isAtLeast("1.9", "1.10") shouldBe ClientVersion.Comparison.Below
+    ClientVersion.isAtLeast("2.0", "10.0") shouldBe ClientVersion.Comparison.Below
   }
 
   it should "treat a missing component as zero" in {
     // Android ships "1.0" and iOS "1.0.0" for the same release; they must compare
     // equal or one store's users get gated and the other's don't.
-    ClientVersion.isAtLeast("1.0", "1.0.0") shouldBe Some(true)
-    ClientVersion.isAtLeast("1.0.0", "1.0") shouldBe Some(true)
-    ClientVersion.isAtLeast("1.0.1", "1.0") shouldBe Some(true)
-    ClientVersion.isAtLeast("1.0", "1.0.1") shouldBe Some(false)
+    ClientVersion.isAtLeast("1.0", "1.0.0") shouldBe ClientVersion.Comparison.AtLeast
+    ClientVersion.isAtLeast("1.0.0", "1.0") shouldBe ClientVersion.Comparison.AtLeast
+    ClientVersion.isAtLeast("1.0.1", "1.0") shouldBe ClientVersion.Comparison.AtLeast
+    ClientVersion.isAtLeast("1.0", "1.0.1") shouldBe ClientVersion.Comparison.Below
   }
 
   it should "accept its own minimum" in {
     // "minimum" is inclusive: the version named is still supported.
-    ClientVersion.isAtLeast("1.4.0", "1.4.0") shouldBe Some(true)
+    ClientVersion.isAtLeast("1.4.0", "1.4.0") shouldBe ClientVersion.Comparison.AtLeast
   }
 
   it should "reject anything non-numeric rather than guessing" in {
     ClientVersion.parse("1.2.beta") shouldBe None
     ClientVersion.parse("") shouldBe None
     ClientVersion.parse("1..2") shouldBe None
-    ClientVersion.isAtLeast("1.2.beta", "1.0") shouldBe None
+    ClientVersion.isAtLeast("1.2.beta", "1.0") shouldBe ClientVersion.Comparison.Unparseable
   }
 
   "a gated platform" should "turn away versions below the minimum" in {

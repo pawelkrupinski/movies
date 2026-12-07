@@ -218,9 +218,11 @@ object IdentityCalibrationData {
   def queries(l: MeasuredListing): Seq[String] = IdentityMeasures.searchQueries(l)
 
   /** Do the two listings' chains publish an id in a common namespace, and is it the same? */
-  def sharedChainId(a: Obs, b: Obs): Option[Boolean] = {
+  def sharedChainId(a: Obs, b: Obs): IdentityMeasures.SharedChainId = {
     val common = a.chainIds.keySet intersect b.chainIds.keySet
-    Option.when(common.nonEmpty)(common.exists(k => a.chainIds(k) == b.chainIds(k)))
+    if (common.isEmpty) IdentityMeasures.SharedChainId.Unshared
+    else if (common.exists(k => a.chainIds(k) == b.chainIds(k))) IdentityMeasures.SharedChainId.Same
+    else IdentityMeasures.SharedChainId.Different
   }
 
   /** Read a measure as the label code reads it. */

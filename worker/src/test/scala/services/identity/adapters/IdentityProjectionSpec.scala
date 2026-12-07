@@ -540,12 +540,12 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     w.scrape(programme)
     w.projection.tick()
     def provisional = w.repository.findAll().map(f => f.title -> f.record.tmdbProvisional).toMap
-    provisional shouldBe Map("Lalka" -> Some(true), "Obcy" -> None, "Diuna" -> None)
+    provisional shouldBe Map("Lalka" -> true, "Obcy" -> false, "Diuna" -> false)
     w.repository.findAll().find(_.title == "Lalka").flatMap(_.record.tmdbId) should not be empty   // served all the same
 
     pending = false
     w.projection.tick(whole = true)
-    provisional.values.toSet shouldBe Set(None)
+    provisional.values.toSet shouldBe Set(false)
   }
 
   // the owner (2026-10-26): a deploy's backfill of the stored verdicts, a budget an apply at a time, goes on by itself —

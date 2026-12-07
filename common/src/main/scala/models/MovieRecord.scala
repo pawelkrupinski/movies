@@ -91,8 +91,8 @@ case class MovieRecord(
   // Whether `tmdbId` is PROVISIONAL: the identity model's take is Pending (`TakeOutcome.Pending`), decided on the
   // inputs as they stand while an answer it reads -- a search, a venue page, a record -- is not filed yet. A flag on
   // the take served, never an earlier take held in its place (identity-flips-structural step 6, the owner 2026-10-31).
-  // Some(true) or absent; defaulted and last, like `tmdbBasis`, so every older row decodes as decided.
-  tmdbProvisional:   Option[Boolean] = None,
+  // False (the stored field absent) when decided; defaulted and last, like `tmdbBasis`, so every older row decodes as decided.
+  tmdbProvisional:   Boolean = false,
 
   // When Metacritic's stored page for this row FIRST read as its shell (HTTP 200, no `Movie` block), kept until a
   // later read shows a real page (cleared) or the shell again 24 h after (the link is dropped). Metacritic serves the

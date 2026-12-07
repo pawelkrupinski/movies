@@ -44,7 +44,7 @@ private[readmodel] final class ReadModelBootHeal(projection: SweptProjection) ex
     // Each row guarded, as in the sweep: one failed write must not leave every later row unhealed.
     val projected = missing.flatMap { row =>
       continuing(s"read model: healing ${row.id} at boot failed")(projection.exclusively(projection.heal(row.id, row.metadataHash, row.absentCards, row.absentVenues)))
-        .flatten.map(written => (row.id.value, written, row.refile)) }
+        .collect { case HealOutcome.Repaired => (row.id.value, true, row.refile); case HealOutcome.Unrepaired => (row.id.value, false, row.refile) } }
     val (lost, refiled) = ReadModelBootHeal.lostAndRefiled(projected)
     reportBootHeals(lost, refiled, complete)
   }.recover { case exception => logger.warn(s"read-model missing-card check failed, skipped: ${exception.getMessage}") }

@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import org.jsoup.Jsoup
 import services.enrichment.scraping.JsonLdAggregateRating
 import services.titles.SamePerson
-import services.titles.{TitleMatch, YearWindow}
+import services.titles.{TitleMatch, YearAgreement, YearWindow}
 import tools.{ConcurrentCandidateProbe, HttpFetch, HttpRead}
 
 /**
@@ -361,5 +361,5 @@ object MetacriticClient {
    *  is an oddity rather than the norm, and rejecting it would lose a real match
    *  for no gain ("keep an undated hit" in `MetacriticClientSpec`). */
   def yearConfirms(filmYear: Option[Int], candidateYear: Option[Int]): Boolean =
-    filmYear.isEmpty || YearWindow.agrees(filmYear, candidateYear, YearMatchTolerance).contains(true)
+    filmYear.isEmpty || YearWindow.agrees(filmYear, candidateYear, YearMatchTolerance) == YearAgreement.Agrees
 }

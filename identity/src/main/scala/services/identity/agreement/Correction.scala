@@ -2,6 +2,11 @@ package services.identity.agreement
 
 import services.identity.measures.{FactRelations, Film}
 
+/** Whether two films' credited directors share one: the same person (`Shared`), other people (`Apart`), or a record credits none. */
+enum DirectorOverlap {
+  case Shared, Apart, Unknown
+}
+
 /**
  * What the agreement stage makes of the evidence against a film the MODEL took ([[AgreementStage]]'s corrections): each
  * independent kind of evidence that names another film than the model's, or contradicts it —
@@ -52,10 +57,10 @@ object Correction {
   private val SaysAfterTheTake = """(?s)^(?:withdrawn|corrected from) (?:'.*?'(?: \(\d{4}\))?|tmdb \d+)(?: by [a-z]+(?: and [a-z]+)*)? — (.*)$""".r
 
   /** The take corrected, if the evidence says so. `sharesDirector(film)`: do `film` and the model's share a director —
-   *  `None` where either record credits none, which never lets a correction stand on the guard. */
-  def decide(model: String, against: Seq[Against], sharesDirector: Int => Option[Boolean]): Option[Outcome] = {
+   *  [[DirectorOverlap.Unknown]] where either record credits none, which never lets a correction stand on the guard. */
+  def decide(model: String, against: Seq[Against], sharesDirector: Int => DirectorOverlap): Option[Outcome] = {
     def says = against.map(a => s"${a.evidence}: ${a.says}").mkString("; ")
-    val apart = (film: Int) => sharesDirector(film).contains(false)
+    val apart = (film: Int) => sharesDirector(film) == DirectorOverlap.Apart
     // a film two kinds of evidence or more name, sharing no director with the model's: the take switches to it
     val named = against.flatMap(a => a.film.map(_ -> a.evidence)).distinct.groupMap(_._1)(_._2).filter { case (film, kinds) => kinds.size >= 2 && apart(film) }
     named.toSeq match {
@@ -77,7 +82,8 @@ object Correction {
 
   /** Do two films' credited directors share one — the same person, or a shared name's stem ("Simona Risi", "Simona
    *  Lina Risi")? `None` where either credits none. */
-  def shareDirector(a: Seq[String], b: Seq[String]): Option[Boolean] =
-    Option.when(a.nonEmpty && b.nonEmpty)(!FactRelations.otherPeople(a, b))
+  def shareDirector(a: Seq[String], b: Seq[String]): DirectorOverlap =
+    if (a.nonEmpty && b.nonEmpty) { if (FactRelations.otherPeople(a, b)) DirectorOverlap.Apart else DirectorOverlap.Shared }
+    else DirectorOverlap.Unknown
 
 }

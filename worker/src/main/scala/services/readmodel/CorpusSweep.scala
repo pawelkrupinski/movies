@@ -157,9 +157,7 @@ private[readmodel] final class CorpusSweep(
         .filterNot(projection.phantomsOf(row.id.value, metadataHash))   // looked already; nothing to write
     if (absentCards.nonEmpty || absentVenues.nonEmpty)
       continuing(s"read-model $kind: a row missing a projection failed to project") {
-        projection.heal(row.id, metadataHash, absentCards, absentVenues).foreach { repaired =>
-          if (repaired) tally.healed += row.id.value
-        }
+        if (projection.heal(row.id, metadataHash, absentCards, absentVenues) == HealOutcome.Repaired) tally.healed += row.id.value
       }
   }
 

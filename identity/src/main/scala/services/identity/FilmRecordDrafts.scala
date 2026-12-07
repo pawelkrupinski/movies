@@ -40,7 +40,7 @@ private[identity] final class FilmRecordDrafts(index: ProjectionIndex, within: P
       tmdbAttempt   = Option.when(film.isEmpty)(ResolverAttempt),
       // its take Pending -- the decision on the inputs as they stand, an answer it reads not filed yet: served marked
       // provisional, never held to an earlier take (step 6, the owner 2026-10-31)
-      tmdbProvisional = Option.when(provisionalOf.getOrElse(members, false))(true),
+      tmdbProvisional = provisionalOf.getOrElse(members, false),
       // The one exception, still carried: the title its first draft read, while it is the same film. It decides no
       // take, only what the IMDb id resolver searches for a film TMDB links no IMDb id for — and that id, kept with the
       // film, would move with it ("Samson i Dalila" (2026) is found as its first listing's "Opera-samson i dalila", not

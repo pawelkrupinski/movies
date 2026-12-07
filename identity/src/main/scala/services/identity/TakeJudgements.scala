@@ -38,19 +38,24 @@ object TakeJudgements {
     other
   }
 
+  /** What the judgements say of a take: it is a film they call right, one they deny, or none they judge. */
+  enum Verdict {
+    case Confirmed, Denied, Unjudged
+  }
+
   /** A take's verdict by the judgements covering its listing (`covering`: its country and billing, its venue or "*"):
-   *  `Some(false)` when one denies a film it is known by (`ids`), or names its right film in a database the take has an id
-   *  in and this is not it; `Some(true)` when one calls a film it is known by right; else `None`. The take's own venue's
+   *  [[Verdict.Denied]] when one denies a film it is known by (`ids`), or names its right film in a database the take has an id
+   *  in and this is not it; [[Verdict.Confirmed]] when one calls a film it is known by right; else [[Verdict.Unjudged]]. The take's own venue's
    *  judgement calling a film right overrules every venue's calling it wrong: PL Kino Iluzjon's "Lalka" is Has' 1968 film,
    *  the bare "Lalka" everywhere else Kawalski's 2026 one. */
-  def decide(ids: Set[String], covering: Seq[Judgement]): Option[Boolean] = {
+  def decide(ids: Set[String], covering: Seq[Judgement]): Verdict = {
     val rightHere = rightAtTheVenue(covering)
     val about     = covering.filterNot(j => j.venue == "*" && !j.right && rightHere(j.film))
     val databases = ids.map(_.takeWhile(_ != ':'))
-    if (about.exists(j => !j.right && ids(j.film))) Some(false)
-    else if (about.exists(j => j.right && ids(j.film))) Some(true)
-    else if (about.exists(j => j.right && databases(j.film.takeWhile(_ != ':')))) Some(false)
-    else None
+    if (about.exists(j => !j.right && ids(j.film))) Verdict.Denied
+    else if (about.exists(j => j.right && ids(j.film))) Verdict.Confirmed
+    else if (about.exists(j => j.right && databases(j.film.takeWhile(_ != ':')))) Verdict.Denied
+    else Verdict.Unjudged
   }
 
   /** The films a venue's own judgement among `covering` calls right: they overrule every venue's calling them wrong. */
@@ -70,8 +75,8 @@ object TakeJudgements {
     private def covering(venue: String, rawTitle: String): Option[Seq[Judgement]] =
       byBilling.get(normalise(rawTitle)).map(_.filter(j => j.venue == "*" || j.venue == venue))
     /** The verdict on `rawTitle` at `venue` taken as a film known by `ids`. */
-    def verdict(venue: String, rawTitle: String, ids: Set[String]): Option[Boolean] =
-      covering(venue, rawTitle).flatMap(decide(ids, _))
+    def verdict(venue: String, rawTitle: String, ids: Set[String]): Verdict =
+      covering(venue, rawTitle).fold[Verdict](Verdict.Unjudged)(decide(ids, _))
     /** The TMDB films a judgement calls wrong for `rawTitle` at `venue`: its venue's or every venue's, unless its venue's
      *  calls the film right ([[decide]]'s precedence). */
     def denied(venue: String, rawTitle: String): Set[Int] =

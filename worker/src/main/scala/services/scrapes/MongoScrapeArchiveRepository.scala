@@ -70,9 +70,9 @@ class MongoScrapeArchiveRepository(
   def replaceListingIf(expected: Long, cinema: Cinema, city: Option[String], scrape: SuccessfulScrape): VersionedWrite =
     coll.fold(VersionedWrite.Landed) { c =>
       val (id, update) = successUpdate(cinema, city, scrape)
-      VersionedWrite.of(bestEffort(cinema, "replaceListing")(
+      versionedWrite(cinema, "replaceListing")(
         MongoGuard.updateIfUnchanged(c, MongoGuard.atVersion(new BsonString(id), MongoScrapeArchiveRepository.VersionField, expected),
-          update, 30.seconds, insert = true)))
+          update, 30.seconds, insert = true))
     }
 
   private def successUpdate(cinema: Cinema, city: Option[String], scrape: SuccessfulScrape): (String, Bson) = {

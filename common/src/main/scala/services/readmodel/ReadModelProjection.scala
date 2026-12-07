@@ -84,7 +84,7 @@ object ReadModelProjection {
       weightedRating     = r.weightedRating,
       ageRating          = r.ageRating,
       searchTitles       = searchTitlesOf(r, title),
-      provisional        = r.tmdbProvisional.contains(true)
+      provisional        = r.tmdbProvisional
     )
   }
 

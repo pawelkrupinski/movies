@@ -10,7 +10,7 @@ import scala.util.control.NonFatal
 
 import play.api.libs.json.*
 import services.titles.SamePerson
-import services.titles.{TitleMatch, YearWindow}
+import services.titles.{TitleMatch, YearAgreement, YearWindow}
 import tools.{HttpFetch, HttpRead, ReadOutcome, TextNormalization}
 
 /**
@@ -146,7 +146,7 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey], clock: Cl
     val exact          = norm(c.title) == norm(queryTitle)
     val dirOverlap     = directorsOverlap(directors, c.directors)
     val dirContradicts = directors.nonEmpty && c.directors.nonEmpty && !dirOverlap
-    val yearMatch      = YearWindow.agrees(year, c.year, YearTolerance).contains(true)
+    val yearMatch      = YearWindow.agrees(year, c.year, YearTolerance) == YearAgreement.Agrees
     val titleContains  = TitleMatch.oneStartsWithTheOther(norm(queryTitle), norm(c.title))
     !dirContradicts && !(YearWindow.contradicts(year, c.year, YearTolerance) && !exact) &&
       (exact || dirOverlap || (yearMatch && titleContains))

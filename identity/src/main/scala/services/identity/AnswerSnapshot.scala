@@ -19,11 +19,10 @@ final case class AnswerSnapshot(searches: Map[CandidateQuery, Answer[Seq[Hit]]],
                                 detailed: Map[ListingKey, Boolean]) {
   def search(query: CandidateQuery): Option[Answer[Seq[Hit]]] = searches.get(query)
   def record(id: Int): Option[Answer[Option[Film]]]           = records.get(id)
-  /** Whether `listing`'s venue publishes a page the source answers for, when the rounds asked. */
-  def hasDetail(listing: Listing): Option[Boolean] = detailed.get(listing.key)
-  /** `listing`'s page: `Some(None)` where its venue publishes none, `None` where the rounds never asked. */
+  /** `listing`'s page: `Some(None)` where its venue publishes none, `None` where the rounds never asked (`detailed`
+   *  holds whether each asked listing's venue publishes a page the source answers for). */
   def page(listing: Listing): Option[Option[Answer[Option[DetailFacts]]]] =
-    hasDetail(listing).flatMap(has => if (has) pages.get(AnswerSnapshot.Page.of(listing)).map(Some(_)) else Some(None))
+    detailed.get(listing.key).flatMap(has => if (has) pages.get(AnswerSnapshot.Page.of(listing)).map(Some(_)) else Some(None))
   /** Both snapshots' answers; a question both hold keeps `later`'s (a later round's fetch of it). */
   def ++(later: AnswerSnapshot): AnswerSnapshot =
     AnswerSnapshot(searches ++ later.searches, records ++ later.records, pages ++ later.pages, detailed ++ later.detailed)

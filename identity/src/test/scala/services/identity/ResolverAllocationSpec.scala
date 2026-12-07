@@ -44,7 +44,7 @@ class ResolverAllocationSpec extends AnyFlatSpec with Matchers {
   private val film    = Film("Samson et Dalila", year = Some(2026), directors = Some(Seq("Darko Tresnjak")), runtime = Some(178))
   private val measures = IdentityMeasures.listingFilm(listing, film, searchRank = Some(1), rivals = 2, corroboratingVenues = 3)
   private val pairMeasures = IdentityMeasures.listingListing(listing, listing.copy(title = "Samson i Dalila (MET Opera)"), sameVenue = false,
-    sharedChainId = None)
+    sharedChainId = IdentityMeasures.SharedChainId.Unshared)
 
   "a calibrated score" should "be summed without a box, option or tuple per signal, to the same log-odds" in {
     Seq(ListingFilm -> measures, ListingListing -> pairMeasures).foreach { case (scope, m) =>

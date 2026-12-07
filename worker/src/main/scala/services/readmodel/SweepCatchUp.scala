@@ -76,7 +76,7 @@ private[readmodel] final class SweepCatchUp(projection: SweptProjection, overrid
       if (row.readyToProject) {
         val written = continuing(s"read-model $kind: a row written since the change stream last delivered failed to project") {
           projection.exclusively(projection.projectRow(row, ProjectTrigger.CatchUp)) }
-        tally.update(_.projected(written.map(counted)))
+        tally.update(t => written.fold(t.threw)(w => t.projected(counted(w))))
       }
   }
 }
@@ -86,8 +86,10 @@ private[readmodel] final class SweepCatchUp(projection: SweptProjection, overrid
 private[readmodel] final case class CatchUpTally(past: Set[String], caughtUp: Int, failed: Boolean, complete: Boolean) {
   def unseen(row: String): Boolean                       = !past(row)
   def seen(row: String): CatchUpTally                    = copy(past = past + row)
-  /** After a row's projection: `counted` is None when it threw. */
-  def projected(counted: Option[Boolean]): CatchUpTally  = counted.fold(copy(failed = true))(c => if (c) copy(caughtUp = caughtUp + 1) else this)
+  /** After a row's projection: whether it `counted` as caught up. */
+  def projected(counted: Boolean): CatchUpTally          = if (counted) copy(caughtUp = caughtUp + 1) else this
+  /** After a row's projection threw. */
+  def threw: CatchUpTally                                = copy(failed = true)
   def scanned(complete: Boolean): CatchUpTally           = copy(complete = complete)
   /** Whether the floor may rise: every row read was re-projected. */
   def caughtUpAll: Boolean                               = complete && !failed

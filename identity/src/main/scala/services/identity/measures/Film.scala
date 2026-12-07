@@ -3,6 +3,11 @@ package services.identity.measures
 import services.identity.vocabulary.FilmCast
 import services.titles.{SearchTitles, TitleContainment, TitleSeason}
 
+/** Whether TMDB dates a release of a film in a country: it does, it dates others but not there, or its release dates are unknown. */
+enum ReleaseDating {
+  case Dated, Undated, Unknown
+}
+
 /** What TMDB says about a candidate film. `directors`/`countries` are `None` when the film's
  *  details were not fetched, which is not the same as TMDB crediting nobody. `countries` are
  *  ISO 3166-1 alpha-2 codes. */
@@ -72,10 +77,13 @@ final case class Film(title: String, originalTitle: Option[String] = None, alter
    *  original year: a listing of that year screens the edition, which can run longer than any runtime TMDB states. */
   private[identity] def editionYear(stated: Int, country: Option[String]): Boolean =
     !year.contains(stated) && releasesIn(country).exists(release => release.edition && release.year == stated)
-  /** Does TMDB date a release of the film in `country` (ISO-3166-1)? `None` when its release dates are unknown. */
-  def releasedIn(country: String): Option[Boolean] = Option.when(releaseCountries.isDefined)(knownReleasedIn(country, dated = true))
+  /** Does TMDB date a release of the film in `country` (ISO-3166-1)? [[ReleaseDating.Unknown]] when its release dates are unknown. */
+  def releasedIn(country: String): ReleaseDating =
+    if (releaseCountries.isEmpty) ReleaseDating.Unknown
+    else if (knownReleasedIn(country, dated = true)) ReleaseDating.Dated
+    else ReleaseDating.Undated
   /** Are the film's release dates known, and does TMDB date (`dated`) — or not date — a release in `country`? What
-   *  [[releasedIn]] answers, read by the resolver per candidate without an option. */
+   *  [[releasedIn]] answers, read by the resolver per candidate without the unknown case. */
   private[identity] def knownReleasedIn(country: String, dated: Boolean): Boolean = releaseCountries.isDefined && {
     val codes = releaseCountries.get
     var i = 0

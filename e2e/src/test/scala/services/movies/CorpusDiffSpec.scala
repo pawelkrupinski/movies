@@ -92,10 +92,10 @@ class CorpusDiffSpec extends AnyFlatSpec with Matchers {
   it should "name every field two films differ in, not only the ones it lists" in {
     import models.Kinoteka
     val a = film("Tajemnica", Kinoteka, "Tajemnica", tmdb = Some(1))
-    val b = a.copy(record = a.record.copy(tmdbProvisional = Some(true)))
+    val b = a.copy(record = a.record.copy(tmdbProvisional = true))
 
     val diff = CorpusDiff.records(Seq(a), Seq(b), "pass1", "pass2")
-    diff should include ("tmdbProvisional: pass1=None pass2=Some(true)")
+    diff should include ("tmdbProvisional: pass1=false pass2=true")
     diff.linesIterator.next() shouldBe "1 film(s) differ — tmdbProvisional ×1"
   }
 

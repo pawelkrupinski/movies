@@ -23,7 +23,7 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
     model.probability(ListingFilm, IdentityMeasures.listingFilm(l, f, searchRank = None, rivals = 0, corroboratingVenues = 0))
 
   private def listings(a: MeasuredListing, b: MeasuredListing, sameVenue: Boolean): Double =
-    model.probability(ListingListing, IdentityMeasures.listingListing(a, b, sameVenue, sharedChainId = None))
+    model.probability(ListingListing, IdentityMeasures.listingListing(a, b, sameVenue, sharedChainId = IdentityMeasures.SharedChainId.Unshared))
 
   "identity-weights.json" should "load, with both scopes, their calibration and their thresholds" in {
     model.scopes.keySet shouldBe Set(ListingFilm, ListingListing)
@@ -201,7 +201,7 @@ class IdentityCalibrationSpec extends AnyFlatSpec with Matchers {
   }
 
   private def listingsApart(a: MeasuredListing, b: MeasuredListing, sameVenue: Boolean) =
-    LearnedCannotLinks.learnedListingListing(model, IdentityMeasures.listingListing(a, b, sameVenue, sharedChainId = None))
+    LearnedCannotLinks.learnedListingListing(model, IdentityMeasures.listingListing(a, b, sameVenue, sharedChainId = IdentityMeasures.SharedChainId.Unshared))
 
   private def filmDenied(l: MeasuredListing, f: Film, corroborating: Int) = {
     val measures = IdentityMeasures.listingFilm(l, f, searchRank = None, rivals = 0, corroboratingVenues = corroborating)

@@ -101,7 +101,7 @@ class ReadModelProjector private[readmodel] (
     def project(partition: ReadModelProjection.Partition, trigger: ProjectTrigger)(using LatestTitleYear): Int = ReadModelProjector.this.project(partition, trigger)
     def projectRow(row: StoredMovieRecord, trigger: ProjectTrigger)(using LatestTitleYear): Int = ReadModelProjector.this.projectRow(row, trigger)
     def projectCards(partition: ReadModelProjection.Partition)(using LatestTitleYear): Int = ReadModelProjector.this.projectCards(partition)
-    def heal(id: models.FilmId, metadataHash: Int, absentCards: Seq[String], absentVenues: Seq[String])(using LatestTitleYear): Option[Boolean] =
+    def heal(id: models.FilmId, metadataHash: Int, absentCards: Seq[String], absentVenues: Seq[String])(using LatestTitleYear): HealOutcome =
       ReadModelProjector.this.heal(id, metadataHash, absentCards, absentVenues)
     def phantomsOf(rowId: String, metadataHash: Int): Set[String] = memo.phantomsOf(rowId, metadataHash)
     def noteRowCards(rowId: String, cards: Set[String]): Unit =
@@ -331,19 +331,19 @@ class ReadModelProjector private[readmodel] (
    *  minutes later re-projected every spent-slot row a second time — ~260 of them per PL
    *  worker start.
    *
-   *  `None` when nothing was projected -- the row is gone by the time it is read whole, or no
+   *  [[HealOutcome.NotProjected]] when nothing was projected -- the row is gone by the time it is read whole, or no
    *  longer ready; otherwise whether the absence was repaired. */
-  private def heal(id: models.FilmId, metadataHash: Int, absentCards: Seq[String], absentVenues: Seq[String])(using LatestTitleYear): Option[Boolean] = {
+  private def heal(id: models.FilmId, metadataHash: Int, absentCards: Seq[String], absentVenues: Seq[String])(using LatestTitleYear): HealOutcome = {
     absentCards.foreach(cardStore.forget)
     absentVenues.foreach(cardStore.forgetScreening)
-    movieRepository.findById(id).flatMap { whole =>
+    movieRepository.findById(id).fold(HealOutcome.NotProjected) { whole =>
       projectRow(whole, ProjectTrigger.Heal)
       // Forgotten above, so remembered now only if this projection produced and wrote it.
       val written  = (venue: String) => lastScreenings.holds(venue)
       val repaired = absentCards.exists(lastMovie.contains) || absentVenues.exists(written)
       val phantoms = absentVenues.filterNot(written).toSet
       if (phantoms.nonEmpty) healedClean.update(id.value, (metadataHash, memo.phantomsOf(id.value, metadataHash) ++ phantoms))
-      Option.when(whole.readyToProject)(repaired)
+      HealOutcome.of(whole.readyToProject, repaired)
     }
   }
 }

@@ -61,7 +61,7 @@ final class ProxyParking(probe: ProxyProbe, clock: Clock, interval: FiniteDurati
 
   private def probeAtMost(maxAge: FiniteDuration): Boolean = {
     val now = clock.instant()
-    verdict.get(held => ProxyParking.fresh(held, maxAge, now).isEmpty) {
+    verdict.get(held => !ProxyParking.fresh(held, maxAge, now)) {
       val passes = probe.passes()
       ProxyParking.changed(verdict.peek, passes).foreach(logger.warn(_))
       Some(passes -> now)
@@ -71,10 +71,10 @@ final class ProxyParking(probe: ProxyProbe, clock: Clock, interval: FiniteDurati
 }
 
 object ProxyParking {
-  /** The last `verdict` (passes, probed at) while younger than `maxAge` at `now`: none when there is none, or `maxAge`
+  /** Whether the last `verdict` (passes, probed at) is younger than `maxAge` at `now`: not when there is none, or `maxAge`
    *  asks for a fresh probe. */
-  private[tasks] def fresh(verdict: Option[(Boolean, Instant)], maxAge: FiniteDuration, now: Instant): Option[Boolean] =
-    verdict.collect { case (passes, at) if maxAge > Duration.Zero && at.plusMillis(maxAge.toMillis).isAfter(now) => passes }
+  private[tasks] def fresh(verdict: Option[(Boolean, Instant)], maxAge: FiniteDuration, now: Instant): Boolean =
+    verdict.exists { case (_, at) => maxAge > Duration.Zero && at.plusMillis(maxAge.toMillis).isAfter(now) }
 
   /** The warning a probe that `passes` owes when it turns the last `verdict`: none while it holds. */
   private[tasks] def changed(verdict: Option[(Boolean, Instant)], passes: Boolean): Option[String] =

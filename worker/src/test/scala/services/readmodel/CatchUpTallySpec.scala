@@ -6,10 +6,10 @@ import org.scalatest.matchers.should.Matchers
 /** What one catch-up pass tallies, pure: rows seen, rows re-projected, a throw, and whether the floor may rise. */
 class CatchUpTallySpec extends AnyFlatSpec with Matchers {
   "A tally" should "count a row only when it was re-projected, and mark a throw" in {
-    val tally = CatchUpTally.empty.projected(Some(true)).projected(Some(false)).projected(Some(true))
+    val tally = CatchUpTally.empty.projected(true).projected(false).projected(true)
     tally.caughtUp shouldBe 2
     tally.failed shouldBe false
-    tally.projected(None).failed shouldBe true
+    tally.threw.failed shouldBe true
   }
 
   it should "remember the rows it saw" in {
@@ -21,7 +21,7 @@ class CatchUpTallySpec extends AnyFlatSpec with Matchers {
   it should "let the floor rise only on complete scans with no failed projection" in {
     CatchUpTally.empty.scanned(complete = true).caughtUpAll shouldBe true
     CatchUpTally.empty.scanned(complete = false).caughtUpAll shouldBe false
-    CatchUpTally.empty.scanned(complete = true).projected(None).caughtUpAll shouldBe false
+    CatchUpTally.empty.scanned(complete = true).threw.caughtUpAll shouldBe false
   }
 
   "A row of the overlap" should "count only when it wrote something and no delivered event waits for its apply" in {

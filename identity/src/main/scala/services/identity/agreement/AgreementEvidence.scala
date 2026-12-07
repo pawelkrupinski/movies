@@ -148,7 +148,7 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
    *  for another cluster's question resolves none of the rest again (prod PL 2026-10-04: re-resolving every waiting
    *  cluster on each filing ran a 24 s, 540 MB agreement phase back to back). */
   def answered(gap: Question, answers: AgreementSnapshot): Boolean = gap match {
-    case Question.Family(family, question) => answers.freshOf(family, question).contains(true)
+    case Question.Family(family, question) => answers.freshOf(family, question) == AgreementSnapshot.Freshness.Fresh
     case _                                 => false
   }
   /** As the apply's [[answers]] hold it. */
@@ -177,8 +177,8 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
 
   /** A family's answer a receipt holds that is stale, as the question to ask again. */
   def staleOf(read: Dependency, answers: AgreementSnapshot): Option[Question] = read match {
-    case Dependency.Answer(question @ Question.Family(family, asked)) if answers.freshOf(family, asked).contains(false) => Some(question)
-    case _                                                                                                           => None
+    case Dependency.Answer(question @ Question.Family(family, asked)) if answers.freshOf(family, asked) == AgreementSnapshot.Freshness.Stale => Some(question)
+    case _                                                                                                            => None
   }
   /** As the apply's [[answers]] hold it. */
   def staleOf(read: Dependency): Option[Question] = staleOf(read, answers)

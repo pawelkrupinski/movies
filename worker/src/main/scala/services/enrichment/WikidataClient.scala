@@ -5,7 +5,7 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
 import play.api.libs.json.*
-import services.titles.YearWindow
+import services.titles.{YearAgreement, YearWindow}
 import settings.WikidataUserAgent
 import tools.{HttpFetch, HttpRead, ReadOutcome, TextNormalization}
 
@@ -115,7 +115,7 @@ class WikidataClient(http: HttpFetch, userAgent: WikidataUserAgent = WikidataUse
       val q = TextNormalization.alphanumericFold(queryTitle); val n = TextNormalization.alphanumericFold(l)
       val exact           = q.nonEmpty && q == n
       val titleContains   = q.nonEmpty && n.nonEmpty && (q.startsWith(n) || n.startsWith(q))
-      val yearMatch       = YearWindow.agrees(queryYear, pubYear, YearTolerance).contains(true)
+      val yearMatch       = YearWindow.agrees(queryYear, pubYear, YearTolerance) == YearAgreement.Agrees
       (exact || (titleContains && yearMatch)) && !YearWindow.contradicts(queryYear, pubYear, YearTolerance)
     }
 

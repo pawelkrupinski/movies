@@ -77,8 +77,10 @@ private[agreement] final class AgreementSnapshot(sources: Map[VoterFamily, Famil
       case _                       => None
     }
   }
-  /** Is `family`'s answer to `question` still fresh? None for a family not asked. */
-  def freshOf(family: VoterFamily, question: String): Option[Boolean] = families.get(family).map(_.fresh(question))
+  /** Is `family`'s answer to `question` still fresh? [[AgreementSnapshot.Freshness.NotAsked]] for a family not asked. */
+  def freshOf(family: VoterFamily, question: String): AgreementSnapshot.Freshness =
+    families.get(family).fold[AgreementSnapshot.Freshness](AgreementSnapshot.Freshness.NotAsked)(answers =>
+      if (answers.fresh(question)) AgreementSnapshot.Freshness.Fresh else AgreementSnapshot.Freshness.Stale)
 
   /** `questions` were just asked ([[InlineAsker]]): each is read again from its source by the next reader. */
   def refetched(questions: Iterable[Question]): Unit = questions.foreach { question =>
@@ -97,6 +99,11 @@ private[agreement] final class AgreementSnapshot(sources: Map[VoterFamily, Famil
 }
 
 private[agreement] object AgreementSnapshot {
+  /** Whether a family's answer to a question is still fresh, stale, or the family was never asked. */
+  enum Freshness {
+    case Fresh, Stale, NotAsked
+  }
+
   /** Whether `question`'s answer is still fresh: held apart from the answer, as a reader may ask either. */
   private final case class Fresh(question: Question)
   /** Whether a poster was given up on. */

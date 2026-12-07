@@ -574,7 +574,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
 
   "Correction.decide" should "withdraw on the programme alone, switch only where two kinds name one film apart from the take" in {
     import Correction.{Against, Outcome}
-    val apart = (_: Int) => Some(false)
+    val apart = (_: Int) => DirectorOverlap.Apart
     val programme = Against(Correction.Filmweb, None, "p")
     val poster    = Against(Correction.Poster, Some(7), "q")
     val families  = Against(Correction.Families, Some(7), "f")
@@ -582,10 +582,10 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     Correction.decide("m", Seq(poster), apart) shouldBe None
     Correction.decide("m", Seq(families), apart) shouldBe None
     Correction.decide("m", Seq(poster, families), apart) shouldBe Some(Outcome(Some(7), "corrected from m by families and poster — poster: q; families: f"))
-    Correction.decide("m", Seq(poster, families), _ => Some(true)) shouldBe None
-    Correction.decide("m", Seq(poster, families), _ => None) shouldBe None
+    Correction.decide("m", Seq(poster, families), _ => DirectorOverlap.Shared) shouldBe None
+    Correction.decide("m", Seq(poster, families), _ => DirectorOverlap.Unknown) shouldBe None
     Correction.decide("m", Seq(programme.copy(film = Some(7)), poster), apart).flatMap(_.film) shouldBe Some(7)
-    Correction.decide("m", Seq(programme.copy(film = Some(7)), poster), _ => Some(true)).map(_.film) shouldBe Some(None)
+    Correction.decide("m", Seq(programme.copy(film = Some(7)), poster), _ => DirectorOverlap.Shared).map(_.film) shouldBe Some(None)
     Correction.decide("m", Seq(poster, families.copy(film = Some(8))), apart) shouldBe None
   }
 
@@ -595,9 +595,9 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     Correction.contradicts(kawalski.copy(directors = Some(Seq("Wojciech Has"))), kawalski) shouldBe true
     Correction.contradicts(kawalski.copy(year = Some(2025), directors = Some(Seq("Maciej Kawalski"))), kawalski) shouldBe false
     Correction.contradicts(kawalski.copy(year = None, directors = None), kawalski) shouldBe false
-    Correction.shareDirector(Seq("Simona Risi"), Seq("Simona Lina Risi")) shouldBe Some(true)
-    Correction.shareDirector(Seq("Tobe Hooper"), Seq("David Blue Garcia")) shouldBe Some(false)
-    Correction.shareDirector(Nil, Seq("David Blue Garcia")) shouldBe None
+    Correction.shareDirector(Seq("Simona Risi"), Seq("Simona Lina Risi")) shouldBe DirectorOverlap.Shared
+    Correction.shareDirector(Seq("Tobe Hooper"), Seq("David Blue Garcia")) shouldBe DirectorOverlap.Apart
+    Correction.shareDirector(Nil, Seq("David Blue Garcia")) shouldBe DirectorOverlap.Unknown
   }
 
   "a correction's rule id" should "name the evidence its line rests on: the kinds, a relay superseded, a broadcast" in {

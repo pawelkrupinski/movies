@@ -6,7 +6,7 @@ import java.util.Locale
 
 import play.api.libs.json.*
 import services.titles.SamePerson
-import services.titles.{TitleMatch, YearWindow}
+import services.titles.{TitleMatch, YearAgreement, YearWindow}
 import tools.{HttpFetch, HttpRead, ReadOutcome, SynopsisSimilarity, TextNormalization}
 
 /**
@@ -383,7 +383,7 @@ class FilmwebClient(http: HttpFetch) {
    *  TMDB's director-walk. */
   private[enrichment] def matchesByDirectorAndYear(c: Candidate, knownAs: Seq[String], year: Option[Int], directors: Set[String]): Boolean =
     directors.nonEmpty && c.directors.nonEmpty &&
-      YearWindow.agrees(year, c.year, YearTolerance).contains(true) &&
+      YearWindow.agrees(year, c.year, YearTolerance) == YearAgreement.Agrees &&
       directorsOverlap(c.directors, directors) &&
       TitleMatch.sharesDistinctiveToken(
         knownAs, c.titles, deburr, maxTokenEdits = 1)

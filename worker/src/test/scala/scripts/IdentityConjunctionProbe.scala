@@ -3,7 +3,7 @@ package scripts
 import services.identity.agreement.{FamilyIdentification, FamilyResolveKeys, UnifiedEvidence, VenueListings}
 import services.agreementasks.PosterAnswerStore, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
 import services.identity._
-import services.identity.measures.{Evidence, FallbackIds, Listing, PosterEvidence, ResolverDecision}
+import services.identity.measures.{Evidence, FallbackIds, Listing, PosterEvidence, ReleaseDating, ResolverDecision}
 
 import models.ListingKey
 import services.titles.TitleNormalizer
@@ -118,7 +118,8 @@ object IdentityConjunctionProbe {
               if (takenNow.isEmpty) "" else if (k.film == takenNow) "this" else "other", contenders.size.toString,
               film.flatMap(_.popularity).fold("")(p => f"$p%.2f"), film.flatMap(_.year).fold("")(_.toString),
               film.flatMap(_.runtime).fold("")(_.toString), film.flatMap(_.released).fold("")(_.toString),
-              film.flatMap(_.releasedIn(code.toUpperCase(java.util.Locale.ROOT) match { case "UK" => "GB"; case cc => cc })).fold("")(b => if (b) "1" else "0"),
+              film.fold("")(_.releasedIn(code.toUpperCase(java.util.Locale.ROOT) match { case "UK" => "GB"; case cc => cc }) match {
+                case ReleaseDating.Dated => "1"; case ReleaseDating.Undated => "0"; case ReleaseDating.Unknown => "" }),
               film.flatMap(_.countries).fold("")(_.mkString(",")), bits.fold("")(_.toString),
               open.map(_.probability).maxOption.fold("")(p => f"$p%.4f"), open.flatMap(_.rank).minOption.fold("")(_.toString),
               stated.flatMap(_.year).distinct.mkString(","), stated.flatMap(_.runtime).distinct.mkString(","),

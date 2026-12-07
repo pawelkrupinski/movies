@@ -4,7 +4,7 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
 import play.api.libs.json.*
-import services.titles.{TitleMatch, YearWindow}
+import services.titles.{TitleMatch, YearAgreement, YearWindow}
 import tools.JsonScalars
 import tools.{HttpFetch, HttpRead, ReadOutcome, TextNormalization}
 
@@ -54,7 +54,7 @@ class CinemetaClient(http: HttpFetch) {
     val q = TextNormalization.alphanumericFold(queryTitle); val n = TextNormalization.alphanumericFold(c.name)
     val exact         = q.nonEmpty && q == n
     val titleContains = TitleMatch.oneStartsWithTheOther(q, n)
-    val yearMatch     = YearWindow.agrees(year, c.year, YearTolerance).contains(true)
+    val yearMatch     = YearWindow.agrees(year, c.year, YearTolerance) == YearAgreement.Agrees
     // A year off by >1 vetoes even an EXACT title — two different films share a
     // name often enough ("Alpha" 2015 vs 2026) that a title-only resolver must not
     // bind across a year gap. When either year is unknown there's nothing to

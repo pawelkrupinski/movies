@@ -18,7 +18,7 @@ import tools.{HttpStatusException, MutableClock, TestWiring}
 import scala.collection.mutable
 import scala.jdk.CollectionConverters._
 import scala.util.{Failure, Success}
-import services.identity.measures.{FallbackIds, Film, Listing, TmdbFilmRecord}
+import services.identity.measures.{FallbackIds, Film, Listing, ReleaseDating, TmdbFilmRecord}
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ObservationReads, PopularityBucket}
 import services.identity.vocabulary.ProseWords
 
@@ -761,10 +761,10 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     w.store.filmPartial(film, TmdbStore.Partial.Local, filed)
     w.store.filmPartial(film, TmdbStore.Partial.English, minimalOf(s"""{"id":$film,"title":"Hider in the House","release_date":"1989-05-13","alternative_titles":{"titles":[]}}"""))
     val record = w.lookups.film(film).answered.flatten.get
-    record.releasedIn("US") shouldBe Some(true)
-    record.releasedIn("PL") shouldBe Some(false)
+    record.releasedIn("US") shouldBe ReleaseDating.Dated
+    record.releasedIn("PL") shouldBe ReleaseDating.Undated
     // a record whose release dates TMDB was not asked for knows nothing of them
-    TmdbFilmRecord.parse(Seq(play.api.libs.json.Json.parse(s"""{"id":$film,"title":"Obcy w domu","credits":{"crew":[]}}"""))).get._1.releasedIn("PL") shouldBe None
+    TmdbFilmRecord.parse(Seq(play.api.libs.json.Json.parse(s"""{"id":$film,"title":"Obcy w domu","credits":{"crew":[]}}"""))).get._1.releasedIn("PL") shouldBe ReleaseDating.Unknown
   }
 
   // The certificate guard (`Certificates.below`) reads the certificate TMDB records for a film in the venue's country: the

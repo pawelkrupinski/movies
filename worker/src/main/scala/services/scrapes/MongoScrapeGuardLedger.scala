@@ -52,9 +52,9 @@ class MongoScrapeGuardLedger(sharedDb: Option[MongoDatabase]) extends ScrapeGuar
   }
 
   def putIf(cinema: Cinema, expected: Long, state: ScrapeGuardState): VersionedWrite = coll.fold(VersionedWrite.Landed) { c =>
-    VersionedWrite.of(bestEffort(cinema, "put")(MongoGuard.updateIfUnchanged(c,
+    versionedWrite(cinema, "put")(MongoGuard.updateIfUnchanged(c,
       MongoGuard.atVersion(new BsonString(cinema.displayName), VersionField, expected),
       Updates.combine(Updates.set(Field, ScrapeGuardState.encode(state)), MongoGuard.bumped(VersionField)),
-      10.seconds, insert = true)))
+      10.seconds, insert = true))
   }
 }

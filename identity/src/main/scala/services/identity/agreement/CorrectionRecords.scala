@@ -75,10 +75,11 @@ private[agreement] final class CorrectionRecords(val held: HeldAnswers, readsTmd
   /** Does another database's `other` record contradict the take `model`'s by its facts ([[Correction.contradicts]])? */
   def contradicts(other: SourceRecord, model: Int): Boolean = record(model).exists(Correction.contradicts(other.film, _))
 
-  /** Do `other` and the take `model` share a director ([[Correction.shareDirector]])? `None` where either record credits
+  /** Do `other` and the take `model` share a director ([[Correction.shareDirector]])? `Unknown` where either record credits
    *  none, or is not known. */
-  def sharesDirector(other: Int, model: Int): Option[Boolean] =
-    named(other).flatMap(o => record(model).flatMap(film => Correction.shareDirector(o.directors.getOrElse(Nil), film.directors.getOrElse(Nil))))
+  def sharesDirector(other: Int, model: Int): DirectorOverlap =
+    named(other).flatMap(o => record(model).map(film => Correction.shareDirector(o.directors.getOrElse(Nil), film.directors.getOrElse(Nil))))
+      .getOrElse(DirectorOverlap.Unknown)
 
   /** The TMDB films the `listings`' own title searches find ([[AgreementCandidates.titledFilms]]), the searches held in one round: none
    *  while one of them has no answer, which met [[blind]]. */

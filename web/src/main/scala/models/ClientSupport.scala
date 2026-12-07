@@ -97,15 +97,20 @@ object ClientVersion {
       parts.map(_.toInt))
   }
 
-  /** True when `version` is at least `minimum`. Compared component-wise with
+  /** What a version says against a minimum: it is at least it, below it, or one of them does not parse. */
+  enum Comparison {
+    case AtLeast, Below, Unparseable
+  }
+
+  /** [[Comparison.AtLeast]] when `version` is at least `minimum`. Compared component-wise with
    *  missing components read as 0, so 1.10 > 1.9 (which a string compare gets
    *  backwards) and 1.0 == 1.0.0. */
-  def isAtLeast(version: String, minimum: String): Option[Boolean] =
-    for { v <- parse(version); m <- parse(minimum) } yield {
+  def isAtLeast(version: String, minimum: String): Comparison =
+    (for { v <- parse(version); m <- parse(minimum) } yield {
       val width = math.max(v.length, m.length)
       def pad(s: Seq[Int]) = s.padTo(width, 0)
-      pad(v).zip(pad(m)).collectFirst { case (a, b) if a != b => a > b }.getOrElse(true)
-    }
+      if (pad(v).zip(pad(m)).collectFirst { case (a, b) if a != b => a > b }.getOrElse(true)) Comparison.AtLeast else Comparison.Below
+    }).getOrElse(Comparison.Unparseable)
 
   /**
    * Whether a client on `version` may keep using an ungraded/gated platform.
@@ -117,7 +122,7 @@ object ClientVersion {
    */
   def isSupported(version: String, platform: ClientSupport.Platform): Boolean =
     platform.minimumVersion match {
-      case Some(min) if platform.isGated => isAtLeast(version, min).getOrElse(true)
+      case Some(min) if platform.isGated => isAtLeast(version, min) != Comparison.Below
       case _                             => true
     }
 }

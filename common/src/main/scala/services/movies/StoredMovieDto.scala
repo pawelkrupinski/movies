@@ -110,7 +110,7 @@ object StoredMovieDto {
       sourceData        = Some(r.data.map { case (s, sd) => s.displayName -> sd }),
       retainedSynopses  = Option.when(r.retainedSynopses.nonEmpty)(
                             r.retainedSynopses.map { case (s, v) => s.displayName -> v }),
-      tmdbProvisional   = r.tmdbProvisional.filter(identity),
+      tmdbProvisional   = Option.when(r.tmdbProvisional)(true),
       metacriticShellSeenAt = r.metacriticShellSeenAt,
       updatedAt         = updatedAt
     )
@@ -125,7 +125,7 @@ object StoredMovieDto {
       rottenTomatoes    = dto.rottenTomatoes,
       tmdbId            = dto.tmdbId,
       tmdbBasis         = dto.tmdbBasis,
-      tmdbProvisional   = dto.tmdbProvisional.filter(identity),
+      tmdbProvisional   = dto.tmdbProvisional.contains(true),
       metacriticShellSeenAt = dto.metacriticShellSeenAt,
       wikidataId        = dto.wikidataId,
       metacriticUrl     = dto.metacriticUrl,
