@@ -13,7 +13,7 @@ import com.mongodb.client.model.UpdateOptions
 import org.mongodb.scala.model.{Filters, Indexes, Updates}
 import org.mongodb.scala.{Document, MongoCollection, MongoDatabase, SingleObservableFuture}
 import play.api.Logging
-import tools.{MongoTtlIndex, OffThreadInit, TtlIndexMismatches}
+import tools.{MongoTtlIndex, TtlIndexMismatches}
 
 /**
  * The in-memory 15-minute buckets behind /uptime, persisted to `uptimeBuckets`: the one
@@ -74,12 +74,12 @@ class UptimeMonitor(
   // null until init runs, or if Mongo is absent.
   private val scheduler = new AtomicReference[ScheduledExecutorService]()
 
-  // Index creation + Mongo hydrate run in a daemon thread so app start
+  // Index creation + Mongo hydrate run on a thread of the injected pools so app start
   // doesn't block on Mongo round-trips. Records that arrive before
   // hydration finishes write to the in-memory bucket regardless; once
   // hydrate lands, counts merge additively.
   coll.foreach { c =>
-    OffThreadInit.start("uptime-monitor-init") {
+    threadPools.virtualThreadEC("uptime-monitor-init").execute { () =>
       // Each step logs its own failure: one that threw ended this thread before the schedules below were armed.
       def step(name: String)(work: => Unit): Unit = tools.ScheduledTick.logged(s"uptime monitor $name", logger)(work)
       step("indexes")(ensureIndexes(c))
