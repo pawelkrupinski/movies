@@ -10,7 +10,7 @@ import scala.util.matching.Regex
 import models.*
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{CinemaScraper, ListingLedger, OnlyMovieEventsFilter, ScraperParse, SlotsToMovies}
+import services.cinemas.common.{CinemaScraper, ListingLedger, OnlyMovieEventsFilter, ScraperParse, SlotsToMovies, VenueCategory}
 import services.titles.BbfcCertificate
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead, ReadOutcome}
@@ -127,15 +127,11 @@ object SpektrixClient {
   /** One plan (a room's seating): small, unlike the client's whole `plans` list (56 MB at On Fife). */
   def planUrl(client: String, planId: String): String = s"$BaseUrl/$client/api/v3/plans/$planId"
 
-  /** A word that files an event as a film: "Film", "Films", "Cinema", "Screen",
-   *  "Screenings", "Movies". Word-bounded, so "Filmmaker Talks" is not one. */
-  private val FilmWord = """(?i)\b(films?|cinema|screens?|screenings?|movies?)\b""".r
-
   /** The industry's film number a cinema's box office reports admissions under (`attribute_EDIFilmNumber`, Newbury Corn Exchange):
    *  an event whose number is all digits is a screening (an arts centre's stage shows say "N/A"), whatever it files itself under ("Alternative Content" for the relays). */
   private val FilmNumberAttribute = """(?i)attribute_edifilmnumber""".r
 
-  /** The same as [[FilmWord]], inside a camel-cased boolean attribute's name: `attribute_Film`,
+  /** The same as [[VenueCategory.namesFilm]], inside a camel-cased boolean attribute's name: `attribute_Film`,
    *  `attribute_EventCinema` (Broadway's opera and ballet relays). */
   private val FilmKey = """(?i)(film|cinema|screen|movie)""".r
 
@@ -158,7 +154,7 @@ object SpektrixClient {
   /** The film's genres: `attribute_FilmGenre` (Brewery Arts), `attribute_FilmGenrePRIMARY` / `SECONDARY` (BEAM), `attribute_FilmSubGenre`
    *  (Courtyard), `attribute_Genre1` / `2` (Broadway, Leeds Heritage), `attribute_Genre` (Theatre Severn). Not a strand's
    *  `attribute_SubGenre` ("RBO", "MET") or the stage's `attribute_StageGenre`. Several clients file the film itself
-   *  here ("Screen", "Film", "Cinema: Indie", "Event Cinema"): those words are the box office's filing, no genre ([[FilmWord]]). */
+   *  here ("Screen", "Film", "Cinema: Indie", "Event Cinema"): those words are the box office's filing, no genre ([[VenueCategory.namesFilm]]). */
   private val GenreAttribute = """(?i)attribute_(film(sub)?)?genre\d*(primary|secondary)?""".r
   /** A trailer the box office links: `attribute_VideoURL` (Brewery Arts), `attribute_TrailerLink` (MacRobert). */
   private val TrailerAttribute = """(?i)attribute_(video|trailer)(url|link)""".r
@@ -214,7 +210,7 @@ object SpektrixClient {
                              .orElse((event \ "duration").asOpt[Int].filter(_ > 0)),
           releaseYear    = year.flatMap(ScraperParse.yearIn),
           countries      = attribute(event, CountryAttribute).toSeq.flatMap(ScraperParse.listItems),
-          genres         = attributes(event, GenreAttribute).flatMap(ScraperParse.listItems).filterNot(FilmWord.findFirstIn(_).isDefined).distinct,
+          genres         = attributes(event, GenreAttribute).flatMap(ScraperParse.listItems).filterNot(VenueCategory.namesFilm).distinct,
           originalTitle  = attribute(event, OriginalTitleAttribute).map(_.collapsedSpaces)
                              .filterNot(_.equalsIgnoreCase(title))
         ),
@@ -240,7 +236,7 @@ object SpektrixClient {
   private def filedAsFilm(event: JsObject): Boolean =
     event.fields.exists {
       case (FilmNumberAttribute(), JsString(value)) if value.trim.matches("""\d+""") => true
-      case (key, JsString(value)) => key.startsWith("attribute_") && FilmWord.findFirstIn(value).isDefined
+      case (key, JsString(value)) => key.startsWith("attribute_") && VenueCategory.namesFilm(value)
       case (key, JsTrue)          => key.startsWith("attribute_") && FilmKey.findFirstIn(key.stripPrefix("attribute_")).isDefined
       case _                      => false
     }

@@ -25,6 +25,22 @@ object VenueCategory {
   /** A category naming the screen: a listing filed under one as well is screened, whatever else it is filed under. */
   private val Screen = """film|cinema|screen|movie|broadcast|relay|encore""".r
 
+  /** A word of a box office's own category, tag or attribute that files an event as a film, word-bounded: "Film", "Cinema 2D /
+   *  Sinema 2D", "Event Cinema", "Screenings", "Alternative Content" (the industry's name for the relays and concert films a cinema
+   *  reports beside its films: Newbury Corn Exchange). Not "Filmmaker Talks". */
+  private val FilmWord = """(?i)\b(films?|cinema|sinema|screens?|screenings?|movies?|alternative\s+content)\b""".r
+
+  /** A relay's word, read only in a short category label ([[namesFilmOrRelay]]): "Live Broadcast Events", "Recorded Live", "Satellite
+   *  Live". "Live" alone is no relay (it files the gigs too), and in an attribute's prose a "broadcast" is a show's own word
+   *  (Macrobert's "Attention All Shipping": "the broadcast's remarkable history"). */
+  private val RelayWord = """(?i)\b(broadcasts?|relays?|satellite|recorded\s+live)\b""".r
+
+  /** …unless it files teaching about film rather than a screening ("BFI Film Academy", "Weekly Film Courses", "Film talks/workshops"),
+   *  or a stage show the film word only describes ("Movie musicals": a live cast singing film songs, "Musical Theatre/Film") —
+   *  unless it also says a screening is held ("Talk + Screening"). */
+  private val NotAScreening = """(?i)\b(academy|courses?|workshops?|masterclass(es)?|talks?|musicals?)\b""".r
+  private val Screenings    = """(?i)\bscreenings?\b""".r
+
   /** A synopsis telling a performance was captured for the screen ("Filmed live at the specially designed Starlight
    *  Auditorium", Empire Theatre Halstead's "Starlight Express" under "Theatre"). Never a bare "film" or "cinema": a
    *  tribute band's "music for dance, theatre and film", a fashion show "in support of a new cinema projector". */
@@ -37,6 +53,17 @@ object VenueCategory {
 
   /** Does `category` name the screen? */
   def namesScreen(category: String): Boolean = Screen.findFirstIn(normalised(category)).isDefined
+
+  /** Does a box office's category, tag or attribute value file a screening: it names film ([[FilmWord]]) and is no teaching or stage
+   *  show about it? Read by every Spektrix `attribute_*` value (prose included), so only the film words. */
+  def namesFilm(value: String): Boolean = FilmWord.findFirstIn(value).isDefined && !isTeaching(value)
+
+  /** [[namesFilm]] for a short category label, which may also name a relay: Ticketsolve's `event_category`. */
+  def namesFilmOrRelay(category: String): Boolean =
+    (FilmWord.findFirstIn(category).isDefined || RelayWord.findFirstIn(category).isDefined) && !isTeaching(category)
+
+  /** Does `value` file teaching or a stage show about film ([[NotAScreening]]), with no screening held beside it? */
+  def isTeaching(value: String): Boolean = NotAScreening.findFirstIn(value).isDefined && Screenings.findFirstIn(value).isEmpty
 
   /** Is `listing`, filed by its venue under `categories`, a live show rather than a screening: filed under a live
    *  performance's name and under no screen's, stating none of a film's facts (a year or a director: the venue typed in

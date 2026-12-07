@@ -87,7 +87,7 @@ TheMontrosePlayhouse	indy	2|https://tickets.montroseplayhouse.co.uk	the-montrose
 AtriumEastGrinstead	spektrix	electricbirmingham	atrium-east-grinstead
 CapitolHorsham	capitolHorsham	https://www.thecapitolhorsham.com	capitol-horsham
 CineworldCrawley	cineworld	x079c-cineworld-cinema-crawley	cineworld-crawley
-ConnaughtTheatreStudioWorthing	spektrixCinema	worthingtheatres	connaught-theatre-studio-worthing
+ConnaughtTheatreStudioWorthing	spektrix	worthingtheatres	connaught-theatre-studio-worthing
 DomeWorthing	admitOneAllFilms	https://www.domecinema.co.uk/whatson/all	dome-worthing
 EverymanCinemaHorsham	everyman	X11LP	everyman-cinema-horsham
 OrionBurgessHill	admitOneLatinPanels	https://orioncinema.com/whatson	orion-burgess-hill
@@ -793,7 +793,7 @@ VueCinemasBicester	vue	10087	vue-cinemas-bicester
 VueCinemasOxford	vue	10008	vue-cinemas-oxford
 CineworldStHelierJersey	cineworld	x06xu-cineworld-cinema-jersey	cineworld-st-helier-jersey
 CineworldBracknell	cineworld	x104v-cineworld-cinema-bracknell	cineworld-bracknell
-CornExchangeNewburyScreenOne	spektrixCinema	newburycornexchange	screen-one-newbury
+CornExchangeNewburyScreenOne	spektrix	newburycornexchange	screen-one-newbury
 EverymanCinemaWokingham	everyman	X11NV	everyman-cinema-wokingham
 OdeonLuxeMaidenhead	odeon	962	odeon-cinema-luxe-maidenhead
 ReadingBiscuitFactory	indy	89|https://www.readingbiscuitfactory.co.uk	reading-biscuit-factory

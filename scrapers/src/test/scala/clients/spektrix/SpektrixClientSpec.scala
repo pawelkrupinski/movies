@@ -75,8 +75,10 @@ class SpektrixClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     // opera and ballet relays `attribute_EventCinema: true`, and no category text at all.
     val films = new SpektrixClient(new FakeHttpFetch("spektrix"), "broadwaynottingham", UkRoster("BroadwayCinemaNottingham"), today)
       .fetch().map(cm => cm.movie.title -> cm).toMap
-    films.values.flatMap(_.showtimes) should have size 305
+    // 299, not 305: the four `Film Course` events (the venue's "Weekly Film Courses" and "One-Day Courses & Workshops", 6 sessions) teach film, they screen none.
+    films.values.flatMap(_.showtimes) should have size 299
     films.keySet should contain ("Met Opera: Macbeth")
+    films.keySet.filter(t => t.contains("Film School") || t.contains("Rocky: The Roots") || t.startsWith("Monsters ")) shouldBe empty
     val arrietty = films("Arrietty (Dubbed)")
     arrietty.director shouldBe Seq("Hiromasa Yonebayashi")
     arrietty.cast shouldBe Seq("Saoirse Ronan", "Tom Holland", "Olivia Colman")

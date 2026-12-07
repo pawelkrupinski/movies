@@ -1,5 +1,6 @@
 package services.cinemas.uk
 
+import clients.tools.FakeHttpFetch
 import models.UkRoster
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -19,7 +20,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
       s"SRC $c|${c.displayName}|${c.pillName}|${c.opening}|${c.hashCode}|${c.slug}|${v.primary}|${v.flicksFallback}"
     }.mkString("\n")
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(dump.getBytes(StandardCharsets.UTF_8))
-    digest.map("%02x".format(_)).mkString shouldBe "d90983e7489a5d7f45952a53027c97fd037a88c14ecdcc34714dae62bbe93b77"
+    digest.map("%02x".format(_)).mkString shouldBe "ebc55a355f82cb36d7c844cd262bcbbccb50b7deee9c419a2587ce1b57ceacdf"
   }
 
   it should "hold the roster's own venue instances, each once" in {
@@ -45,6 +46,26 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
     primary("NorthamptonFilmhouse") shouldBe Some(UkFeed.NorthamptonFilmhouse("https://northamptonfilmhouse.com"))
     primary("GulbenkianTheatre") shouldBe Some(UkFeed.Gulbenkian("https://thegulbenkian.co.uk"))
     primary("KinoGlenrothes") shouldBe Some(UkFeed.VeeziSessions(veezi, "v4aqhfweg8a2b2d6wkn88y3a6g"))
+  }
+
+  it should "read the Connaught Worthing and Newbury Corn Exchange by their box office's filing: arts centres whose programme is mostly no film (prod 2026-12-07: 220 and 201 listings)" in {
+    // Both were wired as `spektrixCinema`, the whole programme of a client that is itself a cinema, so every stage show, workshop and
+    // class of the arts centre was listed as a film. The recorded captures of 2026-12-05 are those clients' real answers.
+    def listed(venue: String) = UkSourcesData.venues.find(_.cinema eq UkRoster(venue)).map(_.primary) match {
+      case Some(UkFeed.Spektrix(client, building, wholeProgramme)) =>
+        new SpektrixClient(new FakeHttpFetch("spektrix"), client, UkRoster(venue), java.time.LocalDate.of(2026, 12, 5), building, wholeProgramme)
+          .fetch().map(_.movie.title).toSet
+      case other => fail(s"$venue is not a Spektrix client: $other")
+    }
+    val worthing = listed("ConnaughtTheatreStudioWorthing")
+    worthing should have size 62
+    worthing should contain allOf ("Die Hard", "NT: Hay Fever", "RB&O: Swan Lake", "Oxide Ghosts: The Brass Eye Tapes + Q&A")
+    worthing should not contain ("A Christmas Carol")
+    worthing should not contain ("Ticket Refund Protection")
+    val newbury = listed("CornExchangeNewburyScreenOne")
+    newbury should have size 33
+    newbury should contain allOf ("Ebenezer (12A)", "National Theatre Live: Hay Fever (PG)", "RBO: Swan Lake")
+    newbury.filter(t => t.contains("Carols") || t.contains("Youth Theatre") || t.contains("Dare to Dance")) shouldBe empty
   }
 
   "UkFeed.parse" should "build each kind from its arguments, a Spektrix building optional" in {

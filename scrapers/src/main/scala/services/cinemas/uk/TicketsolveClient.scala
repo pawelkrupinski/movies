@@ -10,7 +10,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
-import services.cinemas.common.{AgeRating, ListingLedger, OnlyMovieEventsFilter, ScraperParse, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{AgeRating, ListingLedger, OnlyMovieEventsFilter, ScraperParse, SingleSiteScraper, SlotsToMovies, VenueCategory}
 import services.titles.BbfcCertificate
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead}
@@ -94,23 +94,13 @@ object TicketsolveClient {
     final case class InLayout(layout: String) extends Programme
   }
 
-  /** A category naming film or a relay, word-bounded: "Film", "Cinema 2D / Sinema 2D",
-   *  "Event Cinema", "Access - Cinema Subtitled", "Live Broadcast Events", "Recorded Live",
-   *  "Satellite Live". "Live" alone is no relay: it files the gigs too ("Live TM / TM Byw"). */
-  private val FilmWord =
-    """(?i)\b(films?|cinema|sinema|screens?|screenings?|movies?|broadcasts?|relays?|satellite|recorded\s+live)\b""".r
-
   /** A film society's acronym, which names no film word: "TMFS" in "TMFS / CFFTM". Upper
    *  case only, so it reads an acronym, not a word ending in "fs". */
   private val FilmSocietyAcronym = """\b[A-Z]{0,4}FS\b""".r
 
-  /** …unless it files teaching about film rather than a screening ("BFI Film Academy"), or
-   *  a stage show the film word only describes ("Movie musicals": a live cast singing film songs). */
-  private val NotAScreening = """(?i)\b(academy|courses?|workshops?|masterclass(es)?|talks?|musicals?)\b""".r
-
   private def isFilmCategory(category: String): Boolean =
-    (FilmWord.findFirstIn(category).isDefined || FilmSocietyAcronym.findFirstIn(category).isDefined) &&
-      NotAScreening.findFirstIn(category).isEmpty
+    VenueCategory.namesFilmOrRelay(category) ||
+      (FilmSocietyAcronym.findFirstIn(category).isDefined && !VenueCategory.isTeaching(category))
 
   /** A tag reporting the show's admissions to Comscore: "comscore", "reports_comscorefilm". */
   private def reportsToComscore(show: Element): Boolean =
