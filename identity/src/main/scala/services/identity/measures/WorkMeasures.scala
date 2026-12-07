@@ -19,21 +19,32 @@ private[identity] object WorkMeasures {
   private def leadingWork(t: String): Option[String] = WorkSubtitle.findFirstMatchIn(t).map(m => t.substring(0, m.start).trim)
 
   /** A listing's titles as the work measures read them, keyed: its own titles' and its original's ([[titleIsWorkOf]]),
-   *  their works before a first comma, colon or dash ([[billsWorkOf]]), each own title's pieces a dash parts
-   *  ([[billsWorksOfTwoTitles]]) and the works before a subtitle dash ([[sharesWork]]). */
+   *  their works before a first comma, colon or dash ([[billsWorkOf]]), the own titles a dash parts in two distinct
+   *  pieces, keyed ([[billsWorksOfTwoTitles]]), and the works before a subtitle dash ([[sharesWork]]). */
   final case class ListingWorks(ownKeys: Set[String], originalKeys: Set[String], leadingKeys: Set[String],
-                                dashPieces: Seq[Seq[String]], subtitledKeys: Seq[String])
+                                dashPairs: Seq[(String, String)], subtitledKeys: Seq[String])
   object ListingWorks {
     def of(ownTitles: Seq[String], originalTitle: Option[String]): ListingWorks =
       ListingWorks(keySet(ownTitles), keySet(originalTitle.toSeq), keySet(ownTitles.flatMap(leadingWork)),
-        ownTitles.map(own => SubtitleDash.split(own).toSeq.map(key)), ownTitles.flatMap(workOf).map(key))
+        ownTitles.flatMap(own => dashPair(SubtitleDash.split(own).toSeq.map(key))), ownTitles.flatMap(workOf).map(key))
     private def keySet(titles: Seq[String]): Set[String] = titles.map(key).filter(_.nonEmpty).toSet
+    /** A title's two pieces a dash parts, keyed, when it has exactly two, neither empty and not the same. */
+    private def dashPair(pieces: Seq[String]): Option[(String, String)] = pieces match {
+      case Seq(first, second) if first.nonEmpty && second.nonEmpty && first != second => Some((first, second))
+      case _                                                                           => None
+    }
   }
 
   /** A film's titles as the work measures read them: each title's work before a subtitle dash keyed, in order, "" for a
    *  title with none ([[billsWorksOfTwoTitles]]); its own titles' ([[sharesWork]]); and its own titles' works before a
    *  first comma, colon or dash, keyed beside their word count ([[workNamedBy]]). */
-  final case class FilmWorks(subtitledKeys: Seq[String], ownSubtitledKeys: Set[String], leading: Seq[(String, Int)])
+  final case class FilmWorks(subtitledKeys: Seq[String], ownSubtitledKeys: Set[String], leading: Seq[(String, Int)]) {
+    /** Are `first` and `second` the works of two different titles of the film? */
+    def worksOfTwoTitles(first: String, second: String): Boolean = {
+      val (a, b) = (subtitledKeys.indexOf(first), subtitledKeys.indexOf(second))
+      a >= 0 && b >= 0 && a != b
+    }
+  }
   object FilmWorks {
     def of(titles: Seq[String], ownTitles: Seq[String]): FilmWorks =
       FilmWorks(titles.map(title => workOf(title).map(key).getOrElse("")), ownTitles.flatMap(workOf).map(key).toSet,
@@ -57,15 +68,8 @@ private[identity] object WorkMeasures {
    *  its English title's ("Writing Life – Annie Ernaux Through the Eyes of High School Students"): two languages' names
    *  of one film, each a whole piece, as a [[containment]] `segment` names it — not a `fragment` of either title, which
    *  left the film denied and the Danish "Giv os en chance", TMDB's English "Writing life", taken by one piece. */
-  def billsWorksOfTwoTitles(l: MeasuredListing, f: Film): Boolean = {
-    val works = f.titleWorks.subtitledKeys
-    l.titleWorks.dashPieces.exists {
-      case Seq(first, second) if first.nonEmpty && second.nonEmpty && first != second =>
-        val (a, b) = (works.indexOf(first), works.indexOf(second))
-        a >= 0 && b >= 0 && a != b
-      case _ => false
-    }
-  }
+  def billsWorksOfTwoTitles(l: MeasuredListing, f: Film): Boolean =
+    l.titleWorks.dashPairs.exists((first, second) => f.titleWorks.worksOfTwoTitles(first, second))
 
   /** Do the listing and the film bill the same WORK, each under its own subtitle — the title before a
    *  first comma, colon or dash ("BTS World Tour 'ARIRANG' In Buenos Aires: Live" and "…: Live
