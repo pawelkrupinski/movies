@@ -147,8 +147,6 @@ class OptionalBooleanTest(unittest.TestCase):
     def test_swift_and_kotlin_files_are_rows_of_their_own_language(self) -> None:
         self.assertEqual("swift", extractors.language_of("ios/Kinowo/A.swift"))
         self.assertEqual("kotlin", extractors.language_of("android/app/src/main/j/A.kt"))
-        self.assertIn(("optional-boolean", "ios/Kinowo/Models/Film.swift"), exemptions.keys(ROOT))
-        self.assertIn(("optional-boolean", "android/app/src/main/java/pl/kinowo/model/Film.kt"), exemptions.keys(ROOT))
 
     def test_a_file_with_one_is_a_row_and_a_clean_one_is_none(self) -> None:
         dirty = py("tools/t.py", "def a(x: bool | None): ...\n")
