@@ -95,6 +95,17 @@ check "a misplaced Coupling: line only warns: the push lands" "0" "$(all_green p
 check "...naming the commit and the line" "1" \
   "$(grep -c "trailers: ${misplaced:0:9}: found \`Coupling: split of X\` on line 3, but it is not in the final trailer block" "$gate/err")"
 scratch_git "$grepo" reset -q --hard "$fixing"
+# FROZEN RATCHET ROWS ONLY WARN (the owner, 2026-12-07, "fix ratcheted code in the area you touch"): a push touching a file whose
+# frozen row it leaves lands, and names the file.
+mkdir -p "$grepo/test/resources" "$grepo/web/src/main/scala"
+printf 'limit\tcognitive\t10\ncognitive\tweb/src/main/scala/F.scala:F.run\t20\n' > "$grepo/test/resources/complexity-baseline.tsv"
+echo a > "$grepo/web/src/main/scala/F.scala"
+scratch_git "$grepo" add test/resources/complexity-baseline.tsv web/src/main/scala/F.scala && scratch_git "$grepo" commit -qm "a file with a frozen row"
+frozen_base="$(scratch_git "$grepo" rev-parse HEAD)"
+frozen_touch="$(commit_paths "a change to the frozen file" -- web/src/main/scala/F.scala)"
+check "a push leaving a touched file's frozen row only warns: it lands" "0" "$(all_green push "$frozen_base..$frozen_touch")"
+check "...naming the file and the ratchet" "11" "$(grep -c "WARN frozen-rows: 1 frozen ratchet row(s)" "$gate/err")$(grep -c "web/src/main/scala/F.scala: cognitive x1" "$gate/err")" 
+scratch_git "$grepo" reset -q --hard "$fixing"
 trailed="$(commit_paths "a tools fix" $'Fixes-Red: 38520439037\nCo-Authored-By: A <a@b.c>' -- scripts/z.sh)"
 check "a Fixes-Red: in the closing trailer block lands" "0" "$(all_green push "$fixing..$trailed")"
 prose="$(commit_paths "a note on the gate" "It explains the Fixes-Red: trailer in prose, mid-line." -- scripts/z.sh)"

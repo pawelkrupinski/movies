@@ -12,9 +12,7 @@ check "the specs' shared harness stops Python writing bytecode, whatever environ
   "$(env -u PYTHONDONTWRITEBYTECODE bash -c '. "$1/scripts/hooks/pre-push-test-lib.sh" > /dev/null 2>&1; python3 -c "import sys; print(sys.dont_write_bytecode)"' _ "$REPO_ROOT")"
 
 # plan <path>... -> the selected checks, space-separated
-plan_all() { printf '%s\n' "$@" | "$REPO_ROOT/scripts/hooks/pre-push" --plan | tr '\n' ' ' | sed 's/ $//'; }
-# `frozenrows` (the warning every ratcheted source selects) is left out of the expectations below: its own case names it
-plan() { plan_all "$@" | tr ' ' '\n' | grep -vx frozenrows | tr '\n' ' ' | sed 's/ $//'; }
+plan() { printf '%s\n' "$@" | "$REPO_ROOT/scripts/hooks/pre-push" --plan | tr '\n' ' ' | sed 's/ $//'; }
 
 check "production JS runs ESLint, the JS/TS quality ratchet and the sbt check (no page area: the page tests run on Main, 2026-11-17)" "eslint jsquality sbt" "$(plan web/src/main/assets/js/shared/city.js)"
 check "a page spec's JS runs ESLint and the sbt check" "eslint sbt" "$(plan web/src/page/resources/landing/hold-picker-panes.js)"
@@ -108,7 +106,6 @@ check "a Nix file and a Terraform file run the declarative-config ratchet" "conf
 check "the config ratchet's baselines and measure run it" "configquality|configquality" \
   "$(plan test/resources/nix-quality-baseline.tsv)|$(plan scripts/ci/config_quality_measure.py | tr ' ' '\n' | grep -x configquality)"
 check "a design doc runs the checkable-estimates ratchet" "estimates" "$(plan docs/design/x.md)"
-check "a ratcheted source runs the frozen-rows warning" "frozenrows" "$(plan_all scripts/ci/x.py | tr ' ' '\n' | grep -x frozenrows)"
 check "docs run nothing" "" "$(plan docs/readme.md README.md)"
 check "checks come out once each, in run order" "newchecks schedules driftguards eslint jsquality nosync shellgate snapshot catalogue scripttests actionlint shellcheck sbt" \
   "$(plan web/src/main/assets/js/a.js build.sbt scripts/x.sh .github/workflows/a.yml worker/src/main/scala/A.scala test/resources/fixtures/08-06-2026/y)"
@@ -379,7 +376,7 @@ check "a build.sbt whose worker rows the unit plan cannot read fails closed: a c
 check "...and so does the readers' universe: never the worker's heavy rows by a build it cannot read" \
   "worker/build.sbt-HeavyRows-unreadable" \
   "$(cd "$planrepo" && scripts/hooks/pre-push --unit-universe | tail -1)"
-check "with no local-tests.txt beside the hook, no area is selected" "driftguards nosync frozenrows sbt" \
+check "with no local-tests.txt beside the hook, no area is selected" "driftguards nosync sbt" \
   "$(cd "$planrepo" && printf 'identity/src/main/scala/A.scala\n' | scripts/hooks/pre-push --plan | tr '\n' ' ' | sed 's/ $//')"
 
 printf '\033[36m▸\033[0m pre-push over a scratch repository\n'
@@ -891,7 +888,7 @@ code="$(area_push worker/src/main/scala/services/movies/B.scala PREPUSH_ONLY=ide
 check "...which a push selecting no identity check passes with nothing run" "0 0" "$code $(wc -l < "$AREA_CALLS" | tr -d ' ')"
 # THE LANDING CHECK'S PLAN: PREPUSH_LIST=1 prints the checks (the job's share of them), runs none
 code="$(area_push identity/src/main/scala/services/identity/Resolver.scala PREPUSH_LIST=1)"
-check "PREPUSH_LIST=1 prints the selected checks and runs none" "0 driftguards nosync frozenrows sbt identity 0" \
+check "PREPUSH_LIST=1 prints the selected checks and runs none" "0 driftguards nosync sbt identity 0" \
   "$code $(grep -vE 'pre-push' "$testroot/area-out" | tr '\n' ' ' | sed 's/ $//') $(wc -l < "$AREA_CALLS" | tr -d ' ')"
 # THE DRIFT GUARDS ON A RED FIX, WHATEVER ITS PATHS: CI's commit rules judge every pushed commit, and the slice rule reads
 # the message (`Fixes-Red:` and drift/flips), not the paths: a scripts-only "drift explorer" fix the hook never judged

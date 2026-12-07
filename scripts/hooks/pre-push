@@ -202,9 +202,6 @@
 #                 estimate lines ("expect", "~N MB", "saves", "N% faster") with no `probe:` within 3 lines, frozen in
 #                 test/resources/estimate-baseline.tsv: a new one is refused, a fall must be recorded -- CHECKABLE ESTIMATES
 #                 (the owner, 2026-12-03, refused 2026-12-06; CLAUDE.md, "Design rules": the probe command, its measured base)
-#   `frozenrows`  scripts/ci/frozen_rows_warn.py, on a change to any source a ratchet reads: a WARNING, never a refusal, listing the
-#                 frozen rows of every ratchet (scripts/ci/ratchet_specs.py) that sit in files the push touches and did not fall
-#                 -- FIX RATCHETED CODE IN THE AREA YOU TOUCH (the owner, 2026-12-07; CLAUDE.md, "Design rules"); ~2 s
 #   `schedules`   infra/nix/files/scheduled_dispatch.py check, on a change to a workflow or the external scheduler's
 #                 generated schedule: monitoring-1's dispatch timers are generated from the workflows' own crons
 #                 (scheduled-workflows.json), and every covered workflow treats the scheduler's repository_dispatch as
@@ -284,6 +281,9 @@
 # #2164's and #2547's fixes landed unlinked, the reds stayed open and fixers were sent at them again; 2 of 2026-11-19's 3
 # `Pure-Move:` claims were never checked, and paid the identity area a pure move owes none of. Bypass:
 # PREPUSH_SKIP=trailers.
+# FROZEN RATCHET ROWS WARN (never refuse; no selected check, no plan entry): after the trailer lint, on a push to main,
+# scripts/ci/frozen_rows_warn.py lists the frozen rows of every ratchet (scripts/ci/ratchet_specs.py) that sit in files the push
+# touches and did not fall -- FIX RATCHETED CODE IN THE AREA YOU TOUCH (the owner, 2026-12-07; CLAUDE.md, "Design rules"); ~2 s.
 # A MISPLACED TRAILER WARNS (never refuses): any known key (scripts/ci/trailers.py KNOWN_KEYS -- Coupling, Complexity,
 # Duplication, Length, Pure-Move, Fixes-Red, Identity-Design, Drift-Harness-Refactor) on a line git reads no trailer
 # from is named with its commit and line number, before a ratchet refuses the push as if no trailer was given.

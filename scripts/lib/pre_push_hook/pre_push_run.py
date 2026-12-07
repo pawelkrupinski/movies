@@ -116,15 +116,23 @@ class Run:
         if not self.push.to_main:
             return
         lint = f"{os.path.dirname(self.hook)}/../ci/trailers.py"
+        ranges = [w for r in self.push.ranges for w in ("--range", r)]
         if self.files.is_file(lint):
-            ranges = [w for r in self.push.ranges for w in ("--range", r)]
             self.repo.status(["python3", lint, "lint", *ranges],
                              timeout=float(self.env.get("PREPUSH_TRAILER_LINT_SECONDS", "20")))
+        self.warn_frozen_rows(ranges)
         if self.skipped("trailers"):
             self.say.warn("trailers SKIPPED (PREPUSH_SKIP)")
         elif not gating.Gate.of(self.repo, self.say).stranded_trailers(self.push.ranges):
             raise Ended(1)
         self.gate_state = self.judge_gate()
+
+    def warn_frozen_rows(self, ranges: Sequence[str]) -> None:
+        """THE FROZEN-ROWS WARNING (never a refusal): the frozen ratchet rows of the pushed files that did not fall."""
+        warning = f"{os.path.dirname(self.hook)}/../ci/frozen_rows_warn.py"
+        if self.files.is_file(warning):
+            self.repo.status(["python3", warning, *ranges],
+                             timeout=float(self.env.get("PREPUSH_FROZEN_ROWS_SECONDS", "20")))
 
     def judge_gate(self) -> str:
         p = self.push

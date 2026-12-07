@@ -1,7 +1,7 @@
 """THE LIGHT CHECKS (scripts/hooks/pre-push's header says what each guards): the checks that run a lint, a generator's
 drift check or a commit rule over what the push changed, each in seconds -- eslint, jsquality, pyquality, drift,
 snapshot, dashboards, metricalerts, actionlint, shellcheck, newchecks, schedules, allowlists, driftguards, puremove,
-stampcarry, judgements, ios, configquality, nosync, estimates, frozenrows. What every check runs over is pre_push_check's; the
+stampcarry, judgements, ios, configquality, nosync, estimates. What every check runs over is pre_push_check's; the
 names that start them are pre_push_registry's."""
 from __future__ import annotations
 
@@ -302,15 +302,6 @@ def python_report(c: Check, name: str, script: str) -> int:
         c.say.warn(f"{name}: this tree has no {script}: nothing to gate")
         return 0
     return int(c.run([script, "--check", *c.range_args()], out=STDERR) != 0)
-
-
-def frozenrows(c: Check) -> int:
-    # a WARNING, never a refusal: the frozen rows of the files the push touches that did not fall (its exit is always 0)
-    script = "scripts/ci/frozen_rows_warn.py"
-    if not (c.need("frozenrows", "python3", PYTHON_FIX) and c.holds("-f", script)):
-        return 0
-    c.run([script, *c.range_args()], out=STDERR)
-    return 0
 
 
 def catalogue(c: Check) -> int:
