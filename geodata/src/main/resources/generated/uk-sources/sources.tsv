@@ -126,7 +126,7 @@ RoyalCinemasSuttonColdfield	admitOneAllFilms	https://www.royalcinemas.co.uk/what
 ShowcaseCinemaDudley	showcase	X06JJ	showcase-cinema-dudley
 VueCinemasBirmingham	vue	10015	vue-cinemas-birmingham
 PavilionCinemaGalashiels	admitOneSchedule	https://galashiels.merlincinemas.co.uk/	pavilion-galashiels
-TowerMillHeartOfHawick	flicks	tower-mill-cinema-hawick	
+TowerMillHeartOfHawick	digiticketsCinema	https://liveborders.digitickets.co.uk|/category/62476?branches.branchID=3567	tower-mill-cinema-hawick
 CenturyCinemaClacton	admitOnePanels	https://clacton-on-sea.picturedromecinemas.co.uk/whatson	century-clacton
 CineworldBasildon	cineworld	x06ur-cineworld-cinema-basildon	cineworld-basildon
 CineworldBraintree	cineworld	x06x3-cineworld-cinema-braintree	cineworld-braintree
@@ -202,7 +202,7 @@ TheMaltLymington	flicks	the-malt-lymington
 VueCinemasBasingstoke	vue	10029	vue-cinemas-basingstoke
 VueCinemasEastleigh	vue	10069	vue-cinemas-eastleigh
 VueCinemasPortsmouth	vue	10021	vue-cinemas-portsmouth
-BeauSejourLeisureCentreGuernsey	flicks	beau-sejour-cinema-st-peter-port-guernsey	
+BeauSejourLeisureCentreGuernsey	stellar3Cinema	https://sogscuba.gov.gg/stellar3|Beau Cinema	beau-sejour-cinema-st-peter-port-guernsey
 TheMallardCinemaGuernsey	admitOneTimes	https://mallardcinema.admit-one.co.uk/whatson/all	the-mallard-cinema-guernsey
 CineworldHinckley	cineworld	x0wef-cineworld-cinema-hinckley	cineworld-hinckley
 FlixStudentRunCinemaLoughborough	flicks	flix-student-run-cinema-loughborough	
@@ -435,7 +435,7 @@ OmniplexCarrickfergus	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtime
 OmniplexLarne	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/larne	omniplex-larne
 ArcCinemaGreatYarmouth	admitOnePanels	https://greatyarmouth.arccinema.co.uk/	arc-cinema-at-the-royalty-great-yarmouth
 CentralCinemaFakenham	cinesync	https://www.fakenhamcinema.co.uk	central-fakenham
-CornExchangeCinemaKingSLynn	flicks	corn-exchange-cinema-king-s-lynn	
+CornExchangeCinemaKingSLynn	kingsLynnCornExchange	https://kingslynncornexchange.co.uk	corn-exchange-cinema-king-s-lynn
 EastCoastCinemaLowestoft	jacroSite	https://eastcoastcinema.co.uk	east-coast-cinema-lowestoft
 LittleTheatreSheringham	ticketsolve	sheringhamlittletheatre	little-theatre-sheringham
 MajesticKingSLynn	admitOneAllFilms	https://www.majestic-cinema.co.uk/whatson/all	majestic-king-s-lynn

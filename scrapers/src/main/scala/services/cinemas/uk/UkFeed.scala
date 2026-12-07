@@ -152,6 +152,12 @@ object UkFeed {
   sealed trait OwnPageSite extends PageReadSite
   /** An own site read from the JSON its pages serve or embed. */
   sealed trait OwnDataSite extends PageReadSite
+  /** The Corn Exchange, King's Lynn: its what's-on list's pages and each event's page ([[KingsLynnCornExchangeClient]]). */
+  final case class KingsLynnCornExchange(origin: String) extends OwnPageSite
+  /** A cinema selling on a Digitickets portal's film category, by the portal's origin and the category's path with its branch: each film's event page ([[DigiticketsCinemaClient]]). */
+  final case class DigiticketsCinema(origin: String, category: String) extends OwnPageSite
+  /** A cinema on a Stellar3 box office (Beau Sejour, Guernsey), by the app's origin and its screen's name: the app's one event search ([[Stellar3CinemaClient]]). */
+  final case class Stellar3Cinema(origin: String, screen: String) extends OwnDataSite
   /** The Royalty, Bowness-on-Windermere: its films page, a block a film with every day it shows ([[RoyaltyBownessClient]]). */
   final case class RoyaltyBowness(origin: String) extends OwnPageSite
   /** The Avenue, Belfast: its cinema page, every film with every day it shows, and each film's page for the director and genres ([[AvenueBelfastClient]]). */
@@ -287,6 +293,7 @@ object UkFeed {
     "anLanntairStornoway" -> (AnLanntairStornoway(_)),
     "pickaquoyKirkwall" -> (PickaquoyKirkwall(_)),
     "crossHandsHall" -> (CrossHandsHall(_)),
+    "kingsLynnCornExchange" -> (KingsLynnCornExchange(_)),
     "villagePictureHouseCuddington" -> (VillagePictureHouseCuddington(_)),
     "marketHallBrynmawr" -> (MarketHallBrynmawr(_)),
     "broadwayLetchworth" -> (BroadwayLetchworth(_)),
@@ -308,6 +315,8 @@ object UkFeed {
     "electricCinema" -> (ElectricCinema(_, _)),
     "squarespaceCinema" -> (SquarespaceCinema(_, _)),
     "monadBoxOffice" -> (MonadBoxOffice(_, _)),
+    "digiticketsCinema" -> (DigiticketsCinema(_, _)),
+    "stellar3Cinema" -> (Stellar3Cinema(_, _)),
     "veeziSessions" -> (VeeziSessions(_, _))
   )
 

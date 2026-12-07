@@ -161,7 +161,7 @@
   ]},
   {"group": "roxburgh-ettrick-and-lauderdale", "venues": [
    {"object": "PavilionCinemaGalashiels", "displayName": "Pavilion Cinema Galashiels", "pillName": "Pavilion Galashiels", "flicks": "pavilion-galashiels", "primary": ["admitOneSchedule", "https://galashiels.merlincinemas.co.uk/"]},
-   {"object": "TowerMillHeartOfHawick", "displayName": "Tower Mill (Heart of Hawick)", "pillName": "Tower Mill (Heart of Hawick)", "flicks": "tower-mill-cinema-hawick"}
+   {"object": "TowerMillHeartOfHawick", "displayName": "Tower Mill (Heart of Hawick)", "pillName": "Tower Mill (Heart of Hawick)", "flicks": "tower-mill-cinema-hawick", "primary": ["digiticketsCinema", "https://liveborders.digitickets.co.uk", "/category/62476?branches.branchID=3567"]}
   ]},
   {"group": "essex", "venues": [
    {"object": "CenturyCinemaClacton", "displayName": "Century Cinema Clacton", "pillName": "Century Clacton", "flicks": "century-clacton", "primary": ["admitOnePanels", "https://clacton-on-sea.picturedromecinemas.co.uk/whatson"]},
@@ -253,7 +253,7 @@
    {"object": "VueCinemasPortsmouth", "displayName": "Vue Cinemas Portsmouth", "pillName": "Vue Portsmouth", "flicks": "vue-cinemas-portsmouth", "primary": ["vue", "10021"]}
   ]},
   {"group": "guernsey", "venues": [
-   {"object": "BeauSejourLeisureCentreGuernsey", "displayName": "Beau Séjour Leisure Centre, ​Guernsey", "pillName": "Beau Séjour Leisure Centre, ​Guernsey", "flicks": "beau-sejour-cinema-st-peter-port-guernsey"},
+   {"object": "BeauSejourLeisureCentreGuernsey", "displayName": "Beau Séjour Leisure Centre, ​Guernsey", "pillName": "Beau Séjour Leisure Centre, ​Guernsey", "flicks": "beau-sejour-cinema-st-peter-port-guernsey", "primary": ["stellar3Cinema", "https://sogscuba.gov.gg/stellar3", "Beau Cinema"]},
    {"object": "TheMallardCinemaGuernsey", "displayName": "The Mallard Cinema, Guernsey", "pillName": "The Mallard , Guernsey", "flicks": "the-mallard-cinema-guernsey", "primary": ["admitOneTimes", "https://mallardcinema.admit-one.co.uk/whatson/all"]}
   ]},
   {"group": "leicestershire", "venues": [
@@ -512,7 +512,7 @@
   {"group": "norwich", "venues": [
    {"object": "ArcCinemaGreatYarmouth", "displayName": "Arc Cinema Great Yarmouth", "pillName": "Arc Great Yarmouth", "flicks": "arc-cinema-at-the-royalty-great-yarmouth", "primary": ["admitOnePanels", "https://greatyarmouth.arccinema.co.uk/"]},
    {"object": "CentralCinemaFakenham", "displayName": "Central Cinema Fakenham", "pillName": "Central Fakenham", "flicks": "central-fakenham", "primary": ["cinesync", "https://www.fakenhamcinema.co.uk"]},
-   {"object": "CornExchangeCinemaKingSLynn", "displayName": "Corn Exchange Cinema King's Lynn", "pillName": "Corn Exchange King's Lynn", "flicks": "corn-exchange-cinema-king-s-lynn"},
+   {"object": "CornExchangeCinemaKingSLynn", "displayName": "Corn Exchange Cinema King's Lynn", "pillName": "Corn Exchange King's Lynn", "flicks": "corn-exchange-cinema-king-s-lynn", "primary": ["kingsLynnCornExchange", "https://kingslynncornexchange.co.uk"]},
    {"object": "EastCoastCinemaLowestoft", "displayName": "East Coast Cinema Lowestoft", "pillName": "East Coast Lowestoft", "flicks": "east-coast-cinema-lowestoft", "primary": ["jacroSite", "https://eastcoastcinema.co.uk"]},
    {"object": "LittleTheatreSheringham", "displayName": "Little Theatre Sheringham", "pillName": "Little Theatre Sheringham", "flicks": "little-theatre-sheringham", "primary": ["ticketsolve", "sheringhamlittletheatre"]},
    {"object": "MajesticKingSLynn", "displayName": "Majestic King's Lynn", "pillName": "Majestic King's Lynn", "flicks": "majestic-king-s-lynn", "primary": ["admitOneAllFilms", "https://www.majestic-cinema.co.uk/whatson/all"]},

@@ -9896,6 +9896,9 @@ services.cinemas.uk.DiaryProgrammeClient$
 services.cinemas.uk.DiaryProgrammeParser
 services.cinemas.uk.DiaryProgrammeParser$
 services.cinemas.uk.DiaryProgrammeParser$$anon$1
+services.cinemas.uk.DigiticketsCinemaClient
+services.cinemas.uk.DigiticketsCinemaParser
+services.cinemas.uk.DigiticketsCinemaParser$
 services.cinemas.uk.ElectricCinemaClient
 services.cinemas.uk.ElectricCinemaParser
 services.cinemas.uk.ElectricCinemaParser$
@@ -9975,6 +9978,10 @@ services.cinemas.uk.JacroFilmPage$$anon$1
 services.cinemas.uk.JacroSiteClient
 services.cinemas.uk.JacroSiteParser
 services.cinemas.uk.JacroSiteParser$
+services.cinemas.uk.KingsLynnCornExchangeClient
+services.cinemas.uk.KingsLynnCornExchangeClient$
+services.cinemas.uk.KingsLynnCornExchangeParser
+services.cinemas.uk.KingsLynnCornExchangeParser$
 services.cinemas.uk.KinoDigitalClient
 services.cinemas.uk.KinoDigitalParser
 services.cinemas.uk.KinoDigitalParser$
@@ -10148,6 +10155,10 @@ services.cinemas.uk.StamfordArtsClient
 services.cinemas.uk.StamfordArtsClient$
 services.cinemas.uk.StamfordArtsParser
 services.cinemas.uk.StamfordArtsParser$
+services.cinemas.uk.Stellar3CinemaClient
+services.cinemas.uk.Stellar3CinemaClient$
+services.cinemas.uk.Stellar3CinemaParser
+services.cinemas.uk.Stellar3CinemaParser$
 services.cinemas.uk.TaposProgrammeClient
 services.cinemas.uk.TaposProgrammeParser
 services.cinemas.uk.TaposProgrammeParser$
@@ -10243,6 +10254,8 @@ services.cinemas.uk.UkFeed$Curzon
 services.cinemas.uk.UkFeed$Curzon$
 services.cinemas.uk.UkFeed$DiaryProgramme
 services.cinemas.uk.UkFeed$DiaryProgramme$
+services.cinemas.uk.UkFeed$DigiticketsCinema
+services.cinemas.uk.UkFeed$DigiticketsCinema$
 services.cinemas.uk.UkFeed$ElectricCinema
 services.cinemas.uk.UkFeed$ElectricCinema$
 services.cinemas.uk.UkFeed$EventsCalendarCinema
@@ -10277,6 +10290,8 @@ services.cinemas.uk.UkFeed$Indy
 services.cinemas.uk.UkFeed$Indy$
 services.cinemas.uk.UkFeed$JacroSite
 services.cinemas.uk.UkFeed$JacroSite$
+services.cinemas.uk.UkFeed$KingsLynnCornExchange
+services.cinemas.uk.UkFeed$KingsLynnCornExchange$
 services.cinemas.uk.UkFeed$KinoDigital
 services.cinemas.uk.UkFeed$KinoDigital$
 services.cinemas.uk.UkFeed$KinoTeatr
@@ -10342,6 +10357,8 @@ services.cinemas.uk.UkFeed$SquarespaceCinema
 services.cinemas.uk.UkFeed$SquarespaceCinema$
 services.cinemas.uk.UkFeed$StamfordArts
 services.cinemas.uk.UkFeed$StamfordArts$
+services.cinemas.uk.UkFeed$Stellar3Cinema
+services.cinemas.uk.UkFeed$Stellar3Cinema$
 services.cinemas.uk.UkFeed$TaposProgramme
 services.cinemas.uk.UkFeed$TaposProgramme$
 services.cinemas.uk.UkFeed$TheOldCourt$

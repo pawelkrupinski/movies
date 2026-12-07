@@ -5,7 +5,7 @@ import java.time.LocalDate
 import models.*
 import tools.HttpFetch
 import services.cinemas.common.{CinemaScraper, FlicksClient, GatsbyBoxOfficeClient, RetiredSourceScraper, SourceRetired, VueCinemasPlatformClient}
-import services.cinemas.uk.{SingleVenueClient, CrossHandsHallClient, MonadBoxOfficeClient, FraserCentreClient, HailshamPavilionClient, RegentBlackpoolClient, RoyaltyBownessClient, AvenueBelfastClient, RedCarpetBartonClient, FestivalDraytonClient, AnLanntairStornowayClient, PickaquoyKirkwallClient, VillagePictureHouseCuddingtonClient, MarketHallBrynmawrClient, BroadwayLetchworthClient, TicketTailorClient, CinemaCloudClient, QftBelfastClient, AdmitOneDetailsClient, EventsCalendarCinemaClient, BridlingtonForumClient, HolyheadCinemaClient, WooCommerceCinemaClient, WixEventsCinemaClient, WixEventsCinemaParser, KinoTeatrClient, ChiddingfoldCinemaClient, AdmitOneClient, BfiCinemasClient, BfiProgramme, CapitolHorshamClient, CastleCinemaClient, CinesyncClient, CineworldClient, CurzonClient, CurzonSharedOcapi, DiaryProgrammeClient, ElectricCinemaClient, FullartonClient, GlitterfishGuideClient, ImcCinemasClient, IndyClient, KinoDigitalClient, LeighFilmFactoryClient, NickelLondonClient, NovaCinemaClient, OdeonClient, OmniplexClient, PeckhamplexClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, GwynHallClient, JacroSiteClient, LewesDepotClient, ReelJacroClient, SaffronScreenClient, SavoyClient, ScottCinemasClient, SherborneCinemaClient, SjtScarboroughClient, SpektrixClient, SquarespaceCinemaClient, StamfordArtsClient, TaposProgrammeClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources, VeeziSessionsClient, VistaChain, VistaOcapi, WtwCinemasClient}
+import services.cinemas.uk.{SingleVenueClient, CrossHandsHallClient, MonadBoxOfficeClient, KingsLynnCornExchangeClient, DigiticketsCinemaClient, Stellar3CinemaClient, FraserCentreClient, HailshamPavilionClient, RegentBlackpoolClient, RoyaltyBownessClient, AvenueBelfastClient, RedCarpetBartonClient, FestivalDraytonClient, AnLanntairStornowayClient, PickaquoyKirkwallClient, VillagePictureHouseCuddingtonClient, MarketHallBrynmawrClient, BroadwayLetchworthClient, TicketTailorClient, CinemaCloudClient, QftBelfastClient, AdmitOneDetailsClient, EventsCalendarCinemaClient, BridlingtonForumClient, HolyheadCinemaClient, WooCommerceCinemaClient, WixEventsCinemaClient, WixEventsCinemaParser, KinoTeatrClient, ChiddingfoldCinemaClient, AdmitOneClient, BfiCinemasClient, BfiProgramme, CapitolHorshamClient, CastleCinemaClient, CinesyncClient, CineworldClient, CurzonClient, CurzonSharedOcapi, DiaryProgrammeClient, ElectricCinemaClient, FullartonClient, GlitterfishGuideClient, ImcCinemasClient, IndyClient, KinoDigitalClient, LeighFilmFactoryClient, NickelLondonClient, NovaCinemaClient, OdeonClient, OmniplexClient, PeckhamplexClient, PicturehouseClient, PicturehouseSchedule, QuadDerbyClient, GwynHallClient, JacroSiteClient, LewesDepotClient, ReelJacroClient, SaffronScreenClient, SavoyClient, ScottCinemasClient, SherborneCinemaClient, SjtScarboroughClient, SpektrixClient, SquarespaceCinemaClient, StamfordArtsClient, TaposProgrammeClient, TheOldCourtClient, TicketsolveClient, UkFeed, UkSourcesData, UkVenueSources, VeeziSessionsClient, VistaChain, VistaOcapi, WtwCinemasClient}
 
 /**
  * Every UK venue's scraper, as [[CinemaScraperCatalog]] files them: the chains' own sites and the
@@ -138,11 +138,14 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.VillagePictureHouseCuddington(origin) => new VillagePictureHouseCuddingtonClient(http, origin, cinema, venueNow)
     case UkFeed.MarketHallBrynmawr(origin) => new MarketHallBrynmawrClient(http, origin, cinema, venueNow)
     case UkFeed.BroadwayLetchworth(origin) => new BroadwayLetchworthClient(http, origin, cinema, venueNow)
+    case UkFeed.KingsLynnCornExchange(origin) => new KingsLynnCornExchangeClient(http, origin, cinema, venueNow)
+    case UkFeed.DigiticketsCinema(origin, category) => new DigiticketsCinemaClient(http, origin, category, cinema, venueNow)
   }
 
   // An own site read from the JSON its pages serve or embed.
   private def ownDataScraper(site: UkFeed.OwnDataSite, cinema: Cinema): CinemaScraper = site match {
     case UkFeed.CrossHandsHall(origin) => new CrossHandsHallClient(http, origin, cinema, venueNow)
+    case UkFeed.Stellar3Cinema(origin, screen) => new Stellar3CinemaClient(http, origin, screen, cinema, venueNow)
     case UkFeed.MonadBoxOffice(origin, category) => new MonadBoxOfficeClient(http, origin, category, cinema, venueNow)
   }
 

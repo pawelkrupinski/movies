@@ -446,6 +446,17 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     scraper.scrapeHosts shouldBe Set("www.haslemerehall.co.uk")
   }
 
+  // Three more moved off flicks.co.uk: the King's Lynn Corn Exchange's own site, Tower Mill's Digitickets portal and Beau Sejour's Stellar3 box office.
+  it should "read the Corn Exchange King's Lynn, Tower Mill and Beau Sejour off their own sources" in {
+    val all = catalog().all
+    Seq("CornExchangeCinemaKingSLynn" -> Set("kingslynncornexchange.co.uk"), "TowerMillHeartOfHawick" -> Set("liveborders.digitickets.co.uk"),
+        "BeauSejourLeisureCentreGuernsey" -> Set("sogscuba.gov.gg")).foreach { case (name, hosts) =>
+      val scraper = all.find(_.cinema == UkRoster(name)).value
+      scraper.awaitingSource shouldBe false
+      scraper.scrapeHosts shouldBe hosts
+    }
+  }
+
   // Fourteen of those venues are Curzon's, read off its Vista ocapi (`CurzonClientSpec`): Curzon Chelsea has no venue
   // here, and Clevedon has no site in Curzon's own roster (Sea Containers sells through Veezi's sessions pages).
   it should "read the Curzon venues off Curzon's Vista ocapi, as a chain no longer awaiting a source" in {
