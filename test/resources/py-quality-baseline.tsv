@@ -21,6 +21,7 @@ limit	copies	0
 limit	clone-tokens	50
 limit	cycle	0
 limit	pyright	0
+copies	infra/nix/files/identity-regressions.py|infra/nix/files/log-rates.py	4
 pyright	infra/bin/backtest-alerts-local	59
 pyright	infra/bin/backtest-alerts-replay	41
 pyright	infra/bin/fleet-ssh	13
