@@ -3,7 +3,6 @@ package services.cinemas.uk
 import java.time.Instant
 
 import models.*
-import services.cinemas.common.ListingLedger
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -19,18 +18,17 @@ import tools.{HttpFetch, HttpRead}
 class MonadBoxOfficeClient(
   source:   HttpFetch,
   origin:   String,
-  category: String,
+  filmCategory: String,
   venue:    Cinema,
   clock:    () => Instant
-) extends OriginChunkedClient(source, origin, venue, clock) {
+) extends CategoryChunkedClient(source, origin, filmCategory, venue, clock) {
 
-  def planChunks()(using ListingLedger): Seq[String] = {
-    val folderId = MonadBoxOfficeParser.filmFolderId(page(category))
+  protected def filmPaths(categoryHtml: String): Seq[String] = {
+    val folderId = MonadBoxOfficeParser.filmFolderId(categoryHtml)
     MonadBoxOfficeParser.filmPaths(category, HttpRead.postPage(http, base + MonadBoxOfficeClient.ListCall, MonadBoxOfficeParser.listRequest(folderId)))
   }
 
-  def fetchChunk(path: String)(using ListingLedger): Seq[CinemaMovie] =
-    MonadBoxOfficeParser.film(page(path), base + path, base, cinema, today).toSeq
+  protected def film(html: String, url: String): Option[CinemaMovie] = MonadBoxOfficeParser.film(html, url, base, cinema, today)
 }
 
 object MonadBoxOfficeClient {

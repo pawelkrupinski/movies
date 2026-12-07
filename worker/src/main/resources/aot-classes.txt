@@ -9861,6 +9861,7 @@ services.cinemas.uk.CastleCinemaParser
 services.cinemas.uk.CastleCinemaParser$
 services.cinemas.uk.CastleCinemaParser$Slot
 services.cinemas.uk.CastleCinemaParser$Slot$
+services.cinemas.uk.CategoryChunkedClient
 services.cinemas.uk.ChiddingfoldCinemaClient
 services.cinemas.uk.ChiddingfoldCinemaParser
 services.cinemas.uk.ChiddingfoldCinemaParser$

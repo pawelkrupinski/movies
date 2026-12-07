@@ -150,12 +150,12 @@ object UkFeed {
   final case class RegentBlackpool(origin: String) extends PageReadSite
   /** A venue's own site read by a client of its own, one page or a page a film or day: grouped so each catalogue dispatch stays small. */
   sealed trait OwnPageSite extends PageReadSite
-  /** An own site read from the JSON its pages serve or embed. */
+  /** An own site read from the data its pages serve, embed or load: JSON, or a list the page itself asks for and the site answers. */
   sealed trait OwnDataSite extends PageReadSite
   /** The Corn Exchange, King's Lynn: its what's-on list's pages and each event's page ([[KingsLynnCornExchangeClient]]). */
-  final case class KingsLynnCornExchange(origin: String) extends OwnPageSite
+  final case class KingsLynnCornExchange(origin: String) extends OwnDataSite
   /** A cinema selling on a Digitickets portal's film category, by the portal's origin and the category's path with its branch: each film's event page ([[DigiticketsCinemaClient]]). */
-  final case class DigiticketsCinema(origin: String, category: String) extends OwnPageSite
+  final case class DigiticketsCinema(origin: String, category: String) extends OwnDataSite
   /** A cinema on a Stellar3 box office (Beau Sejour, Guernsey), by the app's origin and its screen's name: the app's one event search ([[Stellar3CinemaClient]]). */
   final case class Stellar3Cinema(origin: String, screen: String) extends OwnDataSite
   /** The Royalty, Bowness-on-Windermere: its films page, a block a film with every day it shows ([[RoyaltyBownessClient]]). */

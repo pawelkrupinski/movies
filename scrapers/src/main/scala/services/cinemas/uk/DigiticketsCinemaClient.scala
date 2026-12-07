@@ -3,7 +3,6 @@ package services.cinemas.uk
 import java.time.Instant
 
 import models.*
-import services.cinemas.common.ListingLedger
 import tools.HttpFetch
 
 /**
@@ -18,13 +17,12 @@ import tools.HttpFetch
 class DigiticketsCinemaClient(
   source:   HttpFetch,
   origin:   String,
-  category: String,
+  categoryPath: String,
   venue:    Cinema,
   clock:    () => Instant
-) extends OriginChunkedClient(source, origin, venue, clock) {
+) extends CategoryChunkedClient(source, origin, categoryPath, venue, clock) {
 
-  def planChunks()(using ListingLedger): Seq[String] = DigiticketsCinemaParser.eventPaths(category, page(category))
+  protected def filmPaths(categoryHtml: String): Seq[String] = DigiticketsCinemaParser.eventPaths(category, categoryHtml)
 
-  def fetchChunk(path: String)(using ListingLedger): Seq[CinemaMovie] =
-    DigiticketsCinemaParser.event(page(path), base + path, cinema, today).toSeq
+  protected def film(html: String, url: String): Option[CinemaMovie] = DigiticketsCinemaParser.event(html, url, cinema, today)
 }
