@@ -65,7 +65,7 @@ class PlanTest(PlanCase):
         self.assertPlans(["schedules"], ["infra/nix/files/scheduled-workflows.json"])
 
     def test_the_hook_itself(self):
-        self.assertPlans(["newchecks", "pyquality", "shellgate", "catalogue", "scripttests", "shellcheck", "sbt"], ["scripts/hooks/pre-push"])
+        self.assertPlans(["newchecks", "pyquality", "shellgate", "catalogue", "scripttests", "sbt"], ["scripts/hooks/pre-push"])
 
     def test_a_registry_file_alone_runs_the_sbt_check(self):
         self.assertPlans(["sbt"], ["Dockerfile"])

@@ -84,9 +84,11 @@ def basename(path: str) -> str:
 
 
 def is_shell_path(path: str, first_line: FirstLine) -> bool:
-    """What shellcheck reads: a .sh, the hooks, and a tool with no extension whose shebang names a shell."""
-    if matches(path, ("*.sh", "scripts/hooks/*")):
+    """What shellcheck reads: a .sh, the hooks (bar the Python ones), and a tool with no extension whose shebang names a shell."""
+    if matches(path, ("*.sh",)):
         return True
+    if matches(path, ("scripts/hooks/*",)):
+        return "python" not in first_line(path)
     return "." not in basename(path) and bool(SHELL_SHEBANG.search(first_line(path)))
 
 

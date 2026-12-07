@@ -89,7 +89,7 @@ check "...an HTTP fetcher left in common the identity row too, as any common sou
 check "...a base helper the identity row too: the resolver reads base's text folds" "itrest itidentity" "$(heavy base/src/main/scala/tools/TextNormalization.scala)"
 check "...a docs change none" "" "$(heavy docs/landing-process.md)"
 check "...a script no row runs none" "" "$(heavy scripts/ci/order-seed.sh)"
-check "the hook itself (Python now) runs the Python ratchet and the self-tests, its own among them" "newchecks pyquality shellgate catalogue scripttests shellcheck sbt" "$(plan scripts/hooks/pre-push)"
+check "the hook itself (Python now) runs the Python ratchet and the self-tests, its own among them" "newchecks pyquality shellgate catalogue scripttests sbt" "$(plan scripts/hooks/pre-push)"
 check "the hooks-path helper and install-hooks.sh, both exercised here, run the self-tests" "shellgate catalogue scripttests shellcheck sbt shellgate catalogue scripttests shellcheck sbt" \
   "$(plan scripts/hooks-path.sh) $(plan scripts/install-hooks.sh)"
 check "an iOS view runs the Swift ratchet and the iOS compile check" "mobilequality ios" "$(plan ios/Kinowo/Views/FilmCard.swift)"
