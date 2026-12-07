@@ -130,6 +130,23 @@ class OcineClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     an [Exception] should be thrownBy clientOn(new FakeHttpFetch("does-not-exist")).planChunks()
   }
 
+  // What the server answered every film's detail with in morning bursts on 2026-11-26, 12-03 and 12-05: a web app's
+  // HTML shell where the JSON belongs, which threw 1,644 chunks as "Unexpected character '<'". Not re-fetchable (the
+  // server answers JSON again), so the fixture is the body's first 500 characters exactly as worker-es logged them on
+  // 2026-12-05T08:17:50Z (chunk 11260; the parse error truncated the rest).
+  "a film detail answered with an HTML page" should "be counted on the ledger as an unread page, not thrown" in {
+    val (rows, reads) = services.cinemas.common.ListingReads.during(
+      clientOn(new FakeHttpFetch("ocine-html-shell")).fetchChunk("11260"))
+    rows shouldBe empty
+    reads.complete shouldBe false
+    reads.failed.map(_.getClass.getSimpleName) shouldBe Seq("UnexpectedBodyException")
+  }
+
+  it should "still throw a fetch that failed on the wire, so the film's chunk is retried" in {
+    an [Exception] should be thrownBy services.cinemas.common.ListingReads.during(
+      clientOn(new FakeHttpFetch("ocine-html-shell")).fetchChunk("10311"))
+  }
+
   "a 200 that is not a cartelera" should "fail the scrape too" in {
     OcineParser.filmIds("""{"error":"TOKENCADUCATOINVALID"}""") shouldBe None
     OcineParser.filmIds("<html>maintenance</html>") shouldBe None

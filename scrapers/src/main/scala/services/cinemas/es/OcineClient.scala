@@ -3,8 +3,8 @@ package services.cinemas.es
 import java.time.{LocalDate, ZoneId}
 
 import models.{Cinema, CinemaMovie}
-import services.cinemas.common.{ChunkedCinemaScraper, ListingFeed, ListingLedger, ScrapeHorizon, SingleSiteScraper}
-import tools.{HttpFetch, HttpRead}
+import services.cinemas.common.{ChunkedCinemaScraper, ListingFeed, ListingLedger, ListingReads, ScrapeHorizon, SingleSiteScraper}
+import tools.{HttpFetch, HttpRead, ReadFailure, ReadOutcome}
 
 /**
  * Ocine (Spain) — each venue off its OWN ticketing server,
@@ -65,12 +65,17 @@ class OcineClient(
     OcineParser.filmIds(HttpRead.postPage(http, s"$baseUrl/api/v1/sessions", listingBody(baseUrl)))
       .getOrElse(throw new IllegalStateException(s"$baseUrl/api/v1/sessions answered without a cartelera"))
 
-  /** One film's detail → its row. A throw reschedules only this film's chunk. */
+  /** One film's detail → its row. A failed fetch throws and reschedules only this film's chunk. A body that is not
+   *  the film -- an HTML page where the JSON belongs (the server answered a web app's shell for every detail in morning
+   *  bursts on 11-26, 12-03 and 12-05: 1,644 chunks thrown as "Unexpected character '<'") -- is recorded on the
+   *  ledger instead, so the run reduces as incomplete and the venue keeps its listing. */
   def fetchChunk(filmId: String)(using ListingLedger): Seq[CinemaMovie] =
-    OcineParser.film(
-      HttpRead.page(http, s"$baseUrl/api/v1/pelicula/$filmId?lang=es"),
-      baseUrl, cinema, notAfter = today.plusDays(ScrapeHorizon.MaxDays.toLong)
-    ).toSeq
+    HttpRead.jsonObject(http, s"$baseUrl/api/v1/pelicula/$filmId?lang=es")(root =>
+      ReadOutcome.Answered(OcineParser.film(root, baseUrl, cinema, notAfter = today.plusDays(ScrapeHorizon.MaxDays.toLong)))
+    ) match {
+      case ReadOutcome.Failed(ReadFailure.UnexpectedBody(notTheFilm)) => ListingReads.pageFailed(notTheFilm); Nil
+      case read                                                       => read.required.toSeq
+    }
 }
 
 object OcineClient {

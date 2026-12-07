@@ -47,16 +47,15 @@ object OcineParser {
     }
   }
 
-  /** One film's detail body → its row at this venue, or nothing when it has no
-   *  screening on sale (an announced release). Throws on a body that is not a
+  /** One film's detail object → its row at this venue, or nothing when it has no
+   *  screening on sale (an announced release). Throws on an object that is not a
    *  film at all (no `id`/`titol`) — a fetch that answered with the wrong thing
-   *  must fail this film's chunk so it is retried, not silently drop the film.
+   *  must count as an unread page, not silently drop the film.
    *
    *  `notAfter` is the sanity bound of `ScrapeHorizon` — a guard against a
    *  garbage far date, never a coverage window. */
-  def film(json: String, baseUrl: String, cinema: Cinema, notAfter: LocalDate): Option[CinemaMovie] = {
-    val root     = Json.parse(json)
-    val id       = (root \ "id").asOpt[Long].getOrElse(throw new IllegalStateException(s"Ocine film body has no id: ${json.take(200)}"))
+  def film(root: JsObject, baseUrl: String, cinema: Cinema, notAfter: LocalDate): Option[CinemaMovie] = {
+    val id       = (root \ "id").asOpt[Long].getOrElse(throw new IllegalStateException(s"Ocine film body has no id: ${root.toString.take(200)}"))
     val rawTitle = field(root, "titol").getOrElse(throw new IllegalStateException(s"Ocine film $id has no title"))
     val title    = cleanTitle(rawTitle)
 
