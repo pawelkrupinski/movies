@@ -3,6 +3,7 @@ package services.identity
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{CandidateQuery, ObservationReads, Question}
+import tools.SpecTimeouts
 
 /** Which questions a change wakes (the owner, 2026-12-05: "never allow a relevant fact arriving to be missed - for it not
  *  to kick off reevaluation"): every question that read the key, unless the read it holds observed the change -- its
@@ -46,12 +47,12 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     val thread = java.util.concurrent.Executors.newSingleThreadExecutor()
     try {
       def lateFiling[C](file: => C) =
-        thread.submit((() => { reads.reading(question, round); started.countDown(); answered.await(); file }): java.util.concurrent.Callable[C])
+        thread.submit((() => { reads.reading(question, round); started.countDown(); answered.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true; file }): java.util.concurrent.Callable[C])
       val late = lateFiling(reads.changed())
-      started.await()
+      started.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
       reads.reading(question, reads.position())("k") // the read-back, before the slow ask files
       answered.countDown()
-      reads.changedBy(Map("k" -> late.get())).queries shouldBe Set(filer)
+      reads.changedBy(Map("k" -> late.get(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS))).queries shouldBe Set(filer)
     } finally thread.shutdownNow()
   }
 
@@ -145,8 +146,8 @@ class ObservationReadsSpec extends AnyFlatSpec with Matchers {
     val threads   = java.util.concurrent.Executors.newFixedThreadPool(questions.size)
     def together(each: CandidateQuery => Unit): Unit = {
       val start = new java.util.concurrent.CyclicBarrier(questions.size)
-      val done  = questions.map(query => threads.submit((() => { start.await(); each(query) }): java.util.concurrent.Callable[Unit]))
-      done.foreach(_.get())
+      val done  = questions.map(query => threads.submit((() => { start.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); each(query) }): java.util.concurrent.Callable[Unit]))
+      done.foreach(_.get(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS))
     }
     try {
       together { query => val asked = reads.reading(Question.Candidate(query)); keys.foreach(asked) }
