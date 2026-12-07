@@ -14,7 +14,7 @@ import os
 import re
 import shutil
 import threading
-from typing import Callable, List, Optional
+from typing import Callable, List
 
 import identity_takes_check_context as ctx_module
 import tool_process
