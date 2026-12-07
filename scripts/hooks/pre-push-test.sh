@@ -399,7 +399,7 @@ if command -v shellcheck >/dev/null; then
   head="$(scratch_git "$repo" rev-parse HEAD)"
   printf '#!/usr/bin/env bash\necho "$1"\n' > "$repo/a.sh"
 
-  (cd "$repo" && bash scripts/hooks/pre-push --range "$base..$head" >/dev/null 2>&1); code=$?
+  (cd "$repo" && scripts/hooks/pre-push --range "$base..$head" >/dev/null 2>&1); code=$?
   check "judges the commits being pushed, not a working tree that has moved on" "1" "$code"
   check "leaves the working tree as it was" "0" "$(grep -c unused "$repo/a.sh")"
   check "leaves no temporary worktree behind" "1" "$(scratch_git "$repo" worktree list | wc -l | tr -d ' ')"
@@ -407,23 +407,23 @@ if command -v shellcheck >/dev/null; then
   # The other way round: the pushed commit is clean, the working tree is dirty with a warning.
   scratch_git "$repo" commit -qam "fixes it"; fixed="$(scratch_git "$repo" rev-parse HEAD)"
   printf '#!/usr/bin/env bash\nunused=1\necho "$1"\n' > "$repo/a.sh"
-  (cd "$repo" && bash scripts/hooks/pre-push --range "$base..$fixed" >/dev/null 2>&1); code=$?
+  (cd "$repo" && scripts/hooks/pre-push --range "$base..$fixed" >/dev/null 2>&1); code=$?
   check "passes a clean pushed commit whatever the working tree holds" "0" "$code"
   # the hook's test list lives beside it but is no shell script: shellcheck skips it (SC2148 on its prose otherwise)
   scratch_git "$repo" checkout -q -- a.sh
   echo '# prose, no shebang' > "$repo/scripts/hooks/local-tests.txt"
   scratch_git "$repo" add scripts/hooks/local-tests.txt; scratch_git "$repo" commit -qm "a test list"
-  (cd "$repo" && PREPUSH_SKIP="scripttests sbt" bash scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1); code=$?
+  (cd "$repo" && PREPUSH_SKIP="scripttests sbt" scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1); code=$?
   check "shellcheck skips scripts/hooks/local-tests.txt" "0" "$code"
   scratch_git "$repo" reset -q --hard HEAD~1
   printf '# prose, no shebang\nworker:tools.XSpec\t*\n' > "$repo/scripts/hooks/a-table.tsv"
   scratch_git "$repo" add scripts/hooks/a-table.tsv; scratch_git "$repo" commit -qm "a table beside the hook"
-  (cd "$repo" && PREPUSH_SKIP="scripttests sbt" bash scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1); code=$?
+  (cd "$repo" && PREPUSH_SKIP="scripttests sbt" scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1); code=$?
   check "...and a .tsv table beside the hook (lint-registry.tsv)" "0" "$code"
   scratch_git "$repo" reset -q --hard HEAD~1
   printf '# what the hook supports, no shebang\nland-refs\n' > "$repo/scripts/hooks/pre-push-capabilities"
   scratch_git "$repo" add scripts/hooks/pre-push-capabilities; scratch_git "$repo" commit -qm "the capabilities beside the hook"
-  (cd "$repo" && PREPUSH_SKIP="scripttests sbt" bash scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1); code=$?
+  (cd "$repo" && PREPUSH_SKIP="scripttests sbt" scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1); code=$?
   check "...and a table with no extension and no shebang (pre-push-capabilities)" "0" "$code"
   scratch_git "$repo" reset -q --hard HEAD~1
   check "...and removes its temporary worktree on success too" "1" "$(scratch_git "$repo" worktree list | wc -l | tr -d ' ')"
@@ -432,7 +432,7 @@ if command -v shellcheck >/dev/null; then
   # A symbolic end (`--range A..HEAD`) is the same commit as the checkout: checked in place.
   printf '#!/usr/bin/env bash\necho "$1"\n' > "$repo/b.sh"
   scratch_git "$repo" add b.sh; scratch_git "$repo" commit -qm "adds b"
-  out="$(cd "$repo" && bash scripts/hooks/pre-push --range "$fixed..HEAD" 2>&1)"
+  out="$(cd "$repo" && scripts/hooks/pre-push --range "$fixed..HEAD" 2>&1)"
   check "checks a clean checkout in place, even when the range names it symbolically" "1 0" \
     "$(printf '%s\n' "$out" | grep -c 'shellcheck ok') $(printf '%s\n' "$out" | grep -c 'temporary checkout')"
 
@@ -450,7 +450,7 @@ if command -v shellcheck >/dev/null; then
   cp "$REPO_ROOT/build.sbt" "$repo/build.sbt"; scratch_git "$repo" add build.sbt; scratch_git "$repo" commit -qm "the build"
   mkdir -p "$repo/worker/src/it/scala"; echo 'object B' > "$repo/worker/src/it/scala/B.scala"
   scratch_git "$repo" add worker; scratch_git "$repo" commit -qm "adds a worker it/ source"
-  (cd "$repo" && PATH="$scratch/bin:$PATH" bash scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1)
+  (cd "$repo" && PATH="$scratch/bin:$PATH" scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1)
   check "a worker it/ push compiles its It config in the lints' one sbt invocation" \
     "worker/It/compile" \
     "$(grep -E '^[a-z0-9]+/[A-Za-z]+/compile$' "$scratch/sbt-args" 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"
@@ -458,7 +458,7 @@ if command -v shellcheck >/dev/null; then
   check "...and runs no unit tests (the landing check's are its areas')" "0" \
     "$(grep -c '^worker/testOnly \* -services' "$scratch/sbt-args" 2>/dev/null)"
   rm -f "$scratch/sbt-args"
-  (cd "$repo" && PATH="$scratch/bin:$PATH" bash scripts/hooks/pre-push --verify-only "HEAD~1..HEAD" >/dev/null 2>&1)
+  (cd "$repo" && PATH="$scratch/bin:$PATH" scripts/hooks/pre-push --verify-only "HEAD~1..HEAD" >/dev/null 2>&1)
   # (the unit row's `*` leaves the worker's GitOps-reading specs out: nothing fetched the manifests)
   check "--verify-only (agentctl's combined tree) compiles the same and runs the worker's unit row in that one run" "1 1" \
     "$(grep -c '^worker/It/compile$' "$scratch/sbt-args" 2>/dev/null) $(grep -cx 'worker/testOnly \* -services.identity.\* -scripts.\* -tools.\* -deploy.CinemaScrapeStalenessAlertSpec -deploy.WorkerRolloutStaggerSpec -deploy.WorkerScrapeCadenceConfigSpec -services.tasks.ScrapeCadenceSustainabilitySpec' "$scratch/sbt-args" 2>/dev/null)"
@@ -472,7 +472,7 @@ if command -v shellcheck >/dev/null; then
   mkdir -p "$repo/web/src/main/scala"; echo 'object W' > "$repo/web/src/main/scala/W.scala"
   scratch_git "$repo" add web; scratch_git "$repo" commit -qm "a web change no manifest-reading spec reads"
   rm -f "$scratch/sbt-args"
-  (cd "$repo" && PATH="$scratch/bin:$PATH" bash scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1)
+  (cd "$repo" && PATH="$scratch/bin:$PATH" scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1)
   gitops_unfetched=""
   while IFS=$'\t' read -r row reads _; do
     case "$row" in ''|'#'*) continue ;; esac
@@ -506,7 +506,7 @@ if command -v shellcheck >/dev/null; then
   chmod +x "$repo/infra/bin/fetch-gitops"
   scratch_git "$repo" add repochecks infra; scratch_git "$repo" commit -qm "adds a GitOps-reading spec"
   rm -f "$scratch/sbt-args"
-  out="$(cd "$repo" && PATH="$scratch/bin:$PATH" bash scripts/hooks/pre-push --range "HEAD~1..HEAD" 2>&1)"
+  out="$(cd "$repo" && PATH="$scratch/bin:$PATH" scripts/hooks/pre-push --range "HEAD~1..HEAD" 2>&1)"
   check "fetches the GitOps manifests into the checkout the lints run in" "$(cd "$repo" && pwd -P)/infra/kubernetes" \
     "$(cat "$scratch/gitops-dest" 2>/dev/null | sed "s|^$repo|$(cd "$repo" && pwd -P)|")"
   check "...and runs the specs reading them" "1" "$(grep -c 'deploy.NodeCpuBudgetSpec' "$scratch/sbt-args" 2>/dev/null)"
@@ -514,8 +514,8 @@ if command -v shellcheck >/dev/null; then
   echo '// unreachable' >> "$repo/repochecks/src/test/scala/deploy/NodeCpuBudgetSpec.scala"
   scratch_git "$repo" commit -qam "the manifests unreachable"
   rm -f "$scratch/sbt-args"
-  out="$(cd "$repo" && PATH="$scratch/bin:$PATH" bash scripts/hooks/pre-push --range "HEAD~1..HEAD" 2>&1)"
-  rc="$(cd "$repo" && PATH="$scratch/bin:$PATH" bash scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1; echo $?)"
+  out="$(cd "$repo" && PATH="$scratch/bin:$PATH" scripts/hooks/pre-push --range "HEAD~1..HEAD" 2>&1)"
+  rc="$(cd "$repo" && PATH="$scratch/bin:$PATH" scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1; echo $?)"
   # a failed fetch leaves the checkout STALE (movies-gitops 24a5162, 2026-10-21: specs read a probe main no longer had)
   check "unreachable: BLOCKS the push, naming the stale manifests and the fix, never runs the specs on them" "1 0 1 1" \
     "$rc $(grep -c 'deploy.NodeCpuBudgetSpec' "$scratch/sbt-args" 2>/dev/null) $(printf '%s\n' "$out" | grep -c 'GitOps manifests STALE') $(printf '%s\n' "$out" | grep -c 'PREPUSH_SKIP=lintspecs')"
@@ -528,14 +528,14 @@ if command -v shellcheck >/dev/null; then
   echo 'tests: []' > "$repo/infra/test/alert-rules/x.yml"
   scratch_git "$repo" add infra; scratch_git "$repo" commit -qm "an alert rule and its promtool test, nothing repo-read"
   rm -f "$scratch/sbt-args" "$scratch/gitops-dest"
-  (cd "$repo" && PATH="$scratch/bin:$PATH" bash scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1)
+  (cd "$repo" && PATH="$scratch/bin:$PATH" scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1)
   check "an alert-rule push fetches the GitOps manifests and runs the alert specs reading them" "1 1" \
     "$([ -s "$scratch/gitops-dest" ] && echo 1 || echo 0) $(grep -c 'deploy.CinemaScrapeStalenessAlertSpec' "$scratch/sbt-args" 2>/dev/null)"
   printf '#!/usr/bin/env bash\npwd -P > "%s/sbt-ran-in"\n' "$scratch" > "$scratch/bin/sbt"
   mkdir -p "$repo/src"; echo 'object A' > "$repo/src/A.scala"
   scratch_git "$repo" add src/A.scala; scratch_git "$repo" commit -qm "adds a Scala source"
   scala="$(scratch_git "$repo" rev-parse HEAD)"
-  (cd "$repo" && PATH="$scratch/bin:$PATH" bash scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1)
+  (cd "$repo" && PATH="$scratch/bin:$PATH" scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1)
   check "with no other sbt in the checkout, the sbt check runs in place, warm" \
     "$(cd "$repo" && pwd -P)" "$(cat "$scratch/sbt-ran-in")"
   # git runs the hook with the pushed repository's GIT_DIR / GIT_INDEX_FILE / GIT_WORK_TREE exported;
@@ -543,7 +543,7 @@ if command -v shellcheck >/dev/null; then
   printf '#!/usr/bin/env bash\necho "${GIT_DIR-unset} ${GIT_INDEX_FILE-unset} ${GIT_WORK_TREE-unset}" > "%s/sbt-saw"\n' "$scratch" \
     > "$scratch/bin/sbt"
   (cd "$repo" && GIT_DIR="$repo/.git" GIT_INDEX_FILE="$repo/.git/index" GIT_WORK_TREE="$repo" \
-     PATH="$scratch/bin:$PATH" bash scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1)
+     PATH="$scratch/bin:$PATH" scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1)
   check "a check does not inherit the git environment the hook was handed" "unset unset unset" \
     "$(cat "$scratch/sbt-saw" 2>/dev/null)"
   printf '#!/usr/bin/env bash\npwd -P > "%s/sbt-ran-in"\n' "$scratch" > "$scratch/bin/sbt"
@@ -554,7 +554,7 @@ if command -v shellcheck >/dev/null; then
   # runner's hook looks before it has, and checks in place (Main run 36374330375).
   wait_until "the fake sbt exec'd under its launcher name" 'ps -o args= -p "$live_sbt" 2>/dev/null | grep -q "fake/sbt-launch.jar"'
   rm -f "$scratch/sbt-ran-in"
-  out="$(cd "$repo" && PATH="$scratch/bin:$PATH" bash scripts/hooks/pre-push --range "$scala~1..$scala" 2>&1)"
+  out="$(cd "$repo" && PATH="$scratch/bin:$PATH" scripts/hooks/pre-push --range "$scala~1..$scala" 2>&1)"
   kill "$live_sbt" 2>/dev/null; wait "$live_sbt" 2>/dev/null
   ran_in="$(cat "$scratch/sbt-ran-in" 2>/dev/null)"
   check "with a live sbt in the checkout, the sbt check runs in a checkout of its own" \
@@ -582,7 +582,7 @@ STUB
   live_sbt=$!
   wait_until "the fake kept sbt server exec'd under its launcher name" 'ps -o args= -p "$live_sbt" 2>/dev/null | grep -q "fake/sbt-launch.jar --detach"'
   rm -f "$scratch/sbt-ran-in"
-  out="$(cd "$repo" && PATH="$scratch/bin:$PATH" bash scripts/hooks/pre-push --range "$scala~1..$scala" 2>&1)"
+  out="$(cd "$repo" && PATH="$scratch/bin:$PATH" scripts/hooks/pre-push --range "$scala~1..$scala" 2>&1)"
   kill "$live_sbt" 2>/dev/null; wait "$live_sbt" 2>/dev/null
   check "with the checkout's kept sbt server, the sbt check runs through it, in place" \
     "$(cd "$repo" && pwd -P) --client" "$(cat "$scratch/sbt-ran-in" 2>/dev/null)"
@@ -594,7 +594,7 @@ STUB
   # the drift check's `git status` and the snapshot stamp's `git ls-files` judged the wrong tree.
   echo c > "$repo/c.txt"; scratch_git "$repo" add c.txt; scratch_git "$repo" commit -qm "moves HEAD past the pushed commit"
   printf '#!/usr/bin/env bash\ngit rev-parse HEAD > "%s/sbt-saw-head"\n' "$scratch" > "$scratch/bin/sbt"
-  (cd "$repo" && GIT_DIR="$(pwd)/.git" PATH="$scratch/bin:$PATH" bash scripts/hooks/pre-push --range "$scala~1..$scala" >/dev/null 2>&1)
+  (cd "$repo" && GIT_DIR="$(pwd)/.git" PATH="$scratch/bin:$PATH" scripts/hooks/pre-push --range "$scala~1..$scala" >/dev/null 2>&1)
   check "with git's GIT_DIR exported, a check in the temporary checkout sees the pushed commit" \
     "$scala" "$(cat "$scratch/sbt-saw-head" 2>/dev/null)"
 
@@ -609,13 +609,13 @@ STUB
   printf 'de\tUnion\tDer Diplomat\ttmdb:1\twrong\topen\t\t\t\t2026-10-14\t\n' >> "$repo/test/resources/fixtures/identity-judgements.tsv"
   scratch_git "$repo" commit -qam "judges a take wrong"
   (cd "$repo" && GH_IMC="[$(printf '{"databaseId":7,"status":"completed","conclusion":"success","url":"u"}')]" \
-     PATH="$scratch/bin:$PATH" bash scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1)
+     PATH="$scratch/bin:$PATH" scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1)
   check "a judgements push replays its newly-wrong served takes at the pushed code" "1 1 1" \
     "$(grep -c -- '--served .*de.json.gz' "$scratch/lint-args") $(grep -c -- '--before' "$scratch/lint-args") $(grep -c -- '--replay-head' "$scratch/lint-args")"
   # Agents push at once, and their hooks share the served-takes cache in the common git dir: a download finishing
   # second must neither nest itself inside the first one's directory nor hand the lint the same leg's takes twice.
   (cd "$repo" && GH_DOWNLOAD_RACE=1 GH_IMC="[$(printf '{"databaseId":8,"status":"completed","conclusion":"success","url":"u"}')]" \
-     PATH="$scratch/bin:$PATH" bash scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1)
+     PATH="$scratch/bin:$PATH" scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1)
   check "a served-takes download racing another hook's for the same run hands the lint one copy of each leg" "1 0" \
     "$(tr ' ' '\n' < "$scratch/lint-args" | grep -c 'de.json.gz$') $(find "$repo/.git/kinowo-cache/served-takes" -name '*.part*' | wc -l | tr -d ' ')"
 
@@ -627,33 +627,33 @@ STUB
   scratch_git "$repo" add -A; scratch_git "$repo" commit -qm "judges a take wrong beside thousands of paths"
   rm -f "$scratch/lint-args"
   (cd "$repo" && GH_IMC="[$(printf '{"databaseId":7,"status":"completed","conclusion":"success","url":"u"}')]" \
-     PATH="$scratch/bin:$PATH" bash scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1)
+     PATH="$scratch/bin:$PATH" scripts/hooks/pre-push --range "HEAD~1..HEAD" >/dev/null 2>&1)
   check "a judgements push of thousands of paths still hands the lint the served takes" "1 1" \
     "$(grep -c -- '--served .*de.json.gz' "$scratch/lint-args") $(grep -c -- '--before' "$scratch/lint-args")"
   scratch_git "$repo" reset -q --hard HEAD~1
 
   # git's own stdin, with no origin/main to find a new branch's base from: said, not silently passed.
   out="$(cd "$repo" && printf 'refs/heads/x %s refs/heads/x %s\n' "$head" 0000000000000000000000000000000000000000 \
-           | bash scripts/hooks/pre-push origin url 2>&1)"
+           | scripts/hooks/pre-push origin url 2>&1)"
   check "warns when origin/main is missing, instead of checking nothing in silence" "1" \
     "$(printf '%s\n' "$out" | grep -c 'origin/main')"
   # origin/main present but sharing no history with the pushed commit: the base cannot be found -- said too.
   orphan="$(scratch_git "$repo" commit-tree -m orphan "$(scratch_git "$repo" mktree </dev/null)")"
   scratch_git "$repo" update-ref refs/remotes/origin/main "$head"
   out="$(cd "$repo" && printf 'refs/heads/y %s refs/heads/y %s\n' "$orphan" 0000000000000000000000000000000000000000 \
-           | bash scripts/hooks/pre-push origin url 2>&1)"
+           | scripts/hooks/pre-push origin url 2>&1)"
   scratch_git "$repo" update-ref -d refs/remotes/origin/main
   check "warns when the pushed commit shares no history with origin/main, instead of checking nothing in silence" "1" \
     "$(printf '%s\n' "$out" | grep -c 'shares no history')"
   # A TAG changes nothing main builds (the experiment/<name> tags keep dropped experiments' code): a push of refs/tags/*
   # alone runs no code check -- it once ran 3759 s of scripttests, page and sbt, and blocked on them.
   out="$(cd "$repo" && printf 'refs/tags/experiment/x %s refs/tags/experiment/x %s\n' "$head" 0000000000000000000000000000000000000000 \
-           | bash scripts/hooks/pre-push origin url 2>&1)"; code=$?
+           | scripts/hooks/pre-push origin url 2>&1)"; code=$?
   check "a push of tags alone checks nothing, and says so" "0 1 0" \
     "$code $(printf '%s\n' "$out" | grep -c 'tag push') $(printf '%s\n' "$out" | grep -c 'origin/main')"
   out="$(cd "$repo" && printf 'refs/tags/experiment/x %s refs/tags/experiment/x %s\nrefs/heads/x %s refs/heads/x %s\n' \
            "$head" 0000000000000000000000000000000000000000 "$head" 0000000000000000000000000000000000000000 \
-           | bash scripts/hooks/pre-push origin url 2>&1)"
+           | scripts/hooks/pre-push origin url 2>&1)"
   check "...but a branch pushed beside the tag is checked as ever" "1" "$(printf '%s\n' "$out" | grep -c 'origin/main')"
 else
   printf '  (shellcheck not installed — scratch-repository cases skipped)\n'
@@ -718,7 +718,7 @@ area_push() { # <path> [env...]: commits <path> (message $AREA_MESSAGE, default 
   scratch_git "$area" add -A; scratch_git "$area" commit -qm "${AREA_MESSAGE:-touches $path}"
   : > "$AREA_CALLS"
   (cd "$area" && env PATH="$areabin:$PATH" PREPUSH_SKIP="eslint jsquality lintspecs" "$@" \
-     bash scripts/hooks/pre-push --range HEAD~1..HEAD > "$testroot/area-out" 2>&1); echo $?
+     scripts/hooks/pre-push --range HEAD~1..HEAD > "$testroot/area-out" 2>&1); echo $?
 }
 calls() { grep -c -- "$1" "$AREA_CALLS"; }
 basic_ran() { grep -cE '(\[|; )Test/compile(\]|;)' "$AREA_CALLS"; } # the basic line, in the sbt check's run (plain or warm)
@@ -770,7 +770,7 @@ cp "$area/scripts/sbt-warm" "$checktree/scripts/sbt-warm"
 check_tree_plan() { # [env...]: the hook's identity plan for the area's last commit, from the check tree; prints its exit code
   : > "$AREA_CALLS"; rm -f "$testroot/plan"
   (cd "$checktree" && env PATH="$areabin:$PATH" TMPDIR="$checktmp" PREPUSH_SKIP="eslint jsquality lintspecs" PREPUSH_ONLY=identity \
-     PREPUSH_IDENTITY_PLAN="$testroot/plan" "$@" bash scripts/hooks/pre-push --checks-only HEAD~1..HEAD > "$testroot/area-out" 2>&1)
+     PREPUSH_IDENTITY_PLAN="$testroot/plan" "$@" scripts/hooks/pre-push --checks-only HEAD~1..HEAD > "$testroot/area-out" 2>&1)
   echo $?
 }
 code="$(check_tree_plan IMPACT_LINES='identity services.identity.ResolverSpec\n')"
@@ -790,7 +790,7 @@ verify_push() { # [env...]: a worker change verified as agentctl's combined tree
   scratch_git "$area" add -A; scratch_git "$area" commit -qm "touches the worker"
   : > "$AREA_CALLS"
   (cd "$area" && env PATH="$areabin:$PATH" PREPUSH_SKIP="eslint jsquality lintspecs" "$@" \
-     bash scripts/hooks/pre-push --verify-only HEAD~1..HEAD > "$testroot/area-out" 2>&1); echo $?
+     scripts/hooks/pre-push --verify-only HEAD~1..HEAD > "$testroot/area-out" 2>&1); echo $?
 }
 code="$(verify_push IMPACT_LINES='worker modules.VSpec\nworker services.identity.ElsewhereSpec\nweb services.movies.WebSpec\n')"
 check "--verify-only through the kept server: the worker's unit row narrowed to the classes the change reaches" "0 1 0 0" \
@@ -910,7 +910,7 @@ check "...and a claim that is no move refuses the push, naming the check" "1 1" 
   "$code $(grep -c "puremove: .* says 'Pure-Move: verified' but scripts/pure-move-check does not find a pure move" "$testroot/area-out")"
 mkdir -p "$area/notes/moved"; scratch_git "$area" mv notes/a.txt notes/moved/a.txt
 scratch_git "$area" commit -qm $'Notes: moved\n\nPure-Move: verified'
-code=0; (cd "$area" && env PATH="$areabin:$PATH" PREPUSH_SKIP="eslint jsquality lintspecs" bash scripts/hooks/pre-push --range HEAD~1..HEAD \
+code=0; (cd "$area" && env PATH="$areabin:$PATH" PREPUSH_SKIP="eslint jsquality lintspecs" scripts/hooks/pre-push --range HEAD~1..HEAD \
   > "$testroot/area-out" 2>&1) || code=$?
 check "...and a real move passes it" "0 1" "$code $(grep -c 'puremove: .* is a pure move' "$testroot/area-out")"
 code="$(area_push notes/b.txt PREPUSH_LIST=1)"
@@ -921,7 +921,7 @@ check "...and a commit with no claim does not select it" "0 0" "$code $(grep -cx
 list_range() { # <range> [env...]: the hook's PREPUSH_LIST over <range>, one line
   local range="$1"; shift
   (cd "$area" && env PATH="$areabin:$PATH" PREPUSH_SKIP="eslint jsquality lintspecs" PREPUSH_LIST=1 "$@" \
-     bash scripts/hooks/pre-push --range "$range" 2>/dev/null) | tr '\n' ' ' | sed 's/ $//'
+     scripts/hooks/pre-push --range "$range" 2>/dev/null) | tr '\n' ' ' | sed 's/ $//'
 }
 has_check() { case " $1 " in *" $2 "*) echo 1 ;; *) echo 0 ;; esac; }
 AREA_MESSAGE=$'Resolver: moved\n\nPure-Move: verified' area_push identity/src/main/scala/services/identity/Moved.scala > /dev/null
@@ -978,7 +978,7 @@ drift_push() { # <path> <message> [env...]: commits <path> with <message>, runs 
   : > "$AREA_CALLS"
   # GITHUB_ACTIONS unset: in a CI job (this test in agentctl's remote checks) the check is skipped, said -- tested below
   (cd "$area" && env -u GITHUB_ACTIONS PATH="$areabin:$PATH" PREPUSH_SKIP="eslint jsquality lintspecs" "$@" \
-     bash scripts/hooks/pre-push --range HEAD~1..HEAD > "$testroot/area-out" 2>&1); echo $?
+     scripts/hooks/pre-push --range HEAD~1..HEAD > "$testroot/area-out" 2>&1); echo $?
 }
 code="$(drift_push identity/src/main/scala/services/identity/Resolver.scala $'a fix\n\nFixes-Red: 3726' GITHUB_ACTIONS=true)"
 check "in a CI job the drift check dispatches nothing, and says main's run judges the fix" "0 0 1" \
@@ -1014,7 +1014,7 @@ check "...but a push touching only the flip backlog, even one claiming a red, ru
   "$code $(calls identity-drift-ci)"
 scratch_git "$area" rm -q test/resources/fixtures/drift-gate-seeds.tsv; scratch_git "$area" commit -qm "the gate seeds, deleted"
 : > "$AREA_CALLS"
-code="$(cd "$area" && env -u GITHUB_ACTIONS PATH="$areabin:$PATH" PREPUSH_SKIP="eslint jsquality lintspecs" bash scripts/hooks/pre-push --range HEAD~1..HEAD > "$testroot/area-out" 2>&1; echo $?)"
+code="$(cd "$area" && env -u GITHUB_ACTIONS PATH="$areabin:$PATH" PREPUSH_SKIP="eslint jsquality lintspecs" scripts/hooks/pre-push --range HEAD~1..HEAD > "$testroot/area-out" 2>&1; echo $?)"
 check "...and so does one deleting it -- a deletion-only push runs that check alone" "0 1 0" \
   "$code $(calls 'against main$') $(grep -c 'fatal\|FAILED' "$testroot/area-out")"
 code="$(drift_push identity/src/main/scala/services/identity/Resolver.scala $'a new check\n\nNew-Check: settled takes')"
@@ -1027,7 +1027,7 @@ code="$(drift_push docs/x.md 'docs')"
 printf 'de\t*\tCAMOUFLAGE\tlooks intended\n' >> "$area/test/resources/fixtures/identity-flips-allow.tsv"
 scratch_git "$area" commit -qam "list a flip"
 : > "$AREA_CALLS"
-code="$(cd "$area" && env PATH="$areabin:$PATH" PREPUSH_SKIP="eslint lintspecs identitydrift" bash scripts/hooks/pre-push --range HEAD~1..HEAD > "$testroot/area-out" 2>&1; echo $?)"
+code="$(cd "$area" && env PATH="$areabin:$PATH" PREPUSH_SKIP="eslint lintspecs identitydrift" scripts/hooks/pre-push --range HEAD~1..HEAD > "$testroot/area-out" 2>&1; echo $?)"
 check "a row added to a registered allow-list outside a check's birth is refused" "1 1 1" \
   "$code $(grep -c 'blocked by: allowlists' "$testroot/area-out") $(grep -c 'an allow-list only shrinks' "$testroot/area-out")"
 unset AREA_CALLS
@@ -1041,8 +1041,11 @@ hp="$testroot/hp"; mkdir -p "$hp"
 scratch_repo "$hp/origin.git" --bare
 scratch_repo "$hp/clone"
 mkdir -p "$hp/clone/scripts/hooks"
-# stamp <copy> <word>: the hook with a line, right after its hand-over, recording which copy went on to run
-stamp() { awk -v w="$2" -v m="$hp/ran" '{ print } /^# ── end of the hand-over ──|# ── a plan mode: the copy asked answers it/ { print "echo " w " >> " m }' \
+# stamp <copy> <word>: the hook with a line, right after its hand-over (or in its plan-mode branch), recording which copy went on to run
+stamp() { awk -v w="$2" -v m="$hp/ran" \
+    '/^        machine.replace\(python_run\(hook, args\)\)/ { print "        open(\"" m "\", \"a\").write(\"" w "\\n\")" }
+     { print }
+     /^    env.pop\(DELEGATED, None\)/ { print "    open(\"" m "\", \"a\").write(\"" w "\\n\")" }' \
   "$REPO_ROOT/scripts/hooks/pre-push" > "$1"; chmod +x "$1"; cp "$REPO_ROOT/scripts/hooks-path.sh" "$REPO_ROOT/scripts/root-checkout-check" "$(dirname "$1")/../"; spec_copy_conventions "$(dirname "$1")/.."; spec_copy_hook_files "$(dirname "$1")/.."; }
 stamp "$hp/clone/scripts/hooks/pre-push" old
 echo base > "$hp/clone/README"; scratch_git "$hp/clone" add -A; scratch_git "$hp/clone" commit -qm base
@@ -1082,7 +1085,7 @@ check "a hook already handed over to runs itself (no recursion)" "old" "$(cat "$
 # (--lint-plan was missing from the list and handed over to the cwd's copy: lint_registry_reads.py asks its own)
 for mode in --plan --compile-plan --unit-plan --lint-plan --script-test-plan; do
   rm -f "$hp/ran"
-  (cd "$hp/wt" && bash "$hp/clone/scripts/hooks/pre-push" "$mode" < /dev/null > /dev/null 2>&1)
+  (cd "$hp/wt" && "$hp/clone/scripts/hooks/pre-push" "$mode" < /dev/null > /dev/null 2>&1)
   check "a $mode query from another checkout runs the copy asked of, never hands over" "old" \
     "$(cat "$hp/ran" 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"
 done

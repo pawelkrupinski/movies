@@ -1,430 +1,435 @@
-#!/usr/bin/env bash
+#!/usr/bin/env python3
 # Purpose: Pre-push: the checks that fail CI in seconds, run here in seconds, for what this push changes
-# PRE-PUSH: the checks that fail CI in seconds, run here in seconds, for what this push changes.
-# (The selection functions named below -- plan, js_quality_paths, lint_plan, is_shell_path, ... -- are Python's:
-# scripts/pre_push.py over scripts/lib/pre_push_{paths,plan,units,lints,modes}.py; the checks too, scripts/lib/pre_push_hook/checks/pre_push_registry.py.)
-#
-# About one CI failure in nine over four weeks (2026-08-27 → 09-24) was a lint or a generated
-# artefact: nothing a ten-minute pipeline needed to discover. Each check below runs only when the
-# push touches the paths it guards, so a typical push costs a few seconds and a Scala push well
-# under a minute on a warm build.
-#
-# BACK BEFORE LANDING (the owner, 2026-12-06: `identity`, `itidentity`, `itrest` and `eslint` caught 4.2 / 1.3 / 2.2 / 0.2 per
-# 100 changes and ~10 Main reds escaped since the move; Main still runs them too).
-# AFTER LANDING, ON MAIN (the owner, 2026-12-03, from agentctl's `analyze --type check --verdict`: 0.4-1.4 real catches
-# per 100 changes, each also a Main or Identity takes red, 0 silent escapes; 0 catches for `drift` and `identitydrift`):
-# `snapshot`, `driftguards`, `actionlint`, `drift` and `identitydrift` below are NEVER SELECTED -- not for a push, a landing dry run (--range, --checks-only) or the landing check -- unless
-# PREPUSH_AFTER_LANDING="<checks>" (or `all`) asks for them by name (pre_push_plan.AFTER_LANDING). Main's rows run each
-# after landing, as gate rows: test (worker-identity / worker-identity-2 / heavy1 / heavy2 / rest), integration-test
-# (rest / identity), e2e (corpus)'s ESLint, test (heavy1)'s snapshot stamp, roster drift and actionlint, commit rules,
-# Identity takes' takes-drift rows. scripts/land-precheck asks for `driftguards` and `actionlint` (seconds a change),
-# so a commit message the commit rules would refuse is still mended before the queue. As the page area and e2e (rest)
-# before them (2026-11-17, "B1"). The checks:
-#
-#   `eslint`      web/src/main/assets/js/**, web/src/page/resources/**/*.js, eslint.config.js, eslint-rules/** (the repo's own rules), package*.json + page-tests-playwright/tests/*.ts + lint-flake-patterns*.mjs (the page-spec flake lint)
-#   `jsquality`   THE JS/TS QUALITY RATCHET (CLAUDE.md, "Code quality ratchets"), on a change to the production JS/TS
-#                 (web/src/main/assets/js/**, infra/version-dashboard/src/**), its baseline or the measure (js_quality_paths):
-#                 scripts/js-quality-report --check measures it (scripts/js-quality/ratchet-areas.tsv; ESLint + sonarjs,
-#                 jscpd, dependency-cruiser and the /* global */ graph, ~2-3 s) and scripts/ci/js_quality_ratchet.py holds
-#                 it to test/resources/js-quality-baseline.tsv -- no new function, file, clone set, module or cycle past a
-#                 limit (cognitive / cyclomatic 10, inner defs 2, function 50 lines, file 500, clones 50 tokens, fan-out 9,
-#                 D 0.20, no cycle), no frozen row rising -- and the baseline grows only in a commit carrying the kind's
-#                 trailer (`Complexity:`, `Length:`, `Duplication:`, `Coupling: <why>`; scripts/js-quality-report --update
-#                 writes it; falls need none). Tests, page tests, Playwright and scripts are reported, never gated: they
-#                 select no check. Its tools: `npm ci` once per lock, outside the tree in ~/.cache/kinowo/js-quality (npm or node missing BLOCKS)
-#   `pyquality`   THE PYTHON QUALITY RATCHET (CLAUDE.md, "Code quality ratchets"), on a change to a Python tool under
-#                 scripts/, .github/scripts/, infra/bin/, infra/nix/bin/, infra/nix/files/, android/ or ios/scripts/ (a .py, or an
-#                 extension-less file with a python shebang), its baseline, the
-#                 measure or pyrightconfig.json (py_quality_paths): scripts/py-quality-report --check measures every one
-#                 (stdlib ast + tokenize: cognitive / cyclomatic 10, inner defs 2, function 50 lines, file 500, clones 50
-#                 tokens, fan-out 9, no import cycle; ~1 s) and strict pyright over the push's own .py files, and
-#                 scripts/ci/py_quality_ratchet.py holds them to test/resources/py-quality-baseline.tsv -- no new row
-#                 past a limit, no frozen row rising, a new file with no type error -- the baseline growing only under the
-#                 kind's trailer (`Complexity:`, `Length:`, `Duplication:`, `Coupling:`, `Typing: <why>`). Self-tests
-#                 are reported, never held. Pyright: `npm ci` once per lock, outside the tree in ~/.cache/kinowo/py-quality
-#                 (npm or node missing BLOCKS)
-#   `mobilequality` THE SWIFT AND KOTLIN QUALITY RATCHETS (CLAUDE.md, "Code quality ratchets"), on a change to a .swift
-#                 under ios/, a .kt / .kts under android/, their baselines or the measure: scripts/mobile-quality-report
-#                 --check measures both (pinned lizard: cognitive / cyclomatic 10, function 50 lines, file 500, clones 50
-#                 tokens; ~2 s) and scripts/ci/mobile_quality_ratchet.py holds the production code (ios/Kinowo/, an
-#                 android/ module's src/main|tuning|noTuning) to test/resources/{swift,kotlin}-quality-baseline.tsv under
-#                 the kinds' trailers. Its venv: scripts/python-venv, once, in ~/.cache/kinowo-python-venvs (a venv that
-#                 cannot be built BLOCKS)
-#   `configquality` THE NIX, TERRAFORM AND TWIRL-MARKUP QUALITY RATCHETS (CLAUDE.md, "Design rules"), on a change to a .nix, a
-#                 .tf, a template under web/src/main/twirl/, their baselines or the measure: scripts/config-quality-report
-#                 --check holds every file to 500 lines and no clone group of 50+ tokens past
-#                 test/resources/{nix,terraform,twirl}-quality-baseline.tsv under the `Length:` / `Duplication:` trailers
-#                 (python3 only; a missing one BLOCKS). A template's inline <script> is production JS: `jsquality`
-#   `nosync`      THE NO-`synchronized` RATCHET (CLAUDE.md, "Design rules"; the owner, 2026-12-01), on a change to any .scala, .kt, .kts or
-#                 .java file, its baseline or the measure: scripts/nosync-report --check holds each file's monitor uses
-#                 (`synchronized`, wait / notify; locks constructed) to test/resources/synchronized-baseline.tsv, which only falls;
-#                 no trailer admits a `synchronized`, a lock rise needs `Design:`.
-#   `shellgate`   THE SHELL MIGRATION GATE (CLAUDE.md, "Design rules"), on a change to a shell tool, an extension-less
-#                 one or a workflow / composite action (its `run:` blocks are shell, held to `run-lines` 15 as well): scripts/design-rules/shell_gate.py check -- a shell tool past a limit of design-rules.tsv (150 code
-#                 lines, 10 decisions a body, a function of 50 lines, nesting 4) is migrated to Python, never admitted;
-#                 today's are frozen in test/resources/shell-baseline.tsv, rows that only fall (no trailer raises one)
-#   Every ratchet (jsquality, pyquality, mobilequality, configquality, shellgate, sbt's quality and coupling, the design rules) also
-#                 REFUSES A FALL ITS BASELINE DOES NOT RECORD (THE FALL LOCK, baseline_ratchet.refused_falls): the
-#                 refusal names the update command; a fall needs no trailer
-#   `drift`       the generated roster chain (scripts/ci/generated-artefacts-drift.sh)
-#   `snapshot`    the read-model snapshot's input stamp (scripts/read-model-snapshot-inputs.sh)
-#   `sbt`         NoWallClockInTestsSpec, NoWallClockInClientsSpec, the two Grafana metric-coverage
-#                 specs and NoSilencedGhCurlSpec, in ONE sbt run, on any Scala or dashboard change, any
-#                 script or workflow under scripts/, .github/ or infra/, or any file a lint-registry row says its spec
-#                 reads (the Dockerfile, the AOT class list, host-memory.json, a fixture: THE ARTEFACT READERS, every
-#                 spec reading a checked-in or generated artefact, held to its row by lint_registry_reads.py) -- plus, on any change under scripts/,
-#                 .github/, .claude/, CLAUDE.md, build.sbt, project/ or */src/test|it/ (`--lint-plan`, ~30 s warm),
-#                 the repo-reading lint specs whose rows read what the push changes (each row: what its spec opens,
-#                 and its own code): the deploy/ specs and the No*/*Lint* source lints, bar the
-#                 ones listed at lint_plan that boot a server -- those reading the GitOps manifests too, once
-#                 infra/bin/fetch-gitops has put them in place (GitHub unreachable: the push BLOCKED, never
-#                 checked against stale manifests); `lintspecs` skips just those -- and,
-#                 ahead of them in that same run, the Test/It/Page configs of every module the push
-#                 touches and every module depending on one (`sbt compile` skips them all: f20a6b5dd
-#                 broke worker/It/compile and only CI saw it). `--compile-plan` prints that list.
-#                 AND THE COUPLING RATCHET (CLAUDE.md, Design rules), in that same run, when the push touches a deployed
-#                 module's src/main, the build or the ratchet (coupling_paths): `couplingReport` measures the production
-#                 code's coupling from Zinc's record (project/Coupling.scala; ~2 s warm) and scripts/ci/coupling_ratchet.py
-#                 holds it to NO package cycle (any cycle edge refuses, naming its class references; no trailer
-#                 excuses one) and to test/resources/coupling-baseline.tsv -- no new cross-module edge kind, package
-#                 Ce past its row, class fan-out or package distance D past its frozen row or the limit (9; 0.20 for a package of 8+
-#                 types; only an exemption, test/resources/coupling-exemptions.tsv, admits a new one), package edge into a higher layer or, inside
-#                 an ordered layer, a higher rank, package without its layer or rank (test/resources/coupling-layers.tsv)
-#                 -- and the baseline grows, and the layer table loosens (an `allow` row, a moved layer or rank), only
-#                 in a commit carrying `Coupling: <why>` (scripts/coupling-report --update writes the baseline; falls
-#                 need no trailer; a frozen class cut into pieces freezes them at their own values under
-#                 `Coupling: split of <X>` when they take over X's code and reference nothing X did not,
-#                 test/resources/coupling-fanout-refs.tsv, the classification test/resources/coupling-collaborators.tsv).
-#                 PREPUSH_SKIP=coupling skips just it.
-#                 AND THE CODE-QUALITY RATCHETS (CLAUDE.md, "Code quality ratchets"), in that same run, when the push
-#                 touches a deployed module's src/main Scala, the `quality` module, a quality baseline or the ratchet
-#                 (quality_paths): `quality/runMain quality.QualityReport` measures every production method's
-#                 complexity from its source (scalameta) and scripts/ci/quality_ratchet.py holds it to
-#                 test/resources/complexity-baseline.tsv -- no new method past a limit (cognitive 10, cyclomatic 10,
-#                 inner defs 2), no frozen row rising -- and its length to length-baseline.tsv (method 50 lines, file
-#                 500), and its clone groups (PMD CPD, 50+ tokens, beside the parse: ~7 s together) to
-#                 duplication-baseline.tsv -- no new group, no group gaining a copy -- and its MIXED methods (an effect
-#                 and cyclomatic 3+ in one: `sbt effectSites` reads the effect sites from the class files,
-#                 project/MixedEffects.scala) to scala-mixed-baseline.tsv; a baseline grows only in a commit
-#                 carrying its trailer (`Complexity: <why>`, `Length: <why>`, `Duplication: <why>`, `Design: <why>`;
-#                 scripts/quality-report --update writes them; falls need no trailer); the declared data tables
-#                 (test/resources/quality-data-tables.tsv: hand-written literal tables, measured as no method and no
-#                 source lines) must each read as data -- no def, branch, lambda or block -- and a row added carries
-#                 `Length: <why>`. And THE NAMING LINT
-#                 (scripts/design-rules/naming_lint.py, seconds): two top-level types of one package named with the same words
-#                 in another order refuse the push; a NEW type named for an action (...Apart, ...Plans, ...Reads) with
-#                 at most one public def is warned about. And THE DESIGN RULES (scripts/design-rules/design_check.py
-#                 --languages scala): the Scala names' frozen suffix / abbreviation rows (test/resources/design-baseline.tsv).
-#                 `jsquality` and `pyquality` run the same two over their own language, with the general rules'
-#                 collaborator-only fan-out, distance, layers, data guard and design lint (CLAUDE.md, "Design rules").
-#                 PREPUSH_SKIP=quality skips just it
-#   `dashboards`  infra/test/test_dashboards.py — the Grafana dashboards' structure and queries,
-#                 the CI check `Stage NixOS closures` runs (well under a second)
-#   `metricalerts` infra/test/test_metric_alert_coverage.py — every kinowo_* metric family and recording rule is read by
-#                 an alert or has a row (metric, reason, owner) in test/resources/metrics-without-alerts.tsv; on a change
-#                 to the rule files, the Grafana alerts, the metric catalogue (what a new registration regenerates), a
-#                 metrics source (`*/src/main/*etrics*`), a fleet exporter (an infra/nix *.sh/*.nix or scripts/ci/*.py
-#                 echoing `# TYPE kinowo_`) or the TSV; and infra/test/app_metrics_absent.py, the generated absent-metric alerts
-#                 current with the alerts they guard. Its PyYAML comes from the pinned venv scripts/python-venv builds
-#                 once (about a second)
-#   `catalogue`   scripts/tool_catalogue.py --check (about 2 s), on a change to any file docs/tools.md is rendered from -- a tool,
-#                 a workflow, a git hook, CLAUDE.md, a skill, scripts/tool-catalogue/ or the page itself: the paths are the
-#                 catalogue's own definition (scripts/lib/tool_catalogue_inputs.py), not a list. The page went stale on
-#                 main twice on 2026-11-29 with only the self-test (selected by a hand list of globs) to catch it
-#   `scripttests` scripts/run-script-tests --changed <base>, on any change under the script-test roots (scripts/,
-#                 .github/scripts|actions, android/scripts, ios/scripts, infra/bin, data) or matching a glob a self-test
-#                 declares it reads (`run-script-tests --reads`: every workflow, .py and Scala spec): only the self-tests
-#                 whose test, tool, a file they name, or one they read the push changed -- this hook's own test among them (it names
-#                 install-hooks.sh and hooks-path.sh), since a new check changes what the hook plans; and the
-#                 floor bash 3.2 the tools promise to run on, in its own scope (run-script-tests' FLOOR: the bash the
-#                 push touches parsed by it and its added lines held to 3.2, the self-tests of those bash files run
-#                 under it instead of natively, in the same run; `--changed <base> --floor "$(scripts/floor-bash)"`: a Mac's
-#                 /bin/bash, on Linux -- ci-runner's landing checks -- the GNU 3.2.57 `scripts/floor-bash --install`
-#                 builds; none BLOCKS, PREPUSH_SKIP=floor skips it); and, Docker running, beside them on Linux
-#                 (`--linux`, CI's ubuntu-26.04; PREPUSH_SKIP=linux skips it) -- unless the hook already runs on Linux
-#                 (ci-runner's landing checks: the native run is the Linux one). Opt-in, PREPUSH_STRESS=N: the
-#                 concurrency-heavy self-tests the push selects (`# script-test-stress:`) run again N times at once
-#                 beside a CPU burner a core (run-script-tests' STRESS) -- minutes of CPU, past the landing budget,
-#                 so never by default; a run selecting one says so
-#   `actionlint`  changed workflow files (with shellcheck over their `run:` blocks), and changed
-#                 composite actions' `run:` blocks (scripts/ci/shellcheck-action-runs.sh)
-#   `shellcheck`  changed *.sh, hook scripts and extensionless tools with a shell shebang (pre_push_paths.is_shell_path) —
-#                 fails only on warnings the push ADDS, so a file that was already noisy can still be edited
-#   (no `oldrefs` check: identity-slice's old-ref compile, scripts/identity-slice-old-ref-test.sh, runs after landing, on
-#                 Main's `identity-slice old-ref compile` row -- the owner, 2026-11-21, "(5)": it caught 1 change in 27
-#                 landing checks, at a p90 of 20 min)
-#   `itrest` `itidentity` `e2ecorpus`  THE HEAVY ROWS, in the landing check only (PREPUSH_HEAVY_ROWS=1, precommit-check.yml's
-#                 `check (rest)` job, after its sbt check): Main's `integration-test (rest)` and `(identity)` (`IT_ROW=<row> sbt itAll`,
-#                 against a throwaway MongoDB, $PREPUSH_HEAVY_MONGODB_URI: theirs alone; AFTER LANDING since 2026-12-03, above:
-#                 the landing check starts no MongoDB for them any more) and, with the identity row, `e2e (corpus)`
-#                 (`sbt e2eCorpus`), selected by the paths each row can move (pre_push_plan.heavy_rows). 8 of Main's 14
-#                 code reds in the five days to 2026-10-30 were in rows nothing ran before main (ci-failures-2026-10-30
-#                 §2.1). Never on the laptop: off CI the variable is unset and none is selected. `e2e (rest)` is no longer
-#                 one (the owner, 2026-11-17, "B1": 0 failures in 95 landing checks, 303 runner-min a week): it runs
-#                 after landing, on Main, as the page tests do
-#   `basic`       NOT a check of its own: scripts/hooks/local-tests.txt's `basic` lines (all test configs compiled, the
-#                 IntegrationTest compiles, FilmScheduleEndToEnd + ReadModelSnapshot, the worker's DocCommentPlacement,
-#                 RegisteredCollectionLists and deploy specs) ride the `sbt` check's one sbt run, whenever it runs --
-#                 the basic tests before every merge (once the merge queue's pre-check list)
-#   `identity`    (AFTER LANDING since 2026-12-03, above) local-tests.txt's `identity` lines, on a change to the identity paths (pre_push_paths.IDENTITY) or to what the
-#                 identity specs read by class alone, common's production code and the testkit (is_identity_reach_path): the identity
-#                 specs that run in under 15 min on the laptop (measured there); convergence and the takes measure
-#                 are main's CI's. FIRST, its `first` line: SLICE ANSWER COVERAGE (scripts/identity-slice-coverage,
-#                 ~30 s warm, ~2.5 min under load) -- every pinned slice case and drift slice replayed at the pushed code, every request one
-#                 asks that its fixture lacks named at once with the `--repin` line that pins them all from their
-#                 recordings (Unmatched C's new searches turned main red twice, #2180, found a case at a time). Through scripts/sbt-warm, warm. Only the specs the change can reach, over the
-#                 countries it can reach (TEST-IMPACT SELECTION, select_identity_tests; proof: identity-impact-check).
-#                 The population walk (PopulationMonotonicitySpec) is judged AGAINST THE MERGE BASE: a slice whose flips
-#                 differ from the known rows is walked again with the base's code (scripts/ci/population-walk-diff), and
-#                 only a flip the base lacks (or a known row cured) refuses -- the listing, slice and chain named
-#                 Its rows are kept per digest of its code and data (sbt identityWalkDigest) and per slice content:
-#                 a change leaving both as a checked commit had them walks only the slices whose files differ
-#   (no `page` check: the page specs and the Playwright rows run after landing, on Main's `page-tests-*` rows -- the
-#                 owner, 2026-11-17, "B1": 0 failures in 14 landing checks, ~23 min each. scripts/page-tests-local runs
-#                 them on the laptop, by hand, for a UI change)
-#   `identitydrift` scripts/identity-drift-ci --for-red <run>, on a push to main whose commits carry `Fixes-Red: <run>` (and no
-#                 `Red-Unrelated:`) and touch a drift path (.github/identity-drift-paths.txt): the red's own failed
-#                 `takes-drift (<country>)` rows, run drift-only on CI, ~12-16 min. A
-#                 fix no better than the red in any row, or worse in one, refuses the push (a partial fix lands): a
-#                 "fix" for a drift red is judged on the red's rows before it lands, not ~48 min after on main
-#                 (convergence-failures-2026-10-29 §7.2: two refuted fixes, 52 fixer launches).
-#                 A red with no failed drift row has nothing to judge; a run that could not be made warns and passes
-#                 (nothing heavy runs on the laptop either way). Not from a CI job (agentctl's remote checks): said so.
-#                 AND A CHECK'S BIRTH LANDS GREEN: a push touching the gate itself (.github/identity-drift-gate-paths.txt:
-#                 the drift-check script, the replay harness, the flip predicate, the allow-lists), or carrying
-#                 `New-Check:` and touching a drift path, runs every drift row against main's newest run
-#                 (identity-drift-ci --against main): a row worse than main's refuses the push
-#   `newchecks`   scripts/ci/gating_checks.py lint, on a change to a workflow, the gating-checks registry or this hook: every
-#                 job, runner label and gate workflow THE GATE reads is registered, a new one `unproven` (with its owner)
-#                 until a green run proves it (`prove`). The red gate below holds no push for a run red only in unproven
-#                 checks: A NEW CHECK GATES ONLY ONCE IT HAS BEEN GREEN (ci-failures-2026-10-30, recommendation 5)
-#   `estimates`   scripts/ci/estimate_lint.py, on a change to a docs/design/*.md or the lint: a RATCHET (--check) over
-#                 estimate lines ("expect", "~N MB", "saves", "N% faster") with no `probe:` within 3 lines, frozen in
-#                 test/resources/estimate-baseline.tsv: a new one is refused, a fall must be recorded -- CHECKABLE ESTIMATES
-#                 (the owner, 2026-12-03, refused 2026-12-06; CLAUDE.md, "Design rules": the probe command, its measured base)
-#   `schedules`   infra/nix/files/scheduled_dispatch.py check, on a change to a workflow or the external scheduler's
-#                 generated schedule: monitoring-1's dispatch timers are generated from the workflows' own crons
-#                 (scheduled-workflows.json), and every covered workflow treats the scheduler's repository_dispatch as
-#                 its schedule (under a second)
-#   `allowlists`  scripts/ci/commit_rules.py allowlists over the pushed commits, on a change to a registered allow-list
-#                 (.github/allow-lists.txt) or the ratchet itself: a row lands only with its check's birth (`New-Check:`,
-#                 the row TEMPORARY with an owner and when it goes); otherwise a list only shrinks
-#   `ios`         scripts/ios-compile-check.sh (app target + XCUITests, Mac and Linux SwiftPM; fails on a concurrency
-#                 diagnostic) on ios/** — this one
-#                 is minutes, not seconds, and only runs for iOS pushes
-#   `driftguards` scripts/ci/commit_rules.py driftguards over the pushed commits, on a change to the identity paths, worker/src/main or
-#                 the drift harness (is_drift_path), or on any pushed commit carrying `Fixes-Red:` (CI judges every one): a commit fixing a drift or flip red (`Fixes-Red:` and a message
-#                 about drift/flips) lands with its drift slice (test/resources/fixtures/drift-slices/, cut by
-#                 scripts/identity-slice --emit-drift-slice) or `Drift-Slice: none -- <why>`; a red fix changing
-#                 resolver or agreement RULE code names the design
-#                 doc that measured it (`Identity-Design: <doc>`; red fixers fix incremental state, not rules -- the
-#                 owner, 2026-10-29); and a change to the drift harness
-#                 (IdentityDrift, IdentityLiveDrift, TakeFlips, identity-drift-check.sh) carries its self-test in the same
-#                 commit (IdentityDriftSpec, CorrectionFlipReplaySpec, TakeFlipsSpec, the check's test) or
-#                 `Drift-Harness-Refactor: <why>`; and a change to what the worker serves over time (the model's
-#                 input gate, holds, settle, asks) ships its gauges/alert in the same commit or names the earlier
-#                 push's commit that did (`Gauges-Shipped: <sha>`; else `Gauges: none -- <why>`). Seconds: git only
-#   `puremove`    scripts/pure-move-check <sha>^..<sha> over each pushed commit carrying `Pure-Move: verified`, whatever it
-#                 touches: a commit claiming to be a pure move (files, packages and classes renamed, nothing else, so no
-#                 take can move and scripts/identity-what-if has nothing to measure) is one. The trailer is optional --
-#                 identity-what-if runs the check itself -- and verified only when present. Such a commit's paths select
-#                 no `identity` area and no identity heavy rows (A VERIFIED PURE MOVE OWES NO IDENTITY AREA, below);
-#                 the commits without the claim still do. Seconds a commit
-#   `stampcarry`  scripts/identity-stamp-carry verify over the pushed range, on a change to the stamp carry table
-#                 (test/resources/identity-stamp-carry.tsv; project/StampCarry.scala): every row the push adds or changes
-#                 is proven again -- its pure-move-check re-run, or its recorded identity-what-if verdict (every country,
-#                 every family, no take moved) re-read, for exactly the row's base and head, and both digests made again
-#                 by the build over those commits' trees. A row it cannot prove refuses the push: a carried stamp keeps
-#                 every worker's stored families on the next boot, so only a proven-equivalent change may carry one.
-#                 Seconds when the rows' trees are compiled (propose compiled them), a compile a tree when not
-#   `flipbacklog` THE FLIP BACKLOG IS COMPLETE (Main #2515: 97d260d67 committed the Ratzeburg Grinch drift slice with its
-#                 `drift` row alone; PopulationMonotonicitySpec failed main on four A -> B -> A takes no `population` row
-#                 named, and a slice changed alone selected no check at all), on a change to the flip backlog, the
-#                 struck flips, the drift-gate seeds, a drift or identity slice, or its judge: every slice the change
-#                 brings (its files, or its `population` rows, differ from the merge base's:
-#                 scripts/ci/population_walk_diff.py changed-slices) walked with PopulationMonotonicitySpec.main through
-#                 scripts/sbt-warm, and judged on the known rows alone, as main's spec judges it (judge-walk): a flip no
-#                 row names refuses with the row to add, as do a cured row, a rule contract breach and a failed walk.
-#                 No slice brought (a seeds-only explorer filing): no sbt, a second. Else ~3 s a slice warm
-#   `judgements`  scripts/ci/identity_judgements_lint.py on identity-judgements.tsv, the expected
-#                 matches and hard clusters: the judgements are well formed and the files leaning on
-#                 them agree. A judgements change is also read against the takes the newest Identity
-#                 model convergence legs served (their diagnostics artifacts, cached per run): a take
-#                 the push newly calls wrong that no known-wrong row tolerates fails here, not in the
-#                 leg after the push (911d8f486)
-#
-# WHAT IS CHECKED is the pushed commit's tree: in place when the checkout is that tree, else in a
-# temporary worktree of it (cold, so an sbt check there takes minutes, not seconds). The same
-# temporary worktree is used when an sbt check would share target/ with a live sbt in the
-# checkout (e.g. the DevPanel's `sbt web/run`): two compilers over one classes dir race.
-#
-# RED BUILDS GATE EVERY PUSH TO MAIN. Before any path check: when the newest COMPLETED run on main of a
-# gating workflow (Main, Identity model convergence and Identity takes, the owner's gate of 2026-10-27 and 2026-11-08; a cancelled run says nothing
-# and is passed over) is red, the push lands only as a fix for it — every pushed commit carries a
-# `Fixes-Red: <run>` trailer naming a run of the current red episode (A FIX MATCHES THE RED, below) — except a commit touching no production path
-# (*/src/main/, conf/, build.sbt, project/, infra/nix/, infra/kubernetes/, Dockerfile): tools — scripts, docs,
-# skills, tests, fixtures, CI tooling — land while red (user, 2026-10-14). On 2026-10-13/14, 50 of 96 identity commits
-# landed while Identity model convergence was red: 3f11e2cc3's wrong switches hid behind a DE red for six
-# hours, and three gates and label batches each turned it red again. One `gh run list` a workflow, each
-# bounded and tried $PREPUSH_GATE_ATTEMPTS (3) times; gh, curl or jq NOT INSTALLED blocks, as any missing tool does
-# (BYPASS below).
-# THE GATE FAILS CLOSED: a gate it cannot read -- no token, an API error, no answer in time -- may be red, so a push with
-# a production commit in it is REFUSED, saying how to hand the hook the token; a tools-only push lands, as it would
-# while red. 2026-10-27 08:05Z: a gate skipped for want of a token let agentctl's waiting processor push onto a red Main.
-# Bypass: PREPUSH_SKIP=redgate. NOT gating: the Identity findings report (a recording's own suspects and
-# corpus-shape findings, red after 3 days untriaged) -- no push makes or mends a recording's data.
-#
-# A STRANDED TRAILER REFUSES EVERY PUSH TO MAIN, green or red, a dry run (--checks-only, --fast-only) too: a pushed
-# commit's `Fixes-Red:`, `Red-Unrelated:`, `New-Check:`, `Retires:` or `Pure-Move:` line outside the message's closing trailer block
-# (a paragraph of its own above `Co-Authored-By:`) is prose to git's trailer parser, the only reader the red gate and
-# agentctl's red bookkeeping have. 38 of main's 204 Fixes-Red commits from 2026-10-20 to 11-02 had theirs there: Main
-# #2164's and #2547's fixes landed unlinked, the reds stayed open and fixers were sent at them again; 2 of 2026-11-19's 3
-# `Pure-Move:` claims were never checked, and paid the identity area a pure move owes none of. Bypass:
-# PREPUSH_SKIP=trailers.
-# FROZEN RATCHET ROWS WARN (never refuse; no selected check, no plan entry): after the trailer lint, on a push to main,
-# scripts/ci/frozen_rows_warn.py lists the frozen rows of every ratchet (scripts/ci/ratchet_specs.py) that sit in files the push
-# touches and did not fall -- FIX RATCHETED CODE IN THE AREA YOU TOUCH (the owner, 2026-12-07; CLAUDE.md, "Design rules"); ~2 s.
-# A MISPLACED TRAILER WARNS (never refuses): any known key (scripts/ci/trailers.py KNOWN_KEYS -- Coupling, Complexity,
-# Duplication, Length, Pure-Move, Fixes-Red, Identity-Design, Drift-Harness-Refactor) on a line git reads no trailer
-# from is named with its commit and line number, before a ratchet refuses the push as if no trailer was given.
-#
-# THE KNOWN-RED BASELINE: with $PREPUSH_BASELINE_DIR set (agentctl sets it), a check that fails is held against the push
-# only when it fails in a way plain main does not. `<dir>/<base commit sha>` is the hook's own output of the same checks
-# on the base's tree, its first line `pre-push baseline <base commit sha>` (agentctl's `land` writes it when a change's
-# dry run fails: `--checks-only` over main's tree on top of the change). A failing check whose failure lines (the strong
-# markers -- *** FAILED, [error], Error:, assertion, exit code, FAILED -- else every line, normalized: no timestamps,
-# temp paths, shas or numbers) ALL appear in that check's failure on the base is KNOWN RED: said, not blocking. A
-# change that fixes one simply passes it. FAIL-CLOSED: no file for the push's base, a file without that first line, or
-# more than one pushed range, and every failing check blocks as ever. A stall is never known red. Without the variable,
-# nothing changes (2026-10-27: every land failed on main's own breakage, the fix included).
-#
-# REUSE: a push of a tree that already passed -- same tree, base, changed paths, hook, red-gate state and PREPUSH_SKIP --
-# skips the path checks (THE REUSE, below; the key kept in ~/.cache/kinowo-prepush). Anything different runs them all.
-# PREPUSH_NO_REUSE=1 runs them regardless.
-#
-# NO STEP HANGS: each check runs under a no-progress bound (scripts/stall-watch): no CPU in the hook's processes, no
-# log written in its temp dir and no progress from scripts/sbt-warm (KINOWO_PROGRESS_FILE: a kept sbt server's work is
-# no CPU of the hook's) for $PREPUSH_STALL_SECONDS (1200) ends the check's processes and fails it with
-# `pre-push STALLED: <check>`, and the hook with exit 75 -- THE STALL SIGNAL, which scripts/sbt-warm gives too (its
-# own bound, 600 s, fires first inside an sbt step). 2026-10-27: a land's hook sat 2.5 h in one sbt-warm call, the
-# landing lock held, five lands behind it.
-#
-# BYPASS: `git push --no-verify` skips the whole hook. `PREPUSH_SKIP="ios sbt" git push` skips
-# the named checks.
-#
-# A MISSING LOCAL TOOL BLOCKS THE PUSH, saying how to fix it -- never a skip (user, 2026-10-21: an agent's push, sbt off
-# its PATH, skipped the sbt check and landed unchecked). sbt and a java that runs (sbt), shellcheck,
-# actionlint, npm (eslint), python3 (drift, dashboards, judgements, metricalerts) and the drift's timezonefinder and metricalerts' PyYAML (the
-# pinned venvs scripts/python-venv builds by itself; blocked only when it cannot), gh (judgements; the
-# red gate); the red gate unread blocks a production
-# push (THE GATE FAILS CLOSED, above). What stays a WARNING is what lies outside
-# this machine's install: an external service unreachable (a served-takes download) and a Docker or Xcode that is not RUNNING/selected (scripttests --linux, ios: CI runs
-# both). Not the GitOps manifests: their fetch failing BLOCKS (the checkout left behind is stale, and specs passed or
-# failed against it).
-#
-# INSTALL: scripts/install-hooks.sh (sets core.hooksPath=scripts/hooks, which every worktree of
-# this clone shares; the path is relative, so each worktree runs its own checkout's hook).
-# An ABSOLUTE path (an IDE rewrote it three times on 2026-10-14) is warned about, and the hook it names
-# hands over to the pushing worktree's own copy, so a stale root checkout never judges a worktree's push.
-#
-# DRY RUN / TEST: `scripts/hooks/pre-push --plan < paths` prints the checks a list of changed
-# paths selects, without running them (scripts/hooks/pre-push-test.sh). `--fast-only A..B` is the `waiting` batch's
-# combined check at green (each change was checked alone, on an older main, before it joined; the rebase writes the
-# combined tree no member saw): the red gate is not judged
-# and only the `sbt` check runs -- every test config compiled, the lint specs, and local-tests.txt's `fast` set instead
-# of `basic`; no area tests -- with the touched files' shellcheck and actionlint checks, and the checks a touched
-# union-merged file selects (THE COMBINED FILES: the rebase wrote it, no member checked it; e.g. `judgements`). Its pass is stored like any (THE REUSE), and a push with PREPUSH_REUSE_FAST=1 (agentctl's
-# batch push) of the same tree on the same base reuses it after judging the red gate. `--verify-only A..B` is agentctl's
-# COMBINED-TREE VERIFICATION (the owner, 2026-11-16, "but always recompile and unit test"): a change fully checked on an
-# older main A, rebased onto a main that moved with no file overlap, so A..B is what landed since plus the change --
-# the --fast-only set over those paths, plus the unit tests of every module they touch (`--unit-plan < paths` prints
-# them; the worker's are its `rest` unit row -- its identity row is the `identity` area's, its heavy rows no unit
-# stage's -- and any worker identity-row spec the paths change, by name; through the kept server narrowed to the
-# classes the combined change reaches, test_impact, joined by the tests in ANY module a test-side reader of a changed
-# file reaches: `--unit-universe`), plus the self-tests holding repo-wide files
-# to a rule (`run-script-tests --readers`) when those paths touch what they read. `--checks-only A..B` is `--range A..B` without
-# the red gate: every check, judged as a push to main whatever main's state -- what `agentctl land` runs on the
-# `waiting` branch while main is red (the gate is judged again when that branch is pushed). `--range A..B` runs the
-# hook for the commits in A..B (diffed from their merge-base) instead of reading git's stdin.
-# A `--range` DRY RUN NEVER STOPS AT THE RED GATE (2026-12-03: three lanes' sbt ratchet failures -- coupling, quality, mixed --
-# surfaced only as a landing check's `check (rest): sbt` rejection 1-2 h later, because the dry run on a red main refused at the
-# gate before running any check): it judges the gate as a push does, runs EVERY selected check, and says a refusal LAST, as its
-# own line (`dry run: the RED GATE REFUSES this push; checks failed: ...` or `; the checks that ran are clear`), exit nonzero for
-# the refusal or any failed check. A REAL push keeps the gate first and final: refused, no check run, no bypass but PREPUSH_SKIP=redgate.
-# `--check NAME [A..B]` runs the ONE check NAME as `--range` judges it (default range origin/main..HEAD), exit nonzero when it fails; an
-# unknown option or check is refused (64), never a silent pass. Every check's sub-steps all run and report (pyquality: the report AND the design rules).
-# `PREPUSH_RATCHETS_ONLY=1` (with PREPUSH_ONLY=sbt, --checks-only: scripts/land-precheck's `ratchets` step) runs the `sbt` check's
-# coupling / quality / mixed reports and ratchets alone, no test compiles, lint specs or basic set; nothing selected, nothing run.
-set -uo pipefail
-# No bytecode into the checkout, from any check: the checks run `python3 scripts/design-rules/...`, `scripts/ci/...` and the
-# like beside run-script-tests, and a __pycache__ one leaves (scripts/design-rules/) is a leftover its tree check fails as
-# POLLUTE on whichever test it blames. One export here covers every child (`python3 -I` ignores it: the isolated launches pass -B).
-export PYTHONDONTWRITEBYTECODE=1
-# THE HOOK IS PYTHON'S (scripts/pre_push.py over scripts/lib/pre_push_hook/): which checks, compiles, lint specs and
-# tests a list of paths selects (every plan mode), and the run itself -- what is pushed, the range rules, the red gate and
-# the stranded trailers (scripts/lib/pre_push_hook/pre_push_gate.py), the known-red baseline, the reuse, the check loop with its
-# watchdog, every check (scripts/lib/pre_push_hook/checks/pre_push_registry.py) and the verdict lines (scripts/lib/pre_push_hook/pre_push_run.py; its process
-# keeps this hook's path on its command line, which agentctl finds a push's hook by). This entry only answers a plan
-# mode, hands a push over to the pushing checkout's own copy, and execs the run.
-PrePushHook="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
-PrePushPy="${PrePushHook%/*}/../pre_push.py"
-plan_mode() {
-    # ── a plan mode: the copy asked answers it, never handed over ── (pre-push-test.sh stamps the hook after this line)
-    exec python3 -I -B "$PrePushPy" "$PrePushHook" "$@"
-}
-# One arm a plan mode: agentctl reads `<mode>)` in this file for the modes it may ask (~/bin
-# lib/agentctl/queuerecheck.py hook_text_modes); one `a|b)` arm hid all but the last.
-case "${1:-}" in
-    --plan)              plan_mode "$@" ;;
-    --compile-plan)      plan_mode "$@" ;;
-    --coupling-plan)     plan_mode "$@" ;;
-    --quality-plan)      plan_mode "$@" ;;
-    --js-quality-plan)   plan_mode "$@" ;;
-    --py-quality-plan)   plan_mode "$@" ;;
-    --identity-change)   plan_mode "$@" ;;
-    --unit-plan)         plan_mode "$@" ;;
-    --unit-universe)     plan_mode "$@" ;;
-    --source-lints)      plan_mode "$@" ;;
-    --lint-plan)         plan_mode "$@" ;;
-    --per-file-lints)    plan_mode "$@" ;;
-    --script-test-plan)  plan_mode "$@" ;;
-    --failure-summary)   plan_mode "$@" ;;
-esac
-# git exports GIT_DIR (and, by setup, GIT_INDEX_FILE / GIT_WORK_TREE) for the repository being pushed — for a
-# worktree, ITS git dir: cleared once, for every check (the temporary checkout's git would read the pusher's).
-unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_PREFIX
-root="$(git rev-parse --show-toplevel)" || exit 1
-# ── The PUSHING checkout's own hook runs, whatever core.hooksPath says ──────────────────────────
-# core.hooksPath=scripts/hooks is relative: each worktree runs its own checkout's copy. Rewritten to an absolute path
-# (three times on 2026-10-14, very likely an IDE's git integration), every worktree's push ran the ROOT checkout's
-# copy — an older hook, judging new work by stale checks. So a hook git runs for another checkout than its own hands
-# over to that checkout's copy. Once only (PREPUSH_DELEGATED_FROM), and never for the dry runs (--range,
-# --checks-only, --fast-only, --verify-only), which name the file they mean; the plan modes were answered above.
-case "${1:-}" in
-    --range|--checks-only|--fast-only|--verify-only|--check) ;;
-    *)
-        if [ -z "${PREPUSH_DELEGATED_FROM:-}" ]; then
-            hooks_path="$(git config --get core.hooksPath || true)"
-            case "$hooks_path" in
-                /*|~*) printf '\033[33m! pre-push\033[0m core.hooksPath is absolute (%s): every worktree reaches that one copy — scripts/install-hooks.sh sets it back to the relative scripts/hooks\n' "$hooks_path" >&2 ;;
-            esac
-            hook_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
-            own="$(cd "$root" && pwd -P)/scripts/hooks/pre-push"
-            if [ "$(cd "$root" && pwd -P)" != "$hook_root" ] && [ -f "$own" ] && ! [ "$own" -ef "${BASH_SOURCE[0]}" ]; then
-                export PREPUSH_DELEGATED_FROM="$hook_root"
-                exec bash "$own" "$@"
-            fi
-        fi ;;
-esac
-unset PREPUSH_DELEGATED_FROM
-# ── end of the hand-over ── (at the line's start: pre-push-test.sh stamps the hook after it)
-# A CI RUN'S REF checks nothing (scripts/lib/pre_push_hook/pre_push_push.py CI_REFS): refs/heads/measure/*, refs/heads/check/* and
-# refs/heads/land/* -- agentctl reads that this hook supports land/ refs by the literal `refs/heads/land/` in this file
-# (~/bin lib/agentctl/queuesubmit.py land_refs_supported), so it stays here, named; scripts/hooks/pre-push-capabilities
-# says it too (`land-refs`), the file agentctl reads first.
-# THE RUN FAILS CLOSED: no python3, and nothing would be selected -- the push BLOCKED (A MISSING LOCAL TOOL)
-command -v python3 > /dev/null || {
-    printf '\033[33m! pre-push\033[0m python3 not found: the selection check cannot run, so the push is BLOCKED (never skipped). Fix: install Python 3 (brew install python) -- then push again (or PREPUSH_SKIP=selection, named in your report).\n' >&2
-    exit 1; }
-cd "$root" || exit 1
-exec python3 -I -B "$PrePushPy" "$PrePushHook" --run "$@"
+r"""PRE-PUSH: the checks that fail CI in seconds, run here in seconds, for what this push changes.
+(The selection functions named below -- plan, js_quality_paths, lint_plan, is_shell_path, ... -- are Python's:
+scripts/pre_push.py over scripts/lib/pre_push_{paths,plan,units,lints,modes}.py; the checks too, scripts/lib/pre_push_hook/checks/pre_push_registry.py.)
+
+About one CI failure in nine over four weeks (2026-08-27 → 09-24) was a lint or a generated
+artefact: nothing a ten-minute pipeline needed to discover. Each check below runs only when the
+push touches the paths it guards, so a typical push costs a few seconds and a Scala push well
+under a minute on a warm build.
+
+BACK BEFORE LANDING (the owner, 2026-12-06: `identity`, `itidentity`, `itrest` and `eslint` caught 4.2 / 1.3 / 2.2 / 0.2 per
+100 changes and ~10 Main reds escaped since the move; Main still runs them too).
+AFTER LANDING, ON MAIN (the owner, 2026-12-03, from agentctl's `analyze --type check --verdict`: 0.4-1.4 real catches
+per 100 changes, each also a Main or Identity takes red, 0 silent escapes; 0 catches for `drift` and `identitydrift`):
+`snapshot`, `driftguards`, `actionlint`, `drift` and `identitydrift` below are NEVER SELECTED -- not for a push, a landing dry run (--range, --checks-only) or the landing check -- unless
+PREPUSH_AFTER_LANDING="<checks>" (or `all`) asks for them by name (pre_push_plan.AFTER_LANDING). Main's rows run each
+after landing, as gate rows: test (worker-identity / worker-identity-2 / heavy1 / heavy2 / rest), integration-test
+(rest / identity), e2e (corpus)'s ESLint, test (heavy1)'s snapshot stamp, roster drift and actionlint, commit rules,
+Identity takes' takes-drift rows. scripts/land-precheck asks for `driftguards` and `actionlint` (seconds a change),
+so a commit message the commit rules would refuse is still mended before the queue. As the page area and e2e (rest)
+before them (2026-11-17, "B1"). The checks:
+
+  `eslint`      web/src/main/assets/js/**, web/src/page/resources/**/*.js, eslint.config.js, eslint-rules/** (the repo's own rules), package*.json + page-tests-playwright/tests/*.ts + lint-flake-patterns*.mjs (the page-spec flake lint)
+  `jsquality`   THE JS/TS QUALITY RATCHET (CLAUDE.md, "Code quality ratchets"), on a change to the production JS/TS
+                (web/src/main/assets/js/**, infra/version-dashboard/src/**), its baseline or the measure (js_quality_paths):
+                scripts/js-quality-report --check measures it (scripts/js-quality/ratchet-areas.tsv; ESLint + sonarjs,
+                jscpd, dependency-cruiser and the /* global */ graph, ~2-3 s) and scripts/ci/js_quality_ratchet.py holds
+                it to test/resources/js-quality-baseline.tsv -- no new function, file, clone set, module or cycle past a
+                limit (cognitive / cyclomatic 10, inner defs 2, function 50 lines, file 500, clones 50 tokens, fan-out 9,
+                D 0.20, no cycle), no frozen row rising -- and the baseline grows only in a commit carrying the kind's
+                trailer (`Complexity:`, `Length:`, `Duplication:`, `Coupling: <why>`; scripts/js-quality-report --update
+                writes it; falls need none). Tests, page tests, Playwright and scripts are reported, never gated: they
+                select no check. Its tools: `npm ci` once per lock, outside the tree in ~/.cache/kinowo/js-quality (npm or node missing BLOCKS)
+  `pyquality`   THE PYTHON QUALITY RATCHET (CLAUDE.md, "Code quality ratchets"), on a change to a Python tool under
+                scripts/, .github/scripts/, infra/bin/, infra/nix/bin/, infra/nix/files/, android/ or ios/scripts/ (a .py, or an
+                extension-less file with a python shebang), its baseline, the
+                measure or pyrightconfig.json (py_quality_paths): scripts/py-quality-report --check measures every one
+                (stdlib ast + tokenize: cognitive / cyclomatic 10, inner defs 2, function 50 lines, file 500, clones 50
+                tokens, fan-out 9, no import cycle; ~1 s) and strict pyright over the push's own .py files, and
+                scripts/ci/py_quality_ratchet.py holds them to test/resources/py-quality-baseline.tsv -- no new row
+                past a limit, no frozen row rising, a new file with no type error -- the baseline growing only under the
+                kind's trailer (`Complexity:`, `Length:`, `Duplication:`, `Coupling:`, `Typing: <why>`). Self-tests
+                are reported, never held. Pyright: `npm ci` once per lock, outside the tree in ~/.cache/kinowo/py-quality
+                (npm or node missing BLOCKS)
+  `mobilequality` THE SWIFT AND KOTLIN QUALITY RATCHETS (CLAUDE.md, "Code quality ratchets"), on a change to a .swift
+                under ios/, a .kt / .kts under android/, their baselines or the measure: scripts/mobile-quality-report
+                --check measures both (pinned lizard: cognitive / cyclomatic 10, function 50 lines, file 500, clones 50
+                tokens; ~2 s) and scripts/ci/mobile_quality_ratchet.py holds the production code (ios/Kinowo/, an
+                android/ module's src/main|tuning|noTuning) to test/resources/{swift,kotlin}-quality-baseline.tsv under
+                the kinds' trailers. Its venv: scripts/python-venv, once, in ~/.cache/kinowo-python-venvs (a venv that
+                cannot be built BLOCKS)
+  `configquality` THE NIX, TERRAFORM AND TWIRL-MARKUP QUALITY RATCHETS (CLAUDE.md, "Design rules"), on a change to a .nix, a
+                .tf, a template under web/src/main/twirl/, their baselines or the measure: scripts/config-quality-report
+                --check holds every file to 500 lines and no clone group of 50+ tokens past
+                test/resources/{nix,terraform,twirl}-quality-baseline.tsv under the `Length:` / `Duplication:` trailers
+                (python3 only; a missing one BLOCKS). A template's inline <script> is production JS: `jsquality`
+  `nosync`      THE NO-`synchronized` RATCHET (CLAUDE.md, "Design rules"; the owner, 2026-12-01), on a change to any .scala, .kt, .kts or
+                .java file, its baseline or the measure: scripts/nosync-report --check holds each file's monitor uses
+                (`synchronized`, wait / notify; locks constructed) to test/resources/synchronized-baseline.tsv, which only falls;
+                no trailer admits a `synchronized`, a lock rise needs `Design:`.
+  `shellgate`   THE SHELL MIGRATION GATE (CLAUDE.md, "Design rules"), on a change to a shell tool, an extension-less
+                one or a workflow / composite action (its `run:` blocks are shell, held to `run-lines` 15 as well): scripts/design-rules/shell_gate.py check -- a shell tool past a limit of design-rules.tsv (150 code
+                lines, 10 decisions a body, a function of 50 lines, nesting 4) is migrated to Python, never admitted;
+                today's are frozen in test/resources/shell-baseline.tsv, rows that only fall (no trailer raises one)
+  Every ratchet (jsquality, pyquality, mobilequality, configquality, shellgate, sbt's quality and coupling, the design rules) also
+                REFUSES A FALL ITS BASELINE DOES NOT RECORD (THE FALL LOCK, baseline_ratchet.refused_falls): the
+                refusal names the update command; a fall needs no trailer
+  `drift`       the generated roster chain (scripts/ci/generated-artefacts-drift.sh)
+  `snapshot`    the read-model snapshot's input stamp (scripts/read-model-snapshot-inputs.sh)
+  `sbt`         NoWallClockInTestsSpec, NoWallClockInClientsSpec, the two Grafana metric-coverage
+                specs and NoSilencedGhCurlSpec, in ONE sbt run, on any Scala or dashboard change, any
+                script or workflow under scripts/, .github/ or infra/, or any file a lint-registry row says its spec
+                reads (the Dockerfile, the AOT class list, host-memory.json, a fixture: THE ARTEFACT READERS, every
+                spec reading a checked-in or generated artefact, held to its row by lint_registry_reads.py) -- plus, on any change under scripts/,
+                .github/, .claude/, CLAUDE.md, build.sbt, project/ or */src/test|it/ (`--lint-plan`, ~30 s warm),
+                the repo-reading lint specs whose rows read what the push changes (each row: what its spec opens,
+                and its own code): the deploy/ specs and the No*/*Lint* source lints, bar the
+                ones listed at lint_plan that boot a server -- those reading the GitOps manifests too, once
+                infra/bin/fetch-gitops has put them in place (GitHub unreachable: the push BLOCKED, never
+                checked against stale manifests); `lintspecs` skips just those -- and,
+                ahead of them in that same run, the Test/It/Page configs of every module the push
+                touches and every module depending on one (`sbt compile` skips them all: f20a6b5dd
+                broke worker/It/compile and only CI saw it). `--compile-plan` prints that list.
+                AND THE COUPLING RATCHET (CLAUDE.md, Design rules), in that same run, when the push touches a deployed
+                module's src/main, the build or the ratchet (coupling_paths): `couplingReport` measures the production
+                code's coupling from Zinc's record (project/Coupling.scala; ~2 s warm) and scripts/ci/coupling_ratchet.py
+                holds it to NO package cycle (any cycle edge refuses, naming its class references; no trailer
+                excuses one) and to test/resources/coupling-baseline.tsv -- no new cross-module edge kind, package
+                Ce past its row, class fan-out or package distance D past its frozen row or the limit (9; 0.20 for a package of 8+
+                types; only an exemption, test/resources/coupling-exemptions.tsv, admits a new one), package edge into a higher layer or, inside
+                an ordered layer, a higher rank, package without its layer or rank (test/resources/coupling-layers.tsv)
+                -- and the baseline grows, and the layer table loosens (an `allow` row, a moved layer or rank), only
+                in a commit carrying `Coupling: <why>` (scripts/coupling-report --update writes the baseline; falls
+                need no trailer; a frozen class cut into pieces freezes them at their own values under
+                `Coupling: split of <X>` when they take over X's code and reference nothing X did not,
+                test/resources/coupling-fanout-refs.tsv, the classification test/resources/coupling-collaborators.tsv).
+                PREPUSH_SKIP=coupling skips just it.
+                AND THE CODE-QUALITY RATCHETS (CLAUDE.md, "Code quality ratchets"), in that same run, when the push
+                touches a deployed module's src/main Scala, the `quality` module, a quality baseline or the ratchet
+                (quality_paths): `quality/runMain quality.QualityReport` measures every production method's
+                complexity from its source (scalameta) and scripts/ci/quality_ratchet.py holds it to
+                test/resources/complexity-baseline.tsv -- no new method past a limit (cognitive 10, cyclomatic 10,
+                inner defs 2), no frozen row rising -- and its length to length-baseline.tsv (method 50 lines, file
+                500), and its clone groups (PMD CPD, 50+ tokens, beside the parse: ~7 s together) to
+                duplication-baseline.tsv -- no new group, no group gaining a copy -- and its MIXED methods (an effect
+                and cyclomatic 3+ in one: `sbt effectSites` reads the effect sites from the class files,
+                project/MixedEffects.scala) to scala-mixed-baseline.tsv; a baseline grows only in a commit
+                carrying its trailer (`Complexity: <why>`, `Length: <why>`, `Duplication: <why>`, `Design: <why>`;
+                scripts/quality-report --update writes them; falls need no trailer); the declared data tables
+                (test/resources/quality-data-tables.tsv: hand-written literal tables, measured as no method and no
+                source lines) must each read as data -- no def, branch, lambda or block -- and a row added carries
+                `Length: <why>`. And THE NAMING LINT
+                (scripts/design-rules/naming_lint.py, seconds): two top-level types of one package named with the same words
+                in another order refuse the push; a NEW type named for an action (...Apart, ...Plans, ...Reads) with
+                at most one public def is warned about. And THE DESIGN RULES (scripts/design-rules/design_check.py
+                --languages scala): the Scala names' frozen suffix / abbreviation rows (test/resources/design-baseline.tsv).
+                `jsquality` and `pyquality` run the same two over their own language, with the general rules'
+                collaborator-only fan-out, distance, layers, data guard and design lint (CLAUDE.md, "Design rules").
+                PREPUSH_SKIP=quality skips just it
+  `dashboards`  infra/test/test_dashboards.py — the Grafana dashboards' structure and queries,
+                the CI check `Stage NixOS closures` runs (well under a second)
+  `metricalerts` infra/test/test_metric_alert_coverage.py — every kinowo_* metric family and recording rule is read by
+                an alert or has a row (metric, reason, owner) in test/resources/metrics-without-alerts.tsv; on a change
+                to the rule files, the Grafana alerts, the metric catalogue (what a new registration regenerates), a
+                metrics source (`*/src/main/*etrics*`), a fleet exporter (an infra/nix *.sh/*.nix or scripts/ci/*.py
+                echoing `# TYPE kinowo_`) or the TSV; and infra/test/app_metrics_absent.py, the generated absent-metric alerts
+                current with the alerts they guard. Its PyYAML comes from the pinned venv scripts/python-venv builds
+                once (about a second)
+  `catalogue`   scripts/tool_catalogue.py --check (about 2 s), on a change to any file docs/tools.md is rendered from -- a tool,
+                a workflow, a git hook, CLAUDE.md, a skill, scripts/tool-catalogue/ or the page itself: the paths are the
+                catalogue's own definition (scripts/lib/tool_catalogue_inputs.py), not a list. The page went stale on
+                main twice on 2026-11-29 with only the self-test (selected by a hand list of globs) to catch it
+  `scripttests` scripts/run-script-tests --changed <base>, on any change under the script-test roots (scripts/,
+                .github/scripts|actions, android/scripts, ios/scripts, infra/bin, data) or matching a glob a self-test
+                declares it reads (`run-script-tests --reads`: every workflow, .py and Scala spec): only the self-tests
+                whose test, tool, a file they name, or one they read the push changed -- this hook's own test among them (it names
+                install-hooks.sh and hooks-path.sh), since a new check changes what the hook plans; and the
+                floor bash 3.2 the tools promise to run on, in its own scope (run-script-tests' FLOOR: the bash the
+                push touches parsed by it and its added lines held to 3.2, the self-tests of those bash files run
+                under it instead of natively, in the same run; `--changed <base> --floor "$(scripts/floor-bash)"`: a Mac's
+                /bin/bash, on Linux -- ci-runner's landing checks -- the GNU 3.2.57 `scripts/floor-bash --install`
+                builds; none BLOCKS, PREPUSH_SKIP=floor skips it); and, Docker running, beside them on Linux
+                (`--linux`, CI's ubuntu-26.04; PREPUSH_SKIP=linux skips it) -- unless the hook already runs on Linux
+                (ci-runner's landing checks: the native run is the Linux one). Opt-in, PREPUSH_STRESS=N: the
+                concurrency-heavy self-tests the push selects (`# script-test-stress:`) run again N times at once
+                beside a CPU burner a core (run-script-tests' STRESS) -- minutes of CPU, past the landing budget,
+                so never by default; a run selecting one says so
+  `actionlint`  changed workflow files (with shellcheck over their `run:` blocks), and changed
+                composite actions' `run:` blocks (scripts/ci/shellcheck-action-runs.sh)
+  `shellcheck`  changed *.sh, hook scripts and extensionless tools with a shell shebang (pre_push_paths.is_shell_path) —
+                fails only on warnings the push ADDS, so a file that was already noisy can still be edited
+  (no `oldrefs` check: identity-slice's old-ref compile, scripts/identity-slice-old-ref-test.sh, runs after landing, on
+                Main's `identity-slice old-ref compile` row -- the owner, 2026-11-21, "(5)": it caught 1 change in 27
+                landing checks, at a p90 of 20 min)
+  `itrest` `itidentity` `e2ecorpus`  THE HEAVY ROWS, in the landing check only (PREPUSH_HEAVY_ROWS=1, precommit-check.yml's
+                `check (rest)` job, after its sbt check): Main's `integration-test (rest)` and `(identity)` (`IT_ROW=<row> sbt itAll`,
+                against a throwaway MongoDB, $PREPUSH_HEAVY_MONGODB_URI: theirs alone; AFTER LANDING since 2026-12-03, above:
+                the landing check starts no MongoDB for them any more) and, with the identity row, `e2e (corpus)`
+                (`sbt e2eCorpus`), selected by the paths each row can move (pre_push_plan.heavy_rows). 8 of Main's 14
+                code reds in the five days to 2026-10-30 were in rows nothing ran before main (ci-failures-2026-10-30
+                §2.1). Never on the laptop: off CI the variable is unset and none is selected. `e2e (rest)` is no longer
+                one (the owner, 2026-11-17, "B1": 0 failures in 95 landing checks, 303 runner-min a week): it runs
+                after landing, on Main, as the page tests do
+  `basic`       NOT a check of its own: scripts/hooks/local-tests.txt's `basic` lines (all test configs compiled, the
+                IntegrationTest compiles, FilmScheduleEndToEnd + ReadModelSnapshot, the worker's DocCommentPlacement,
+                RegisteredCollectionLists and deploy specs) ride the `sbt` check's one sbt run, whenever it runs --
+                the basic tests before every merge (once the merge queue's pre-check list)
+  `identity`    (AFTER LANDING since 2026-12-03, above) local-tests.txt's `identity` lines, on a change to the identity paths (pre_push_paths.IDENTITY) or to what the
+                identity specs read by class alone, common's production code and the testkit (is_identity_reach_path): the identity
+                specs that run in under 15 min on the laptop (measured there); convergence and the takes measure
+                are main's CI's. FIRST, its `first` line: SLICE ANSWER COVERAGE (scripts/identity-slice-coverage,
+                ~30 s warm, ~2.5 min under load) -- every pinned slice case and drift slice replayed at the pushed code, every request one
+                asks that its fixture lacks named at once with the `--repin` line that pins them all from their
+                recordings (Unmatched C's new searches turned main red twice, #2180, found a case at a time). Through scripts/sbt-warm, warm. Only the specs the change can reach, over the
+                countries it can reach (TEST-IMPACT SELECTION, select_identity_tests; proof: identity-impact-check).
+                The population walk (PopulationMonotonicitySpec) is judged AGAINST THE MERGE BASE: a slice whose flips
+                differ from the known rows is walked again with the base's code (scripts/ci/population-walk-diff), and
+                only a flip the base lacks (or a known row cured) refuses -- the listing, slice and chain named
+                Its rows are kept per digest of its code and data (sbt identityWalkDigest) and per slice content:
+                a change leaving both as a checked commit had them walks only the slices whose files differ
+  (no `page` check: the page specs and the Playwright rows run after landing, on Main's `page-tests-*` rows -- the
+                owner, 2026-11-17, "B1": 0 failures in 14 landing checks, ~23 min each. scripts/page-tests-local runs
+                them on the laptop, by hand, for a UI change)
+  `identitydrift` scripts/identity-drift-ci --for-red <run>, on a push to main whose commits carry `Fixes-Red: <run>` (and no
+                `Red-Unrelated:`) and touch a drift path (.github/identity-drift-paths.txt): the red's own failed
+                `takes-drift (<country>)` rows, run drift-only on CI, ~12-16 min. A
+                fix no better than the red in any row, or worse in one, refuses the push (a partial fix lands): a
+                "fix" for a drift red is judged on the red's rows before it lands, not ~48 min after on main
+                (convergence-failures-2026-10-29 §7.2: two refuted fixes, 52 fixer launches).
+                A red with no failed drift row has nothing to judge; a run that could not be made warns and passes
+                (nothing heavy runs on the laptop either way). Not from a CI job (agentctl's remote checks): said so.
+                AND A CHECK'S BIRTH LANDS GREEN: a push touching the gate itself (.github/identity-drift-gate-paths.txt:
+                the drift-check script, the replay harness, the flip predicate, the allow-lists), or carrying
+                `New-Check:` and touching a drift path, runs every drift row against main's newest run
+                (identity-drift-ci --against main): a row worse than main's refuses the push
+  `newchecks`   scripts/ci/gating_checks.py lint, on a change to a workflow, the gating-checks registry or this hook: every
+                job, runner label and gate workflow THE GATE reads is registered, a new one `unproven` (with its owner)
+                until a green run proves it (`prove`). The red gate below holds no push for a run red only in unproven
+                checks: A NEW CHECK GATES ONLY ONCE IT HAS BEEN GREEN (ci-failures-2026-10-30, recommendation 5)
+  `estimates`   scripts/ci/estimate_lint.py, on a change to a docs/design/*.md or the lint: a RATCHET (--check) over
+                estimate lines ("expect", "~N MB", "saves", "N% faster") with no `probe:` within 3 lines, frozen in
+                test/resources/estimate-baseline.tsv: a new one is refused, a fall must be recorded -- CHECKABLE ESTIMATES
+                (the owner, 2026-12-03, refused 2026-12-06; CLAUDE.md, "Design rules": the probe command, its measured base)
+  `schedules`   infra/nix/files/scheduled_dispatch.py check, on a change to a workflow or the external scheduler's
+                generated schedule: monitoring-1's dispatch timers are generated from the workflows' own crons
+                (scheduled-workflows.json), and every covered workflow treats the scheduler's repository_dispatch as
+                its schedule (under a second)
+  `allowlists`  scripts/ci/commit_rules.py allowlists over the pushed commits, on a change to a registered allow-list
+                (.github/allow-lists.txt) or the ratchet itself: a row lands only with its check's birth (`New-Check:`,
+                the row TEMPORARY with an owner and when it goes); otherwise a list only shrinks
+  `ios`         scripts/ios-compile-check.sh (app target + XCUITests, Mac and Linux SwiftPM; fails on a concurrency
+                diagnostic) on ios/** — this one
+                is minutes, not seconds, and only runs for iOS pushes
+  `driftguards` scripts/ci/commit_rules.py driftguards over the pushed commits, on a change to the identity paths, worker/src/main or
+                the drift harness (is_drift_path), or on any pushed commit carrying `Fixes-Red:` (CI judges every one): a commit fixing a drift or flip red (`Fixes-Red:` and a message
+                about drift/flips) lands with its drift slice (test/resources/fixtures/drift-slices/, cut by
+                scripts/identity-slice --emit-drift-slice) or `Drift-Slice: none -- <why>`; a red fix changing
+                resolver or agreement RULE code names the design
+                doc that measured it (`Identity-Design: <doc>`; red fixers fix incremental state, not rules -- the
+                owner, 2026-10-29); and a change to the drift harness
+                (IdentityDrift, IdentityLiveDrift, TakeFlips, identity-drift-check.sh) carries its self-test in the same
+                commit (IdentityDriftSpec, CorrectionFlipReplaySpec, TakeFlipsSpec, the check's test) or
+                `Drift-Harness-Refactor: <why>`; and a change to what the worker serves over time (the model's
+                input gate, holds, settle, asks) ships its gauges/alert in the same commit or names the earlier
+                push's commit that did (`Gauges-Shipped: <sha>`; else `Gauges: none -- <why>`). Seconds: git only
+  `puremove`    scripts/pure-move-check <sha>^..<sha> over each pushed commit carrying `Pure-Move: verified`, whatever it
+                touches: a commit claiming to be a pure move (files, packages and classes renamed, nothing else, so no
+                take can move and scripts/identity-what-if has nothing to measure) is one. The trailer is optional --
+                identity-what-if runs the check itself -- and verified only when present. Such a commit's paths select
+                no `identity` area and no identity heavy rows (A VERIFIED PURE MOVE OWES NO IDENTITY AREA, below);
+                the commits without the claim still do. Seconds a commit
+  `stampcarry`  scripts/identity-stamp-carry verify over the pushed range, on a change to the stamp carry table
+                (test/resources/identity-stamp-carry.tsv; project/StampCarry.scala): every row the push adds or changes
+                is proven again -- its pure-move-check re-run, or its recorded identity-what-if verdict (every country,
+                every family, no take moved) re-read, for exactly the row's base and head, and both digests made again
+                by the build over those commits' trees. A row it cannot prove refuses the push: a carried stamp keeps
+                every worker's stored families on the next boot, so only a proven-equivalent change may carry one.
+                Seconds when the rows' trees are compiled (propose compiled them), a compile a tree when not
+  `flipbacklog` THE FLIP BACKLOG IS COMPLETE (Main #2515: 97d260d67 committed the Ratzeburg Grinch drift slice with its
+                `drift` row alone; PopulationMonotonicitySpec failed main on four A -> B -> A takes no `population` row
+                named, and a slice changed alone selected no check at all), on a change to the flip backlog, the
+                struck flips, the drift-gate seeds, a drift or identity slice, or its judge: every slice the change
+                brings (its files, or its `population` rows, differ from the merge base's:
+                scripts/ci/population_walk_diff.py changed-slices) walked with PopulationMonotonicitySpec.main through
+                scripts/sbt-warm, and judged on the known rows alone, as main's spec judges it (judge-walk): a flip no
+                row names refuses with the row to add, as do a cured row, a rule contract breach and a failed walk.
+                No slice brought (a seeds-only explorer filing): no sbt, a second. Else ~3 s a slice warm
+  `judgements`  scripts/ci/identity_judgements_lint.py on identity-judgements.tsv, the expected
+                matches and hard clusters: the judgements are well formed and the files leaning on
+                them agree. A judgements change is also read against the takes the newest Identity
+                model convergence legs served (their diagnostics artifacts, cached per run): a take
+                the push newly calls wrong that no known-wrong row tolerates fails here, not in the
+                leg after the push (911d8f486)
+
+WHAT IS CHECKED is the pushed commit's tree: in place when the checkout is that tree, else in a
+temporary worktree of it (cold, so an sbt check there takes minutes, not seconds). The same
+temporary worktree is used when an sbt check would share target/ with a live sbt in the
+checkout (e.g. the DevPanel's `sbt web/run`): two compilers over one classes dir race.
+
+RED BUILDS GATE EVERY PUSH TO MAIN. Before any path check: when the newest COMPLETED run on main of a
+gating workflow (Main, Identity model convergence and Identity takes, the owner's gate of 2026-10-27 and 2026-11-08; a cancelled run says nothing
+and is passed over) is red, the push lands only as a fix for it — every pushed commit carries a
+`Fixes-Red: <run>` trailer naming a run of the current red episode (A FIX MATCHES THE RED, below) — except a commit touching no production path
+(*/src/main/, conf/, build.sbt, project/, infra/nix/, infra/kubernetes/, Dockerfile): tools — scripts, docs,
+skills, tests, fixtures, CI tooling — land while red (user, 2026-10-14). On 2026-10-13/14, 50 of 96 identity commits
+landed while Identity model convergence was red: 3f11e2cc3's wrong switches hid behind a DE red for six
+hours, and three gates and label batches each turned it red again. One `gh run list` a workflow, each
+bounded and tried $PREPUSH_GATE_ATTEMPTS (3) times; gh, curl or jq NOT INSTALLED blocks, as any missing tool does
+(BYPASS below).
+THE GATE FAILS CLOSED: a gate it cannot read -- no token, an API error, no answer in time -- may be red, so a push with
+a production commit in it is REFUSED, saying how to hand the hook the token; a tools-only push lands, as it would
+while red. 2026-10-27 08:05Z: a gate skipped for want of a token let agentctl's waiting processor push onto a red Main.
+Bypass: PREPUSH_SKIP=redgate. NOT gating: the Identity findings report (a recording's own suspects and
+corpus-shape findings, red after 3 days untriaged) -- no push makes or mends a recording's data.
+
+A STRANDED TRAILER REFUSES EVERY PUSH TO MAIN, green or red, a dry run (--checks-only, --fast-only) too: a pushed
+commit's `Fixes-Red:`, `Red-Unrelated:`, `New-Check:`, `Retires:` or `Pure-Move:` line outside the message's closing trailer block
+(a paragraph of its own above `Co-Authored-By:`) is prose to git's trailer parser, the only reader the red gate and
+agentctl's red bookkeeping have. 38 of main's 204 Fixes-Red commits from 2026-10-20 to 11-02 had theirs there: Main
+#2164's and #2547's fixes landed unlinked, the reds stayed open and fixers were sent at them again; 2 of 2026-11-19's 3
+`Pure-Move:` claims were never checked, and paid the identity area a pure move owes none of. Bypass:
+PREPUSH_SKIP=trailers.
+FROZEN RATCHET ROWS WARN (never refuse; no selected check, no plan entry): after the trailer lint, on a push to main,
+scripts/ci/frozen_rows_warn.py lists the frozen rows of every ratchet (scripts/ci/ratchet_specs.py) that sit in files the push
+touches and did not fall -- FIX RATCHETED CODE IN THE AREA YOU TOUCH (the owner, 2026-12-07; CLAUDE.md, "Design rules"); ~2 s.
+A MISPLACED TRAILER WARNS (never refuses): any known key (scripts/ci/trailers.py KNOWN_KEYS -- Coupling, Complexity,
+Duplication, Length, Pure-Move, Fixes-Red, Identity-Design, Drift-Harness-Refactor) on a line git reads no trailer
+from is named with its commit and line number, before a ratchet refuses the push as if no trailer was given.
+
+THE KNOWN-RED BASELINE: with $PREPUSH_BASELINE_DIR set (agentctl sets it), a check that fails is held against the push
+only when it fails in a way plain main does not. `<dir>/<base commit sha>` is the hook's own output of the same checks
+on the base's tree, its first line `pre-push baseline <base commit sha>` (agentctl's `land` writes it when a change's
+dry run fails: `--checks-only` over main's tree on top of the change). A failing check whose failure lines (the strong
+markers -- *** FAILED, [error], Error:, assertion, exit code, FAILED -- else every line, normalized: no timestamps,
+temp paths, shas or numbers) ALL appear in that check's failure on the base is KNOWN RED: said, not blocking. A
+change that fixes one simply passes it. FAIL-CLOSED: no file for the push's base, a file without that first line, or
+more than one pushed range, and every failing check blocks as ever. A stall is never known red. Without the variable,
+nothing changes (2026-10-27: every land failed on main's own breakage, the fix included).
+
+REUSE: a push of a tree that already passed -- same tree, base, changed paths, hook, red-gate state and PREPUSH_SKIP --
+skips the path checks (THE REUSE, below; the key kept in ~/.cache/kinowo-prepush). Anything different runs them all.
+PREPUSH_NO_REUSE=1 runs them regardless.
+
+NO STEP HANGS: each check runs under a no-progress bound (scripts/stall-watch): no CPU in the hook's processes, no
+log written in its temp dir and no progress from scripts/sbt-warm (KINOWO_PROGRESS_FILE: a kept sbt server's work is
+no CPU of the hook's) for $PREPUSH_STALL_SECONDS (1200) ends the check's processes and fails it with
+`pre-push STALLED: <check>`, and the hook with exit 75 -- THE STALL SIGNAL, which scripts/sbt-warm gives too (its
+own bound, 600 s, fires first inside an sbt step). 2026-10-27: a land's hook sat 2.5 h in one sbt-warm call, the
+landing lock held, five lands behind it.
+
+BYPASS: `git push --no-verify` skips the whole hook. `PREPUSH_SKIP="ios sbt" git push` skips
+the named checks.
+
+A MISSING LOCAL TOOL BLOCKS THE PUSH, saying how to fix it -- never a skip (user, 2026-10-21: an agent's push, sbt off
+its PATH, skipped the sbt check and landed unchecked). sbt and a java that runs (sbt), shellcheck,
+actionlint, npm (eslint), python3 (drift, dashboards, judgements, metricalerts) and the drift's timezonefinder and metricalerts' PyYAML (the
+pinned venvs scripts/python-venv builds by itself; blocked only when it cannot), gh (judgements; the
+red gate); the red gate unread blocks a production
+push (THE GATE FAILS CLOSED, above). What stays a WARNING is what lies outside
+this machine's install: an external service unreachable (a served-takes download) and a Docker or Xcode that is not RUNNING/selected (scripttests --linux, ios: CI runs
+both). Not the GitOps manifests: their fetch failing BLOCKS (the checkout left behind is stale, and specs passed or
+failed against it).
+
+INSTALL: scripts/install-hooks.sh (sets core.hooksPath=scripts/hooks, which every worktree of
+this clone shares; the path is relative, so each worktree runs its own checkout's hook).
+An ABSOLUTE path (an IDE rewrote it three times on 2026-10-14) is warned about, and the hook it names
+hands over to the pushing worktree's own copy, so a stale root checkout never judges a worktree's push.
+
+DRY RUN / TEST: `scripts/hooks/pre-push --plan < paths` prints the checks a list of changed
+paths selects, without running them (scripts/hooks/pre-push-test.sh). `--fast-only A..B` is the `waiting` batch's
+combined check at green (each change was checked alone, on an older main, before it joined; the rebase writes the
+combined tree no member saw): the red gate is not judged
+and only the `sbt` check runs -- every test config compiled, the lint specs, and local-tests.txt's `fast` set instead
+of `basic`; no area tests -- with the touched files' shellcheck and actionlint checks, and the checks a touched
+union-merged file selects (THE COMBINED FILES: the rebase wrote it, no member checked it; e.g. `judgements`). Its pass is stored like any (THE REUSE), and a push with PREPUSH_REUSE_FAST=1 (agentctl's
+batch push) of the same tree on the same base reuses it after judging the red gate. `--verify-only A..B` is agentctl's
+COMBINED-TREE VERIFICATION (the owner, 2026-11-16, "but always recompile and unit test"): a change fully checked on an
+older main A, rebased onto a main that moved with no file overlap, so A..B is what landed since plus the change --
+the --fast-only set over those paths, plus the unit tests of every module they touch (`--unit-plan < paths` prints
+them; the worker's are its `rest` unit row -- its identity row is the `identity` area's, its heavy rows no unit
+stage's -- and any worker identity-row spec the paths change, by name; through the kept server narrowed to the
+classes the combined change reaches, test_impact, joined by the tests in ANY module a test-side reader of a changed
+file reaches: `--unit-universe`), plus the self-tests holding repo-wide files
+to a rule (`run-script-tests --readers`) when those paths touch what they read. `--checks-only A..B` is `--range A..B` without
+the red gate: every check, judged as a push to main whatever main's state -- what `agentctl land` runs on the
+`waiting` branch while main is red (the gate is judged again when that branch is pushed). `--range A..B` runs the
+hook for the commits in A..B (diffed from their merge-base) instead of reading git's stdin.
+A `--range` DRY RUN NEVER STOPS AT THE RED GATE (2026-12-03: three lanes' sbt ratchet failures -- coupling, quality, mixed --
+surfaced only as a landing check's `check (rest): sbt` rejection 1-2 h later, because the dry run on a red main refused at the
+gate before running any check): it judges the gate as a push does, runs EVERY selected check, and says a refusal LAST, as its
+own line (`dry run: the RED GATE REFUSES this push; checks failed: ...` or `; the checks that ran are clear`), exit nonzero for
+the refusal or any failed check. A REAL push keeps the gate first and final: refused, no check run, no bypass but PREPUSH_SKIP=redgate.
+`--check NAME [A..B]` runs the ONE check NAME as `--range` judges it (default range origin/main..HEAD), exit nonzero when it fails; an
+unknown option or check is refused (64), never a silent pass. Every check's sub-steps all run and report (pyquality: the report AND the design rules).
+`PREPUSH_RATCHETS_ONLY=1` (with PREPUSH_ONLY=sbt, --checks-only: scripts/land-precheck's `ratchets` step) runs the `sbt` check's
+coupling / quality / mixed reports and ratchets alone, no test compiles, lint specs or basic set; nothing selected, nothing run.
+
+THE ENTRY IS PYTHON TOO (the shell-to-Python migration, 2026-12-07): this file answers a plan mode, hands a push over to
+the pushing checkout's own copy and execs scripts/pre_push.py --run, exactly as its bash predecessor did. The arms below
+are the plan modes agentctl reads as `<mode>)` in this file (~/bin lib/agentctl/queuerecheck.py hook_text_modes); the
+list itself is pre_push_names.PLAN_MODES:
+    --plan)  --compile-plan)  --coupling-plan)  --quality-plan)  --js-quality-plan)  --py-quality-plan)
+    --identity-change)  --unit-plan)  --unit-universe)  --source-lints)  --lint-plan)  --per-file-lints)
+    --script-test-plan)  --failure-summary)
+The `refs/heads/land/` literal agentctl reads (queuesubmit.land_refs_supported) stays named here too.
+Run: python3 scripts/hooks/pre_push_test.py"""
+from __future__ import annotations
+
+import os
+import sys
+from typing import List, MutableMapping, Optional, Sequence
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
+from pre_push_hook.plan.pre_push_names import DRY_RUN_MODES, GIT_VARIABLES, PLAN_MODES  # noqa: E402
+from processes import machine  # noqa: E402
+from seams.tool_files import Files, LocalDisk  # noqa: E402
+
+DELEGATED = "PREPUSH_DELEGATED_FROM"
+NO_PYTHON = ("\033[33m! pre-push\033[0m python3 not found: the selection check cannot run, so the push is BLOCKED (never skipped). "
+             "Fix: install Python 3 (brew install python) -- then push again (or PREPUSH_SKIP=selection, named in your report).\n")
+ABSOLUTE_HOOKS_PATH = ("\033[33m! pre-push\033[0m core.hooksPath is absolute ({path}): every worktree reaches that one copy \u2014 "
+                       "scripts/install-hooks.sh sets it back to the relative scripts/hooks\n")
+
+
+def python_run(hook: str, args: Sequence[str]) -> List[str]:
+    """The command that answers or runs the hook's arguments: the hook's own scripts/pre_push.py, isolated, no bytecode."""
+    return ["python3", "-I", "-B", os.path.join(os.path.dirname(hook), "..", "pre_push.py"), hook, *args]
+
+
+def other_copy(hook: str, root: str, files: Files) -> Optional[str]:
+    """The pushing checkout's own copy of the hook, when the checkout is not the hook's own and the copy is another file."""
+    checkout = os.path.realpath(root)
+    own = os.path.join(checkout, "scripts", "hooks", "pre-push")
+    hook_checkout = os.path.realpath(os.path.join(os.path.dirname(hook), "..", ".."))
+    found = checkout != hook_checkout and files.is_file(own) and not os.path.samefile(own, hook)
+    return own if found else None
+
+
+def hand_over(hook: str, root: str, args: Sequence[str], env: MutableMapping[str, str]) -> None:
+    """The pushing worktree's own hook runs, whatever core.hooksPath says (rewritten to the root checkout's absolute path
+    three times on 2026-10-14, every worktree's push ran the ROOT checkout's older copy): handed over once (DELEGATED),
+    never for a dry run, which names the file it means."""
+    if (args and args[0] in DRY_RUN_MODES) or env.get(DELEGATED):
+        return
+    _, hooks_path = machine.captured(["git", "config", "--get", "core.hooksPath"])
+    if hooks_path.strip().startswith(("/", "~")):
+        sys.stderr.write(ABSOLUTE_HOOKS_PATH.format(path=hooks_path.strip()))
+    own = other_copy(hook, root, Files(LocalDisk(), "/"))
+    if own is not None:
+        env[DELEGATED] = os.path.realpath(os.path.join(os.path.dirname(hook), "..", ".."))
+        machine.replace([own, *args])
+
+
+def enter(argv: Sequence[str], env: MutableMapping[str, str]) -> int:
+    hook, args = os.path.abspath(argv[0]), list(argv[1:])
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    if args and args[0] in PLAN_MODES:
+        machine.replace(python_run(hook, args))
+    for name in GIT_VARIABLES:
+        env.pop(name, None)
+    status, found = machine.captured(["git", "rev-parse", "--show-toplevel"])
+    if status != 0:
+        return 1
+    root = found.rstrip("\n")
+    hand_over(hook, root, args, env)
+    env.pop(DELEGATED, None)
+    if machine.on_path("python3", env.get("PATH", "")) is None:
+        sys.stderr.write(NO_PYTHON)
+        return 1
+    machine.replace(python_run(hook, ["--run", *args]), cwd=root)
+
+
+if __name__ == "__main__":
+    sys.exit(enter(sys.argv, machine.environment()))

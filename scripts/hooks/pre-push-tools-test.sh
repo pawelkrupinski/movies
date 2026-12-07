@@ -71,12 +71,13 @@ path_without() { # <tool>...
   printf '%s' "${out#:}"; }
 # a push changing <path> with only <checks> run (every other path check and the red gate skipped) -> exit code; stderr in
 # $gate/err
+py_abs="$(command -v python3)"   # the hook is Python: a PATH without python3 is run through the interpreter by path
 tool_push() { # <path> <checks> [<env>...]
   local path=$1 skip=" $pathchecks redgate " c head; shift
   for c in $1; do skip="${skip/ $c / }"; done; shift
   scratch_git "$grepo" reset -q --hard "$fixture_base"; head="$(commit_paths "change $path" -- "$path")"
   (cd "$grepo" && all_green env PREPUSH_SKIP="$skip" "$@" \
-    bash "$REPO_ROOT/scripts/hooks/pre-push" --range "$fixture_base..$head" >/dev/null 2>"$gate/err"); echo $?; }
+    "$py_abs" "$REPO_ROOT/scripts/hooks/pre-push" --range "$fixture_base..$head" >/dev/null 2>"$gate/err"); echo $?; }
 nosbt="$(path_without sbt)"
 check "sbt not on PATH: the sbt check BLOCKS the push" "1 1" "$(tool_push src/X.scala sbt PATH="$nosbt") $(grep -c 'sbt FAILED' "$gate/err")"
 check "...saying how to put it there (sdkman's sbt and java, or its init line)" "1 1" \
@@ -163,7 +164,7 @@ chmod +x "$gate/hungpy/python3"; : > "$gate/py-hung"
 scratch_git "$grepo" reset -q --hard "$fixture_base"; thung="$(commit_paths "change dashboards" -- infra/test/test_dashboards.py)"
 code="$(cd "$grepo" && all_green spec_bounded env PREPUSH_SKIP="${pathchecks/dashboards/} redgate" PATH="$gate/hungpy:$PATH" \
   PY_HANGS="$gate/py-hung" PREPUSH_STALL_SECONDS=2 KINOWO_STALL_POLL_SECONDS=1 \
-  bash "$REPO_ROOT/scripts/hooks/pre-push" --range "$fixture_base..$thung" >/dev/null 2>"$gate/err"; echo $?)"
+  "$REPO_ROOT/scripts/hooks/pre-push" --range "$fixture_base..$thung" >/dev/null 2>"$gate/err"; echo $?)"
 check "a check making no progress is ended: exit 75, \`pre-push STALLED: <check>\`, no hung step left" "75 1 0" \
   "$code $(grep -c '^pre-push STALLED: dashboards' "$gate/err") $(spec_still_running "$gate/py-hung")"
 # ...while one busy past the bound (CPU in its processes) is no stall, however loaded the machine: busy, it is runnable at
@@ -171,11 +172,11 @@ check "a check making no progress is ended: exit 75, \`pre-push STALLED: <check>
 printf '#!/usr/bin/env bash\ncase "$1" in *test_dashboards.py) ;; *) exec %s "$@" ;; esac\nend=$((SECONDS + 4)); while [ "$SECONDS" -lt "$end" ]; do :; done\n' "$real_python3" > "$gate/hungpy/python3"
 code="$(cd "$grepo" && all_green spec_bounded env PREPUSH_SKIP="${pathchecks/dashboards/} redgate" PATH="$gate/hungpy:$PATH" \
   PREPUSH_STALL_SECONDS=2 KINOWO_STALL_POLL_SECONDS=1 KINOWO_STALL_CPU_CENTIS=10 \
-  bash "$REPO_ROOT/scripts/hooks/pre-push" --range "$fixture_base..$thung" >/dev/null 2>"$gate/err"; echo $?)"
+  "$REPO_ROOT/scripts/hooks/pre-push" --range "$fixture_base..$thung" >/dev/null 2>"$gate/err"; echo $?)"
 check "...while a check busy past the bound passes" "0 0" "$code $(grep -c 'STALLED' "$gate/err")"
 # The red gate: its TOOLS missing block like any check's; GitHub itself unreachable blocks a production push too.
 scratch_git "$grepo" reset -q --hard "$fixture_base"; tplain="$(commit_paths "a production change" -- web/src/main/scala/A.scala)"
-gate_push() { (cd "$grepo" && PREPUSH_SKIP="$pathchecks" "$@" bash "$REPO_ROOT/scripts/hooks/pre-push" --range "$fixture_base..$tplain" \
+gate_push() { (cd "$grepo" && PREPUSH_SKIP="$pathchecks" "$@" "$REPO_ROOT/scripts/hooks/pre-push" --range "$fixture_base..$tplain" \
   >/dev/null 2>"$gate/err"); echo $?; }
 check "gh missing on a GitHub push: the red gate BLOCKS, with the fix" "1 1" \
   "$(gate_push env PATH="$(path_without gh)") $(grep -c 'brew install gh' "$gate/err")"
@@ -190,7 +191,7 @@ redhead="$(commit_paths "a production change and a snapshot input, no Fixes-Red"
 red_run() { # <hook args...> -- <env>... -> exit code, then how often the snapshot check ran; stderr in $gate/err
   local args=() ; while [ "$1" != -- ]; do args+=("$1"); shift; done; shift; rm -f "$gate/ran"
   (cd "$grepo" && env GH_MAIN="[$green]" GH_IMC="[$red]" GH_REC="[$green]" PREPUSH_SKIP="${pathchecks/ snapshot / }" \
-    STUB_SNAPSHOT_RAN="$gate/ran" "$@" bash "$REPO_ROOT/scripts/hooks/pre-push" "${args[@]}" >/dev/null 2>"$gate/err"); echo "$? $(cat "$gate/ran" 2>/dev/null | wc -l | tr -d ' ')"; }
+    STUB_SNAPSHOT_RAN="$gate/ran" "$@" "$REPO_ROOT/scripts/hooks/pre-push" "${args[@]}" >/dev/null 2>"$gate/err"); echo "$? $(cat "$gate/ran" 2>/dev/null | wc -l | tr -d ' ')"; }
 last_line_of() { tail -n 1 "$gate/err" | grep -c "$1"; }
 line_of() { grep -n "$1" "$gate/err" | head -n 1 | cut -d: -f1; }
 check "--range on a red main with a failing check: the check ran, both are said, exit 1" "1 1 1 1" \
@@ -202,7 +203,7 @@ check "--range on a red main with clean checks: they ran, only the red gate is l
 check "a real push to main on a red main is refused as ever: the gate stops it before any check" "1 0 0" \
   "$(cd "$grepo" && rm -f "$gate/ran"; printf 'refs/heads/main %s refs/heads/main %s\n' "$redhead" "$fixture_base" \
       | env GH_MAIN="[$green]" GH_IMC="[$red]" GH_REC="[$green]" PREPUSH_SKIP="${pathchecks/ snapshot / }" STUB_SNAPSHOT_RAN="$gate/ran" \
-        STUB_SNAPSHOT_EXIT=1 bash "$REPO_ROOT/scripts/hooks/pre-push" origin url >/dev/null 2>"$gate/err"; echo $?) $(cat "$gate/ran" 2>/dev/null | wc -l | tr -d ' ') $(grep -c 'snapshot FAILED' "$gate/err")"
+        STUB_SNAPSHOT_EXIT=1 "$REPO_ROOT/scripts/hooks/pre-push" origin url >/dev/null 2>"$gate/err"; echo $?) $(cat "$gate/ran" 2>/dev/null | wc -l | tr -d ' ') $(grep -c 'snapshot FAILED' "$gate/err")"
 check "--range on a GREEN main: no red-gate line, a failing check fails as before" "1 0" \
   "$(red_run --range "$fixture_base..$redhead" -- STUB_SNAPSHOT_EXIT=1 GH_IMC="[$green]" | cut -d' ' -f1) $(grep -c 'RED GATE' "$gate/err")"
 

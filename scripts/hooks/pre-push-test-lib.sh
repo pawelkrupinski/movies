@@ -133,7 +133,7 @@ running="$(run_json 38529260149 in_progress "" 38529260149)"
 # which a tools-only commit's worker/src/fixtures/ file selects (the capture readers, 2026-11-19).
 pathchecks="judgements eslint drift driftguards snapshot dashboards metricalerts catalogue sbt identity scripttests actionlint shellcheck ios newchecks schedules estimates"
 push() { # <range> -> exit code; stderr in $gate/err
-  (cd "$grepo" && PREPUSH_SKIP="${PREPUSH_SKIP:-} $pathchecks" bash "$REPO_ROOT/scripts/hooks/pre-push" --range "$1" >/dev/null 2>"$gate/err"); echo $?; }
+  (cd "$grepo" && PREPUSH_SKIP="${PREPUSH_SKIP:-} $pathchecks" "$REPO_ROOT/scripts/hooks/pre-push" --range "$1" >/dev/null 2>"$gate/err"); echo $?; }
   all_green() { GH_MAIN="[$green]" GH_IMC="[$green]" GH_REC="[$green]" "$@"; }
 }
 
@@ -160,4 +160,4 @@ snapshot_push() { # <path> [<env>...] -> exit code, then how often the snapshot 
   local path=$1 head; shift
   scratch_git "$grepo" reset -q --hard "$fixture_base"; head="$(commit_paths "change $path" -- "$path")"; rm -f "$gate/ran"
   (cd "$grepo" && all_green env PREPUSH_SKIP="${pathchecks/ snapshot / }" STUB_SNAPSHOT_RAN="$gate/ran" "$@" \
-    bash "$REPO_ROOT/scripts/hooks/pre-push" --range "$fixture_base..$head" >/dev/null 2>"$gate/err"); echo "$? $(cat "$gate/ran" 2>/dev/null | wc -l | tr -d ' ')"; }
+    "$REPO_ROOT/scripts/hooks/pre-push" --range "$fixture_base..$head" >/dev/null 2>"$gate/err"); echo "$? $(cat "$gate/ran" 2>/dev/null | wc -l | tr -d ' ')"; }
