@@ -89,7 +89,7 @@ check "...an HTTP fetcher left in common the identity row too, as any common sou
 check "...a base helper the identity row too: the resolver reads base's text folds" "itrest itidentity" "$(heavy base/src/main/scala/tools/TextNormalization.scala)"
 check "...a docs change none" "" "$(heavy docs/landing-process.md)"
 check "...a script no row runs none" "" "$(heavy scripts/ci/order-seed.sh)"
-check "the hook itself runs shellcheck and the self-tests, its own among them" "newchecks shellgate catalogue scripttests shellcheck sbt" "$(plan scripts/hooks/pre-push)"
+check "the hook itself (Python now) runs the Python ratchet and the self-tests, its own among them" "newchecks pyquality shellgate catalogue scripttests shellcheck sbt" "$(plan scripts/hooks/pre-push)"
 check "the hooks-path helper and install-hooks.sh, both exercised here, run the self-tests" "shellgate catalogue scripttests shellcheck sbt shellgate catalogue scripttests shellcheck sbt" \
   "$(plan scripts/hooks-path.sh) $(plan scripts/install-hooks.sh)"
 check "an iOS view runs the Swift ratchet and the iOS compile check" "mobilequality ios" "$(plan ios/Kinowo/Views/FilmCard.swift)"
@@ -1070,7 +1070,7 @@ scratch_git "$hp/clone" checkout -q --detach
 rm -f "$hp/ran"
 echo detached >> "$hp/wt/doc.md"; scratch_git "$hp/wt" commit -qam detached
 # the checks this scratch clone cannot run (no run-script-tests, no sbt) skipped: what is left is the warning's verdict
-out="$(PREPUSH_SKIP="scripttests shellcheck sbt newchecks" scratch_git "$hp/wt" push origin HEAD:refs/heads/feature 2>&1)"; code=$?
+out="$(PREPUSH_SKIP="scripttests shellcheck sbt newchecks pyquality" scratch_git "$hp/wt" push origin HEAD:refs/heads/feature 2>&1)"; code=$?
 check "a detached root checkout is warned about on a push from a worktree" "1" \
   "$(printf '%s\n' "$out" | grep -c "WARNING: the root checkout .* is on a DETACHED HEAD.*Fix: .* checkout main")"
 check "...and the push still lands" "0 new" "$code $(cat "$hp/ran" 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"
