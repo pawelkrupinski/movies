@@ -718,9 +718,8 @@ mixed	scripts/ci/identity_drift_check_judge.py:Judge.differential	6
 mixed	scripts/ci/identity_drift_check_judge.py:Judge.reproducer	6
 mixed	scripts/ci/identity_drift_check_judge.py:Judge.scenarios	8
 mixed	scripts/ci/identity_drift_check_judge.py:Judge.seed_diff	6
-mixed	scripts/ci/identity_drift_check_replay.py:Replayer.jvm_crash	7
+mixed	scripts/ci/identity_drift_check_replay.py:Replayer.jvm_crash	6
 mixed	scripts/ci/identity_drift_check_replay.py:Replayer.replay	5
-mixed	scripts/ci/identity_drift_check_replay.py:line_after	4
 mixed	scripts/ci/identity_drift_check_replay.py:stop_guard	5
 mixed	scripts/ci/identity_drift_check_store.py:Keys.recording_key	6
 mixed	scripts/ci/identity_drift_check_store.py:Store.keep	8

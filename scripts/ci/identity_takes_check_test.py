@@ -125,6 +125,14 @@ case "$command" in
     called ratchet-spec; takes "${KINOWO_RATCHET_CAPTURE_GAPS_UNKNOWN:-}" ;;
 esac
 }
+# STUB_JVM_CRASH: the JVM told where to write its crash report (-J-XX:ErrorFile) dies in HotSpot as Identity takes
+# #768's resolve did: the report written there, exit 134; a JVM told nowhere runs as usual
+if [ -n "${STUB_JVM_CRASH:-}" ]; then
+  for word in "$@"; do case "$word" in -J-XX:ErrorFile=*)
+    printf '#\n# A fatal error has been detected by the Java Runtime Environment:\n#\n#  SIGSEGV (0xb) at pc=0x1, pid=4242\n# Problematic frame:\n# V  [libjvm.so+0x6d6af0]  ciObject::constant_encoding()+0x0\n#\nCurrent CompileTask:\nC2:  91234 51234       4       dotty.tools.dotc.core.Types$Type::widen (66 bytes)\n' > "${word#-J-XX:ErrorFile=}"
+    echo "sbt: line 36:  4242 Aborted                 (core dumped)"; exit 134 ;;
+  esac; done
+fi
 for command in "$@"; do
   case "$command" in -*) continue ;; esac
   read -ra words <<< "$command"
@@ -401,6 +409,16 @@ class StoreTest(TakesCase):
         self.clear_release()
         code = self.store_run(5, {"STUB_RATCHET_EXIT": "1"})
         self.assertEqual((2, 1), (code, self.count("the ratchet exited 1", self.log)), self.log)
+
+    def test_a_resolve_dying_in_hotspot_names_its_crashing_frame_and_keeps_its_report(self) -> None:
+        # Identity takes #768: the A/A row's resolve exited 134 and its hs_err file went with the runner
+        code = self.store_run(5, {"STUB_JVM_CRASH": "1"})
+        crashed = [line for line in self.log.splitlines() if "the JVM crashed (exit 134)" in line]
+        self.assertEqual(2, code, self.log)
+        self.assertEqual(1, len(crashed), self.log)
+        self.assertIn("in V  [libjvm.so+0x6d6af0]  ciObject::constant_encoding()+0x0; compiling: C2:", crashed[0])
+        report = crashed[0].rsplit("report: ", 1)[1]
+        self.assertTrue(report.startswith(self.work) and os.path.isfile(report), crashed[0])
 
     def test_no_temporary_directory_loses_no_verdict_and_the_population_line_is_reported(self) -> None:
         no_tmp = self.path("no-tmp")

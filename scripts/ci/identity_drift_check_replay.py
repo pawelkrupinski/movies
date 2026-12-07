@@ -13,6 +13,8 @@ import subprocess
 import sys
 from typing import List, Mapping, Optional, Protocol, Sequence
 
+from identity_tooling.ci import identity_jvm
+
 
 class Handle(Protocol):
     pid: int
@@ -50,16 +52,6 @@ def tail(path: str, n: int = 40) -> str:
             return "".join(f.readlines()[-n:])
     except OSError:
         return ""
-
-
-def line_after(path: str, heading: str) -> str:
-    """The line after the first `heading` line (`grep -A1 h | tail -1`), stripped of its leading `#`s and spaces."""
-    with open(path, errors="replace") as f:
-        lines = f.read().split("\n")
-    for n, line in enumerate(lines):
-        if line.startswith(heading):
-            return lines[n + 1] if n + 1 < len(lines) else line
-    return ""
 
 
 class Replayer:
@@ -116,10 +108,10 @@ class Replayer:
         if not kept:
             return
         for report in sorted(glob.glob(os.path.join(to, "hs_err_pid*.log"))):
-            frame = line_after(report, "# Problematic frame:").lstrip("#").lstrip(" ")
-            task = line_after(report, "Current CompileTask:")
-            print(f"identity drift ({self.cc}): the JVM crashed (exit {self.code}) in {frame or 'an unnamed frame'}"
-                  f"{'; compiling: ' + task if task else ''}; kept:{kept} in {to}", file=sys.stderr, flush=True)
+            with open(report, errors="replace") as f:
+                died = identity_jvm.crash_summary(f.read())
+            print(f"identity drift ({self.cc}): the JVM crashed (exit {self.code}) {died or 'in an unnamed frame'}; "
+                  f"kept:{kept} in {to}", file=sys.stderr, flush=True)
 
 
 def stop_guard(guard: Handle, reason: str) -> None:

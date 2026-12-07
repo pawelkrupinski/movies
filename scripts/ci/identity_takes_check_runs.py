@@ -17,6 +17,7 @@ import threading
 from typing import Callable, List
 
 import identity_takes_check_context as ctx_module
+from identity_tooling.ci import identity_jvm
 import tool_process
 
 Context = ctx_module.Context
@@ -51,12 +52,21 @@ def dump(ctx: Context, checkout: str, out: str, trace: str = "") -> bool:
         command = "worker/IntegrationTest/testOnly integration.IdentityResolveDumpIntegrationSpec"
         env = ctx.with_env({"KINOWO_IDENTITY_DUMP": out, "KINOWO_IDENTITY_FULL": ctx.cc,
                             "KINOWO_IDENTITY_CORPUS_DIR": corpus(ctx), "KINOWO_FIXTURE_ROOT": ctx.fixtures()})
-    status = ctx.runner.run(tool_process.Command(ctx.sbt(f"-J-Xmx{heap}", command), env, log=log, cwd=checkout))
+    crash = out + ".hs_err.log"
+    status = ctx.runner.run(tool_process.Command(
+        ctx.sbt(f"-J-Xmx{heap}", *identity_jvm.crash_report_options(crash), command), env, log=log, cwd=checkout))
     show(ctx, log, SHOWN)
     if status != 0:
-        ctx.say(f"::warning::{ctx.label}: the resolve exited {status} (its log: {log})")
+        ctx.say(resolve_failed(ctx.label, status, log, crash, ctx_module.read(crash)))
         return False
     return ctx_module.nonempty(os.path.join(out, f"decisions-{ctx.cc}.jsonl"))
+
+
+def resolve_failed(label: str, status: int, log: str, crash: str, crash_text: str) -> str:
+    """The warning of a resolve that failed, led by where the JVM died when it crashed in HotSpot (its report `crash`)."""
+    died = identity_jvm.crash_summary(crash_text)
+    crashed = f"::warning::{label}: the JVM crashed (exit {status}) {died}; report: {crash}\n" if died else ""
+    return f"{crashed}::warning::{label}: the resolve exited {status} (its log: {log})"
 
 
 def show(ctx: Context, log: str, pattern: "re.Pattern[str]") -> None:
