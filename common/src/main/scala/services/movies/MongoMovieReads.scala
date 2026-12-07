@@ -67,12 +67,15 @@ final class MongoMovieReads(
   def findById(id: FilmId)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
     findOneChecked(Filters.eq("_id", id.value), s"findById($id)")
 
-  /** One `_id $in` read for all of `ids`, stitched in one pair of side reads — each id's outcome as [[findById]]'s: the
-   *  row, absent when no document holds it, failed when the read or its side reads failed (a failed batch fails every id). */
-  def findMany(ids: Seq[FilmId])(using LatestTitleYear): Seq[tools.ReadOutcome[StoredMovieRecord]] = {
+  /** One `_id $in` read per [[MoviesKeysetPages.batchSize]] ids (the cap the corpus scan's pages hold too, so no read names more),
+   *  each stitched in one pair of side reads — each id's outcome as [[findById]]'s: the row, absent when no document holds
+   *  it, failed when the read or its side reads failed (a failed chunk fails every id of it, no other). */
+  def findMany(ids: Seq[FilmId])(using LatestTitleYear): Seq[tools.ReadOutcome[StoredMovieRecord]] =
+    ids.grouped(pages.batchSize).toSeq.flatMap(findChunk)
+
+  private def findChunk(ids: Seq[FilmId])(using LatestTitleYear): Seq[tools.ReadOutcome[StoredMovieRecord]] = {
     val what = s"findMany(${ids.size} ids)"
     (coll, ids) match {
-      case (_, Seq()) => Seq.empty
       case (None, _)  => ids.map(id => tools.ReadOutcome.none(s"film $id"))
       case (Some(c), _) =>
         tools.MongoRead(10.seconds)(c.find(Filters.in("_id", ids.map(_.value)*)).batchSize(tools.MongoReplies.Films).toFuture()) match {
