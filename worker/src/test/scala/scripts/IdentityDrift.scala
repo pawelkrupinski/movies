@@ -260,6 +260,29 @@ object IdentityDrift {
                             s"`OWNER-APPROVED <YYYY-MM-DD>: <why>`: ${row.mkString("|")}")
     }
 
+  /** A KNOWN WRONG TAKE (a `wrong` row of the backlog; the owner, 2026-12-07, DE "Spione unter uns", Main #3429): a
+   *  listing whose replay makes a temporary wrong take (R1, [[TakeFlips.wrongTakes]]) because the full data's own take is
+   *  wrong -- a pre-existing miss to fix at its root, not a gap. Only by the owner's named decision (`Owner-Approved:`, the
+   *  note `OWNER-APPROVED <date>: <why>`); it covers its listing's wrong takes in its own slice, and the slice's replay fails
+   *  once it makes none (the fix strikes the row). */
+  final case class KnownWrong(country: String, slice: String, venue: String, rawTitle: String, note: String) {
+    def covers(country: String, slice: String, wrong: TakeFlips.Wrong): Boolean =
+      this.country == country && KnownWrong.sameSlice(this.slice, slice) && venue == wrong.key.venue && rawTitle == wrong.key.rawTitle
+  }
+  object KnownWrong {
+    /** One slice's path, whatever Unicode normal form the filesystem handed back (macOS lists `ü` decomposed). */
+    def sameSlice(a: String, b: String): Boolean =
+      java.text.Normalizer.normalize(a, java.text.Normalizer.Form.NFC) == java.text.Normalizer.normalize(b, java.text.Normalizer.Form.NFC)
+  }
+  private val OwnerApproved = """^OWNER-APPROVED \d{4}-\d{2}-\d{2}: \S.*""".r
+  def knownWrong(path: Path): Seq[KnownWrong] = backlog(path, "wrong").map { r =>
+    if (Seq("country", "slice", "venue", "rawTitle", "firstSeen", "owner").exists(c => r.getOrElse(c, "").trim.isEmpty) ||
+        !OwnerApproved.matches(r.getOrElse("note", "").trim))
+      sys.error("identity-flip-backlog: every wrong row names its country, slice, venue, raw title, first seen, an OWNER and the owner's " +
+                s"decision, `OWNER-APPROVED <YYYY-MM-DD>: <why>`: ${r.values.mkString("|")}")
+    KnownWrong(r("country"), r("slice"), r("venue"), r("rawTitle"), r("note").trim)
+  }
+
   /** A KNOWN flip (a `drift` row of the backlog): the listing flipped on main. It covers its listing's flips in any seed;
    *  it is FIXED when a run replayed its seed and the listing flipped in none of that run's seeds. */
   final case class BaselineFlip(country: String, seed: Int, venue: String, rawTitle: String, takes: String, firstSeen: String, owner: String,

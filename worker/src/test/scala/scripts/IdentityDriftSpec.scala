@@ -341,6 +341,27 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     IdentityDrift.struck(file) shouldBe Seq(IdentityDrift.Struck("de", "Kino", "X", "OWNER-APPROVED 2026-11-09: a phantom"))
   }
 
+  // THE KNOWN WRONG TAKES (the owner, 2026-12-07, DE "Spione unter uns"): a `wrong` row covers its listing's R1 wrong takes
+  // in its own slice only, and every row names the owner's decision
+  "the known wrong takes" should "cover a listing's wrong takes in its own slice alone, each row the owner's decision" in {
+    val file = tools.TempDirectories.create("wrong").resolve("identity-flip-backlog.tsv")
+    val header = IdentityDrift.BacklogHeader.mkString("\t")
+    def row(note: String) = s"wrong\tde\t9\tdrift-slices/de/a\tLichtburg Dinslaken\tSpies among us\ttmdb:1 -> none\t2026-12-07\tidentity\t$note"
+    java.nio.file.Files.writeString(file, s"$header\n${row("a pre-existing miss")}\n")
+    an[RuntimeException] should be thrownBy IdentityDrift.knownWrong(file)
+    java.nio.file.Files.writeString(file, s"$header\n${row("OWNER-APPROVED 2026-12-07: the full data misses")}\n")
+    val known = IdentityDrift.knownWrong(file)
+    known.map(k => (k.slice, k.venue, k.rawTitle)) shouldBe Seq(("drift-slices/de/a", "Lichtburg Dinslaken", "Spies among us"))
+    def wrong(venue: String, title: String) = TakeFlips.Wrong(models.ListingKey.Published(venue, title, None, Nil), None,
+      TakeFlips.Taken("1 boot", TakeFlips.Served("tmdb:1", "OwnMatch"), moved = true), "none")
+    known.head.covers("de", "drift-slices/de/a", wrong("Lichtburg Dinslaken", "Spies among us")) shouldBe true
+    known.head.covers("de", "drift-slices/de/b", wrong("Lichtburg Dinslaken", "Spies among us")) shouldBe false
+    known.head.covers("pl", "drift-slices/de/a", wrong("Lichtburg Dinslaken", "Spies among us")) shouldBe false
+    known.head.covers("de", "drift-slices/de/a", wrong("Cine Circus", "Spione unter uns")) shouldBe false
+    // a slice path the filesystem hands back decomposed is the same slice
+    IdentityDrift.KnownWrong.sameSlice("drift-slices/de/prager-fr\u00fchling", "drift-slices/de/prager-fru\u0308hling") shouldBe true
+  }
+
   /** `inner`'s answers but those `held` names (`q:<sortKey>`, `f:<film>`, as [[IdentityDrift.Gate]] names them): what the
    *  fill has not filed yet. */
   private final class Withheld(inner: IdentityLookups) extends ForwardingIdentityLookups(inner) {

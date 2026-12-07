@@ -49,7 +49,7 @@ def check_paths(rev: str) -> set[str]:
     return {p for p in listed if not p.endswith("-allow.tsv") and p not in BASELINES} | set(WORKFLOW_ROWS)
 
 
-BACKLOG_KINDS = ("drift", "population")
+BACKLOG_KINDS = ("drift", "population", "wrong")
 
 
 def explorer_filing(c: "Commit", added: list[str]) -> bool:
