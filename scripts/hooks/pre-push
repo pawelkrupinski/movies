@@ -369,8 +369,8 @@ from __future__ import annotations
 
 import os
 import sys
-from dataclasses import dataclass
-from typing import List, MutableMapping, Optional, Sequence
+from dataclasses import dataclass, field
+from typing import List, Mapping, MutableMapping, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 from pre_push_hook.pre_push_names import DRY_RUN_MODES, GIT_VARIABLES, PLAN_MODES  # noqa: E402
@@ -403,7 +403,7 @@ class Decision:
     message: str = ""
     argv: Sequence[str] = ()
     cwd: Optional[str] = None
-    delegate_from: str = ""   # set into PREPUSH_DELEGATED_FROM for a copy it hands over to
+    exports: Mapping[str, str] = field(default_factory=dict)   # PREPUSH_DELEGATED_FROM, for a copy it hands over to
     exit_code: int = 0
 
 
@@ -450,18 +450,21 @@ def decide(hook: str, facts: Facts) -> Decision:
     handing = not (facts.args and facts.args[0] in DRY_RUN_MODES) and not facts.delegated
     warning = ABSOLUTE_HOOKS_PATH.format(path=facts.hooks_path) if handing and facts.hooks_path.startswith(("/", "~")) else ""
     if handing and facts.other_copy:
-        return Decision(warning, [facts.other_copy, *facts.args], delegate_from=facts.hook_checkout)
+        return Decision(warning, [facts.other_copy, *facts.args], exports={DELEGATED: facts.hook_checkout})
     if not facts.python_found:
         return Decision(warning + NO_PYTHON, exit_code=1)
     return Decision(warning, python_run(hook, ["--run", *facts.args]), cwd=facts.root)
 
 
+def replaces(decision: Decision) -> bool:
+    return bool(decision.argv)
+
+
 def act(decision: Decision, env: MutableMapping[str, str]) -> int:
     sys.stderr.write(decision.message)
     env.pop(DELEGATED, None)
-    if decision.delegate_from:
-        env[DELEGATED] = decision.delegate_from
-    if decision.argv:
+    env.update(decision.exports)
+    if replaces(decision):
         machine.replace(decision.argv, cwd=decision.cwd)
     return decision.exit_code
 
