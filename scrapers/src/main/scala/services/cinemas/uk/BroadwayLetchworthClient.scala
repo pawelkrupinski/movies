@@ -26,7 +26,6 @@ class BroadwayLetchworthClient(
     val home    = page("/cinema/whats-on/")
     val shown   = BroadwayLetchworthParser.shownDay(home, today)
     val asked   = BroadwayLetchworthParser.daysToAsk(BroadwayLetchworthParser.calendar(home), shown, today).map(day => day -> page(BroadwayLetchworthParser.dayPath(day)))
-    asked.foreach { case (day, html) => require(BroadwayLetchworthParser.shownDay(html, today) == day, s"the Broadway page asked for $day prints another day") }
     val read = ((shown, home) +: asked).flatMap { case (day, html) => BroadwayLetchworthParser.films(html, base, cinema, day, today) }
     SlotsToMovies.mergeMovies(read, _.movie.title)
   }

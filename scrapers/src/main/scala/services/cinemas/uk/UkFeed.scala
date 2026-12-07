@@ -148,24 +148,26 @@ object UkFeed {
   final case class FraserCentre(origin: String) extends PageReadSite
   /** The Regent, Blackpool: its cinema page, a card a screening, TicketSource's links kept ([[RegentBlackpoolClient]]). */
   final case class RegentBlackpool(origin: String) extends PageReadSite
+  /** A venue's own site read by a client of its own, one page or a page a film or day: grouped so each catalogue dispatch stays small. */
+  sealed trait OwnPageSite extends PageReadSite
   /** The Royalty, Bowness-on-Windermere: its films page, a block a film with every day it shows ([[RoyaltyBownessClient]]). */
-  final case class RoyaltyBowness(origin: String) extends PageReadSite
+  final case class RoyaltyBowness(origin: String) extends OwnPageSite
   /** The Avenue, Belfast: its cinema page, every film with every day it shows, and each film's page for the director and genres ([[AvenueBelfastClient]]). */
-  final case class AvenueBelfast(origin: String) extends PageReadSite
+  final case class AvenueBelfast(origin: String) extends OwnPageSite
   /** The Red Carpet Cinema & Cafe Bar, Barton Marina: its Now Booking page and each film's page ([[RedCarpetBartonClient]]). */
-  final case class RedCarpetBarton(origin: String) extends PageReadSite
+  final case class RedCarpetBarton(origin: String) extends OwnPageSite
   /** The Festival Drayton Centre, Market Drayton: its cinema page and each film's page ([[FestivalDraytonClient]]). */
-  final case class FestivalDrayton(origin: String) extends PageReadSite
+  final case class FestivalDrayton(origin: String) extends OwnPageSite
   /** An Lanntair, Stornoway (Isle of Lewis): its On Screen category page and each event's page ([[AnLanntairStornowayClient]]). */
-  final case class AnLanntairStornoway(origin: String) extends PageReadSite
+  final case class AnLanntairStornoway(origin: String) extends OwnPageSite
   /** The Phoenix Cinema, Kirkwall (the Pickaquoy Centre): its cinema What's on page, and each film's page for the running time, trailer and synopsis ([[PickaquoyKirkwallClient]]). */
-  final case class PickaquoyKirkwall(origin: String) extends PageReadSite
+  final case class PickaquoyKirkwall(origin: String) extends OwnPageSite
   /** The Village Picture House, Cuddington (Buckinghamshire): its cinema page, an article a film ([[VillagePictureHouseCuddingtonClient]]). */
-  final case class VillagePictureHouseCuddington(origin: String) extends PageReadSite
+  final case class VillagePictureHouseCuddington(origin: String) extends OwnPageSite
   /** The Market Hall Cinema, Brynmawr: its Show Times page, and each event's page for the synopsis and trailer ([[MarketHallBrynmawrClient]]). */
-  final case class MarketHallBrynmawr(origin: String) extends PageReadSite
+  final case class MarketHallBrynmawr(origin: String) extends OwnPageSite
   /** Broadway Cinema & Theatre, Letchworth: its what's-on page and a page for each other day with a screening ([[BroadwayLetchworthClient]]). */
-  final case class BroadwayLetchworth(origin: String) extends PageReadSite
+  final case class BroadwayLetchworth(origin: String) extends OwnPageSite
   /** A WTW Cinemas site (`wtwcinemas.co.uk/<town>`): its full schedule from the Jacro plugin's AJAX answer ([[WtwCinemasClient]]). */
   final case class WtwCinemas(origin: String) extends OriginSite
   /** An Indy Systems venue, by its site id on the platform's API and its own site's origin ([[IndyClient]]). */

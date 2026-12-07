@@ -121,6 +121,11 @@ final class UkScraperCatalog(egress: CinemaEgress, venueClock: VenueClock, flick
     case UkFeed.HailshamPavilion(origin) => new HailshamPavilionClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.FraserCentre(origin) => new FraserCentreClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.RegentBlackpool(origin) => new RegentBlackpoolClient(http, origin, cinema, () => venueClock.instant)
+    case own: UkFeed.OwnPageSite => ownPageScraper(own, cinema)
+  }
+
+  // A venue's own site read by a client of its own.
+  private def ownPageScraper(site: UkFeed.OwnPageSite, cinema: Cinema): CinemaScraper = site match {
     case UkFeed.RoyaltyBowness(origin) => new RoyaltyBownessClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.AvenueBelfast(origin) => new AvenueBelfastClient(http, origin, cinema, () => venueClock.instant)
     case UkFeed.RedCarpetBarton(origin) => new RedCarpetBartonClient(http, origin, cinema, () => venueClock.instant)

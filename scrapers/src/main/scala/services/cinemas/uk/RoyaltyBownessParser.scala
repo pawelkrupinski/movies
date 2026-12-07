@@ -1,13 +1,14 @@
 package services.cinemas.uk
 
 import java.time.{LocalDate, LocalDateTime}
+import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{ScrapeHorizon, ScraperParse}
+import services.cinemas.common.{ScrapeClock, ScrapeHorizon, ScraperParse}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
 
 /**
@@ -20,7 +21,6 @@ import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
  */
 object RoyaltyBownessParser {
 
-  private val Showing = """(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s+\d{1,2}\s+[A-Za-z]+\s+20\d\d\s+(\d{1,2}):(\d{2})\s*$""".r
   private val Day     = UkPrintedDay.Pattern
   private val Badge   = """ratings/([a-z0-9]+)\.svg""".r
 
@@ -45,7 +45,7 @@ object RoyaltyBownessParser {
       director   = people(block, "Director"),
       showtimes  = showtimes,
       trailerUrl = Option(block.selectFirst("a[data-modal-toggle=trailer-modal]")).map(_.attr("data-url")).flatMap(ScraperParse.canonicalTrailer),
-      ageRating  = Option(block.selectFirst("img[src*=/ratings/]")).flatMap(img => Badge.findFirstMatchIn(img.attr("src"))).map(_.group(1).toUpperCase)))
+      ageRating  = Option(block.selectFirst("img[src*=/ratings/]")).flatMap(img => Badge.findFirstMatchIn(img.attr("src"))).map(_.group(1).toUpperCase(Locale.ROOT))))
   }
 
   /** A button's showing: its `data-film` ends with the printed day (a year included) and the 24-hour time. */
@@ -54,8 +54,8 @@ object RoyaltyBownessParser {
     for {
       day  <- Day.findFirstMatchIn(printed)
       date <- UkPrintedDay.date(day, today)
-      time <- Showing.findFirstMatchIn(printed)
-    } yield date.atTime(time.group(1).toInt, time.group(2).toInt)
+      time <- ScrapeClock.meridiemClockIn(printed.substring(printed.lastIndexOf(' ') + 1))
+    } yield date.atTime(time)
   }
 
   private def line(block: Element, label: String): Option[String] =
