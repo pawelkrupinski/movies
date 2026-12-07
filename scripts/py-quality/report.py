@@ -49,7 +49,7 @@ ROOTS = ("scripts", ".github/scripts", "infra/bin", "infra/nix/bin", "infra/nix/
 TABLE = rules_table.load(rules_table.checkout_root())
 LIMITS: Tuple[Tuple[str, float], ...] = (
     *((kind, TABLE.limit(kind)) for kind in ("cognitive", "cyclomatic", "inner-defs", "method-lines", "file-lines")),
-    ("copies", 0), ("clone-tokens", clones.MIN_TOKENS), ("cycle", 0), (pyright.DEBT, 0), (pyright.OTHER, 0))
+    ("copies", 0), ("clone-tokens", clones.MIN_TOKENS), ("cycle", 0), (py_quality_ratchet.DEBT, 0), (py_quality_ratchet.OTHER, 0))
 Row = Tuple[str, str, float]
 
 
@@ -119,11 +119,15 @@ def pyright_rows(root: str, files: List[str], typed: Optional[List[str]], baseli
     """Every file's strict errors -- or, with `typed` (the push's own files), those files' and the baseline's rows for
     the rest, which nothing in the push can have moved."""
     asked = files if typed is None else [p for p in typed if p in files]
-    counts = pyright.errors(root, asked, machine.environment())
+    counts = pyright.errors(root, asked, machine.environment(), (py_quality_ratchet.DEBT, py_quality_ratchet.OTHER),
+                            py_quality_ratchet.kind_of)
     rows: List[Row] = [(kind, p, n) for kind, of_kind in counts.items() for p, n in sorted(of_kind.items())]
-    if typed is not None:  # only the debt has rows to carry: the other kind's baseline holds none
-        rows += [(k, key, v) for (k, key), v in baseline.items() if k == pyright.DEBT and key not in counts[pyright.DEBT]]
-    return rows
+    return rows + (carried_debt(baseline, counts[py_quality_ratchet.DEBT]) if typed is not None else [])
+
+
+def carried_debt(baseline: baseline_ratchet.Rows, measured: Dict[str, int]) -> List[Row]:
+    """The baseline's annotation-debt rows of the files this push did not measure (the other kind's baseline holds none)."""
+    return [(k, key, v) for (k, key), v in baseline.items() if k == py_quality_ratchet.DEBT and key not in measured]
 
 
 def over_limit(rows: List[Row]) -> List[Row]:

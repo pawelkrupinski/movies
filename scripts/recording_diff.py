@@ -33,9 +33,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "ci"))
 sys.path.insert(0, HERE)
 from recording_diff_compare import (  # noqa: E402
-    compare_corpus as compare_corpus, compare_origins as compare_origins, field_values, fold, health, load_corpus as load_corpus,
+    compare_corpus as compare_corpus, compare_origins as compare_origins, field_values, fold, health, load_corpus as load_corpus, Manifest,
     pair_listings, same_field, venues_of)
-from recording_health import Manifest  # noqa: E402
 from title_respelling import respelling as respelling  # noqa: E402,F401  (its tests')
 
 FIELD_MOVE_MIN = 2           # a venue's field change needs this many listings to be printed

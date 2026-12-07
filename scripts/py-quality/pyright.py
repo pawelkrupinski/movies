@@ -11,12 +11,10 @@ import os
 import shutil
 import subprocess
 import sys
-from typing import Any, Dict, Mapping, Optional, Sequence
+from typing import Any, Callable, Dict, Mapping, Optional, Sequence
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "lib"))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), "ci"))
-import py_quality_ratchet  # noqa: E402  (the kinds' names)
 from code_tools import pinned_npm_tools  # noqa: E402
 import tool_process  # noqa: E402
 
@@ -61,28 +59,15 @@ def ensure(env: Mapping[str, str]) -> str:
     return entry(installed)
 
 
-# THE TWO KINDS OF STRICT ERROR (the owner, 2026-12-07: "don't allow these to raise for any reason in the future"):
-#   DEBT   an annotation still to write -- reportUnknown*, reportMissingParameterType, reportMissingTypeArgument: today's
-#          per-file rows are frozen and only fall, a rise under `Typing:`
-#   OTHER  every other error rule (an argument, a return, an attribute, an unused name, ...): limit 0, no row ever --
-#          refused outright, no trailer, exemption or --update admits one (py_quality_ratchet.SPEC.unadmitted)
-DEBT, OTHER = py_quality_ratchet.DEBT, py_quality_ratchet.OTHER
-DEBT_RULES = ("reportUnknown", "reportMissingParameterType", "reportMissingTypeArgument")
-
-
-def kind_of(rule: Optional[str]) -> str:
-    """The kind an error of pyright's `rule` counts under (a diagnostic with no rule, a syntax error, is OTHER)."""
-    return DEBT if rule is not None and rule.startswith(DEBT_RULES) else OTHER
-
-
 STAGED = ".extensionless.py"  # pyright reads only .py: an extension-less tool is checked as a sibling copy of this name
 
 
-def errors(root: str, files: Sequence[str], env: Mapping[str, str]) -> Dict[str, Dict[str, int]]:
-    """kind (DEBT, OTHER) -> file (relative to `root`) -> its strict pyright errors of that kind, for each of `files` (none
+def errors(root: str, files: Sequence[str], env: Mapping[str, str], kinds: Sequence[str],
+           kind_of: Callable[[Optional[str]], str]) -> Dict[str, Dict[str, int]]:
+    """kind (each of `kinds`, as `kind_of` names the kind of an error's rule) -> file (relative to `root`) -> its strict pyright errors of that kind, for each of `files` (none
     asked: none run). A file with no .py extension is copied beside itself as `<file>.extensionless.py` for the run (its
     imports resolve as the tool's do) and removed after; its errors count under its own name."""
-    counts: Dict[str, Dict[str, int]] = {DEBT: {f: 0 for f in files}, OTHER: {f: 0 for f in files}}
+    counts: Dict[str, Dict[str, int]] = {kind: {f: 0 for f in files} for kind in kinds}
     if not files:
         return counts
     pyright = ensure(env)

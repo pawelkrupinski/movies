@@ -147,10 +147,10 @@ class AgentTimeTest(unittest.TestCase):
 class SecondsTest(unittest.TestCase):
     def test_fractions_add_up_and_the_biggest_bucket_comes_first(self):
         seconds = agent_time.Seconds()
-        for bucket, gap in (("model", 0.5), ("git", 2.25), ("model", 0.75), ("wait", 1.0)):
+        for bucket, gap in (("model", 0.5), ("push", 2.25), ("model", 0.75), ("wait", 1.0)):
             seconds.add(bucket, gap)
-        self.assertEqual([("git", 2.25), ("model", 1.25), ("wait", 1.0)], seconds.most_common())
-        self.assertEqual([("git", 2.25), ("model", 1.25)], seconds.most_common(2))
+        self.assertEqual([("push", 2.25), ("model", 1.25), ("wait", 1.0)], seconds.most_common())
+        self.assertEqual([("push", 2.25), ("model", 1.25)], seconds.most_common(2))
         self.assertEqual(4.5, sum(seconds.values()))
 
 

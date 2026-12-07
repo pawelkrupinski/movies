@@ -30,7 +30,7 @@ import argparse
 import dataclasses
 import os
 import sys
-from typing import Dict, List, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # the engine beside it, under `python3 -I` too
 import baseline_ratchet  # noqa: E402
@@ -46,6 +46,14 @@ TRAILERS: Dict[str, Tuple[str, ...]] = {
     "Coupling": ("cycle",),
     "Typing": (DEBT,),
 }
+DEBT_RULES = ("reportUnknown", "reportMissingParameterType", "reportMissingTypeArgument")
+
+
+def kind_of(rule: Optional[str]) -> str:
+    """The kind an error of pyright's `rule` counts under (an error with no rule, a syntax error, is OTHER)."""
+    return DEBT if rule is not None and rule.startswith(DEBT_RULES) else OTHER
+
+
 HEADER = """# THE PYTHON QUALITY BASELINE (scripts/py-quality-report --update writes it; scripts/ci/py_quality_ratchet.py holds
 # every push touching the Python tools to it). Every function, file, clone set and module of the Python under scripts/
 # and .github/scripts/ past a limit, frozen, and every file's strict pyright errors:

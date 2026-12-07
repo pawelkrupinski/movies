@@ -1277,7 +1277,7 @@ mixed	scripts/py-quality/pyright.py:run	4
 mixed	scripts/py-quality/pyright.py:run_staged	5
 mixed	scripts/py-quality/report.py:is_python	4
 mixed	scripts/py-quality/report.py:measure	4
-mixed	scripts/py-quality/report.py:pyright_rows	9
+mixed	scripts/py-quality/report.py:pyright_rows	7
 mixed	scripts/py-quality/report.py:python_files	5
 mixed	scripts/py-quality/report.py:read_paths	4
 mixed	scripts/py-quality/report.py:run	5
