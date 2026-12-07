@@ -78,6 +78,7 @@ class Thresholds(TypedDict):
     build_net_lost: Dict[str, int]
     build_for_seconds: int
     listing_flips: int
+    flip_for_seconds: int
 
 
 THRESHOLDS: Thresholds = {
@@ -86,6 +87,7 @@ THRESHOLDS: Thresholds = {
     "build_net_lost": {"de": 65, "uk": 25, "*": 10},
     "build_for_seconds": 900,
     "listing_flips": 3,
+    "flip_for_seconds": 1800,
 }
 
 
@@ -358,7 +360,7 @@ def backtest(records, start, end, step):
     return {
         "IdentityFilmListingsLost": episodes(a, THRESHOLDS["film_for_seconds"]),
         "IdentityBuildNetLosses": episodes(b, THRESHOLDS["build_for_seconds"]),
-        "IdentityListingFlipFlop": episodes(c, 0),
+        "IdentityListingFlipFlop": episodes(c, THRESHOLDS["flip_for_seconds"]),
     }
 
 

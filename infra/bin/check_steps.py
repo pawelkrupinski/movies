@@ -131,6 +131,8 @@ SCRIPTS_BEFORE_EVAL = (
     Script("alert backtest logic", "test_backtest_alerts.py", "count", "said", "tail25"),
     # nix/files/identity-regressions.py: net losses and flips from the take-change log
     Script("identity regression watch", "test_identity_regressions.py", "count", "runs", "tail25"),
+    # nix/files/log-rates.py: WARN lines per app and Caddy 502s per host from VictoriaLogs
+    Script("log rate gauges", "test_log_rates.py", "count", "runs", "tail25"),
     # every writePython3Bin script linted by the flake8 its build runs (nix eval never builds them)
     Script("python writers' build-time flake8", "test_nix_python_writers.py", "count", "said", "tail25"),
     # which receiver an alert's labels reach (first-match-wins routing)

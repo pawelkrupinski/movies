@@ -175,6 +175,9 @@ let
     # kube-state-metrics on this fleet, so node conditions and workloads are NOT covered; the file
     # says so at length rather than writing rules against series nothing produces.
     "k3s"
+    # THE LOGS' OWN RATES: WARN lines per app and Caddy 502s per host, gauges roles/log-rates.nix publishes from
+    # VictoriaLogs. Added after worker-uk logged 15,763 WARNs in a day (2026-12-02) with nothing alerting.
+    "log-rates"
     "mongodb"
     # DID THE APPLICATION'S MONGO WRITES LAND, AND MAY IT WRITE AT ALL. Writes throwing per collection (the NUL receipt
     # keys, 260904c36) and "not authorized on <db>" (a missing per-database grant), counted by the apps themselves.

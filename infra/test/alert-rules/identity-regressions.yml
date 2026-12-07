@@ -81,18 +81,24 @@ tests:
               summary: "pl: build 0e41a4812's code unmatched 11 more listings than it matched (most: 'Kupiłem motocykl, który jest wampirem')"
               description: "Over its last 24h in pl, build 0e41a4812 took the film away from 11 more listings than it gave one to on inputs that did not move (cause code) -- above the country's normal deploy churn (DE 65, UK 25, elsewhere 10). The film that lost most: 'Kupiłem motocykl, który jest wampirem' (tmdb 41153). Dig in: `_time:24h country:pl build:=0e41a4812 cause:code kind:* | stats by (kind, tmdb_before, title_before) count() n | sort by (n desc)` then the listings' `repro` lines. If the build is still deployed, CI's identity takes check for it should have listed these takes."
 
-  # A listing moving between two films three times in a day fires at once; "Rose" at two does not.
+  # A listing moving between two films three times in a day fires once the pair has held for thirty minutes; "Rose" at
+  # two does not, and neither does a pair that shows for ONE watch run (a late log line, a rebuilt label set).
   - interval: 1m
     input_series:
       - series: 'kinowo_identity_listing_flips{country="uk",tmdb_a="1096642",tmdb_b="1460982",title="The Ties That Bind Us",build="afa874093",venue="Chichester Cinema at New Park",host="monitoring-1"}'
-        values: '2x5 3x10'
+        values: '2x5 3x60'
       - series: 'kinowo_identity_listing_flips{country="de",tmdb_a="1176962",tmdb_b="1712584",title="Rose",build="6032747",venue="Eschborn K",host="monitoring-1"}'
-        values: '2x15'
+        values: '2x65'
+      - series: 'kinowo_identity_listing_flips{country="pl",tmdb_a="111",tmdb_b="222",title="Blip",build="abc",venue="Kino Blip",host="monitoring-1"}'
+        values: '0x20 3 0x44'
     alert_rule_test:
-      - eval_time: 3m
+      - eval_time: 8m
         alertname: IdentityListingFlipFlop
         exp_alerts: []
-      - eval_time: 8m
+      - eval_time: 20m
+        alertname: IdentityListingFlipFlop
+        exp_alerts: []
+      - eval_time: 40m
         alertname: IdentityListingFlipFlop
         exp_alerts:
           - exp_labels: { domain: identity, severity: warning, country: uk, tmdb_a: "1096642", tmdb_b: "1460982", title: "The Ties That Bind Us", build: afa874093, venue: "Chichester Cinema at New Park", host: monitoring-1 }

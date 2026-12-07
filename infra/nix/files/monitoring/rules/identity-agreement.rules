@@ -102,6 +102,14 @@ groups:
             the questions are in identity_family_answers and the AskQuestion tasks. Look for the family, host or
             poster that stopped answering.
 
+      # RETIRED, NOT HIDDEN: IdentityAgreementSearchFilingMissed. It fired once (uk, 2026-12-03 ~01:23Z, 0.8 h) and no
+      # rule below defines it, so `grep` finds nothing: it was added by 548018c7a3 as the gate of search-filing-ids
+      # stage 1 (the per-search filing shadow counted receipts the shared re-read reached and per-search filings
+      # would have missed: `kinowo_worker_identity_agreement_search_filings_total{result="missed"}`, which had to stay 0
+      # for a week) and removed by b727bd6f4a at 02:29 the same night, when stage 2 switched to per-search filing ids
+      # and the shadow, its counter and its panel went. Its successor is the alert below. To read the rule as it was:
+      # `git show 548018c7a3:infra/nix/files/monitoring/rules/identity-agreement.rules`. It is in Prometheus's ALERTS
+      # history only.
       # THE DIRTY INDEX CALLED A RECEIPT STANDING THAT HAD MOVED. Full validation re-reads kept verdicts whole on its budget
       # (Memo.verified); a `drifted` one stood on an answer that moved unannounced -- a filing route the index lacks
       # (docs/design/identity-no-drift.md), a document below a search that files none of the searches reading it among

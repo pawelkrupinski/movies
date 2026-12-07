@@ -2420,6 +2420,125 @@
           }
         }
       ]
+    },
+    {
+      "id": 42,
+      "type": "timeseries",
+      "title": "Log rates — WARN lines per app (last 15 min) and the watch's age",
+      "description": "kinowo_log_warn_lines: WARN lines each app logged in the last 15 minutes, counted from VictoriaLogs by log-rates on monitoring-1 every 5 minutes (the workers log failures at WARN, never ERROR). Alert: WorkerWarnBurst at 250 and five times the app's weekly mean, held 30 minutes. Minutes since kinowo_log_rates_last_success_timestamp_seconds (alert: LogRatesWatchStale at 30).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 94
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "spanNulls": 300000,
+            "lineWidth": 2,
+            "showPoints": "never"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kinowo_log_warn_lines",
+          "legendFormat": "{{app}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "(time() - kinowo_log_rates_last_success_timestamp_seconds) / 60",
+          "legendFormat": "minutes since the last run",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "type": "timeseries",
+      "title": "Log rates — Caddy 502s by request host (last 15 min)",
+      "description": "kinowo_log_caddy_502_lines: Caddy lines of status 502 (its upstream refused or timed out) in the last 15 minutes, by request host, counted from VictoriaLogs. registry.kinowo.net is always drawn (0 when none): its only 502s are the 04:00Z prune stopping the registry; outside 04:00-05:15Z five of them in the window raise RegistryAnswering502.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "local-prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 94
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "spanNulls": 300000,
+            "lineWidth": 2,
+            "showPoints": "never"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kinowo_log_caddy_502_lines",
+          "legendFormat": "{{vhost}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "local-prometheus"
+          }
+        }
+      ]
     }
   ]
 }

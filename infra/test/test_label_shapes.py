@@ -71,6 +71,11 @@ EVENT_ONLY_VALUES = {
     ("kinowo_web_films_by_poster_host", "poster_host", "none"),
     ("country_poster_host:web_films:share", "poster_host", "none"),
     ("country_poster_host:web_films:share", "poster_host", "other"),
+    # NOT PUBLISHED YET (2026-12-07): the log-rate gauges are new with log-rates.rules (roles/log-rates.nix writes them on
+    # monitoring-1), so the fleet has no series to snapshot. `app` is the log line's own field (worker-<cc>, web-<cc>) and
+    # `vhost` Caddy's request host. Re-snapshot once the timer has run, then drop these.
+    *{("kinowo_log_warn_lines", "app", f"worker-{cc}") for cc in ("de", "es", "pl", "uk", "us")},
+    ("kinowo_log_caddy_502_lines", "vhost", "registry.kinowo.net"),
     # NOT PUBLISHED YET (2026-10-22): the identity regression gauges are new with
     # identity-regressions.rules (roles/identity-regressions.nix writes them on monitoring-1), so the
     # fleet has no series to snapshot. `country` is the take-change lines' own field. Re-snapshot once

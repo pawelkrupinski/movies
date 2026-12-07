@@ -278,6 +278,39 @@ groups:
             hit the same failure until the bug is fixed.
 
       # -----------------------------------------------------------------------------------------
+      # 5b'. A TASK TYPE THAT KEEPS EXHAUSTING ITS ATTEMPTS, HOUR AFTER HOUR. `exhausted` is a task dropped after
+      # `maxAttempts` failures (TaskSettlement.retry): the pool's only "work was lost" outcome besides `permanent`, and
+      # nothing alerted on it. The queue keeps no tombstone, so the reaper that still finds the work due enqueues the
+      # same key afresh and it fails again: PL `FilmwebRating` ran this loop for ~12 days to 2026-12-06 (two Akademia
+      # Polskiego Filmu titles whose long queries Filmweb answered 400 to, ~500 `Task FilmwebRating/fw|tmdb:N failed` lines
+      # each, 227 exhaustions in 14 days, 13 a day, in 164 of the 337 hours, fixed by 58f0e7e3a4) and no alert ever fired:
+      # WorkerTasksFailingRepeatedly is a ratio over all of a country's tasks, WorkerTasksFailingPermanently reads only
+      # `permanent`.
+      #
+      # PER (country, task_type), NOT PER KEY: the counter carries no key (a key label would be unbounded). A type that
+      # exhausts at all is rare -- over the same 14 days DE, PL and UK ResolveImdbId exhausted 1, 2 and 3 tasks in all, each
+      # a lone hour -- so FIVE in twelve hours, held six more, is the same few keys coming back, not a bad afternoon. Backtested
+      # on the hourly increases: it fires once, on PL FilmwebRating from 11-26 on, and on nothing else. The description
+      # gives the log query that names the key.
+      - alert: WorkerTaskTypeExhaustingRepeatedly
+        expr: sum by (country, task_type) (increase(kinowo_worker_tasks_finished_total{outcome="exhausted"}[12h])) >= 5
+        for: 6h
+        keep_firing_for: 6h
+        labels:
+          severity: warning
+          domain: pipeline
+        annotations:
+          summary: "{{ $labels.country }} dropped {{ $value | humanize }} {{ $labels.task_type }} tasks after their last attempt in 12 hours, and has for 6 hours"
+          description: >-
+            `{{ $labels.task_type }}` tasks in {{ $labels.country }} have run out of attempts (`exhausted`: dropped from the
+            queue, the work not done) at least five times in each of the last six hours' twelve-hour windows. The reaper
+            that finds the work still due enqueues the same key again, so a repeat is a loop on a few keys that can never
+            succeed (a query the upstream always refuses, a title it cannot find). Name them: `_time:12h
+            app:=worker-{{ $labels.country }} "exhausted" | extract "Task <type>/<key> exhausted" | stats by (type, key)
+            count() n | sort by (n desc)`, and the line before each, `Task <type>/<key> failed: <error>`, says why. A fix is in
+            the handler or the key's input, not in a retry budget.
+
+      # -----------------------------------------------------------------------------------------
       # 5c. A TASK PARKED PAST THE BACKOFF CAP. The queue holds a task back after a failure (the
       # retry backoff, capped at 30 minutes), after a Deferred (until the instant its handler names,
       # clamped to the same cap), and a staggered chunk until its slot (at most 5 minutes). The
@@ -441,6 +474,11 @@ groups:
           max by (country, site) (last_over_time(kinowo_worker_rating_resolved_not_run_oldest_age_seconds[15m])) > 3600
           and on (country, site)
           max by (country, site) (last_over_time(kinowo_worker_rating_resolved_not_run[15m])) > 0
+        # AN HOUR HELD AFTER THE BACKLOG CLEARS. 54 episodes in the 14 days to 2026-12-07, all PL Filmweb: a backlog that
+        # drains for a census or two (the reaper catching up) and refills restarted the one-hour `for:` each time, so a
+        # standing fault paged as a dozen short firings, resolved in between (30k pending samples). A real stall keeps a
+        # backlog for hours; a backlog that is back within the hour is the same stall, one alert.
+        keep_firing_for: 1h
         for: 1h
         labels:
           severity: warning

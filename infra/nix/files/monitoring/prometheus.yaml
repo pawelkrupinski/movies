@@ -55,6 +55,7 @@ rule_files:
   - "/etc/prometheus/rules/identity-regressions.rules"
   - "/etc/prometheus/rules/jvm-heap.rules"
   - "/etc/prometheus/rules/k3s.rules"
+  - "/etc/prometheus/rules/log-rates.rules"
   - "/etc/prometheus/rules/mongodb.rules"
   - "/etc/prometheus/rules/mongodb-app.rules"
   - "/etc/prometheus/rules/monitoring-self.rules"

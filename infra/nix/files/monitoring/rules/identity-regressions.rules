@@ -109,6 +109,13 @@ groups:
       # 10-21). DE "Rose" moved 2 times per venue on 2026-10-22 (11:09Z and 11:10Z), one short of it.
       - alert: IdentityListingFlipFlop
         expr: kinowo_identity_listing_flips >= 3
+        # THIRTY MINUTES, SIX WATCH RUNS. The gauge is a 24-hour count rewritten every five minutes by
+        # identity-regressions (it carries the take-change log's build and venue as labels, so a late-arriving
+        # log line or a rebuilt label set makes a pair appear for ONE run and vanish). Without a hold this paged
+        # on a single sample: 5 episodes / 8 series in the 14 days to 2026-12-07 (de, pl; 80 hours firing, the
+        # longest 24h as the count aged out), the last at 12-04 08:50. A real flip-flop keeps its three moves for
+        # the whole 24 hours, so thirty minutes costs a real one half an hour and a one-run artifact its page.
+        for: 30m
         labels:
           severity: warning
           domain: identity

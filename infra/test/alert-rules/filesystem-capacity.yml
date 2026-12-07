@@ -249,6 +249,21 @@ tests:
               summary: "/var/lib/mongodb on mongo-1 is on course to fill within 7 days"
               description: "A TREND, NOT A LEVEL -- there is still room right now. On /var/lib/mongodb this is the alert that gives enough notice to grow the volume deliberately; on / it usually means the Nix store is accumulating faster than the collector removes it, so check `NixGarbageCollectionStale` in nixos-deploy.rules before treating it as a capacity problem. Straight-line extrapolation over six hours is easily fooled by a one-off bulk write; confirm against a longer window before acting."
 
+  # THE SIX-HOUR DIP ON A FLAT DATABASE VOLUME. mongo-1's /var/lib/mongodb at ~36% free: it gains for eighteen hours, then
+  # mongod's churn takes 0.5 MB a minute off it for twelve. The six-hour line alone extrapolates past zero inside seven
+  # days (3 episodes in the 14 days to 2026-12-07 for a disk that lost 0.4 GB in the fortnight); the day-long line over
+  # the same samples reads the net change and stays above it, so nothing warns.
+  - interval: 1m
+    input_series:
+      - series: 'node_filesystem_avail_bytes{host="mongo-1",mountpoint="/var/lib/mongodb",fstype="ext4",device="/dev/sdb",instance="10.20.0.13:9100",job="node"}'
+        values: '3700000000+100000x1080 3808000000-500000x720'
+      - series: 'node_filesystem_size_bytes{host="mongo-1",mountpoint="/var/lib/mongodb",fstype="ext4",device="/dev/sdb",instance="10.20.0.13:9100",job="node"}'
+        values: '10464022528x1800'
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: FilesystemWillFillWithin7Days
+        exp_alerts: []
+
   # THE SECOND CLAUSE EARNING ITS KEEP, and the case that has to be built deliberately: the FIRST
   # clause must be TRUE and the alert still silent. 15 MB/minute off a mostly-EMPTY 160 GB root
   # extrapolates to 151 GB over seven days, which is more than the 120 GB free — so the projection

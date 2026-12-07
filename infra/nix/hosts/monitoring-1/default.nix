@@ -30,6 +30,7 @@ in
     ../../modules/roles/k3s-server.nix
     ../../modules/roles/victoria-logs.nix
     ../../modules/roles/identity-regressions.nix
+    ../../modules/roles/log-rates.nix
     ../../modules/roles/mongodb-offbox-backup.nix
     ../../modules/roles/prometheus-block-export.nix
     ../../modules/roles/scheduled-dispatch.nix
@@ -257,6 +258,10 @@ in
   # identity take-change lines, every 5 minutes, for rules/identity-regressions.rules. See
   # roles/identity-regressions.nix.
   fleet.identityRegressions.enable = true;
+
+  # LOG-DERIVED GAUGES, from the same store: WARN lines per app and Caddy 502s per host, every 5 minutes, for
+  # rules/log-rates.rules. See roles/log-rates.nix.
+  fleet.logRates.enable = true;
 
   # EVERY COMPLETED GITHUB ACTIONS RUN'S TIMINGS, into this host's Prometheus for the "CI — build timings" board, from a
   # timer here rather than a run of their own in Actions. See roles/ci-timings-poller.nix.

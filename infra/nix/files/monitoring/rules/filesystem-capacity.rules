@@ -164,8 +164,18 @@ groups:
             node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs",mountpoint!="/nix/store"}[6h],
             7 * 24 * 3600) < 0
           and
+          predict_linear(
+            node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs",mountpoint!="/nix/store"}[24h],
+            7 * 24 * 3600) < 0
+          and
           node_filesystem_avail_bytes{fstype!~"tmpfs|ramfs",mountpoint!="/nix/store"}
             / node_filesystem_size_bytes{fstype!~"tmpfs|ramfs",mountpoint!="/nix/store"} < 0.40
+        # THE SIX-HOUR LINE ALONE IS A WOBBLE DETECTOR ON A DATABASE VOLUME. In the 14 days to 2026-12-07 this fired 3
+        # short episodes (7 hours in all): mongo-1's /var/lib/mongodb (10.4G, 36% free, ~0.4G lost in the whole fortnight)
+        # three times, whenever mongod's checkpoint and journal churn put a six-hour dip on a flat disk, and
+        # monitoring-1's root once (the 11-25 nixpkgs bump's step, the case the three-day rule guards against). The
+        # day-long fit, which the three-day rule already requires to agree, reads those as flat: the line must fall
+        # over BOTH windows. A real monotonic growth (the first test's 1 MB a minute) falls in both.
         # THE SECOND CLAUSE IS NOT REDUNDANT AND IS THE DIFFERENCE BETWEEN THIS FIRING USEFULLY AND
         # FIRING CONSTANTLY. On a nearly empty disk a trivial slope still extrapolates to zero
         # inside a week -- 500MB written onto a 40G root over six hours projects out to 14G, which

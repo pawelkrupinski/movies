@@ -167,32 +167,42 @@ groups:
             rule's expression (Security > WAF > Custom rules). If real visitors report the same
             403, this is an outage, not a probe problem.
 
-      # FOUR SECONDS, AVERAGED OVER TEN MINUTES AND HELD TEN MORE. The same pages answer in
-      # 0.2-0.5s from a laptop and from the fleet's own egress (measured 2026-09-24, 184KB film
-      # page included), so four seconds is eight times the normal path and well short of the 12s
-      # probe timeout -- slow enough to be a real degradation a visitor feels, not a slow minute.
-      # Successful probes only: a failing one is ProbeFailing's, and its timeout would otherwise
-      # read as slowness.
+      # FOUR SECONDS, AVERAGED OVER TEN MINUTES, THE MEDIAN OF A KIND'S TARGETS, HELD FIFTEEN. The
+      # same pages answer in 0.2-0.5s from a laptop and from the fleet's own egress (measured
+      # 2026-09-24, 184KB film page included), so four seconds is eight times the normal path and
+      # well short of the 12s probe timeout -- slow enough to be a real degradation a visitor
+      # feels, not a slow minute. Successful probes only: a failing one is ProbeFailing's, and its
+      # timeout would otherwise read as slowness.
+      #
+      # ONE SERIES A (country, kind), NOT ONE A URL. It paged per target: in the 14 days to
+      # 2026-12-07 it fired 80 episodes (24k pending samples), one per poster URL, every one the
+      # images.weserv.nl proxy being slow for the same minutes -- an outside service, one cause, and
+      # one URL's slow minutes say nothing about the kind. The MEDIAN (`quantile 0.5`) of a kind's
+      # targets in a country is slow only when most of them are, which is a path or origin problem
+      # a visitor meets on every page of that kind; a lone slow URL is not. Kinds with a single
+      # target per country (city, front-door) read as themselves.
       - alert: ProbeSlow
         expr: >-
           (
-            avg_over_time(probe_duration_seconds{kind!="control"}[10m]) > 4
-              and on (instance) last_over_time(probe_success[6m]) == 1
+            quantile by (country, kind) (0.5,
+              avg_over_time(probe_duration_seconds{kind!="control"}[10m])
+                and on (instance) last_over_time(probe_success[6m]) == 1
+            ) > 4
           )
           unless on () probe:control_failing:any
-        for: 10m
+        for: 15m
         labels:
           severity: warning
           domain: serving
         annotations:
-          summary: "{{ $labels.instance }} is taking {{ $value | humanize }}s to fetch from outside"
+          summary: "{{ $labels.country }}'s {{ $labels.kind }} probes take a median {{ $value | humanize }}s to fetch from outside"
           description: >-
-            {{ $labels.instance }} ({{ $labels.kind }}, {{ $labels.country }}) answers, but has
-            averaged over four seconds for twenty minutes against a normal half second.
+            Most of the {{ $labels.kind }} targets probed for {{ $labels.country }} answer, but have
+            averaged over four seconds for twenty-five minutes against a normal half second.
             `probe_http_duration_seconds` splits the time by phase: `connect`/`tls` is the path to
             Cloudflare, `processing` is the origin. If processing dominates, `WebPageLatencyHigh`
             should agree from inside; if it does not, the time is going between Cloudflare and
-            Caddy.
+            Caddy. For `poster` it is usually images.weserv.nl, the resizing proxy, not us.
 
       # THE FILM AND SHARE-CARD TARGETS ARE ONLY AS GOOD AS THEIR DISCOVERY. It runs every two
       # minutes and publishes a timestamp only when it found a live film for every country; fifteen

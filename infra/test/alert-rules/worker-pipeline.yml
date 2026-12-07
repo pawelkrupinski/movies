@@ -905,6 +905,50 @@ tests:
               summary: "pl: 10 hosts' circuit breakers are open at once -- a shared egress failure (DNS, the node's network), not the hosts"
               description: "10 distinct hosts have had their breaker tripped and unrecovered for 30 minutes in pl's worker. Unrelated cinema sites do not fail together, so look at what they share: DNS first (CoreDNS `i/o timeout` lines to its upstream; the 2026-11-05 outage was Hetzner's resolvers), then the k3s node's network and the direct egress. `kinowo_worker_http_circuit_open` by host lists them; the \"failed:\" WARN lines name the exception (`ConnectException: null` is an unresolved name)."
 
+  # A TASK TYPE THAT KEEPS EXHAUSTING ITS ATTEMPTS. PL Filmweb ratings: one task dropped an hour (the same two titles
+  # coming back, 2026-11-26..12-06) fires after twelve hours' five and six more held; DE's lone ResolveImdbId exhaustion
+  # among a healthy fortnight, and UK's three spread over a day, never do.
+  - interval: 1h
+    input_series:
+      - series: 'kinowo_worker_tasks_finished_total{job="kinowo-worker",instance="kinowo-worker-pl",country="pl",task_type="FilmwebRating",outcome="exhausted"}'
+        values: '0+1x30'
+      - series: 'kinowo_worker_tasks_finished_total{job="kinowo-worker",instance="kinowo-worker-de",country="de",task_type="ResolveImdbId",outcome="exhausted"}'
+        values: '0x10 1x20'
+      - series: 'kinowo_worker_tasks_finished_total{job="kinowo-worker",instance="kinowo-worker-uk",country="uk",task_type="ResolveImdbId",outcome="exhausted"}'
+        values: '0x10 1x2 2x3 3x15'
+    alert_rule_test:
+      - eval_time: 8h
+        alertname: WorkerTaskTypeExhaustingRepeatedly
+        exp_alerts: []
+      - eval_time: 24h
+        alertname: WorkerTaskTypeExhaustingRepeatedly
+        exp_alerts:
+          - exp_labels: { domain: pipeline, severity: warning, country: pl, task_type: FilmwebRating }
+            exp_annotations:
+              summary: "pl dropped 12 FilmwebRating tasks after their last attempt in 12 hours, and has for 6 hours"
+              description: "`FilmwebRating` tasks in pl have run out of attempts (`exhausted`: dropped from the queue, the work not done) at least five times in each of the last six hours' twelve-hour windows. The reaper that finds the work still due enqueues the same key again, so a repeat is a loop on a few keys that can never succeed (a query the upstream always refuses, a title it cannot find). Name them: `_time:12h app:=worker-pl \"exhausted\" | extract \"Task <type>/<key> exhausted\" | stats by (type, key) count() n | sort by (n desc)`, and the line before each, `Task <type>/<key> failed: <error>`, says why. A fix is in the handler or the key's input, not in a retry budget."
+
+  # RatingFetchNeverRuns HOLDS THROUGH A BACKLOG THAT DRAINS FOR A WHILE. PL Filmweb: films waiting for ninety-five minutes
+  # (fires at the hour), the backlog gone for forty minutes (the reaper caught up), then back -- one alert across the gap,
+  # not a resolve and a second hour's wait (54 such episodes in the 14 days to 2026-12-07).
+  - interval: 5m
+    input_series:
+      - series: 'kinowo_worker_rating_resolved_not_run_oldest_age_seconds{job="kinowo-worker",instance="kinowo-worker-pl",country="pl",site="fw"}'
+        values: '7200x19 0x8 9000x20'
+      - series: 'kinowo_worker_rating_resolved_not_run{job="kinowo-worker",instance="kinowo-worker-pl",country="pl",site="fw"}'
+        values: '4x19 0x8 4x20'
+    alert_rule_test:
+      - eval_time: 55m
+        alertname: RatingFetchNeverRuns
+        exp_alerts: []
+      - eval_time: 125m
+        alertname: RatingFetchNeverRuns
+        exp_alerts:
+          - exp_labels: { domain: pipeline, severity: warning, country: pl, site: fw }
+            exp_annotations:
+              summary: "pl: resolved films have waited 2h 0m 0s for a first fw rating fetch"
+              description: "For an hour, films resolved on TMDB in \"pl\" have had no fw rating run at all (kinowo_worker_rating_resolved_not_run{site=\"fw\"} says how many), so they show no fw rating. The reaper (RatingTasks / RatingSources) should enqueue each within minutes: check the country's /tasks page for the site's rating task type (none queued: the enqueuer skips them -- its eligibility or enqueue cap; queued but never done: the handler fails or is starved -- see WorkerTasksFailingRepeatedly and WorkerQueueHeadOld), and EnrichmentApiKeyRefused for the site's key."
+
   # RatingFetchNeverRuns. The census samples every 5 minutes. DE: three resolved films have had no IMDb rating run, the
   # oldest resolved two hours ago, for two hours -- across a worker restart (the `stale` sample) after which the census
   # reads them again. PL: one Filmweb film resolved 1608 hours ago is newly eligible for one census and fetched by the

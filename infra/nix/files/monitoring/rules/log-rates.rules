@@ -1,0 +1,90 @@
+# WHAT THE LOGS SAY IS WRONG, as rates. An alert is missing wherever a failure was found by reading logs: this file is the
+# two that a 14-day read of VictoriaLogs (2026-11-23..12-07) found no rule for.
+#
+#   worker-uk logged 15,763 WARN lines on 2026-12-02 (the workers log every failure at WARN, never ERROR: zero ERROR lines
+#   from any worker or web pod in the 14 days), most of them one retired host's refusals; and Caddy answered 502 to
+#   registry.kinowo.net, the registry the cluster pulls from. Neither was an app metric, so neither had a rule.
+#
+# THE INPUTS are not the apps' counters but the log lines, counted every five minutes by `log-rates` on monitoring-1
+# (nix/files/log-rates.py, roles/log-rates.nix) into node_exporter's textfile directory, each over the last 15 minutes:
+#
+#   kinowo_log_warn_lines{app}         WARN lines per app (worker-uk, web-pl, ...)
+#   kinowo_log_caddy_502_lines{vhost}  Caddy lines of status 502 per request host
+#
+# WHICH SOURCE, said once because the choice is the question: VictoriaLogs-derived, not an app metric. A WARN counter in
+# the apps would need a Logback appender in both tiers and would miss Caddy, the journal and the k3s units, while this one
+# reads every shipper's lines already in the store and adds one oneshot on the host that holds it. The price is the log
+# line's shape as the contract (the `app` and `level` fields, Caddy's `"status":502`): test_log_rates.py pins what is
+# counted, and LogRatesWatchStale says when the reading stops.
+groups:
+  - name: log-rates
+    rules:
+      # A WORKER'S WARN RATE FAR PAST ITS OWN NORMAL. Per hour over the 14 days the median is 2-36 and the 99th percentile
+      # 147 (de), 157 (us), 225 (es), 332 (pl), 1748 (uk): worker-uk's 12-02 storm ran 1,600-1,770 an hour for eight hours
+      # (retired flicks.co.uk refusing every request, circuit open and logging each), pl's 12-02 00:00-02:00 was 850-1,100.
+      # So two bars at once. 250 in the 15-minute window (1,000 an hour) is past every country's busy-but-healthy hour; five
+      # times the app's own seven-day mean of that window keeps a country whose normal is high (uk) from reading its
+      # ordinary evening as a burst. Held 30 minutes: us's one-hour 1,138-line spike on 12-04 06:00 was minutes long.
+      - alert: WorkerWarnBurst
+        expr: >-
+          kinowo_log_warn_lines{app=~"worker-.*"} > 250
+          and
+          kinowo_log_warn_lines{app=~"worker-.*"} > 5 * avg_over_time(kinowo_log_warn_lines{app=~"worker-.*"}[7d])
+        for: 30m
+        keep_firing_for: 30m
+        labels:
+          severity: warning
+          domain: pipeline
+        annotations:
+          summary: "{{ $labels.app }} logged {{ $value | humanize }} WARN lines in 15 minutes"
+          description: >-
+            {{ $labels.app }} has logged more than 250 WARN lines per 15 minutes, five times its own weekly average, for half
+            an hour: a failure is repeating. The workers log failures at WARN, never ERROR, so this is where a loop shows.
+            Group them: `_time:1h app:={{ $labels.app }} level:WARN | stats by (_msg) count() n | sort by (n desc) | limit 20`
+            (a host's circuit open and refusals: the `HTTP N from GET <url>` and `Circuit for <host> STILL open` lines name it;
+            a task type failing: `Task <type>/<key> failed`; `WorkerHttpHostCircuitOpen` and `WorkerTasksFailingRepeatedly`
+            cover the same causes by metric when they fire).
+
+      # THE IMAGE REGISTRY ANSWERED 502 OUTSIDE ITS OWN STOP. registry.kinowo.net (roles/registry.nix) is a Caddy vhost over a
+      # local registry on 127.0.0.1:5000, and the cluster's image pulls and Flux's image-reflector read it. Caddy answers 502
+      # (`dial tcp 127.0.0.1:5000: connection refused`) whenever the registry is down. In the 14 days to 2026-12-07 that
+      # happened 22 times, EVERY ONE inside 04:00:10-04:00:35Z: registry-prune stops the registry at 04:00 for its garbage
+      # collect, and a pull landing then is refused. That is by design, so the hours 04:00 to 05:15 (the 15-minute window
+      # carries the 04:xx lines out to 05:15) are not read. Anywhere else, five 502s in 15 minutes is the registry down: a
+      # rollout cannot pull its image (ImagePullBackOff) and CI cannot push.
+      - alert: RegistryAnswering502
+        expr: >-
+          kinowo_log_caddy_502_lines{vhost="registry.kinowo.net"} >= 5
+          unless on ()
+          ((hour() == 4) or (hour() == 5 and minute() < 15))
+        for: 5m
+        labels:
+          severity: warning
+          domain: platform
+        annotations:
+          summary: "registry.kinowo.net answered {{ $value | humanize }} 502s in 15 minutes, outside its 04:00 prune"
+          description: >-
+            Caddy could not reach the image registry behind registry.kinowo.net, and it is not the daily garbage collect
+            (registry-prune stops the registry for it at 04:00Z, and 502s from 04:00 to 05:15Z are not read). On
+            k3s-worker-1: `systemctl status docker-registry registry-prune` and `journalctl -u docker-registry -u caddy -n 100`.
+            The registry is stateless apart from its disk (an image is rebuildable from git by CI), so the first move is to
+            start it; a prune that never restarted it is its EXIT trap failing.
+
+      # THE READING ITSELF STOPPED. The two gauges are a file node_exporter keeps serving whatever its age: a dead timer would
+      # freeze them, firing or silent, for ever.
+      - alert: LogRatesWatchStale
+        expr: |
+          time() - kinowo_log_rates_last_success_timestamp_seconds > 1800
+          or
+          absent(kinowo_log_rates_last_success_timestamp_seconds)
+        for: 15m
+        labels:
+          severity: warning
+          domain: monitoring
+        annotations:
+          summary: "The log-rate gauges have not been read from VictoriaLogs for over 30 minutes"
+          description: >-
+            log-rates.timer on monitoring-1 publishes kinowo_log_warn_lines and kinowo_log_caddy_502_lines from VictoriaLogs
+            every 5 minutes; WorkerWarnBurst and RegistryAnswering502 read them and cannot fire while it is stale.
+            `journalctl -u log-rates -n 50` on monitoring-1 (VictoriaLogs down, or a query error). On a fresh host the first
+            switch is by hand (the units are new: roles/log-rates.nix).

@@ -1,0 +1,110 @@
+# UNIT TESTS FOR THE LOG-DERIVED RATES (nix/files/monitoring/rules/log-rates.rules).
+#
+# The gauges are written by log-rates on monitoring-1 from VictoriaLogs (nix/files/log-rates.py), so the series here are what
+# its textfile holds: WARN lines per app and Caddy 502 lines per request host, each over the last 15 minutes.
+rule_files:
+  - ../../nix/files/monitoring/rules/log-rates.rules
+
+evaluation_interval: 1m
+
+tests:
+  # ────────────────────────────────────────────────────────────────────────────────────────────
+  # worker-uk's 2026-12-02 STORM fires; its ordinary evening and a worker whose normal is low do not. worker-uk sits at 60 WARN
+  # lines a quarter hour for two days, then 430 (1,700 an hour) for good: past 250 and past five times its mean, held half an
+  # hour. worker-pl's one-sample spike to 300 never holds. worker-de at 40 is under both bars.
+  # ────────────────────────────────────────────────────────────────────────────────────────────
+  - interval: 5m
+    input_series:
+      - series: 'kinowo_log_warn_lines{app="worker-uk",host="monitoring-1",instance="10.20.0.11:9100",job="node"}'
+        values: '60x576 430x30'
+      - series: 'kinowo_log_warn_lines{app="worker-pl",host="monitoring-1",instance="10.20.0.11:9100",job="node"}'
+        values: '20x576 300 20x29'
+      - series: 'kinowo_log_warn_lines{app="worker-de",host="monitoring-1",instance="10.20.0.11:9100",job="node"}'
+        values: '40x606'
+      - series: 'kinowo_log_warn_lines{app="web-pl",host="monitoring-1",instance="10.20.0.11:9100",job="node"}'
+        values: '1x576 900x30'
+      - series: 'kinowo_log_rates_last_success_timestamp_seconds{host="monitoring-1",instance="10.20.0.11:9100",job="node"}'
+        values: '0+300x606'
+    alert_rule_test:
+      - eval_time: 47h
+        alertname: WorkerWarnBurst
+        exp_alerts: []
+      - eval_time: 48h30m
+        alertname: WorkerWarnBurst
+        exp_alerts: []
+      - eval_time: 49h
+        alertname: WorkerWarnBurst
+        exp_alerts:
+          - exp_labels: { domain: pipeline, severity: warning, app: worker-uk, host: monitoring-1, instance: "10.20.0.11:9100", job: node }
+            exp_annotations:
+              summary: "worker-uk logged 430 WARN lines in 15 minutes"
+              description: "worker-uk has logged more than 250 WARN lines per 15 minutes, five times its own weekly average, for half an hour: a failure is repeating. The workers log failures at WARN, never ERROR, so this is where a loop shows. Group them: `_time:1h app:=worker-uk level:WARN | stats by (_msg) count() n | sort by (n desc) | limit 20` (a host's circuit open and refusals: the `HTTP N from GET <url>` and `Circuit for <host> STILL open` lines name it; a task type failing: `Task <type>/<key> failed`; `WorkerHttpHostCircuitOpen` and `WorkerTasksFailingRepeatedly` cover the same causes by metric when they fire)."
+
+  # ────────────────────────────────────────────────────────────────────────────────────────────
+  # THE REGISTRY'S 502s. Six in the window at 10:00 is the registry down: it fires after five minutes. The same six at 04:05 is the
+  # daily prune stopping it (all 22 of the 14 days' were in 04:00:10-04:00:35Z): quiet through 05:15, when the window has left
+  # 04:xx. Showtimes.cc's 502s are not this alert's. A registry sample of 0 is quiet.
+  # ────────────────────────────────────────────────────────────────────────────────────────────
+  - interval: 1m
+    input_series:
+      - series: 'kinowo_log_caddy_502_lines{vhost="registry.kinowo.net",host="monitoring-1",instance="10.20.0.11:9100",job="node"}'
+        values: '0x599 6x20 0x30 6x70 0x200'
+      - series: 'kinowo_log_caddy_502_lines{vhost="showtimes.cc",host="monitoring-1",instance="10.20.0.11:9100",job="node"}'
+        values: '128x1000'
+    alert_rule_test:
+      - eval_time: 9h58m
+        alertname: RegistryAnswering502
+        exp_alerts: []
+      - eval_time: 10h10m
+        alertname: RegistryAnswering502
+        exp_alerts:
+          - exp_labels: { domain: platform, severity: warning, vhost: registry.kinowo.net, host: monitoring-1, instance: "10.20.0.11:9100", job: node }
+            exp_annotations:
+              summary: "registry.kinowo.net answered 6 502s in 15 minutes, outside its 04:00 prune"
+              description: "Caddy could not reach the image registry behind registry.kinowo.net, and it is not the daily garbage collect (registry-prune stops the registry for it at 04:00Z, and 502s from 04:00 to 05:15Z are not read). On k3s-worker-1: `systemctl status docker-registry registry-prune` and `journalctl -u docker-registry -u caddy -n 100`. The registry is stateless apart from its disk (an image is rebuildable from git by CI), so the first move is to start it; a prune that never restarted it is its EXIT trap failing."
+      - eval_time: 10h55m
+        alertname: RegistryAnswering502
+        exp_alerts: []
+
+  # THE SAME BURST INSIDE THE PRUNE'S HOURS: 04:00-05:15 UTC of the first day (evaluation time is hours since 1970-01-01T00:00Z).
+  - interval: 1m
+    input_series:
+      - series: 'kinowo_log_caddy_502_lines{vhost="registry.kinowo.net",host="monitoring-1",instance="10.20.0.11:9100",job="node"}'
+        values: '0x240 6x10 0x300'
+    alert_rule_test:
+      - eval_time: 4h15m
+        alertname: RegistryAnswering502
+        exp_alerts: []
+      - eval_time: 5h10m
+        alertname: RegistryAnswering502
+        exp_alerts: []
+
+  # THE WATCH ITSELF: a timestamp that stops ages past thirty minutes and, held fifteen more, fires; one that is fresh does not;
+  # a host that never wrote it (absent) is the same alert.
+  - interval: 1m
+    input_series:
+      - series: 'kinowo_log_rates_last_success_timestamp_seconds{host="monitoring-1",instance="10.20.0.11:9100",job="node"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: LogRatesWatchStale
+        exp_alerts: []
+      - eval_time: 50m
+        alertname: LogRatesWatchStale
+        exp_alerts:
+          - exp_labels: { domain: monitoring, severity: warning, host: monitoring-1, instance: "10.20.0.11:9100", job: node }
+            exp_annotations:
+              summary: "The log-rate gauges have not been read from VictoriaLogs for over 30 minutes"
+              description: "log-rates.timer on monitoring-1 publishes kinowo_log_warn_lines and kinowo_log_caddy_502_lines from VictoriaLogs every 5 minutes; WorkerWarnBurst and RegistryAnswering502 read them and cannot fire while it is stale. `journalctl -u log-rates -n 50` on monitoring-1 (VictoriaLogs down, or a query error). On a fresh host the first switch is by hand (the units are new: roles/log-rates.nix)."
+  - interval: 1m
+    input_series:
+      - series: 'up{job="node",host="monitoring-1"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: LogRatesWatchStale
+        exp_alerts:
+          - exp_labels: { domain: monitoring, severity: warning }
+            exp_annotations:
+              summary: "The log-rate gauges have not been read from VictoriaLogs for over 30 minutes"
+              description: "log-rates.timer on monitoring-1 publishes kinowo_log_warn_lines and kinowo_log_caddy_502_lines from VictoriaLogs every 5 minutes; WorkerWarnBurst and RegistryAnswering502 read them and cannot fire while it is stale. `journalctl -u log-rates -n 50` on monitoring-1 (VictoriaLogs down, or a query error). On a fresh host the first switch is by hand (the units are new: roles/log-rates.nix)."

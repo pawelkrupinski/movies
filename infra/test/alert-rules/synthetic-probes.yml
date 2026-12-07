@@ -134,16 +134,57 @@ tests:
           - exp_labels:
               domain: serving
               country: "uk"
-              instance: "https://showtimes.cc/uk/london/"
-              job: "blackbox"
               kind: "city"
               severity: "warning"
             exp_annotations:
-              summary: "https://showtimes.cc/uk/london/ is taking 5s to fetch from outside"
-              description: "https://showtimes.cc/uk/london/ (city, uk) answers, but has averaged over four seconds for twenty minutes against a normal half second. `probe_http_duration_seconds` splits the time by phase: `connect`/`tls` is the path to Cloudflare, `processing` is the origin. If processing dominates, `WebPageLatencyHigh` should agree from inside; if it does not, the time is going between Cloudflare and Caddy."
+              summary: "uk's city probes take a median 5s to fetch from outside"
+              description: "Most of the city targets probed for uk answer, but have averaged over four seconds for twenty-five minutes against a normal half second. `probe_http_duration_seconds` splits the time by phase: `connect`/`tls` is the path to Cloudflare, `processing` is the origin. If processing dominates, `WebPageLatencyHigh` should agree from inside; if it does not, the time is going between Cloudflare and Caddy. For `poster` it is usually images.weserv.nl, the resizing proxy, not us."
       - eval_time: 35m
         alertname: ProbeResultsAbsent
         exp_alerts: []
+  # ────────────────────────────────────────────────────────────────────────────────────────────
+  # ONE ALERT A KIND, NOT A URL. Five uk poster URLs: while one is slow (weserv answering one image
+  # in 9s) the median is 0.3s and nothing warns -- it was 80 episodes in 14 days, one per URL. When
+  # three of the five are slow the kind is, and ONE alert names uk's posters, not three URLs.
+  # ────────────────────────────────────────────────────────────────────────────────────────────
+  - interval: 1m
+    name: one slow poster url is quiet, most of a kind slow is one alert
+    input_series:
+      - series: 'probe_success{instance="https://img.example/a",job="blackbox",country="uk",kind="poster"}'
+        values: '1x60'
+      - series: 'probe_duration_seconds{instance="https://img.example/a",job="blackbox",country="uk",kind="poster"}'
+        values: '9x60'
+      - series: 'probe_success{instance="https://img.example/b",job="blackbox",country="uk",kind="poster"}'
+        values: '1x60'
+      - series: 'probe_duration_seconds{instance="https://img.example/b",job="blackbox",country="uk",kind="poster"}'
+        values: '0.3x30 6x30'
+      - series: 'probe_success{instance="https://img.example/c",job="blackbox",country="uk",kind="poster"}'
+        values: '1x60'
+      - series: 'probe_duration_seconds{instance="https://img.example/c",job="blackbox",country="uk",kind="poster"}'
+        values: '0.3x30 7x30'
+      - series: 'probe_success{instance="https://img.example/d",job="blackbox",country="uk",kind="poster"}'
+        values: '1x60'
+      - series: 'probe_duration_seconds{instance="https://img.example/d",job="blackbox",country="uk",kind="poster"}'
+        values: '0.3x60'
+      - series: 'probe_success{instance="https://img.example/e",job="blackbox",country="uk",kind="poster"}'
+        values: '1x60'
+      - series: 'probe_duration_seconds{instance="https://img.example/e",job="blackbox",country="uk",kind="poster"}'
+        values: '0.3x60'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: ProbeSlow
+        exp_alerts: []
+      - eval_time: 55m
+        alertname: ProbeSlow
+        exp_alerts:
+          - exp_labels:
+              domain: serving
+              country: "uk"
+              kind: "poster"
+              severity: "warning"
+            exp_annotations:
+              summary: "uk's poster probes take a median 6s to fetch from outside"
+              description: "Most of the poster targets probed for uk answer, but have averaged over four seconds for twenty-five minutes against a normal half second. `probe_http_duration_seconds` splits the time by phase: `connect`/`tls` is the path to Cloudflare, `processing` is the origin. If processing dominates, `WebPageLatencyHigh` should agree from inside; if it does not, the time is going between Cloudflare and Caddy. For `poster` it is usually images.weserv.nl, the resizing proxy, not us."
   # ────────────────────────────────────────────────────────────────────────────────────────────
   # FILM DISCOVERY. monitoring-1's discovery last succeeded at t=0 and never again: fifteen minutes
   # stale plus fifteen held, it warns at 31m.

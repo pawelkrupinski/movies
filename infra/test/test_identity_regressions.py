@@ -265,7 +265,7 @@ class ThresholdsMatchTheRules(unittest.TestCase):
     def test_flips(self):
         r = self.rule("IdentityListingFlipFlop")
         self.assertIn(f"kinowo_identity_listing_flips >= {ir.THRESHOLDS['listing_flips']}", r)
-        self.assertNotIn("for:", r)
+        self.assertIn(f"for: {ir.THRESHOLDS['flip_for_seconds'] // 60}m", r)
 
 
 if __name__ == "__main__":
