@@ -56,7 +56,7 @@ mixed	web/src/main/scala/controllers/ImageLoadBeacon.scala:ImageLoadBeacon.recor
 mixed	worker/src/main/scala/services/agreementasks/AgreementCatalogue.scala:WikidataCatalogueMapping.map	5
 mixed	worker/src/main/scala/services/agreementasks/AgreementPosters.scala:PosterHashing.film	3
 mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.enqueue	3
-mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.file	7
+mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.file	5
 mixed	worker/src/main/scala/services/agreementasks/CatalogueLinkReader.scala:CatalogueLinkReader.links	4
 mixed	worker/src/main/scala/services/closure/ClosureRetirement.scala:ClosureRetirement.requestRetirement	3
 mixed	worker/src/main/scala/services/enrichment/ImdbRatings.scala:ImdbRatings.refreshAll	3
