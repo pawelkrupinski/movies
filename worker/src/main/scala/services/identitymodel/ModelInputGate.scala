@@ -212,7 +212,7 @@ final class ModelInputGate(
   /** `write` sent to the store: whether it went through; a failure is logged, never the drain's. */
   private def attempt(write: Holding.Write): Boolean =
     scala.util.Try(store.update(write.rows, write.gone)).fold(
-      e => { logger.error(s"identity model: the held listings could not be written -- written again at the next drain: $e"); false },
+      e => { logger.warn(s"identity model: the held listings could not be written -- written again at the next drain: $e"); false },
       _ => true)
 }
 

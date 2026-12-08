@@ -133,8 +133,9 @@ object MongoTtlIndex extends Logging {
       case TtlIndexDecision.Absent =>
         create(collection, field, wantedSeconds).recover { case exception =>
           // Not this process's to fix either, so it is a note rather than a mismatch: on a
-          // cold collection the owner creates the index on its own next construction.
-          logger.error(s"$label: $name TTL index on `$field` could not be created here: ${exception.getMessage}")
+          // cold collection the owner creates the index on its own next construction (and its own
+          // failure to, `reconcile`'s ERROR and mismatch gauge, is where someone must act).
+          logger.warn(s"$label: $name TTL index on `$field` could not be created here: ${exception.getMessage}")
         }
       ()
     }

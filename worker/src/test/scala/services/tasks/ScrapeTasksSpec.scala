@@ -339,6 +339,13 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     h.handle(task(Multikino)) shouldBe HandlerOutcome.Done
   }
 
+  // A deploy that retires a venue drops its queued tasks by policy: a WARN, nothing for anyone to act on.
+  it should "log the drop of a task whose cinema left the catalogue at WARN" in {
+    val h = ScrapeCinemaHandlers(Map.empty, freshRunner(), new InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
+    val logged = tools.LogCapture.thisThread(classOf[ScrapeCinemaHandler].getName) { h.handle(task(Multikino)) }
+    logged.filter(_.getFormattedMessage.startsWith("No scraper for task")).map(_.getLevel) shouldBe Seq(ch.qos.logback.classic.Level.WARN)
+  }
+
   it should "swallow a scrape failure as Done and leave the cinema stale so the reaper retries" in {
     val scraper = new StubCinemaScraper(Multikino, throw new RuntimeException("HTTP 503 for GET https://x"))
     val fresh   = new InMemoryFreshnessStore

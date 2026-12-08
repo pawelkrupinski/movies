@@ -68,6 +68,18 @@ class EncodedResponseCacheSpec extends AnyFlatSpec with Matchers {
     cache.gzippedBody("/poznan/movies", v3)(fail("v3 is held")).version shouldBe v3
   }
 
+  // The next request retries a failed background render and the superseded copy keeps being served: a WARN, not a page.
+  it should "log a failed background render at WARN, and keep serving the superseded copy" in {
+    val refresh = new ManualExecutionContext
+    val cache   = new EncodedResponseCache(refresh, () => TestResponseCache.FixedNow)
+    cache.gzippedBody("/poznan/movies", v1)("<html>v1</html>")
+    val logged = tools.LogCapture.thisThread(classOf[EncodedResponseCache].getName) {
+      gunzip(cache.gzippedBody("/poznan/movies", v2)(throw new IllegalStateException("render broke"))) shouldBe "<html>v1</html>"
+      refresh.runAll()
+    }
+    logged.filter(_.getFormattedMessage.startsWith("Background render")).map(_.getLevel) shouldBe Seq(ch.qos.logback.classic.Level.WARN)
+  }
+
   // Built on the bounded cache factory, it reports its hit ratio beside its bytes: the number that says
   // whether the 64 MiB budget is holding the pages visitors read.
   it should "report the share of reads it served from what it held" in {

@@ -1082,7 +1082,9 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     world.families.unanswered = Set("Lalka")
     failNext.set(true)
     world.scrape(first, Multikino, Seq(movie(Multikino, "Lalka", Some(1968))))
-    first.drain()
+    // a failure the gate retries by itself at the next drain is a WARN: nobody has to act
+    val logged = tools.LogCapture.thisThread(classOf[services.identitymodel.ModelInputGate].getName) { first.drain() }
+    logged.filter(_.getFormattedMessage.contains("could not be written")).map(_.getLevel) shouldBe Seq(ch.qos.logback.classic.Level.WARN)
     store.read() shouldBe empty                                                       // the write failed
     first.drain()                                                                     // nothing moved: written again
     store.read().loneElement.ready.flatMap(_.year) shouldBe Some(2025)
