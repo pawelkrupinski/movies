@@ -341,4 +341,12 @@ class ResolutionCacheSpec extends AnyFlatSpec with Matchers {
 
     recorded.toList shouldBe List(ResolutionOutcome.MissUnresolved, ResolutionOutcome.HitStore)
   }
+
+  "a chain's settling" should "hold an answer, and an empty one only as the marker under Remember" in {
+    import WriteThroughResolutionCache.{settle, Settled}
+    settle(Some("tt1"), UnresolvedPolicy.Retry)    shouldBe Settled(Some("tt1"), ResolutionOutcome.MissResolved)
+    settle(Some("tt1"), UnresolvedPolicy.Remember) shouldBe Settled(Some("tt1"), ResolutionOutcome.MissResolved)
+    settle(None, UnresolvedPolicy.Retry)           shouldBe Settled(None, ResolutionOutcome.MissUnresolved)
+    settle(None, UnresolvedPolicy.Remember)        shouldBe Settled(Some(""), ResolutionOutcome.MissUnresolved)
+  }
 }

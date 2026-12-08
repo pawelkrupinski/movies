@@ -132,10 +132,6 @@ class WriteThroughResolutionCache(
   /** How many hint keys the in-memory layer holds — for the spec. */
   private[resolution] def held: Long = { cache.cleanUp(); cache.estimatedSize() }
 
-  /** The stored stand-in for "this chain ran and found nothing". Empty because
-   *  no real resolution can be empty, so it can never be mistaken for one. */
-  private val Unresolved = ""
-
   /** The loader runs only on a Caffeine miss, so "loader never ran" IS the
    *  in-memory hit — including for a caller whose concurrent duplicate lost the
    *  race and blocked on the winner's load. Counting that as `hit_memory` is
@@ -169,25 +165,32 @@ class WriteThroughResolutionCache(
     store.stored(hintKey) match {
       case warm @ Some(_) => recorder.record(ResolutionOutcome.HitStore); warm
       case None =>
-        resolve.filter(_.nonEmpty) match {
-          case Some(value) =>
-            store.put(hintKey, value)
-            recorder.record(ResolutionOutcome.MissResolved)
-            Some(ResolutionStore.Stored(value, ResolutionStore.Ttl))
-          case None =>
-            recorder.record(ResolutionOutcome.MissUnresolved)
-            unresolved match {
-              // Cached as the empty marker in BOTH layers — Caffeine holds what
-              // the loader returns, so returning it here is what stops the next
-              // call in this process from re-probing.
-              case UnresolvedPolicy.Remember => store.put(hintKey, Unresolved); Some(ResolutionStore.Stored(Unresolved, ResolutionStore.Ttl))
-              case UnresolvedPolicy.Retry    => None
-            }
-        }
+        val settled = WriteThroughResolutionCache.settle(resolve.filter(_.nonEmpty), unresolved)
+        settled.entry.foreach(store.put(hintKey, _))
+        recorder.record(settled.outcome)
+        settled.entry.map(ResolutionStore.Stored(_, ResolutionStore.Ttl))
     }
 }
 
 object WriteThroughResolutionCache {
+  /** What a chain's answer comes to: the `entry` both layers hold (None: nothing is remembered) and the `outcome` counted. */
+  private[resolution] final case class Settled(entry: Option[String], outcome: String)
+
+  /** A chain that ran: its non-empty answer is held; an empty one is held as the empty marker under `Remember` — in BOTH
+   *  layers, Caffeine holding what the loader returns, which is what stops the next call in this process from re-probing —
+   *  and not at all under `Retry`. */
+  private[resolution] def settle(answer: Option[String], unresolved: UnresolvedPolicy): Settled = answer match {
+    case Some(value) => Settled(Some(value), ResolutionOutcome.MissResolved)
+    case None        => Settled(unresolved match {
+      case UnresolvedPolicy.Remember => Some(Unresolved)
+      case UnresolvedPolicy.Retry    => None
+    }, ResolutionOutcome.MissUnresolved)
+  }
+
+  /** The stored stand-in for "this chain ran and found nothing". Empty because no real resolution can be empty, so it can
+   *  never be mistaken for one. */
+  private val Unresolved = ""
+
   /** How many hint keys the in-memory layer holds at most. It only ever held what the TTL window
    *  saw, with no count bound: a burst of distinct hints (a re-resolve of the whole corpus) was all
    *  kept for a day. A key past the bound is read back from the durable store on its next ask. */

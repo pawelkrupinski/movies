@@ -77,7 +77,7 @@ mixed	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:Rea
 mixed	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:ReadModelDerivationPass.arm	6
 mixed	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:ReadModelDerivationPass.finish	3
 mixed	worker/src/main/scala/services/refresh/RatingRefreshSource.scala:RatingRefreshSource.refresh	5
-mixed	worker/src/main/scala/services/resolution/ResolutionCache.scala:WriteThroughResolutionCache.loadOrResolve	7
+mixed	worker/src/main/scala/services/resolution/ResolutionCache.scala:WriteThroughResolutionCache.loadOrResolve	3
 mixed	worker/src/main/scala/services/sharecards/CityCardWriter.scala:CityCardWriter.render	3
 mixed	worker/src/main/scala/services/sharecards/PosterPipeline.scala:ShareCardPosters.cache	3
 mixed	worker/src/main/scala/services/sharecards/RescrapePageSender.scala:RescrapePageSender.sendPage	3
