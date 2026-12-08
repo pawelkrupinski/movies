@@ -131,4 +131,13 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
     fetch.calls.size shouldBe 1
     projections.get shouldBe 2
   }
+
+  "the hits of a mapped id" should "come from the items Wikidata states, else a Letterboxd page that carries an id" in {
+    WikidataCatalogueMapping.statedHits(Nil) shouldBe None
+    WikidataCatalogueMapping.statedHits(Seq(WikidataClient.StatingItem("Q1", "P6127", Some(42), None))) shouldBe
+      Some(Seq(CatalogueHit(Some("Q1"), Some(42), None, "Wikidata P6127")))
+    WikidataCatalogueMapping.letterboxdHits(LetterboxdClient.FilmIds(None, None)) shouldBe None
+    WikidataCatalogueMapping.letterboxdHits(LetterboxdClient.FilmIds(None, Some("tt1"))) shouldBe
+      Some(Seq(CatalogueHit(None, None, Some("tt1"), "Letterboxd")))
+  }
 }

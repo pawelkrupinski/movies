@@ -83,18 +83,29 @@ trait CatalogueMapping {
 /** Each catalogue Wikidata states ([[CatalogueSources.ByWikidata]]) mapped by one SPARQL query a batch, the items' TMDB
  *  and IMDb ids with them; a Letterboxd slug no item states, by its own film page's TMDB and IMDb ids. */
 final class WikidataCatalogueMapping(wikidata: WikidataClient, letterboxd: LetterboxdClient) extends CatalogueMapping {
+  import WikidataCatalogueMapping.{letterboxdHits, statedHits}
+
   def map(ids: Seq[CatalogueId]): Map[CatalogueId, Seq[CatalogueHit]] =
     ids.distinct.groupBy(_.source).toSeq.sortBy(_._1).flatMap { case (source, of) =>
-      CatalogueSources.ByWikidata.get(source).toSeq.flatMap { mapped =>
-        val stated = wikidata.itemsStating(mapped.properties, of.map(id => mapped.spelled(id.id)))
-        of.flatMap { id =>
-          val items = stated.getOrElse(mapped.spelled(id.id), Nil)
-          if (items.nonEmpty) Some(id -> items.map(i => CatalogueHit(Some(i.item), i.tmdbId, i.imdbId, s"Wikidata ${i.property}")))
-          else if (source == CatalogueSources.Letterboxd.source)
-            letterboxd.bySlug(id.id).filter(ids => ids.tmdbId.isDefined || ids.imdbId.isDefined)
-              .map(found => id -> Seq(CatalogueHit(None, found.tmdbId, found.imdbId, "Letterboxd")))
-          else None
-        }
-      }
+      CatalogueSources.ByWikidata.get(source).toSeq.flatMap(mapped => mapOf(mapped, of))
     }.toMap
+
+  /** One catalogue's ids, by one query: what Wikidata states of each, else — a Letterboxd slug — its own film page's ids. */
+  private def mapOf(mapped: CatalogueSources.Mapped, of: Seq[CatalogueId]): Seq[(CatalogueId, Seq[CatalogueHit])] = {
+    val stated = wikidata.itemsStating(mapped.properties, of.map(id => mapped.spelled(id.id)))
+    of.flatMap(id => statedHits(stated.getOrElse(mapped.spelled(id.id), Nil)).orElse(onItsPage(mapped, id)).map(id -> _))
+  }
+
+  private def onItsPage(mapped: CatalogueSources.Mapped, id: CatalogueId): Option[Seq[CatalogueHit]] =
+    if (mapped.source == CatalogueSources.Letterboxd.source) letterboxd.bySlug(id.id).flatMap(letterboxdHits) else None
+}
+
+object WikidataCatalogueMapping {
+  /** The hits of the items Wikidata states for an id: none when it states none. */
+  def statedHits(items: Seq[WikidataClient.StatingItem]): Option[Seq[CatalogueHit]] =
+    Option.when(items.nonEmpty)(items.map(i => CatalogueHit(Some(i.item), i.tmdbId, i.imdbId, s"Wikidata ${i.property}")))
+
+  /** The hit of a Letterboxd film page's ids: none when the page carries neither. */
+  def letterboxdHits(found: LetterboxdClient.FilmIds): Option[Seq[CatalogueHit]] =
+    Option.when(found.tmdbId.isDefined || found.imdbId.isDefined)(Seq(CatalogueHit(None, found.tmdbId, found.imdbId, "Letterboxd")))
 }
