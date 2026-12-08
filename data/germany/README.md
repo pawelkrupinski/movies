@@ -130,7 +130,7 @@ the town is pinned in `TOWN_COORDS`.
    python3 data/germany/scripts/generate_roster.py
    ```
 
-   then run `CatalogSeedSpec` twice (it rewrites the apps' seeds) and the
+   then regenerate the apps' seeds (`sbt "web/Test/runMain tools.CatalogSeed"`; `CatalogSeedSpec` only compares) and run the
    `OgCardAssetsSpec`, which lists any new page as awaiting its first share card.
 
 `generate_roster.py` emits the tab-separated tables under `geodata/src/main/resources/generated/de-roster/`

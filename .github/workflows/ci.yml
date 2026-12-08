@@ -366,8 +366,8 @@ jobs:
               env:
                   TMDB_API_KEY:    ${{ secrets.TMDB_API_KEY }}
 
-            # The snapshot guards in this run (CatalogSeedSpec's app seeds among them) write
-            # what they expected; a committed file they rewrote is a stale snapshot, whether
+            # The snapshot guards in this run write what they expected (CatalogSeedSpec no
+            # longer does: it only compares); a committed file they rewrote is a stale snapshot, whether
             # or not the spec itself noticed. See scripts/ci/tree-unchanged.sh.
             - name: The unit run left every checked-in file unchanged
               run: scripts/ci/tree-unchanged.sh "sbt ${{ matrix.cmd }}"
