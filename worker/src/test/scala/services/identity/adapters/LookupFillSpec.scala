@@ -278,7 +278,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
 
   it should "log a failed round WITH its stack: the catch-all's cause is unknown, and its message alone rarely names it" in {
     val warned = (shadow: LookupFill) => tools.LogCapture.thisThread(classOf[LookupFill].getName)(shadow.start())
-      .filter(_.getLevel == ch.qos.logback.classic.Level.WARN).map(e => Option(e.getThrowableProxy).map(_.getMessage))
+      .filter(_.getLevel == ch.qos.logback.classic.Level.ERROR).map(e => Option(e.getThrowableProxy).map(_.getMessage))
     warned(fill(store(), new Service, gaps = _ => throw new IllegalStateException("store down"))) shouldBe Seq(Some("store down"))
   }
 
