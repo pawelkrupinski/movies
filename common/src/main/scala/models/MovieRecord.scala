@@ -223,9 +223,12 @@ case class MovieRecord(
     data.iterator.flatMap { case (s, sd) => of(sd).map(v => (Source.priorityOf(s), s.displayName, v)) }
       .minByOption { case (priority, name, _) => (priority, name) }.map(_._3)
 
+  /** What TMDB's slot carries: None until the row is TMDB-resolved. */
+  def tmdbSlot: Option[SourceData] = data.get(Tmdb)
+
   /** TMDB-resolved original (production-language) title. None when TMDB
    *  hasn't filled this row yet. */
-  def originalTitle: Option[String] = data.get(Tmdb).flatMap(_.originalTitle)
+  def originalTitle: Option[String] = tmdbSlot.flatMap(_.originalTitle)
 
   /** Every poster URL we know about, de-duplicated, in source-priority order
    *  — Multikino, the rest of `Cinema.all`, then `Tmdb`, then `Imdb` — except
@@ -388,7 +391,7 @@ case class MovieRecord(
   /** TMDB's release year specifically — the authoritative theatrical year for a
    *  resolved film, regardless of what cinemas report (they frequently list the
    *  production year). `None` until the row is TMDB-resolved. */
-  def tmdbYear: Option[Int] = data.get(Tmdb).flatMap(_.releaseYear)
+  def tmdbYear: Option[Int] = tmdbSlot.flatMap(_.releaseYear)
 
   /** The year used for the row's IDENTITY (cache / Mongo key) and DISPLAY: TMDB's
    *  when resolved, else the priority-merged cinema-reported year. TMDB wins so

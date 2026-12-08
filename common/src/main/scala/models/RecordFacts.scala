@@ -6,7 +6,7 @@ package models
 object RecordFacts {
 
   /** The title TMDB's slot carries: the display ladder's second rung. */
-  def tmdbTitle(record: MovieRecord): Option[String] = record.data.get(Tmdb).flatMap(_.title)
+  def tmdbTitle(record: MovieRecord): Option[String] = record.tmdbSlot.flatMap(_.title)
 
   /** Cinema slots in source priority order, then by venue name. */
   def prioritized(cinemaData: Map[Cinema, SourceData]): Seq[(Cinema, SourceData)] =
@@ -40,7 +40,7 @@ object RecordFacts {
    *  different audiences). */
   def ageRating(record: MovieRecord, cinemaFirst: Seq[(Cinema, SourceData)]): Option[String] =
     cinemaFirst.iterator.flatMap(_._2.ageRating).find(_.nonEmpty)
-      .orElse(record.data.get(Tmdb).flatMap(_.ageRating))
+      .orElse(record.tmdbSlot.flatMap(_.ageRating))
 
   /** Best available original (production-language) title across sources —
    *  the TMDB-resolved one first, then IMDb's `originalTitleText`, then

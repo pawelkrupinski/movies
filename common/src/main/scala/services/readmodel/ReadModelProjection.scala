@@ -95,7 +95,7 @@ object ReadModelProjection {
   /** [[ResolvedMovie.searchTitles]]: those sources' original titles and TMDB's English title, each
    *  once (by case), none the shown `title` again. */
   private def searchTitlesOf(r: MovieRecord, title: String): Seq[String] = {
-    val spellings = SearchTitleSources.flatMap(r.data.get).flatMap(_.originalTitle) ++ r.data.get(Tmdb).flatMap(_.englishTitle)
+    val spellings = SearchTitleSources.flatMap(r.data.get).flatMap(_.originalTitle) ++ r.tmdbSlot.flatMap(_.englishTitle)
     spellings.map(_.trim).filter(_.nonEmpty).filterNot(_.equalsIgnoreCase(title.trim)).distinctBy(_.toLowerCase(java.util.Locale.ROOT))
   }
 

@@ -23,6 +23,6 @@ object RatingLinks {
   private def englishSiteSearchTitle(record: MovieRecord, fallbackTitle: String): String =
     RatingSearchUrls.englishSiteTitle(
       record.originalTitle.getOrElse(fallbackTitle),
-      record.data.get(Tmdb).flatMap(_.englishTitle).toSeq ++
+      record.tmdbSlot.flatMap(_.englishTitle).toSeq ++
         Seq(Imdb, Filmweb).flatMap(s => record.data.get(s).flatMap(_.originalTitle)) :+ fallbackTitle)
 }

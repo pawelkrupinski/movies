@@ -209,7 +209,6 @@ databag	services.cinemas.pl.venues.WarminskoMazurskieVenues	30
 databag	services.cinemas.pl.venues.WielkopolskieVenues	61
 databag	services.cinemas.pl.venues.ZachodniopomorskieVenues	37
 databag	services.cinemas.roster.RosterSourceReader	12
-databag	services.corpus.CinemaCorroboration	10
 databag	services.enrichment.TmdbLessRatingLinks	10
 databag	services.evidence.MixedFilmDetector	10
 databag	services.identity.Authority	12

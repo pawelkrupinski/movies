@@ -1,6 +1,6 @@
 package services.corpus
 
-import models.{MovieRecord, Tmdb}
+import models.MovieRecord
 import services.evidence.LatestTitleYear
 import services.resolution.{Candidate, Contradiction, Verdict}
 
@@ -45,7 +45,7 @@ object CinemaCorroboration {
   def contradiction(record: MovieRecord)(using LatestTitleYear): Option[Contradiction] =
     for {
       tmdbId <- record.tmdbId
-      film   <- record.data.get(Tmdb)
+      film   <- record.tmdbSlot
       reason <- Verdict.of(record.evidence, Candidate.fromSlot(tmdbId, film)) match {
         case Verdict.Reject(r) => Some(r)
         case _                 => None
