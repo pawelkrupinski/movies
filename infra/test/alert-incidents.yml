@@ -892,11 +892,15 @@ incidents:
       in uk 12-04 07:05Z and 12-05 10:05Z, and the uk drift check has found 5+ differing listings every night since
       12-04 12:00Z. The Met-relay takes were recorded as an accepted trade in identity-judgements.tsv (2be0eb99b6).
       uk suspect takes rose again 12-05 20:11Z..12-06 13:29Z, and the 12-06 drift check still found the same
-      listings (Rieu "Let it Snow" at 6 venues, Met "Samson et Dalila" at 4). Still firing at the snapshot's end
-      (12-06 18:00Z): set the end to the recovery.
-    source: ALERTS{alertname=~"Identity(BuildNetLosses|FilmListingsLost|IncrementalDrift|SuspectTakesRising|TakeOscillating)",country=~"uk|us"} 12-03T20:10Z..12-05T20:00Z; commits df70ba7c0d, 15c9f04c9f, 641b65f555, 895d103887, c321c5f671 (Alert backtest #57); ALERTS{alertname=~"IdentityIncrementalDrift|IdentitySuspectTakesRising",country="uk"} 12-05T20:11Z..12-06T18:00Z; live-drift-uk.tsv of Identity live drift run 47606934876 (12-06 04:11Z) (Alert backtest #61)
+      listings (Rieu "Let it Snow" at 6 venues, Met "Samson et Dalila" at 4). The moves went on: build 17b6e9f7
+      (12-06 19:01Z) and 33a4fc0c lost the film from 7 UK films' listings (Hunger Games: Sunrise on the Reaping,
+      Muppet Christmas Carol, Your Mother x3, You Can See Everything, Paper Tiger, Aubrey Flint, Royal Ballet & Opera
+      Alice) until 12-07 06:25Z, and the 12-07 drift check found 625 differing uk listings, 12-08's 12 (Frozen at 5
+      venues off the BFI Southbank node, Met "Samson et Dalila" at 3). Still differing at the snapshot's end
+      (12-08 01:30Z): set the end to the recovery.
+    source: ALERTS{alertname=~"Identity(BuildNetLosses|FilmListingsLost|IncrementalDrift|SuspectTakesRising|TakeOscillating)",country=~"uk|us"} 12-03T20:10Z..12-05T20:00Z; commits df70ba7c0d, 15c9f04c9f, 641b65f555, 895d103887, c321c5f671 (Alert backtest #57); ALERTS{alertname=~"IdentityIncrementalDrift|IdentitySuspectTakesRising",country="uk"} 12-05T20:11Z..12-06T18:00Z; live-drift-uk.tsv of Identity live drift run 47606934876 (12-06 04:11Z) (Alert backtest #61); ALERTS{alertname="IdentityFilmListingsLost",country="uk"} 12-06T19:01Z..12-07T06:25Z (builds 17b6e9f7dd, 33a4fc0cc3), ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-06T18:11Z..12-07T20:00Z; live-drift-uk.tsv of Identity live drift runs 47749534182 (12-07 04:28Z, 625 rows) and 47953410478 (12-08 00:24Z, 12 rows) (Alert backtest #65)
     start: 2026-12-03T20:10:00Z
-    end: 2026-12-06T18:00:00Z
+    end: 2026-12-08T01:30:00Z
     grace: 10m
     expect_firing: [IdentityBuildNetLosses, IdentityFilmListingsLost, IdentityIncrementalDrift, IdentitySuspectTakesRising, IdentityTakeOscillating]
 
@@ -905,13 +909,43 @@ incidents:
       The pl drift check has found the same 10 listings of "Szpony Świętego Mikołaja" (Santa Claws, a "Najlepsze z
       Najgorszych" screening at Dolnośląskie Centrum Filmowe, Kino Kosmos, Kino Muza, Kinoteka, Kino Pionier 1907 and
       five more) every night since 12-05 00:45Z: prod's live take is tmdb 27766, a whole resolve takes none (OwnMatch,
-      the Dolnośląskie Centrum Filmowe node). Not in identity-flip-backlog.tsv. Still firing at the snapshot's end
-      (12-06 18:00Z): set the end to the recovery.
-    source: ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-05T00:45Z..12-06T18:00Z; live-drift-pl.tsv of Identity live drift runs 47587118941 (12-06 00:19Z), 47606934876 (12-06 04:11Z) and 47749534182 (12-07 04:28Z), 10 "lost" rows each, liveFilm tmdb:27766, wholeFilm none (Alert backtest #61)
+      the Dolnośląskie Centrum Filmowe node). Not in identity-flip-backlog.tsv. The 12-08 check found them again,
+      with 4 "Bing i opowieści o zwierzątkach" listings a whole resolve takes (Poster) and prod does not. Still
+      differing at the snapshot's end (12-08 01:30Z): set the end to the recovery.
+    source: ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-05T00:45Z..12-06T18:00Z; live-drift-pl.tsv of Identity live drift runs 47587118941 (12-06 00:19Z), 47606934876 (12-06 04:11Z) and 47749534182 (12-07 04:28Z), 10 "lost" rows each, liveFilm tmdb:27766, wholeFilm none (Alert backtest #61); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-06T18:11Z..12-07T20:00Z; live-drift-pl.tsv of run 47953410478 (12-08 00:24Z): the same 10 lost rows + 4 Bing gained + Kino Lot "Maiden" lost, 15 rows (Alert backtest #65)
     start: 2026-12-05T00:45:00Z
-    end: 2026-12-06T18:00:00Z
+    end: 2026-12-08T01:30:00Z
     grace: 10m
     expect_firing: [IdentityIncrementalDrift]
+
+  - id: identity-de-heimsuchung-drift-2026-12-07
+    description: >-
+      The 12-07 de drift check found 6 listings of "Heimsuchung" (Babylon Hagen, Central Theater Ludwigsburg,
+      Endstation Kino, Kino am Raschplatz, Kommunales Kino im mon ami, Union-Theater Ludwigsburg) whose live take was
+      tmdb 16699 while a whole resolve takes none (BelowThreshold, the Babylon Hagen node), with Toni und Tonino's
+      "Jakob der Lügner" (tmdb 2290 vs none) and two more: 9 rows. The 12-08 check found none in de, so the alert
+      ended with the 12-07 reading.
+    source: ALERTS{alertname="IdentityIncrementalDrift",country="de"} 12-07T04:53Z..12-07T20:00Z; live-drift-de.tsv of Identity live drift run 47749534182 (12-07 04:28Z, 9 rows) and 47953410478 (12-08 00:24Z, 0 rows) (Alert backtest #65)
+    start: 2026-12-07T04:28:00Z
+    end: 2026-12-07T20:00:00Z
+    grace: 10m
+    expect_firing: [IdentityIncrementalDrift]
+
+  - id: worker-uk-live-set-outgrew-old-gen-after-flicks-moves-2026-12-04
+    description: >-
+      The uk worker restarted at 12-04 02:11:53Z on the build that moved ~59 more UK venues off retired Flicks onto
+      their own sites (Admit One 8 + 23, Savoy 5, Spektrix 9, Ticketsolve 14: 8e15094255..e8fcc7a51b) and kept the
+      moved venues reading the Flicks film pages their held listings name (99a243d6fd). Its PS Old Gen after a full
+      collection went from 350-415 MB (11-24..12-03) to 458 MB at 02:30Z and 500-576 MB of the 576 MB old gen from
+      12-04 06:00Z on, and its full collections from 13-71 per 6 h to 62-295. JvmFullGcRateHigh fired 18 times
+      12-04 02:47Z..12-07 18:01Z: the shape it was written for, a live set grown into the cap (as 11-04..11-15).
+      Still 477-524 MB at the snapshot's end (12-08 00:00Z): set the end to the recovery (a heap sized for the new
+      live set, or the live set cut back).
+    source: max_over_time(jvm_memory_pool_collection_used_bytes{job="kinowo-worker",country="uk",pool="PS Old Gen"}[6h]) 375-414 MiB 11-24..12-03, 485-576 MiB 12-04T06:00Z..12-07T18:00Z, jvm_memory_pool_max_bytes 576 MiB; sum(increase(jvm_gc_collection_seconds_count{country="uk",gc="PS MarkSweep"}[6h])) 13-71 -> 62-295 12-04..12-07; process_start_time_seconds{country="uk"} 12-04T02:11:53Z; ALERTS{alertname="JvmFullGcRateHigh",country="uk"} 18 episodes 12-04T02:47Z..12-07T18:01Z (Alert backtest #65)
+    start: 2026-12-04T02:11:00Z
+    end: 2026-12-08T01:30:00Z
+    grace: 20m
+    expect_firing: [JvmFullGcRateHigh]
 
   - id: fleet-reboot-owed-after-weekly-nixpkgs-2026-12-01
     description: >-
