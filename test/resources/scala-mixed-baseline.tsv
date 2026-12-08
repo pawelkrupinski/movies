@@ -28,13 +28,12 @@ mixed	identity/src/main/scala/services/identity/FamilyIndex.scala:FamilyIndex.bu
 mixed	identity/src/main/scala/services/identity/FilmIdCounters.scala:KeyedFilmIdCounterStore.allChecked	3
 mixed	identity/src/main/scala/services/identity/IncrementalResolver.scala:IncrementalResolver.restore	5
 mixed	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.FamilyWalk.resolve	3
-mixed	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.report	6
+mixed	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.report	3
 mixed	identity/src/main/scala/services/identity/Regions.scala:Regions.inOrder	5
 mixed	identity/src/main/scala/services/identity/ScrapeLanding.scala:ScrapeLanding.filed	4
 mixed	identity/src/main/scala/services/identity/agreement/AgreementCandidates.scala:AgreementCandidates.uncatalogued	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scala:AgreementEvidence.recording	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scala:AgreementEvidence.reread	7
-mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scala:AgreementEvidence.reread#2	7
 mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scala:AgreementEvidence.staleOf	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scala:AgreementEvidence.tried	4
 mixed	identity/src/main/scala/services/identity/agreement/AgreementPipeline.scala:AgreementPipeline.decide	5
@@ -46,7 +45,6 @@ mixed	identity/src/main/scala/services/identity/agreement/FillTake.scala:FillTak
 mixed	identity/src/main/scala/services/identity/agreement/StageWaits.scala:StageWaits.correctionRereads	4
 mixed	identity/src/main/scala/services/identity/agreement/VenueText.scala:VenueText.synopsisAgainst	3
 mixed	identity/src/main/scala/services/identity/staging/IdentityStaging.scala:IdentityStaging.ofCountry	3
-mixed	identity/src/main/scala/services/identity/staging/IdentityStaging.scala:IdentityStaging.read	6
 mixed	identity/src/main/scala/services/identity/vocabulary/DocumentDigest.scala:DocumentDigest.writeMoved	3
 mixed	scrapers/src/main/scala/services/cinemas/CinemaScraperCatalog.scala:CinemaScraperCatalog.germanPrimary	3
 mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.scraper	4

@@ -3,7 +3,7 @@ package services.identity
 import scala.annotation.unused
 
 import services.identity.measures.{Film, Listing}
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ProseWords}
+import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, DetailFacts, Hit, ProseWords, Question}
 
 /**
  * The only non-pure input: the observations the resolver reads. Each answer must be a function of
@@ -58,6 +58,27 @@ trait IdentityLookups extends AnswerSource {
    *  what the synopsis evidence reads ([[agreement.SynopsisEvidence]]), never the model. Read apart from its record, as
    *  the cast is. `Known(None)` where the source does not know it — a record filed before records kept the overview. */
   def overview(@unused tmdbId: Int): Answer[Option[ProseWords]] = Answer.Known(None)
+
+  /** The answer a lookup dependency's `question` names (a receipt's read, [[vocabulary.Dependency.Lookup]]), read from this source
+   *  now: a venue's detail page of the listing `listingOf` names (one it does not reads as moved, `None`), a search, or one
+   *  `aspect` of a film's record. A page and a search have the one aspect, [[Dependency.Aspect.Answer]]. `None` for a question no
+   *  lookup reads. */
+  def reread(aspect: Dependency.Aspect, question: Question, listingOf: models.ListingKey => Option[Listing]): Option[Answer[?]] =
+    question match {
+      case Question.VenuePage(key)   => pageOf(listingOf(key))
+      case Question.Candidate(query) => Some(candidates(query))
+      case Question.FilmRecord(film) => Some(recordOf(film, aspect))
+      case _                         => None
+    }
+
+  private def pageOf(listing: Option[Listing]): Option[Answer[?]] = listing.map(detail)
+
+  private def recordOf(tmdbId: Int, aspect: Dependency.Aspect): Answer[?] = aspect match {
+    case Dependency.Aspect.Answer   => film(tmdbId)
+    case Dependency.Aspect.Release  => releaseDay(tmdbId)
+    case Dependency.Aspect.Cast     => cast(tmdbId)
+    case Dependency.Aspect.Overview => overview(tmdbId)
+  }
 }
 
 object IdentityLookups {

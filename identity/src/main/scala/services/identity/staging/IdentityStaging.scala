@@ -164,18 +164,8 @@ final class IdentityStaging(docs: StagingDocuments, clock: Clock) {
    *  after: a publish whose writes straddle a read stamps all of them alike, and the rest arrive on the next read. */
   def read(since: Map[String, Instant]): Seq[StagingCountry] = {
     val byCountry = docs.index().groupBy(_.country)
-    val wanted    = byCountry.toSeq.flatMap { case (country, entries) =>
-      entries.filter(e => e.kind == BeatKind || since.get(country).forall(cursor => !e.updatedAt.isBefore(cursor))).map(_.id)
-    }
-    val bodies = if (wanted.isEmpty) Map.empty[String, String] else docs.bodies(wanted)
-    byCountry.toSeq.sortBy(_._1).map { case (country, entries) =>
-      val clusters = entries.filter(e => e.kind == ClusterKind || e.kind == ResolvedKind)
-      StagingCountry(country,
-        beat    = bodies.get(beatId(country)).flatMap(Json.parse(_).asOpt[StagingBeat]),
-        changed = clusters.flatMap(e => bodies.get(e.id)).flatMap(Json.parse(_).asOpt[StagedCluster]),
-        keys    = clusters.map(e => keyOf(country, e.id)),
-        cursor  = clusters.map(_.updatedAt).maxOption.orElse(since.get(country)))
-    }
+    val wanted    = wantedIds(byCountry, since)
+    partsOf(byCountry, if (wanted.isEmpty) Map.empty[String, String] else docs.bodies(wanted), since)
   }
 }
 
@@ -185,6 +175,24 @@ object IdentityStaging {
   /** The store in `database`'s [[Collection]]; in memory without one. */
   def in(database: Option[org.mongodb.scala.MongoDatabase], clock: Clock): IdentityStaging =
     new IdentityStaging(database.fold[StagingDocuments](new InMemoryStagingDocuments)(db => new MongoStagingDocuments(db.getCollection(Collection))), clock)
+  /** The ids whose bodies a read of the entries `byCountry` needs: each country's beat and its clusters written at or after its
+   *  cursor in `since` (every one, without a cursor). */
+  private[staging] def wantedIds(byCountry: Map[String, Seq[StagingEntry]], since: Map[String, Instant]): Seq[String] =
+    byCountry.toSeq.flatMap { case (country, entries) =>
+      entries.filter(e => e.kind == BeatKind || since.get(country).forall(cursor => !e.updatedAt.isBefore(cursor))).map(_.id)
+    }
+
+  /** Every country's part, by country, from its entries and the `bodies` read of [[wantedIds]]. */
+  private[staging] def partsOf(byCountry: Map[String, Seq[StagingEntry]], bodies: Map[String, String], since: Map[String, Instant]): Seq[StagingCountry] =
+    byCountry.toSeq.sortBy(_._1).map { case (country, entries) =>
+      val clusters = entries.filter(e => e.kind == ClusterKind || e.kind == ResolvedKind)
+      StagingCountry(country,
+        beat    = bodies.get(beatId(country)).flatMap(Json.parse(_).asOpt[StagingBeat]),
+        changed = clusters.flatMap(e => bodies.get(e.id)).flatMap(Json.parse(_).asOpt[StagedCluster]),
+        keys    = clusters.map(e => keyOf(country, e.id)),
+        cursor  = clusters.map(_.updatedAt).maxOption.orElse(since.get(country)))
+    }
+
   private val ClusterKind  = "cluster"
   private val ResolvedKind = "resolved"
   private val BeatKind     = "beat"

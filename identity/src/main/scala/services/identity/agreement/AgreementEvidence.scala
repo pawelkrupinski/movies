@@ -138,8 +138,8 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
   def reread(read: Dependency, listingOf: ListingKey => Option[Listing], answers: AgreementSnapshot): Option[Answer[?]] = read match {
     case Dependency.Attempted(question)     => Some(Dependency.attemptRead(attempted(question)))
     case Dependency.Year                    => Some(Dependency.yearRead(yearNow))
-    case Dependency.Lookup(Dependency.Via.Venues, aspect, question) => AgreementEvidence.reread(venues, aspect, question, listingOf)
-    case Dependency.Lookup(Dependency.Via.Tmdb, aspect, question)   => answers.tmdb.flatMap(AgreementEvidence.reread(_, aspect, question, listingOf))
+    case Dependency.Lookup(Dependency.Via.Venues, aspect, question) => venues.reread(aspect, question, listingOf)
+    case Dependency.Lookup(Dependency.Via.Tmdb, aspect, question)   => answers.tmdb.flatMap(_.reread(aspect, question, listingOf))
     case Dependency.Answer(Question.Family(family, question)) => answers.answerOf(family, question)
     case Dependency.Asked(_) | Dependency.Unparsed(_) => None
   }
@@ -267,19 +267,6 @@ private[agreement] object AgreementEvidence {
       case other            => new PagesOnly(other)
     }
   }
-
-  /** The answer a lookup's dependency names (as [[AgreementEvidence]] notes it), read from `lookups` now: a detail
-   *  page of a listing `listingOf` names (one it does not reads as moved). */
-  def reread(lookups: IdentityLookups, aspect: Dependency.Aspect, question: Question, listingOf: ListingKey => Option[Listing]): Option[Answer[?]] =
-    (question, aspect) match {
-      case (Question.VenuePage(key), Dependency.Aspect.Answer)  => listingOf(key).map(lookups.detail)
-      case (Question.Candidate(query), Dependency.Aspect.Answer) => Some(lookups.candidates(query))
-      case (Question.FilmRecord(film), Dependency.Aspect.Answer)   => Some(lookups.film(film))
-      case (Question.FilmRecord(film), Dependency.Aspect.Release)  => Some(lookups.releaseDay(film))
-      case (Question.FilmRecord(film), Dependency.Aspect.Cast)     => Some(lookups.cast(film))
-      case (Question.FilmRecord(film), Dependency.Aspect.Overview) => Some(lookups.overview(film))
-      case _                                                       => None
-    }
 
   /** A family's answers that note every question still a gap, and the digest of every answer read; `alsoOnRead` sees each
    *  read first. */

@@ -158,7 +158,7 @@ object PopulationMonotonicity {
     val all        = listings.sorted.distinctBy(_.key)
     val subsets    = new Subsets(all, lookups, normalizer, inputs)
     val nodeOf     = subsets.generation.nodeOfListing
-    val families   = all.groupBy(l => whole.familyOf.getOrElse(l.key, -1)).toSeq.filter { case (id, ls) => id >= 0 && ls.sizeIs >= 2 && ls.exists(l => focus(l.key)) }.sortBy(_._1)
+    val families   = multiListingFamilies(all, whole.familyOf, focus)
     val (fits, large) = families.partition(_._2.sizeIs <= maxFamily)
     // a family is walked only when it starts inside the budget; none when it does not
     def walkedInTime(members: Seq[Listing]): Option[(Option[FamilyFlips], Int)] =
@@ -171,6 +171,10 @@ object PopulationMonotonicity {
       (key, whole.decisionOf.get(key).flatMap(takeOf), backed) }
     Report(families.size, walked, large.size, fits.size - walked, started.seconds, flipped, apart, contested)
   }
+
+  /** The families of `familyOf` holding two of `listings` or more, one of them `focus`ed, smallest family id first. */
+  private[identity] def multiListingFamilies(listings: Seq[Listing], familyOf: Map[ListingKey, Int], focus: ListingKey => Boolean): Seq[(Int, Seq[Listing])] =
+    listings.groupBy(l => familyOf.getOrElse(l.key, -1)).toSeq.filter { case (id, ls) => id >= 0 && ls.sizeIs >= 2 && ls.exists(l => focus(l.key)) }.sortBy(_._1)
 
   /** One family walked: its flips, if any, and how many of its listings' whole-family take differed from the corpus's. */
   private final class FamilyWalk(members: Seq[Listing], subsets: Subsets, whole: Resolution) {

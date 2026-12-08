@@ -61,4 +61,12 @@ class PopulationMonotonicityChainsSpec extends AnyFlatSpec with Matchers {
     report.walked shouldBe 1
     report.apart shouldBe 2
   }
+
+  "The families a report walks" should "hold two listings or more, one focused, in family order, none for a listing no family holds" in {
+    val Seq(a1, a2, b1, b2, c1, d1, d2) = Seq("A", "B", "C", "D", "E", "F", "G").map(t => FilmTable.listing(models.KinoMuza, t))
+    val familyOf = Map(a1.key -> 9, a2.key -> 9, b1.key -> 2, b2.key -> 2, c1.key -> 5, d1.key -> 7)
+    PopulationMonotonicity.multiListingFamilies(Seq(a1, a2, b1, b2, c1, d1, d2), familyOf, _ => true).map(f => f._1 -> f._2.map(_.key).toSet) shouldBe
+      Seq(2 -> Set(b1.key, b2.key), 9 -> Set(a1.key, a2.key))
+    PopulationMonotonicity.multiListingFamilies(Seq(a1, a2, b1, b2), familyOf, _ == a1.key).map(_._1) shouldBe Seq(9)
+  }
 }
