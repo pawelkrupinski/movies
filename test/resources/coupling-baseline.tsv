@@ -220,14 +220,11 @@ databag	services.identity.IdentityProjectionPlan	14
 databag	services.identity.IdentityResolver	27
 databag	services.identity.ListingBson	10
 databag	services.identity.ListingExplanation	18
-databag	services.identity.ListingRetention	10
 databag	services.identity.NodeCandidates	22
 databag	services.identity.ProjectionDraft	18
 databag	services.identity.ProjectionGuard	10
 databag	services.identity.ProjectionIndexing	17
-databag	services.identity.ProjectionScope	11
-databag	services.identity.StoredFilmListings	11
-databag	services.identity.StoredFilmSlots	16
+databag	services.identity.StoredFilmSlots	15
 databag	services.identity.StoredIdentityConfidence	15
 databag	services.identity.TitleRelation	12
 databag	services.identity.VenueSlots	23
@@ -240,7 +237,6 @@ databag	services.identity.agreement.UnifiedEvidence	30
 databag	services.identity.measures.IdentityMeasures	23
 databag	services.identity.measures.ListingShape	21
 databag	services.identity.measures.PinnedGateMeasures	15
-databag	services.identity.measures.RelayStage	10
 databag	services.identity.measures.SearchMeasures	18
 databag	services.identity.measures.StageRelays	15
 databag	services.identity.measures.TitleRelationMeasures	17
