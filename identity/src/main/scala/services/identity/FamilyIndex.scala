@@ -181,14 +181,7 @@ object FamilyIndex {
     /** `dependency` read again through `lookups` (`listingOf` naming a venue page's listing); `None`: not a lookup's, or a
      *  page whose listing is gone — read as moved. */
     def digestIn(dependency: Dependency, lookups: IdentityLookups, listingOf: ListingKey => Option[Listing]): Option[Long] = dependency match {
-      case Dependency.Lookup(_, _, Question.VenuePage(key)) => listingOf(key).map(listing => Dependency.digest(lookups.detail(listing)))
-      case Dependency.Lookup(_, _, Question.Candidate(query)) => Some(Dependency.digest(lookups.candidates(query)))
-      case Dependency.Lookup(_, aspect, Question.FilmRecord(film)) => Some(Dependency.digest(aspect match {
-        case Dependency.Aspect.Answer   => lookups.film(film)
-        case Dependency.Aspect.Release  => lookups.releaseDay(film)
-        case Dependency.Aspect.Cast     => lookups.cast(film)
-        case Dependency.Aspect.Overview => lookups.overview(film)
-      }))
+      case Dependency.Lookup(_, aspect, question) => IdentityLookups.reread(lookups, aspect, question, listingOf).map(Dependency.digest)
       case _ => None
     }
   }

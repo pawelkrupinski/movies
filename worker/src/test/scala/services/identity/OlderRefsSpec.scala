@@ -2,7 +2,7 @@ package services.identity
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identity.vocabulary.{Answer, CandidateQuery, Pin, PinClaim, ProseWords}
+import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, Pin, PinClaim, ProseWords, Question}
 import services.identity.measures.Listing
 
 /** A member read by name is its value where the ref's code has it and None where it does not — never a compile error
@@ -54,6 +54,9 @@ class OlderRefsSpec extends AnyFlatSpec with Matchers {
     val passing = OlderRefs.passing(classOf[IdentityLookups], wrapper, source, OlderRefs.NewerLookups)
     passing.overview(577285) shouldBe Answer.Known(Some(words))
     passing.film(577285) shouldBe Answer.Known(None)
+    // a lookup read again (the stage's and the family index's re-read) reads through the proxy as a direct read does
+    IdentityLookups.reread(passing, Dependency.Aspect.Overview, Question.FilmRecord(577285), _ => None) shouldBe Some(Answer.Known(Some(words)))
+    IdentityLookups.reread(passing, Dependency.Aspect.Answer, Question.FilmRecord(577285), _ => None) shouldBe Some(Answer.Known(None))
   }
 
   // The wiring object the slice reads its agreement policy from was IdentityProjectionWiring before 2026-11-20, and

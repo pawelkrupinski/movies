@@ -138,8 +138,8 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
   def reread(read: Dependency, listingOf: ListingKey => Option[Listing], answers: AgreementSnapshot): Option[Answer[?]] = read match {
     case Dependency.Attempted(question)     => Some(Dependency.attemptRead(attempted(question)))
     case Dependency.Year                    => Some(Dependency.yearRead(yearNow))
-    case Dependency.Lookup(Dependency.Via.Venues, aspect, question) => venues.reread(aspect, question, listingOf)
-    case Dependency.Lookup(Dependency.Via.Tmdb, aspect, question)   => answers.tmdb.flatMap(_.reread(aspect, question, listingOf))
+    case Dependency.Lookup(Dependency.Via.Venues, aspect, question) => IdentityLookups.reread(venues, aspect, question, listingOf)
+    case Dependency.Lookup(Dependency.Via.Tmdb, aspect, question)   => answers.tmdb.flatMap(IdentityLookups.reread(_, aspect, question, listingOf))
     case Dependency.Answer(Question.Family(family, question)) => answers.answerOf(family, question)
     case Dependency.Asked(_) | Dependency.Unparsed(_) => None
   }

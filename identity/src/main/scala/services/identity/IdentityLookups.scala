@@ -58,30 +58,30 @@ trait IdentityLookups extends AnswerSource {
    *  what the synopsis evidence reads ([[agreement.SynopsisEvidence]]), never the model. Read apart from its record, as
    *  the cast is. `Known(None)` where the source does not know it — a record filed before records kept the overview. */
   def overview(@unused tmdbId: Int): Answer[Option[ProseWords]] = Answer.Known(None)
-
-  /** The answer a lookup dependency's `question` names (a receipt's read, [[vocabulary.Dependency.Lookup]]), read from this source
-   *  now: a venue's detail page of the listing `listingOf` names (one it does not reads as moved, `None`), a search, or one
-   *  `aspect` of a film's record. A page and a search have the one aspect, [[Dependency.Aspect.Answer]]. `None` for a question no
-   *  lookup reads. */
-  def reread(aspect: Dependency.Aspect, question: Question, listingOf: models.ListingKey => Option[Listing]): Option[Answer[?]] =
-    question match {
-      case Question.VenuePage(key)   => pageOf(listingOf(key))
-      case Question.Candidate(query) => Some(candidates(query))
-      case Question.FilmRecord(film) => Some(recordOf(film, aspect))
-      case _                         => None
-    }
-
-  private def pageOf(listing: Option[Listing]): Option[Answer[?]] = listing.map(detail)
-
-  private def recordOf(tmdbId: Int, aspect: Dependency.Aspect): Answer[?] = aspect match {
-    case Dependency.Aspect.Answer   => film(tmdbId)
-    case Dependency.Aspect.Release  => releaseDay(tmdbId)
-    case Dependency.Aspect.Cast     => cast(tmdbId)
-    case Dependency.Aspect.Overview => overview(tmdbId)
-  }
 }
 
 object IdentityLookups {
+  /** The answer a lookup dependency's `question` names (a receipt's read, [[vocabulary.Dependency.Lookup]]), read from `lookups`
+   *  now: a venue's detail page of the listing `listingOf` names (one it does not reads as moved, `None`), a search, or one
+   *  `aspect` of a film's record. A page and a search have the one aspect, [[Dependency.Aspect.Answer]]. `None` for a question no
+   *  lookup reads. A function OVER the lookups, never a member a wrapper inherits: each read goes through the accessor
+   *  `lookups` exposes, as a direct read does -- a harness proxy routing `overview` to its source routes it here too. */
+  def reread(lookups: IdentityLookups, aspect: Dependency.Aspect, question: Question,
+             listingOf: models.ListingKey => Option[Listing]): Option[Answer[?]] =
+    question match {
+      case Question.VenuePage(key)   => listingOf(key).map(lookups.detail)
+      case Question.Candidate(query) => Some(lookups.candidates(query))
+      case Question.FilmRecord(film) => Some(recordOf(lookups, film, aspect))
+      case _                         => None
+    }
+
+  private def recordOf(lookups: IdentityLookups, tmdbId: Int, aspect: Dependency.Aspect): Answer[?] = aspect match {
+    case Dependency.Aspect.Answer   => lookups.film(tmdbId)
+    case Dependency.Aspect.Release  => lookups.releaseDay(tmdbId)
+    case Dependency.Aspect.Cast     => lookups.cast(tmdbId)
+    case Dependency.Aspect.Overview => lookups.overview(tmdbId)
+  }
+
   /** How a round's questions of one kind (its name, as [[Kinds]] names it) are asked: announced through
    *  the function given, then each asked through the other. */
   type Round = [Q, A] => (String, Seq[Q], Seq[Q] => Unit, Q => A) => Map[Q, A]
