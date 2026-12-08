@@ -140,4 +140,11 @@ class GoneVenueAlertingArchiveSpec extends AnyFlatSpec with Matchers {
     GoneVenueAlertingArchive.alreadyPaged(KinoMuza, Some(failed.copy(failedRuns = Some(2)))) shouldBe false
     GoneVenueAlertingArchive.alreadyPaged(KinoMuza, None) shouldBe false
   }
+
+  it should "owe the page only to a watched attempt the one before did not page, reading `before` only when watched" in {
+    val failed = models.BarrenAttempt(Start, models.ScrapeOutcome.Failed, Some(Gone), failedRuns = Some(3))
+    GoneVenueAlertingArchive.owesPage(KinoMuza, failed, Set.empty, Some(failed.copy(failedRuns = Some(2)))) shouldBe true
+    GoneVenueAlertingArchive.owesPage(KinoMuza, failed, Set.empty, Some(failed)) shouldBe false
+    GoneVenueAlertingArchive.owesPage(KinoMuza, failed, Set(KinoMuza.displayName), fail("read for an unwatched attempt")) shouldBe false
+  }
 }

@@ -187,4 +187,9 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     seen shouldBe empty
   }
 
+  "RatingTasks.outcomeOf" should "name a value set, nothing set, and a failure" in {
+    RatingTasks.outcomeOf(scala.util.Success(Some("7.5"))) shouldBe AttemptOutcome.Changed("7.5")
+    RatingTasks.outcomeOf(scala.util.Success(None)) shouldBe AttemptOutcome.Unchanged
+    RatingTasks.outcomeOf(scala.util.Failure(new IllegalStateException("down"))) shouldBe AttemptOutcome.Failed("IllegalStateException: down")
+  }
 }

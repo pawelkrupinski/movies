@@ -32,12 +32,11 @@ final class GoneVenueAlertingArchive(
   import GoneVenueAlertingArchive._
 
   override protected def storeBarren(cinema: Cinema, city: Option[String], attempt: BarrenAttempt): Unit = {
-    // The attempt before this one is read only for a watched venue's attempt.
-    val pageOwed = watched(cinema, attempt, pagedElsewhere) && !alreadyPaged(cinema, underlying.find(cinema).flatMap(_.lastBarren))
+    val pageOwed = owesPage(cinema, attempt, pagedElsewhere, underlying.find(cinema).flatMap(_.lastBarren))
     // Filed as every forwarding archive files it, so the source's word that it lists no schedule reaches the store.
     super.storeBarren(cinema, city, attempt)
     if (pageOwed)
-      // Read back rather than re-derive, so the count paged on is the one the archive
+      // reread: read back after our own write rather than re-derive, so the count paged on is the one the archive
       // holds. Neither step can fail the scrape: the Mongo archive's reads and the
       // Telegram send each handle their own failures.
       underlying.find(cinema).flatMap(_.lastBarren).flatMap(messageFor(cinema, _)).foreach(sendAlert)
@@ -45,6 +44,11 @@ final class GoneVenueAlertingArchive(
 }
 
 object GoneVenueAlertingArchive {
+  /** Whether `attempt` owes the page: a watched venue's attempt that the attempt `before` it did not already page.
+   *  `before` is by-name: it is read only for a watched venue's attempt. */
+  private[alerts] def owesPage(cinema: Cinema, attempt: BarrenAttempt, pagedElsewhere: Set[String], before: => Option[BarrenAttempt]): Boolean =
+    watched(cinema, attempt, pagedElsewhere) && !alreadyPaged(cinema, before)
+
   /** A failed attempt of a venue no other alert pages for, in its season: a seasonal venue's page going away off its
    *  season is the season ending, not the venue. */
   private[alerts] def watched(cinema: Cinema, attempt: BarrenAttempt, pagedElsewhere: Set[String]): Boolean =

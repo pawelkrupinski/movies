@@ -31,11 +31,14 @@ object RatingTasks {
    *  `durationMs`, came to: the value it (re)set, none, or its failure. */
   def recordAttempt(attempts: services.attempts.EnrichmentAttemptStore, key: String, at: java.time.Instant, durationMs: Long,
                     attempted: scala.util.Try[Option[String]]): Unit =
-    attempts.record(key, models.EnrichmentAttempt(at = at, durationMs = durationMs, outcome = attempted match {
-      case scala.util.Success(Some(value)) => models.AttemptOutcome.Changed(value)
-      case scala.util.Success(None)        => models.AttemptOutcome.Unchanged
-      case scala.util.Failure(exception)   => models.AttemptOutcome.failed(exception)
-    }))
+    attempts.record(key, models.EnrichmentAttempt(at = at, durationMs = durationMs, outcome = outcomeOf(attempted)))
+
+  /** What one refresh attempt came to: the value it (re)set, none, or its failure. */
+  def outcomeOf(attempted: scala.util.Try[Option[String]]): models.AttemptOutcome = attempted match {
+    case scala.util.Success(Some(value)) => models.AttemptOutcome.Changed(value)
+    case scala.util.Success(None)        => models.AttemptOutcome.Unchanged
+    case scala.util.Failure(exception)   => models.AttemptOutcome.failed(exception)
+  }
 
   def payload(key: CacheKey): Map[String, String] =
     Map(TitleKey -> key.cleanTitle, YearKey -> key.year.map(_.toString).getOrElse(""))
