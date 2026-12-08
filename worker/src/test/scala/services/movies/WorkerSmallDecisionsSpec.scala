@@ -28,19 +28,19 @@ class WorkerSmallDecisionsSpec extends AnyFlatSpec with Matchers {
   private val record = MovieRecord(data = Map(CinemaShowing(KinoEtiuda, "a") -> SourceData(title = Some("A"))))
   private def stored(id: String) = StoredMovieRecord("A", Some(2025), record, FilmId(id))
 
-  "CorpusHydrate.unionOf" should "be unreadable when any document failed" in {
+  "CollidedDocuments.unionOf" should "be unreadable when any document failed" in {
     val failed = ReadOutcome.Failed(ReadFailure.Thrown(new RuntimeException("boom")))
-    CorpusHydrate.unionOf(Seq(ReadOutcome.Answered(stored("1")), failed)).shouldBe(None)
+    CollidedDocuments.unionOf(Seq(ReadOutcome.Answered(stored("1")), failed)).shouldBe(None)
   }
 
   it should "leave nothing to union when every document was deleted since the scan" in {
     val gone = ReadOutcome.Absent(AbsentReason.EmptyAnswer("film"))
-    CorpusHydrate.unionOf(Seq(gone, gone)) shouldBe Some(None)
+    CollidedDocuments.unionOf(Seq(gone, gone)) shouldBe Some(None)
   }
 
   it should "union the documents that answered, a deleted one aside" in {
     val gone = ReadOutcome.Absent(AbsentReason.EmptyAnswer("film"))
-    CorpusHydrate.unionOf(Seq(ReadOutcome.Answered(stored("1")), gone)).flatten.map(_.data.keySet).shouldBe(Some(record.data.keySet))
+    CollidedDocuments.unionOf(Seq(ReadOutcome.Answered(stored("1")), gone)).flatten.map(_.data.keySet).shouldBe(Some(record.data.keySet))
   }
 
   // --- CorpusStreamApplies ---

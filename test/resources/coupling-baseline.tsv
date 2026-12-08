@@ -115,7 +115,6 @@ ce	settings	2
 ce	tools	1
 ce	tools.concurrent	0
 fanout	services.cinemas.pl.UjazdowskiClient	10
-fanout	services.corpus.MovieService	13
 fanout	services.identity.BilledPiece	10
 fanout	services.identity.CandidateScoring	10
 fanout	services.identity.ClusterVoting	15
@@ -171,10 +170,8 @@ fanout	services.identitystaging.StagedChanges	10
 fanout	services.identitystaging.StagingSnapshots	13
 fanout	services.lookupfill.StoredTmdbLookups	10
 fanout	services.movies.CaffeineMovieCache	16
-fanout	services.movies.CorpusHydrate	12
 fanout	services.movies.MongoScreeningsRepository	13
 fanout	services.movies.MovieChangeStream	14
-fanout	services.tmdb.FamilyAnswerStore	12
 datafanout	models.City	61
 datafanout	modules.wiring.IdentityModelWiring	17
 datafanout	modules.wiring.ScrapeWiring	23

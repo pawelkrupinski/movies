@@ -1496,6 +1496,7 @@ services.corpus.FilmCensus	collaborator
 services.corpus.MovieService	collaborator
 services.corpus.SlotCensus	collaborator
 services.corpus.StrandedSideRowsCleanup	collaborator
+services.corpus.TmdbResolution	collaborator
 services.enrichment.CacheRefresher	collaborator
 services.enrichment.CinemetaClient	collaborator
 services.enrichment.FilmwebClient	collaborator
@@ -2068,6 +2069,7 @@ services.movies.ChangeStreamMetrics	collaborator
 services.movies.ChangeStreamReopen	collaborator
 services.movies.ChangeStreamResumeToken	collaborator
 services.movies.CinemaSlotBuilder	collaborator
+services.movies.CollidedDocuments	data
 services.movies.CorpusHydrate	collaborator
 services.movies.CorpusIndex	collaborator
 services.movies.CorpusMirror	collaborator
@@ -2548,6 +2550,7 @@ services.tmdb.AsyncIdentityHistory	collaborator
 services.tmdb.CachedTmdbDocuments	collaborator
 services.tmdb.CoalescedTmdbDocuments	collaborator
 services.tmdb.FailureHistory	collaborator
+services.tmdb.FamilyAnswerBson	collaborator
 services.tmdb.FamilyAnswerStore	collaborator
 services.tmdb.FiledAnswerFeed	collaborator
 services.tmdb.ForwardingTmdbDocuments	collaborator

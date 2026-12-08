@@ -5,7 +5,7 @@ import java.util.concurrent.TimeUnit
 import scala.concurrent.duration.{DurationInt, FiniteDuration}
 import scala.util.Try
 
-import models.MovieRecord
+import models.{MovieRecord, ShowtimesDigest}
 import models.{CacheKey, FilmId, StoredMovieRecord}
 import services.evidence.LatestTitleYear
 import services.titles.TitleNormalizer
@@ -19,6 +19,8 @@ import tools.{PeriodicLoop, ThreadPools, TickRecorder, TickRun}
  */
 private[movies] trait MirroredCorpus {
   def repository: MovieRepositoryReader & MovieChangeFeed
+  /** The store's reads alone: what a reader of the corpus needs of `repository`, never its change feed. */
+  def reader: MovieRepositoryReader = repository
   def normalizer: TitleNormalizer
   /** The clock a unit of work of the mirror (a rehydrate) reads the year off, once, at its start (CLAUDE.md, "Read once"). */
   def clock: java.time.Clock
@@ -34,6 +36,8 @@ private[movies] trait MirroredCorpus {
   /** The store's fence over the films its writers are writing ([[FilmWriteFence]]). */
   def writeFence: FilmWriteFence = repository.writeFence
   def held(key: CacheKey): Option[MovieRecord]
+  /** Whether the corpus holds `record` under `key`, or one that differs only in what [[ShowtimesDigest.leanEqual]] ignores. */
+  def holdsLeanEqual(key: CacheKey, record: MovieRecord): Boolean = held(key).exists(ShowtimesDigest.leanEqual(_, record))
   def heldKeys: Seq[CacheKey]
   def heldCount: Long
   def store(key: CacheKey, record: MovieRecord, id: FilmId): Unit

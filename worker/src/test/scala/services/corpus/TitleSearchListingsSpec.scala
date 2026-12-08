@@ -26,12 +26,12 @@ class TitleSearchListingsSpec extends AnyFlatSpec with Matchers {
     slot("NTL: Fleabag (Aufz.)", Some("National Theatre Live: Fleabag"), Some(2026)))
 
   "the listings measured" should "be the same in every order of the slots" in {
-    val expected = MovieService.titleSearchListings(slots)
-    val outcomes = slots.permutations.map(MovieService.titleSearchListings).toSet
+    val expected = TmdbResolution.titleSearchListings(slots)
+    val outcomes = slots.permutations.map(TmdbResolution.titleSearchListings).toSet
     outcomes shouldBe Set(expected)
   }
 
   they should "keep one listing per title key" in {
-    MovieService.titleSearchListings(slots).map(_.title) shouldBe Seq("Der Fremde", "NTL: Fleabag (Aufz.)", "PAW Patrol: Der Dino Film")
+    TmdbResolution.titleSearchListings(slots).map(_.title) shouldBe Seq("Der Fremde", "NTL: Fleabag (Aufz.)", "PAW Patrol: Der Dino Film")
   }
 }
