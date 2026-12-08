@@ -66,7 +66,6 @@ mixed	worker/src/main/scala/services/enrichment/OMDbClient.scala:OMDbClient.reco
 mixed	worker/src/main/scala/services/enrichment/OMDbClient.scala:OMDbClient.takeBudget	3
 mixed	worker/src/main/scala/services/enrichment/OmdbBackoff.scala:OmdbBackoff.attemptFor	3
 mixed	worker/src/main/scala/services/enrichment/OmdbBudget.scala:KeyedOmdbBudget.take	3
-mixed	worker/src/main/scala/services/facebook/FacebookGraph.scala:HttpFacebookGraph.scrape	3
 mixed	worker/src/main/scala/services/identitymodel/ListingRetainer.scala:ListingRetainer.resumedFrom	3
 mixed	worker/src/main/scala/services/identitymodel/ModelInputGate.scala:ModelInputGate.promoted	3
 mixed	worker/src/main/scala/services/identityprojection/IdentityProjection.scala:IdentityProjection.resolveAndProject	5

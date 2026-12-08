@@ -40,4 +40,9 @@ class FacebookScrapeSpec extends AnyFlatSpec with Matchers {
   "A body that is not the Graph API's error" should "be refused with the status alone" in {
     FacebookScrape.of(403, "<html>Forbidden</html>") shouldBe FacebookScrape.Refused("HTTP 403")
   }
+
+  "A request that threw" should "leave the page its attempts when the connection failed, and refuse it otherwise" in {
+    FacebookScrape.ofFailure(new java.net.ConnectException("refused")) shouldBe FacebookScrape.Unavailable("ConnectException")
+    FacebookScrape.ofFailure(new IllegalStateException("bad")) shouldBe FacebookScrape.Refused("IllegalStateException")
+  }
 }

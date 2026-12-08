@@ -35,6 +35,12 @@ object FacebookScrape {
    *  request limit), 17 (user request limit), 32 (page request limit), 613 (calls within a period). */
   val RateLimitCodes: Set[Int] = Set(4, 17, 32, 613)
 
+  /** A request that threw: Facebook unavailable when the connection failed (refused, reset, timed out), else this page's request refused. */
+  def ofFailure(failure: Exception): FacebookScrape = failure match {
+    case _: java.io.IOException => Unavailable(failure.getClass.getSimpleName)
+    case _                      => Refused(failure.getClass.getSimpleName)
+  }
+
   /** Read a response: 2xx is accepted; a 429, or an error body naming a rate-limit code, is the
    *  rate limit; another 5xx is Facebook unavailable; anything else is refused — each with the
    *  Graph API's own code and message kept. */
@@ -64,10 +70,7 @@ class HttpFacebookGraph(appId: settings.FacebookAppId, appSecret: settings.Faceb
       val response = graph.send(HttpRequest.newBuilder(endpoint)
         .header("Content-Type", "application/x-www-form-urlencoded").POST(HttpRequest.BodyPublishers.ofString(body)))
       FacebookReply(FacebookScrape.of(response.status, response.body), response.usage)
-    } catch {
-      case e: java.io.IOException => FacebookReply(FacebookScrape.Unavailable(e.getClass.getSimpleName))   // refused, reset, timed out
-      case e: Exception           => FacebookReply(FacebookScrape.Refused(e.getClass.getSimpleName))
-    }
+    } catch { case e: Exception => FacebookReply(FacebookScrape.ofFailure(e)) }
   }
 }
 
