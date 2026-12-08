@@ -198,9 +198,12 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
       val banners    = rebill(billed)
       relearnHouses(banners)
       titleKeys.foreach { key => groupView.remove(key); reachedView.remove(key) }
-      segments ++= bannersBefore.collect { case (piece, before) if bits(piece) != before => piece }
+      segments ++= crossed
       CorpusContext.Changed(titleKeys.toSet, segments.toSet, banners.toSet, moved.toSet)
     }
+
+    /** The pieces whose banner and recurring bits moved since [[noteBefore]] noted them. */
+    private def crossed: Iterable[String] = bannersBefore.collect { case (piece, before) if bits(piece) != before => piece }
 
     private def rebuildNodes(): Unit = {
       rebuilt.foreach(key => nodes.remove(key).foreach(old => { noteBefore(old.pieces); films ++= unlink(key, old, lookups); titleKeys += old.titleKey; segments += old.whole }))
