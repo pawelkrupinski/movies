@@ -2,8 +2,10 @@
 
 The owner, 2026-12-08: shrink the identity model's memory per film, as the lasting fix for the workers' heap growth.
 Design and record: what the model holds, what each candidate change would cut per unit of complexity, and the stages
-taken. Every stage is TAKE-NEUTRAL (the same takes, proved by `scripts/identity-what-if` over all five countries), so the
-identity stamps carry; R1 (no temporary wrong resolves) and R3 (new facts always wake) are untouched: no stage changes
+taken. Every stage is TAKE-NEUTRAL (the same takes, proved by `scripts/identity-what-if` over all five countries). The
+identity stamps did NOT carry: stages 1 and 2 (342ee7d186, d96d68acc4) landed in a batched push that wrote no carry rows,
+and stages 4 and 6 change a record codec (`IdentityAnswerBson`), which a what-if never carries; each deploy re-resolves
+what its bumped stamps reach (the owner, 2026-11-30: that cost is no reason to avoid a change). R1 (no temporary wrong resolves) and R3 (new facts always wake) are untouched: no stage changes
 what is decided or when, only how a held value is laid out or shared.
 
 ## 1. The evidence
