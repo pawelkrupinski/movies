@@ -192,9 +192,20 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
     FilmCast.of(doll2026) shouldBe defined
   }
 
-  it should "be held in ONE array, a record per candidate film: a ten-name cast in 112 bytes, not an array per name's 312" in {
+  it should "be held in ONE array, a record per candidate film: a ten-name cast as the cast and one int array of 20" in {
     val tenNames = FilmCast.ofPairs((1 to 10).map(name => Seq(name * 100 + 1))).get
-    Footprint.of(tenNames).totalSize() should be <= 112L
+    // the expected shape laid out by JOL on this JVM, whatever its oops and alignment (112 bytes with compressed oops)
+    Footprint.of(tenNames).totalSize() shouldBe
+      org.openjdk.jol.info.ClassLayout.parseClass(classOf[FilmCast]).instanceSize() + Footprint.of(new Array[Int](20)).totalSize()
+  }
+
+  it should "count the names a listing names, and hash, walking its array: no collection per call" in {
+    val cast   = FilmCast.ofPairs((1 to 10).map(name => Seq(name * 100 + 1, name * 100 + 2))).get
+    val listed = ListedCast.ofHashes(Seq(101, 102, 501, 502))
+    var sink   = 0
+    val bytes  = tools.costs.AllocationMeter.once { var call = 0; while (call < 2000) { sink += cast.namedBy(listed) + cast.hashCode; call += 1 } }
+    sink should not be 0
+    bytes / 2000 should be < 16L
   }
 
   it should "give back the pairs it was given, name by name, and keep the hash an array per name had" in {
