@@ -64,9 +64,6 @@ class ReceiptSpec extends AnyFlatSpec with Matchers {
     index.byListings(42L, correction = false).get.reads shouldBe a[Receipt]
   }
 
-  // The heap in use is read after collections, so a spec running beside this one adds to a reading: the least of five is the structure's.
-  private def leastRetained[A](build: => A): Long = (1 to 5).map(_ => tools.costs.HeapMeter.retained(build)._2).min
-
   it should "hold the dependency a twin was read as once, when loaded with the verdicts stored" in {
     val held = new InMemoryAgreementVerdicts
     held.replace(Set.empty, Seq(StoredVerdict("a", 1L, reads(20), None), StoredVerdict("b", 2L, reads(20, from = 10), None)))
@@ -81,11 +78,15 @@ class ReceiptSpec extends AnyFlatSpec with Matchers {
   "3000 verdicts' receipts of 32 reads" should "hold under two thirds of what the hash maps they were made as did" in {
     val dependencies = (0 until 6000).map(dependency)
     def made(n: Int): Map[Dependency, Long] = (0 until 32).map(i => dependencies((n * 7 + i * 13) % 6000) -> (n * 31L + i * 1_000_003L)).toMap
-    val maps      = (0 until 3000).map(made).toArray
-    val mapBytes  = leastRetained((0 until 3000).map(made).toArray)
-    val keptBytes = leastRetained(maps.map(Receipt.of))
+    val maps     = (0 until 3000).map(made).toArray
+    val receipts = maps.map(Receipt.of)
+    // JOL's layout of each graph, the shared dependencies taken out: exact, where the heap in use the specs beside this one
+    // move (Main #3454 read the maps at 1.86 MB of their 4.7).
+    def heldBeside(root: AnyRef): Long = Footprint.of(root).subtract(Footprint.of(dependencies*)).totalSize()
+    val mapBytes  = heldBeside(maps)
+    val keptBytes = heldBeside(receipts)
     info(f"hash maps ${mapBytes / 1e6}%.2f MB, receipts ${keptBytes / 1e6}%.2f MB (the dependencies shared)", None)
-    maps.map(Receipt.of).map(_.size).sum shouldBe maps.map(_.size).sum
+    receipts.map(_.size).sum shouldBe maps.map(_.size).sum
     keptBytes.toDouble should be < mapBytes * 0.65
   }
 }
