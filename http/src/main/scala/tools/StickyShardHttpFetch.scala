@@ -31,6 +31,7 @@ class StickyShardHttpFetch(
   private def shardFor(url: String): HttpFetch =
     shards(Math.floorMod(keyOf(url).hashCode, shards.size))
 
+  protected def next(url: String): HttpFetch = shardFor(url)
   protected def around[T](url: String)(call: HttpFetch => T): T = call(shardFor(url))
   override def getAsync(url: String): CompletableFuture[String] = shardFor(url).getAsync(url)
 }

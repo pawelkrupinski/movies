@@ -160,6 +160,21 @@ class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
     seen.toList shouldBe List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
   }
 
+  // A note is no request: a pacer, gate, budget or breaker between the read and the counter must not take a slot (or
+  // wait, or count a call) for it -- only the GET it is about went through their hook.
+  it should "reach the counter without going through a decorator's request hook" in {
+    val seen    = mutable.ListBuffer.empty[String]
+    val hooks   = mutable.ListBuffer.empty[String]
+    val counter = new CountingHttpFetch(new FakeHttpFetch("ocine-html-shell"), (o: String) => { seen += o; () })
+    val pacer = new ForwardingHttpFetch {
+      protected def next(url: String): HttpFetch = { require(url.nonEmpty); counter }
+      protected def around[T](url: String)(call: HttpFetch => T): T = { hooks += url; call(next(url)) }
+    }
+    HttpRead.jsonObject(pacer, ocineDetail)(o => ReadOutcome.Answered(o)) shouldBe a [ReadOutcome.Failed]
+    seen.toList shouldBe List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
+    hooks.toList shouldBe List(ocineDetail)
+  }
+
   it should "leave an HTML page read as HTML a plain success" in {
     val seen  = mutable.ListBuffer.empty[String]
     val fetch = new CountingHttpFetch(new FakeHttpFetch("ocine-html-shell"), (o: String) => { seen += o; () })

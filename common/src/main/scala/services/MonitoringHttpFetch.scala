@@ -82,6 +82,7 @@ class MonitoringHttpFetch(
     s"$name: $message".take(200)
   }
 
+  protected def next(url: String): HttpFetch = delegate
   protected def around[T](url: String)(call: HttpFetch => T): T =
     classify(url).fold(call(delegate)) { service =>
       val started = Stopwatch.start()

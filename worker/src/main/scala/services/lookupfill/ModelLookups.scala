@@ -205,6 +205,7 @@ object LiveAsks {
 
   /** `fetch` for one live ask: each request's host and each failed read kept in the ask's `requests`. */
   final class Counted(fetch: tools.HttpFetch, requests: Requests) extends tools.ForwardingHttpFetch {
+    protected def next(url: String): tools.HttpFetch = fetch
     protected def around[T](url: String)(call: tools.HttpFetch => T): T =
       try { requests.sent(LookupFillLiveFetch.hostOf(url)); call(fetch) }
       catch {

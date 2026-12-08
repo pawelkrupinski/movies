@@ -85,6 +85,7 @@ object LookupFillBudget {
  *  [[LookupGap]], as unanswered as before. An overload ends the round's asks. */
 final class LookupFillLiveFetch(fetch: HttpFetch, budget: LookupFillBudget) extends ForwardingHttpFetch with Logging {
 
+  protected def next(url: String): HttpFetch = fetch
   protected def around[A](url: String)(call: HttpFetch => A): A = {
     val host = LookupFillLiveFetch.hostOf(url)
     if (!budget.acquire(host, url)) throw new LookupGap(s"deferred: $url")

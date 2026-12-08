@@ -40,5 +40,6 @@ class MemoizedHttpFetch(underlying: HttpFetch) extends ForwardingHttpFetch {
 
   /** Every other member is forwarded, not memoised: headers can change what comes back (the URL alone is the wrong
    *  key for that), and no resolution ladder fetches bytes or posts. */
+  protected def next(url: String): HttpFetch = underlying
   protected def around[T](url: String)(call: HttpFetch => T): T = call(underlying)
 }

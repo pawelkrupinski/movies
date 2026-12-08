@@ -38,6 +38,7 @@ final class PacedHttpFetch(delegate: HttpFetch, pace: FleetHostPace, intervalFor
   private def hostOf(url: String): Option[String] = UrlHost.of(url)
 
   /** Take this host's next slot and park until it comes round — or, past the horizon, turn the request back. */
+  protected def next(url: String): HttpFetch = delegate
   protected def around[T](url: String)(call: HttpFetch => T): T = {
     for { interval <- intervalFor(url); host <- hostOf(url) } {
       val at = clock.instant()

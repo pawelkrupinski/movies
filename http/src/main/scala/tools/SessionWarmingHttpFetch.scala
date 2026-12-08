@@ -17,6 +17,7 @@ package tools
  */
 class SessionWarmingHttpFetch(delegate: HttpFetch, warmUrl: String) extends ForwardingHttpFetch with GetOnlyHttpFetch {
 
+  protected def next(url: String): HttpFetch = delegate
   protected def around[T](url: String)(call: HttpFetch => T): T = warmAndRetry(call(delegate))
 
   // Same reason as FallbackHttpFetch's override: the base default would drop the

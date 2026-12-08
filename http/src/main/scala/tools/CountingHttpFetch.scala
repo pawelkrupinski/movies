@@ -21,6 +21,7 @@ import java.util.concurrent.CompletableFuture
  */
 class CountingHttpFetch(delegate: HttpFetch, recorder: HttpOutcomeRecorder) extends ForwardingHttpFetch with play.api.Logging {
 
+  protected def next(url: String): HttpFetch = delegate
   protected def around[T](url: String)(call: HttpFetch => T): T = {
     val attempt = recorderFor(url)
     AnyThrowable.rethrownAfter {

@@ -20,6 +20,7 @@ import scala.concurrent.duration.*
 final class RetryingHttpFetch(underlying: HttpFetch, sleep: Long => Unit, attempts: Int = RetryingHttpFetch.Attempts,
                               initialBackoff: FiniteDuration = RetryingHttpFetch.InitialBackoff)
     extends ForwardingHttpFetch {
+  protected def next(url: String): HttpFetch = underlying
   protected def around[T](url: String)(call: HttpFetch => T): T = {
     val shown = RedactedUrl(url)
     def describe(failure: Throwable): String =
@@ -29,6 +30,9 @@ final class RetryingHttpFetch(underlying: HttpFetch, sleep: Long => Unit, attemp
   }
 
   override def post(url: String, body: String, contentType: String): String = underlying.post(url, body, contentType)
+
+  // HttpRead's POSTed JSON reads send through this one: a POST, sent once like the others.
+  override def postReply(url: String, body: String, contentType: String): HttpReply = underlying.postReply(url, body, contentType)
 
   override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String =
     underlying.post(url, body, contentType, headers)

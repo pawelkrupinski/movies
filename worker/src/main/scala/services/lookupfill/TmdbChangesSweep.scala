@@ -197,6 +197,7 @@ object TmdbChangesSweep {
     */
   final class CountingFetch(underlying: HttpFetch) extends ForwardingHttpFetch {
     var asked = 0
+    protected def next(url: String): HttpFetch = underlying
     protected def around[A](url: String)(call: HttpFetch => A): A = { asked += 1; call(underlying) }
   }
 

@@ -96,6 +96,7 @@ object TmdbNormalizer {
  *  pipeline's and the fill's clients fetch is filed as the model reads it, and never kept raw. */
 final class NormalizingHttpFetch(underlying: HttpFetch, normalizer: TmdbNormalizer) extends ForwardingHttpFetch {
   /** What is not filed — bytes — passes straight through. */
+  protected def next(url: String): HttpFetch = underlying
   protected def around[T](url: String)(call: HttpFetch => T): T = call(underlying)
   override def get(url: String): String                              = filed(url)(underlying.get(url))
   override def get(url: String, headers: Map[String, String]): String = filed(url)(underlying.get(url, headers))

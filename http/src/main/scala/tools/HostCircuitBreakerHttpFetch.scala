@@ -250,6 +250,7 @@ class HostCircuitBreakerHttpFetch(
     }
   }
 
+  protected def next(url: String): HttpFetch = delegate
   protected def around[T](url: String)(call: HttpFetch => T): T = hostOf(url) match {
     case None => call(delegate) // unparseable host — nothing to key a breaker on
     case Some(host) =>

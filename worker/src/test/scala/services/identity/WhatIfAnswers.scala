@@ -267,6 +267,7 @@ object WhatIfAnswers {
     private val halvings = new AtomicLong
     private val started  = System.nanoTime()
     private def hostOf(url: String) = scala.util.Try(java.net.URI.create(url).getHost).toOption.flatMap(Option(_)).getOrElse("?")
+    protected def next(url: String): tools.HttpFetch = inner
     protected def around[T](url: String)(call: tools.HttpFetch => T): T = {
       val host  = hostOf(url)
       val limit = limits.computeIfAbsent(host, _ => new tools.AdaptiveLimit(start))

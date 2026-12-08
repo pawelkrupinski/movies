@@ -164,6 +164,7 @@ class ThrottledHttpFetch(
     val _ = pausedUntil.merge(host, until, (held, asked) => if (asked.isAfter(held)) asked else held)
   }
 
+  protected def next(url: String): HttpFetch = delegate
   protected def around[T](url: String)(call: HttpFetch => T): T = hostOf(url) match {
     case None       => call(delegate) // unparseable host — nothing to gate on
     case Some(host) =>
