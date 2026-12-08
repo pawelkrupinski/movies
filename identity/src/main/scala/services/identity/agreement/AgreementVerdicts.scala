@@ -10,7 +10,7 @@ import org.mongodb.scala.model.{Filters, ReplaceOneModel, ReplaceOptions}
 import org.mongodb.scala.{MongoCollection, MongoDatabase, ObservableFuture, SingleObservableFuture}
 import models.ListingKey
 import services.identity.measures.{Film, Listing, ResolverDecision}
-import services.identity.vocabulary.{BsonFields, Dependency, VoterFamily}
+import services.identity.vocabulary.{BsonFields, Dependency, Receipt, VoterFamily}
 
 /** One cluster's agreement verdict as stored: the digest of its listings, its RECEIPT (`reads`: everything its decision
  *  read — every family question, the record of the film TMDB leans to, every TMDB lookup its fill made, the year — each
@@ -23,6 +23,13 @@ final case class StoredVerdict(id: String, listings: Long, reads: Map[Dependency
                                /** Why no film was agreed on where a guard naming its reason refused the one the families
                                 *  would take ([[Agreement.weighed]]): the line the decision explains it by. */
                                refused: Option[String] = None) {
+  /** This verdict with its receipt held as a [[Receipt]], what a stage keeps a verdict as ([[VerdictIndex]]): the same reads
+   *  in the same order, without a hash node and a boxed digest each. Itself when it is held so. */
+  def kept: StoredVerdict = if (reads.isInstanceOf[Receipt]) this else copy(reads = Receipt.of(reads))
+
+  /** This verdict kept, each dependency of its receipt as `canonical` has it ([[Receipt.sharing]]). */
+  def sharing(canonical: Dependency => Dependency): StoredVerdict = copy(reads = Receipt.of(reads).sharing(canonical))
+
   /** What its receipt read that no one had answered ([[Dependency.Unanswered]]), found once a verdict: each apply asks a
    *  kept verdict's again ([[ClusterVerdicts.unreached]]), and walked the whole receipt for them (DE 2026-12-03: a
    *  twentieth of a quiet tick). */
@@ -155,12 +162,12 @@ object AgreementVerdicts {
 
   /** The receipt [[receiptOf]] stored, or one stored before it was (a document of the dependencies' ids, a correction's
    *  digests apart): each id parsed by the one codec, one it no longer names kept as [[Dependency.Unparsed]]. */
-  def receipt(stored: BsonValue): Map[Dependency, Long] = stored match {
+  def receipt(stored: BsonValue): Map[Dependency, Long] = Receipt.of(stored match {
     case pairs: BsonArray =>
       pairs.getValues.asScala.map(_.asArray.getValues).map(pair => Dependency.parse(pair.get(0).asString.getValue) -> pair.get(1).asInt64.getValue).toMap
     case legacy: BsonDocument => legacy.asScala.map { case (id, digest) => Dependency.parse(id) -> digest.asInt64.getValue }.toMap
-    case _                    => Map.empty
-  }
+    case _                    => Map.empty[Dependency, Long]
+  })
 
   def decode(d: BsonDocument): StoredVerdict = {
     val byLabel = VoterFamily.values.map(f => f.label -> f).toMap

@@ -36,9 +36,15 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
   /** Take in what was announced since the last settle, telling the model of every page whose answer moved. One settle
    *  at a time, on [[settling]]: a caller waits for its own, run after any under way, no monitor held across the reads. */
   def settle(): Unit = settling.run {
-    if (!state.get().complete) rescan()
-    else if (!pending.isEmpty) rereadPending()
+    next() match {
+      case Settlement.Rescan => rescan()
+      case Settlement.Reread => rereadPending()
+      case Settlement.Nothing => ()
+    }
   }
+
+  /** What the next settle does, by what the index holds now. */
+  private def next(): Settlement = settlement(state.get().complete, noted = !pending.isEmpty)
 
   private val settling = new tools.concurrent.SerialRunner
 
@@ -83,6 +89,12 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
 }
 
 object VenuePageIndex {
+  /** What a settle does: the whole store again until a scan reached every page, then the pages announced since. */
+  private enum Settlement { case Rescan, Reread, Nothing }
+
+  private def settlement(scanComplete: Boolean, noted: Boolean): Settlement =
+    if (!scanComplete) Settlement.Rescan else if (noted) Settlement.Reread else Settlement.Nothing
+
   private[identityvenuepages] final case class Held(answers: Map[(String, String), Option[FilmDetail]], scanned: Boolean, complete: Boolean) {
     /** The keys whose answer a fresh scan `read` moved: none for the first scan, which is the baseline. */
     def movedBy(read: Map[(String, String), Option[FilmDetail]]): Set[(String, String)] =

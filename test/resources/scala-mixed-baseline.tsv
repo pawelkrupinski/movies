@@ -75,7 +75,6 @@ mixed	worker/src/main/scala/services/facebook/FacebookGraph.scala:HttpFacebookGr
 mixed	worker/src/main/scala/services/identitymodel/ListingRetainer.scala:ListingRetainer.resumedFrom	3
 mixed	worker/src/main/scala/services/identitymodel/ModelInputGate.scala:ModelInputGate.promoted	3
 mixed	worker/src/main/scala/services/identityprojection/IdentityProjection.scala:IdentityProjection.resolveAndProject	5
-mixed	worker/src/main/scala/services/identityvenuepages/VenuePageIndex.scala:VenuePageIndex.settle	3
 mixed	worker/src/main/scala/services/lookupfill/LookupFill.scala:LookupFill.renew	4
 mixed	worker/src/main/scala/services/metrics/worker/MetricsSnapshotCache.scala:MetricsSnapshotCache.serve	3
 mixed	worker/src/main/scala/services/metrics/worker/RetiredVenueShowtimes.scala:RetiredVenueShowtimes.on	3
