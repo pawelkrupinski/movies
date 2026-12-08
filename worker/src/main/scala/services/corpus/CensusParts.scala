@@ -14,7 +14,7 @@ import services.titles.TitleNormalizer
 /** Each film's part in the [[CorpusCensus]] ([[FilmCensus]]), as of the last drain, and the time-free subsets'
  *  running sums over them; and the films the cache changed since, noted for the next drain to derive. Keyed by `K`
  *  (the cache's key, `describe`d in a log line), each film an `F` its part is derived from (`derive`, given its last). */
-private[corpus] final class CensusParts[K, F](derive: (F, Option[FilmCensus]) => LatestTitleYear ?=> FilmCensus, describe: K => String,
+final class CensusParts[K, F](derive: (F, Option[FilmCensus]) => LatestTitleYear ?=> FilmCensus, describe: K => String,
                                               cities: Seq[City], clock: Clock) extends Logging {
 
   // Both changed together, only inside `draining` (a short, IO-free section: the drain derives and sums).
@@ -61,7 +61,7 @@ private[corpus] final class CensusParts[K, F](derive: (F, Option[FilmCensus]) =>
     CensusSubsets.StaticNames.indices.foreach(i => if ((subsets & (1 << i)) != 0) static(i) += by)
 }
 
-private[corpus] object CensusParts {
+object CensusParts {
   /** The parts of the cache's films: each derived under `normalizer`'s title rules and the latest year a title may
    *  name as its drain read it off `clock`, and described by its clean title. */
   def ofFilms(normalizer: TitleNormalizer, cities: Seq[City], clock: Clock): CensusParts[CacheKey, StoredMovieRecord] =

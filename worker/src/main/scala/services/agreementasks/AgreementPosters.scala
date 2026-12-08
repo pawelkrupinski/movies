@@ -9,7 +9,7 @@ import org.mongodb.scala.bson.BsonArray
 import services.identity.measures.PosterEvidence
 import services.identity.vocabulary.PosterQuestion
 import services.identity.vocabulary.toAnswer
-import services.identity.vocabulary.{Answer, BsonFields, PosterAnswers, PosterHash}
+import services.identity.vocabulary.{Answer, BsonFields, PosterAnswers, PosterHash, Question}
 import services.sharecards.{PosterDownload, PosterFailure, PosterShrinker}
 
 /**
@@ -105,6 +105,12 @@ final class AgreementPosterQuestions(store: PosterAnswerStore, hashing: PosterHa
   def file(question: PosterQuestion): Unit = store.file(question, hashing.of(question, store.filed(question)))
   /** `question` given up on: filed as unread. */
   def giveUp(question: PosterQuestion): Unit = store.giveUp(question)
+  /** How the log names `question`'s ask. */
+  def describe(question: PosterQuestion): String = s"poster ${PosterAnswers.idOf(question)}"
+  /** The posters among `failures` (each question's failures in a row) whose last attempt failed too, reaching their
+   *  give-up count ([[QuestionPolicies.PosterGiveUpAttempts]]). */
+  def reachingGiveUp(failures: Map[Question, Int]): Seq[PosterQuestion] =
+    failures.toSeq.collect { case (Question.Poster(poster), times) if times >= QuestionPolicies.PosterGiveUpAttempts => poster }
 }
 
 object PosterAnswerStore {

@@ -4,7 +4,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 import scala.jdk.CollectionConverters.*
 
-import models.{Cinema, City, CityScreening, Country, ResolvedMovie}
+import models.{City, CityScreening, Country, ResolvedMovie}
 import play.api.Logging
 import tools.TickRun
 
@@ -43,7 +43,7 @@ class WebReadModel(
   /** Is `cinema` a venue some OTHER country lists? Such a row is never this
    *  deployment's to serve, whatever slug it was filed under. */
   private def foreign(cinema: String): Boolean =
-    servingCountry.exists(country => Cinema.byDisplayName.get(cinema).flatMap(City.forCinema).exists(_.country != country))
+    servingCountry.exists(country => City.forCinemaNamed(cinema).exists(_.country != country))
 
   private val movies = new ConcurrentHashMap[String, ResolvedMovie]()
   // citySlug -> (screeningId -> CityScreening). The per-city bucket is the
@@ -202,7 +202,7 @@ class WebReadModel(
    *  moment this tier starts, and never again from the one it left. A venue the
    *  roster no longer knows keeps the slug it was projected under. */
   private def onCurrentPage(s: CityScreening): CityScreening = {
-    val paged = Cinema.byDisplayName.get(s.cinema).flatMap(City.forCinema).map(_.slug) match {
+    val paged = City.forCinemaNamed(s.cinema).map(_.slug) match {
       case Some(page) if page != s.city => s.copy(city = page)
       case _                            => s
     }

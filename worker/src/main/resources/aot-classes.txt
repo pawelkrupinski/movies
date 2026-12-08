@@ -8755,6 +8755,7 @@ services.cinemas.common.FlicksFilmPage$
 services.cinemas.common.FlicksFilmPage$$anon$1
 services.cinemas.common.FlicksFilmPage$$anon$2
 services.cinemas.common.FlicksFilmPages
+services.cinemas.common.FlicksFilmPages$
 services.cinemas.common.FlicksMarket
 services.cinemas.common.FlicksMarket$
 services.cinemas.common.FlicksMarket$UnitedKingdom$

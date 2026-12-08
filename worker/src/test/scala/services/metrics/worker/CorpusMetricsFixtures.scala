@@ -2,7 +2,7 @@ package services.metrics.worker
 
 import models.StoredMovieRecord
 
-import services.corpus.{CensusReading, CorpusCensus}
+import services.corpus.{CensusGauges, CensusParts, CensusReading, CorpusCensus}
 import services.corpus.CorpusCensusMetrics
 
 import services.movies.SingleCountryNormalizer
@@ -79,9 +79,11 @@ object CorpusMetricsFixtures {
   /** The census over `cache`, onto `registry`'s census gauges, reading `at`. Not started: a spec seeds and publishes it. */
   def censusOver(cache: MovieCache, registry: PrometheusRegistry, at: Clock = clock,
                  metrics: CorpusCensusMetrics = CorpusCensusMetrics.noop,
-                 threadPools: tools.ThreadPools = tools.ThreadPools.Unmanaged): CorpusCensus =
-    new CorpusCensus(cache, WorkerCorpusMetrics.gauge(registry), WorkerSourceFilmsMetrics.gauge(registry),
-      WorkerShowtimesMetrics.gauge(registry), WorkerSlotFanoutMetrics.gauge(registry), WorkerCitySeasonMetrics.gauge(registry), "pl", City.all, at, metrics, threadPools = threadPools)
+                 threadPools: tools.ThreadPools = tools.ThreadPools.Unmanaged,
+                 countryCode: String = "pl", cities: Seq[City] = City.all): CorpusCensus =
+    new CorpusCensus(cache, CensusParts.ofFilms(cache.normalizer, cities, at),
+      new CensusGauges(WorkerCorpusMetrics.gauge(registry), WorkerSourceFilmsMetrics.gauge(registry), WorkerShowtimesMetrics.gauge(registry),
+        WorkerSlotFanoutMetrics.gauge(registry), WorkerCitySeasonMetrics.gauge(registry), countryCode, cities), at, metrics, threadPools = threadPools)
 
   /** The census of exactly `rows`, against `at`. */
   def reading(rows: Seq[StoredMovieRecord], at: Clock = clock): CensusReading =

@@ -301,6 +301,9 @@ object City {
 
   def forCinema(cinema: Cinema): Option[City] = cinemaToCity.get(cinema)
 
+  /** The city that lists the venue shown under `displayName` (none for a name no roster holds). */
+  def forCinemaNamed(displayName: String): Option[City] = Cinema.byDisplayName.get(displayName).flatMap(forCinema)
+
   /** [[all]] ordered alphabetically by display name under Polish collation, so
    *  the UI city pickers read A→Z with `Ł` after `L`, `Ó` after `O`, etc.
    *  rather than dumping the diacritic letters at the end (code-point order).

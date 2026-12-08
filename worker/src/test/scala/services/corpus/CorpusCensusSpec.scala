@@ -373,9 +373,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     val yearRound   = Country.Poland.bySlug.get("poznan").get
     val clock       = new tools.MutableClock(winter)
     val registry    = new PrometheusRegistry()
-    val census      = new CorpusCensus(cacheOver(splitRepository()), WorkerCorpusMetrics.gauge(registry),
-      WorkerSourceFilmsMetrics.gauge(registry), WorkerShowtimesMetrics.gauge(registry), WorkerSlotFanoutMetrics.gauge(registry),
-      WorkerCitySeasonMetrics.gauge(registry), "xx", Seq(allSeasonal, mixed, yearRound), clock, threadPools = tools.ThreadPools.Unmanaged)
+    val census      = CorpusMetricsFixtures.censusOver(cacheOver(splitRepository()), registry, clock, countryCode = "xx", cities = Seq(allSeasonal, mixed, yearRound))
     def offSeason(city: City): Option[Double] =
       ExpositionSamples.sample(PrometheusExposition.render(registry), WorkerCitySeasonMetrics.Name, s"""city="${city.slug}",country="xx"""")
 
@@ -400,9 +398,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     val yearRound = Country.Poland.bySlug.get("poznan").get
     val clock     = new tools.MutableClock(java.time.Instant.parse("2026-09-28T12:00:00Z"))
     val registry  = new PrometheusRegistry()
-    val census    = new CorpusCensus(cacheOver(splitRepository()), WorkerCorpusMetrics.gauge(registry),
-      WorkerSourceFilmsMetrics.gauge(registry), WorkerShowtimesMetrics.gauge(registry), WorkerSlotFanoutMetrics.gauge(registry),
-      WorkerCitySeasonMetrics.gauge(registry), "xx", Seq(seasonalTown, yearRound), clock, threadPools = tools.ThreadPools.Unmanaged)
+    val census    = CorpusMetricsFixtures.censusOver(cacheOver(splitRepository()), registry, clock, countryCode = "xx", cities = Seq(seasonalTown, yearRound))
     def offSeason(city: City): Option[Double] =
       ExpositionSamples.sample(PrometheusExposition.render(registry), WorkerCitySeasonMetrics.Name, s"""city="${city.slug}",country="xx"""")
 

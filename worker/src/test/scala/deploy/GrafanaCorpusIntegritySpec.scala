@@ -1,6 +1,6 @@
 package deploy
 
-import services.corpus.CorpusCensus
+import services.corpus.{CensusGauges, CensusParts, CorpusCensus}
 import services.corpus.CorpusCensusMetrics
 import models.Country
 import org.scalatest.flatspec.AnyFlatSpec
@@ -58,9 +58,11 @@ class GrafanaCorpusIntegritySpec extends AnyFlatSpec with Matchers {
    *  the naming this spec is checking. */
   private lazy val exposed: String = {
     val metrics = WorkerMetrics.singleCountry(Country.Poland, poolSize = settings.WorkerPoolSize(1), threadPools = tools.ThreadPools.Unmanaged)
-    new CorpusCensus(services.metrics.worker.CorpusMetricsFixtures.cacheOver(services.metrics.worker.CorpusMetricsFixtures.repositoryOf()),
-      metrics.corpusGauge, metrics.servedGauge, metrics.showtimesGauge, metrics.widestSlotsGauge, metrics.cityOffSeasonGauge, Country.Poland.code,
-      Country.Poland.cities, _root_.tools.SpecClock.Pinned, CorpusCensusMetrics.prometheus(metrics.corpusCensusIncomplete, Country.Poland.code), threadPools = tools.ThreadPools.Unmanaged)
+    val cache = services.metrics.worker.CorpusMetricsFixtures.cacheOver(services.metrics.worker.CorpusMetricsFixtures.repositoryOf())
+    new CorpusCensus(cache, CensusParts.ofFilms(cache.normalizer, Country.Poland.cities, _root_.tools.SpecClock.Pinned),
+      new CensusGauges(metrics.corpusGauge, metrics.servedGauge, metrics.showtimesGauge, metrics.widestSlotsGauge, metrics.cityOffSeasonGauge,
+        Country.Poland.code, Country.Poland.cities),
+      _root_.tools.SpecClock.Pinned, CorpusCensusMetrics.prometheus(metrics.corpusCensusIncomplete, Country.Poland.code), threadPools = tools.ThreadPools.Unmanaged)
     PrometheusExposition.render(metrics.registry)
   }
 

@@ -7,7 +7,7 @@ import models.City
 
 /** The census gauges of one country's `cities`: the corpus subsets, the films served by (city, scope), the upcoming
  *  showtimes by city, the widest film, and each city's off-season verdict. */
-private[corpus] final class CensusGauges(corpus: Gauge, served: Gauge, showtimes: Gauge, widest: Gauge, mayBeDark: Gauge,
+final class CensusGauges(corpus: Gauge, served: Gauge, showtimes: Gauge, widest: Gauge, mayBeDark: Gauge,
                                          countryCode: String, cities: Seq[City]) {
 
   /** Every (city, scope) and city at 0, so a city that empties reads as an explicit 0, not a vanished series. The

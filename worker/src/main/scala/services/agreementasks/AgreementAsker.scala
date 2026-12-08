@@ -1,11 +1,10 @@
 package services.agreementasks
 
-import services.tmdb.{FamilyAnswerStore, QuestionMemory, QuestionPolicies}
+import services.tmdb.{FamilyAnswerStore, QuestionMemory}
 import java.time.{Clock, Instant}
 
 import play.api.Logging
 import services.identity.*
-import services.identity.vocabulary.PosterAnswers
 import services.identity.vocabulary.VoterFamily
 import services.identity.vocabulary.{CatalogueQuestion, Question}
 import services.tasks.HandlerOutcome.{Done, Skipped}
@@ -80,7 +79,7 @@ final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily
       answered(question, AgreementQuestionMetrics.TmdbRecord, s"TMDB record $film", filed, now)(reread(film))
     case Question.Poster(poster) =>
       if (!posters.wanted(poster)) fresh(AgreementQuestionMetrics.Poster)
-      else answered(question, AgreementQuestionMetrics.Poster, s"poster ${PosterAnswers.idOf(poster)}", filed, now)(posters.file(poster))
+      else answered(question, AgreementQuestionMetrics.Poster, posters.describe(poster), filed, now)(posters.file(poster))
     case Question.Catalogue(asked) => askCatalogue(Seq(asked), filed, now)
     case Question.Candidate(_) | Question.FilmRecord(_) | Question.Person(_) | Question.VenuePage(_) => Skipped
   }
@@ -150,9 +149,7 @@ final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily
   /** The posters among `failures` whose last attempt failed too, reaching their give-up count: given up on, read as
    *  unread rather than waited on for ever. */
   private def givenUpPosters(failures: Map[Question, Int], now: Instant): Unit = {
-    val givenUp = failures.collect {
-      case (Question.Poster(poster), times) if times >= QuestionPolicies.PosterGiveUpAttempts => poster
-    }
+    val givenUp = posters.reachingGiveUp(failures)
     givenUp.foreach(posters.giveUp)
     if (givenUp.nonEmpty) memory.unanswered(givenUp.map(Question.Poster(_)), now)
   }

@@ -1,6 +1,6 @@
 package services
 
-import services.corpus.CorpusCensus
+import services.metrics.worker.CorpusMetricsFixtures
 
 import tools.SpecTimeouts
 
@@ -10,7 +10,7 @@ import org.bson.BsonDocument
 import org.mongodb.scala.{MongoDatabase, SingleObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.metrics.worker.{WorkerCitySeasonMetrics, WorkerCorpusMetrics, WorkerShowtimesMetrics, WorkerSlotFanoutMetrics, WorkerSourceFilmsMetrics}
+import services.metrics.worker.WorkerCorpusMetrics
 import modules.moviestore.{MongoMovies, MovieStoreSources}
 import services.movies.{BootCorpusReader, CaffeineMovieCache, MongoScreeningsRepository, MongoSlotsRepository}
 import services.movies.SingleCountryNormalizer.titleNormalizer
@@ -98,8 +98,7 @@ class BootCorpusReadOnceIntegrationSpec extends AnyFlatSpec with Matchers with t
       mirror = new services.movies.CorpusMirror(bootReaders = readers, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking))
     projectorBoot.prepare(sweeper)
     val registry = new io.prometheus.metrics.model.registry.PrometheusRegistry()
-    val census   = new CorpusCensus(cache, WorkerCorpusMetrics.gauge(registry), WorkerSourceFilmsMetrics.gauge(registry),
-      WorkerShowtimesMetrics.gauge(registry), WorkerSlotFanoutMetrics.gauge(registry), WorkerCitySeasonMetrics.gauge(registry), "pl", models.City.all, _root_.tools.SpecClock.Pinned, threadPools = tools.ThreadPools.Unmanaged)
+    val census   = CorpusMetricsFixtures.censusOver(cache, registry, _root_.tools.SpecClock.Pinned)
     census.start()
     org.scalatest.concurrent.Eventually.eventually(org.scalatest.concurrent.Eventually.timeout(SpecTimeouts.Settle)) {
       census.reading().subset(WorkerCorpusMetrics.Subset.Total) shouldBe Films

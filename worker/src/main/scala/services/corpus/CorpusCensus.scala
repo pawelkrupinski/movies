@@ -5,9 +5,9 @@ import java.time.Clock
 import scala.concurrent.duration.*
 import scala.util.Try
 
-import io.prometheus.metrics.core.metrics.{Counter, Gauge}
+import io.prometheus.metrics.core.metrics.Counter
 import io.prometheus.metrics.model.registry.PrometheusRegistry
-import models.City
+import models.{CacheKey, StoredMovieRecord}
 import play.api.Logging
 import services.movies.MovieCache
 import tools.{PeriodicLoop, ThreadPools, TickRecorder, TickRun}
@@ -45,13 +45,9 @@ import tools.{PeriodicLoop, ThreadPools, TickRecorder, TickRun}
  */
 final class CorpusCensus(
   cache:           MovieCache,
-  corpus:          Gauge,
-  served:          Gauge,
-  showtimes:       Gauge,
-  widest:          Gauge,
-  mayBeDark:       Gauge,
-  countryCode:     String,
-  cities:          Seq[City],
+  // What the cache noted, and each film's part: the specs note a film straight into it.
+  private[corpus] val parts: CensusParts[CacheKey, StoredMovieRecord],
+  gauges:          CensusGauges,
   clock:           Clock,
   metrics:         CorpusCensusMetrics = CorpusCensusMetrics.noop,
   publishInterval: FiniteDuration    = CorpusCensus.DefaultPublishInterval,
@@ -59,9 +55,6 @@ final class CorpusCensus(
   ticks:           TickRecorder      = TickRecorder.Unrecorded,
   threadPools:     ThreadPools
 ) extends tools.Stoppable with Logging {
-  // What the cache noted, and each film's part: the specs note a film straight into it.
-  private[corpus] val parts = CensusParts.ofFilms(cache.normalizer, cities, clock)
-  private val gauges = new CensusGauges(corpus, served, showtimes, widest, mayBeDark, countryCode, cities)
   private val seeded = new java.util.concurrent.atomic.AtomicBoolean(false)
 
   gauges.seeded()
