@@ -101,8 +101,8 @@ object BfiCinemasClient {
   enum Site(val venue: String, val screen: Regex) {
     /** The four NFT screens: "NFT1" until 2026-11, "Screen NFT1" since. */
     case Southbank extends Site("BFI Southbank", """(?:Screen\s+)?(NFT\s*\d+)""".r)
-    /** The one IMAX screen, whose block says "BFI IMAX" on a line of its own. */
-    case Imax extends Site("BFI IMAX, Waterloo", """(BFI IMAX)""".r)
+    /** The one IMAX screen: "BFI IMAX" on a line of its own until 2026-12, only its venue line "BFI IMAX, Waterloo" since. */
+    case Imax extends Site("BFI IMAX, Waterloo", """(BFI IMAX)(?:,\s*Waterloo)?""".r)
   }
 
   /** A guard on the page walk: the site lists five or six pages. */

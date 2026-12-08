@@ -202,6 +202,17 @@ class BfiCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
       Seq(LocalDateTime.of(2026, 12, 19, 12, 0) -> Some("NFT1"))
   }
 
+  it should "read an IMAX block whose only screen line is its venue's, as the site has drawn it since 2026-12" in {
+    // Captured 2026-12-08 (https://cinemas.bfi.org.uk/whats-on/dune-part-two): an IMAX block no longer carries a
+    // "BFI IMAX" line of its own, only "BFI IMAX, Waterloo"; reading only the former, the venue went white from its
+    // first scrape (2026-12-06..08).
+    BfiCinemasClient.performances(shows("imax-no-screen-line-dune-part-two"), LocalDate.of(2026, 12, 8), BfiCinemasClient.Site.Imax)
+      .map(s => (s.dateTime, s.room)) shouldBe Seq(
+        LocalDateTime.of(2026, 12, 11, 13, 30), LocalDateTime.of(2026, 12, 11, 20, 45), LocalDateTime.of(2026, 12, 12, 14, 45),
+        LocalDateTime.of(2026, 12, 12, 22, 0), LocalDateTime.of(2026, 12, 13, 20, 20), LocalDateTime.of(2026, 12, 14, 13, 30)
+      ).map(_ -> Some("BFI IMAX"))
+  }
+
   it should "leave out the talks the site sells in the BFI Reuben Library" in {
     // UEA Film50's talk on the James Bond franchise, 30 Nov, in the Reuben Library
     BfiCinemasClient.performances(shows("reuben-library-talk-james-bond-franchise"), today, BfiCinemasClient.Site.Southbank) shouldBe empty
