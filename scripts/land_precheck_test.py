@@ -15,6 +15,9 @@ from typing import Dict, Optional
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from land_precheck import TreeState, tree_verdict  # noqa: E402
+
 TOOL = cli_harness.tool_path("scripts/land_precheck.py", "scripts/land-precheck")
 # The stub hook: its plan modes answer, its checks record what they were asked and fail on $HOOK_FAIL
 HOOK = r'''#!/usr/bin/env bash
@@ -32,13 +35,13 @@ echo "hook $* only=$PREPUSH_ONLY asked=${PREPUSH_AFTER_LANDING:-} reuse=${PREPUS
 [ -z "${HOOK_FAIL:-}" ] || [ -n "${PREPUSH_RATCHETS_ONLY:-}" ] || { echo "driftguards: abc123: Drift-Slice missing" >&2; exit 1; }
 '''
 # The stub sbt-warm: records its command and its governor class; a lint run (testOnly) fails on $SBT_FAIL with
-# $SBT_OUT, a compile on $COMPILE_FAIL with $COMPILE_OUT
+# $SBT_OUT, a compile on $COMPILE_FAIL with $COMPILE_OUT; each appends to the file $SBT_REWRITE / $COMPILE_REWRITE names
 SBT_WARM = r'''#!/usr/bin/env bash
 echo "sbt-warm $*" >> "$STUB_LOG"
 echo "class=${KINOWO_GOV_CLASS:-}" >> "$STUB_LOG"
 case "$*" in
     *testOnly*) [ -z "${SBT_REWRITE:-}" ] || echo rewritten >> "$SBT_REWRITE"; [ -z "${SBT_OUT:-}" ] || echo "$SBT_OUT"; [ -z "${SBT_FAIL:-}" ] ;;
-    *) [ -z "${COMPILE_OUT:-}" ] || echo "$COMPILE_OUT"; [ -z "${COMPILE_FAIL:-}" ] ;;
+    *) [ -z "${COMPILE_REWRITE:-}" ] || echo rewritten >> "$COMPILE_REWRITE"; [ -z "${COMPILE_OUT:-}" ] || echo "$COMPILE_OUT"; [ -z "${COMPILE_FAIL:-}" ] ;;
 esac
 '''
 RUN_SCRIPT_TESTS = r'''#!/usr/bin/env bash
@@ -262,6 +265,17 @@ class LandPrecheckTest(cli_harness.ToolCase):
         done = self.precheck()
         self.assertEqual(1, self.count(r"^precheck tree PASS \([0-9]+ s\)$"), done.output)
 
+    def test_a_check_that_rewrites_a_file_dirty_before_the_run_is_still_caught(self) -> None:
+        self.write("repo/notes.md", "edited before\n")
+        done = self.precheck(SBT_REWRITE="notes.md")
+        self.assertEqual(1, self.count("precheck tree FAIL"), done.output)
+        self.assertIn("notes.md", done.output)
+
+    def test_a_compile_that_fails_after_rewriting_a_file_is_caught_too(self) -> None:
+        done = self.precheck(COMPILE_FAIL="1", COMPILE_REWRITE="notes.md")
+        self.assertEqual(1, self.count("precheck compile FAIL"), done.output)
+        self.assertEqual(1, self.count("precheck tree FAIL"), done.output)
+
     def test_a_tree_dirty_before_the_run_is_not_blamed_on_a_check(self) -> None:
         self.write("repo/notes.md", "edited before\n")
         done = self.precheck()
@@ -449,6 +463,14 @@ class LandPrecheckTest(cli_harness.ToolCase):
         os.makedirs(tmp)
         self.run_tool(env={"STUB_LOG": self.log, "TMPDIR": tmp}, cwd=self.checkout)
         self.assertEqual([], os.listdir(tmp))
+
+
+class TreeVerdictTest(unittest.TestCase):
+    def test_the_tree_step_passes_only_on_two_equal_readings_and_never_on_a_failed_git(self) -> None:
+        clean, dirty = TreeState("", "e3b0"), TreeState(" M notes.md\n", "9f86")
+        self.assertEqual(["PASS", "FAIL", "FAIL", "UNCHECKED", "UNCHECKED"],
+                         [tree_verdict(clean, clean), tree_verdict(clean, dirty), tree_verdict(dirty, TreeState(dirty.names, "60303")),
+                          tree_verdict(None, clean), tree_verdict(clean, None)])
 
 
 if __name__ == "__main__":

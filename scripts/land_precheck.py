@@ -38,10 +38,11 @@ Six steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a FA
   lints   the lint specs the hook's registry (scripts/hooks/lint-registry.tsv) selects for the pushed paths, in one
           scripts/sbt-warm call (seconds on a warm checkout; a cold one compiles first), admitted by the governor as a
           landing check's JVM (KINOWO_GOV_CLASS=check, scripts/jvm-gate)
-  tree    last: no tracked file differs from the start of the run -- a check never modifies the tree it checks (a lint spec
-          rewriting a generated file FAILs here naming it, instead of leaving a tree `agentctl land` refuses)
-A rebase or rules FAIL ends the precheck there: the gates, ratchets and lints are SKIPped (`refused already`), so a refusal the cheap
-steps find comes back in seconds, never after the lints' wait on sbt.
+  tree    last, after whichever steps ran: no tracked file differs, by name or content, from the start of the run -- a check
+          never modifies the tree it checks (a lint spec rewriting a generated file FAILs here naming it, instead of leaving a
+          tree `agentctl land` refuses); UNCHECKED when git cannot say
+A rebase or rules FAIL ends the checks there: the gates, ratchets and lints are SKIPped (`refused already`), so a refusal the cheap
+steps find comes back in seconds, never after the lints' wait on sbt; the tree step still runs.
 NOT the script self-tests (dropped 2026-11-17): the landing check runs them on every change, on CI's Linux when it runs
 remotely, so here they were the same tests a second time (148 s here beside 125 s in the check, 80 runs of 153 in
 2026-11-14..17) on the laptop's CPU, for 3 early refusals.
@@ -52,12 +53,13 @@ queues the change anyway then, and the landing check judges it.
 Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_COMPILE_SECONDS (420), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300)."""
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import sys
 import tempfile
 from dataclasses import dataclass, replace
-from typing import Dict, List, Mapping, Sequence, Tuple
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
@@ -90,6 +92,21 @@ FAILED_SUMMARY = re.compile(r"Failed tests:|\[error\]")
 def hook_verdict(code: int) -> str:
     """A hook run's step status: PASS, UNCHECKED when its bound ended it, else FAIL."""
     return "PASS" if code == 0 else "UNCHECKED" if code in BOUND_ENDED else "FAIL"
+
+
+@dataclass(frozen=True)
+class TreeState:
+    """The tracked files' changes against HEAD: `git status --porcelain` and a digest of `git diff HEAD`."""
+    names: str
+    content: str
+
+
+def tree_verdict(before: Optional[TreeState], after: Optional[TreeState]) -> str:
+    """The `tree` step: PASS when the tracked files read alike before and after the checks, UNCHECKED when git could not
+    say (never a PASS read off a failed git), else FAIL."""
+    if before is None or after is None:
+        return "UNCHECKED"
+    return "PASS" if before == after else "FAIL"
 
 
 class Died(Exception):
@@ -322,17 +339,21 @@ class Precheck:
         for step in steps:
             print(f"precheck {step} SKIP (0 s): refused already by{self.failed}")
 
-    def tracked_changes(self) -> str:
-        return self.git.out("status", "--porcelain", "--untracked-files=no", quiet=True) or ""
+    def tracked_state(self) -> Optional[TreeState]:
+        """The tracked files' changes against HEAD: their names (status) and their content (the diff), None when git could
+        not say. The content too: a check rewriting a file already modified keeps its status line as it was."""
+        names = self.git.out("status", "--porcelain", "--untracked-files=no", quiet=True)
+        content = self.git.out("diff", "HEAD", "--binary", "--no-ext-diff", "--no-textconv", quiet=True)
+        return None if names is None or content is None else TreeState(names, hashlib.sha256(content.encode()).hexdigest())
 
-    def tree_unchanged(self, before: str) -> None:
+    def tree_unchanged(self, before: Optional[TreeState]) -> None:
         """A check never modifies the tree it checks (2026-12-07: a lint spec rewrote the apps' catalog seeds, and the lane's
         dirty tree then refused its own landing): a tracked file changed since the start is a FAIL naming it."""
         since = machine.monotonic()
-        after = self.tracked_changes()
-        if after == before:
-            return self.report("tree", "PASS", since)
-        self.report("tree", "FAIL", since, "a check rewrote checked-in files, regenerate and commit them:\n" + after)
+        after = self.tracked_state()
+        verdict = tree_verdict(before, after)
+        self.report("tree", verdict, since, "" if after is None else
+                    "a check rewrote checked-in files, regenerate and commit them:\n" + after.names)
 
     def finish(self) -> int:
         took = self.seconds(self.started)
@@ -356,28 +377,27 @@ class Precheck:
         merge_base = self.git.out("merge-base", base_sha, head_sha, quiet=True)
         if merge_base is None:
             raise Died(f"no merge base of {self.options.base} and {self.options.head}")
-        before = self.tracked_changes()
+        before = self.tracked_state()
+        self.steps(base_sha, head_sha, merge_base.strip())
+        self.tree_unchanged(before)  # after every step that ran, a refused one's too
+        return self.finish()
+
+    def steps(self, base_sha: str, head_sha: str, merge_base: str) -> None:
         if self.options.gates_only:
-            self.gates(base_sha, head_sha)
-            self.tree_unchanged(before)
-            return self.finish()
-        self.rebase(base_sha, head_sha, merge_base.strip())
+            return self.gates(base_sha, head_sha)
+        self.rebase(base_sha, head_sha, merge_base)
         self.rules(base_sha, head_sha)
         # A change the rebase or the commit rules refuse comes back now, in seconds: the lints wait on sbt (and on a
         # JVM slot first), so a missing trailer came back 308 s after queueing (2026-11-17). Fix it and land again.
         if self.failed:
-            self.skip_refused(("gates", "compile", "ratchets", "lints"))
-            return self.finish()
+            return self.skip_refused(("gates", "compile", "ratchets", "lints"))
         self.gates(base_sha, head_sha)
         self.compile(base_sha, head_sha)
         if " compile" in self.failed:
             # the ratchets and the lints would meet the same compile error, minutes of sbt later
-            self.skip_refused(("ratchets", "lints"))
-            return self.finish()
+            return self.skip_refused(("ratchets", "lints"))
         self.ratchets(base_sha, head_sha)
         self.lints(base_sha, head_sha)
-        self.tree_unchanged(before)
-        return self.finish()
 
 
 def precheck(argv: Sequence[str], environ: Mapping[str, str]) -> int:
