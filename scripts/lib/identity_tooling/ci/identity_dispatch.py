@@ -30,7 +30,12 @@ from processes import tool_shell
 
 
 class DispatchFailed(Exception):
-    """Why a dispatch has no run; a message starting `dispatched` means the run may exist (its branch is its own)."""
+    """Why a dispatch has no run. `run_may_exist`: GitHub took the dispatch but no run was found (yet), so one may still
+    start on the branch: the branch is then not the caller's to delete."""
+
+    def __init__(self, message: str, run_may_exist: bool = False) -> None:
+        super().__init__(message)
+        self.run_may_exist = run_may_exist
 
 
 class MeasureCi:
@@ -83,8 +88,9 @@ class MeasureCi:
             raise DispatchFailed(f"could not dispatch {workflow} on {branch}")
         run = self.dispatcher.find_run(workflow, since, f'.headSha == "{push}"', ["--branch", branch])
         if run is None:
-            raise DispatchFailed(f"dispatched, but no run of {push[:9]} on {branch} was found (the run deletes "
-                                 f"{branch} when it ends)")
+            raise DispatchFailed(f"dispatched, but no run of {push[:9]} on {branch} was found: it may still start, so "
+                                 f"{branch} is kept (`agentctl cleanup` deletes finished measure/ branches; or "
+                                 f"git push --delete {branch})", run_may_exist=True)
         self.record(workflow, branch, run, purpose)
         return run
 

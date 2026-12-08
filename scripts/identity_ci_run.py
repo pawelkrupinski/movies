@@ -17,7 +17,7 @@ a local `scripts/it-local.sh 'worker/IntegrationTest/runMain …'` over a laid r
          'worker/IntegrationTest/runMain integration.IdentityResolveDump --out {out} --full {cc} --corpus-dir {corpus} --fixtures {fixtures}'
   no --recording: any sbt target at the commit, nothing laid (e.g. -- 'worker/testOnly deploy.*' or -- 'Test/compile')
   --head     the commit run (default HEAD; uncommitted changes are NOT run). Pushed as measure/<user>/<sha>-<rand>, deleted
-             when the run ends (as scripts/identity-measure)
+             by `agentctl cleanup` once the run has finished (at once when no run can exist)
   --out      where the `identity-run` artifact lands (default target/identity-ci-run/<run>)
   --no-wait  dispatch, print the run, exit; fetch later with  gh run download <run> -p 'identity-run*' -D DIR (a
              directory a job; laid as one by this tool's collect)
@@ -52,7 +52,17 @@ WORKFLOW = "identity-run.yml"
 
 
 class Die(Exception):
-    """The tool could not do its work: said, exit 2."""
+    """The tool could not do its work: said, exit 2. `keeps_branch`: a run may still start on the pushed branch."""
+
+    def __init__(self, message: str, keeps_branch: bool = False) -> None:
+        super().__init__(message)
+        self.keeps_branch = keeps_branch
+
+
+def branch_is_ours_to_delete(error: BaseException) -> bool:
+    """Every failure but one deletes the pushed branch: only a dispatch GitHub accepted whose run is not (yet) found may
+    still start a run on it."""
+    return not (isinstance(error, Die) and error.keeps_branch)
 
 
 class UsageError(Exception):
@@ -184,18 +194,20 @@ class CiRun:
         return push
 
     def dispatched(self, commit: str, push: str) -> str:
-        """The branch is ours to delete until a run of it is found: ANY failure before that -- a push the remote
-        rejects, a refused dispatch, a dispatch no run answers (nothing then deletes the branch), an interrupt, a
-        SIGTERM (main turns it into an exit) -- deletes it, so no failure strands a measure/ branch on the remote."""
+        """The branch is ours to delete until a run of it is found: a failure where no run can exist -- a push the
+        remote rejects, a refused dispatch, an interrupt, a SIGTERM (main turns it into an exit) -- deletes it, so none
+        strands a measure/ branch on the remote. An accepted dispatch whose run is not found keeps it (a slow run would
+        start on a deleted branch): the error names it."""
         self.branch = self.ci.branch(commit)
         try:
             run = self.pushed_and_dispatched(commit, push)
-        except BaseException:
-            self.delete_branch()
+        except BaseException as e:
+            if branch_is_ours_to_delete(e):
+                self.delete_branch()
             raise
         url = (self.github.read(["run", "view", run, "--json", "url", "--jq", ".url"], self.gh_timeout, quiet=True)
                or "").strip()
-        say(f"run {url or run} (it deletes {self.branch} when it ends)")
+        say(f"run {url or run} (`agentctl cleanup` deletes {self.branch} once it has finished)")
         return run
 
     def pushed_and_dispatched(self, commit: str, push: str) -> str:
@@ -208,7 +220,7 @@ class CiRun:
         try:
             return self.ci.dispatch(WORKFLOW, self.branch, push, f"{TOOL} {commit[:9]}", inputs)
         except identity_dispatch.DispatchFailed as e:
-            raise Die(str(e)) from None
+            raise Die(str(e), keeps_branch=e.run_may_exist) from None
 
     def delete_branch(self) -> None:
         """Asked twice; said when the remote still holds it (a stray branch is for its owner to delete)."""

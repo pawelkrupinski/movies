@@ -142,11 +142,13 @@ class IdentityCiRunTest(cli_harness.ToolCase):
         self.assertEqual(["identity-ci-run: could not push measure/B: remote rejected (unable to migrate objects to "
                           "permanent storage)"], said)
 
-    def test_a_dispatch_no_run_answers_leaves_no_measure_branch_behind(self) -> None:
-        # gh took the dispatch but lists no run of the pushed commit: nothing would ever delete the branch
+    def test_a_dispatch_no_run_answers_keeps_the_branch_a_slow_run_would_start_on(self) -> None:
+        # gh took the dispatch but lists no run of the pushed commit (yet): deleting the branch would start the run on none
         done = self.ci_run("--no-wait", DISPATCH_OK="1", DISPATCH_FIND_SECONDS="1", TIP="0" * 40)
         self.assertEqual(2, done.code, done.stderr)
-        self.assertEqual("", self.measure_branches())
+        self.assertEqual(1, len(self.measure_branches().splitlines()), self.measure_branches())
+        self.assertIn("is kept", done.stderr)
+        self.assertNotIn("the run deletes", done.stderr)
 
     def test_a_terminated_run_leaves_no_measure_branch_behind(self) -> None:
         done = self.ci_run("--no-wait", KILL_PARENT="1", DISPATCH_OK="1")
@@ -200,7 +202,7 @@ class IdentityCiRunTest(cli_harness.ToolCase):
     def test_no_wait_prints_the_run(self) -> None:
         done = self.ci_run("--no-wait", DISPATCH_OK="1")
         self.assertEqual((0, "901\n"), (done.code, done.stdout), done.stderr)
-        self.assertIn("(it deletes measure/", done.stderr)
+        self.assertIn("deletes measure/", done.stderr)
 
     def test_usage(self) -> None:
         self.assertEqual(2, self.run_tool("--head", self.tip, cwd=self.checkout).code, "no command")
