@@ -152,10 +152,16 @@ object MixedMethods {
   /** The method-name prefixes of a READ entry point (a find, a load, a count ...): a call that returns the source's state. */
   private val ReadNames = Seq("find", "get", "read", "load", "fetch", "list", "count", "exists", "lookup", "lines", "is", "has")
 
-  /** Whether a site reads a source that can change meanwhile: its entry's name is a read's, and it is no clock read. */
+  /** What a wrapper's path ends in when it names no source: `blocking` (its body may block) and `Await.result` (a future is
+   *  waited for; the read is the site inside the future). A site reaching IO only through them has the WRAPPER as its entry
+   *  (`reading$1`, `read$2`, whose names merely start like a read's). */
+  private val WaitMarkers = Set("scala.concurrent.package$#blocking", "scala.concurrent.Await$#result")
+
+  /** Whether a site reads a source that can change meanwhile: its entry's name is a read's, and it is no clock read and no
+   *  mere `blocking` / `Await.result` marker (the read inside the wrapper is a site of its own, keyed by its own entry and operands). */
   def readsSource(site: Site): Boolean = {
     val name = site.entry.substring(site.entry.indexOf('#') + 1).stripSuffix("()")
-    site.entry.nonEmpty && !readsClock(site) && ReadNames.exists(name.startsWith)
+    site.entry.nonEmpty && !readsClock(site) && !WaitMarkers(site.reaches.split(" -> ").last.stripSuffix("()")) && ReadNames.exists(name.startsWith)
   }
 
   /** The lines carrying a `// reread: <why>` marker (or just under one): a deliberate second read -- a read-your-write

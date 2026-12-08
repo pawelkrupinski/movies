@@ -251,6 +251,20 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
     repeats(access("different find", "different", find), access("different list", "different", "a.MongoRepo#list")) shouldBe empty
   }
 
+  it should "ignore a by-name wrapper's blocking marker: its five wrapped reads are no repeat, a true repeat inside it still is" in {
+    val wrapper = "a.Repeats#reading$1"
+    val marker = s"$wrapper -> a.Repeats#reading$$1$$$$anonfun$$1 -> scala.concurrent.package$$#blocking"
+    repeats(access("twice first", "twice", wrapper, marker), access("twice second", "twice", wrapper, marker)) shouldBe empty
+    repeats(access("twice first", "twice", find), access("twice second", "twice", find),
+      access("twice first", "twice", wrapper, marker), access("twice second", "twice", wrapper, marker)) shouldBe Seq(s"$repeatPath:Repeats.twice" -> 2)
+  }
+
+  it should "ignore a wait on a future: `Await.result` behind a helper named like a read is no read of a source" in {
+    val waiting = "a.Repeats#read$2"
+    val path = s"$waiting -> scala.concurrent.Await$$#result"
+    repeats(access("twice first", "twice", waiting, path), access("twice second", "twice", waiting, path)) shouldBe empty
+  }
+
   /** The `twice` shapes' two reads of one entry, each reading `first` / `second` as its operands (`?`: not resolved). */
   private def twiceReading(first: String, second: String) =
     repeats(access("twice first", "twice", find).copy(operands = first), access("twice second", "twice", find).copy(operands = second))

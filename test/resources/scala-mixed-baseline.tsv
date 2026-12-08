@@ -106,4 +106,3 @@ clock-reads	worker/src/main/scala/services/readmodel/CardStore.scala:CardStore.w
 clock-reads	worker/src/main/scala/services/tasks/TaskLeaseReaper.scala:TaskLeaseReaper.start	2
 clock-reads	worker/src/main/scala/services/venuepages/RecordedPageReader.scala:RecordedPageReader.read	2
 repeat-reads	web/src/main/scala/controllers/AgentJudgedController.scala:AgentJudgedController.agentJudged	5
-repeat-reads	web/src/main/scala/controllers/ReviewReads.scala:ReviewReads.cards	5
