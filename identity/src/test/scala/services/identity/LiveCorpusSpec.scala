@@ -136,6 +136,16 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
     field.get(live).asInstanceOf[A]
   }
 
+  it should "hold each node's reached films UNBOXED by title key: no Integer an id" in {
+    IndependentCases.flatMap(1L to 6L) { seed =>
+      val (_, live, _, _) = heldBesideEvidence(seed)
+      // a TMDB id is above the JVM's small-integer cache: a Set[Int] of them held one Integer an id
+      val held = Footprint.of(heldField[AnyRef](live, "reachedByKey"))
+      Option.when(held.getClassCounts.count(classOf[java.lang.Integer]) > 0)(
+        s"seed $seed: ${held.getClassCounts.count(classOf[java.lang.Integer])} Integers in ${held.totalSize} B of reached sets")
+    } shouldBe empty
+  }
+
   it should "hold a recorded film's best HITS on its record's own title and year, no copy beside it" in {
     import services.identity.measures.Film
     import services.identity.vocabulary.{Answer, Hit}

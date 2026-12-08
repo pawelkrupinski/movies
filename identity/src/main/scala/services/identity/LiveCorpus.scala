@@ -8,6 +8,7 @@ import services.identity.measures.{BannerHouses, Candidate, Evidence, EvidenceNo
 import services.identity.vocabulary.MultiMaps.*
 import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, FamilyClosure, Hit, PinConstraints, Question, TitleDecorations}
 import services.titles.TitleForms
+import tools.SortedIntSet
 
 /**
  * The corpus context ([[CorpusContext]]) kept current event by event: every fact is held per key —
@@ -29,7 +30,7 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
   /** A node's listings, and the one key instance every one of them is filed under. */
   private final class Members(val key: NodeKey) { val held = mutable.TreeMap.empty[Listing, Listing] }
 
-  private final class Node(val node: EvidenceNode, val queries: Seq[CandidateQuery], val reached: Seq[Int]) {
+  private final class Node(val node: EvidenceNode, val queries: Seq[CandidateQuery], val reached: SortedIntSet) {
     def id: String        = node.id
     val titleKey: String  = CorpusContext.titleOf(node)
     val whole: String     = normalizer.sanitize(node.evidence.cleanTitle)
@@ -223,9 +224,10 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
       val answers = lookups.searchesOf(slice.flatMap(_._3).distinct)
       val answer  = (query: CandidateQuery) => answers(query)
       slice.foreach { case (key, node, queries) =>
-        // Film ids kept unboxed (`ArraySeq.ofInt`): a TMDB id is above the JVM's small-integer cache,
-        // so a Seq[Int] of them held one Integer object per id for the node's lifetime.
-        val live = new Node(node, queries, ArraySeq.from(
+        // Film ids kept unboxed (`SortedIntSet`, ascending as `reached` gives them): a TMDB id is above the JVM's
+        // small-integer cache, so a Set[Int] of them held one Integer object per id for the node's lifetime. The one
+        // instance `reachedByKey` files too.
+        val live = new Node(node, queries, SortedIntSet.from(
           CandidateGeneration.reached(CandidateGeneration.ownSearch(queries, answer), CandidateGeneration.ownWalk(queries, answer))))
         nodes(key) = live
         noteBefore(live.pieces)
@@ -308,7 +310,7 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
     /** 5. billings of every node `billed`: the banners whose billings moved. */
     private def rebill(billed: mutable.HashSet[NodeKey]): mutable.HashSet[String] = {
       val banners = mutable.HashSet.empty[String]
-      val billedOn = billed.iterator.flatMap(key => nodes.get(key).map(live => key -> CorpusContext.billedFilms(live.reached,
+      val billedOn = billed.iterator.flatMap(key => nodes.get(key).map(live => key -> CorpusContext.billedFilms(live.reached.ascending,
         live.node.evidence.measured, seasonFilms.getOrElse(_, Set.empty)).filter(candidates.contains))).toMap
       val billedBy = billingsByFilm(billedOn)
       billed.foreach { key =>
@@ -391,7 +393,7 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
     groups.getOrElseUpdate(live.titleKey, mutable.TreeMap.empty)(live.id) = live.node.listings.map(listing => Backer.of(listing) -> live.node.evidence.measured)
     if (live.whole.nonEmpty) wholes.countUp(live.whole)
     live.pieces.foreach(piece => spreads.getOrElseUpdate(piece, mutable.HashMap.empty).countUp(live.whole))
-    if (live.titleKey.nonEmpty) reachedByKey.getOrElseUpdate(live.titleKey, mutable.TreeMap.empty)(live.id) = live.reached.toSet
+    if (live.titleKey.nonEmpty) reachedByKey.getOrElseUpdate(live.titleKey, mutable.TreeMap.empty)(live.id) = live.reached
     if (live.translated) translatedBy.addValue(live.titleKey, key)
     films
   }
