@@ -25,21 +25,10 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
   def waitingOn(decision: ResolverDecision): WaitingOn =
     if (decision.members.isEmpty) WaitingOn.model(decision)
     else {
-      val id         = keyOf(decision)
-      val cluster    = waiting.get(id)
-      val correction = correctionWaits.get(AgreementStage.correctionId(id))
-      val hold       = standingTakes.holdOf(id, decision.members)
-      if (cluster.isEmpty && correction.isEmpty && hold.isEmpty) WaitingOn.model(decision)
-      else {
-        // one look at a wait reads a snapshot of its own ([[AgreementSnapshot]]), never the apply's under way
-        val now = evidence.snapshot()
-        WaitingOn(
-          decision.unanswered,
-          // a question attempted is waited on no more: asked still, the take decided without it
-          (cluster.fold(Set.empty[Question])(_.gaps) ++ correction.fold(Set.empty[Question])(_.gaps) ++
-            hold.fold(Set.empty[Question])(_.waits)).filterNot(evidence.tried(_, now)),
-          onTmdb = cluster.exists(_.blindAt.isDefined))
-      }
+      val id = keyOf(decision)
+      // one look at a wait reads a snapshot of its own ([[AgreementSnapshot]], `triedNow`), never the apply's under way
+      StageWaits.waitingOf(decision, waiting.get(id), correctionWaits.get(AgreementStage.correctionId(id)), standingTakes.holdOf(id, decision.members),
+        evidence.triedNow)
     }
 
   /** Whether `decision`, as the last [[AgreementStage.apply]] served it, is Pending on its cluster's last settled film
@@ -109,12 +98,7 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
       if (checkedNow(key)) asked
       else asked ++ correction.reads.iterator.collect {
         case (read, was) if evidence.readNow(read, now).exists(_ != was) => read
-      }.flatMap {
-        case Dependency.Answer(question)       => Some(question)
-        case Dependency.Attempted(question)    => Some(question)
-        case Dependency.Lookup(_, _, question) => Some(question)
-        case _                                 => None
-      }
+      }.flatMap(_.readQuestion)
     }
   }
 
@@ -135,6 +119,19 @@ final class StageWaits(waiting: TrieMap[String, ClusterWait], takeWaits: TrieMap
 }
 
 object StageWaits {
+  /** What `decision` waits on given the waits kept for its cluster (`cluster`), its correction and the take standing meanwhile
+   *  (`hold`): the model's gaps alone where none, else with theirs, less every question `tried` (`tried` is read only then):
+   *  asked still, the take decided without it. */
+  private[agreement] def waitingOf(decision: ResolverDecision, cluster: Option[ClusterWait], correction: Option[ClusterWait],
+                                   hold: Option[StandingTakes.Hold], tried: => Question => Boolean): WaitingOn =
+    if (cluster.isEmpty && correction.isEmpty && hold.isEmpty) WaitingOn.model(decision)
+    else
+      WaitingOn(
+        decision.unanswered,
+        (cluster.fold(Set.empty[Question])(_.gaps) ++ correction.fold(Set.empty[Question])(_.gaps) ++
+          hold.fold(Set.empty[Question])(_.waits)).filterNot(tried),
+        onTmdb = cluster.exists(_.blindAt.isDefined))
+
   /** `decision`'s outcome with the questions the stage holds it pending on: as it stands when none, else Pending on them
    *  (a model's own awaited ones beside, for a take the model did not make). Pure: [[StageWaits.outcomeOf]] reads, this decides. */
   private def typed(decision: ResolverDecision, stage: Set[Question]): services.identity.measures.TakeOutcome =

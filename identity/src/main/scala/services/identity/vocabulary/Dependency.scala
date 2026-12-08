@@ -50,6 +50,15 @@ enum Dependency {
     case other                         => other.productPrefix
   }
 
+  /** The question a read of an answer, an attempt or a lookup names (a re-read of it is asked again when it moves); none for
+   *  a question merely asked, the year and an unparsed id. */
+  def readQuestion: Option[Question] = this match {
+    case Answer(question)       => Some(question)
+    case Attempted(question)    => Some(question)
+    case Lookup(_, _, question) => Some(question)
+    case _                      => None
+  }
+
   /** Is it a read of TMDB's that a filing of a record or a search comes as ([[filing]])? */
   def readsTmdb: Boolean = this match {
     case Lookup(_, _, Question.FilmRecord(_) | Question.Candidate(_)) => true

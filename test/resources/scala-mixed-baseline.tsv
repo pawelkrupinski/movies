@@ -43,8 +43,7 @@ mixed	identity/src/main/scala/services/identity/agreement/AgreementTakes.scala:A
 mixed	identity/src/main/scala/services/identity/agreement/ClusterCandidates.scala:ClusterCandidates.read	4
 mixed	identity/src/main/scala/services/identity/agreement/FamilyVerdicts.scala:FamilyVerdicts.verdict	4
 mixed	identity/src/main/scala/services/identity/agreement/FillTake.scala:FillTake.filledTake	5
-mixed	identity/src/main/scala/services/identity/agreement/StageWaits.scala:StageWaits.correctionRereads	7
-mixed	identity/src/main/scala/services/identity/agreement/StageWaits.scala:StageWaits.waitingOn	5
+mixed	identity/src/main/scala/services/identity/agreement/StageWaits.scala:StageWaits.correctionRereads	4
 mixed	identity/src/main/scala/services/identity/agreement/VenueText.scala:VenueText.synopsisAgainst	3
 mixed	identity/src/main/scala/services/identity/staging/IdentityStaging.scala:IdentityStaging.ofCountry	3
 mixed	identity/src/main/scala/services/identity/staging/IdentityStaging.scala:IdentityStaging.read	6
