@@ -16,44 +16,48 @@ package tools
  */
 abstract class RememberingDetailFetch(underlying: HttpFetch) extends ForwardingHttpFetch {
 
-  /** What is remembered of `url`: `Right(body)`, `Left(status)` of a permanent failure, or None for nothing. */
-  protected def remembered(url: String): Option[Either[Int, String]]
+  /** What is remembered of `url`: `Right(reply)`, `Left(status)` of a permanent failure, or None for nothing. */
+  protected def remembered(url: String): Option[Either[Int, HttpReply]]
 
-  /** Keep what `url` answered: `Right(body)`, or `Left(status)` of a permanent failure. */
-  protected def remember(url: String, outcome: Either[Int, String]): Unit
+  /** Keep what `url` answered: `Right(reply)` (body, content type and the legs that answered), or `Left(status)` of a
+   *  permanent failure. */
+  protected def remember(url: String, outcome: Either[Int, HttpReply]): Unit
 
-  override final def get(url: String): String =
+  override final def get(url: String): String = reply(url).body
+
+  /** One read of `url`: the remembered answer, or the underlying fetch's reply with the permanent part of its outcome kept. */
+  private def reply(url: String): HttpReply =
     remembered(url).fold(fetchAndRemember(url))(RememberingDetailFetch.replay(url, _))
 
-  /** One read of `url` on the underlying fetch, and the permanent part of its outcome kept. */
-  private def fetchAndRemember(url: String): String = {
+  private def fetchAndRemember(url: String): HttpReply = {
     val outcome = attempt(url)
     RememberingDetailFetch.toRemember(outcome).foreach(remember(url, _))
     outcome.fold(throw _, identity)
   }
 
-  private def attempt(url: String): Either[HttpStatusException, String] =
-    try Right(underlying.get(url))
+  private def attempt(url: String): Either[HttpStatusException, HttpReply] =
+    try Right(underlying.getReply(url, Map.empty))
     catch { case failure: HttpStatusException => Left(failure) }
 
   override final def get(url: String, headers: Map[String, String]): String = get(url)
 
-  /** A reply is the remembered body (its content type is not kept); a read of a detail page must not skip the memory. */
-  override final def getReply(url: String, headers: Map[String, String]): HttpReply = HttpReply(get(url))
+  /** A reply is the remembered one, with the content type and the legs that answered it: a read of a detail page must not
+   *  skip the memory, and its unexpected-content note must reach the leg that answered. */
+  override final def getReply(url: String, headers: Map[String, String]): HttpReply = reply(url)
 
   protected final def next(url: String): HttpFetch = underlying
   protected final def around[T](url: String)(call: HttpFetch => T): T = call(underlying)
 }
 
 object RememberingDetailFetch {
-  /** What a remembered answer says when asked again: its body, or the same `HttpStatusException` it was first. */
-  def replay(url: String, answer: Either[Int, String]): String =
+  /** What a remembered answer says when asked again: its reply, or the same `HttpStatusException` it was first. */
+  def replay(url: String, answer: Either[Int, HttpReply]): HttpReply =
     answer.fold(code => throw new HttpStatusException(code, "GET", url, None), identity)
 
-  /** What of a read's outcome is kept: a body, and a permanent failure's status; any other failure says something
+  /** What of a read's outcome is kept: a reply, and a permanent failure's status; any other failure says something
    *  about right now and is not. */
-  def toRemember(outcome: Either[HttpStatusException, String]): Option[Either[Int, String]] = outcome match {
-    case Right(body)                                                  => Some(Right(body))
+  def toRemember(outcome: Either[HttpStatusException, HttpReply]): Option[Either[Int, HttpReply]] = outcome match {
+    case Right(reply)                                                 => Some(Right(reply))
     case Left(failure) if HttpStatusException.isDurable(failure.code) => Some(Left(failure.code))
     case Left(_)                                                      => None
   }

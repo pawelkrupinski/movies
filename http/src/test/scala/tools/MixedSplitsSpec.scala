@@ -43,13 +43,13 @@ class MixedSplitsSpec extends AnyFlatSpec with Matchers {
   }
 
   "RememberingDetailFetch.toRemember" should "keep a body and a permanent failure, and nothing else" in {
-    RememberingDetailFetch.toRemember(Right("body")) shouldBe Some(Right("body"))
+    RememberingDetailFetch.toRemember(Right(HttpReply("body"))) shouldBe Some(Right(HttpReply("body")))
     RememberingDetailFetch.toRemember(Left(new HttpStatusException(404, "GET", "u", None))) shouldBe Some(Left(404))
     RememberingDetailFetch.toRemember(Left(new HttpStatusException(503, "GET", "u", None))) shouldBe None
   }
 
   "RememberingDetailFetch.replay" should "give a body back, or throw the remembered status" in {
-    RememberingDetailFetch.replay("u", Right("body")) shouldBe "body"
+    RememberingDetailFetch.replay("u", Right(HttpReply("body"))) shouldBe HttpReply("body")
     (the[HttpStatusException] thrownBy RememberingDetailFetch.replay("u", Left(410))).code shouldBe 410
   }
 
