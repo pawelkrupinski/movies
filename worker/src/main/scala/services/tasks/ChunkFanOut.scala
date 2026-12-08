@@ -39,7 +39,7 @@ final class ChunkFanOut(
     // monopolise the pool — see `chunkSpread`. `Zero` window → no offset.
     val windowMillis = ChunkFanOut.windowMillis(chunkSpread, runTimeout)
     val total        = keys.size
-    val n = keys.zip(ChunkFanOut.eligibility(now, windowMillis, total)).count { case (k, notBefore) =>
+    val results = keys.zip(ChunkFanOut.eligibility(now, windowMillis, total)).map { case (k, notBefore) =>
       queue.enqueue(TaskType.ScrapeChunk,
         ChunkScrapeKeys.chunkDedup(cinema, runId, k),
         ChunkScrapeKeys.chunkPayload(cinema, runId, k),
@@ -48,10 +48,10 @@ final class ChunkFanOut(
         // run's stragglers — ripening for the whole spread — keep beating a newer
         // run's chunks claimable for minutes (head-of-line age pinned just under
         // the spread in every country, 2026-09-21..28).
-        submittedAt = notBefore.getOrElse(now), notBefore = notBefore) == EnqueueResult.Added
+        submittedAt = notBefore.getOrElse(now), notBefore = notBefore)
     }
-    logger.info(s"$cinema chunked scrape run $runId: enqueued $n/${keys.size} chunk task(s)" +
-      (if (windowMillis > 0 && total > 1) s", spread over ${windowMillis / 1000}s" else ""))
+    val n = results.count(_ == EnqueueResult.Added)
+    logger.info(s"$cinema chunked scrape run $runId: enqueued $n/${keys.size} chunk task(s)${ChunkFanOut.spreadNote(windowMillis, total)}")
     // The planner task + one per chunk + the reduce.
     costs.recordScrape(scraper.cinema, tasks = total + 2)
     n
@@ -59,6 +59,10 @@ final class ChunkFanOut(
 }
 
 object ChunkFanOut {
+  /** The log line's tail when the fan-out was spread over a window; nothing for a single chunk or no window. */
+  private[tasks] def spreadNote(windowMillis: Long, total: Int): String =
+    if (windowMillis > 0 && total > 1) s", spread over ${windowMillis / 1000}s" else ""
+
   /** Stagger the fan-out's eligibility evenly across the (clamped) spread window so a venue's chunks don't all
    *  become claimable at once and monopolise the pool. `Zero` window: no offset. */
   def windowMillis(chunkSpread: ScrapeChunkSpread, runTimeout: FiniteDuration): Long =

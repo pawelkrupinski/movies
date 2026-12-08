@@ -87,4 +87,11 @@ class QueueEnrichmentRetriggerSpec extends AnyFlatSpec with Matchers {
     (resolve.taskType, resolve.staleStamp, EnrichTaskKeys.searchTitleOf(resolve.payload)) shouldBe
       ((TaskType.ResolveImdbId, None, Some("Fatherland")))
   }
+
+  "QueueEnrichmentRetrigger.notes" should "say what was dropped, then what was enqueued, and nothing for an empty side" in {
+    QueueEnrichmentRetrigger.notes(filmKey, Set(RetriggerKind.ImdbRating), Set(RetriggerKind.FilmwebRating)) shouldBe Seq(
+      "Dropping FilmwebRating retrigger for 'Ojczyzna' — source not enabled in this country",
+      "Merge retrigger for 'Ojczyzna' (2026): ImdbRating")
+    QueueEnrichmentRetrigger.notes(filmKey, Set.empty, Set.empty) shouldBe Nil
+  }
 }
