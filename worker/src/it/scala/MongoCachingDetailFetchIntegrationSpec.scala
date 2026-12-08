@@ -65,6 +65,19 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
     under.gets shouldBe 1
   }
 
+  it should "hand the second server the first one's content type and answering legs" in {
+    val url   = s"https://chain/reply/${System.nanoTime()}"
+    val leg   = new GetOnlyHttpFetch { override def get(url: String): String = "<html>page</html>"
+      override def getReply(url: String, headers: Map[String, String]): tools.HttpReply =
+        tools.HttpReply("<html>page</html>", Some("text/html"), List("proxy")) }
+    val serverA = new MongoCachingDetailFetch(leg, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
+    val serverB = new MongoCachingDetailFetch(new CountingFetch, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
+
+    serverA.getReply(url, Map.empty)
+    awaitStored(url)
+    serverB.getReply(url, Map.empty) shouldBe tools.HttpReply("<html>page</html>", Some("text/html"), List("proxy"))
+  }
+
   it should "re-fetch a different URL (cache is per-URL)" in {
     val under = new CountingFetch
     val server = new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
