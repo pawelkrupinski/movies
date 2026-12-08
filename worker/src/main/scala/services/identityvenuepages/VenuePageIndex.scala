@@ -105,8 +105,11 @@ object VenuePageIndex {
     Option.when(isKey(key) && key.endsWith(s" $detailGroup") && key.length > KeyPrefix.length + detailGroup.length + 1)(
       key.substring(KeyPrefix.length, key.length - detailGroup.length - 1))
 
+  /** The page's answer as the model reads it ([[VenuePageDetails]], [[IndexedVenuePageFacts]]): its facts, not the poster, the
+   *  trailer or the language badge, which no reader of the index reads. Held so, a page whose poster alone moved is no
+   *  answer that moved, and each held page costs the facts only (UK 2026-12-07: ~5 MB of the worker's heap). */
   private def answerOf(page: VenuePage): Option[FilmDetail] = page.outcome match {
-    case VenuePage.Read(detail) => Some(detail)
+    case VenuePage.Read(detail) => Some(detail.copy(posterUrl = None, trailerUrl = None, format = Nil))
     case VenuePage.Gone(_)      => None
   }
 }
