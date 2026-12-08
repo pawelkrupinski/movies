@@ -69,7 +69,6 @@ mixed	worker/src/main/scala/services/enrichment/OmdbBudget.scala:KeyedOmdbBudget
 mixed	worker/src/main/scala/services/identitymodel/ListingRetainer.scala:ListingRetainer.resumedFrom	3
 mixed	worker/src/main/scala/services/identitymodel/ModelInputGate.scala:ModelInputGate.promoted	3
 mixed	worker/src/main/scala/services/identityprojection/IdentityProjection.scala:IdentityProjection.resolveAndProject	5
-mixed	worker/src/main/scala/services/lookupfill/LookupFill.scala:LookupFill.renew	4
 mixed	worker/src/main/scala/services/metrics/worker/MetricsSnapshotCache.scala:MetricsSnapshotCache.serve	3
 mixed	worker/src/main/scala/services/movies/CorpusStreamApplies.scala:CorpusStreamApplies.applyVenueSlots	3
 mixed	worker/src/main/scala/services/readmodel/ReadModelBootHeal.scala:ReadModelBootHeal.findMissingAtBoot	3
@@ -96,9 +95,9 @@ mixed	worker/src/main/scala/services/tasks/ScrapeEnqueuer.scala:ScrapeEnqueuer.e
 mixed	worker/src/main/scala/services/tasks/TaskDispatch.scala:TaskDispatch.run	3
 mixed	worker/src/main/scala/tools/ConcurrentCandidateProbe.scala:ConcurrentCandidateProbe.firstMatch	4
 mixed	worker/src/main/scala/tools/ThreadCpuClock.scala:ThreadCpuClock.threadMxBean	3
-clock-reads	common/src/main/scala/services/movies/InPlaceMovieUpdate.scala:InPlaceMovieUpdate.applySideWrites	2
 clock-reads	common/src/main/scala/services/movies/MovieChangeStream.scala:MovieChangeStream.open#2	2
 clock-reads	common/src/main/scala/services/movies/MoviesChangeCursor.scala:MoviesChangeCursor.onMoviesChange	2
+clock-reads	common/src/main/scala/services/movies/UpdatePlan.scala:UpdatePlan.applySideWrites	2
 clock-reads	common/src/main/scala/services/movies/WholeRecordUpsert.scala:WholeRecordUpsert.upsert	3
 clock-reads	web/src/main/scala/controllers/ImageEventController.scala:ImageEventController.imgEvent	2
 clock-reads	web/src/main/scala/controllers/OauthSignInController.scala:OauthSignInController.callback	3
