@@ -73,21 +73,27 @@ final class InPlaceMovieUpdate(
    *  its `updatedAt` alone — this process's stamps are strictly increasing, but another process's (a
    *  second worker mid-rollout, a script) can equal the one read, and that write would then be taken
    *  for the row as read. On a mismatch the patch is applied again to the document as it now is. */
-  private def dottedReplace(id: String, key: String, patch: MovieRecordPatch, at: java.time.Instant): Long =
-    tools.GuardedWrite(MovieRepository.DottedReplaceAttempts)(() => readWhole(id)) { asRead =>
+  private def dottedReplace(id: String, key: String, patch: MovieRecordPatch, at: java.time.Instant): Long = {
+    val ended = tools.GuardedWrite(MovieRepository.DottedReplaceAttempts)(() => readWhole(id)) { asRead =>
       InPlaceMovieUpdate.dottedReplaceRecord(asRead.map(_.record), patch)
     } { (asRead, merged) =>
       // An absent row decided nothing above, so only a row as read reaches here.
       asRead.exists(read => sides.replaceIfUnchanged(id, key, merged, read.whole, at))
-    } match {
-      case tools.GuardedWrite.Landed(_)                 => 1L
-      case tools.GuardedWrite.Unneeded                  => 0L
-      case tools.GuardedWrite.ChangedUnderYou(attempts) =>
-        throw new IllegalStateException(s"'$id' changed between its read and its replace $attempts times in a row")
     }
+    InPlaceMovieUpdate.replaced(id, ended)
+  }
 }
 
 object InPlaceMovieUpdate {
+  /** The rows a dotted replace changed, from how its guarded write ended: one landed, none where the row was absent,
+   *  thrown where it changed under every attempt. */
+  def replaced(id: String, ended: tools.GuardedWrite[?]): Long = ended match {
+    case tools.GuardedWrite.Landed(_)                 => 1L
+    case tools.GuardedWrite.Unneeded                  => 0L
+    case tools.GuardedWrite.ChangedUnderYou(attempts) =>
+      throw new IllegalStateException(s"'$id' changed between its read and its replace $attempts times in a row")
+  }
+
   /** A `movies` document as the dotted-name fallback read it: its `record`, to patch, and `whole`, as
    *  stored, for the replace to be guarded on. */
   final case class ReadDocument(record: MovieRecord, whole: org.bson.BsonDocument)

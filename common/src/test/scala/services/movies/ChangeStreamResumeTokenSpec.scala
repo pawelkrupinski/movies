@@ -148,4 +148,11 @@ class ChangeStreamResumeTokenSpec extends AnyFlatSpec with Matchers {
     ChangeStreamResumeToken.opening(failed, ChangeStreamResumeToken.MaxDeferredOpens, "movies") should
       matchPattern { case Opening(Position.At(None), 0, Some(_)) => }
   }
+
+  "a save" should "be due when forced, before any save, or once the throttle has passed since the last" in {
+    ChangeStreamResumeToken.due(force = true, sinceLastSaveMillis = Some(0L)) shouldBe true
+    ChangeStreamResumeToken.due(force = false, sinceLastSaveMillis = None) shouldBe true
+    ChangeStreamResumeToken.due(force = false, sinceLastSaveMillis = Some(4999L)) shouldBe false
+    ChangeStreamResumeToken.due(force = false, sinceLastSaveMillis = Some(5000L)) shouldBe true
+  }
 }

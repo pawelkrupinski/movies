@@ -53,4 +53,11 @@ class DottedReplaceRecordSpec extends AnyFlatSpec with Matchers {
   it should "report None (not-present) when the row is absent — nothing to replace, no upsert" in {
     InPlaceMovieUpdate.dottedReplaceRecord(None, patch) shouldBe None
   }
+
+  "A dotted replace's end" should "count one row landed, none where the row was absent, and throw where it changed under every attempt" in {
+    InPlaceMovieUpdate.replaced("m1", tools.GuardedWrite.Landed(())) shouldBe 1L
+    InPlaceMovieUpdate.replaced("m1", tools.GuardedWrite.Unneeded) shouldBe 0L
+    the[IllegalStateException] thrownBy InPlaceMovieUpdate.replaced("m1", tools.GuardedWrite.ChangedUnderYou(3)) should
+      have message "'m1' changed between its read and its replace 3 times in a row"
+  }
 }
