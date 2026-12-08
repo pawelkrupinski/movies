@@ -74,18 +74,19 @@ in prod, so `published` (decorations dropped) is never equal to `measured` and c
 |-------|--------|----|----|------------|
 | 1 | `FilmCast` held as ONE `int[]` (each name its count of pairs, then its pairs) | 4.5 MB | 4.8 MB | none: one class's private layout |
 | 2 | lean resident records: `retitle` reads fresh copies; one `Candidate` a film | 2.8 MB | 3.6 MB | none: two lines, the corpus's own rule |
-| 3 | lean node evidence: `evidenceOf` hands a copy, as `candidate(id)` does | up to 20 MB | up to 15 MB | small code; CPU cost unmeasured |
-| 4 | a record's interned small values: year / runtime / language `Some`s, country codes | 3 MB | 3.5 MB | small: the two decoders |
+| 3 | lean node evidence: `evidenceOf` hands a copy, as `candidate(id)` does | about 7 MB (measured, 4.2) | about 5 MB | small code; +4-5% resolve CPU (measured, 4.2): NOT TAKEN |
+| 4 | a record's interned small values: year / runtime / language `Some`s, country codes | 3.9 MB | 4.5 MB | small: the two decoders |
 | 5 | a `Film`'s 19 lazy caches behind one holder | 2.5 MB | 2.9 MB | small, but one more indirection |
-| 6 | `bestHits` keeps only what `Candidate.of` reads of a hit | up to 5 MB | up to 6 MB | moderate |
+| 6 | `bestHits`' hits hold their record's own title, original title and year | up to 3.6 MB | up to 4.1 MB | small: one pure function |
 | 7 | the per-film index sets (`reachers`, `filmsByKey`, `reachedByKey`) unboxed | up to 5 MB | up to 5 MB | moderate |
 
 probe (stages 1, 2, 4, 5): the MAT field queries of 2.2 over the next dump, base: 2026-12-07 22:31, the field figures of 2.2;
 stage 1 = the cast's `int[][]` + `int[]` (6.94 MB) less one array a cast (230,303 names, 1.12 pairs a name over a 500-array
 sample: 2.46 MB); stage 2 = the leaked forms (2.0 MB on the 1,103 resident records) + one `Candidate` a film (0.84 MB).
-probe (stage 3): a dump after it deploys, `show_retained_set SELECT OBJECTS x FROM services.identity.measures.MeasuredListing x;`
-and the worker's drain time (`identity_model_drain_seconds`) and CPU, base: 28.4 MB UK / 19.4 MB DE, CPU not yet measured.
-probe (stages 6, 7): MAT `oql` per field over the dump, base: the 2026-12-07 field figures of 2.1, not yet measured past them.
+probe (stage 3): `scripts/identity-boot-cost --runs 5` (CPU) and the held-evidence probe of 4.2 (memory), base: 28.4 MB UK /
+19.4 MB DE of `MeasuredListing`s, after: measured in 4.2, not taken.
+probe (stages 4, 6): the MAT `show_retained_set` queries of 4.3 and 4.4 over the 2026-12-07 dumps, base and figures there.
+probe (stage 7): MAT `oql` per field over the dump, base: the 2026-12-07 field figures of 2.1, not yet measured past them.
 
 Stage 3 is the largest single cut but reverses a deliberate trade (each region would recompute its nodes' caches), and
 what it frees depends on which caches the corpus's own reads and the title groups' readers (`VenueBacking`) still fill on
@@ -127,5 +128,58 @@ candidate), the moved-film check unchanged (`next != held`).
 
 UK old gen after GC: the dump's 512 MB live heap less stages 1 and 2 (7.3 MB) is about 505 MB, and the 434-440 MB
 plateau about 427-433 MB; with stage 3 at its upper bound, about 410 MB.
+probe: the worker's `jvm_memory_used_bytes{area="heap",id="G1 Old Gen"}` after a full GC, a week after the deploy, base:
+434-440 MB (2026-12-07), after: not yet measured.
+
+## 4.2 Stages 3, 4 and 6 (the owner, 2026-12-08: "3 (measure CPU first), 4 and 6")
+
+### Stage 3: measured, not taken
+
+`evidenceOf` handing `evidence.copy()` was built and measured, then left out: it costs about the 5% of resolve CPU the owner
+set as the bar, and frees about a third of what the table first said. Half of what a region's resolve caches on the
+resident evidence comes back anyway: the title groups (`groups`, read by `VenueBacking` through `titleGroup`) hold the
+resident `measured` listings, and every region reading a group fills their caches.
+
+- CPU: probe: `scripts/identity-boot-cost --runs 5` over the 92 pinned slices, base: c128af0322 resolve 24.40 MB and 17.44 ms
+  a family, boot 29.60 MB and 17.51 ms, after (the copy): resolve 25.45 MB (+4.3%, deterministic) and 18.38 ms (+5.4%), boot
+  30.63 MB (+3.5%) and 18.24 ms (+4.2%); boot-steady unchanged.
+- memory: probe: a JOL walk of `LiveCorpus.heads`' evidence after `resolveRegion` over the same slices (the region reading
+  the resident evidence vs a copy; a throwaway runMain, not kept), base: 13.2 MB held after the events, 27.5 MB after a
+  resolve, after: 20.7 MB with the copy (-25%). On prod's 28.4 MB UK / 19.4 MB DE of `MeasuredListing`s: about 7 / 5 MB.
+- A cheaper shape would have to keep the caches the title groups' readers need and drop the rest: a split of
+  `MeasuredListing`'s 45 caches, a concept to hold, for a few MB. Not proposed.
+
+### 4.3 Stage 4: a record's small values shared
+
+`RecordValues` (immutable tables, built once) holds one `Some` per year and runtime below 2200, one per ISO 639-1 language,
+one `List` per single ISO-3166-1 country and one `String` per code; both record decoders (`IdentityAnswerBson.recordOf` /
+`hitOf`, `TmdbFilmRecord.parse`) hand those out in place of what they decoded.
+
+- test: `IdentityAnswerBsonSpec` and `TmdbFilmRecordSpec` "share its small values": two decodings hold one instance of each,
+  and a second equal record (roots) holds 448 bytes beside the first.
+- measured: probe: `scripts/sbt-warm "identity/testOnly services.identity.IdentityAnswerBsonSpec -- -z small"`, base: c128af0322
+  the four values apart, after: 448 B a second record, all shared. In prod: probe: MAT `show_retained_set SELECT OBJECTS x.year
+  FROM services.identity.measures.Film x WHERE x.year.value != null` (and `runtime`, `originalLanguage`, `countries`; single
+  lists `AND x.countries.value.next.head = null`), base: 2026-12-07 UK year 0.55, runtime 0.53, language 0.56, single-country
+  lists 1.84 MB (28,681 of 35,936), multi-country codes 0.42 MB (17,319 Strings): 3.9 MB UK; DE 0.63 + 0.60 + 0.64 + 2.10 +
+  0.50 = 4.5 MB. after: not yet measured (the next dump).
+
+### 4.4 Stage 6: best hits on their record's strings
+
+A recorded film's hits restate its record (both decoded from one stored document), so `refile` holds them through
+`Film.sharingRecord`: each hit's title, original title and year the record's own instances where equal, the same map when
+all are. What `Candidate.of` reads is unchanged; nothing is dropped, so a record that later reads otherwise still finds
+the hits whole. (Keeping only some fields was the table's first idea; a record can be re-read as awaited, when
+`Candidate.of` needs the hit's title again, so dropping them would not be take-neutral.)
+
+- test: `LiveCorpusSpec` "hold a recorded film's best HITS on its record's own title and year": over six seeds, with hits
+  and records decoded from raw BSON as the store does, no `String` or `Some` held by a recorded film's hits beside its record.
+- measured: probe: `scripts/sbt-warm "identity/testOnly services.identity.LiveCorpusSpec -- -z HITS"`, base: 43c9e2bbb5 every
+  hit's title held beside its record's, after: none. In prod: probe: MAT `show_retained_set SELECT OBJECTS x.title FROM
+  services.identity.vocabulary.Hit x` (and `originalTitle`, `year`), base: 2026-12-07 UK 45,789 hits, all held by `bestHits`:
+  titles 1.11, original titles 1.82, years 0.70 = up to 3.6 MB (DE 52,202 hits: up to 4.1 MB), freed where a hit equals its
+  record; after: not yet measured (the next dump).
+
+Projected with stages 1, 2, 4 and 6: the UK plateau of 434-440 MB about 423-430 MB.
 probe: the worker's `jvm_memory_used_bytes{area="heap",id="G1 Old Gen"}` after a full GC, a week after the deploy, base:
 434-440 MB (2026-12-07), after: not yet measured.
