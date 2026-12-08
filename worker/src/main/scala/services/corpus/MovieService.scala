@@ -86,20 +86,9 @@ class MovieService(
     // Stamp WHEN this row resolved (keyed by the immutable tmdbId) so the rating
     // handler can measure the resolved → first-rating-attempt delay per site.
     movieRecord.tmdbId.foreach(id => freshness.markFresh(RatingTasks.tmdbResolvedAtKey(id), FreshnessKind.TmdbResolve, clock.instant()))
-    movieRecord.imdbId match {
-      case Some(id) =>
-        // imdbId already known → nothing to recover; the EnrichmentReaper picks up
-        // this row's ratings on its next due pass (no per-resolution rating event).
-        logger.info(s"TMDB: '${finalKey.cleanTitle}' (${finalKey.year.getOrElse("?")}) → matched tmdbId=${movieRecord.tmdbId.getOrElse("—")} imdbId=$id")
-      case None =>
-        // IMDb's suggestion endpoint sees the cleaned-up form when TMDB didn't
-        // ship an originalTitle, so accessibility-decorated rows ("Kino bez
-        // barier: Freak Show (AD)") query IMDb as just "Freak Show". TMDB's
-        // originalTitle, when present, is already canonical and needs no stripping.
-        val searchTitle = movieRecord.searchTitle.orElse(movieRecord.originalTitle).getOrElse(cache.normalizer.searchQuery(finalKey.cleanTitle))
-        logger.info(s"TMDB: '${finalKey.cleanTitle}' (${finalKey.year.getOrElse("?")}) → matched tmdbId=${movieRecord.tmdbId.getOrElse("—")} (no IMDb cross-reference yet); publishing ImdbIdMissing(search='$searchTitle')")
-        bus.publish(ImdbIdMissing(finalKey.cleanTitle, finalKey.year, searchTitle))
-    }
+    val publication = MovieService.publicationOf(finalKey, movieRecord, cache.normalizer)
+    logger.info(publication.line)
+    publication.missing.foreach(bus.publish)
   }
 
   /** `PinnedGateMeasures.titleSearch` (the live gate's frozen measurement: a resolver change in
@@ -153,6 +142,24 @@ class MovieService(
 }
 
 object MovieService {
+
+  /** What a TMDB match says once published: its log line, and the [[ImdbIdMissing]] that kicks id recovery when the row has no IMDb id. */
+  private[corpus] final case class Publication(line: String, missing: Option[ImdbIdMissing])
+
+  /** The publication of `record` matched to `finalKey`. With an imdbId nothing is left to recover (the EnrichmentReaper picks
+   *  the row's ratings up on its next due pass). Without one, IMDb's suggestion endpoint sees the cleaned-up form when TMDB
+   *  shipped no originalTitle, so accessibility-decorated rows ("Kino bez barier: Freak Show (AD)") query IMDb as just
+   *  "Freak Show"; TMDB's originalTitle, when present, is already canonical and needs no stripping. */
+  private[corpus] def publicationOf(finalKey: CacheKey, record: MovieRecord, normalizer: services.titles.TitleNormalizer): Publication = {
+    val matched = s"TMDB: '${finalKey.cleanTitle}' (${finalKey.year.getOrElse("?")}) → matched tmdbId=${record.tmdbId.getOrElse("—")}"
+    record.imdbId match {
+      case Some(id) => Publication(s"$matched imdbId=$id", None)
+      case None =>
+        val searchTitle = RatingTasks.searchTitleOf(finalKey, record, normalizer)
+        Publication(s"$matched (no IMDb cross-reference yet); publishing ImdbIdMissing(search='$searchTitle')",
+          Some(ImdbIdMissing(finalKey.cleanTitle, finalKey.year, searchTitle)))
+    }
+  }
 
   /** What TMDB answered for film `tmdbId`, all read before a record is built from it: its cross-reference ids, its full
    *  details, its English release title, and the row's title searches as measured (the carried ones too). */

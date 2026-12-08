@@ -40,6 +40,11 @@ object RatingTasks {
     case scala.util.Failure(exception)   => models.AttemptOutcome.failed(exception)
   }
 
+  /** The title the IMDb-id lookup queries with: the row's stable searchTitle, else its TMDB original title, else the api-query
+   *  form of the clean title. */
+  def searchTitleOf(key: CacheKey, record: models.MovieRecord, normalizer: services.titles.TitleNormalizer): String =
+    record.searchTitle.orElse(record.originalTitle).getOrElse(normalizer.searchQuery(key.cleanTitle))
+
   def payload(key: CacheKey): Map[String, String] =
     Map(TitleKey -> key.cleanTitle, YearKey -> key.year.map(_.toString).getOrElse(""))
 

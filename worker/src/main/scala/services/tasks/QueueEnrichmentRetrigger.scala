@@ -34,14 +34,8 @@ class QueueEnrichmentRetrigger(
   override def retrigger(key: CacheKey, record: MovieRecord, kinds: Set[RetriggerKind], submittedAt: java.time.Instant): Unit = {
     val (applicable, dropped) = kinds.partition(RetriggerTask.of(_).appliesWith(sources))
     QueueEnrichmentRetrigger.notes(key, applicable, dropped).foreach(note => logger.info(note))
-    applicable.foreach(kind => enqueuer.enqueue(RetriggerTask.of(kind), key, record.tmdbId, searchTitleOf(key, record), submittedAt))
+    applicable.foreach(kind => enqueuer.enqueue(RetriggerTask.of(kind), key, record.tmdbId, RatingTasks.searchTitleOf(key, record, normalizer), submittedAt))
   }
-
-  /** The title the IMDb-id lookup queries with — same derivation as
-   *  `MovieService.publishTmdbOutcome`: the row's stable searchTitle, else its
-   *  TMDB original title, else the api-query form of the clean title. */
-  private def searchTitleOf(key: CacheKey, record: MovieRecord): String =
-    record.searchTitle.orElse(record.originalTitle).getOrElse(normalizer.searchQuery(key.cleanTitle))
 }
 
 object QueueEnrichmentRetrigger {

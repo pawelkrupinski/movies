@@ -61,7 +61,6 @@ mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:Agre
 mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.file	7
 mixed	worker/src/main/scala/services/agreementasks/CatalogueLinkReader.scala:CatalogueLinkReader.links	4
 mixed	worker/src/main/scala/services/closure/ClosureRetirement.scala:ClosureRetirement.requestRetirement	3
-mixed	worker/src/main/scala/services/corpus/MovieService.scala:MovieService.publishTmdbOutcome	3
 mixed	worker/src/main/scala/services/enrichment/ImdbRatings.scala:ImdbRatings.refreshAll	3
 mixed	worker/src/main/scala/services/enrichment/OMDbClient.scala:OMDbClient.record	4
 mixed	worker/src/main/scala/services/enrichment/OMDbClient.scala:OMDbClient.takeBudget	3

@@ -192,4 +192,12 @@ class RatingTasksSpec extends AnyFlatSpec with Matchers {
     RatingTasks.outcomeOf(scala.util.Success(None)) shouldBe AttemptOutcome.Unchanged
     RatingTasks.outcomeOf(scala.util.Failure(new IllegalStateException("down"))) shouldBe AttemptOutcome.Failed("IllegalStateException: down")
   }
+
+  "RatingTasks.searchTitleOf" should "prefer the row's searchTitle, then its original title, then the api-query form of the clean title" in {
+    val key = CacheKey("Kino bez barier: Freak Show (AD)", Some(2026), titleNormalizer)
+    val original = Map[models.Source, models.SourceData](models.Tmdb -> models.SourceData(originalTitle = Some("O")))
+    RatingTasks.searchTitleOf(key, models.MovieRecord(searchTitle = Some("S"), data = original), titleNormalizer) shouldBe "S"
+    RatingTasks.searchTitleOf(key, models.MovieRecord(data = original), titleNormalizer) shouldBe "O"
+    RatingTasks.searchTitleOf(key, models.MovieRecord(), titleNormalizer) shouldBe titleNormalizer.searchQuery(key.cleanTitle)
+  }
 }
