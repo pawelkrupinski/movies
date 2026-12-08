@@ -37,12 +37,20 @@ private[identity] object Regions {
   /** `f` of each of `items`, in their order: on the calling thread, or on at most `threads` threads of a pool made for the call (DaemonExecutors' bounded one)
    *  (each item's work its own; the results gathered in order, the first failure thrown). */
   private[identity] def inOrder[A, B](items: Seq[A], threads: Int)(f: A => B): Seq[B] =
-    if (threads <= 1 || items.sizeIs < 2) items.map(f)
-    else {
-      val pool = tools.DaemonExecutors.boundedEC("identity-regions", math.min(threads, items.size))
-      try items.map(item => pool.submit(() => f(item))).map { future =>
-        try future.get() catch { case e: java.util.concurrent.ExecutionException if e.getCause != null => throw e.getCause }
-      }
-      finally { val _ = pool.shutdownNow() }
+    poolWidth(items.size, threads) match {
+      case None        => items.map(f)
+      case Some(width) =>
+        val pool = tools.DaemonExecutors.boundedEC("identity-regions", width)
+        try items.map(item => pool.submit(() => f(item))).map { future =>
+          try future.get() catch { case e: java.util.concurrent.ExecutionException => throw cause(e) }
+        }
+        finally { val _ = pool.shutdownNow() }
     }
+
+  /** The threads a pool for `count` items gets, none where one thread or one item runs on the calling thread. */
+  private[identity] def poolWidth(count: Int, threads: Int): Option[Int] =
+    Option.when(threads > 1 && count >= 2)(math.min(threads, count))
+
+  /** What a failed item threw: the exception it failed with, else the wrapper itself. */
+  private def cause(e: java.util.concurrent.ExecutionException): Throwable = Option(e.getCause).getOrElse(e)
 }
