@@ -43,18 +43,26 @@ final class CatalogueAnswerStore(answers: FamilyAnswerStore, clock: Clock, pages
    *  `CatalogueMappedAge`, one Wikidata states on no item yet for `CatalogueUnmappedAge` (it gains items), a page's links
    *  for `CataloguePageAge`? */
   def wanted(question: CatalogueQuestion): Boolean = {
-    val (id, age) = question match {
-      case CatalogueQuestion.Page(url) => (pageId(url), QuestionPolicies.CataloguePageAge)
-      case CatalogueQuestion.Id(of) =>
-        (idOf(of), if (answers.document(idOf(of)).exists(d => hitsOf(d).nonEmpty)) QuestionPolicies.CatalogueMappedAge else QuestionPolicies.CatalogueUnmappedAge)
-    }
-    answers.document(id).forall(TmdbStore.olderThan(_, age, clock))
+    val held = answers.document(answerId(question))   // read once: its age is judged on this document
+    held.forall(TmdbStore.olderThan(_, ageOf(question, held), clock))
   }
 }
 
 object CatalogueAnswerStore {
   def idOf(id: CatalogueId): String = s"catalogue|${id.source}|${id.id}"
   def pageId(page: String): String  = s"catalogue-page|$page"
+
+  /** The id a question's answer is filed under. */
+  private def answerId(question: CatalogueQuestion): String = question match {
+    case CatalogueQuestion.Page(url) => pageId(url)
+    case CatalogueQuestion.Id(of)    => idOf(of)
+  }
+
+  /** How long the question's `held` answer is kept: a page's links, a mapping found, or one Wikidata states on no item yet. */
+  private[agreementasks] def ageOf(question: CatalogueQuestion, held: Option[BsonDocument]): scala.concurrent.duration.FiniteDuration = question match {
+    case CatalogueQuestion.Page(_) => QuestionPolicies.CataloguePageAge
+    case CatalogueQuestion.Id(_)   => if (held.exists(d => hitsOf(d).nonEmpty)) QuestionPolicies.CatalogueMappedAge else QuestionPolicies.CatalogueUnmappedAge
+  }
 
   private def hitsOf(d: BsonDocument): Seq[CatalogueHit] =
     BsonFields.documentsOf(d, "hits").map { h =>

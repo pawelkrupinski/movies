@@ -1,7 +1,7 @@
 package services.agreementasks
 
 import services.identity.*
-import services.identity.vocabulary.CatalogueQuestion
+import services.identity.vocabulary.{CatalogueId, CatalogueQuestion}
 
 /** The agreement's catalogue questions, asked of their sources and filed in `store`: the ids mapped in one batch
  *  (`mapping`), each page's catalogue links read (`pages`). */
@@ -20,9 +20,13 @@ object AgreementCatalogueQuestions {
   /** Asks and files `questions` — those still wanted — mapping the ids in one batch and reading each page. */
   def file(store: CatalogueAnswerStore, mapping: CatalogueMapping, pages: CatalogueLinkReader, questions: Seq[CatalogueQuestion]): Int = {
     val open = questions.filter(store.wanted)
-    val ids  = open.collect { case CatalogueQuestion.Id(id) => id }
+    val (ids, urls) = idsAndPages(open)
     if (ids.nonEmpty) { val found = mapping.map(ids); ids.foreach(id => store.fileMapped(id, found.getOrElse(id, Nil))) }
-    open.collect { case CatalogueQuestion.Page(url) => url }.foreach(url => store.filePage(url, pages.links(url)))
+    urls.foreach(url => store.filePage(url, pages.links(url)))
     open.size
   }
+
+  /** `questions` as the catalogue ids to map (in one batch) and the pages to read. */
+  private[agreementasks] def idsAndPages(questions: Seq[CatalogueQuestion]): (Seq[CatalogueId], Seq[String]) =
+    (questions.collect { case CatalogueQuestion.Id(id) => id }, questions.collect { case CatalogueQuestion.Page(url) => url })
 }

@@ -54,9 +54,7 @@ mixed	scrapers/src/main/scala/services/cinemas/PolishScraperCatalog.scala:Polish
 mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.scraper	4
 mixed	scrapers/src/main/scala/services/cinemas/uk/StamfordArtsClient.scala:StamfordArtsClient.paths	3
 mixed	web/src/main/scala/controllers/ImageLoadBeacon.scala:ImageLoadBeacon.recordOne	3
-mixed	worker/src/main/scala/services/agreementasks/AgreementCatalogue.scala:CatalogueAnswerStore.wanted	4
 mixed	worker/src/main/scala/services/agreementasks/AgreementCatalogue.scala:WikidataCatalogueMapping.map	5
-mixed	worker/src/main/scala/services/agreementasks/AgreementCatalogueQuestions.scala:AgreementCatalogueQuestions.file#2	4
 mixed	worker/src/main/scala/services/agreementasks/AgreementPosters.scala:PosterHashing.film	3
 mixed	worker/src/main/scala/services/agreementasks/AgreementPosters.scala:PosterHashing.hash	9
 mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.enqueue	3
