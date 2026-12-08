@@ -50,7 +50,6 @@ mixed	identity/src/main/scala/services/identity/staging/IdentityStaging.scala:Id
 mixed	identity/src/main/scala/services/identity/staging/IdentityStaging.scala:IdentityStaging.read	6
 mixed	identity/src/main/scala/services/identity/vocabulary/DocumentDigest.scala:DocumentDigest.writeMoved	3
 mixed	scrapers/src/main/scala/services/cinemas/CinemaScraperCatalog.scala:CinemaScraperCatalog.germanPrimary	3
-mixed	scrapers/src/main/scala/services/cinemas/PolishScraperCatalog.scala:PolishScraperCatalog.platformScraper	10
 mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.scraper	4
 mixed	scrapers/src/main/scala/services/cinemas/uk/StamfordArtsClient.scala:StamfordArtsClient.paths	3
 mixed	web/src/main/scala/controllers/ImageLoadBeacon.scala:ImageLoadBeacon.recordOne	3

@@ -99,12 +99,15 @@ final class PolishScraperCatalog(
         filmLabel = msi.filmLabel, otherVenueLocations = msi.otherVenueLocations, monthOrder = msi.monthOrder)
     case PolishVenue.Biletyna(cinema, page) =>
       new BiletynaClient(bnFetch, page, cinema, nationalFeed = Some(biletynaNationalFeed))
-    case PolishVenue.BiletynaHalls(cinema, halls) =>
-      new MultiListingScraper(cinema, halls.map((page, hall) =>
-        new BiletynaClient(bnFetch, page, cinema, room = Some(hall), nationalFeed = Some(biletynaNationalFeed))))
+    case PolishVenue.BiletynaHalls(cinema, halls) => hallsScraper(cinema, halls)
     case PolishVenue.SystemBiletowy(cinema, portal, institution, filmGroup) =>
       new SystemBiletowyClient(http, portal, cinema, titles = titles, filmGroups = filmGroup.toSet, institution = institution)
   }
+
+  /** A biletyna venue with several halls: one client per hall page, each scrape listing under the one cinema. */
+  private def hallsScraper(cinema: models.Cinema, halls: Seq[(BiletynaPlacePage, String)]): CinemaScraper =
+    new MultiListingScraper(cinema, halls.map((page, hall) =>
+      new BiletynaClient(bnFetch, page, cinema, room = Some(hall), nationalFeed = Some(biletynaNationalFeed))))
 
   /** Every Polish venue's scraper, in `venues`' order — each page's scrape order. */
   val scrapers: Seq[CinemaScraper] = venues.map(scraper)
