@@ -55,9 +55,13 @@ class VenuePageIndexHeldSizeSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "hold the pages of a store of 3000 within 3.5 MB (4.35 MB while it held the poster, trailer and badge)" in {
-    val (index, bytes) = tools.costs.HeapMeter.retained { val i = new VenuePageIndex(new ScannedPages(3000)); i.settle(); i }
+    // The heap in use is read after collections, so a spec running beside this one adds to a reading: the least of five is the structure's.
+    val bytes = (1 to 5).map { _ =>
+      val (index, held) = tools.costs.HeapMeter.retained { val i = new VenuePageIndex(new ScannedPages(3000)); i.settle(); i }
+      index.answer(reader, "http://page/2999") should not be empty
+      held
+    }.min
     info(f"held by the index: ${bytes / 1e6}%.2f MB for 3000 pages")
-    index.answer(reader, "http://page/2999") should not be empty
     bytes should be < 3_500_000L
   }
 }
