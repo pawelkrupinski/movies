@@ -74,6 +74,8 @@ class SharedMachineStateLintSpec extends AnyFlatSpec with Matchers {
       "asserts the git argv a recording seam was handed (init, fetch, checkout): no git runs and no repository is built",
     "scripts/ci/identity_family_nightly_test.py" ->
       "a fake `git` first on the tool's PATH that exits 0 (the cached commit is never fetched): no repository is built or run",
+    "scripts/ci/identity_drift_check_test.py" ->
+      "a fake `git` first on the tool's PATH failing its fetches, else exec'ing the real one under the harness's isolated environment: the tool's own git calls, in its scratch clone",
   )
 
   /** file → why a fixed temp path written in it is not a shared file. */
