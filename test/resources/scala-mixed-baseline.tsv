@@ -86,7 +86,6 @@ mixed	worker/src/main/scala/services/tasks/CachingTaskQueue.scala:CachingTaskQue
 mixed	worker/src/main/scala/services/tasks/ChunkScrapePlanner.scala:ChunkScrapePlanner.planLogged	3
 mixed	worker/src/main/scala/services/tasks/ChunkScrapeStore.scala:ChunkScrapeStore.markPlanIncomplete	3
 mixed	worker/src/main/scala/services/tasks/ChunkSlices.scala:ChunkSlices.read	3
-mixed	worker/src/main/scala/services/tasks/PremiereRatingWatch.scala:PremiereRatingWatch.current	4
 mixed	worker/src/main/scala/services/tasks/ProxyParking.scala:ProxyParking.releaseIfRecovered	3
 mixed	worker/src/main/scala/services/tasks/ScrapeEnqueuer.scala:ScrapeEnqueuer.enqueueUpTo	3
 mixed	worker/src/main/scala/services/tasks/TaskDispatch.scala:TaskDispatch.run	3

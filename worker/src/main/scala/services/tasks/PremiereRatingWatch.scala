@@ -3,7 +3,7 @@ package services.tasks
 import java.time.{Clock, Instant, LocalDate}
 
 import scala.concurrent.duration.*
-import scala.util.{Failure, Success, Try}
+import scala.util.Try
 
 import models.Country
 import play.api.Logging
@@ -56,12 +56,9 @@ final class PremiereRatingWatch(
     val now = clock.instant()
     held.get(!_.exists { case (at, _) => now.isBefore(at.plusMillis(rebuildEvery.toMillis)) }) {
       // A rebuild that fails keeps the last set, as of now: the next is tried a full period later, not at every ask.
-      val keys = Try(build(now)) match {
-        case Success(built)     => built
-        case Failure(exception) =>
-          logger.error(s"[${country.code}] premiere rating watch rebuild failed: ${exception.getMessage}")
-          held.peek.map(_._2).getOrElse(Set.empty)
-      }
+      val built = Try(build(now))
+      built.failed.foreach(exception => logger.error(s"[${country.code}] premiere rating watch rebuild failed: ${exception.getMessage}"))
+      val keys = built.getOrElse(held.peek.map(_._2).getOrElse(Set.empty))
       Some(now -> keys)
     }.fold(Set.empty[String])(_._2)
   }

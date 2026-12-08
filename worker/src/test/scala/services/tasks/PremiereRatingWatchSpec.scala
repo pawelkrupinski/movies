@@ -62,6 +62,23 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
     } finally { opened.countDown(); rebuilding.get(bound, java.util.concurrent.TimeUnit.MILLISECONDS); () }
   }
 
+  it should "keep the last set when a rebuild fails, trying again only a full period later" in {
+    val clock = new _root_.tools.MutableClock(Instant.parse("2026-10-22T09:00:00Z"))
+    val reads = new java.util.concurrent.atomic.AtomicInteger(0)
+    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer),
+      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    ListingSeed.row(cache, "Jak żyć, żeby nie zwariować")(_.copy(tmdbId = Some(TmdbId), imdbId = Some("tt1"), imdbRating = Some(6.8)))
+    val w = new PremiereRatingWatch(cache, ids => {
+      if (reads.incrementAndGet() > 1) throw new java.io.IOException("mongo down")
+      Map(TmdbId -> Release).view.filterKeys(ids.toSet).toMap
+    }, Country.default, clock)
+    w.awaitingFirstRating(FwKey) shouldBe true                            // the first build
+    clock.advance(java.time.Duration.ofDays(1))                           // stale, and a new day: the dates are read again, and fail
+    w.awaitingFirstRating(FwKey) shouldBe true                            // the last set stands
+    w.awaitingFirstRating(FwKey) shouldBe true
+    reads.get() shouldBe 2                                                // the failed rebuild was not retried at every ask
+  }
+
   it should "leave alone a source that already has a rating" in {
     watch(at("2026-10-23T09:00:00Z")).awaitingFirstRating(ImdbKey) shouldBe false
   }
