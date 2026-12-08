@@ -80,7 +80,7 @@ in prod, so `published` (decorations dropped) is never equal to `measured` and c
 | 4 | a record's interned small values: year / runtime / language `Some`s, country codes | 3.9 MB | 4.5 MB | small: the two decoders |
 | 5 | a `Film`'s 19 lazy caches behind one holder | 2.5 MB | 2.9 MB | small, but one more indirection |
 | 6 | `bestHits`' hits hold their record's own title, original title and year | up to 3.6 MB | up to 4.1 MB | small: one pure function |
-| 7 | the per-film index sets (`reachers`, `filmsByKey`, `reachedByKey`) unboxed | up to 5 MB | up to 5 MB | moderate |
+| 7 | the per-film index sets (`reachers`, `filmsByKey`, `reachedByKey`) unboxed | 8.1 MB (measured, 4.5: `reachedByKey` alone) | 4.4 MB | small: one set type, the node's own array |
 
 probe (stages 1, 2, 4, 5): the MAT field queries of 2.2 over the next dump, base: 2026-12-07 22:31, the field figures of 2.2;
 stage 1 = the cast's `int[][]` + `int[]` (6.94 MB) less one array a cast (230,303 names, 1.12 pairs a name over a 500-array
@@ -88,7 +88,7 @@ sample: 2.46 MB); stage 2 = the leaked forms (2.0 MB on the 1,103 resident recor
 probe (stage 3): `scripts/identity-boot-cost --runs 5` (CPU) and the held-evidence probe of 4.2 (memory), base: 28.4 MB UK /
 19.4 MB DE of `MeasuredListing`s, after: measured in 4.2, not taken.
 probe (stages 4, 6): the MAT `show_retained_set` queries of 4.3 and 4.4 over the 2026-12-07 dumps, base and figures there.
-probe (stage 7): MAT `oql` per field over the dump, base: the 2026-12-07 field figures of 2.1, not yet measured past them.
+probe (stage 7): the MAT `show_retained_set` queries of 4.5 over the 2026-12-07 dumps, base and figures there.
 
 Stage 3 is the largest single cut but reverses a deliberate trade (each region would recompute its nodes' caches), and
 what it frees depends on which caches the corpus's own reads and the title groups' readers (`VenueBacking`) still fill on
@@ -183,5 +183,39 @@ the hits whole. (Keeping only some fields was the table's first idea; a record c
   record; after: not yet measured (the next dump).
 
 Projected with stages 1, 2, 4 and 6: the UK plateau of 434-440 MB about 423-430 MB.
+probe: the worker's `jvm_memory_used_bytes{area="heap",id="G1 Old Gen"}` after a full GC, a week after the deploy, base:
+434-440 MB (2026-12-07), after: not yet measured.
+
+## 4.5 Stage 7: each node's reached films unboxed (the owner, 2026-12-08: "7 if 3 disappoints")
+
+The table's three index sets, measured one by one before building anything, were not what their names suggested:
+
+- `reachedByKey` (per title key, each node's reached films) held `live.reached.toSet`: a boxed `Set[Int]` per node, made
+  from the node's own unboxed array. 8.07 MB UK (156,725 `Integer`s, 52,018 trie nodes) and 4.37 MB DE; MAT's field
+  figure missed it, the sets being shared with the `reachedView` and the slices that read them.
+- `filmsByKey`: 5.0 MB UK, but its keys (strings) and map nodes are most of it; the boxing is 1.35 MB (39,743 `Integer`s),
+  95% of the sets one film (`Set1`, 32 B with its `Integer`). An array set is 40 B for one member: NOT TAKEN, it would grow.
+- `reachers`: a set of node keys a film, references, nothing boxed: out of this stage.
+
+So stage 7 is `reachedByKey` alone: a node holds its reached films as a `tools.SortedIntSet` (one ascending `int[]`, a
+binary-search `contains`), and `reachedByKey` files that instance itself. It equals, and content-hashes as
+(`ContentHash`: sets order-free by member), the `Set[Int]` it replaces, so the slices, their digests and every
+decision read the same values; `billedFilms` reads the members ascending, the order the node's `Seq` gave.
+
+- test: `LiveCorpusSpec` "hold each node's reached films UNBOXED by title key": over six seeds, no `Integer` held by
+  `reachedByKey` (8-11 a seed before); `SortedIntSetSpec`: equal to and hashing as the `Set[Int]` of its members.
+- measured: probe: `scripts/sbt-warm "identity/testOnly services.identity.LiveCorpusSpec -- -z UNBOXED"`, base: 711ddb0140
+  seed 1 10 `Integer`s, after: 0. In prod: probe: MAT `show_retained_set SELECT OBJECTS n.value FROM
+  scala.collection.mutable.RedBlackTree$Node n WHERE n.value.elem1 != null UNION (SELECT OBJECTS n.value FROM
+  scala.collection.mutable.RedBlackTree$Node n WHERE n.value.rootNode != null)` (the sets valued trees hold: 7,908 UK),
+  base: 2026-12-07 8.07 MB UK / 4.37 MB DE, after: not yet measured (the next dump; about 16 B a node, the set's own
+  object, projected).
+- CPU: probe: `scripts/identity-boot-cost --runs 5`, base: 711ddb0140 resolve 23.12 MB and 18.11 ms a family, boot
+  28.07 MB and 17.80 ms, boot-steady 8.85 MB and 5.99 ms; after: dd65d9f02c resolve 23.12 MB and 17.89 ms, boot 28.08 MB
+  and 18.12 ms, boot-steady 8.84 MB and 6.03 ms (bytes within 0.1%, times within 2%, both ways).
+- `LiveCorpus`'s frozen `fanout` row (13) is left: `SortedIntSet` is data (immutable, no effect), so it moves no
+  collaborator count, and cutting four collaborators is a split of the corpus's refresh steps, not this stage.
+
+Projected with stages 1, 2, 4, 6 and 7: the UK plateau of 434-440 MB about 415-422 MB.
 probe: the worker's `jvm_memory_used_bytes{area="heap",id="G1 Old Gen"}` after a full GC, a week after the deploy, base:
 434-440 MB (2026-12-07), after: not yet measured.
