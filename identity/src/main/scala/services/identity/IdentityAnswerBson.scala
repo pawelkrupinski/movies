@@ -4,7 +4,7 @@ import scala.jdk.CollectionConverters.*
 
 import org.bson.{BsonDocument, BsonDouble, BsonInt32, BsonNull, BsonString, BsonValue}
 import org.mongodb.scala.bson.BsonArray
-import services.identity.measures.Film
+import services.identity.measures.{Film, RecordValues}
 import services.identity.vocabulary.{BsonFields, FilmCast, Hit}
 
 /** A film's record ([[Film]]) as native BSON, EVERY fact of it — the one format every store writes a film in
@@ -43,14 +43,16 @@ object IdentityAnswerBson {
 
   /** A record this format wrote, and nothing else: the agreed films' earlier format (FilmBson's `cast`) was rewritten into
    *  this one (2026-11-21) and is read no more. Read without throwing: a field absent or null is unknown, a day that does
-   *  not parse is none, a popularity stored as any number reads as its double. */
+   *  not parse is none, a popularity stored as any number reads as its double. Its small values are the shared instances
+   *  ([[RecordValues]]). */
   def recordOf(d: BsonDocument): Film =
     Film(d.getString("title").getValue, string(d, "originalTitle"), field(d, "alternativeTitles").fold(Seq.empty[String])(BsonFields.stringsOf),
-      int(d, "year"), int(d, "runtime"), field(d, "directors").map(BsonFields.stringsOf(_)), field(d, "countries").map(BsonFields.stringsOf(_)),
+      RecordValues.number(int(d, "year")), RecordValues.number(int(d, "runtime")), field(d, "directors").map(BsonFields.stringsOf(_)),
+      field(d, "countries").flatMap(codes => RecordValues.countriesOf(BsonFields.stringsOf(codes))),
       field(d, "popularity").map(_.asNumber.doubleValue), int(d, "imdbNumber").getOrElse(0),
       string(d, "released").flatMap(day => scala.util.Try(java.time.LocalDate.parse(day)).toOption), string(d, "releaseCountries"),
       field(d, "alternativeRuntimes").fold(Seq.empty[Int])(BsonFields.intsOf),
-      string(d, "releases"), int(d, "taglineKey").getOrElse(0), string(d, "certificates"), string(d, "originalLanguage").map(_.intern),
+      string(d, "releases"), int(d, "taglineKey").getOrElse(0), string(d, "certificates"), string(d, "originalLanguage").flatMap(RecordValues.language),
       int(d, "genreBits").getOrElse(0),
       field(d, CastField).flatMap(names => FilmCast.ofPairs(names.asArray.getValues.asScala.toSeq.map(BsonFields.intsOf))))
 
@@ -59,7 +61,7 @@ object IdentityAnswerBson {
    *  each one's whole record for four fields was most of what a take-up's hits allocated (docs/design/
    *  corpus-context-persistence.md). */
   def hitOf(id: Int, record: BsonDocument, unknownPopularity: Double): Hit =
-    Hit(id, record.getString("title").getValue, string(record, "originalTitle"), int(record, "year"),
+    Hit(id, record.getString("title").getValue, string(record, "originalTitle"), RecordValues.number(int(record, "year")),
       field(record, "popularity").fold(unknownPopularity)(_.asNumber.doubleValue))
 
   /** `d`'s field `name`, none when it is absent or null. */

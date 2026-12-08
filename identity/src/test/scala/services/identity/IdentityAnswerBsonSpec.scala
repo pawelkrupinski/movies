@@ -41,6 +41,16 @@ class IdentityAnswerBsonSpec extends AnyFlatSpec with Matchers {
     IdentityAnswerBson.filmOf(nulls) shouldBe Some(Film("Klondike", popularity = Some(3.0)))
   }
 
+  // docs/design/identity-model-memory.md, stage 4: a Some per year, runtime and language and a String per country code
+  // were held by each of a corpus's ~35k records
+  it should "share its small values with every equal record: year, runtime, countries, language" in {
+    val stored = IdentityAnswerBson.film(Some(roots)).asDocument
+    val (a, b) = (IdentityAnswerBson.recordOf(stored), IdentityAnswerBson.recordOf(stored))
+    Footprint.unsharedSmallValues(a, b) shouldBe empty
+    IdentityAnswerBson.hitOf(1, stored, 0.0).year should be theSameInstanceAs a.year
+    Footprint.beside(a, b) should be <= 448L
+  }
+
   // FilmBson parsed `released` unguarded: one day that does not parse threw out the whole verdict store's read
   it should "read a day that does not parse as none" in {
     IdentityAnswerBson.filmOf(new BsonDocument("title", BsonString("Klondike")).append("released", BsonString("2022-02-30"))) shouldBe

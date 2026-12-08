@@ -40,8 +40,8 @@ final case class Film(title: String, originalTitle: Option[String] = None, alter
                        *  restrictive one each ("GB=18,US=R", [[Certificates.ofReleaseDates]]); `None` when none is known.
                        *  One string, as [[releases]] is. */
                       certificates: Option[String] = None,
-                      /** TMDB's `original_language`, its ISO 639-1 code ("en", "pl"), interned: every record holds one of a
-                       *  few dozen shared strings, a reference each and no copy; `None` for a record filed before records
+                      /** TMDB's `original_language`, its ISO 639-1 code ("en", "pl"), shared ([[RecordValues]]): every record
+                       *  holds one of a few dozen shared values, a reference each and no copy; `None` for a record filed before records
                        *  kept it, or one TMDB names none for. What a showing billed as subtitled into a language asks of the
                        *  film: is that language its own? */
                       originalLanguage: Option[String] = None,

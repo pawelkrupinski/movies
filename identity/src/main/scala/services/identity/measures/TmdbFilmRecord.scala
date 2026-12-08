@@ -38,10 +38,10 @@ object TmdbFilmRecord {
         title             = title,
         originalTitle     = (localized \ "original_title").asOpt[String],
         alternativeTitles = alternatives.distinct.filterNot(_ == title),
-        year              = clients.TmdbJson.releaseYear(localized),
-        runtime           = runtimes.headOption,
+        year              = RecordValues.number(clients.TmdbJson.releaseYear(localized)),
+        runtime           = RecordValues.number(runtimes.headOption),
         directors         = Option.when(hasCrew)(directors),
-        countries         = Option.when(countries.nonEmpty)(countries),
+        countries         = if (countries.isEmpty) None else RecordValues.countriesOf(countries),
         popularity        = main.flatMap(d => (d \ "popularity").asOpt[Double]).headOption,
         imdbNumber        = imdbId.fold(0)(IdentityMeasures.imdbNumber),
         released          = clients.TmdbJson.releaseDate(localized),
@@ -91,9 +91,9 @@ object TmdbFilmRecord {
   private def unwrapped(answers: Seq[JsValue]): Seq[JsValue] =
     answers.map(js => (js \ "text").asOpt[String].flatMap(t => Try(Json.parse(t)).toOption).getOrElse(js))
 
-  /** TMDB's `original_language` of the film, off the first answer stating one, interned ([[Film.originalLanguage]]). */
+  /** TMDB's `original_language` of the film, off the first answer stating one, shared ([[RecordValues.language]]). */
   def originalLanguage(answers: Seq[JsValue]): Option[String] =
-    unwrapped(answers).flatMap(d => (d \ "original_language").asOpt[String]).map(_.trim).find(_.nonEmpty).map(_.intern)
+    unwrapped(answers).flatMap(d => (d \ "original_language").asOpt[String]).map(_.trim).find(_.nonEmpty).flatMap(RecordValues.language)
 
   /** TMDB's `genres` of the film, off the first answer stating them, as [[Film.genreBits]]; 0 when none does. */
   def genreBits(answers: Seq[JsValue]): Int =
