@@ -164,7 +164,6 @@ class ThrottledHttpFetch(
     val _ = pausedUntil.merge(host, until, (held, asked) => if (asked.isAfter(held)) asked else held)
   }
 
-  protected def next(url: String): HttpFetch = delegate
   protected def around[T](url: String)(call: HttpFetch => T): T = hostOf(url) match {
     case None       => call(delegate) // unparseable host — nothing to gate on
     case Some(host) =>
@@ -211,6 +210,9 @@ class ThrottledHttpFetch(
 
   // Async = cinema-scrape fan-out, not a rate-limited TMDB path — bypass the gate.
   override def getAsync(url: String): java.util.concurrent.CompletableFuture[String] = delegate.getAsync(url)
+
+  /** Where a note about a reply goes: the delegate, never through the gate (it is no request). */
+  protected def next(url: String): HttpFetch = delegate
 }
 
 /** One host's call tally between summaries. Mutable and thread-safe by design —
