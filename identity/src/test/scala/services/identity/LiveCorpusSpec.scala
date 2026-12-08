@@ -49,13 +49,28 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
     val live    = new LiveCorpus(normalizer, PinConstraints(Nil), TitleDecorations.None, slices)
     val random  = new RandomIdentityEvents(listings, lookups, seed)
     random.events.zipWithIndex.flatMap { case (event, step) =>
-      event match {
-        case IdentityEvent.Seen(listings) => live.seen(listings, read)
-        case IdentityEvent.Gone(keys)     => live.gone(keys, read)
-        case IdentityEvent.Answered(c)    => live.answered(c, read)
-      }
+      take(live, event, read)
       differences(live, random.held.values, lookups).headOption.map(d => s"$label, step $step (${event.label}): $d")
     }.nextOption()
+  }
+
+  private def take(live: LiveCorpus, event: IdentityEvent, read: IdentityLookups): Unit = event match {
+    case IdentityEvent.Seen(listings) => live.seen(listings, read)
+    case IdentityEvent.Gone(keys)     => live.gone(keys, read)
+    case IdentityEvent.Answered(c)    => live.answered(c, read)
+  }
+
+  /** What the corpus holds beside its node evidence, after every event of `seed`'s sequence, and the films it holds a
+   *  candidate of: its records, their candidates and its indexes. */
+  private def heldBesideEvidence(seed: Long): (org.openjdk.jol.info.GraphLayout, LiveCorpus, FillingLookups, Set[Int]) = {
+    val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
+    val lookups = FillingLookups.seeded(corpus.lookups, seed)
+    val live    = new LiveCorpus(normalizer, PinConstraints(Nil), TitleDecorations.None)
+    val random  = new RandomIdentityEvents(corpus.listings, lookups, seed)
+    random.events.foreach(take(live, _, lookups))
+    val evidence = random.held.values.flatMap(live.evidenceOf).toSeq
+    val layout   = Footprint.of(live).subtract(Footprint.of((Seq[AnyRef](normalizer, PinConstraints(Nil), TitleDecorations.None) ++ evidence)*))
+    (layout, live, lookups, lookups.namedFilms.filter(live.candidate(_).isDefined))
   }
 
   "the live corpus context" should "equal the whole one on every key after every event" in {
@@ -85,5 +100,20 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
     } shouldBe empty
     prefetched.asScala.map(_._2).max should (be > 0 and be <= slices.records)
     prefetched.asScala.map(_._3).max should (be > 0 and be <= slices.details)
+  }
+
+  it should "hold its records LEAN: no reader leaves title forms on one, and a film with no venue titles has one candidate" in {
+    val titleForm = classOf[services.identity.measures.TitleTextMeasures.TitleForm]
+    val candidate = classOf[services.identity.measures.Candidate]
+    IndependentCases.flatMap(1L to 6L) { seed =>
+      val (layout, live, lookups, films) = heldBesideEvidence(seed)
+      val retitled = films.count(id => live.candidate(id).map(_.film.alternativeTitles) !=
+        lookups.film(id).answered.flatten.map(_.alternativeTitles).orElse(live.candidate(id).map(_ => Nil)))
+      Seq(
+        Option.when(layout.getClassCounts.count(titleForm) > 0)(s"seed $seed: ${layout.getClassCounts.count(titleForm)} title forms held on records"),
+        Option.when(layout.getClassCounts.count(candidate) > films.size + retitled)(
+          s"seed $seed: ${layout.getClassCounts.count(candidate)} candidates held of ${films.size} films, $retitled retitled")
+      ).flatten
+    } shouldBe empty
   }
 }

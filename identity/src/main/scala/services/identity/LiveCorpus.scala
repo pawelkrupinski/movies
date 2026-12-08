@@ -281,12 +281,14 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
     private def recandidate(retitled: mutable.HashSet[Int]): mutable.HashSet[NodeKey] = {
       val billed = mutable.HashSet.empty[NodeKey] ++ rebuilt
       retitled.foreach { id =>
-        val next = base.get(id).map(candidate => candidate.copy(film = IdentityMeasures.withVenueTitles(candidate.film,
-          venueTitlesOf.get(id).fold(Seq.empty[String])(_.values.flatten.toSeq.distinct.sorted))))
-        if (next != candidates.get(id)) {
+        // A film no venue titles is its base candidate itself, not an equal copy of it: one Candidate per record.
+        val next = base.get(id).map(candidate => venueTitlesOf.get(id).fold(candidate)(titles => candidate.copy(film =
+          IdentityMeasures.withVenueTitles(candidate.film, titles.values.flatten.toSeq.distinct.sorted))))
+        // Held even when equal to the one held: the base's own instance, not an equal one an earlier refile made.
+        val held = next.fold(candidates.remove(id))(candidate => candidates.put(id, candidate))
+        if (next != held) {
           def seasonWorksOf(candidate: Candidate) = if (candidate.isFallback) Set.empty[(String, Int)] else StageRelays.seasonWorks(candidate.film)
-          val before = candidates.get(id).toSeq.flatMap(seasonWorksOf)
-          next.fold(candidates.remove(id))(candidate => candidates.put(id, candidate))
+          val before = held.toSeq.flatMap(seasonWorksOf)
           val after  = next.toSeq.flatMap(seasonWorksOf)
           before.foreach(pair => seasonFilms.removeValue(pair, id))
           after.foreach(pair => seasonFilms.addValue(pair, id))
@@ -401,7 +403,7 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
     val keyed  = groups.get(key).toSeq.flatMap(_.valuesIterator.flatMap(_.headOption.map(_._2)))
     val found  = keyed.flatMap(CorpusContext.searchFound(_, query => named.get(query).flatten))
     val next   = (IdentityMeasures.venueTitles(translated, films).toSeq.flatMap { case (id, titles) => titles.map(id -> _) } ++
-      CorpusContext.titlesByFacts(keyed, found, base.get)).groupMap(_._1)(_._2).map { case (id, titles) => id -> titles.distinct.sorted }
+      CorpusContext.titlesByFacts(keyed, found, base.get(_).map(fresh))).groupMap(_._1)(_._2).map { case (id, titles) => id -> titles.distinct.sorted }
     val before = titledBy.getOrElse(key, Set.empty)
     if (next.isEmpty) titledBy.remove(key) else titledBy(key) = next.keySet
     (before ++ next.keys).filter { id =>
