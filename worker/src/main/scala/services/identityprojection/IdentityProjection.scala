@@ -278,17 +278,15 @@ final class IdentityProjection(
     ProjectionTick(resolution, None, run.listed, 0, 0, 0, Some(why), run.phases.all)
   }
 
-  private def resolveAndProject(run: Run, counters: FilmIdCounters): ProjectionTick =
-    Try(run.phases("resolve")(resolve(() => run.read))) match {
-      case Failure(crossing: IdentityResolver.FamilyCrossing) =>
-        refuse(run, IdentityProjectionMetrics.Refusal.Crossing, crossing.getMessage, keep = true)
-      case Failure(other) => throw other
-      case Success(None) =>
-        refuse(run, IdentityProjectionMetrics.Refusal.NotReady, "the identity model is not ready", keep = true)
-      case Success(Some(IdentityProjection.Resolved(modelResolution, held, modelled))) =>
+  private def resolveAndProject(run: Run, counters: FilmIdCounters): ProjectionTick = {
+    val outcome = Try(run.phases("resolve")(resolve(() => run.read)))
+    IdentityProjection.answered(outcome) match {
+      case IdentityProjection.Answered.Refused(reason, why) => refuse(run, reason, why, keep = true)
+      case IdentityProjection.Answered.Ready(IdentityProjection.Resolved(modelResolution, held, modelled)) =>
         adopt(modelled)
         projectResolution(run, counters, planned(run, counters, modelResolution, held))
     }
+  }
 
   /** The resolution as projected, the scope it moved, and the drafts of that scope. */
   private def planned(run: Run, counters: FilmIdCounters, modelResolution: Resolution,
@@ -399,6 +397,20 @@ final class IdentityProjection(
 }
 
 object IdentityProjection {
+
+  /** How the resolve answered: refused (`reason`, and `why`), or `Ready` with its resolution. */
+  enum Answered {
+    case Refused(reason: IdentityProjectionMetrics.Refusal, why: String)
+    case Ready(resolved: Resolved)
+  }
+
+  /** The answer of a resolve that `outcome` is the result of: refused for a family crossing or a model not ready, any other failure thrown on. */
+  def answered(outcome: Try[Option[Resolved]]): Answered = outcome match {
+    case Failure(crossing: IdentityResolver.FamilyCrossing) => Answered.Refused(IdentityProjectionMetrics.Refusal.Crossing, crossing.getMessage)
+    case Failure(other)                                      => throw other
+    case Success(None)                                       => Answered.Refused(IdentityProjectionMetrics.Refusal.NotReady, "the identity model is not ready")
+    case Success(Some(resolved))                             => Answered.Ready(resolved)
+  }
 
   /** A projection's plan before the guard: the resolution as projected (at `at`), its scope, whether it reconciles
    *  (`reconciling`: it projects the whole corpus to; `reconcile`: with a scope to measure its drift against), and the
