@@ -26,13 +26,20 @@ final class RatingRefreshSource(val name: String, refresher: CacheRefresher, cac
     val entries = cache.entries
     val rows    = entries.filter { case (_, record) => record.tmdbId.exists(films) }
     rows.foreach { case (key, _) => links.forget(key.cleanTitle) }
-    val result = refresher.recheck(rows)
-    val moved  = result.changed.getOrElse(0)
-    val failed = result.failed.getOrElse(0)
-    val held   = entries.flatMap(_._2.tmdbId).toSet
-    BulkRefreshResult.counts(walked = rows.size, changed = moved, discovered = result.discovered.getOrElse(0), failed = failed,
-      message = s"${rows.size} rows of ${films.size} films refreshed, $moved ratings moved" +
+    RatingRefreshSource.report(films, entries.flatMap(_._2.tmdbId).toSet, rows.size, refresher.recheck(rows))
+  }
+}
+
+object RatingRefreshSource {
+  /** What the refresh of `films` came to: `rows` re-checked, `result` their tally, and the films no row of the cache
+   *  (whose films are `held`) holds named. */
+  def report(films: Set[Int], held: Set[Int], rows: Int, result: BulkRefreshResult): BulkRefreshResult = {
+    val moved   = result.changed.getOrElse(0)
+    val failed  = result.failed.getOrElse(0)
+    val missing = (films -- held).toSeq.sorted
+    BulkRefreshResult.counts(walked = rows, changed = moved, discovered = result.discovered.getOrElse(0), failed = failed,
+      message = s"$rows rows of ${films.size} films refreshed, $moved ratings moved" +
         (if (failed == 0) "" else s", $failed failed") +
-        (if ((films -- held).isEmpty) "" else s"; no row holds ${(films -- held).toSeq.sorted.mkString(",")}"))
+        (if (missing.isEmpty) "" else s"; no row holds ${missing.mkString(",")}"))
   }
 }

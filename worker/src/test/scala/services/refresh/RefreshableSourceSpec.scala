@@ -147,4 +147,12 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
     asked should contain("https://www.rottentomatoes.com/m/theodyssey")   // the link derived again
     asked should contain(stored)                                           // and the score still read off the row's URL
   }
+
+  it should "report the rows walked, the ratings moved, the failures and the films no row holds" in {
+    val result = BulkRefreshResult.counts(walked = 2, changed = 1, discovered = 0, failed = 1, message = "")
+    val report = RatingRefreshSource.report(Set(1, 2, 999, 7), held = Set(1, 2, 3), rows = 2, result)
+    (report.walked, report.changed, report.failed) shouldBe (Some(2), Some(1), Some(1))
+    report.message shouldBe "2 rows of 4 films refreshed, 1 ratings moved, 1 failed; no row holds 7,999"
+    RatingRefreshSource.report(Set(1), Set(1), 1, BulkRefreshResult.counts(1, 0, 0, 0, "")).message shouldBe "1 rows of 1 films refreshed, 0 ratings moved"
+  }
 }
