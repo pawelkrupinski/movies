@@ -41,7 +41,7 @@ class ChangeStreamReplySizeIntegrationSpec extends AnyFlatSpec with Matchers wit
     val client = tools.ListeningMongo.client(mongoTarget, new Replies)
     val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "stream-replies"))
     try {
-      val screenings = new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
       val seen   = new AtomicInteger
       val demand = new ChangeStreamDemand(ChangeStreamDemand.DefaultWindow)
       val handle = screenings.watchApplied((_, applied) => { seen.incrementAndGet(); applied(); demand.applied() }, demand).get
@@ -53,7 +53,7 @@ class ChangeStreamReplySizeIntegrationSpec extends AnyFlatSpec with Matchers wit
         screenings.replaceFilm("presale|2031", (1 to rows).map { v =>
           s"Venue $v Cinema␟presale" -> ListedShowtimes((1 to 150).map(n => Showtime(start.plusMinutes(n * 37L + v),
             bookingUrl = Some(s"https://tickets.example.com/venue-$v/showtime/$n?seats=select&format=imax"))), None)
-        }.toMap)
+        }.toMap, _root_.tools.SpecClock.PinnedInstant)
         org.scalatest.concurrent.Eventually.eventually(org.scalatest.concurrent.Eventually.timeout(SpecTimeouts.Settle))(seen.get shouldBe rows)
         info(s"largest screenings change-stream reply: ${largest.get} B")
         largest.get should (be > 0L and be <= 1024L * 1024)

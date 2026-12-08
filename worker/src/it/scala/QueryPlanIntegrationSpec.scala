@@ -101,8 +101,8 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
 
   "the film store and its side collections" should "find, write, patch and delete a film by index" in {
     assertIndexed(plansOf("films") { db =>
-      val screenings = new MongoScreeningsRepository(Some(db), clock = _root_.tools.MongoTtlSpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
-      val slots      = new MongoSlotsRepository(Some(db), clock = _root_.tools.MongoTtlSpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      val slots      = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
       val repository = MongoMovies.repository(
         MovieStoreSources(
           Some(db),

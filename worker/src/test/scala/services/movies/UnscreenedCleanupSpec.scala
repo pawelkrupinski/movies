@@ -60,9 +60,9 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
    *  `movie_slots`. The corroborating read has to stitch both back, so a fake wired
    *  without them cannot express what the guard is actually deciding. */
   private def splitRepository(seed: Seq[(String, Option[Int], MovieRecord)] = Seq.empty) = {
-    val slots = new InMemorySlotsRepository(_root_.tools.SpecClock.Pinned)
+    val slots = new InMemorySlotsRepository()
     val repository = new InMemoryMovieRepository(seed,
-      screenings = Some(new InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)), slots = Some(slots), normalizer = titleNormalizer)
+      screenings = Some(new InMemoryScreeningsRepository()), slots = Some(slots), normalizer = titleNormalizer)
     (repository, slots)
   }
 
@@ -140,7 +140,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     // makes the two views disagree.
     val (repository, slots) = splitRepository(Seq(("Filipinana", Some(2026), mkRecord("tt9", Map.empty))))
     val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-    slots.upsertSlot(filmId("Filipinana", Some(2026)), Helios.displayName, cinemaSlot("Filipinana"))
+    slots.upsertSlot(filmId("Filipinana", Some(2026)), Helios.displayName, cinemaSlot("Filipinana"), _root_.tools.SpecClock.PinnedInstant)
 
     val removed = new UnscreenedCleanup(cache, repository, scheduler = tools.DaemonExecutors.scheduler("unscreened-cleanup"), clock = tools.SpecClock.Pinned).removeUnscreened()
 
@@ -197,8 +197,8 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
   it should "KEEP a row a scrape gave a cinema between the cleanup's check and its delete" in {
     lazy val cache: CaffeineMovieCache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
     lazy val repository: InMemoryMovieRepository = new InMemoryMovieRepository(Seq(("Racing", Some(2026), mkRecord("tt8", Map.empty))),
-        screenings = Some(new InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)),
-        slots = Some(new InMemorySlotsRepository(_root_.tools.SpecClock.Pinned)), normalizer = titleNormalizer) {
+        screenings = Some(new InMemoryScreeningsRepository()),
+        slots = Some(new InMemorySlotsRepository()), normalizer = titleNormalizer) {
       private var landed = false
       override def findByKeyChecked(key: models.CacheKey)(using services.evidence.LatestTitleYear) = {
         val read = super.findByKeyChecked(key)

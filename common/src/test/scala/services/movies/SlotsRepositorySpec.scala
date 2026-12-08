@@ -25,7 +25,7 @@ class SlotsRepositorySpec extends AnyFlatSpec with Matchers {
   private def sd(title: String, poster: Option[String] = None) =
     SourceData(title = Some(title), posterUrl = poster)
 
-  private def repo = new InMemorySlotsRepository(_root_.tools.SpecClock.Pinned)
+  private def repo = new InMemorySlotsRepository()
 
   "slotsOf" should "key each slot by its wire form" in {
     SlotsRepository.slotsOf(Map(slotA -> sd("A"), slotB -> sd("B"))).keySet shouldBe
@@ -75,23 +75,23 @@ class SlotsRepositorySpec extends AnyFlatSpec with Matchers {
 
   "the repository" should "store, read back and replace a film's slots" in {
     val r = repo
-    r.replaceFilm("f1", Map("a" -> sd("A"), "b" -> sd("B")))
+    r.replaceFilm("f1", Map("a" -> sd("A"), "b" -> sd("B")), _root_.tools.SpecClock.PinnedInstant)
     r.findForFilm("f1").keySet shouldBe Set("a", "b")
-    r.replaceFilm("f1", Map("a" -> sd("A")))
+    r.replaceFilm("f1", Map("a" -> sd("A")), _root_.tools.SpecClock.PinnedInstant)
     r.findForFilm("f1").keySet shouldBe Set("a")      // "b" pruned as stale
   }
 
   it should "clear every slot when replaced with an empty map" in {
     val r = repo
-    r.replaceFilm("f1", Map("a" -> sd("A")))
-    r.replaceFilm("f1", Map.empty)
+    r.replaceFilm("f1", Map("a" -> sd("A")), _root_.tools.SpecClock.PinnedInstant)
+    r.replaceFilm("f1", Map.empty, _root_.tools.SpecClock.PinnedInstant)
     r.findForFilm("f1") shouldBe empty
   }
 
   it should "upsert and delete one slot without touching the others" in {
     val r = repo
-    r.replaceFilm("f1", Map("a" -> sd("A"), "b" -> sd("B")))
-    r.upsertSlot("f1", "a", sd("A2"))
+    r.replaceFilm("f1", Map("a" -> sd("A"), "b" -> sd("B")), _root_.tools.SpecClock.PinnedInstant)
+    r.upsertSlot("f1", "a", sd("A2"), _root_.tools.SpecClock.PinnedInstant)
     r.findForFilm("f1")("a").title shouldBe Some("A2")
     r.deleteSlot("f1", "b")
     r.findForFilm("f1").keySet shouldBe Set("a")
@@ -99,8 +99,8 @@ class SlotsRepositorySpec extends AnyFlatSpec with Matchers {
 
   it should "keep films apart in findAll and drop only the deleted one" in {
     val r = repo
-    r.replaceFilm("f1", Map("a" -> sd("A")))
-    r.replaceFilm("f2", Map("a" -> sd("Z")))
+    r.replaceFilm("f1", Map("a" -> sd("A")), _root_.tools.SpecClock.PinnedInstant)
+    r.replaceFilm("f2", Map("a" -> sd("Z")), _root_.tools.SpecClock.PinnedInstant)
     r.findAll().keySet shouldBe Set("f1", "f2")
     r.deleteFilm("f1")
     r.findAll().keySet shouldBe Set("f2")
@@ -151,17 +151,17 @@ class SlotsRepositorySpec extends AnyFlatSpec with Matchers {
     val last  = new java.util.concurrent.atomic.AtomicReference[String]("")
     val handle = r.watchApplied((filmId, applied) => { rings.incrementAndGet(); last.set(filmId); applied() }).get
 
-    r.upsertSlot("f1", "a", sd("A"))
+    r.upsertSlot("f1", "a", sd("A"), _root_.tools.SpecClock.PinnedInstant)
     rings.get() shouldBe 1
     last.get()  shouldBe "f1"
 
-    r.upsertSlot("f1", "a", sd("A"))              // identical → no-op, must not ring
+    r.upsertSlot("f1", "a", sd("A"), _root_.tools.SpecClock.PinnedInstant)              // identical → no-op, must not ring
     rings.get() shouldBe 1
 
-    r.upsertSlot("f1", "a", sd("A", Some("p")))   // changed → rings
+    r.upsertSlot("f1", "a", sd("A", Some("p")), _root_.tools.SpecClock.PinnedInstant)   // changed → rings
     rings.get() shouldBe 2
 
-    r.replaceFilm("f1", Map("a" -> sd("A", Some("p")))) // the whole film, unchanged → no ring
+    r.replaceFilm("f1", Map("a" -> sd("A", Some("p"))), _root_.tools.SpecClock.PinnedInstant) // the whole film, unchanged → no ring
     rings.get() shouldBe 2
 
     r.deleteSlot("f1", "absent")                  // nothing to delete → no ring
@@ -171,7 +171,7 @@ class SlotsRepositorySpec extends AnyFlatSpec with Matchers {
     rings.get() shouldBe 3
 
     handle.close()
-    r.upsertSlot("f1", "b", sd("B"))              // unsubscribed → no more rings
+    r.upsertSlot("f1", "b", sd("B"), _root_.tools.SpecClock.PinnedInstant)              // unsubscribed → no more rings
     rings.get() shouldBe 3
   }
 

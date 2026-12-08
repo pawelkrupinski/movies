@@ -37,8 +37,8 @@ class MovieRepositoryUpdatedSinceIntegrationSpec extends AnyFlatSpec with Matche
 
   "the movies collection" should "index updatedAt and scan the rows written after an instant, stitched" in
     tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, "updated-since") { db =>
-      val screenings = new MongoScreeningsRepository(Some(db), clock = clock, stopwatch = _root_.tools.Stopwatch.System)
-      val slots      = new MongoSlotsRepository(Some(db), clock = clock, stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      val slots      = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
       val repository = MongoMovies.watched(
         MovieStoreSources(
           Some(db),

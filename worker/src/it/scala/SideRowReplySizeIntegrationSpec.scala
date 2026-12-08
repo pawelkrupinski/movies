@@ -46,19 +46,19 @@ class SideRowReplySizeIntegrationSpec extends AnyFlatSpec with Matchers with too
     val client  = tools.ListeningMongo.client(mongoTarget, replies)
     val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "side-row-replies"))
     try {
-      val screenings = new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
-      val slots      = new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      val slots      = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
       val start      = java.time.LocalDateTime.parse("2031-06-12T10:00")
       // As a wide release's rows are: a fortnight of showtimes a venue, each with its booking link (~2 KB a row).
       val listed = (1 to Venues).map { v =>
         s"Venue $v Cinema 16␟verity" -> ListedShowtimes((1 to 14).map(n => Showtime(start.plusHours(n * 9L + v % 7),
           bookingUrl = Some(s"https://tickets.example-cinemas.com/purchase/venue-$v/showtime/${v * 100 + n}?format=standard&seats=select"))), None)
       }.toMap
-      screenings.replaceFilm("verity|2026", listed)
+      screenings.replaceFilm("verity|2026", listed, _root_.tools.SpecClock.PinnedInstant)
       slots.replaceFilm("verity|2026", listed.keys.map(k => k -> SourceData(title = Some("Verity"), rawTitle = Some("VERITY"),
         releaseYear = Some(2026), director = Seq("Michael Showalter"), cast = Seq("Anne Hathaway", "Dakota Johnson", "Josh Hartnett"),
         posterUrl = Some(s"https://images.example-cinemas.com/posters/verity-${k.length}.jpg"),
-        filmUrl = Some(s"https://www.example-cinemas.com/movies/verity-${k.hashCode.abs}"))).toMap)
+        filmUrl = Some(s"https://www.example-cinemas.com/movies/verity-${k.hashCode.abs}"))).toMap, _root_.tools.SpecClock.PinnedInstant)
       replies.reset()
       screenings.findListedForFilmChecked("verity|2026").answered.map(_.size) shouldBe Some(Venues)
       screenings.findForFilmsChecked(Set("verity|2026")).answered.map(_.values.map(_.size).sum) shouldBe Some(Venues)
@@ -75,14 +75,14 @@ class SideRowReplySizeIntegrationSpec extends AnyFlatSpec with Matchers with too
     val client  = tools.ListeningMongo.client(mongoTarget, replies)
     val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "presale-replies"))
     try {
-      val screenings = new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
       val start      = java.time.LocalDateTime.parse("2031-12-17T10:00")
       // ~55 KB a row, as the widest US presale's venues: 500 showtimes each.
       val listed = (1 to 400).map { v =>
         s"Venue $v Cinema 24\u241fpresale" -> ListedShowtimes((1 to 500).map(n => Showtime(start.plusMinutes(n * 15L + v),
           bookingUrl = Some(s"https://tickets.example.com/venue-$v/$n"))), None)
       }.toMap
-      screenings.replaceFilm("presale|2031", listed)
+      screenings.replaceFilm("presale|2031", listed, _root_.tools.SpecClock.PinnedInstant)
       replies.reset()
       screenings.findListedForFilmChecked("presale|2031").answered.map(_.size) shouldBe Some(listed.size)
       screenings.findForFilmsChecked(Set("presale|2031")).answered.map(_.values.map(_.size).sum) shouldBe Some(listed.size)
@@ -94,12 +94,12 @@ class SideRowReplySizeIntegrationSpec extends AnyFlatSpec with Matchers with too
 
   "a film's row-size estimate" should "be let go once the film has no rows left" in {
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "rowsize-forget") { db =>
-      val screenings = new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
       val rows = Map("Venue 1 Cinema\u241ffilm" -> ListedShowtimes(Seq(Showtime(java.time.LocalDateTime.parse("2031-06-12T10:00"), None)), None))
-      Seq("deleted", "emptied", "pruned").foreach(film => screenings.replaceFilm(film, rows))
+      Seq("deleted", "emptied", "pruned").foreach(film => screenings.replaceFilm(film, rows, _root_.tools.SpecClock.PinnedInstant))
       Seq("deleted", "emptied", "pruned").foreach(film => withClue(film)(screenings.knowsRowsOf(film) shouldBe true))
       screenings.deleteFilm("deleted")
-      screenings.replaceFilm("emptied", Map.empty)
+      screenings.replaceFilm("emptied", Map.empty, _root_.tools.SpecClock.PinnedInstant)
       screenings.deleteFilms(Set("pruned"))
       Seq("deleted", "emptied", "pruned").foreach(film => withClue(film)(screenings.knowsRowsOf(film) shouldBe false))
     }

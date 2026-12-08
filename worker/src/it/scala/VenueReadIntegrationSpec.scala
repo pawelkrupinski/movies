@@ -27,8 +27,8 @@ class VenueReadIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
         MovieStoreSources(
           Some(db),
           _root_.tools.SpecClock.Pinned,
-          screenings = Some(new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
-          slots = Some(new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
+          screenings = Some(new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
+          slots = Some(new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
           normalizer = titleNormalizer,
           stopwatch = _root_.tools.Stopwatch.System))
       repository.upsert("Anora", Some(2024), MovieRecord(tmdbId = Some(1064213), data = Map[Source, SourceData](
@@ -47,19 +47,19 @@ class VenueReadIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
 
   it should "decline when a venue's showtimes row has no slot row beside it" in {
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "venue-read-orphan") { db =>
-      val screenings = new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
       val repository = MongoMovies.repository(
         MovieStoreSources(
           Some(db),
           _root_.tools.SpecClock.Pinned,
           screenings = Some(screenings),
-          slots = Some(new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
+          slots = Some(new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
           normalizer = titleNormalizer,
           stopwatch = _root_.tools.Stopwatch.System))
       repository.upsert("Anora", Some(2024), MovieRecord(tmdbId = Some(1064213), data = Map[Source, SourceData](
         CinemaShowing(KinoApollo, "anora") -> SourceData(title = Some("Anora"), showtimes = Seq(at(20))))))
       val id = repository.findAll().head.id
-      screenings.upsertSlot(id.value, CinemaShowing(KinoApollo, "orphan").displayName, ListedShowtimes(Seq(at(9)), None))
+      screenings.upsertSlot(id.value, CinemaShowing(KinoApollo, "orphan").displayName, ListedShowtimes(Seq(at(9)), None), _root_.tools.SpecClock.PinnedInstant)
       repository.readVenues(id.value, Set(KinoApollo)) shouldBe None
     }
   }

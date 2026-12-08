@@ -26,8 +26,8 @@ class AmbientMovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers wi
         MovieStoreSources(
           Some(db),
           _root_.tools.SpecClock.Pinned,
-          screenings = Some(new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
-          slots = Some(new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
+          screenings = Some(new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
+          slots = Some(new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
           normalizer = titleNormalizer,
           stopwatch = _root_.tools.Stopwatch.System))
       worker.upsert("Anora", Some(2024), MovieRecord(tmdbId = Some(1064213), data = Map[Source, SourceData](

@@ -19,8 +19,8 @@ class ProjectedPatchIntegrationSpec extends AnyFlatSpec with Matchers with tools
         val opened    = scala.collection.mutable.ListBuffer.empty[MongoMovieRepository]
         def world(): ProjectedPatchCheck.World = {
           val db         = databases.dequeue()
-          val screenings = new CountingScreeningsRepository(new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System))
-          val slots      = new CountingSlotsRepository(new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System))
+          val screenings = new CountingScreeningsRepository(new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System))
+          val slots      = new CountingSlotsRepository(new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System))
           val repository = MongoMovies.watched(
             MovieStoreSources(
               Some(db),

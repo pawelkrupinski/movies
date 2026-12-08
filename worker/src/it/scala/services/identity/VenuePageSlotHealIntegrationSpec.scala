@@ -48,8 +48,8 @@ class VenuePageSlotHealIntegrationSpec extends AnyFlatSpec with Matchers with to
         MovieStoreSources(
           Some(db),
           clock,
-          screenings = Some(new MongoScreeningsRepository(Some(db), clock = clock, stopwatch = _root_.tools.Stopwatch.System)),
-          slots = Some(new MongoSlotsRepository(Some(db), clock = clock, stopwatch = _root_.tools.Stopwatch.System)),
+          screenings = Some(new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
+          slots = Some(new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
           normalizer = ProjectionWorld.normalizer,
           stopwatch = _root_.tools.Stopwatch.System))
       val pages = new MongoVenuePageStore(db)

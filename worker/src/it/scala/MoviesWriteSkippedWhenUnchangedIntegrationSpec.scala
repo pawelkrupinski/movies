@@ -61,8 +61,8 @@ class MoviesWriteSkippedWhenUnchangedIntegrationSpec extends AnyFlatSpec with Ma
     MovieStoreSources(
       Some(db),
       java.time.Clock.systemUTC(),
-      screenings = Some(new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)),
-      slots      = Some(new MongoSlotsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)),
+      screenings = Some(new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
+      slots      = Some(new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
       normalizer = titleNormalizer,
       stopwatch = _root_.tools.Stopwatch.System))
 

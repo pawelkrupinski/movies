@@ -72,7 +72,7 @@ class SlotsWatchProjectionIntegrationSpec extends AnyFlatSpec with Matchers with
         // venue stays invisible. That is correct, and asserted so the final assertion can only be
         // satisfied by the slot write itself.
         val seenBefore = dispatched.get()
-        screenings.upsertSlot(id, KinoLuna.displayName, ListedShowtimes(Seq(Showtime(when.plusHours(1), None)), None))
+        screenings.upsertSlot(id, KinoLuna.displayName, ListedShowtimes(Seq(Showtime(when.plusHours(1), None)), None), _root_.tools.SpecClock.PinnedInstant)
         withClue("the screenings cursor never delivered the second venue's row: ") {
           Eventually.poll()(dispatched.get() > seenBefore) shouldBe true
         }
@@ -81,7 +81,7 @@ class SlotsWatchProjectionIntegrationSpec extends AnyFlatSpec with Matchers with
         // Step two, THE DEFECT: the venue's slot arrives last, and nothing else about the film
         // moves — no `movies` write, no `screenings` write, and a repertory film never writes
         // either again. Only a cursor on `movie_slots` can carry this to the projector.
-        slots.upsertSlot(id, KinoLuna.displayName, SourceData(title = Some(title)))
+        slots.upsertSlot(id, KinoLuna.displayName, SourceData(title = Some(title)), _root_.tools.SpecClock.PinnedInstant)
         withClue(s"the slot row for ${KinoLuna.displayName} landed after the film's last projection and " +
                  "nothing re-projected the film, so the venue never reaches the site: ") {
           Eventually.poll()(venueRows(KinoLuna).nonEmpty) shouldBe true

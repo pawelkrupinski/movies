@@ -21,7 +21,7 @@ class WholeRecordUpsertUnreachableSpec extends AnyFlatSpec with Matchers with Be
   override protected def afterAll(): Unit = try client.close() finally super.afterAll()
 
   "upsert" should "report the failure and write no slot when the collision pre-check cannot be read" in {
-    val slots = new InMemorySlotsRepository(_root_.tools.SpecClock.Pinned)
+    val slots = new InMemorySlotsRepository()
     val repository = MongoMovies.repository(
       MovieStoreSources(
         sharedDb   = Some(client.getDatabase("unreachable")),

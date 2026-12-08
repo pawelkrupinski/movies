@@ -34,9 +34,9 @@ class VenueRosterSpec extends AnyFlatSpec with Matchers {
   }
 
   "A roster-scoped slots store" should "not write a slot under a foreign venue" in {
-    val slots = new InMemorySlotsRepository(_root_.tools.SpecClock.Pinned, roster = roster)
-    slots.replaceFilm(film, Map(polish -> SourceData(title = Some("Odyseja")), foreign -> SourceData(title = Some("The Odyssey"))))
-    slots.upsertSlot(film, CinemaShowing(UkRoster("CineworldFeltham"), "other").displayName, SourceData(title = Some("Other")))
+    val slots = new InMemorySlotsRepository(roster = roster)
+    slots.replaceFilm(film, Map(polish -> SourceData(title = Some("Odyseja")), foreign -> SourceData(title = Some("The Odyssey"))), _root_.tools.SpecClock.PinnedInstant)
+    slots.upsertSlot(film, CinemaShowing(UkRoster("CineworldFeltham"), "other").displayName, SourceData(title = Some("Other")), _root_.tools.SpecClock.PinnedInstant)
     slots.findForFilm(film).keySet shouldBe Set(polish)
   }
 
@@ -51,15 +51,15 @@ class VenueRosterSpec extends AnyFlatSpec with Matchers {
   }
 
   "A roster-scoped screenings store" should "not write showtimes under a foreign venue" in {
-    val screenings = new InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned, roster = roster)
-    screenings.replaceFilm(film, Map(polish -> ListedShowtimes(tomorrow, None), foreign -> ListedShowtimes(tomorrow, None)))
-    screenings.upsertSlot(film, CinemaShowing(UkRoster("CineworldFeltham"), "other").displayName, ListedShowtimes(tomorrow, None))
+    val screenings = new InMemoryScreeningsRepository(roster = roster)
+    screenings.replaceFilm(film, Map(polish -> ListedShowtimes(tomorrow, None), foreign -> ListedShowtimes(tomorrow, None)), _root_.tools.SpecClock.PinnedInstant)
+    screenings.upsertSlot(film, CinemaShowing(UkRoster("CineworldFeltham"), "other").displayName, ListedShowtimes(tomorrow, None), _root_.tools.SpecClock.PinnedInstant)
     screenings.findForFilm(film).keySet shouldBe Set(polish)
   }
 
   "An unrestricted store" should "write every venue, as before" in {
-    val slots = new InMemorySlotsRepository(_root_.tools.SpecClock.Pinned)
-    slots.replaceFilm(film, Map(polish -> SourceData(title = Some("Odyseja")), foreign -> SourceData(title = Some("The Odyssey"))))
+    val slots = new InMemorySlotsRepository()
+    slots.replaceFilm(film, Map(polish -> SourceData(title = Some("Odyseja")), foreign -> SourceData(title = Some("The Odyssey"))), _root_.tools.SpecClock.PinnedInstant)
     slots.findForFilm(film).keySet shouldBe Set(polish, foreign)
   }
 }

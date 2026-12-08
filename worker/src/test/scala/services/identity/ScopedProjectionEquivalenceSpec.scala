@@ -133,8 +133,8 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
 
   // Production's storage shape: showtimes in `screenings`, venue slots in `movie_slots`.
   private def world(s: Scenario, scopedBetweenWhole: Int, clock: Clock = clock, memo: Long => VenueSlotMemo = new VenueSlotMemo(_)) =
-    new ProjectionWorld(new InMemoryMovieRepository(screenings = Some(new services.movies.InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)),
-      slots = Some(new services.movies.InMemorySlotsRepository(_root_.tools.SpecClock.Pinned)), normalizer = normalizer) {
+    new ProjectionWorld(new InMemoryMovieRepository(screenings = Some(new services.movies.InMemoryScreeningsRepository()),
+      slots = Some(new services.movies.InMemorySlotsRepository()), normalizer = normalizer) {
         override def upsert(film: models.FilmId, key: CacheKey, e: MovieRecord): services.movies.WriteOutcome =
           if (e.tmdbId.exists(s.declining)) services.movies.WriteOutcome.Declined("store refused") else super.upsert(film, key, e)
       }, venues, clock, s.resolve, s.details, scopedBetweenWhole = scopedBetweenWhole, slotMemoOf = memo)
@@ -461,8 +461,8 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
       // Each world is told of a page that moved once, as the page index tells the projection.
       val unread = scala.collection.mutable.Map.empty[Int, Seq[(Cinema, String)]].withDefaultValue(Nil)
       def pageWorld(between: Int) = new ProjectionWorld(new InMemoryMovieRepository(
-        screenings = Some(new services.movies.InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)),
-        slots = Some(new services.movies.InMemorySlotsRepository(_root_.tools.SpecClock.Pinned)), normalizer = normalizer), venues, clock,
+        screenings = Some(new services.movies.InMemoryScreeningsRepository()),
+        slots = Some(new services.movies.InMemorySlotsRepository()), normalizer = normalizer), venues, clock,
         s.resolve, s.details, scopedBetweenWhole = between, pages = facts,
         pagesMoved = () => { val taken = unread(between); unread(between) = Nil; if (taken.isEmpty) Some(Nil) else tell(taken) })
       val (scoped, whole) = (pageWorld(IdentityProjection.ScopedBetweenWhole), pageWorld(0))
@@ -561,8 +561,8 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     // No period comes back for them: the trigger tries an unsettled projection again (`EventTrigger.retry`).
     val s = new Scenario(new Random(3))
     var broken = false
-    val w = new ProjectionWorld(new InMemoryMovieRepository(screenings = Some(new services.movies.InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)),
-      slots = Some(new services.movies.InMemorySlotsRepository(_root_.tools.SpecClock.Pinned)), normalizer = normalizer), venues, clock,
+    val w = new ProjectionWorld(new InMemoryMovieRepository(screenings = Some(new services.movies.InMemoryScreeningsRepository()),
+      slots = Some(new services.movies.InMemorySlotsRepository()), normalizer = normalizer), venues, clock,
       read => if (broken) throw new IllegalStateException("model down") else s.resolve(read), details = (_, _) => None)
     venues.foreach(c => s.programme(c) = Vector.fill(3)(s.listing(c)))
     w.scrape(s.programme.toMap)

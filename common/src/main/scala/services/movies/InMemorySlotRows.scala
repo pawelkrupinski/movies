@@ -1,6 +1,6 @@
 package services.movies
 
-import java.time.{Clock, Instant}
+import java.time.Instant
 import java.util.concurrent.{ConcurrentHashMap, CopyOnWriteArrayList}
 
 import scala.jdk.CollectionConverters.*
@@ -16,14 +16,14 @@ import scala.jdk.CollectionConverters.*
  * fake had, in fact, no ring at all before `movie_slots` grew a cursor. Each mutation
  * answers whether it changed anything and rings only then, OUTSIDE the `compute`.
  *
- * Each row also carries the instant it last genuinely CHANGED, read from `clock` — the
+ * Each row also carries the instant it last genuinely CHANGED, the `at` its writer passes — the
  * in-memory twin of the Mongo rows' `updatedAt`, which the same no-op guards leave alone.
  *
  * Each row is kept as its Mongo store would hand it back: `stored(filmId, slotKey, row)` writes it through the store's
  * codec to BSON and reads it back ([[tools.BsonRoundTrip]]), before the no-op guard compares it.
  *
  */
-final class InMemorySlotRows[A](clock: Clock, stored: (String, String, A) => A) {
+final class InMemorySlotRows[A](stored: (String, String, A) => A) {
   import InMemorySlotRows.FilmRows
 
   // One immutable value per film (its rows and each row's last-change instant), changed only through
@@ -51,24 +51,22 @@ final class InMemorySlotRows[A](clock: Clock, stored: (String, String, A) => A) 
   private def nonEmpty(film: FilmRows[A]): Option[FilmRows[A]] = Option.when(film.rows.nonEmpty)(film)
 
   /** Set a film's rows to EXACTLY `rows` — an empty map removes the film. */
-  def replaceFilm(filmId: String, written: Map[String, A]): Unit = {
+  def replaceFilm(filmId: String, written: Map[String, A], at: Instant): Unit = {
     val rows = written.map { case (k, row) => k -> stored(filmId, k, row) }
-    val at = clock.instant()
     mutate(filmId)(before => nonEmpty(before.getOrElse(FilmRows.empty[A]).replacedBy(rows, at)))
   }
 
-  def upsert(filmId: String, slotKey: String, written: A): Unit = {
+  def upsert(filmId: String, slotKey: String, written: A, at: Instant): Unit = {
     val row = stored(filmId, slotKey, written)
     mutate(filmId) { before =>
       val current = before.getOrElse(FilmRows.empty[A])
-      if (current.rows.get(slotKey).contains(row)) before else Some(current.put(slotKey, row, clock.instant()))
+      if (current.rows.get(slotKey).contains(row)) before else Some(current.put(slotKey, row, at))
     }
   }
 
   /** Replace an EXISTING row with `f` of it; an absent row stays absent. */
-  def updateIfPresent(filmId: String, slotKey: String)(f: A => A): Unit =
-    val now = clock.instant()
-    mutate(filmId)(before => FilmRows.replacedIfPresent(before, slotKey, row => stored(filmId, slotKey, f(row)), now))
+  def updateIfPresent(filmId: String, slotKey: String, at: Instant)(f: A => A): Unit =
+    mutate(filmId)(before => FilmRows.replacedIfPresent(before, slotKey, row => stored(filmId, slotKey, f(row)), at))
 
   def delete(filmId: String, slotKey: String): Unit =
     mutate(filmId)(_.flatMap(current => nonEmpty(FilmRows(current.rows - slotKey, current.stamps - slotKey))))

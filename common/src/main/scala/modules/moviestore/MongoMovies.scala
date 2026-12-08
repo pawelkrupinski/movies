@@ -60,7 +60,7 @@ object MongoMovies {
     val pages  = new MoviesKeysetPages(findAllBatchSize, foreachRecordBatchAttempts, foreachRecordBatchBackoff, decodeFailures)
     val scan   = new StitchedCorpusScan(collection, pages, stitch, normalizer, stopwatch, logger)
     val reads  = new MongoMovieReads(collection, stitch, pages, scan, normalizer, logger)
-    val writes = new MongoMovieWrites(collection, screenings, slots, ScreeningsSplit.slotsForStorage(screenings.isDefined), stamps, writeMetrics,
+    val writes = new MongoMovieWrites(collection, screenings, slots, ScreeningsSplit.slotsForStorage(screenings.isDefined), stamps, clock, writeMetrics,
       dottedReplaceRead(storedDocument(normalizer, clock)), logger)
     Parts(() => collection, reads, writes, stamps)
   }

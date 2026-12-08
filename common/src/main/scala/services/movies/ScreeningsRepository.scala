@@ -77,18 +77,19 @@ trait ScreeningsRepository extends SlotKeyedRows {
    *  `MovieRepository.upsert` has it in hand from the re-stitch, on the hottest write path
    *  in the system. `None` means "read it yourself"; passing a map from a read that FAILED
    *  would have every row look new and be trusted, so a failed read must pass `None`. */
-  def replaceFilm(filmId: String, slots: Map[String, ListedShowtimes],
+  def replaceFilm(filmId: String, slots: Map[String, ListedShowtimes], at: Instant,
                   stored: Option[Map[String, ListedShowtimes]] = None): WriteOutcome
 
   /** Upsert one slot's showtimes — the per-slot patch write path
-   *  (`MovieRepository.updateIfPresent`). */
-  def upsertSlot(filmId: String, slotKey: String, row: ListedShowtimes): WriteOutcome
+   *  (`MovieRepository.updateIfPresent`). `at` is the instant its row is stamped with: the caller's one reading of
+   *  the clock for the whole update. */
+  def upsertSlot(filmId: String, slotKey: String, row: ListedShowtimes, at: Instant): WriteOutcome
 
   /** Move one slot's stored row onto `listingKey`, leaving its showtimes as they are — the
    *  per-slot patch's answer to a listing key that moved under showtimes it may not hold (see
    *  [[ScreeningsSplit.writesFor]]). Idempotent, and a no-op when the row does not exist:
    *  a restamp never creates a row. */
-  def restampSlot(filmId: String, slotKey: String, listingKey: ListingKey): WriteOutcome
+  def restampSlot(filmId: String, slotKey: String, listingKey: ListingKey, at: Instant): WriteOutcome
 }
 
 /**
@@ -97,12 +98,12 @@ trait ScreeningsRepository extends SlotKeyedRows {
  * grouping, and a change ring that fires only on a real change — all of it
  * [[InMemorySlotRows]], the store its `movie_slots` twin is built on too.
  */
-class InMemoryScreeningsRepository(clock: java.time.Clock,
-                                   roster: VenueRoster = VenueRoster.Unrestricted) extends ScreeningsRepository with InMemorySlotKeyedRows[ListedShowtimes] {
+class InMemoryScreeningsRepository(roster: VenueRoster = VenueRoster.Unrestricted) extends ScreeningsRepository with InMemorySlotKeyedRows[ListedShowtimes] {
 
-  protected val rows = new InMemorySlotRows[ListedShowtimes](clock, (filmId, slotKey, row) =>
+  protected val rows = new InMemorySlotRows[ListedShowtimes]((filmId, slotKey, row) =>
+    // The round trip keeps the listed showtimes only: the row's `updatedAt` is dropped, so the instant it is built with is moot.
     tools.BsonRoundTrip.throughCodec(MovieCodecs.registry.get(classOf[StoredScreeningsDto]))(
-      StoredScreeningsDto.of(filmId, slotKey, row, clock.instant())).listed)
+      StoredScreeningsDto.of(filmId, slotKey, row, Instant.EPOCH)).listed)
 
   def findListedForFilmChecked(filmId: String): tools.ReadOutcome[Map[String, ListedShowtimes]] = tools.ReadOutcome.Answered(rows.forFilm(filmId))
 
@@ -110,19 +111,19 @@ class InMemoryScreeningsRepository(clock: java.time.Clock,
 
   // `stored` is ignored: this store's rows are already in memory, so re-reading them is free
   // and the parameter exists only to honour the trait.
-  def replaceFilm(filmId: String, slots: Map[String, ListedShowtimes],
+  def replaceFilm(filmId: String, slots: Map[String, ListedShowtimes], at: Instant,
                   stored: Option[Map[String, ListedShowtimes]] = None): WriteOutcome = {
-    rows.replaceFilm(filmId, roster.writable(ScreeningsRepository.Collection, filmId, rows.forFilm(filmId), slots))
+    rows.replaceFilm(filmId, roster.writable(ScreeningsRepository.Collection, filmId, rows.forFilm(filmId), slots), at)
     WriteOutcome.Written   // an in-memory store cannot fail to write
   }
 
-  def upsertSlot(filmId: String, slotKey: String, row: ListedShowtimes): WriteOutcome = {
-    if (roster.admitsWrite(ScreeningsRepository.Collection, filmId, slotKey)) rows.upsert(filmId, slotKey, row)
+  def upsertSlot(filmId: String, slotKey: String, row: ListedShowtimes, at: Instant): WriteOutcome = {
+    if (roster.admitsWrite(ScreeningsRepository.Collection, filmId, slotKey)) rows.upsert(filmId, slotKey, row, at)
     WriteOutcome.Written
   }
 
-  def restampSlot(filmId: String, slotKey: String, listingKey: ListingKey): WriteOutcome = {
-    rows.updateIfPresent(filmId, slotKey)(_.copy(listingKey = Some(listingKey)))
+  def restampSlot(filmId: String, slotKey: String, listingKey: ListingKey, at: Instant): WriteOutcome = {
+    rows.updateIfPresent(filmId, slotKey, at)(_.copy(listingKey = Some(listingKey)))
     WriteOutcome.Written
   }
 }
@@ -190,8 +191,6 @@ object StoredScreeningsDto {
  */
 class MongoScreeningsRepository(
   sharedDb: Option[MongoDatabase],
-  // The composition root's clock: what each row's `updatedAt` is stamped with.
-  clock:     java.time.Clock,
   // The composition root's monotonic clock: the change stream's resume-token throttle and decoder log time on it.
   stopwatch: tools.Stopwatch,
   // Cursor page size for the keyset-paged full-collection scan in `findAll`. Caps how
@@ -293,10 +292,9 @@ class MongoScreeningsRepository(
    *     in the oplog with a fresh `updatedAt`, rings the change stream, and buys a projection.
    *
    *  ORDERED, so the upserts land before the delete exactly as they did ([[MongoSlotKeyedRows.replaceFilmRows]]). */
-  def replaceFilm(filmId: String, slots: Map[String, ListedShowtimes],
+  def replaceFilm(filmId: String, slots: Map[String, ListedShowtimes], at: Instant,
                   stored: Option[Map[String, ListedShowtimes]] = None): WriteOutcome = rowsCollection.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
     write("replaceFilm", s"ScreeningsRepository.replaceFilm($filmId)") {
-      val now     = clock.instant()
       // Rewrite only the rows that MOVED. One indexed read on `filmId` — the same read the
       // delete half used to make before it became a server-side predicate — buys the whole
       // saving, because the redundant rows are not merely wasted writes: each one rings this
@@ -317,13 +315,13 @@ class MongoScreeningsRepository(
       // rows that never landed. The documented canary for a broken guard is "`written` climbing
       // under a flat scrape rate" -- exactly the shape a Mongo incident would have forged.
       metrics.recordWrite(ScreeningsMetrics.Outcome.Unchanged, slots.size - changed.size)
-      replaceFilmRows(c, filmId, changed.toSeq.map { case (k, row) => StoredScreeningsDto.of(filmId, k, row, now) }, keep = slots.keySet)
+      replaceFilmRows(c, filmId, changed.toSeq.map { case (k, row) => StoredScreeningsDto.of(filmId, k, row, at) }, keep = slots.keySet)
       metrics.recordWrite(ScreeningsMetrics.Outcome.Written, changed.size)
       WriteOutcome.Written
     }
   }
 
-  def upsertSlot(filmId: String, slotKey: String, row: ListedShowtimes): WriteOutcome = rowsCollection.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
+  def upsertSlot(filmId: String, slotKey: String, row: ListedShowtimes, at: Instant): WriteOutcome = rowsCollection.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
     // Same no-op guard as `replaceFilm`, at the granularity this method works in: a point read
     // on the composite `_id`. A row that is already what we would write must not be written,
     // because the write is what rings the change stream — the trait's contract has always said
@@ -334,7 +332,7 @@ class MongoScreeningsRepository(
       if (storedRow(c, filmId, slotKey).map(_.listed).contains(row))
         metrics.recordWrite(ScreeningsMetrics.Outcome.Unchanged, 1)
       else {
-        replaceRow(c, StoredScreeningsDto.of(filmId, slotKey, row, clock.instant()))
+        replaceRow(c, StoredScreeningsDto.of(filmId, slotKey, row, at))
         metrics.recordWrite(ScreeningsMetrics.Outcome.Written, 1)
       }
       WriteOutcome.Written
@@ -344,12 +342,12 @@ class MongoScreeningsRepository(
   /** ONE conditional `$set`, matched on the row's `_id` AND a `listingKey` other than the new one:
    *  an absent row matches nothing and is not created (no upsert), and an already-stamped row
    *  matches nothing and is not rewritten — so a repeat neither writes nor rings the change stream. */
-  def restampSlot(filmId: String, slotKey: String, listingKey: ListingKey): WriteOutcome = rowsCollection.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
+  def restampSlot(filmId: String, slotKey: String, listingKey: ListingKey, at: Instant): WriteOutcome = rowsCollection.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
     write("restampSlot", s"ScreeningsRepository.restampSlot($filmId,$slotKey)") {
       val key = ListingKey.serialised(listingKey)
       val modified = Await.result(c.updateOne(
         Filters.and(Filters.eq("_id", idOf(filmId, slotKey)), Filters.ne(SlotKeyed.ListingKeyField, key)),
-        Updates.combine(Updates.set(SlotKeyed.ListingKeyField, key), Updates.set("updatedAt", clock.instant()))).toFuture(), 10.seconds).getModifiedCount
+        Updates.combine(Updates.set(SlotKeyed.ListingKeyField, key), Updates.set("updatedAt", at))).toFuture(), 10.seconds).getModifiedCount
       metrics.recordWrite(if (modified > 0) ScreeningsMetrics.Outcome.Written else ScreeningsMetrics.Outcome.Unchanged, 1)
       WriteOutcome.Written
     }

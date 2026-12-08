@@ -234,6 +234,7 @@ class InMemoryMovieRepository(
         s"document already holds its key or its tmdbId=${e.tmdbId.getOrElse("?")} — the film keeps its previous document")
       return WriteOutcome.IdentityHeld
     }
+    val now         = clock.instant()
     val sidesBefore = sideRowsOf(id)
     val stitch = screenings.fold(ScreeningsSplit.ReStitched(e.data, Map.empty, complete = true))(
       ScreeningsSplit.reStitchChecked(_, id, e.data))
@@ -242,11 +243,11 @@ class InMemoryMovieRepository(
     // dropping it on a failed slot write is the one way this migration loses a film's
     // cinemas outright.
     val slotPayload = SlotsRepository.slotsOf(restitched)
-    val slotsWrite  = slots.map(SlotsRepository.applyFilm(_, id, slotPayload))
+    val slotsWrite  = slots.map(SlotsRepository.applyFilm(_, id, slotPayload, now))
     val slotsLanded = slotsWrite.contains(WriteOutcome.Written)
     val dataForMovies = if (slotsLanded) Map.empty[Source, SourceData] else stripFor(restitched)
     val row = StoredMovieRecord(t, y, e.copy(data = dataForMovies), film, Some(storedKey))
-    val screeningsWrite = screenings.map(ScreeningsSplit.applyFilm(_, id, ScreeningsSplit.screeningsOf(restitched), stitch))
+    val screeningsWrite = screenings.map(ScreeningsSplit.applyFilm(_, id, ScreeningsSplit.screeningsOf(restitched), stitch, now))
     upserts.append((t, y, e))
     // An upsert that changes NOTHING writes nothing — `MoviesUpsert.plan`'s rule, the SAME one
     // `MongoMovieRepository.upsert` acts on (6365b8e95: a byte-identical `replaceOne` still
@@ -256,7 +257,6 @@ class InMemoryMovieRepository(
     // per sweep over the fixture corpus while production wrote none. "Nothing" is the movies
     // row AND its side rows: a side change alone still notifies, as the side cursors re-deliver
     // the film in production.
-    val now  = clock.instant()
     val plan = MoviesUpsert.plan(id, storedKey, e, restitched, slotsLanded, stripFor,
       scala.util.Success(previous.map(p => StoredMovieDto.fromDomain(id, p.key(normalizer), p.record, now))), now)
     // Inline showtimes compared too: the document `plan` compares carries none, which is right
@@ -303,10 +303,11 @@ class InMemoryMovieRepository(
         // MongoMovieRepository does (no pure-`updatedAt` no-op event).
         if (patch.isEmpty && showtimeOps.isEmpty && slotOps.isEmpty) true
         else {
+          val now = clock.instant()
           val sideWrites =
-            screenings.toSeq.flatMap(showtimeOps.applyTo(_, id)) ++
+            screenings.toSeq.flatMap(showtimeOps.applyTo(_, id, now)) ++
             slots.toSeq.flatMap(sl => slotOps.map {
-              case (k, Some(sd)) => sl.upsertSlot(id, k, sd)
+              case (k, Some(sd)) => sl.upsertSlot(id, k, sd, now)
               case (k, None)     => sl.deleteSlot(id, k)
             })
           val merged = patch.applyTo(stored.record)

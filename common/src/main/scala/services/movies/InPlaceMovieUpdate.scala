@@ -26,20 +26,21 @@ final class InPlaceMovieUpdate(
   /** Update the stored row of `film` from `before` to `after` — see [[MovieRepository.updateIfPresent]]. */
   def updateIfPresent(film: FilmId, cacheKey: CacheKey, before: MovieRecord, after: MovieRecord): Boolean = {
     val update = UpdatePlan.between(sides, before, after)
+    val at     = sides.clock.instant()
     // `false` for an absent row AND for a failed write — both mean the store does not hold
     // `after`, and `MovieCache.putIfPresent` rolls its copy back on either. A side-collection
     // write that failed counts: its row is what the next identical update retries.
     update.isEmpty || RepositoryWrite.attempt(MovieRepository.Collection, "updateIfPresent",
       s"MovieRepository.updateIfPresent(${cacheKey.cleanTitle}, ${cacheKey.year})", writeMetrics, logger)(
-      writeUpdate(film.value, StoredMovieRecord.keyFor(cacheKey), update)) == WriteOutcome.Written
+      writeUpdate(film.value, StoredMovieRecord.keyFor(cacheKey), update, at)) == WriteOutcome.Written
   }
 
   /** The movies patch, then — once the row is known present — its side-collection deltas. Present when the movies
    *  write matched, OR a side-collection-only change (no movies write, None); false only on Some(0) — the row is
    *  absent, so the side-collection deltas are not applied (no orphan rows) and the row reports not-present. */
-  private def writeUpdate(id: String, key: String, update: UpdatePlan): WriteOutcome =
-    if (!patchMovies(id, key, update.patch).forall(_ > 0)) WriteOutcome.Declined("absent")
-    else update.applySideWrites(id, sides)
+  private def writeUpdate(id: String, key: String, update: UpdatePlan, at: java.time.Instant): WriteOutcome =
+    if (!patchMovies(id, key, update.patch, at).forall(_ > 0)) WriteOutcome.Declined("absent")
+    else update.applySideWrites(id, sides, at)
 
   /** Write the movies half of an update: the documents it matched, or None for a side-collection-only
    *  change, which leaves `movies` alone — `screenings` and `movie_slots` each have a cursor of their
@@ -51,10 +52,10 @@ final class InPlaceMovieUpdate(
    *  MongoDB update-operator paths treat '.' as a nesting separator, so a per-source `$set` on
    *  `sourceData.<displayName>` is rejected when a source's displayName has a dot ("Helios Ostrów
    *  Wlkp."); that patch falls back to [[dottedReplace]]. */
-  private def patchMovies(id: String, key: String, patch: MovieRecordPatch): Option[Long] =
+  private def patchMovies(id: String, key: String, patch: MovieRecordPatch, at: java.time.Instant): Option[Long] =
     Option.when(!patch.isEmpty) {
-      if (patch.data.keysIterator.exists(_.displayName.contains('.'))) dottedReplace(id, key, patch)
-      else Await.result(movies.updateOne(Filters.eq("_id", id), MovieUpdates.of(patch, stamps.next()), new UpdateOptions().upsert(false)).toFuture(), MovieRepository.WriteTimeout)
+      if (patch.data.keysIterator.exists(_.displayName.contains('.'))) dottedReplace(id, key, patch, at)
+      else Await.result(movies.updateOne(Filters.eq("_id", id), MovieUpdates.of(patch, stamps.nextAt(at)), new UpdateOptions().upsert(false)).toFuture(), MovieRepository.WriteTimeout)
         .getMatchedCount
     }
 
@@ -72,12 +73,12 @@ final class InPlaceMovieUpdate(
    *  its `updatedAt` alone — this process's stamps are strictly increasing, but another process's (a
    *  second worker mid-rollout, a script) can equal the one read, and that write would then be taken
    *  for the row as read. On a mismatch the patch is applied again to the document as it now is. */
-  private def dottedReplace(id: String, key: String, patch: MovieRecordPatch): Long =
+  private def dottedReplace(id: String, key: String, patch: MovieRecordPatch, at: java.time.Instant): Long =
     tools.GuardedWrite(MovieRepository.DottedReplaceAttempts)(() => readWhole(id)) { asRead =>
       InPlaceMovieUpdate.dottedReplaceRecord(asRead.map(_.record), patch)
     } { (asRead, merged) =>
       // An absent row decided nothing above, so only a row as read reaches here.
-      asRead.exists(read => sides.replaceIfUnchanged(id, key, merged, read.whole))
+      asRead.exists(read => sides.replaceIfUnchanged(id, key, merged, read.whole, at))
     } match {
       case tools.GuardedWrite.Landed(_)                 => 1L
       case tools.GuardedWrite.Unneeded                  => 0L

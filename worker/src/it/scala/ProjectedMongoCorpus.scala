@@ -17,8 +17,8 @@ import tools.{IntegrationCorpusDatabase, IntegrationMongoTarget}
 final class ProjectedMongoCorpus(db: MongoDatabase) {
   /** The corpus database's name — what an oplog count ([[tools.OplogWrites]]) is scoped to. */
   val databaseName: String = db.name
-  val screenings = new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
-  val slots      = new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
+  val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+  val slots      = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
   val repository = MongoMovies.watched(
     MovieStoreSources(
       Some(db),

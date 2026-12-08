@@ -37,12 +37,12 @@ class MovieRepositoryDuplicateTmdbIdDoesNotOrphanSlotIntegrationSpec extends Any
     super.afterAll()
   }
 
-  private val slots = new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
+  private val slots = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
   private val repository = MongoMovies.repository(
     MovieStoreSources(
       Some(db),
       _root_.tools.SpecClock.Pinned,
-      screenings = Some(new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
+      screenings = Some(new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
       slots      = Some(slots),
       normalizer = titleNormalizer,
       stopwatch = _root_.tools.Stopwatch.System))

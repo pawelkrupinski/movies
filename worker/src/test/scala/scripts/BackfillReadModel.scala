@@ -99,8 +99,8 @@ object BackfillReadModel {
         Some(db),
         clock,
         normalizer = titleNormalizer,
-        screenings = Some(new MongoScreeningsRepository(Some(db), clock = clock, stopwatch = _root_.tools.Stopwatch.System)),
-        slots      = Some(new MongoSlotsRepository(Some(db), clock = clock, stopwatch = _root_.tools.Stopwatch.System)),
+        screenings = Some(new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
+        slots      = Some(new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
         stopwatch = _root_.tools.Stopwatch.System))
 
   def main(args: Array[String]): Unit = {

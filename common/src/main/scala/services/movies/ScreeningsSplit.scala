@@ -65,15 +65,15 @@ object ScreeningsSplit {
    *  - otherwise replace, handing on the rows already read rather than making it read again.
    */
   def applyFilm(screenings: ScreeningsRepository, filmId: String,
-                rows: Map[String, ListedShowtimes], stitch: ReStitched): WriteOutcome =
+                rows: Map[String, ListedShowtimes], stitch: ReStitched, at: java.time.Instant): WriteOutcome =
     filmApplication(rows, stitch) match {
-      case FilmApplication.UpsertEach => upsertEach(screenings, filmId, rows)
-      case FilmApplication.Replace    => screenings.replaceFilm(filmId, rows, Some(stitch.stored))
+      case FilmApplication.UpsertEach => upsertEach(screenings, filmId, rows, at)
+      case FilmApplication.Replace    => screenings.replaceFilm(filmId, rows, at, Some(stitch.stored))
       case FilmApplication.Landed     => WriteOutcome.Written
     }
 
-  private def upsertEach(screenings: ScreeningsRepository, filmId: String, rows: Map[String, ListedShowtimes]): WriteOutcome =
-    WriteOutcome.all(rows.map((slotKey, row) => screenings.upsertSlot(filmId, slotKey, row)))
+  private def upsertEach(screenings: ScreeningsRepository, filmId: String, rows: Map[String, ListedShowtimes], at: java.time.Instant): WriteOutcome =
+    WriteOutcome.all(rows.map((slotKey, row) => screenings.upsertSlot(filmId, slotKey, row, at)))
 
   /** How `rows` reach the store given the stitch read: pure. */
   def filmApplication(rows: Map[String, ListedShowtimes], stitch: ReStitched): FilmApplication =
@@ -204,10 +204,10 @@ final case class ScreeningsWrites(rows: Map[String, Option[ListedShowtimes]], re
   /** The slot keys whose rows go. */
   def deletions: Seq[String] = rows.toSeq.collect { case (slotKey, None) => slotKey }
 
-  def applyTo(screenings: ScreeningsRepository, filmId: String): Seq[WriteOutcome] =
-    upserts.map((slotKey, row) => screenings.upsertSlot(filmId, slotKey, row)) ++
+  def applyTo(screenings: ScreeningsRepository, filmId: String, at: java.time.Instant): Seq[WriteOutcome] =
+    upserts.map((slotKey, row) => screenings.upsertSlot(filmId, slotKey, row, at)) ++
       deletions.map(screenings.deleteSlot(filmId, _)) ++
-      restamps.toSeq.map((slotKey, key) => screenings.restampSlot(filmId, slotKey, key))
+      restamps.toSeq.map((slotKey, key) => screenings.restampSlot(filmId, slotKey, key, at))
 }
 
 /** How a film's screenings rows are applied: slot by slot (the read could not see the whole film), replaced whole, or

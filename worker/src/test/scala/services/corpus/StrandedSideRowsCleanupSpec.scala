@@ -32,12 +32,12 @@ class StrandedSideRowsCleanupSpec extends AnyFlatSpec with Matchers {
   private val tomorrow = Seq(Showtime(_root_.tools.SpecClock.PinnedDay.plusDays(1).atTime(12, 0), bookingUrl = None))
 
   private def repositoryWithStrandedRow() = {
-    val screenings = new InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)
-    val slots      = new InMemorySlotsRepository(_root_.tools.SpecClock.Pinned)
+    val screenings = new InMemoryScreeningsRepository()
+    val slots      = new InMemorySlotsRepository()
     val repository = new InMemoryMovieRepository(screenings = Some(screenings), slots = Some(slots), normalizer = titleNormalizer)
     repository.upsert("Live", Some(2026), MovieRecord(data = Map[Source, SourceData](
       Helios -> SourceData(title = Some("Live"), releaseYear = Some(2026), showtimes = tomorrow))))
-    screenings.upsertSlot("dead|2020", "helios␟dead", ListedShowtimes(tomorrow, None))
+    screenings.upsertSlot("dead|2020", "helios␟dead", ListedShowtimes(tomorrow, None), _root_.tools.SpecClock.PinnedInstant)
     (repository, screenings)
   }
 
@@ -153,7 +153,7 @@ class StrandedSideRowsCleanupSpec extends AnyFlatSpec with Matchers {
       screenings.findForFilm("dead|2020") shouldBe empty
       runStore.claimedIds should have size 1
 
-      screenings.upsertSlot("dead|2020", "helios␟dead", ListedShowtimes(tomorrow, None))
+      screenings.upsertSlot("dead|2020", "helios␟dead", ListedShowtimes(tomorrow, None), clock.instant())
       clock.advance(java.time.Duration.ofHours(6))            // a second boot's tick, the same Thursday
       tick.run()
       (1 to 6).foreach { _ => clock.advance(java.time.Duration.ofDays(1)); tick.run() }   // Friday to Wednesday
@@ -198,8 +198,8 @@ class StrandedSideRowsCleanupSpec extends AnyFlatSpec with Matchers {
   /** What the backstop is a backstop FOR: retiring a film (the identity projection's removal of a
    *  merge's loser, or of a film no venue lists) deletes its side rows at that moment, no sweep run. */
   "retiring a film" should "take its side rows with it, without the sweep" in {
-    val screenings = new InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)
-    val slots      = new InMemorySlotsRepository(_root_.tools.SpecClock.Pinned)
+    val screenings = new InMemoryScreeningsRepository()
+    val slots      = new InMemorySlotsRepository()
     val repository = new InMemoryMovieRepository(screenings = Some(screenings), slots = Some(slots), normalizer = titleNormalizer)
     repository.upsert("Gone", Some(2026), MovieRecord(data = Map[Source, SourceData](
       Helios -> SourceData(title = Some("Gone"), releaseYear = Some(2026), showtimes = tomorrow))))

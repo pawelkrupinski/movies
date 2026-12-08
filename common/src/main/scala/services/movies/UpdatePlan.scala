@@ -12,11 +12,12 @@ private[movies] final case class UpdatePlan(patch: MovieRecordPatch, screenings:
   def slotUpserts: Map[String, SourceData] = slots.collect { case (k, Some(sd)) => k -> sd }
   def slotDeletions: Seq[String]           = slots.collect { case (k, None) => k }.toSeq
 
-  /** The side-collection deltas of an update whose row is present. */
-  def applySideWrites(id: String, sides: WholeRecordUpsert): WriteOutcome =
+  /** The side-collection deltas of an update whose row is present, every row stamped `at`: the update's one reading
+   *  of the clock. */
+  def applySideWrites(id: String, sides: WholeRecordUpsert, at: java.time.Instant): WriteOutcome =
     WriteOutcome.all(
-      sides.screenings.toSeq.flatMap(screenings.applyTo(_, id)) ++
-      sides.slots.toSeq.flatMap(s => s.upsertSlots(id, slotUpserts) +: slotDeletions.map(s.deleteSlot(id, _))))
+      sides.screenings.toSeq.flatMap(screenings.applyTo(_, id, at)) ++
+      sides.slots.toSeq.flatMap(s => s.upsertSlots(id, slotUpserts, at) +: slotDeletions.map(s.deleteSlot(id, _))))
 }
 
 private[movies] object UpdatePlan {

@@ -21,7 +21,7 @@ import tools.contracts.FailsOnPurpose
 
 /** A [[SlotsRepository]] whose reads always fail — empty result, `complete = false`.
  *  Writes still land, so a spec can seed state and then fail only the read. */
-class UnreadableSlotsRepository extends InMemorySlotsRepository(tools.SpecClock.Pinned) with FailsOnPurpose {
+class UnreadableSlotsRepository extends InMemorySlotsRepository() with FailsOnPurpose {
   override def findForFilmChecked(filmId: String): tools.ReadOutcome[Map[String, SourceData]] = UnreadableRepositories.failed
   override def findAllChecked(): tools.ReadOutcome[Map[String, Map[String, SourceData]]]     = UnreadableRepositories.failed
 }
@@ -30,14 +30,14 @@ class UnreadableSlotsRepository extends InMemorySlotsRepository(tools.SpecClock.
  *  `complete = false` — while every write is delegated to `store` so a spec can seed real
  *  screenings and then fail only the read. Decorates rather than extends the in-memory
  *  store so an integration spec can fail the read in front of the REAL Mongo repository. */
-class UnreadableScreeningsRepository(store: ScreeningsRepository = new InMemoryScreeningsRepository(tools.SpecClock.Pinned))
+class UnreadableScreeningsRepository(store: ScreeningsRepository = new InMemoryScreeningsRepository())
   extends ScreeningsRepository with FailsOnPurpose {
   def findListedForFilmChecked(filmId: String): tools.ReadOutcome[Map[String, ListedShowtimes]] = UnreadableRepositories.failed
   def findAll(): Map[String, Map[String, Seq[Showtime]]]                        = store.findAll()
-  def replaceFilm(filmId: String, slots: Map[String, ListedShowtimes],
-                  stored: Option[Map[String, ListedShowtimes]] = None): WriteOutcome    = store.replaceFilm(filmId, slots, stored)
-  def upsertSlot(filmId: String, slotKey: String, row: ListedShowtimes): WriteOutcome   = store.upsertSlot(filmId, slotKey, row)
-  def restampSlot(filmId: String, slotKey: String, listingKey: ListingKey): WriteOutcome = store.restampSlot(filmId, slotKey, listingKey)
+  def replaceFilm(filmId: String, slots: Map[String, ListedShowtimes], at: java.time.Instant,
+                  stored: Option[Map[String, ListedShowtimes]] = None): WriteOutcome    = store.replaceFilm(filmId, slots, at, stored)
+  def upsertSlot(filmId: String, slotKey: String, row: ListedShowtimes, at: java.time.Instant): WriteOutcome   = store.upsertSlot(filmId, slotKey, row, at)
+  def restampSlot(filmId: String, slotKey: String, listingKey: ListingKey, at: java.time.Instant): WriteOutcome = store.restampSlot(filmId, slotKey, listingKey, at)
   def deleteSlot(filmId: String, slotKey: String): WriteOutcome                         = store.deleteSlot(filmId, slotKey)
   def deleteFilm(filmId: String): WriteOutcome                                          = store.deleteFilm(filmId)
   def deleteFilms(filmIds: Set[String]): Long                                   = store.deleteFilms(filmIds)
@@ -74,11 +74,11 @@ object SimulatedWriteFailure {
 /** A [[SlotsRepository]] whose WRITES always fail. The mirror-image guard: `upsert` may
  *  only drop a film's embedded copy once its slots have actually landed, so a store that
  *  reports every write as failed is what proves the embedded copy is kept. */
-class UnwritableSlotsRepository extends InMemorySlotsRepository(tools.SpecClock.Pinned) with FailsOnPurpose {
-  override def replaceFilm(filmId: String, slots: Map[String, SourceData],
+class UnwritableSlotsRepository extends InMemorySlotsRepository() with FailsOnPurpose {
+  override def replaceFilm(filmId: String, slots: Map[String, SourceData], at: java.time.Instant,
                            stored: Option[Map[String, SourceData]] = None): WriteOutcome =
     SimulatedWriteFailure(SlotsRepository.Collection, "replaceFilm")
-  override def upsertSlot(filmId: String, slotKey: String, slot: SourceData): WriteOutcome =
+  override def upsertSlot(filmId: String, slotKey: String, slot: SourceData, at: java.time.Instant): WriteOutcome =
     SimulatedWriteFailure(SlotsRepository.Collection, "upsertSlot")
   override def deleteSlot(filmId: String, slotKey: String): WriteOutcome =
     SimulatedWriteFailure(SlotsRepository.Collection, "deleteSlot")
@@ -98,16 +98,16 @@ class IncompleteScanMovieRepository(delivered: Seq[(String, Option[Int], MovieRe
 /** A [[ScreeningsRepository]] whose WRITES fail. A caller that copies rows to a new id and
  *  then deletes the old ones must verify the copy landed; a Mongo transaction would not
  *  save it, since the repository catches the exception and nothing rolls back. */
-class UnwritableScreeningsRepository extends InMemoryScreeningsRepository(tools.SpecClock.Pinned) with FailsOnPurpose {
+class UnwritableScreeningsRepository extends InMemoryScreeningsRepository() with FailsOnPurpose {
   /** Populate a film's rows, bypassing the write block — so a spec can set up the state a
    *  failed copy is supposed to preserve. */
   def seed(filmId: String, slots: Map[String, ListedShowtimes]): Unit = {
-    super.replaceFilm(filmId, slots); ()
+    super.replaceFilm(filmId, slots, tools.SpecClock.PinnedInstant); ()
   }
-  override def replaceFilm(filmId: String, slots: Map[String, ListedShowtimes],
+  override def replaceFilm(filmId: String, slots: Map[String, ListedShowtimes], at: java.time.Instant,
                            stored: Option[Map[String, ListedShowtimes]] = None): WriteOutcome =
     SimulatedWriteFailure(ScreeningsRepository.Collection, "replaceFilm")
-  override def upsertSlot(filmId: String, slotKey: String, row: ListedShowtimes): WriteOutcome =
+  override def upsertSlot(filmId: String, slotKey: String, row: ListedShowtimes, at: java.time.Instant): WriteOutcome =
     SimulatedWriteFailure(ScreeningsRepository.Collection, "upsertSlot")
 }
 
@@ -167,18 +167,18 @@ class ThrowingUpsertMovieRepository(metrics: RepositoryWriteMetrics,
 
 /** A [[SlotsRepository]] whose per-slot and whole-film writes THROW while `failing`, through
  *  [[RepositoryWrite]] like `MongoSlotsRepository`'s. */
-class ThrowingSlotsRepository(metrics: RepositoryWriteMetrics) extends InMemorySlotsRepository(tools.SpecClock.Pinned) with FailsOnPurpose {
+class ThrowingSlotsRepository(metrics: RepositoryWriteMetrics) extends InMemorySlotsRepository() with FailsOnPurpose {
   val failing = new AtomicBoolean(true)
   private val log = play.api.Logger(getClass)
   private def write(op: String)(body: => WriteOutcome): WriteOutcome =
     RepositoryWrite.attempt(SlotsRepository.Collection, op, s"slots.$op", metrics, log) {
       if (failing.get) throw SimulatedCodecFailure() else body
     }
-  override def replaceFilm(filmId: String, slots: Map[String, SourceData],
+  override def replaceFilm(filmId: String, slots: Map[String, SourceData], at: java.time.Instant,
                            stored: Option[Map[String, SourceData]] = None): WriteOutcome =
-    write("replaceFilm")(super.replaceFilm(filmId, slots, stored))
-  override def upsertSlot(filmId: String, slotKey: String, slot: SourceData): WriteOutcome =
-    write("upsertSlot")(super.upsertSlot(filmId, slotKey, slot))
+    write("replaceFilm")(super.replaceFilm(filmId, slots, at, stored))
+  override def upsertSlot(filmId: String, slotKey: String, slot: SourceData, at: java.time.Instant): WriteOutcome =
+    write("upsertSlot")(super.upsertSlot(filmId, slotKey, slot, at))
 }
 
 object UnreadableRepositories {

@@ -8,6 +8,9 @@ import java.time.{Clock, Instant, LocalDate, ZoneOffset}
 object SpecClock {
   val Pinned: Clock = Clock.fixed(Instant.parse("2026-09-07T00:00:00Z"), ZoneOffset.UTC)
 
+  /** [[Pinned]]'s instant — the `at` a spec hands a write whose row stamp it does not care about. */
+  val PinnedInstant: Instant = Pinned.instant()
+
   /** [[Pinned]]'s day — the `today` a scraper spec hands a client whose parse does not depend on it. */
   val PinnedDay: LocalDate = LocalDate.ofInstant(Pinned.instant(), ZoneOffset.UTC)
 

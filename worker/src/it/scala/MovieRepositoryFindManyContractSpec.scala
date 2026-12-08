@@ -52,8 +52,8 @@ class MovieRepositoryFindManyContractSpec extends AnyFlatSpec with Matchers with
   "MongoMovieRepository.findManyChecked" should "answer each id as findByIdChecked does, in the order asked" in {
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "find-many-contract") { db =>
       assertFindManyContract(MongoMovies.repository(MovieStoreSources(Some(db), _root_.tools.SpecClock.Pinned,
-        screenings = Some(new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
-        slots = Some(new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
+        screenings = Some(new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
+        slots = Some(new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
         normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System)))
     }
   }
@@ -69,8 +69,8 @@ class MovieRepositoryFindManyContractSpec extends AnyFlatSpec with Matchers with
     val db     = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "find_many_chunks"))
     try {
       val store = MongoMovies.repository(MovieStoreSources(Some(db), _root_.tools.SpecClock.Pinned,
-        screenings = Some(new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
-        slots = Some(new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
+        screenings = Some(new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
+        slots = Some(new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
         normalizer = titleNormalizer, stopwatch = _root_.tools.Stopwatch.System), tuning = MovieStoreTuning(findAllBatchSize = 2))
       (1 to 5).foreach(n => store.upsert(s"Film $n", Some(2024), record(900 + n, s"https://mk/$n")))
       val stored  = store.findAll().map(_.id)

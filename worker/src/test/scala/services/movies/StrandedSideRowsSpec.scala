@@ -25,8 +25,8 @@ class StrandedSideRowsSpec extends AnyFlatSpec with Matchers {
   private def slotKey(title: String) = s"helios␟$title"
 
   /** Production's storage shape — showtimes in `screenings`, cinema slots in `movie_slots`. */
-  private def split(screenings: ScreeningsRepository = new InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned),
-                    slots: SlotsRepository = new InMemorySlotsRepository(_root_.tools.SpecClock.Pinned)) = {
+  private def split(screenings: ScreeningsRepository = new InMemoryScreeningsRepository(),
+                    slots: SlotsRepository = new InMemorySlotsRepository()) = {
     val repository = new InMemoryMovieRepository(screenings = Some(screenings), slots = Some(slots), normalizer = titleNormalizer)
     (repository, screenings, slots)
   }
@@ -42,8 +42,8 @@ class StrandedSideRowsSpec extends AnyFlatSpec with Matchers {
   /** Rows filed under an id no document holds — what a pre-cascade delete or merge left. */
   private def strand(screenings: ScreeningsRepository, slots: SlotsRepository, filmId: String,
                      inScreenings: Boolean = true, inSlots: Boolean = true): Unit = {
-    if (inScreenings) screenings.upsertSlot(filmId, slotKey(filmId), ListedShowtimes(tomorrow, None))
-    if (inSlots)      slots.upsertSlot(filmId, slotKey(filmId), SourceData(title = Some(filmId)))
+    if (inScreenings) screenings.upsertSlot(filmId, slotKey(filmId), ListedShowtimes(tomorrow, None), _root_.tools.SpecClock.PinnedInstant)
+    if (inSlots)      slots.upsertSlot(filmId, slotKey(filmId), SourceData(title = Some(filmId)), _root_.tools.SpecClock.PinnedInstant)
   }
 
   "deleteStrandedSideRows" should "remove the rows of films with no document and leave a live film's rows alone" in {
@@ -67,7 +67,7 @@ class StrandedSideRowsSpec extends AnyFlatSpec with Matchers {
     val (repository, screenings, slots) = split()
     val liveId = liveFilm(repository, "Live")
     // A second venue's showtimes whose slot was dropped: projects nothing, inflates the census.
-    screenings.upsertSlot(liveId, "kino-x␟live", ListedShowtimes(tomorrow, None))
+    screenings.upsertSlot(liveId, "kino-x␟live", ListedShowtimes(tomorrow, None), _root_.tools.SpecClock.PinnedInstant)
     screenings.rowIdsChecked().required should have size 2
     slots.rowIdsChecked().required      should have size 1
 
@@ -79,12 +79,12 @@ class StrandedSideRowsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "remove no twinless row while the slot store's ids cannot be read" in {
-    val unreadableSlots = new InMemorySlotsRepository(_root_.tools.SpecClock.Pinned) {
+    val unreadableSlots = new InMemorySlotsRepository() {
       override def rowIdsChecked(): tools.ReadOutcome[Set[String]] = UnreadableRepositories.failed
     }
     val (repository, screenings, _) = split(slots = unreadableSlots)
     val liveId = liveFilm(repository, "Live")
-    screenings.upsertSlot(liveId, "kino-x␟live", ListedShowtimes(tomorrow, None))
+    screenings.upsertSlot(liveId, "kino-x␟live", ListedShowtimes(tomorrow, None), _root_.tools.SpecClock.PinnedInstant)
 
     repository.deleteStrandedSideRows().twinless shouldBe 0
     screenings.rowIdsChecked().required should have size 2
@@ -101,7 +101,7 @@ class StrandedSideRowsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "skip a side store whose id read failed, while still sweeping the other" in {
-    val screeningsStore = new InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)
+    val screeningsStore = new InMemoryScreeningsRepository()
     val (repository, screenings, slots) = split(screenings = new UnreadableScreeningsRepository(screeningsStore))
     liveFilm(repository, "Live")
     strand(screenings, slots, "dead|2020")
@@ -123,8 +123,8 @@ class StrandedSideRowsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "refuse to sweep when the corpus scan was INCOMPLETE" in {
-    val screenings = new InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)
-    val slots      = new InMemorySlotsRepository(_root_.tools.SpecClock.Pinned)
+    val screenings = new InMemoryScreeningsRepository()
+    val slots      = new InMemorySlotsRepository()
     strand(screenings, slots, "dead|2020")
 
     StrandedSideRows.sweep(Some(screenings), Some(slots), liveIds = () => None) shouldBe StrandedSideRows.none

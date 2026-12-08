@@ -40,10 +40,10 @@ final class CountingScreeningsRepository(underlying: ScreeningsRepository) exten
   val writes           = new AtomicInteger(0)
   private def write[A](body: => A): A = { writes.incrementAndGet(); body }
 
-  def replaceFilm(filmId: String, slots: Map[String, ListedShowtimes],
+  def replaceFilm(filmId: String, slots: Map[String, ListedShowtimes], at: java.time.Instant,
                   stored: Option[Map[String, ListedShowtimes]] = None): WriteOutcome = {
     replaceFilmCalls.incrementAndGet()
-    write(underlying.replaceFilm(filmId, slots, stored))
+    write(underlying.replaceFilm(filmId, slots, at, stored))
   }
 
   def findListedForFilmChecked(filmId: String): tools.ReadOutcome[Map[String, ListedShowtimes]] = {
@@ -58,10 +58,10 @@ final class CountingScreeningsRepository(underlying: ScreeningsRepository) exten
     findAllCalls.incrementAndGet()
     underlying.findAll()
   }
-  def upsertSlot(filmId: String, slotKey: String, row: ListedShowtimes): WriteOutcome =
-    write(underlying.upsertSlot(filmId, slotKey, row))
-  def restampSlot(filmId: String, slotKey: String, listingKey: ListingKey): WriteOutcome =
-    write(underlying.restampSlot(filmId, slotKey, listingKey))
+  def upsertSlot(filmId: String, slotKey: String, row: ListedShowtimes, at: java.time.Instant): WriteOutcome =
+    write(underlying.upsertSlot(filmId, slotKey, row, at))
+  def restampSlot(filmId: String, slotKey: String, listingKey: ListingKey, at: java.time.Instant): WriteOutcome =
+    write(underlying.restampSlot(filmId, slotKey, listingKey, at))
   def deleteSlot(filmId: String, slotKey: String): WriteOutcome = write(underlying.deleteSlot(filmId, slotKey))
   def deleteFilm(filmId: String): WriteOutcome                  = write(underlying.deleteFilm(filmId))
   def filmIdsChecked(): tools.ReadOutcome[Set[String]]          = underlying.filmIdsChecked()
@@ -97,13 +97,13 @@ final class CountingSlotsRepository(underlying: SlotsRepository) extends SlotsRe
     findAllCalls.incrementAndGet()
     underlying.findAllChecked()
   }
-  def replaceFilm(filmId: String, slots: Map[String, SourceData],
+  def replaceFilm(filmId: String, slots: Map[String, SourceData], at: java.time.Instant,
                   stored: Option[Map[String, SourceData]] = None): WriteOutcome = {
     replaceFilmCalls.incrementAndGet()
-    write(underlying.replaceFilm(filmId, slots, stored))
+    write(underlying.replaceFilm(filmId, slots, at, stored))
   }
-  def upsertSlot(filmId: String, slotKey: String, slot: SourceData): WriteOutcome =
-    write(underlying.upsertSlot(filmId, slotKey, slot))
+  def upsertSlot(filmId: String, slotKey: String, slot: SourceData, at: java.time.Instant): WriteOutcome =
+    write(underlying.upsertSlot(filmId, slotKey, slot, at))
   def deleteSlot(filmId: String, slotKey: String): WriteOutcome = write(underlying.deleteSlot(filmId, slotKey))
   def deleteFilm(filmId: String): WriteOutcome                  = write(underlying.deleteFilm(filmId))
   def filmIdsChecked(): tools.ReadOutcome[Set[String]]          = underlying.filmIdsChecked()

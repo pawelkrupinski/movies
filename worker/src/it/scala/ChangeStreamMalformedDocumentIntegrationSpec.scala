@@ -68,18 +68,18 @@ class ChangeStreamMalformedDocumentIntegrationSpec extends AnyFlatSpec with Matc
 
   "the screenings change stream" should "deliver a valid row after a row with no filmId" in
     survives("screenings") { (db, failures) => seen =>
-      new MongoScreeningsRepository(Some(db), decodeFailures = failures, clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System).watchApplied((filmId, applied) => { seen(filmId); applied() }, ChangeStreamDemand.unbounded).get
+      new MongoScreeningsRepository(Some(db), decodeFailures = failures, stopwatch = _root_.tools.Stopwatch.System).watchApplied((filmId, applied) => { seen(filmId); applied() }, ChangeStreamDemand.unbounded).get
     } { db =>
-      val screenings = new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
-      n => { screenings.upsertSlot(s"film$n", "Cinema", ListedShowtimes(Seq(Showtime(java.time.LocalDateTime.of(2099, 1, 1, 10, 0), None)), None)); s"film$n" }
+      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      n => { screenings.upsertSlot(s"film$n", "Cinema", ListedShowtimes(Seq(Showtime(java.time.LocalDateTime.of(2099, 1, 1, 10, 0), None)), None), _root_.tools.SpecClock.PinnedInstant); s"film$n" }
     }(Document("_id" -> "__malformed__"))
 
   "the movie_slots change stream" should "deliver a valid row after a row with no filmId" in
     survives("movie_slots") { (db, failures) => seen =>
-      new MongoSlotsRepository(Some(db), decodeFailures = failures, clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System).watchApplied((filmId, applied) => { seen(filmId); applied() }, ChangeStreamDemand.unbounded).get
+      new MongoSlotsRepository(Some(db), decodeFailures = failures, stopwatch = _root_.tools.Stopwatch.System).watchApplied((filmId, applied) => { seen(filmId); applied() }, ChangeStreamDemand.unbounded).get
     } { db =>
-      val slots = new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
-      n => { slots.upsertSlot(s"film$n", "Cinema", SourceData(title = Some(s"Valid $n"))); s"film$n" }
+      val slots = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      n => { slots.upsertSlot(s"film$n", "Cinema", SourceData(title = Some(s"Valid $n")), _root_.tools.SpecClock.PinnedInstant); s"film$n" }
     }(Document("_id" -> "__malformed__"))
 
   private def film(id: String) = ResolvedMovie(_id = id, title = id, originalTitle = None, posterUrl = None,

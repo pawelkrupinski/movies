@@ -93,8 +93,6 @@ mixed	worker/src/main/scala/tools/ConcurrentCandidateProbe.scala:ConcurrentCandi
 mixed	worker/src/main/scala/tools/ThreadCpuClock.scala:ThreadCpuClock.threadMxBean	3
 clock-reads	common/src/main/scala/services/movies/MovieChangeStream.scala:MovieChangeStream.open#2	2
 clock-reads	common/src/main/scala/services/movies/MoviesChangeCursor.scala:MoviesChangeCursor.onMoviesChange	2
-clock-reads	common/src/main/scala/services/movies/UpdatePlan.scala:UpdatePlan.applySideWrites	2
-clock-reads	common/src/main/scala/services/movies/WholeRecordUpsert.scala:WholeRecordUpsert.upsert	3
 clock-reads	web/src/main/scala/controllers/ImageEventController.scala:ImageEventController.imgEvent	2
 clock-reads	web/src/main/scala/controllers/OauthSignInController.scala:OauthSignInController.callback	3
 clock-reads	web/src/main/scala/controllers/SsoController.scala:SsoController.handOffTo	2

@@ -14,9 +14,13 @@ object MonotonicStamp {
   /** `clock`'s instant, truncated to `unit`, when that is past `previous`, else one `unit` past
    *  `previous` — for a stamp stored at `unit`'s precision (a BSON date keeps milliseconds), where
    *  a nanosecond step would be truncated away on the way in. */
-  def after(previous: Instant, clock: Clock, unit: ChronoUnit): Instant = {
-    val now = clock.instant().truncatedTo(unit)
-    if (now.isAfter(previous)) now else previous.plus(1, unit)
+  def after(previous: Instant, clock: Clock, unit: ChronoUnit): Instant = past(previous, clock.instant(), unit)
+
+  /** `now`, truncated to `unit`, when that is past `previous`, else one `unit` past `previous`: the stamp for a
+   *  clock reading the caller already took (its unit of work's one read). */
+  def past(previous: Instant, now: Instant, unit: ChronoUnit): Instant = {
+    val truncated = now.truncatedTo(unit)
+    if (truncated.isAfter(previous)) truncated else previous.plus(1, unit)
   }
 }
 
@@ -31,5 +35,8 @@ object MonotonicStamp {
 final class MonotonicStampSequence(clock: Clock, unit: ChronoUnit = ChronoUnit.MILLIS) {
   private val last = new AtomicReference[Instant](Instant.MIN)
 
-  def next(): Instant = last.updateAndGet(MonotonicStamp.after(_, clock, unit))
+  def next(): Instant = nextAt(clock.instant())
+
+  /** The next stamp for the clock reading `now` the caller took once for its unit of work. */
+  def nextAt(now: Instant): Instant = last.updateAndGet(MonotonicStamp.past(_, now, unit))
 }

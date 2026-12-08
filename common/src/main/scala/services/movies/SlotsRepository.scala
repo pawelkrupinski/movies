@@ -91,16 +91,17 @@ trait SlotsRepository extends SlotKeyedRows {
    *  caller uses that to decide whether it may drop the embedded copy from the `movies`
    *  document: dropping it after a FAILED slot write would leave the film with no cinemas
    *  anywhere. A store that cannot fail (in-memory) always reports `Written`. */
-  def replaceFilm(filmId: String, slots: Map[String, SourceData],
+  def replaceFilm(filmId: String, slots: Map[String, SourceData], at: Instant,
                   stored: Option[Map[String, SourceData]] = None): WriteOutcome
 
-  /** Upsert one slot — the per-slot patch write path. */
-  def upsertSlot(filmId: String, slotKey: String, slot: SourceData): WriteOutcome
+  /** Upsert one slot — the per-slot patch write path. `at` is the instant its row is stamped with: the caller's
+   *  one reading of the clock for the whole update. */
+  def upsertSlot(filmId: String, slotKey: String, slot: SourceData, at: Instant): WriteOutcome
 
   /** [[upsertSlot]] of each of a film's `slots` — the per-slot patch write path when a patch moves several. A store
    *  that pays a round trip per write does all of them in one read and one write (`MongoSlotsRepository`). */
-  def upsertSlots(filmId: String, slots: Map[String, SourceData]): WriteOutcome =
-    WriteOutcome.all(slots.toSeq.map { case (slotKey, slot) => upsertSlot(filmId, slotKey, slot) })
+  def upsertSlots(filmId: String, slots: Map[String, SourceData], at: Instant): WriteOutcome =
+    WriteOutcome.all(slots.toSeq.map { case (slotKey, slot) => upsertSlot(filmId, slotKey, slot, at) })
 }
 
 /**
@@ -110,12 +111,12 @@ trait SlotsRepository extends SlotKeyedRows {
  * the store its `screenings` twin is built on too. Neither store holds business logic —
  * both just store — so neither can drift from the other's understanding of the rules.
  */
-class InMemorySlotsRepository(clock: java.time.Clock,
-                              roster: VenueRoster = VenueRoster.Unrestricted) extends SlotsRepository with InMemorySlotKeyedRows[SourceData] {
+class InMemorySlotsRepository(roster: VenueRoster = VenueRoster.Unrestricted) extends SlotsRepository with InMemorySlotKeyedRows[SourceData] {
 
-  protected val rows = new InMemorySlotRows[SourceData](clock, (filmId, slotKey, slot) =>
+  protected val rows = new InMemorySlotRows[SourceData]((filmId, slotKey, slot) =>
+    // The round trip keeps the slot only: the row's `updatedAt` is dropped, so the instant it is built with is moot.
     tools.BsonRoundTrip.throughCodec(MovieCodecs.registry.get(classOf[StoredSlotDto]))(
-      StoredSlotDto.of(filmId, slotKey, slot, clock.instant())).slot)
+      StoredSlotDto.of(filmId, slotKey, slot, Instant.EPOCH)).slot)
 
   // An in-memory read cannot fail, so the checked forms always answer.
   def findForFilmChecked(filmId: String): tools.ReadOutcome[Map[String, SourceData]] = tools.ReadOutcome.Answered(rows.forFilm(filmId))
@@ -124,14 +125,14 @@ class InMemorySlotsRepository(clock: java.time.Clock,
 
   // `stored` is ignored: this store's rows are already in memory, so re-reading them is
   // free and the parameter exists only to honour the trait (see the screenings twin).
-  def replaceFilm(filmId: String, slots: Map[String, SourceData],
+  def replaceFilm(filmId: String, slots: Map[String, SourceData], at: Instant,
                   stored: Option[Map[String, SourceData]] = None): WriteOutcome = {
-    rows.replaceFilm(filmId, roster.writable(SlotsRepository.Collection, filmId, rows.forFilm(filmId), slots.view.mapValues(_.persisted).toMap))
+    rows.replaceFilm(filmId, roster.writable(SlotsRepository.Collection, filmId, rows.forFilm(filmId), slots.view.mapValues(_.persisted).toMap), at)
     WriteOutcome.Written   // an in-memory store cannot fail to write
   }
 
-  def upsertSlot(filmId: String, slotKey: String, slot: SourceData): WriteOutcome = {
-    if (roster.admitsWrite(SlotsRepository.Collection, filmId, slotKey)) rows.upsert(filmId, slotKey, slot.persisted)
+  def upsertSlot(filmId: String, slotKey: String, slot: SourceData, at: Instant): WriteOutcome = {
+    if (roster.admitsWrite(SlotsRepository.Collection, filmId, slotKey)) rows.upsert(filmId, slotKey, slot.persisted, at)
     WriteOutcome.Written
   }
 }
@@ -156,9 +157,9 @@ object SlotsRepository {
    * and an empty map equals an empty payload — so the unchecked form answers "already landed" for
    * a film it could not read, on the one path where that answer deletes data.
    */
-  def applyFilm(slots: SlotsRepository, filmId: String, payload: Map[String, SourceData]): WriteOutcome = {
+  def applyFilm(slots: SlotsRepository, filmId: String, payload: Map[String, SourceData], at: Instant): WriteOutcome = {
     val read = slots.findForFilmChecked(filmId).answered
-    if (landed(read, payload)) WriteOutcome.Written else slots.replaceFilm(filmId, payload, read)
+    if (landed(read, payload)) WriteOutcome.Written else slots.replaceFilm(filmId, payload, at, read)
   }
 
   /** Whether the rows read (None: unreadable) already equal `payload`: only a read that SAW the film can say so. */
@@ -270,8 +271,6 @@ object StoredSlotDto {
  */
 class MongoSlotsRepository(
   sharedDb: Option[MongoDatabase],
-  // The composition root's clock: what each row's `updatedAt` is stamped with.
-  clock:     java.time.Clock,
   // The composition root's monotonic clock: the change stream's resume-token throttle and decoder log time on it.
   stopwatch: tools.Stopwatch,
   // Keyset page size for the full-collection scan — same StackOverflow defence as
@@ -339,10 +338,9 @@ class MongoSlotsRepository(
   /** ONE ordered bulk round-trip ([[MongoSlotKeyedRows.replaceFilmRows]], as
    *  [[MongoScreeningsRepository.replaceFilm]]): every changed slot's upsert plus a single `deleteMany` of whatever
    *  `slots` no longer names, an EMPTY `slots` clearing every slot of the film. */
-  def replaceFilm(filmId: String, slots: Map[String, SourceData],
+  def replaceFilm(filmId: String, slots: Map[String, SourceData], at: Instant,
                   stored: Option[Map[String, SourceData]] = None): WriteOutcome = rowsCollection.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
     write("replaceFilm", s"SlotsRepository.replaceFilm($filmId)") {
-      val now     = clock.instant()
       // Rewrite only the rows that MOVED — the same guard `MongoScreeningsRepository.replaceFilm`
       // carries, and for the same reason one collection over: this method is film-wide while its
       // caller's change is one venue, so a wide release rewrote every row it had with nothing but
@@ -357,19 +355,19 @@ class MongoSlotsRepository(
       // full-film read on the hottest write path in the system.
       val (current, readComplete) = stored.map(_ -> true).getOrElse(SlotKeyed.rowsOrNone(findForFilmChecked(filmId)))
       val writable = roster.writable(SlotsRepository.Collection, filmId, current, slots)
-      val changed  = SlotKeyed.changedRows(current, readComplete, writable).toSeq.map { case (k, sd) => StoredSlotDto.of(filmId, k, sd, now) }
+      val changed  = SlotKeyed.changedRows(current, readComplete, writable).toSeq.map { case (k, sd) => StoredSlotDto.of(filmId, k, sd, at) }
       replaceFilmRows(c, filmId, changed, keep = slots.keySet)
       WriteOutcome.Written
     }
   }
 
-  def upsertSlot(filmId: String, slotKey: String, slot: SourceData): WriteOutcome = rowsCollection.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
+  def upsertSlot(filmId: String, slotKey: String, slot: SourceData, at: Instant): WriteOutcome = rowsCollection.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
     // Same no-op guard as `replaceFilm`, at this method's granularity: a point read on the
     // composite `_id`. A row that already holds exactly what we would write must not be written.
     // A read that fails, and a row that is absent, both read as "differs" and write.
     write("upsertSlot", s"SlotsRepository.upsertSlot($filmId,$slotKey)") {
       if (roster.admitsWrite(SlotsRepository.Collection, filmId, slotKey) && !storedRow(c, filmId, slotKey).map(_.slot).contains(slot))
-        replaceRow(c, StoredSlotDto.of(filmId, slotKey, slot, clock.instant()))
+        replaceRow(c, StoredSlotDto.of(filmId, slotKey, slot, at))
       WriteOutcome.Written
     }
   }
@@ -378,20 +376,19 @@ class MongoSlotsRepository(
    *  every slot of the row that names it, and the per-slot read and replace of a widely shown film's hundreds of venues
    *  held the detail drain on round trips (JFR, 2026-10-07). The same guard per row — a row holding exactly what would
    *  be written is not written, and an unreadable one is — and the same roster. */
-  override def upsertSlots(filmId: String, slots: Map[String, SourceData]): WriteOutcome =
+  override def upsertSlots(filmId: String, slots: Map[String, SourceData], at: Instant): WriteOutcome =
     rowsCollection.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
       if (slots.isEmpty) WriteOutcome.Written
       else write("upsertSlots", s"SlotsRepository.upsertSlots($filmId, ${slots.size} slots)") {
-        writeChanged(c, filmId, slots.filter { case (slotKey, _) => roster.admitsWrite(SlotsRepository.Collection, filmId, slotKey) })
+        writeChanged(c, filmId, slots.filter { case (slotKey, _) => roster.admitsWrite(SlotsRepository.Collection, filmId, slotKey) }, at)
         WriteOutcome.Written
       }
     }
 
   /** Replace, in one unordered bulk write, each of the film's `slots` that is not already stored as it is. */
-  private def writeChanged(c: MongoCollection[StoredSlotDto], filmId: String, slots: Map[String, SourceData]): Unit = {
-    val now      = clock.instant()
+  private def writeChanged(c: MongoCollection[StoredSlotDto], filmId: String, slots: Map[String, SourceData], at: Instant): Unit = {
     val replaces = changedOf(slots, storedSlots(c, filmId, slots.keySet)).map { case (slotKey, slot) =>
-      replacement(StoredSlotDto.of(filmId, slotKey, slot, now))
+      replacement(StoredSlotDto.of(filmId, slotKey, slot, at))
     }
     if (replaces.nonEmpty) Await.result(c.bulkWrite(replaces, new BulkWriteOptions().ordered(false)).toFuture(), 30.seconds)
   }

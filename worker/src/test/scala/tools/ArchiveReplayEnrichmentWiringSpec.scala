@@ -97,8 +97,8 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
   private class FetchOnlyStorage extends tools.ConvergenceStorage {
     override val describe = "unit-spec doubles (enrichment fetch only)"
     override lazy val connection  = new services.MongoConnection(settings.MongoConnectionSettings(None, settings.MongoDatabaseName("kinowo")), services.MongoRequirement.Optional)
-    override lazy val screenings  = new services.movies.InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)
-    override lazy val slots       = new services.movies.InMemorySlotsRepository(_root_.tools.SpecClock.Pinned)
+    override lazy val screenings  = new services.movies.InMemoryScreeningsRepository()
+    override lazy val slots       = new services.movies.InMemorySlotsRepository()
     override lazy val movies      = new services.movies.InMemoryMovieRepository(
       screenings = Some(screenings), slots = Some(slots), normalizer = SingleCountryNormalizer.titleNormalizer)
     override lazy val readModel: services.readmodel.ReadModelReader & services.readmodel.ReadModelWriter =

@@ -37,8 +37,8 @@ class ScanStitchedPagingSpec extends AnyFlatSpec with Matchers with tools.Integr
     // In a database of its own, dropped (and its client closed) even when a repository's
     // constructor throws — each opens a change-stream watcher, so construction can fail.
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "scan-stitched-paging") { db =>
-      val screenings = new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
-      val realSlots  = new MongoSlotsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      val realSlots  = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
       val slots      = new CountingSlotsRepository(realSlots)
       // batchSize 2 so a handful of sentinels spans several pages
       val repository = MongoMovies.repository(
@@ -84,13 +84,13 @@ class ScanStitchedPagingSpec extends AnyFlatSpec with Matchers with tools.Integr
     // A scan holding the corpus (the boot's one read) decoded each showtime's afresh: worker-us held 1.2M
     // LocalDateTimes, each with its LocalDate and LocalTime, for a few thousand distinct instants.
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "scan-stitched-sharing") { db =>
-      val screenings = new MongoScreeningsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
       val repository = MongoMovies.repository(
         MovieStoreSources(
           Some(db),
           java.time.Clock.systemUTC(),
           screenings = Some(screenings),
-          slots = Some(new MongoSlotsRepository(Some(db), clock = java.time.Clock.systemUTC(), stopwatch = _root_.tools.Stopwatch.System)),
+          slots = Some(new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
           normalizer = titleNormalizer,
           stopwatch = _root_.tools.Stopwatch.System),
         tuning = MovieStoreTuning(findAllBatchSize = 2))

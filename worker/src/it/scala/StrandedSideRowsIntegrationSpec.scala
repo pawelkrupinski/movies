@@ -23,8 +23,8 @@ class StrandedSideRowsIntegrationSpec extends AnyFlatSpec with Matchers with too
 
   "deleteStrandedSideRows" should "remove exactly the rows whose film has no movies document" in
     tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, "stranded-side-rows") { db =>
-      val screenings = new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
-      val slots      = new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      val slots      = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
       // One id per page, so the live-id scan has to page (two films ⇒ three fetches).
       val repository = MongoMovies.repository(
         MovieStoreSources(
@@ -44,11 +44,11 @@ class StrandedSideRowsIntegrationSpec extends AnyFlatSpec with Matchers with too
 
         // What a delete or merge from before the cascade left behind: rows under ids no
         // document holds — one film in both side collections, one in screenings only.
-        screenings.upsertSlot("deadboth|2020", slotKey("deadboth"), ListedShowtimes(tomorrow, None))
-        slots.upsertSlot("deadboth|2020", slotKey("deadboth"), SourceData(title = Some("deadboth")))
-        screenings.upsertSlot("deadscreeningsonly|1986", slotKey("deadscreeningsonly"), ListedShowtimes(tomorrow, None))
+        screenings.upsertSlot("deadboth|2020", slotKey("deadboth"), ListedShowtimes(tomorrow, None), _root_.tools.SpecClock.PinnedInstant)
+        slots.upsertSlot("deadboth|2020", slotKey("deadboth"), SourceData(title = Some("deadboth")), _root_.tools.SpecClock.PinnedInstant)
+        screenings.upsertSlot("deadscreeningsonly|1986", slotKey("deadscreeningsonly"), ListedShowtimes(tomorrow, None), _root_.tools.SpecClock.PinnedInstant)
         // A live film's screenings row whose movie_slots twin is gone.
-        screenings.upsertSlot(liveIds.head, "kino-x␟twinless", ListedShowtimes(tomorrow, None))
+        screenings.upsertSlot(liveIds.head, "kino-x␟twinless", ListedShowtimes(tomorrow, None), _root_.tools.SpecClock.PinnedInstant)
 
         screenings.filmIdsChecked() shouldBe tools.ReadOutcome.Answered(liveIds + "deadboth|2020" + "deadscreeningsonly|1986")
         slots.filmIdsChecked()      shouldBe tools.ReadOutcome.Answered(liveIds + "deadboth|2020")

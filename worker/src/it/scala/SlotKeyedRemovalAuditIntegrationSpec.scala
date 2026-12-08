@@ -29,17 +29,17 @@ class SlotKeyedRemovalAuditIntegrationSpec extends AnyFlatSpec with Matchers wit
   private final case class Store(rows: SlotKeyedRows, writeBoth: String => Unit, keepHelios: String => Unit)
 
   private lazy val screenings = {
-    val store = new MongoScreeningsRepository(Some(isolatedDatabase.database), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
+    val store = new MongoScreeningsRepository(Some(isolatedDatabase.database), stopwatch = _root_.tools.Stopwatch.System)
     val row   = ListedShowtimes(Seq(showtime), None)
-    Store(store, film => { store.replaceFilm(film, Map("Helios" -> row, "Multikino" -> row)); () },
-      film => { store.replaceFilm(film, Map("Helios" -> row)); () })
+    Store(store, film => { store.replaceFilm(film, Map("Helios" -> row, "Multikino" -> row), _root_.tools.SpecClock.PinnedInstant); () },
+      film => { store.replaceFilm(film, Map("Helios" -> row), _root_.tools.SpecClock.PinnedInstant); () })
   }
 
   private lazy val slots = {
-    val store = new MongoSlotsRepository(Some(isolatedDatabase.database), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
+    val store = new MongoSlotsRepository(Some(isolatedDatabase.database), stopwatch = _root_.tools.Stopwatch.System)
     val slot  = SourceData(title = Some("Film"), rawTitle = Some("Film"), showtimes = Seq(showtime))
-    Store(store, film => { store.replaceFilm(film, Map("Helios" -> slot, "Multikino" -> slot)); () },
-      film => { store.replaceFilm(film, Map("Helios" -> slot)); () })
+    Store(store, film => { store.replaceFilm(film, Map("Helios" -> slot, "Multikino" -> slot), _root_.tools.SpecClock.PinnedInstant); () },
+      film => { store.replaceFilm(film, Map("Helios" -> slot), _root_.tools.SpecClock.PinnedInstant); () })
   }
 
   Seq(("screenings", "screenings", () => screenings), ("movie_slots", "slots", () => slots)).foreach { case (collection, what, store) =>
