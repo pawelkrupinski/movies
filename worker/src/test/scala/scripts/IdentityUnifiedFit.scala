@@ -43,7 +43,7 @@ object IdentityUnifiedFit {
    *  whether today's stack takes it, its label (none: unlabelled), the label's source, the listings a hand label judges it
    *  right and wrong for, and its signals in [[UnifiedEvidence.Names]]'s order. */
   final case class Row(country: String, cluster: String, origin: String, venue: String, listings: Int, rawTitle: String, film: String, filmTitle: String,
-                       today: Boolean, label: Option[Boolean], source: String, right: Int, wrong: Int, x: IndexedSeq[Double]) {
+                       today: Boolean, label: PairLabel, source: String, right: Int, wrong: Int, x: IndexedSeq[Double]) {
     def fold: Int = Math.floorMod(scala.util.hashing.MurmurHash3.stringHash(venue), Folds)
     def hand: Boolean = source == "hand"
   }
@@ -81,7 +81,7 @@ object IdentityUnifiedFit {
     val columns = UnifiedEvidence.Names.map(name => header.indexOf(name))
     require(!columns.contains(-1), s"$path lacks signals ${UnifiedEvidence.Names.filterNot(header.contains).mkString(", ")}: re-emit it")
     lines.tail.filter(_.nonEmpty).map(_.split("\t", -1)).map { a =>
-      Row(a(0), a(1), a(2), a(3), a(4).toInt, a(5), a(6), a(7), a(8) == "1", a(9) match { case "1" => Some(true); case "0" => Some(false); case _ => None },
+      Row(a(0), a(1), a(2), a(3), a(4).toInt, a(5), a(6), a(7), a(8) == "1", a(9) match { case "1" => PairLabel.Same; case "0" => PairLabel.Different; case _ => PairLabel.Unlabelled },
         a(10), a(11).toInt, a(12).toInt, columns.map(i => a(i).toDouble).toIndexedSeq)
     }
   }
@@ -102,7 +102,7 @@ object IdentityUnifiedFit {
    *  `handWeight` times. */
   def weightsOf(rows: Seq[Row], kept: Set[String] = UnifiedEvidence.Names.toSet, handWeight: Double = 1.0): Seq[Double] = {
     val columns = 0 +: UnifiedEvidence.Names.zipWithIndex.collect { case (name, i) if kept(name) => i + 1 }
-    val folded  = rows.flatMap(row => row.label.map(y => ((if (y) 1.0 else 0.0, columns.drop(1).map(i => row.x(i - 1))), if (row.hand) handWeight else 1.0)))
+    val folded  = rows.flatMap(row => row.label.observed(y => ((if (y) 1.0 else 0.0, columns.drop(1).map(i => row.x(i - 1))), if (row.hand) handWeight else 1.0)))
       .groupMapReduce(_._1)(_._2)(_ + _).toSeq.sortBy { case ((y, x), _) => (y, x.mkString(",")) }
     val fitted = LogisticFit.fitSigned(folded.map { case ((_, x), _) => (1.0 +: x).toArray }.toArray, folded.map(_._1._1).toArray,
       folded.map(_._2).toArray, columns.map(signs), L2)
@@ -129,7 +129,7 @@ object IdentityUnifiedFit {
    *  take it already (a wrong take inherited from today is listed, not a reason to take nothing) — or one moving a film
    *  today's stack shows. */
   def bad(take: Row, todays: Map[String, Row]): Boolean =
-    (take.hand && take.label.contains(false) && !take.today) || todays.get(take.cluster).exists(_.film != take.film)
+    (take.hand && take.label == PairLabel.Different && !take.today) || todays.get(take.cluster).exists(_.film != take.film)
 
   /** The cut: the lowest held-out best probability above every bad take's. */
   def cutOf(scored: Seq[(Row, Double)]): Double = {
@@ -143,7 +143,7 @@ object IdentityUnifiedFit {
 
   /** Log-loss and accuracy (at 0.5) of the labelled rows among `scored`. */
   def metrics(scored: Seq[(Row, Double)]): (Double, Double, Int) = {
-    val labelled = scored.flatMap { case (row, p) => row.label.map(y => (y, math.min(1 - 1e-12, math.max(1e-12, p)))) }
+    val labelled = scored.flatMap { case (row, p) => row.label.observed(y => (y, math.min(1 - 1e-12, math.max(1e-12, p)))) }
     if (labelled.isEmpty) (0.0, 0.0, 0)
     else (labelled.map { case (y, p) => if (y) -math.log(p) else -math.log(1 - p) }.sum / labelled.size,
       labelled.count { case (y, p) => y == (p >= 0.5) }.toDouble / labelled.size, labelled.size)
@@ -233,7 +233,7 @@ object IdentityUnifiedFit {
         line(f"- $p%.4f ${r.country} ${r.rawTitle} ×${r.listings}: ${r.film} ${r.filmTitle}" +
           todaysHeld.get(r.cluster).filter(_.film != r.film).fold(" (hand-wrong)")(t => s" (today ${t.film} ${t.filmTitle})")) }
       line("\n## Wrong takes inherited from today (hand labels)\n")
-      today.filter(row => row.hand && row.label.contains(false)).foreach(r => line(s"- ${r.country} ${r.rawTitle} ×${r.listings}: ${r.film} ${r.filmTitle}"))
+      today.filter(row => row.hand && row.label == PairLabel.Different).foreach(r => line(s"- ${r.country} ${r.rawTitle} ×${r.listings}: ${r.film} ${r.filmTitle}"))
       line("\n## Ablation (group dropped, refitted, held out, at the full cut)\n\n| group | log-loss | hand log-loss | right | wrong |\n|---|---|---|---|---|")
       val fullHeld = Measure.outcome(rows, unifiedHeld)
       line(f"| (none) | ${weights.heldOut("logLoss")}%.4f | ${weights.heldOut("handLogLoss")}%.4f | ${fullHeld.right} | ${fullHeld.wrong} |")
@@ -278,7 +278,7 @@ object IdentityUnifiedFit {
       val hybridTakes = Measure.takes(hybridHeld, hybrid.cut).map(r => r.cluster -> r.film).toSet
       val hybridP = hybridHeld.map { case (r, p) => (r.cluster, r.film) -> p }.toMap
       val wrong = best(heldOut(rows, keptOf(unified.guards))).filter { case (r, p) =>
-        p >= 0.9 && r.hand && r.label.contains(false) && !r.today && !todays.get(r.cluster).exists(_.film != r.film) }
+        p >= 0.9 && r.hand && r.label == PairLabel.Different && !r.today && !todays.get(r.cluster).exists(_.film != r.film) }
       ("\n## The unified model's held-out wrong takes >= 0.90, under the hybrid\n" +: wrong.sortBy(-_._2).map { case (r, p) =>
         val tripped = vetoes(r, UnifiedEvidence.FittedGuards)
         val now = if (tripped.nonEmpty) s"vetoed by ${tripped.mkString(", ")}"

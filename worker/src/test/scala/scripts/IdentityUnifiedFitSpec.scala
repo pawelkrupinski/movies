@@ -50,14 +50,14 @@ class IdentityUnifiedFitSpec extends AnyFlatSpec with Matchers {
     actual.weights.zip(expected.weights).foreach { case (got, want) => got shouldBe want +- (math.abs(want) * 1e-9 + 1e-12) }
   }
 
-  private def row(cluster: String, film: String, today: Boolean = false, label: Option[Boolean] = None, source: String = "") =
+  private def row(cluster: String, film: String, today: Boolean = false, label: PairLabel = PairLabel.Unlabelled, source: String = "") =
     Row("pl", cluster, "corpus", "Kino", 1, "t", film, "", today, label, source, 0, 0, IndexedSeq.fill(UnifiedEvidence.Names.size)(0.0))
 
   "the cut" should "sit above every take a hand label calls wrong and every take moving today's film, at the lowest take above them" in {
     val scored = Seq(
-      row("a", "tmdb:1", label = Some(false), source = "hand") -> 0.70, row("a", "tmdb:2") -> 0.10,
+      row("a", "tmdb:1", label = PairLabel.Different, source = "hand") -> 0.70, row("a", "tmdb:2") -> 0.10,
       row("b", "tmdb:3", today = true) -> 0.20, row("b", "tmdb:4") -> 0.80,
-      row("c", "tmdb:5", label = Some(true), source = "hand") -> 0.85,
+      row("c", "tmdb:5", label = PairLabel.Same, source = "hand") -> 0.85,
       row("d", "tmdb:6") -> 0.75)
     cutOf(scored) shouldBe 0.85
     Measure.takes(scored, 0.85).map(_.film) shouldBe Seq("tmdb:5")

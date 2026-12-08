@@ -367,12 +367,12 @@ object IdentityCalibrate {
    *  pairs are one observation, not thousands: counts, bin tests and false-veto bounds all count
    *  distinct units. */
   final case class Row(split: String, family: String, unit: String, country: String, measures: Map[String, Measure],
-                       label: Set[String] => Option[Boolean])
+                       label: Set[String] => PairLabel)
 
   final case class Table(signal: String, weights: SignalWeights, positives: Int, negatives: Int)
 
   def fitSignal(signal: String, rows: Seq[Row], labelFor: String => Set[String]): Table = {
-    val lab = rows.flatMap(r => r.label(labelFor(signal)).map(y => (r.unit, r.measures.get(signal), y))).distinct.map(t => t._2 -> t._3)
+    val lab = rows.flatMap(r => r.label(labelFor(signal)).observed(y => (r.unit, r.measures.get(signal), y))).distinct.map(t => t._2 -> t._3)
     val totP = lab.count(_._2); val totN = lab.size - totP
     val numeric = lab.exists(_._1.exists(_.isInstanceOf[Number]))
     val missing = lab.collect { case (Some(Missing(s)), y) => s -> y }.groupMapReduce(_._1)(p => if (p._2) (1, 0) else (0, 1))((a, b) => (a._1 + b._1, a._2 + b._2))
@@ -499,14 +499,14 @@ object IdentityCalibrate {
 
   /** A split's labelled pairs as independent units: each distinct (unit, score, label) once. */
   def units(rows: Seq[Row], split: String, score: Map[String, Measure] => Double): Seq[(Double, Boolean)] =
-    rows.iterator.filter(_.split == split).flatMap(r => r.label(Set.empty).map(y => (r.unit, score(r.measures), y)))
+    rows.iterator.filter(_.split == split).flatMap(r => r.label(Set.empty).observed(y => (r.unit, score(r.measures), y)))
       .toSeq.distinct.map(u => u._2 -> u._3)
 
   def fit(scope: String, signals: Seq[String], rows: Seq[Row]): Fitted = {
     val train = rows.filter(_.split == "train")
     def excluded(signal: String): Set[String] = corroboratorOf(signal).toSet
     val tables = signals.map(s => fitSignal(s, train, excluded))
-    val full = train.flatMap(_.label(Set.empty))
+    val full = train.flatMap(_.label(Set.empty).observed(identity))
     val prior = math.log((full.count(identity) + Alpha) / (full.count(!_) + Alpha))
     val raw = Fitted(scope, tables, prior, Calibration("isotonic", Nil, Nil))
     val cal = units(rows, "calibration", raw.logOdds).map(u => u._1 -> u._2)
@@ -548,7 +548,7 @@ object IdentityCalibrate {
   /** The rows labelled without `excluded`'s corroborators, computed once per row set. */
   private def labelled(rows: Seq[Row], excluded: Set[String]): IndexedSeq[(String, Map[String, Measure], Boolean)] =
     labelledCache.getOrElseUpdate((System.identityHashCode(rows), excluded),
-      rows.iterator.flatMap(r => r.label(excluded).map(y => (r.unit, r.measures, y))).toIndexedSeq)
+      rows.iterator.flatMap(r => r.label(excluded).observed(y => (r.unit, r.measures, y))).toIndexedSeq)
 
   /** A rule's rates over independent UNITS: a unit counts as vetoed when the rule fires on any of
    *  its pairs — conservative for the false-veto bound. */
@@ -614,7 +614,7 @@ object IdentityCalibrate {
   /** Keep rules greedily by how many different-film pairs they veto that no kept rule already
    *  does; a rule that adds none is redundant and dropped. */
   def selectRules(candidates: Seq[(Seq[Atom], RuleStats)], rows: Seq[Row]): Seq[(Seq[Atom], RuleStats)] = {
-    val labelled = rows.flatMap(r => r.label(Set.empty).map(r -> _)).toIndexedSeq
+    val labelled = rows.flatMap(r => r.label(Set.empty).observed(r -> _)).toIndexedSeq
     val negIdx = labelled.indices.filter(i => !labelled(i)._2)
     val posIdx = labelled.indices.filter(i => labelled(i)._2)
     val posUnits = posIdx.map(i => labelled(i)._1.unit).toSet
@@ -764,7 +764,7 @@ object IdentityCalibrate {
     def lfRowsOf(ev: Map[Int, Evidence], k: Int): Seq[Row] = data.flatMap(_.lf).map { p =>
       val e = ev.get(p.obs)
       Row(split(p.obs), familyOf(p.obs), s"${familyOf(p.obs)}|${p.tmdbId}", obsAll(p.obs).country, p.measures,
-        excluded => e.filter(_.positive(excluded, k)).map(_.tmdbId == p.tmdbId))
+        excluded => PairLabel.ofEvidence(e.filter(_.positive(excluded, k)))(_.tmdbId == p.tmdbId))
     }
     val runtimeDeny = fitSignal("runtime.delta", lfRowsOf(evidence0, 2).filter(_.split == "train"), _ => Set("runtime")).weights
     val RuntimeDenial = -math.log(19)
@@ -778,12 +778,12 @@ object IdentityCalibrate {
     def lfRows(k: Int): Seq[Row] = data.flatMap(_.lf).map { p =>
       val ev = evidence.get(p.obs)
       Row(split(p.obs), familyOf(p.obs), s"${familyOf(p.obs)}|${p.tmdbId}", obsAll(p.obs).country, p.measures,
-        excluded => ev.filter(_.positive(excluded, k)).map(_.tmdbId == p.tmdbId))
+        excluded => PairLabel.ofEvidence(ev.filter(_.positive(excluded, k)))(_.tmdbId == p.tmdbId))
     }
     def llRows(k: Int): Seq[Row] = data.flatMap(_.ll).map { p =>
       val (ea, eb) = (evidence.get(p.a), evidence.get(p.b))
       Row(split(p.a), familyOf(p.a), familyOf(p.a) + "|" + familyOf(p.b), obsAll(p.a).country, p.measures, excluded =>
-        for (a <- ea if a.positive(excluded, k); b <- eb if b.positive(excluded, k)) yield a.tmdbId == b.tmdbId)
+        PairLabel.ofEvidence(for (a <- ea if a.positive(excluded, k); b <- eb if b.positive(excluded, k)) yield (a, b))(ab => ab._1.tmdbId == ab._2.tmdbId))
     }
     Prepared(data, obsAll, familyOf, split, evidence, lfRows, llRows)
   }
@@ -872,7 +872,7 @@ object IdentityCalibrate {
     // The evaluated units of the show cut: every labelled pair plus production's CONTRADICTED
     // filings, which are exactly the wrong ratings served today (see the show-ratings threshold).
     val contradictedPairs: Seq[Row] = data.flatMap(_.lf).filter(p => evidence.get(p.obs).exists(e => e.contradicted && e.tmdbId == p.tmdbId))
-      .map(p => Row(split(p.obs), familyOf(p.obs), s"${familyOf(p.obs)}|${p.tmdbId}", obsAll(p.obs).country, p.measures, _ => Some(false)))
+      .map(p => Row(split(p.obs), familyOf(p.obs), s"${familyOf(p.obs)}|${p.tmdbId}", obsAll(p.obs).country, p.measures, _ => PairLabel.Different))
     val shownRows = lf2 ++ contradictedPairs
     def wrongAt(ds: Seq[(Double, Boolean)], t: Double) = { val acc = ds.filter(_._1 >= t); (acc.count(!_._2), acc.size) }
     val lfJoint = IdentityJointFit.fit(lfNb, lf2, LfSignals.filter(corroboratorOf(_).isEmpty).toSet, IdentityMeasures.EvidenceOrder)
@@ -1058,7 +1058,7 @@ object IdentityCalibrate {
       line("|---|---|---|---|---|---|")
       vetoes.map { case (name, pred, uses) =>
         def stats(sub: Seq[Row]) =
-          unitStats(pred, sub.iterator.flatMap(r => r.label(uses).map(y => (r.unit, r.measures, y))).toIndexedSeq)
+          unitStats(pred, sub.iterator.flatMap(r => r.label(uses).observed(y => (r.unit, r.measures, y))).toIndexedSeq)
         val st = stats(rs)
         val perCountry = rs.groupBy(_.country).toSeq.sortBy(_._1).map { case (c, sub) => val s = stats(sub); f"$c ${s.fp}/${s.pos}" }.mkString(", ")
         val verdict =
@@ -1079,7 +1079,7 @@ object IdentityCalibrate {
     val bare = ruleRows(llRows).filter { r =>
       cat(r.measures, "title").contains("exact") &&
         r.measures.get("year.delta").exists(_.isInstanceOf[Missing]) && r.measures.get("runtime.delta").exists(_.isInstanceOf[Missing])
-    }.flatMap(_.label(Set.empty))
+    }.flatMap(_.label(Set.empty).observed(identity))
     line(f"Bare-listing home (must-link): of ${bare.size} labelled exact-title pairs where a side publishes neither year nor runtime, ${bare.count(identity)} are one film (${100.0 * bare.count(identity) / math.max(1, bare.size)}%.2f%%).")
     line()
 
@@ -1092,7 +1092,7 @@ object IdentityCalibrate {
       line("| rule | fit: false veto (Bonferroni bound) | fit: true veto | held out: false veto | held out: true veto | covered by today's vetoes |")
       line("|---|---|---|---|---|---|")
       learnRules(scope, rows, categorical, numeric, cfg.epsilon).map { case (rule, atoms, st, ts) =>
-        val negs = fitRows.filter(r => r.label(Set.empty).contains(false) && atoms.forall(_.holds(r.measures)))
+        val negs = fitRows.filter(r => r.label(Set.empty) == PairLabel.Different && atoms.forall(_.holds(r.measures)))
         val covered = negs.count(r => existingPreds.exists(_._2(r.measures)))
         line(f"| ${rule.name} | ${st.fp}/${st.pos} (${100 * st.upper}%.3f%%) | ${st.tn}/${st.neg} (${100 * st.trueVeto}%.2f%%) | ${ts.fp}/${ts.pos} (${100 * ts.falseVeto}%.3f%%) | ${ts.tn}/${ts.neg} (${100 * ts.trueVeto}%.2f%%) | $covered of ${negs.size} |")
         rule
@@ -1181,7 +1181,7 @@ object IdentityCalibrate {
     // ── held-out errors, for reading ──
     val samples = new StringBuilder("scope\tp\tlabel\tcountry\tvenue\ttitle\tother\twhy\n")
     lf2.zip(data.flatMap(_.lf)).iterator.filter(_._1.split == "test").foreach { case (r, pr) =>
-      r.label(Set.empty).foreach { y =>
+      r.label(Set.empty).observed { y =>
         val p = lfFit.probability(r.measures)
         if ((p >= 0.5) != y) {
           val o = obsAll(pr.obs)
@@ -1191,7 +1191,7 @@ object IdentityCalibrate {
       }
     }
     ll2.zip(data.flatMap(_.ll)).iterator.filter(_._1.split == "test").foreach { case (r, pr) =>
-      r.label(Set.empty).foreach { y =>
+      r.label(Set.empty).observed { y =>
         val p = llFit.probability(r.measures)
         if ((p >= 0.5) != y) {
           val (a, b) = (obsAll(pr.a), obsAll(pr.b))
@@ -1252,7 +1252,7 @@ object IdentityCalibrate {
       // At most 50 per unit (pair of families), the lowest by hash: a wide release's hundred
       // thousand same-film pairs add nothing the listing labels do not already say.
       val pairsJs = ll2.zip(data.flatMap(_.ll)).filter(_._1.split == "test")
-        .flatMap { case (r, p) => r.label(Set.empty).map(y => (r.unit, p, y)) }
+        .flatMap { case (r, p) => r.label(Set.empty).observed(y => (r.unit, p, y)) }
         .groupBy(_._1).toSeq.sortBy(_._1)
         .flatMap { case (_, ps) => ps.sortBy(t => (MurmurHash3.stringHash(s"${t._2.a}|${t._2.b}"), t._2.a, t._2.b)).take(50) }
         .map { case (_, p, y) => Json.arr(p.a, p.b, y) }

@@ -98,7 +98,7 @@ object IdentityJointFit {
           order: Map[String, Seq[String]]): IdentityCalibrate.Fitted = {
     val tables = nb.tables.filter(t => free(t.signal))
     val fixed  = nb.tables.filterNot(t => free(t.signal))
-    val units = rows.iterator.filter(_.split == "train").flatMap(r => r.label(Set.empty).map(y => (r.unit, r.measures, y)))
+    val units = rows.iterator.filter(_.split == "train").flatMap(r => r.label(Set.empty).observed(y => (r.unit, r.measures, y)))
       .toSeq.distinct.map { case (_, m, y) =>
         Unit(fixed.map(t => t.weights.weight(m.get(t.signal))).sum, tables.flatMap(t => cellOf(t.signal, t.weights, m.get(t.signal))), y)
       }

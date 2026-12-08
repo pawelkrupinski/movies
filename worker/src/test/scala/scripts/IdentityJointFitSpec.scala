@@ -38,7 +38,7 @@ class IdentityJointFitSpec extends AnyFlatSpec with Matchers {
       (director, rank, same, n) <- shapes
       _ <- 0 until n
     } yield (split, director, rank, same)).zipWithIndex.map { case ((split, director, rank, same), i) =>
-      IdentityCalibrate.Row(split, s"u$i", s"u$i", "us", Map("director" -> director, "search.rank" -> Measure.Number(rank)), _ => Some(same))
+      IdentityCalibrate.Row(split, s"u$i", s"u$i", "us", Map("director" -> director, "search.rank" -> Measure.Number(rank)), _ => PairLabel.of(same))
     }
     val nb    = IdentityCalibrate.fit(IdentityMeasures.ListingFilm, Seq("director", "search.rank"), rows)
     val joint = IdentityJointFit.fit(nb, rows, free = Set("search.rank"), order = Map.empty)
