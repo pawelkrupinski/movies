@@ -4,7 +4,7 @@ import models.{FilmId, ListingKey, MovieRecord, StoredMovieRecord}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.*
-import services.identity.measures.Listing
+import services.identity.measures.{Listing, Resolution}
 
 /** The pure decisions split out of the identity projection's mixed methods: each a value in, a value out, no store, clock or logger. */
 class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
@@ -132,5 +132,18 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
   "the recorded fingerprints" should "move by what was added and what was dropped, and not at all when none was" in {
     RecordedSlotFingerprints.moved(Set(1L, 2L), Set(2L, 3L)) shouldBe Some((Set(3L), Set(1L)))
     RecordedSlotFingerprints.moved(Set(1L), Set(1L)) shouldBe None
+  }
+
+  "a resolve's outcome" should "be refused for a crossing or a model not ready, ready with a resolution, and rethrow any other failure" in {
+    import IdentityProjection.Answered
+    import IdentityProjectionMetrics.Refusal
+    import scala.util.{Failure, Success}
+    val crossing = new IdentityResolver.FamilyCrossing(2, "two families")
+    IdentityProjection.answered(Failure(crossing)) shouldBe Answered.Refused(Refusal.Crossing, "two families")
+    IdentityProjection.answered(Success(None)) shouldBe Answered.Refused(Refusal.NotReady, "the identity model is not ready")
+    val resolved = IdentityProjection.Resolved(Resolution(Nil, 0, Map.empty, Nil, Nil, 0, 0, 0, 0, 0, Map.empty), Nil)
+    IdentityProjection.answered(Success(Some(resolved))) shouldBe Answered.Ready(resolved)
+    val other = new IllegalStateException("boom")
+    intercept[IllegalStateException](IdentityProjection.answered(Failure(other))) shouldBe other
   }
 }
