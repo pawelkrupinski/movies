@@ -116,4 +116,40 @@ class LiveCorpusSpec extends AnyFlatSpec with Matchers {
       ).flatten
     } shouldBe empty
   }
+
+  /** `inner` as a store's lookups read it: each hit and each record decoded afresh from the film's one stored record
+   *  document ([[IdentityAnswerBson]]), as `StoredTmdbLookups` decodes them -- equal values, never one instance. */
+  private final class StoredRecords(inner: IdentityLookups) extends IdentityLookups {
+    // as the driver reads it: raw bytes, each string decoded afresh, never the instances the record was written from
+    private def stored(id: Int) = inner.film(id).answered.flatten.map(film =>
+      new org.bson.RawBsonDocument(IdentityAnswerBson.record(film), new org.bson.codecs.BsonDocumentCodec()))
+    def hasDetail(listing: Listing)       = inner.hasDetail(listing)
+    def detail(listing: Listing)          = inner.detail(listing)
+    def candidates(query: CandidateQuery) = inner.candidates(query).map(_.map(hit =>
+      stored(hit.tmdbId).fold(hit)(IdentityAnswerBson.hitOf(hit.tmdbId, _, hit.popularity))))
+    def film(id: Int)                     = inner.film(id).map(_.flatMap(_ => stored(id).map(IdentityAnswerBson.recordOf)))
+  }
+
+  private def heldField[A](live: LiveCorpus, name: String): A = {
+    val field = classOf[LiveCorpus].getDeclaredFields.find(_.getName.endsWith(name)).getOrElse(fail(s"LiveCorpus holds no $name"))
+    field.setAccessible(true)
+    field.get(live).asInstanceOf[A]
+  }
+
+  it should "hold a recorded film's best HITS on its record's own title and year, no copy beside it" in {
+    import services.identity.measures.Film
+    import services.identity.vocabulary.{Answer, Hit}
+    IndependentCases.flatMap(1L to 6L) { seed =>
+      val corpus = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
+      val live   = new LiveCorpus(normalizer, PinConstraints(Nil), TitleDecorations.None)
+      live.seen(corpus.listings, new StoredRecords(corpus.lookups))
+      val records = heldField[scala.collection.mutable.LongMap[Answer[Option[Film]]]](live, "records")
+      val hits    = heldField[scala.collection.mutable.LongMap[Map[CandidateQuery, Hit]]](live, "bestHits")
+      val recorded = hits.collect { case (id, byQuery) if records.get(id).exists(_.answered.flatten.isDefined) => byQuery.values }.flatten.toSeq
+      val films    = records.values.flatMap(_.answered.flatten).toSeq
+      val beside   = Footprint.of(recorded*).subtract(Footprint.of(films*))
+      Seq(classOf[String], classOf[Some[?]]).flatMap(kind => Option.when(beside.getClassCounts.count(kind) > 0)(
+        s"seed $seed: ${beside.getClassCounts.count(kind)} ${kind.getSimpleName}s held by ${recorded.size} hits beside their records"))
+    } shouldBe empty
+  }
 }

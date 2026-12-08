@@ -44,7 +44,8 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
   private val members  = mutable.HashMap.empty[NodeKey, Members]
   private val nodes    = mutable.HashMap.empty[NodeKey, Node]
   // questions and films — never a question's whole answer, which the lookups keep: only the films it
-  // named, and per film the best hit it gave (all `Candidate.of` reads: the most popular hit first)
+  // named, and per film the best hit it gave (all `Candidate.of` reads: the most popular hit first), holding its record's
+  // own title, original title and year once the record is read (`Film.sharingRecord`)
   private val askers   = mutable.HashMap.empty[CandidateQuery, Set[NodeKey]]
   private val named    = mutable.HashMap.empty[CandidateQuery, Option[Seq[Int]]]
   private val bestHits = mutable.LongMap.empty[Map[CandidateQuery, Hit]]
@@ -258,8 +259,10 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
       slice.filter { id =>
         base.remove(id).foreach(old => filmKeysOf(old).foreach { key => filedUnder += key; filmsByKey.removeValue(key, id) })
         bestHits.get(id) match {
-          case Some(byQuery) =>
+          case Some(held) =>
             fresh.get(id).foreach(record => records(id) = record)
+            val byQuery   = Film.sharingRecord(held, records(id))
+            bestHits(id)  = byQuery
             val candidate = Candidate.of(id, byQuery.values.toSeq, records(id))
             base(id) = candidate
             filmKeysOf(candidate).foreach { key => filedUnder += key; filmsByKey.addValue(key, id) }

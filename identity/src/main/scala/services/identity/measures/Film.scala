@@ -1,6 +1,6 @@
 package services.identity.measures
 
-import services.identity.vocabulary.FilmCast
+import services.identity.vocabulary.{Answer, FilmCast, Hit}
 import services.titles.{SearchTitles, TitleContainment, TitleSeason}
 
 /** Whether TMDB dates a release of a film in a country: it does, it dates others but not there, or its release dates are unknown. */
@@ -157,6 +157,23 @@ final case class Film(title: String, originalTitle: Option[String] = None, alter
     titles.map(_.trim).filter(_.nonEmpty).distinct.map(IdentityMeasures.numbered)
 }
 object Film {
+  /** `hits` (a film's, by the question that gave each) holding its `record`'s own title, original title and year where
+   *  they equal it -- the same instance when every one does already: a hit restates its record (both are read off one
+   *  stored document), and held beside it was a second copy of each (docs/design/identity-model-memory.md, stage 6).
+   *  The same values: what `Candidate.of` reads of them is unchanged. */
+  def sharingRecord[K](hits: Map[K, Hit], record: Answer[Option[Film]]): Map[K, Hit] = record.answered.flatten match {
+    case Some(film) if hits.valuesIterator.exists(hit => sharing(hit, film) ne hit) => hits.map { case (key, hit) => key -> sharing(hit, film) }
+    case _                                                                     => hits
+  }
+
+  private def sharing(hit: Hit, film: Film): Hit = {
+    val title    = if (hit.title == film.title) film.title else hit.title
+    val original = if (hit.originalTitle == film.originalTitle) film.originalTitle else hit.originalTitle
+    val year     = if (hit.year == film.year) film.year else hit.year
+    if ((title eq hit.title) && (original eq hit.originalTitle) && (year eq hit.year)) hit
+    else hit.copy(title = title, originalTitle = original, year = year)
+  }
+
   /** TMDB's Music genre id. */
   private[identity] val Music = 10402
   /** The stems a concert's title carries ("Christmas Concert", "Konzert", "Koncert noworoczny"). */
