@@ -43,7 +43,7 @@ final case class FilmDraft(counter: Long, inherited: Option[FilmId], members: Se
   /** The TMDB film whose details the record still lacks: a film new to it, or one whose details
    *  never arrived. The projection fetches them by id before it writes (`resolved by id`, never a
    *  search). */
-  def needsDetails: Option[Int] = record.tmdbId.filterNot(_ => record.data.contains(models.Tmdb))
+  def needsDetails: Option[Int] = record.tmdbDetailsOwed
 
   /** This draft with its film's TMDB details read into `detailed`: what the projection derived — the title it searches
    *  by, the synopses it keeps — stays the projection's. Details can move any field and source of the record, so the

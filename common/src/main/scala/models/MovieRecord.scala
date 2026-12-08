@@ -226,6 +226,10 @@ case class MovieRecord(
   /** What TMDB's slot carries: None until the row is TMDB-resolved. */
   def tmdbSlot: Option[SourceData] = data.get(Tmdb)
 
+  /** The TMDB film this row is matched to while it still lacks that film's details (no TMDB slot yet): a film new to
+   *  TMDB, or one whose details never arrived. The projection fetches them by id before it writes. */
+  def tmdbDetailsOwed: Option[Int] = tmdbId.filter(_ => tmdbSlot.isEmpty)
+
   /** TMDB-resolved original (production-language) title. None when TMDB
    *  hasn't filled this row yet. */
   def originalTitle: Option[String] = tmdbSlot.flatMap(_.originalTitle)

@@ -115,7 +115,7 @@ object ProjectionScope {
    *  listing is on (retired), and one matched to a TMDB film whose details it still lacks (they are fetched again). */
   def standing(now: ProjectionIndex): Changes =
     Changes(Set.empty, now.storedById.valuesIterator.collect {
-      case r if !now.placed(r.id.value) || r.record.tmdbId.exists(_ => !r.record.data.contains(models.Tmdb)) => r.id.value
+      case r if !now.placed(r.id.value) || r.record.tmdbDetailsOwed.isDefined => r.id.value
     }.toSet)
 
   /** `changes`, closed over everything a draft reads of another film's (see the class doc). */

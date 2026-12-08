@@ -466,7 +466,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     val slots  = r.record.data.toSeq.map { case (source, sd) => source -> StoredSlots.slotOf(source, sd) }
     unstore(id, reslot)
     storedById = storedById.updated(id, r)
-    val ref   = StoredFilmRef(id, r.record.tmdbId)
+    val ref   = StoredFilmRef.of(r)
     slots.foreach { case (source, slot) =>
       slot.at.foreach { at =>
         val slot = slotAt(at)

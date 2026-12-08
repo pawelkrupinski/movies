@@ -14,6 +14,9 @@ import services.titles.YearWindow
 final case class StoredFilmRef(id: String, tmdbId: Option[Int])
 
 object StoredFilmRef {
+  /** The ref of a stored film row. */
+  def of(row: StoredMovieRecord): StoredFilmRef = StoredFilmRef(row.id.value, row.record.tmdbId)
+
   /** The order a listing's films are picked in (`StoredFilmSlots.pick`: the smallest). */
   given Ordering[StoredFilmRef] = Ordering.by(r => (r.id, r.tmdbId.getOrElse(0)))
 
@@ -71,5 +74,5 @@ object StoredFilmSlots {
 
   /** Each listing's film among the pipeline's stored rows. */
   def of(listings: Seq[Listing], rows: Seq[StoredMovieRecord], normalizer: TitleNormalizer)(using LatestTitleYear): Map[ListingKey, StoredFilmRef] =
-    assign(listings, rows.map(r => StoredFilmRef(r.id.value, r.record.tmdbId) -> slotsOf(r)), normalizer)
+    assign(listings, rows.map(r => StoredFilmRef.of(r) -> slotsOf(r)), normalizer)
 }

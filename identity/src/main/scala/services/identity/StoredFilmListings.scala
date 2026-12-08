@@ -14,7 +14,7 @@ private[identity] object StoredFilmListings {
     // A listing is on the stored film whose slot it IS (the slot's own listing key); a listing no slot
     // names — one a venue's same-title fold hid behind another's slot — on the film holding its slot.
     val slotOwner: Map[ListingKey, StoredFilmRef] = stored.flatMap { r =>
-      val ref = StoredFilmRef(r.id.value, r.record.tmdbId)
+      val ref = StoredFilmRef.of(r)
       StoredSlots.of(r).flatMap(_.key.map(_ -> ref))
     }.groupMap(_._1)(_._2).flatMap { case (k, refs) => StoredFilmRef.ownerOf(refs.toSet).map(k -> _) }
     val previousOf: Map[ListingKey, StoredFilmRef] =

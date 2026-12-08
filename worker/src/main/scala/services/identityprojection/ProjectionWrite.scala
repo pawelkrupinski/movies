@@ -116,7 +116,7 @@ private[services] object ProjectionWrite {
       awaitsDetails(s.record) || s.record.tmdbId != f.record.tmdbId || s.record.imdbId != f.record.imdbId))
 
   /** Whether `record` names a TMDB film whose details — its cross-reference ids among them — TMDB has not given yet. */
-  def awaitsDetails(record: MovieRecord): Boolean = record.tmdbId.isDefined && !record.data.contains(models.Tmdb)
+  def awaitsDetails(record: MovieRecord): Boolean = record.tmdbDetailsOwed.isDefined
 
   /** The venue slots of `lean`, a film as drafted, that a build from their rows gave otherwise (`built`), each with the
    *  fields it differs in — `showtimes` for their digest — the first few named: the input a slot's memo key misses. */
