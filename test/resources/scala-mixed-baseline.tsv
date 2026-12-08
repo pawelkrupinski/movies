@@ -62,7 +62,6 @@ mixed	worker/src/main/scala/services/agreementasks/AgreementPosters.scala:Poster
 mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.enqueue	3
 mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.file	7
 mixed	worker/src/main/scala/services/agreementasks/CatalogueLinkReader.scala:CatalogueLinkReader.links	4
-mixed	worker/src/main/scala/services/alerts/GoneVenueAlertingArchive.scala:GoneVenueAlertingArchive.storeBarren	3
 mixed	worker/src/main/scala/services/closure/ClosureRetirement.scala:ClosureRetirement.requestRetirement	3
 mixed	worker/src/main/scala/services/corpus/MovieService.scala:MovieService.publishTmdbOutcome	3
 mixed	worker/src/main/scala/services/enrichment/ImdbRatings.scala:ImdbRatings.refreshAll	3
@@ -95,7 +94,6 @@ mixed	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCar
 mixed	worker/src/main/scala/services/sharecards/ShareCardJanitor.scala:ShareCardJanitor.run	4
 mixed	worker/src/main/scala/services/tasks/CachingTaskQueue.scala:CachingTaskQueue.enqueue	4
 mixed	worker/src/main/scala/services/tasks/ChunkFanOut.scala:ChunkFanOut.enqueue	4
-mixed	worker/src/main/scala/services/tasks/ChunkRunDeadlines.scala:ChunkRunDeadlines.reduceIfDue	3
 mixed	worker/src/main/scala/services/tasks/ChunkScrapePlanner.scala:ChunkScrapePlanner.planLogged	3
 mixed	worker/src/main/scala/services/tasks/ChunkScrapeStore.scala:ChunkScrapeStore.markPlanIncomplete	3
 mixed	worker/src/main/scala/services/tasks/ChunkSlices.scala:ChunkSlices.read	3
@@ -103,8 +101,6 @@ mixed	worker/src/main/scala/services/tasks/EnrichmentReaper.scala:EnrichmentReap
 mixed	worker/src/main/scala/services/tasks/PremiereRatingWatch.scala:PremiereRatingWatch.current	4
 mixed	worker/src/main/scala/services/tasks/ProxyParking.scala:ProxyParking.releaseIfRecovered	3
 mixed	worker/src/main/scala/services/tasks/QueueEnrichmentRetrigger.scala:QueueEnrichmentRetrigger.retrigger	3
-mixed	worker/src/main/scala/services/tasks/RatingTasks.scala:RatingTasks.recordAttempt	4
-mixed	worker/src/main/scala/services/tasks/ReducedRun.scala:ReducedRun.of	4
 mixed	worker/src/main/scala/services/tasks/ScrapeEnqueuer.scala:ScrapeEnqueuer.enqueueUpTo	4
 mixed	worker/src/main/scala/services/tasks/ScrapeTick.scala:ScrapeTick.enqueueSpreadOut	3
 mixed	worker/src/main/scala/services/tasks/ScrapeTick.scala:ScrapeTick.run	3
