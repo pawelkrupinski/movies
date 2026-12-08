@@ -87,6 +87,14 @@ class AgreementPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     asked.toArray.toSeq shouldBe Seq("https://ock.systembiletowy.pl/uploads/event//Vincent.%20Legenda%20oceanu%20PLAKAT_M.jpg")
   }
 
+  "a poster read" should "hash, stay unread when refused, and throw only for a failure that may pass" in {
+    PosterHashing.settled("u", Right(PosterHash(7L))) shouldBe Some(PosterHash(7L))
+    PosterHashing.settled("u", Left(PosterFailure.DecodeError)) shouldBe None
+    PosterHashing.Passing.foreach { reason =>
+      the[java.io.IOException] thrownBy PosterHashing.settled("u", Left(reason)) should have message s"poster u: $reason"
+    }
+  }
+
   "a film's posters" should "be its country's language first, then English, then none, by votes" in {
     def image(path: String, language: Option[String], votes: Int) = clients.TmdbClient.PosterImage(path, language, 0.667, 0, 0, votes)
     PosterHashing.chosen(Seq(image("/none", None, 9), image("/en", Some("en"), 1), image("/pl-low", Some("pl"), 0), image("/pl", Some("pl"), 3),

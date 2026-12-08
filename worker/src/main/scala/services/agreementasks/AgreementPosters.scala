@@ -170,19 +170,24 @@ final class PosterHashing(download: PosterDownload, shrinker: PosterShrinker, im
       filed.find(_.path == path).orElse(hash(s"${PosterAnswers.FilmPosterBase}$path").map(HashedPoster(path, _))))
   }
 
-  private def hash(url: String): Option[PosterHash] = download.fetch(url) match {
-    case Left(reason) if PosterHashing.Passing(reason) => throw new java.io.IOException(s"poster $url: $reason")
-    case Left(_)                                       => None
-    case Right(file) =>
-      try shrinker.coverSlot(file) match {
-        case Right(slot) => Some(PosterHash.of(slot))
-        case Left(reason) if PosterHashing.Passing(reason) => throw new java.io.IOException(s"poster $url: $reason")
-        case Left(_)     => None
-      } finally Files.deleteIfExists(file)
-  }
+  private def hash(url: String): Option[PosterHash] = PosterHashing.settled(url, read(url))
+
+  /** The poster at `url` downloaded, cut to the slot and hashed, or why not: the file is never kept. */
+  private def read(url: String): Either[String, PosterHash] =
+    download.fetch(url).flatMap { file =>
+      try shrinker.coverSlot(file).map(PosterHash.of) finally Files.deleteIfExists(file)
+    }
 }
 
 object PosterHashing {
+  /** What a read of `url`'s poster comes to: its hash, none for a poster that is not to be read (refused, undecodable),
+   *  or — for a failure that may pass — a throw, for the asker to remember and ask again. */
+  def settled(url: String, read: Either[String, PosterHash]): Option[PosterHash] = read match {
+    case Right(hash)                    => Some(hash)
+    case Left(reason) if Passing(reason) => throw new java.io.IOException(s"poster $url: $reason")
+    case Left(_)                        => None
+  }
+
   /** The failures that may pass: asked again, never filed as no poster. */
   val Passing: Set[String] = Set(PosterFailure.Timeout, PosterFailure.Network, PosterFailure.Http5xx, PosterFailure.HttpOther)
 
