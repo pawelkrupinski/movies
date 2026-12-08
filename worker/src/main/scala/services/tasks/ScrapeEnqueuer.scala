@@ -47,7 +47,7 @@ final class ScrapeEnqueuer(queue: TaskProducer, admission: ScrapeAdmission, cloc
         spent = ScrapeEnqueuer.spentAfter(spent, result, admission.costOf(key))
         enqueued += result
       }
-    if (enqueued.failed > 0) logger.warn(s"ScrapeReaper: ${enqueued.failed} scrape enqueue(s) failed; they stay due for the next tick.")
+    enqueued.failedNote(n => s"ScrapeReaper: $n scrape enqueue(s) failed; they stay due for the next tick.").foreach(note => logger.warn(note))
     enqueued
   }
 }

@@ -47,9 +47,8 @@ final class ChunkRunDeadlines(
   def sweep(): Enqueued = {
     val now = clock.instant()
     val n = store.activeRuns().foldLeft(Enqueued.Zero)(_ + reduceIfDue(_, now))
-    val (info, warning) = ChunkRunDeadlines.sweepNotes(n)
-    info.foreach(message => logger.info(message))
-    warning.foreach(message => logger.warn(message))
+    n.addedNote(count => s"ChunkScrapeReaper enqueued $count reduce task(s).").foreach(note => logger.info(note))
+    n.failedNote(count => s"ChunkScrapeReaper: $count reduce enqueue(s) failed; the next sweep tries again.").foreach(note => logger.warn(note))
     n
   }
 
@@ -82,10 +81,4 @@ object ChunkRunDeadlines {
   /** Milliseconds from `now` to `deadline`, plus one so the timer fires after it, never before; zero once past. */
   private[tasks] def delayMillis(deadline: Instant, now: Instant): Long =
     math.max(0L, deadline.toEpochMilli - now.toEpochMilli + 1)
-
-  /** What a sweep that enqueued `n` says: its info line when reduces were added, its warning when enqueues failed. */
-  private[tasks] def sweepNotes(n: Enqueued): (Option[String], Option[String]) = (
-    Option.when(n.added > 0)(s"ChunkScrapeReaper enqueued ${n.added} reduce task(s)."),
-    Option.when(n.failed > 0)(s"ChunkScrapeReaper: ${n.failed} reduce enqueue(s) failed; the next sweep tries again.")
-  )
 }

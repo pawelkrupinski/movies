@@ -38,6 +38,12 @@ object EnqueueResult {
 final case class Enqueued(added: Int, failed: Int) {
   def +(that: Enqueued): Enqueued = Enqueued(added + that.added, failed + that.failed)
   def run: tools.TickRun = tools.TickRun.completedWhen(failed == 0)
+
+  /** The line saying how many were added (`line` of the count), when any were. */
+  def addedNote(line: Int => String): Option[String] = Option.when(added > 0)(line(added))
+
+  /** The line saying how many enqueues failed (`line` of the count), when any did. */
+  def failedNote(line: Int => String): Option[String] = Option.when(failed > 0)(line(failed))
 }
 
 object Enqueued {

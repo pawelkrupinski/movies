@@ -26,14 +26,17 @@ final class RetiredVenueShowtimes(screenings: ScreeningsRepository, country: Cou
       val slotKeysByFilm = retiredRows.groupMap(SlotKeyed.filmIdOf)(SlotKeyed.slotKeyOf)
       screenings.findForFilmsChecked(slotKeysByFilm.keySet).answered.map { byFilm =>
         val nowAt = scala.collection.mutable.Map.empty[String, java.time.LocalDateTime]
-        def now(venue: String) = nowAt.getOrElseUpdate(venue, venueClock.now(zoneOf(venue)))
-        slotKeysByFilm.iterator.map { case (filmId, keys) =>
-          val showtimes = byFilm.getOrElse(filmId, Map.empty)
-          keys.iterator.map { key =>
-            val venueNow = now(VenueRoster.venueOf(key))
-            showtimes.getOrElse(key, Nil).count(_.isUpcoming(venueNow))
-          }.sum
-        }.sum
+        RetiredVenueShowtimes.upcoming(slotKeysByFilm, byFilm, venue => nowAt.getOrElseUpdate(venue, venueClock.now(zoneOf(venue))))
       }
     }
+}
+
+object RetiredVenueShowtimes {
+  /** The showtimes of the `slotKeysByFilm` rows (found in `byFilm`) still upcoming on their venue's own `venueNow`. */
+  private[worker] def upcoming(slotKeysByFilm: Map[String, Set[String]], byFilm: Map[String, Map[String, Seq[models.Showtime]]],
+                               venueNow: String => java.time.LocalDateTime): Int =
+    slotKeysByFilm.iterator.map { case (filmId, keys) =>
+      val showtimes = byFilm.getOrElse(filmId, Map.empty)
+      keys.iterator.map(key => showtimes.getOrElse(key, Nil).count(_.isUpcoming(venueNow(VenueRoster.venueOf(key))))).sum
+    }.sum
 }

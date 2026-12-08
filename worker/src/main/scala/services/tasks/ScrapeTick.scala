@@ -79,7 +79,7 @@ class ScrapeTick(
   /** Un-spread healthy path (the default): enqueue the whole capped batch now. */
   private def enqueueAll(due: Vector[(String, String)], now: Instant, room: ScrapeAdmission.Room, outstanding: Int): Int = {
     val enqueued = enqueuer.enqueueUpTo(due, admission.rampedCap(now), room)
-    if (enqueued.added > 0) logger.info(s"ScrapeReaper enqueued ${enqueued.added} stale cinema(s) ($outstanding scrape task(s) already waiting).")
+    enqueued.addedNote(n => s"ScrapeReaper enqueued $n stale cinema(s) ($outstanding scrape task(s) already waiting).").foreach(note => logger.info(note))
     complete(enqueued.run, now)
     enqueued.added
   }
@@ -104,7 +104,7 @@ class ScrapeTick(
     ScheduledTick.logged(s"ScrapeReaper slice at +${offset.toSeconds}s", logger) {
       val n = Try(enqueuer.enqueueUpTo(group, group.size, admission.unbounded))
       spread.ended(n.fold(_ => TickRun.Incomplete, _.run))
-      if (n.get.added > 0) logger.info(s"ScrapeReaper enqueued ${n.get.added} stale cinema(s) (spread slice at +${offset.toSeconds}s).")
+      n.get.addedNote(count => s"ScrapeReaper enqueued $count stale cinema(s) (spread slice at +${offset.toSeconds}s).").foreach(note => logger.info(note))
     }
 
   /** Split the tick's due-and-capped batch into `slices` contiguous groups, each

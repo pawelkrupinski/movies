@@ -44,13 +44,6 @@ class TaskPureDecisionsSpec extends AnyFlatSpec with Matchers {
     ChunkRunDeadlines.delayMillis(now.minusSeconds(5), now) shouldBe 0L
   }
 
-  "A sweep's notes" should "report the reduces added and the enqueues that failed, each only when there are some" in {
-    ChunkRunDeadlines.sweepNotes(Enqueued.Zero) shouldBe (None, None)
-    ChunkRunDeadlines.sweepNotes(Enqueued(2, 0)) shouldBe (Some("ChunkScrapeReaper enqueued 2 reduce task(s)."), None)
-    ChunkRunDeadlines.sweepNotes(Enqueued(0, 1)) shouldBe
-      (None, Some("ChunkScrapeReaper: 1 reduce enqueue(s) failed; the next sweep tries again."))
-  }
-
   "A parked venue's note" should "name the proxy when it is parked on it, and the freshness window otherwise" in {
     ScrapeFreshnessPolicy.parkedNote("k", 3, onProxy = true) should include ("on the residential proxy")
     ScrapeFreshnessPolicy.parkedNote("k", 3, onProxy = false) should (include ("k failed 3 consecutive scrapes; parking it on the normal") and not include "proxy")
