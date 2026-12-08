@@ -103,10 +103,23 @@ class EncodedResponseCache(refreshExecutor: ExecutionContext,
   private def servableWhileRefreshing(entry: Entry, staleFloor: Instant): Boolean =
     !entry.renderedAt.isBefore(staleFloor) && !entry.renderedAt.isBefore(now().minus(MaxStaleAge))
 
+  /** The failures of each key's background render since it last rendered: a run of them is what the ERROR is raised on. */
+  private val failures = new ConcurrentHashMap[String, tools.FailureRun]()
+
+  /** A failed background render: a WARN, the next request retries it; the ERROR once it has failed
+   *  [[tools.FailureRun.GiveUpAfterFailures]] times over [[tools.FailureRun.GiveUpAfterMillis]], so a render that never works is paged on. */
+  private def renderFailed(key: String, version: Instant, e: Throwable): Unit = {
+    val run = failures.compute(key, (_, previous) => tools.FailureRun.failed(Option(previous), now().toEpochMilli))
+    val line = s"Background render of $key at $version failed (${run.count} in a row); the next request retries it"
+    if (run.attempt == tools.FailureRun.Attempt.GaveUp) logger.error(s"$line -- still failing after ${tools.FailureRun.GiveUpAfterMillis / 1000}s", e)
+    else logger.warn(line, e)
+  }
+
   private def render(key: String, version: Instant, renderBody: => ResponseBody): Served = {
     val renderedAt = now()
     val bytes      = renderBody.gzipped
     store(key, Entry(version, renderedAt, bytes))
+    failures.remove(key)
     Served(version, bytes)
   }
 
@@ -115,8 +128,7 @@ class EncodedResponseCache(refreshExecutor: ExecutionContext,
       val refresh: Runnable = () =>
         try render(key, version, renderBody)
         catch {
-          case NonFatal(e) =>
-            logger.warn(s"Background render of $key at $version failed; the next request retries it", e)
+          case NonFatal(e) => renderFailed(key, version, e)
         }
         finally refreshing.remove(key)
       try refreshExecutor.execute(refresh)

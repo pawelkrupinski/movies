@@ -80,6 +80,24 @@ class EncodedResponseCacheSpec extends AnyFlatSpec with Matchers {
     logged.filter(_.getFormattedMessage.startsWith("Background render")).map(_.getLevel) shouldBe Seq(ch.qos.logback.classic.Level.WARN)
   }
 
+  // A render that never works must reach the ERROR-rate alert: once, after GiveUpAfterFailures failures over GiveUpAfterMillis.
+  it should "log a background render that keeps failing at ERROR once, after its WARNs" in {
+    val refresh = new ManualExecutionContext
+    val clock   = new java.util.concurrent.atomic.AtomicReference(TestResponseCache.FixedNow)
+    val cache   = new EncodedResponseCache(refresh, () => clock.get)
+    cache.gzippedBody("/poznan/movies", v1)("<html>v1</html>")
+    def failOnce(): Unit = { cache.gzippedBody("/poznan/movies", v2)(throw new IllegalStateException("render broke")); refresh.runAll() }
+    val logged = tools.LogCapture.thisThread(classOf[EncodedResponseCache].getName) {
+      (1 to tools.FailureRun.GiveUpAfterFailures + 2).foreach { _ =>
+        failOnce()
+        clock.updateAndGet(_.plusMillis(tools.FailureRun.GiveUpAfterMillis / (tools.FailureRun.GiveUpAfterFailures - 1)))
+      }
+    }
+    logged.filter(_.getFormattedMessage.startsWith("Background render")).map(_.getLevel) shouldBe
+      Seq.fill(tools.FailureRun.GiveUpAfterFailures - 1)(ch.qos.logback.classic.Level.WARN) ++
+        Seq(ch.qos.logback.classic.Level.ERROR, ch.qos.logback.classic.Level.WARN, ch.qos.logback.classic.Level.WARN)
+  }
+
   // Built on the bounded cache factory, it reports its hit ratio beside its bytes: the number that says
   // whether the 64 MiB budget is holding the pages visitors read.
   it should "report the share of reads it served from what it held" in {

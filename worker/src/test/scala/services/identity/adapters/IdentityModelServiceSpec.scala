@@ -1093,6 +1093,26 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     again.peek(10.seconds).get.listings.filter(_.venue == Multikino.displayName).loneElement.year shouldBe Some(2025)
   }
 
+  it should "log a held-listing write that keeps failing at ERROR once, after its WARNs, so a stuck store reaches the alert" in {
+    val world = handDrained(new World)
+    val clock = world.clock.asInstanceOf[_root_.tools.MutableClock]
+    world.pendingStore = new PendingListingStore {
+      def read(): Seq[PendingListingStore.Pending] = Nil
+      def update(pending: Seq[PendingListingStore.Pending], released: Iterable[ListingKey]): Unit = throw new RuntimeException("store down")
+    }
+    val service = world.service()
+    service.takeUp()
+    world.families.unanswered = Set("Lalka")
+    world.scrape(service, Multikino, Seq(movie(Multikino, "Lalka", Some(1968))))
+    val step = _root_.tools.FailureRun.GiveUpAfterMillis / (_root_.tools.FailureRun.GiveUpAfterFailures - 1)
+    val logged = tools.LogCapture.thisThread(classOf[services.identitymodel.ModelInputGate].getName) {
+      (1 to _root_.tools.FailureRun.GiveUpAfterFailures + 2).foreach { _ => service.drain(); clock.advanceMillis(step) }
+    }
+    import ch.qos.logback.classic.Level
+    logged.filter(_.getFormattedMessage.contains("could not be written")).map(_.getLevel) shouldBe
+      Seq.fill(_root_.tools.FailureRun.GiveUpAfterFailures - 1)(Level.WARN) ++ Seq(Level.ERROR, Level.WARN, Level.WARN)
+  }
+
   it should "promote at boot a version whose answers were filed while the worker was down" in {
     val world = new World
     val first = world.service()

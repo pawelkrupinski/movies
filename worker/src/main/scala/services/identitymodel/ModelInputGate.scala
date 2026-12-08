@@ -8,6 +8,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.ListingKey
 import play.api.Logging
+import tools.FailureRun
 import services.identity.*
 import services.identity.measures.Listing
 import services.identity.vocabulary.Question
@@ -42,6 +43,8 @@ final class ModelInputGate(
    *  from what the gate holds then. A row is otherwise written only as its hold moves, so one lost write was lost for good
    *  and a restart took the unready version in. */
   private val unwritten = new AtomicReference(Set.empty[ListingKey])
+  /** The writes to `store` that failed since one last went through: the ERROR is raised on a run of them ([[attempt]]). */
+  private val writeFailures = new AtomicReference(Option.empty[FailureRun])
 
   /** Every held listing's newest version: what the gate's next pass reads the readiness of. */
   def heldVersions: Seq[Listing] = pending.values.asScala.iterator.map(_.newest).toSeq
@@ -66,7 +69,7 @@ final class ModelInputGate(
     val taken = scraped.flatMap { (venue, listings) => listings.filter(takenIn(engine, venue, _, billed, now, written, released)) }
     val promoted = promote(billed, now)
     released ++= promoted.map(_.key)
-    persist(written.toSeq, released.toSeq)
+    persist(written.toSeq, released.toSeq, now)
     report(now)
     (taken, promoted)
   }
@@ -111,14 +114,14 @@ final class ModelInputGate(
    *  listing is billed no more released. Idempotent: whether a version is ready is never stored, so a take-up after one
    *  that stopped mid-way reads the same. An unread store holds nothing back: no read is a reason to keep a version out. */
   def resume(present: Seq[Listing], now: Long): Seq[Listing] = {
-    pending.clear(); releasedStandIns.set(Vector.empty); unwritten.set(Set.empty)
+    pending.clear(); releasedStandIns.set(Vector.empty); unwritten.set(Set.empty); writeFailures.set(None)
     val rows     = readRows()
     val byKey    = rows.iterator.map(r => r.key -> r).toMap
     val steps    = present.map(listing => byKey.get(listing.key).fold(Holding.Resumed.untouched(listing))(resumedOf(listing, _, now)))
     val released = Holding.unbilled(rows, present.iterator.map(_.key).toSet) ++ steps.flatMap(_.released)
     val bootPromoted = steps.flatMap(_.bootPromoted)
     steps.flatMap(_.bounded).foreach(held => metrics.bounded(Seq(held)))
-    persist(Nil, released)
+    persist(Nil, released, now)
     if (bootPromoted.nonEmpty) metrics.promoted(bootPromoted, atBoot = true)
     logResumed(rows.nonEmpty, released.size, now)
     report(now)
@@ -201,19 +204,26 @@ final class ModelInputGate(
 
   /** A write of the held listings, with every key whose last write failed written again as the gate holds it now (its row,
    *  or its release): one that fails is logged, never the drain's failure, and its keys are written again by the next. */
-  private def persist(written: Seq[PendingListingStore.Pending], released: Seq[ListingKey]): Unit = {
+  private def persist(written: Seq[PendingListingStore.Pending], released: Seq[ListingKey], now: Long): Unit = {
     val write = Holding.write(written, released, unwritten.get, key => Option(pending.get(key)))
     if (!write.isEmpty) {
-      val went = attempt(write)
+      val went = attempt(write, now)
       unwritten.updateAndGet(Holding.unwrittenAfter(_, write, went))
     }
   }
 
-  /** `write` sent to the store: whether it went through; a failure is logged, never the drain's. */
-  private def attempt(write: Holding.Write): Boolean =
+  /** `write` sent to the store: whether it went through; a failure is logged, never the drain's: a WARN while the next drain
+   *  writes it again, the ERROR once it has failed [[FailureRun.GiveUpAfterFailures]] times over [[FailureRun.GiveUpAfterMillis]]
+   *  (the held listings then lost to a restart, the backstop's alert blind to it). */
+  private def attempt(write: Holding.Write, now: Long): Boolean =
     scala.util.Try(store.update(write.rows, write.gone)).fold(
-      e => { logger.warn(s"identity model: the held listings could not be written -- written again at the next drain: $e"); false },
-      _ => true)
+      e => {
+        val run  = writeFailures.updateAndGet(previous => Some(FailureRun.failed(previous, now))).get
+        val line = s"identity model: the held listings could not be written -- written again at the next drain (${run.count} in a row): $e"
+        if (run.attempt == FailureRun.Attempt.GaveUp) logger.error(line) else logger.warn(line)
+        false
+      },
+      _ => { writeFailures.set(None); true })
 }
 
 object ModelInputGate {
