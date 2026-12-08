@@ -2,7 +2,7 @@ package services.metrics
 
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.classic.{Level, Logger as LogbackLogger}
-import ch.qos.logback.core.AppenderBase
+import ch.qos.logback.core.UnsynchronizedAppenderBase
 import io.prometheus.metrics.core.metrics.Counter
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import org.slf4j.{Logger, LoggerFactory}
@@ -10,7 +10,7 @@ import org.slf4j.{Logger, LoggerFactory}
 /**
  * `kinowo_<tier>_log_events_total{level}` -- how many WARN and ERROR lines this process has logged, counted
  * by an appender on the root logger. ERROR is the line of the log-level rule (CLAUDE.md, "Log levels": a failure that
- * needs someone to act), so `AppErrorLogged` (infra/nix/files/monitoring/rules/app-errors.rules) alerts on its rate,
+ * needs someone to act), so `WorkerErrorLogRate` / `WebErrorLogRate` (infra/nix/files/monitoring/rules/app-errors.rules) alert on its rate,
  * per app (the scrape labels it with its country), with no log-store query in between. Both series are seeded at 0 so the first ERROR is an
  * increase from 0 that `increase()` sees.
  *
@@ -62,7 +62,9 @@ object LogLevelMetrics {
   def web(registry: PrometheusRegistry): LogLevelMetrics =
     new LogLevelMetrics(registry, "kinowo_web_log_events")
 
-  private final class CountingAppender(count: Level => Unit) extends AppenderBase[ILoggingEvent] {
+  // Unsynchronized: on the root logger it sees every enabled line of every thread, and `AppenderBase` takes a monitor per
+  // line (its `doAppend` is `synchronized`); the counter it bumps is atomic already.
+  private final class CountingAppender(count: Level => Unit) extends UnsynchronizedAppenderBase[ILoggingEvent] {
     override def append(event: ILoggingEvent): Unit = if (Counted.contains(event.getLevel)) count(event.getLevel)
   }
 }

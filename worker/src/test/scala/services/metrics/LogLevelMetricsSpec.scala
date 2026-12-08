@@ -6,7 +6,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.slf4j.LoggerFactory
 
-/** The series `AppErrorLogged` alerts on: WARN and ERROR lines, counted by level, from zero. */
+/** The series `WorkerErrorLogRate` / `WebErrorLogRate` alert on: WARN and ERROR lines, counted by level, from zero. */
 class LogLevelMetricsSpec extends AnyFlatSpec with Matchers {
 
   private val Error = """kinowo_worker_log_events_total{level="error"}"""
@@ -47,5 +47,14 @@ class LogLevelMetricsSpec extends AnyFlatSpec with Matchers {
     LogLevelMetrics.worker(registry).attachTo(logger)
     logger.error("once")
     sample(registry, Error) shouldBe Some(1.0)
+  }
+
+  // The appender sits on the root logger and sees every enabled line of every thread: logback's AppenderBase takes a
+  // monitor per line (`synchronized doAppend`), which would serialise all logging through it. The counter is atomic.
+  it should "count without a lock every logging thread would queue on" in {
+    val (logger, _) = isolated()
+    val appenders = scala.jdk.CollectionConverters.IteratorHasAsScala(logger.iteratorForAppenders()).asScala.toList
+    appenders should have size 1
+    appenders.head shouldBe a [ch.qos.logback.core.UnsynchronizedAppenderBase[?]]
   }
 }

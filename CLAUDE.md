@@ -620,7 +620,7 @@ language: the Scala worker and web, and the Python tools where they log.
 - INFO and DEBUG are unchanged. Decide the level where the OUTCOME is known: a per-attempt line stays WARN or DEBUG, the
   call's final failure is the ERROR (`RetryWithBackoff.giveUp`, `TaskSettlement`'s exhausted drop).
 - Tests assert the level of a representative path with `testkit`'s `tools.LogCapture` (never a second appender).
-- Prod's app ERROR rate is alerted (`infra/`'s `AppErrorLogRate` rule): a new ERROR site is a page, so raise it only for
+- Prod's app ERROR rate is alerted (`infra/`'s `WorkerErrorLogRate` / `WebErrorLogRate` rules): a new ERROR site is a page, so raise it only for
   what someone must act on.
 
 ## Cleanup and displaced-code audit: a phase of every task

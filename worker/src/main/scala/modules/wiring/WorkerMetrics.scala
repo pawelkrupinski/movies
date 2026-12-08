@@ -120,7 +120,7 @@ class WorkerMetrics(countryCodes: Seq[String], poolSize: settings.WorkerPoolSize
   // Every periodic loop's pulse (kinowo_worker_scheduled_tick_*) — see ScheduledTickMetrics.
   val scheduledTicks: ScheduledTickMetrics = ScheduledTickMetrics.worker(registry)
 
-  // WARN and ERROR lines the process logged (kinowo_worker_log_events_total), alerted on by AppErrorLogged — see LogLevelMetrics.
+  // WARN and ERROR lines the process logged (kinowo_worker_log_events_total), alerted on by WorkerErrorLogRate — see LogLevelMetrics.
   val logLevels: LogLevelMetrics = LogLevelMetrics.worker(registry).attach()
 
   // Listings landed incomplete, and venues stuck incomplete — see ListingIncompleteMetrics.

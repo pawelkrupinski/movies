@@ -35,7 +35,7 @@ class WebJvmMetrics {
   val registry: PrometheusRegistry = new PrometheusRegistry()
 
   JvmProcessMetrics.register(registry)
-  // The process's WARN and ERROR lines (`kinowo_web_log_events_total`), alerted on by `AppErrorLogged`.
+  // The process's WARN and ERROR lines (`kinowo_web_log_events_total`), alerted on by `WebErrorLogRate`.
   LogLevelMetrics.web(registry).attach()
 
   /** The registry's current snapshot as Prometheus text exposition — `jvm_*`,
