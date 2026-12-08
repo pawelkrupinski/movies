@@ -16,6 +16,8 @@ final case class MeasuredListing(title: String, rawTitle: Option[String] = None,
                                   *  against the film's certificate in the venue's country by the weighted `certificate` measure. */
                                  certificate: Option[String] = None) {
   private def titles: Seq[String] = rawTitle.toSeq :+ title
+  /** The listing with `read` applied to its title and its raw title: a billing read past a decoration it carries. */
+  def retitled(read: String => String): MeasuredListing = copy(title = read(title), rawTitle = rawTitle.map(read))
   /** Its title, then the raw title the venue published — title first, as the title relations read them. */
   def ownTitles: Seq[String] = Seq(title) ++ rawTitle
   /** Does the original title the venue publishes stand apart from its billing — the billing itself or one of its whole

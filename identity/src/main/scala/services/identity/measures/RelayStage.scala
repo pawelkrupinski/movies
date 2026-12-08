@@ -143,7 +143,7 @@ private[identity] object RelayStage {
    *  a house and its art. Read for the relay alone: the search and every other rule read the billing as billed. */
   private def camelSplit(l: MeasuredListing): MeasuredListing = {
     def split(title: String) = CamelSeam.replaceAllIn(title, " ")
-    if (l.ownTitles.forall(title => split(title) == title)) l else l.copy(title = split(l.title), rawTitle = l.rawTitle.map(split))
+    if (l.ownTitles.forall(title => split(title) == title)) l else l.retitled(split)
   }
 
   /** Is `f` the record of the relay `l` bills ([[of]]), naming a house in particular: what no learned veto denies, and no
@@ -174,7 +174,7 @@ private[identity] object RelayStage {
    *  NUTCRACKER". */
   private def unclosed(l: MeasuredListing): MeasuredListing = {
     def cut(title: String) = ClosingYear.replaceFirstIn(title.trim, "").trim
-    if (closingYear(l).isEmpty) l else l.copy(title = cut(l.title), rawTitle = l.rawTitle.map(cut))
+    if (closingYear(l).isEmpty) l else l.retitled(cut)
   }
   /** The titles of a relay ([[of]]) closing on a year shortened to two digits, searched without it: UK The Beehive
    *  Honiton's "The Met: La Fanciulla del West 27" reaches the Met's 2026/27 record, which TMDB titles with no season, only
@@ -206,7 +206,7 @@ private[identity] object RelayStage {
    *  "Samson et Dalila". */
   private def unencored(l: MeasuredListing): MeasuredListing = {
     def cut(title: String) = Encore.replaceAllIn(title, " ").replaceAll("""\s+""", " ").trim
-    if (!billsAnEncore(l)) l else l.copy(title = cut(l.title), rawTitle = l.rawTitle.map(cut))
+    if (!billsAnEncore(l)) l else l.retitled(cut)
   }
   /** Does the billing bill an ENCORE ("… ENCORE (2026)", "(2026 ENCORE)")? Its year is the encore's. */
   private[identity] def billsAnEncore(l: MeasuredListing): Boolean = l.ownTitles.exists(Encore.findFirstIn(_).isDefined)
