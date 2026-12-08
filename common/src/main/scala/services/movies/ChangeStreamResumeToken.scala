@@ -32,7 +32,7 @@ class ChangeStreamResumeToken(
   // The owner's monotonic clock: what the save throttle times the gap since the last save on.
   stopwatch: tools.Stopwatch
 ) extends Logging {
-  import ChangeStreamResumeToken.{Held, TokenSaveThrottleMs}
+  import ChangeStreamResumeToken.Held
 
   // The position and the generation it belongs to, ONE value so an advance and a clear never interleave.
   private val position = new AtomicReference(Held(0L, None))
@@ -99,7 +99,7 @@ class ChangeStreamResumeToken(
    *  restart resumes deterministically; otherwise fire-and-forget + time-throttled. */
   def save(force: Boolean): Unit = {
     def write(): Unit = position.get().token.foreach { token =>
-      if (force || lastSave.forall(_.millis >= TokenSaveThrottleMs)) {
+      if (ChangeStreamResumeToken.due(force, lastSave.map(_.millis))) {
         lastSave = Some(stopwatch.start())
         lastWrite = store.save(streamId, token, synchronously = force)
       }
@@ -134,6 +134,9 @@ class ChangeStreamResumeToken(
 }
 
 object ChangeStreamResumeToken {
+  /** Is a save due: a `force`d one (the clean shutdown's) always, else once the throttle has passed since the last save sent (`sinceLastSaveMillis`, none before any). */
+  def due(force: Boolean, sinceLastSaveMillis: Option[Long]): Boolean = force || sinceLastSaveMillis.forall(_ >= TokenSaveThrottleMs)
+
   /** The position to save and the generation (bumped by each clear) it belongs to. */
   private[movies] final case class Held(generation: Long, token: Option[BsonDocument])
 
