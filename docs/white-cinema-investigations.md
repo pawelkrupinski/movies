@@ -381,7 +381,7 @@ egress, and with Flicks gone nothing covers them.**
 
 ### Two UK clients `fixed`
 
-**The six Veezi-sessions venues: `fixed` @039cfc4baa.** Affected: Gateway Ross-on-Wye, Cinemarsh, Zeffirellis Ambleside,
+**The six Veezi-sessions venues: `fixed` @d3094ddfa9.** Affected: Gateway Ross-on-Wye, Cinemarsh, Zeffirellis Ambleside,
 Kino Glenrothes, Palace Cinemas Isle of Man and Curzon Sea Containers. Each was white from its first scrape (`lastBarren.since`
 12-05 10:52 to 12-07 16:11). Every request answered 200 (`pace-report ticketing.eu.veezi.com … 100.0% clean`), and each read
 gave `Refreshed …: 0 entries`. Yet the parser reads 15 films off the live page. The cause is the language: Veezi writes its
@@ -396,7 +396,7 @@ page (fixture `veezi-sessions-polish`, captured 12-08) when no English is asked 
   the class. It is a one-line policy change in a shared fetch, but one that every recorded fixture's provenance assumes,
   so the owner should decide it.
 
-**BFI London IMAX: `fixed` @981c44760d.** It was white since its first scrape (12-06 02:35), while BFI Southbank read ~148
+**BFI London IMAX: `fixed` @8db8d89640.** It was white since its first scrape (12-06 02:35), while BFI Southbank read ~148
 entries from the same shared programme. The BFI site stopped drawing a separate `<p>BFI IMAX</p>` screen line on an
 IMAX performance block. The block's only screen text is now the venue line `BFI IMAX, Waterloo`, and `Site.Imax.screen`
 matched only the former, so every IMAX block was dropped. The 10-12 fixtures still carry the old line, which hid it. The
