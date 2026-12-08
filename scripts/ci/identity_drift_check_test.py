@@ -202,8 +202,9 @@ class IdentityDriftCheckTest(cli_harness.ToolCase):
     def corpus(self) -> None:
         self.write("repo/test/resources/fixtures/corpus/cinema-scrapes-pl.json.gz", "")
 
-    def drift(self, **env: str) -> int:
-        """One run of the check (off main, as a landing or measure run): its exit; its output in self.said."""
+    def drift(self, repo: str = "", **env: str) -> int:
+        """One run of the check (off main, as a landing or measure run; in `repo`, a clone of the scratch repository,
+        when given): its exit; its output in self.said."""
         self.write("sbt-calls", "")
         shutil.rmtree(self.path("out"), ignore_errors=True)
         extra: Dict[str, Optional[str]] = {"GITHUB_REF": "refs/heads/drift-check-test", "FAKE_LOG": self.path("sbt-calls"),
@@ -212,7 +213,9 @@ class IdentityDriftCheckTest(cli_harness.ToolCase):
                                            # open until it ends: at its 5 s sample it was 5 s of every call
                                            "MEMORY_GUARD_INTERVAL": "0.1"}
         extra.update(env)
-        done = self.run_tool("pl", self.path("out"), env=extra, tool=self.check_tool, cwd=self.repo)
+        here = repo or self.repo
+        done = self.run_tool("pl", self.path("out"), env=extra, tool=os.path.join(here, os.path.relpath(
+            self.check_tool, self.repo)), cwd=here)
         self.said = done.stdout + done.stderr
         return done.code
 
@@ -330,6 +333,32 @@ class IdentityDriftCheckTest(cli_harness.ToolCase):
             self.assertTrue(os.path.isfile(self.path("out/base/seed-1", name)), name)
         self.assertEqual(1, self.count(r"JVM crashed.*ciObject::constant_encoding"))
         self.assertEqual(1, self.count(r"compiling: C2: .*Types\$Type::widen"))
+
+    def test_a_failed_history_fetch_is_asked_again_and_one_never_answering_names_its_error(self) -> None:
+        # Identity takes #789: CI's checkout is one commit deep; the UK row's fetch of the history behind it failed once,
+        # unchecked, and the check stopped on "no parent in the fetched history"
+        self.corpus()
+        self.identity_change()
+        self.git(self.repo, "config", "uploadpack.allowFilter", "true")
+        shallow = self.path("shallow")
+        self.git(self.path(""), "clone", "-q", "--depth=1", f"file://{self.repo}", shallow)
+        real_git = shutil.which("git") or "git"
+        self.fakes.script("git", f'''case " $* " in *" fetch "*)
+  n=$(cat "$FAKE_FETCH_COUNT" 2>/dev/null || echo 0); echo $((n + 1)) > "$FAKE_FETCH_COUNT"
+  [ "$n" -lt "$FAKE_FETCH_FAILS" ] && {{ echo "fatal: unable to access 'https://github.com/o/r/': The requested URL returned error: 500" >&2; exit 128; }} ;;
+esac
+exec {real_git} "$@"''')
+        count = self.path("fetches")
+        self.assertEqual(1, self.drift(shallow, GITHUB_REF="refs/heads/main", FAKE_FETCH_FAILS="1", FAKE_FETCH_COUNT=count, FAKE_HEAD_FLIPS=STRANGER),
+                         self.said)
+        self.assertEqual(1, self.count(r"fetching the history behind the head failed \(attempt 1 of 3\).*error: 500"))
+        self.assertEqual("head 1,2 base 1 base 2", self.calls())
+        os.remove(count)
+        shutil.rmtree(shallow)
+        self.git(self.path(""), "clone", "-q", "--depth=1", f"file://{self.repo}", shallow)
+        self.assertEqual(2, self.drift(shallow, GITHUB_REF="refs/heads/main", FAKE_FETCH_FAILS="9", FAKE_FETCH_COUNT=count))
+        self.assertEqual(1, self.count(r"could not name a base commit: fetching the history behind the head failed 3 "
+                                       r"times, last: fatal: unable to access .*error: 500"), self.said)
 
     # ── the scenario guard ───────────────────────────────────────────────────────────────────
 
