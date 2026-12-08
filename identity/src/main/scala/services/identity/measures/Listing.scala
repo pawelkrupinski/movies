@@ -89,6 +89,9 @@ final case class Listing(
 ) {
   def venue: String = key.venue
 
+  /** The listing as a departed one kept for its facts alone ([[kept]], [[services.identity.ListingRetention.kept]]). */
+  def asKept: Listing = copy(kept = true)
+
   /** The listing as its venue's own detail `page` states it: the page's facts merged in where the listing states none
    *  ([[Evidence.of]]), marked as the page's ([[pageFacts]]) — what the agreement stage and the suspect-take audit read. */
   def withPage(page: DetailFacts): Listing = {

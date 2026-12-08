@@ -125,4 +125,11 @@ class ListingRetentionSpec extends AnyFlatSpec with Matchers {
     keptAt(1000L + ListingRetention.DefaultMaxAge.toMillis) shouldBe Seq(base(0).key)
     keptAt(1001L + ListingRetention.DefaultMaxAge.toMillis) shouldBe empty
   }
+
+  "a kept listing" should "be the departed listing whole, marked kept" in {
+    val gone = listing(0, "Black Water")
+    gone.kept shouldBe false
+    gone.asKept shouldBe gone.copy(kept = true)
+    ListingRetention.kept(gone).kept shouldBe true
+  }
 }
