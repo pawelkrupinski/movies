@@ -5,7 +5,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, SingleSiteScraper}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{DocumentDetails, FilmDetail, ScrapedSlot, SlotsToMovies, VenueCredits}
 import services.titles.FormatTags
@@ -176,7 +176,7 @@ object Bilety24OrganizerClient {
   private[cinemas] def parseDetail(document: Document): FilmDetail = {
     val description = Option(document.selectFirst("div.description"))
     val synopsis = description.map(SynopsisProse.cleanSynopsis(_, "a", "p", "em")).filter(_.length > 20)
-    val credits  = description.map(d => VenueCredits.parse(ScraperParse.blockLinesOf(d))).getOrElse(FilmDetail())
+    val credits  = description.map(d => VenueCredits.parseBlock(d)).getOrElse(FilmDetail())
     credits.copy(synopsis = synopsis, posterUrl = ScrapeImages.ogImage(document))
   }
 }

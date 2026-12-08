@@ -106,8 +106,7 @@ class KinotekaClient(http: HttpFetch, titles: TitleNormalizer
 
   private def parsePage(html: String): Seq[SluggedScreening] =
     Jsoup.parse(html).select("article.e-movie").asScala.toSeq.flatMap { art =>
-      val genres = Option(art.selectFirst("p.e-movie__category")).toSeq.flatMap(c => ScraperParse.commaItems(c.text))
-        .map(tools.TextNormalization.titleCaseIfAllLower)
+      val genres = Option(art.selectFirst("p.e-movie__category")).toSeq.flatMap(c => ScraperParse.genreNames(ScraperParse.commaItems(c.text)))
       for {
         link  <- Option(art.selectFirst("h3.e-movie__heading a[href]")).toSeq
         slug  <- SlugPat.findFirstMatchIn(link.attr("href")).map(_.group(1)).toSeq

@@ -79,6 +79,9 @@ object VenueCredits {
   /** Longer than any credit line seen; a longer line is prose and states nothing. */
   private val MaxCreditLine = 220
 
+  /** The facts a description `block` states, read off its visual lines ([[parse]]). */
+  def parseBlock(block: org.jsoup.nodes.Element): FilmDetail = parse(ScraperParse.blockLinesOf(block))
+
   /** The facts `lines` (the description's visual lines) state, as a [[FilmDetail]] with only its
    *  identity fields set. */
   def parse(lines: Seq[String]): FilmDetail = {

@@ -6,7 +6,7 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime, SingleSiteScraper}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{ChunkedCinemaScraper, FilmDetail, VenueCredits}
 import services.titles.FormatTags
@@ -77,7 +77,7 @@ object Bilety24Client {
     val description = Option(document.selectFirst("div.title-description-content"))
     val synopsis = description.map(SynopsisProse.cleanSynopsis(_, "a", "p.read-more")).filter(_.length > 20)
     // What the venue typed of the film into the same box ("Reżyseria: …", "Czas trwania: 45 minut").
-    val credits  = description.map(d => VenueCredits.parse(ScraperParse.blockLinesOf(d))).getOrElse(FilmDetail())
+    val credits  = description.map(d => VenueCredits.parseBlock(d)).getOrElse(FilmDetail())
 
     for {
       t <- titled.map(_._1) if slots.nonEmpty

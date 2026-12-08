@@ -115,11 +115,6 @@ ce	settings	2
 ce	tools	1
 ce	tools.concurrent	0
 fanout	services.agreementasks.AgreementAsker	10
-fanout	services.cinemas.common.FlicksClient	10
-fanout	services.cinemas.pl.Bilety24Client	10
-fanout	services.cinemas.pl.CinemaCityClient	10
-fanout	services.cinemas.pl.KinotekaClient	10
-fanout	services.cinemas.pl.NoveKinoClient	10
 fanout	services.cinemas.pl.UjazdowskiClient	10
 fanout	services.corpus.CorpusCensus	10
 fanout	services.corpus.MovieService	13

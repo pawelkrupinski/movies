@@ -262,8 +262,7 @@ object CinemaCityClient {
         .filter(_.nonEmpty))
     }
     val trailerUrl = videoLink.orElse(mediaVideo)
-      .flatMap(u => models.TrailerEmbed.youTubeId(u)
-        .map(id => s"https://www.youtube.com/watch?v=$id"))
+      .flatMap(ScraperParse.youTubeWatchUrl)
     // Polish age rating from `filmDetails.ageRestrictionName`: "na" means no
     // restriction (drop it — an unrated film stays unbadged), while "12-plus"
     // etc. carry the numeric core with a "-plus" suffix we strip to the bare

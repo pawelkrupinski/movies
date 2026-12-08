@@ -101,6 +101,9 @@ private[cinemas] object ScraperParse {
    *  Luc Dardenne"). */
   def commaItems(s: String): Seq[String] = s.split(",").iterator.map(_.trim).filter(_.nonEmpty).toSeq
 
+  /** `genres` as a venue prints them, each title-cased when the page prints it all lowercase ("dramat" -> "Dramat"). */
+  def genreNames(genres: Seq[String]): Seq[String] = genres.map(tools.TextNormalization.titleCaseIfAllLower)
+
   /** A credit list the Tapos-ticketed sites print with commas ("A, B") or bars ("A|B", "A | B"), in order. */
   def creditItems(s: String): Seq[String] = s.split("[,|]").iterator.map(_.trim).filter(_.nonEmpty).toSeq
 
@@ -191,8 +194,12 @@ private[cinemas] object ScraperParse {
     * scraper grabs a trailer URL off its own page shape, then funnels it
     * through this single canonicaliser. */
   def canonicalTrailer(url: String): Option[String] =
-    models.TrailerEmbed.youTubeId(url).map(id => s"https://www.youtube.com/watch?v=$id")
+    youTubeWatchUrl(url)
       .orElse(models.TrailerEmbed.vimeoId(url).map(_ => url))
+
+  /** The `watch?v=` URL of the YouTube video `url` names (a watch, embed or short link), none for any other link. */
+  def youTubeWatchUrl(url: String): Option[String] =
+    models.TrailerEmbed.youTubeId(url).map(id => s"https://www.youtube.com/watch?v=$id")
 
   private val FourDigits = """(\d{4})""".r
 }

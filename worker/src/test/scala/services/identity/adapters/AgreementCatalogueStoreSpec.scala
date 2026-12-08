@@ -5,7 +5,7 @@ import services.agreementasks.{AgreementCatalogueQuestions, AgreementQuestions, 
 import services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, QuestionMemory, QuestionPolicies}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.common.FlicksClient
+import services.cinemas.common.FlicksFilmPages
 import services.cinemas.pl.KinotekaClient
 import services.enrichment.{LetterboxdClient, WikidataClient}
 import services.tasks.{HandlerOutcome, InMemoryTaskQueue}
@@ -27,7 +27,7 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
   private val empire   = "https://www.flicks.co.uk/movie/empire-of-the-sun/"
   private val goldenBoy = "https://www.flicks.co.uk/movie/nt-live-golden-boy/"
   private val wongKarWai = "https://kinoteka.pl/film/2046/"
-  private val pages = Seq(FlicksClient.CatalogueLinkPages, KinotekaClient.CatalogueLinkPages)
+  private val pages = Seq(FlicksFilmPages.CatalogueLinkPages, KinotekaClient.CatalogueLinkPages)
 
   private def venues = new RoutingHttpFetch(Seq(
     "/movie/empire-of-the-sun/" -> recorded("flicks/www.flicks.co.uk/movie/empire-of-the-sun.html"),
@@ -49,7 +49,7 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
 
   it should "read a Flicks page from the store as evidence, and answer one not stored with no links and no request" in {
     val network = new RoutingHttpFetch(Nil)
-    def flicksOver(stored: tools.HttpFetch) = new CatalogueLinkReader(Seq(FlicksClient.CatalogueLinkPages -> stored, KinotekaClient.CatalogueLinkPages -> network))
+    def flicksOver(stored: tools.HttpFetch) = new CatalogueLinkReader(Seq(FlicksFilmPages.CatalogueLinkPages -> stored, KinotekaClient.CatalogueLinkPages -> network))
     flicksOver(venues).links(empire) shouldBe Seq(CatalogueId("letterboxd", "empire-of-the-sun"), CatalogueId("rt", "empire_of_the_sun"))
     flicksOver(tools.StoredOnlyFetch).links(empire) shouldBe Nil
     network.calls shouldBe Nil
@@ -60,7 +60,7 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
 
   it should "still fetch a page of a host that is not a stored-only one" in {
     val network = new RoutingHttpFetch(Seq("/film/2046/" -> recorded("kinoteka/kinoteka.pl/film/2046")))
-    new CatalogueLinkReader(Seq(FlicksClient.CatalogueLinkPages -> tools.StoredOnlyFetch, KinotekaClient.CatalogueLinkPages -> network))
+    new CatalogueLinkReader(Seq(FlicksFilmPages.CatalogueLinkPages -> tools.StoredOnlyFetch, KinotekaClient.CatalogueLinkPages -> network))
       .links(wongKarWai) shouldBe Seq(CatalogueId("imdb", "tt0212712"))
     network.calls shouldBe Seq("GET" -> wongKarWai)
   }

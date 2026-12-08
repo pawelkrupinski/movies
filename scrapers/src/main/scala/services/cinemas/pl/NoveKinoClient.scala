@@ -85,8 +85,7 @@ class NoveKinoClient(protected val http: HttpFetch, slug: String, override val c
                          .map(u => if (u.startsWith("http")) u else BaseUrl + u)
           val desc   = Option(row.selectFirst("div.repertoire-movie-description")).map(_.text).getOrElse("")
           val countries = NoveKinoClient.after(desc, "produkcja").toSeq.flatMap(ScraperParse.commaItems)
-          val genres    = NoveKinoClient.after(desc, "gatunek").toSeq.flatMap(ScraperParse.commaItems)
-                            .map(tools.TextNormalization.titleCaseIfAllLower)
+          val genres    = ScraperParse.genreNames(NoveKinoClient.after(desc, "gatunek").toSeq.flatMap(ScraperParse.commaItems))
           row.select("a.repertoire-movie-time[data-day][data-hour]").asScala.toSeq.flatMap { a =>
             val booking = Option(a.attr("data-buy-link")).filter(_.nonEmpty)
             NoveKinoClient.parseDateTime(a.attr("data-day"), a.attr("data-hour"))
@@ -120,7 +119,7 @@ object NoveKinoClient {
       releaseYear    = ScraperParse.ddField(document, "rok produkcji").flatMap(ScraperParse.firstFourDigitsIn),
       runtimeMinutes = ScraperParse.ddField(document, "czas trwania").flatMap(ScrapeRuntime.runtimeMinutesIn),
       countries      = ScraperParse.ddItems(document, "kraj produkcji"),
-      genres         = ScraperParse.ddItems(document, "gatunek").map(tools.TextNormalization.titleCaseIfAllLower),
+      genres         = ScraperParse.genreNames(ScraperParse.ddItems(document, "gatunek")),
       director       = ScraperParse.ddItems(document, "reżyseria"),
       cast           = ScraperParse.ddItems(document, "obsada"),
       // `section.text_panel` wraps an "Opis filmu" header `<div class=panel-header>`

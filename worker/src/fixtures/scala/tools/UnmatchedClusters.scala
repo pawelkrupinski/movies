@@ -36,7 +36,7 @@ object UnmatchedClusters {
 
   /** The venue film pages whose catalogue links the catalogue take reads, as the worker declares them. */
   val CataloguePages: Seq[CatalogueLinkPages] =
-    Seq(services.cinemas.common.FlicksClient.CatalogueLinkPages, services.cinemas.pl.KinotekaClient.CatalogueLinkPages)
+    Seq(services.cinemas.common.FlicksFilmPages.CatalogueLinkPages, services.cinemas.pl.KinotekaClient.CatalogueLinkPages)
 
   /** A country's unmatched clusters — the model's decisions on them over the whole corpus, and their listings — and
    *  every answer the agreement stage read for them. The decisions are the whole corpus's, never a re-resolve of the

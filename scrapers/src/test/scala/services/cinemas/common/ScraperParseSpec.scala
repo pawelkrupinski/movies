@@ -696,4 +696,14 @@ class ScraperParseSpec extends AnyFlatSpec with Matchers {
     ScrapeImages.imageUrl(Jsoup.parse("""<img class="list-repertoire-image" src="/uploads/event/3567/FMSB plakat PL_HQ.jpg" />""",
       "https://bilety.kinokika.pl/").selectFirst("img")) shouldBe Some("https://bilety.kinokika.pl/uploads/event/3567/FMSB plakat PL_HQ.jpg")
   }
+
+  "genreNames" should "title-case an all-lowercase genre and leave any other as it is" in {
+    ScraperParse.genreNames(Seq("dramat", "Komedia romantyczna", "sci-fi")) shouldBe Seq("Dramat", "Komedia romantyczna", "Sci-Fi")
+  }
+
+  "youTubeWatchUrl" should "spell a YouTube embed as its watch URL, and take no other link" in {
+    ScraperParse.youTubeWatchUrl("https://www.youtube.com/embed/abcDEF12345") shouldBe Some("https://www.youtube.com/watch?v=abcDEF12345")
+    ScraperParse.youTubeWatchUrl("https://vimeo.com/123456") shouldBe None
+    ScraperParse.canonicalTrailer("https://vimeo.com/123456") shouldBe Some("https://vimeo.com/123456")
+  }
 }
