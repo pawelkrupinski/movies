@@ -122,7 +122,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
     val answers  = new BatchAnswers(batchLookups)
     listings.foreach(hold)
     clock.context(corpus.seen(listings, answers))
-    val since = if (store.rulesVersion.contains(rules)) TitleRuleChange.since(store.titleRules, titleRules, normalizer) else None
+    val since = titleRulesSince
     val (stored, outruled) = since.fold((Seq.empty[StoredFamily], store.families().map(_.id).toSet))(_ => (store.families(), Set.empty[String]))
     val titles = since.flatten
     // The keys two stored families claim, found in one pass — not by grouping every stored key.
@@ -137,8 +137,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
     // compared and kept rather than deleted and written again (all ~165k US traces, every boot after
     // a rules change, when they were dropped first). In a `finally`, so a failed resolve still drops them.
     val dropped = outruled ++ fallen.map(_.id)
-    try update(Set.empty, byKey.collect { case (key, k) if k.listing != null && k.family < 0 => key }.toSet, CorpusContext.Changed.None,
-      answers, threads = takeUpThreads)
+    try update(Set.empty, unresolved, CorpusContext.Changed.None, answers, threads = takeUpThreads)
     finally {
       val gone = dropped -- families.valuesIterator.map(_.storeId)
       store.replace(gone, Nil)
@@ -146,6 +145,13 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
     }
     ruled()
   }
+
+  /** How the country's title rules read against the store's, none where the store's families were decided under another rules version ([[TitleRuleChange.since]]). */
+  private def titleRulesSince: Option[Option[TitleRuleChange]] =
+    Option.when(store.rulesVersion.contains(rules))(TitleRuleChange.since(store.titleRules, titleRules, normalizer)).flatten
+
+  /** The held listings no family holds. */
+  private def unresolved: Set[ListingKey] = byKey.collect { case (key, k) if k.listing != null && k.family < 0 => key }.toSet
 
   /** The country's title rules as the store records them, made once. */
   private lazy val titleRules: String = TitleRuleChange.record(normalizer)
