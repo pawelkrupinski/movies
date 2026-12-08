@@ -469,7 +469,7 @@ lazy val identity = (project in file("identity"))
       // ICU's Any-Latin transliteration: the identity measures compare a director credited in
       // another script (TMDB's "毕赣") with a venue's Latin spelling ("Bi Gan"). The JDK has none.
       Dependencies.icu4j,
-      scalatestPlay % Test, scalatestScalaCheck % Test),
+      scalatestPlay % Test, scalatestScalaCheck % Test, Dependencies.jol % Test),
     Test / unmanagedSources ++= sharedTestDoubles.value ++ identityTestDoubles.value,
     // The build's source digest and stamp carry (the identity rules and venue slot versions) and the test-impact selection's reader
     // names, compiled here too so their specs check the very code the build runs.
@@ -477,6 +477,9 @@ lazy val identity = (project in file("identity"))
   )
   .settings(unitReportSettings, testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "1g"))
+  // The footprint bounds' JOL reads field offsets its "magic" way: the plain one cannot read a hidden class's (a lambda's),
+  // which a corpus's normalizer holds (services.identity.Footprint).
+  .settings(Test / javaOptions += "-Djol.magicFieldOffset=true")
   .settings(UnitClasspathGuard.settings)
   .settings(noApiDocs)
 

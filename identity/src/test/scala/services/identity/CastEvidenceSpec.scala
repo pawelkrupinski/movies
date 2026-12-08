@@ -192,6 +192,20 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
     FilmCast.of(doll2026) shouldBe defined
   }
 
+  it should "be held in ONE array, a record per candidate film: a ten-name cast in 112 bytes, not an array per name's 312" in {
+    val tenNames = FilmCast.ofPairs((1 to 10).map(name => Seq(name * 100 + 1))).get
+    Footprint.of(tenNames).totalSize() should be <= 112L
+  }
+
+  it should "give back the pairs it was given, name by name, and keep the hash an array per name had" in {
+    val pairs = Seq(Seq(3, 7), Seq(5), Seq(1, 2, 9))
+    val cast  = FilmCast.ofPairs(pairs).get
+    cast.pairs shouldBe pairs
+    cast shouldBe FilmCast.ofPairs(pairs).get
+    cast.hashCode shouldBe java.util.Arrays.deepHashCode(pairs.map(_.toArray).toArray[AnyRef])
+    cast.namedBy(ListedCast.ofHashes(Seq(3, 5, 7, 9))) shouldBe 2
+  }
+
   "the mismatch" should "stand down for an animated film or a documentary (TMDB genres 16, 99): a dub's voices, a documentary's contributors" in {
     for (genre <- CastEvidence.VoiceOrContributorGenres)
       CastEvidence.mismatch(Seq(lalkaAt(helios)), film(doll1968, 1968, "Wojciech Has", genres = Drama | Film.genreBitsOf(Seq(genre))),

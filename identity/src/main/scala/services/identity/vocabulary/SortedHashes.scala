@@ -19,8 +19,13 @@ abstract class SortedHashes[S <: SortedHashes[S]](private[identity] final val he
   def hashes: Seq[Int] = held.toSeq
 
   /** Does it hold every one of `hashes` (and at least one)? */
-  protected final def holdsAll(hashes: Array[Int]): Boolean =
-    hashes.length > 0 && hashes.forall(java.util.Arrays.binarySearch(held, _) >= 0)
+  protected final def holdsAll(hashes: Array[Int]): Boolean = holdsAll(hashes, 0, hashes.length)
+  /** Does it hold every one of `hashes` from `from` until `until` (and at least one)? */
+  protected final def holdsAll(hashes: Array[Int], from: Int, until: Int): Boolean = {
+    var i = from
+    while (i < until && java.util.Arrays.binarySearch(held, hashes(i)) >= 0) i += 1
+    until > from && i == until
+  }
 
   def ++(other: S): S =
     if (other.isEmpty) this else if (isEmpty) other else holding((held ++ other.held).distinct.sorted)

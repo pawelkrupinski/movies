@@ -13,8 +13,8 @@ final class ListedCast private (pairs: Array[Int]) extends SortedHashes[ListedCa
   protected def holding(sorted: Array[Int]): ListedCast = if (sorted.isEmpty) ListedCast.None else new ListedCast(sorted)
   protected def unit: String = "pairs"
 
-  /** Does the field name a name given as its unordered pairs ([[FilmCast]]'s)? */
-  def namesPairs(pairs: Array[Int]): Boolean = holdsAll(pairs)
+  /** Does the field name a name given as its unordered pairs, `pairs` from `from` until `until` ([[FilmCast]]'s)? */
+  def namesPairs(pairs: Array[Int], from: Int, until: Int): Boolean = holdsAll(pairs, from, until)
 }
 
 object ListedCast {

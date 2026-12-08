@@ -53,6 +53,8 @@ object Dependencies {
   val jsoup            = "org.jsoup"                      %  "jsoup"              % jsoupVersion
   val imageioWebp      = "com.twelvemonkeys.imageio"      %  "imageio-webp"       % twelveMonkeysVersion
   val icu4j            = "com.ibm.icu"                    %  "icu4j"              % "79.1"
+  // The identity specs' footprint bounds (`GraphLayout`): what a model's per-film record holds, in bytes.
+  val jol              = "org.openjdk.jol"                %  "jol-core"           % "0.17"
   val sentryLogback    = "io.sentry"                      %  "sentry-logback"     % sentryVersion
   val logbackClassic   = "ch.qos.logback"                %  "logback-classic"    % logbackVersion
   // Without the browser drivers it pulls in for its browser suites (OneBrowserPerSuite & co.): nothing here drives a
