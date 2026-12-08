@@ -10,7 +10,6 @@ import scala.util.control.NonFatal
 
 import clients.TmdbClient
 import play.api.Logging
-import services.identity.*
 import services.identity.vocabulary.{AnswersChanged, Question}
 import settings.IdentityLookupFillRate
 import tools.{CircuitOpenException, ForwardingHttpFetch, HttpFetch, HttpStatusException}
@@ -136,16 +135,11 @@ final class LookupFillChain(tmdb: HttpFetch => TmdbClient, liveFetch: HttpFetch,
   def budget(allowance: Int, pace: FiniteDuration): LookupFillBudget = new LookupFillBudget(allowance, turns(pace))
 
   /** One round's TMDB client and lookups over `budget`. */
-  def over(budget: LookupFillBudget): LookupFillChain.Round = {
+  def over(budget: LookupFillBudget): LookupFillAsker = {
     val fetch  = new NormalizingHttpFetch(new LookupFillLiveFetch(liveFetch, budget), normalizer)
     val client = tmdb(fetch)
-    LookupFillChain.Round(client, TmdbIdentityLookups.live(client, fetch))
+    LookupFillAsker(client, TmdbIdentityLookups.live(client, fetch))
   }
-}
-
-object LookupFillChain {
-  /** One round's TMDB client (what its renewals read again) and its lookups. */
-  final case class Round(tmdb: TmdbClient, lookups: TmdbIdentityLookups)
 }
 
 /** One fill round's outcome. */
@@ -217,16 +211,13 @@ final class LookupFill(
     try {
       // Live within the budget, every answer normalized into the model's TMDB store — where the model's
       // gaps are, by definition, not yet.
-      val LookupFillChain.Round(client, lookups) = chain.over(budget)
+      val asker = chain.over(budget)
       // Exactly the questions the identity model found unanswered, and the records it lacks — never
       // a walk of every listing's questions: the model knows its gaps. A record a newly answered
       // search names is the model's gap after its next drain, and the next round's question.
-      val asked = ledger.due(questions(now), now)
-      val outcomes =
-        asked.queries.toSeq.sorted.map(q => Question.Candidate(q) -> ledger.asked(budget)(lookups.candidates(q))) ++
-          asked.films.toSeq.sorted.map(id => Question.FilmRecord(id) -> ledger.asked(budget)(lookups.film(id)))
+      val outcomes = ledger.askDue(ledger.due(questions(now), now), asker, budget)
       ledger.remember(outcomes, budget, now)
-      renew(lookups, client, budget, now)
+      renew(asker, budget, now)
       ledger.roundEnded(budget, now)
       current.set(Some(LookupFill.next(at, configured, budget.paceOverloaded)))
       val r = LookupFillRound(budget.asked.get, budget.answered.get, budget.failed.get, budget.deferred.get,
@@ -243,13 +234,8 @@ final class LookupFill(
   def round(): LookupFillRound = round(clock.instant())
 
   /** With what the allowance has left, the aged questions, records and people asked again ([[QuestionRenewals]]). */
-  private def renew(lookups: TmdbIdentityLookups, client: TmdbClient, budget: LookupFillBudget, now: java.time.Instant): Unit =
-    renewals(now).iterator.takeWhile(_ => budget.remaining > 0).foreach {
-      case Question.Candidate(query) => lookups.candidates(query)
-      case Question.FilmRecord(id)   => LookupFill.quietly(client.filmAnswers(id))
-      case Question.Person(id)       => LookupFill.quietly(client.personDirectorCredits(id))
-      case _                         => ()
-    }
+  private def renew(asker: LookupFillAsker, budget: LookupFillBudget, now: java.time.Instant): Unit =
+    renewals(now).iterator.takeWhile(_ => budget.remaining > 0).foreach(asker.askAgain)
 
   /** Start a round in the background unless one is running. A worker's shutdown interrupts a round
    *  waiting its turn or mid-fetch: that ends it, interrupt re-asserted, rather than escaping `NonFatal` as an

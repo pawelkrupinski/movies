@@ -1992,6 +1992,7 @@ services.identityvenuepages.VenuePageWait	collaborator
 services.lookupfill.IdentityLookupFillMetrics	collaborator
 services.lookupfill.LiveAsks	collaborator
 services.lookupfill.LookupFill	collaborator
+services.lookupfill.LookupFillAsker	collaborator
 services.lookupfill.LookupFillBudget	collaborator
 services.lookupfill.LookupFillChain	collaborator
 services.lookupfill.LookupFillLedger	collaborator
@@ -2154,6 +2155,7 @@ services.movies.StrandedSideRows	collaborator
 services.movies.StreamingScreeningsCodec	collaborator
 services.movies.StreamingSlotCodec	collaborator
 services.movies.UnscreenedCleanup	collaborator
+services.movies.UpdatePlan	collaborator
 services.movies.UpsertGate	data
 services.movies.UpsertLanding	data
 services.movies.VenuePageFacts	collaborator

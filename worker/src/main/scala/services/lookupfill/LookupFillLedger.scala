@@ -22,7 +22,7 @@ final class LookupFillLedger(memory: QuestionMemory, fileAbsent: Int => Unit) ex
    *  not deferred for want of budget — is remembered: a durable non-answer is asked again a day later, one whose read
    *  failed on a short backoff, marked against the host that read went to (an IMDb suggestion's is IMDb's), whose
    *  recovery releases it. */
-  def asked[A](budget: LookupFillBudget)(answer: => Answer[A]): (LookupFill.Asked, Option[String]) = {
+  private def asked[A](budget: LookupFillBudget)(answer: => Answer[A]): (LookupFill.Asked, Option[String]) = {
     val (deferred, failed) = (budget.deferred.get, budget.failed.get)
     // A read that failed wins over the deferrals its back-off then caused within the same question.
     if (answer.isAnswered) (LookupFill.Asked.Answered, None)
@@ -31,6 +31,12 @@ final class LookupFillLedger(memory: QuestionMemory, fileAbsent: Int => Unit) ex
     else if (budget.deferred.get != deferred) (LookupFill.Asked.Settled, None)
     else (LookupFill.Asked.Unanswered, None)
   }
+
+  /** Each of the `due` gaps asked of the round's `asker` in turn (the candidate queries, then the film records, each in order),
+   *  with what its ask came to ([[asked]]). */
+  def askDue(due: AnswersChanged, asker: LookupFillAsker, budget: LookupFillBudget): Seq[(Question, (LookupFill.Asked, Option[String]))] =
+    due.queries.toSeq.sorted.map(q => Question.Candidate(q) -> asked(budget)(asker.lookups.candidates(q))) ++
+      due.films.toSeq.sorted.map(id => Question.FilmRecord(id) -> asked(budget)(asker.lookups.film(id)))
 
   /** What the round's asks came to, into the question memory: the unanswered remembered, a run of failures ended by an
    *  answer, each failure marked against its host -- and a record whose reads keep failing filed absent. */
