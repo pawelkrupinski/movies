@@ -2,7 +2,6 @@ package services.cinemas.uk
 
 import java.time.{LocalDate, LocalDateTime}
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -50,8 +49,7 @@ object WooCommerceCinemaParser {
     for {
       title <- Option(page.selectFirst("h2")).map(_.text.plain).filter(_.nonEmpty)
       m     <- Printed.findFirstMatchIn(page.text.plain)
-      month <- ScrapeDates.englishMonth(m.group(2))
-      day   <- Try(LocalDate.of(m.group(3).toInt, month, m.group(1).toInt)).toOption
+      day   <- ScrapeDates.englishDate(m.group(1), m.group(2), m.group(3))
       time  <- ScrapeClock.meridiemClockIn(m.group(4))
     } yield Slot(title, product, day.atTime(time))
   }

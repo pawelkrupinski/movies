@@ -1,5 +1,6 @@
 package services.cinemas.common
 
+import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
@@ -7,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.CountryNames
 import org.jsoup.nodes.{Document, Element, TextNode}
 import play.api.libs.json.{JsArray, JsLookupResult, JsValue}
-import tools.JsonScalars
+import tools.{JsonScalars, JsonText, TimeValue}
 import tools.Whitespace.collapsedSpaces
 
 /** Parsing snippets shared by the hand-rolled cinema scrapers: lists, JSON feed fields, definition lists and production lines. Each of these shapes was copy-pasted across several `*Client`s before, so a fix lands in every scraper at once. */
@@ -115,6 +116,17 @@ private[cinemas] object ScraperParse {
 
   // A JSON feed's string field, trimmed; a missing, non-string or blank one as none (JsonScalars.text).
   export JsonScalars.text as jsonText
+
+  /** The JSON `text` holds; `None` when it is no JSON at all (an error page, a changed endpoint). */
+  def json(text: String): Option[JsValue] = JsonText.parsed(text)
+
+  /** The day of an ISO local date-time (`2026-08-30T11:10:00`) or, failing that, of the date its first ten characters
+    * print; `None` for neither. */
+  def isoDay(text: String): Option[LocalDate] =
+    isoDateTime(text).map(_.toLocalDate).orElse(ScrapeClock.isoDate(text.take(10)))
+
+  /** The ISO local date-time (`2026-08-30T11:10:00`) `text` is; `None` for text java.time refuses. */
+  def isoDateTime(text: String): Option[LocalDateTime] = TimeValue.of(LocalDateTime.parse(text))
 
   /** A feed's list of named things — `[{"name": "Dramat"}, …]` or bare strings — as its non-empty names, in order;
    *  none when the list is missing. */

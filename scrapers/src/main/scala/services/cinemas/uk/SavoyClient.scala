@@ -3,7 +3,6 @@ package services.cinemas.uk
 import java.time.{LocalDate, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import models.CountryNames
@@ -12,7 +11,7 @@ import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{AgeRating, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper, SlotsToMovies, VenueCategory}
+import services.cinemas.common.{AgeRating, ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper, SlotsToMovies, VenueCategory}
 import tools.Whitespace.collapsedSpaces
 import tools.{HttpFetch, HttpRead, TimeValue}
 
@@ -107,7 +106,7 @@ object SavoyClient {
       if (!SavoyFilmBlocks.hasBlocks(html)) parse(html, dllBase, cinema, today)
       else {
         val pages = SavoyFilmBlocks.cutShort(html, dllBase).distinct
-          .flatMap(url => Try(HttpRead.page(http, url)).toOption.flatMap(SavoyFilmBlocks.fullSynopsis).map(url -> _)).toMap
+          .flatMap(url => ListingPages.readOptional("savoy-film")(HttpRead.page(http, url)).flatMap(SavoyFilmBlocks.fullSynopsis).map(url -> _)).toMap
         SavoyFilmBlocks.parse(html, dllBase, cinema, today, pages)
       }
     }
@@ -121,7 +120,7 @@ object SavoyClient {
     /** The root page's programme, less the live shows its category tabs file ([[liveShowsFiled]]). */
     override def read(http: HttpFetch, dllBase: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
       val html  = HttpRead.page(http, dllBase)
-      val shows = liveShowsFiled(html, dllBase, url => Try(HttpRead.page(http, url)).toOption)
+      val shows = liveShowsFiled(html, dllBase, url => ListingPages.readOptional("savoy-category")(HttpRead.page(http, url)))
       parseBoxOffice(html, dllBase, cinema, today).filterNot(movie => shows.get(movie.movie.title).exists(VenueCategory.filedAsLiveShow(_, movie)))
     }
   }
@@ -343,10 +342,7 @@ object SavoyClient {
   }
 
   private def rowDate(text: String): Option[LocalDate] =
-    RowDate.findFirstMatchIn(text).flatMap { m =>
-      ScrapeDates.englishMonth(m.group(2))
-        .flatMap(month => Try(LocalDate.of(m.group(3).toInt, month, m.group(1).toInt)).toOption)
-    }
+    RowDate.findFirstMatchIn(text).flatMap(m => ScrapeDates.englishDate(m.group(1), m.group(2), m.group(3)))
 
   /** The JSON object assigned to `var Events`, cut at its own closing brace: Play's parser
    *  rejects the `</script>` that follows it rather than stopping after one value. */

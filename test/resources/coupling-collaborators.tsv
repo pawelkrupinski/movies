@@ -2781,7 +2781,6 @@ tools.AnswerLadder	data
 tools.AnyThrowable	data
 tools.AppliedPrefix	collaborator
 tools.AsciiUrl	data
-tools.BestEffort	data
 tools.BoundedCache	data
 tools.BoundedParallel	collaborator
 tools.BsonRoundTrip	collaborator
@@ -2980,6 +2979,7 @@ tools.UnresolvedHost	data
 tools.UrlHost	data
 tools.Versioned	data
 tools.VersionedWrite	data
+tools.WarmedRetry	data
 tools.WarnedRead	collaborator
 tools.WhenFull	collaborator
 tools.Whitespace	data

@@ -1,9 +1,6 @@
 package services.cinemas.common
 
-import java.time.LocalDateTime
 import java.util.Locale
-
-import scala.util.Try
 
 import models.TrailerEmbed
 import models.{Cinema, CinemaMovie, Movie, Showtime}
@@ -94,7 +91,7 @@ object GatsbyBoxOfficeParser {
   /** `movies?ids=…`: a JSON array of films keyed by the catalogue's id. Directors and co-directors are
    *  both credited as directors; `runtime` is in seconds. */
   def parseDetails(json: String): Map[String, FilmDetails] =
-    Try(Json.parse(json)).toOption.flatMap(_.asOpt[Seq[JsValue]]).getOrElse(Nil).flatMap { n =>
+    ScraperParse.json(json).flatMap(_.asOpt[Seq[JsValue]]).getOrElse(Nil).flatMap { n =>
       jsonText(n \ "id").map(_ -> detailsOf(n))
     }.toMap
 
@@ -183,7 +180,7 @@ object GatsbyBoxOfficeParser {
       // `startsAt` is the venue's wall-clock with no zone offset — the theatre's
       // own timeZone is what we passed into the query, so it parses straight to
       // a LocalDateTime.
-      (session \ "startsAt").asOpt[String].flatMap(s => Try(LocalDateTime.parse(s.trim)).toOption)
+      (session \ "startsAt").asOpt[String].flatMap(s => ScraperParse.isoDateTime(s.trim))
         .map { dateTime =>
           val tags = (session \ "tags").asOpt[Seq[String]].getOrElse(Nil)
           Showtime(

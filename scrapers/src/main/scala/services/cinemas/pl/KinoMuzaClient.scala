@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.{LocalDate, Period}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -26,8 +25,10 @@ class KinoMuzaClient(http: HttpFetch, today: => LocalDate,
     // 2-day-old listing (the site still shows yesterday's screening, the
     // snapshot test runs 2 days after its capture date, …) is this year,
     // not next. 6 months is the sweet spot.
-    Try { val parts = ddMM.trim.split("\\."); ScrapeDates.monthDay(parts(0).toInt, parts(1).toInt) }.toOption.flatten
-      .flatMap(ScrapeDates.upcomingDate(_, today, Period.ofMonths(6)))
+    (ddMM.trim.split("\\.") match {
+      case Array(day, month, _*) => day.toIntOption.zip(month.toIntOption).flatMap((d, m) => ScrapeDates.monthDay(d, m))
+      case _                     => None
+    }).flatMap(ScrapeDates.upcomingDate(_, today, Period.ofMonths(6)))
 
   // The listing scrape returns just the listing — title, director, runtime,
   // year, country, showtimes (no synopsis/poster/trailer). Fetching all 80+

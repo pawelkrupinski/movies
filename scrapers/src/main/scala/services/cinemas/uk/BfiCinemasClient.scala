@@ -5,7 +5,6 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Duration, LocalDate}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 import scala.util.matching.Regex
 
 import models.*
@@ -147,7 +146,11 @@ object BfiCinemasClient {
 
   /** The CMS original behind the site's resizing proxy (`/_image?href=<original>&w=1280…`). */
   private def original(src: String): String =
-    ImageProxyHref.findFirstMatchIn(src).flatMap(m => Try(URLDecoder.decode(m.group(1), UTF_8)).toOption).getOrElse(src)
+    ImageProxyHref.findFirstMatchIn(src).flatMap(m => decoded(m.group(1))).getOrElse(src)
+
+  /** `text` percent-decoded; `None` for a malformed escape. */
+  private def decoded(text: String): Option[String] =
+    try Some(URLDecoder.decode(text, UTF_8)) catch { case _: IllegalArgumentException => None }
 
   /** The year the card's information row gives as a span of its own ("1989"). */
   private def yearOf(row: Element): Option[Int] =

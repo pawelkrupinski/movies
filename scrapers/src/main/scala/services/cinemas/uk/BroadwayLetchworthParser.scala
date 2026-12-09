@@ -3,7 +3,6 @@ package services.cinemas.uk
 import java.time.{LocalDate, LocalDateTime, LocalTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -36,7 +35,7 @@ object BroadwayLetchworthParser {
   def calendar(html: String): Seq[LocalDate] =
     Jsoup.parse(html).select("a[href^=/cinema/whats-on/20]").asScala.toSeq.flatMap { link =>
       link.attr("href") match {
-        case DayLink(year, month, day) => Try(LocalDate.of(year.toInt, month.toInt, day.toInt)).toOption
+        case DayLink(year, month, day) => TimeValue.of(LocalDate.of(year.toInt, month.toInt, day.toInt))
         case _                         => None
       }
     }.distinct.sorted

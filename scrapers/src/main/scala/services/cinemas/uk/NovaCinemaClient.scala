@@ -3,7 +3,6 @@ package services.cinemas.uk
 import java.time.LocalDate
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 import scala.util.matching.Regex
 
 import models.*
@@ -97,7 +96,7 @@ object NovaCinemaClient {
         movie = Movie(
           title          = title,
           rawTitle       = Some(group.head.raw).filterNot(_ == title),
-          runtimeMinutes = Option(show.selectFirst("[data-rt]")).flatMap(rt => Try(rt.attr("data-rt").toInt).toOption).filter(_ > 0)
+          runtimeMinutes = Option(show.selectFirst("[data-rt]")).flatMap(rt => rt.attr("data-rt").toIntOption).filter(_ > 0)
             .orElse(Minutes.findFirstMatchIn(show.text).map(_.group(1).toInt))
         ),
         cinema      = cinema,

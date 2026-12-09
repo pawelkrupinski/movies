@@ -4,14 +4,13 @@ import java.time.format.DateTimeFormatter
 import java.time.{LocalDate, LocalDateTime, OffsetDateTime}
 
 import scala.concurrent.duration.*
-import scala.util.Try
 
 import models.*
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{AgeRating, CinemaScraper, ListingLedger, ListingPages, ScraperParse}
-import tools.{HttpFetch, HttpRead, TimeValue}
+import tools.{HttpFetch, HttpRead, JsonText, TimeValue}
 
 /**
  * Cinema1 (Gdańsk Morena) — a single-venue booking site built on the
@@ -60,7 +59,7 @@ class Cinema1Client(
     val screenings = parseScreenings(HttpRead.page(http, screeningsUrl(cinemaId, day.atStartOfDay, day.plusYears(1).atStartOfDay)))
     if (screenings.isEmpty) return Seq.empty
 
-    val roomByScreen = Try(HttpRead.page(http, screenHeadUrl(cinemaId))).toOption.map(parseScreenHeads).getOrElse(Map.empty)
+    val roomByScreen = ListingPages.readOptional("cinema1-rooms")(HttpRead.page(http, screenHeadUrl(cinemaId))).map(parseScreenHeads).getOrElse(Map.empty)
 
     val movieIds  = screenings.map(_.movieId).distinct
     val movieById = ListingPages.readMore("cinema1-movies", movieIds, identity, timeout = 1.minute) { id =>
@@ -136,44 +135,41 @@ object Cinema1Client {
     }
   ).flatten
 
-  private[cinemas] def parseScreenHeads(raw: String): Map[String, String] = Try {
-    Json.parse(raw).as[JsArray].value.toSeq.flatMap { s =>
+  private[cinemas] def parseScreenHeads(raw: String): Map[String, String] =
+    JsonText.parsed(raw).flatMap(_.asOpt[JsArray]).toSeq.flatMap(_.value).flatMap { s =>
       for {
         id   <- (s \ "id").asOpt[String]
         name <- (s \ "name").asOpt[String].filter(_.nonEmpty)
       } yield id -> name
     }.toMap
-  }.getOrElse(Map.empty)
 
   /** One `/movie/{id}` response → a `MovieInfo`, or `None` when it has no
    *  usable title (a malformed/blank response). */
-  private[cinemas] def parseMovie(raw: String): Option[MovieInfo] = Try {
-    val j     = Json.parse(raw)
-    val title = jsonText(j \ "title")
-    title.map { t =>
-      MovieInfo(
-        title          = t,
-        synopsis       = jsonText(j \ "description"),
-        cast           = splitNames((j \ "filmCast").asOpt[String]),
-        director       = splitNames((j \ "director").asOpt[String]),
-        runtimeMinutes = (j \ "duration").asOpt[Int].filter(_ > 0),
-        // `yearOfProduction` is populated only occasionally; the Polish
-        // premiere date's year is a reliable fallback when it's blank.
-        releaseYear    = (j \ "yearOfProduction").asOpt[String].filter(_.nonEmpty).flatMap(y => y.toIntOption)
-                           .orElse((j \ "premiereDate").asOpt[String].flatMap(d => TimeValue.of(OffsetDateTime.parse(d).getYear))),
-        // A co-production ("UK, France, The United States of America") is one
-        // comma-joined string with a stray leading space; split into one
-        // Movie.countries entry per country, matching every other scraper.
-        countries      = splitNames((j \ "country").asOpt[String]),
-        genres         = (j \ "genres").asOpt[Seq[JsObject]].getOrElse(Seq.empty)
-                           .flatMap(g => (g \ "name").asOpt[String]).filter(_.nonEmpty),
-        posters        = (j \ "posters").asOpt[Seq[String]].getOrElse(Seq.empty).filter(_.nonEmpty),
-        ageRating      = AgeRating.normalizeDroppingNoRestriction(
-                           (j \ "ratings").asOpt[Seq[JsObject]].getOrElse(Seq.empty)
-                             .flatMap(r => (r \ "value").asOpt[String]).headOption)
-      )
-    }
-  }.getOrElse(None)
+  private[cinemas] def parseMovie(raw: String): Option[MovieInfo] =
+    for {
+      j <- JsonText.parsed(raw)
+      t <- jsonText(j \ "title")
+    } yield MovieInfo(
+      title          = t,
+      synopsis       = jsonText(j \ "description"),
+      cast           = splitNames((j \ "filmCast").asOpt[String]),
+      director       = splitNames((j \ "director").asOpt[String]),
+      runtimeMinutes = (j \ "duration").asOpt[Int].filter(_ > 0),
+      // `yearOfProduction` is populated only occasionally; the Polish
+      // premiere date's year is a reliable fallback when it's blank.
+      releaseYear    = (j \ "yearOfProduction").asOpt[String].filter(_.nonEmpty).flatMap(y => y.toIntOption)
+                         .orElse((j \ "premiereDate").asOpt[String].flatMap(d => TimeValue.of(OffsetDateTime.parse(d).getYear))),
+      // A co-production ("UK, France, The United States of America") is one
+      // comma-joined string with a stray leading space; split into one
+      // Movie.countries entry per country, matching every other scraper.
+      countries      = splitNames((j \ "country").asOpt[String]),
+      genres         = (j \ "genres").asOpt[Seq[JsObject]].getOrElse(Seq.empty)
+                         .flatMap(g => (g \ "name").asOpt[String]).filter(_.nonEmpty),
+      posters        = (j \ "posters").asOpt[Seq[String]].getOrElse(Seq.empty).filter(_.nonEmpty),
+      ageRating      = AgeRating.normalizeDroppingNoRestriction(
+                         (j \ "ratings").asOpt[Seq[JsObject]].getOrElse(Seq.empty)
+                           .flatMap(r => (r \ "value").asOpt[String]).headOption)
+    )
 
   private def splitNames(raw: Option[String]): Seq[String] =
     ScraperParse.commaItems(raw.getOrElse(""))

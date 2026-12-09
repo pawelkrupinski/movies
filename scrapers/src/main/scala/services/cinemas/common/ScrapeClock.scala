@@ -3,7 +3,6 @@ package services.cinemas.common
 import java.time.{LocalDate, LocalDateTime, LocalTime}
 import java.util.Locale
 
-import scala.util.Try
 import scala.util.matching.Regex
 import tools.TimeValue
 
@@ -35,9 +34,12 @@ private[cinemas] object ScrapeClock {
   def atClock(date: LocalDate, text: String): Option[LocalDateTime] =
     parseHHmm(text).map(date.atTime)
 
+  /** The ISO local date (`2026-08-30`) `text` is; `None` for text java.time refuses. */
+  def isoDate(text: String): Option[LocalDate] = TimeValue.of(LocalDate.parse(text))
+
   /** An ISO `yyyy-MM-dd` day at the first clock time in `hour`; `None` when either is unreadable. */
   def isoDateAtClock(day: String, hour: String): Option[LocalDateTime] =
-    TimeValue.of(LocalDate.parse(day)).flatMap(date => parseHHmm(hour).map(date.atTime))
+    isoDate(day).flatMap(date => parseHHmm(hour).map(date.atTime))
 
   /** The time a [[ClockParts]] / [[ClockPartsDotted]] match captured, its hour in group
     * `hourGroup` and its minute in the next; `None` for an hour or minute no clock has
@@ -48,7 +50,7 @@ private[cinemas] object ScrapeClock {
   /** An hour and a minute already split out of a page (an extractor's bindings, a `split(":")`);
     * `None` for one that is no number or no clock ("24", "60"). */
   def clock(hour: String, minute: String): Option[LocalTime] =
-    Try(LocalTime.of(hour.trim.toInt, minute.trim.toInt)).toOption
+    hour.trim.toIntOption.zip(minute.trim.toIntOption).flatMap((h, m) => TimeValue.of(LocalTime.of(h, m)))
 
   /** A [[ClockParts]] match whose group `markerGroup` holds an optional "am" / "p.m." marker: a
     * marked hour 1–12 is a 12-hour clock ("12:10 am" → 00:10, "7:05 pm" → 19:05); a marker on an

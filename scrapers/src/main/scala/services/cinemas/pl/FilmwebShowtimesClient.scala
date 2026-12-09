@@ -84,7 +84,7 @@ class FilmwebShowtimesClient(
    *  failure (network, missing fields) yields `None` and the caller keeps the
    *  `/cinema/-<id>` [[sourceUrl]] fallback. */
   def resolveSourceUrl(): Option[String] =
-    Try(HttpRead.page(http, cinemaInfoUrl(cinemaId))).toOption.flatMap(parseCinemaInfo)
+    ListingPages.readOptional("filmweb-cinema-info")(HttpRead.page(http, cinemaInfoUrl(cinemaId))).flatMap(parseCinemaInfo)
       .map(info => canonicalSourceUrl(info.name, info.city, cinemaId))
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {

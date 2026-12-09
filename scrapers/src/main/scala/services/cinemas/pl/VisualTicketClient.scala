@@ -4,7 +4,6 @@ import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -78,7 +77,7 @@ object VisualTicketClient {
   }
 
   private def isFilmAt(item: Element, locationId: Int): Boolean = {
-    val loc = Try(item.attr("data-location-id").toInt).getOrElse(-1)
+    val loc = item.attr("data-location-id").toIntOption.getOrElse(-1)
     (locationId == AnyLocation || loc == locationId) &&
       Option(item.selectFirst("div.event-group-label")).map(_.text.trim.toLowerCase(Locale.ROOT)).getOrElse("").contains("film")
   }

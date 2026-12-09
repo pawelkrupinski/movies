@@ -5,14 +5,13 @@ import java.util.Locale
 
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.ScrapeClock
 import services.cinemas.common.{ListingLedger, ListingPages, SingleSiteScraper}
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Teatr Ziemi Rybnickiej runs a cinema programme on its own site rather than
@@ -186,10 +185,10 @@ class TeatrZiemiRybnickiejClient(http: HttpFetch) extends SingleSiteScraper {
     root.select(".dates li").asScala.toSeq.flatMap { li =>
       val text = Option(li.selectFirst("span")).map(_.text()).getOrElse(li.text())
       DateTimePat.findFirstMatchIn(text).flatMap { m =>
-        Try(LocalDateTime.of(
+        TimeValue.of(LocalDateTime.of(
           m.group(3).toInt, m.group(2).toInt, m.group(1).toInt,
           m.group(4).toInt, m.group(5).toInt
-        )).toOption.map { dateTime =>
+        )).map { dateTime =>
           val booking = Option(li.selectFirst("a[href]")).map(_.attr("href")).filter(_.nonEmpty)
           Showtime(dateTime, booking)
         }

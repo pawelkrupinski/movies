@@ -4,7 +4,6 @@ import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -62,7 +61,7 @@ object PeckhamplexParser {
   }
 
   private def dayOf(heading: String): Option[LocalDate] =
-    Day.findFirstMatchIn(heading).flatMap(m => ScrapeDates.englishMonth(m.group(2)).flatMap(month => Try(LocalDate.of(m.group(3).toInt, month, m.group(1).toInt)).toOption))
+    Day.findFirstMatchIn(heading).flatMap(m => ScrapeDates.englishDate(m.group(1), m.group(2), m.group(3)))
 
   private def formats(session: JsValue): List[String] =
     List("autism" -> "Autism Friendly", "hoh" -> "Hard of Hearing", "wwb" -> "Watch with Baby").collect { case (flag, label) if (session \ flag).asOpt[Boolean].contains(true) => label }

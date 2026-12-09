@@ -4,7 +4,6 @@ import java.time.temporal.TemporalAmount
 import java.time.{LocalDate, LocalDateTime, LocalTime, MonthDay, Period}
 import java.util.Locale
 
-import scala.util.Try
 import tools.TimeValue
 
 /** Dates as the cinema pages print them: Polish and English month names, numeric and day-month spellings, and the year a yearless date belongs to. */
@@ -100,7 +99,7 @@ private[cinemas] object ScrapeDates {
       val (year, month, day) =
         if (m.group(1) != null) (m.group(1), m.group(2), m.group(3))
         else (m.group(6), m.group(5), m.group(4))
-      Try(LocalDate.of(year.toInt, month.toInt, day.toInt)).toOption
+      TimeValue.of(LocalDate.of(year.toInt, month.toInt, day.toInt))
     }
 
   /** [[parseDate]] paired with [[ScrapeClock.parseHHmm]] on the same string — "06.09.2026
@@ -115,20 +114,28 @@ private[cinemas] object ScrapeDates {
     * `None` when that first "<digits> <word>" is not a date. */
   def parseDayMonth(s: String): Option[MonthDay] =
     DayMonthPat.findFirstMatchIn(s).flatMap { m =>
-      polishMonth(m.group(2)).flatMap(month => Try(MonthDay.of(month, m.group(1).toInt)).toOption)
+      polishMonth(m.group(2)).flatMap(month => TimeValue.of(MonthDay.of(month, m.group(1).toInt)))
     }
+
+  /** The calendar date of `year`, `month`, `day`; `None` for one no calendar has (the 31st of April). */
+  def date(year: Int, month: Int, day: Int): Option[LocalDate] = TimeValue.of(LocalDate.of(year, month, day))
+
+  /** The date a page prints as digits of the day, an English month name and digits of the year ("12 June 2026");
+    * `None` for a month no English spelling names or a day no calendar has. */
+  def englishDate(day: String, month: String, year: String): Option[LocalDate] =
+    for { m <- englishMonth(month); d <- day.toIntOption; y <- year.toIntOption; found <- date(y, m, d) } yield found
 
   /** The numeric day header some pages use instead ("5.09") as a `MonthDay`. */
   def parseNumericDayMonth(s: String): Option[MonthDay] =
     DayDotMonth.findFirstMatchIn(s)
-      .flatMap(m => Try(MonthDay.of(m.group(2).toInt, m.group(1).toInt)).toOption)
+      .flatMap(m => TimeValue.of(MonthDay.of(m.group(2).toInt, m.group(1).toInt)))
 
   /** The first "<day> <Polish month name> <yyyy>" in `s` ([[DayMonthYearPat]])
     * as a date; `None` without a year or for an impossible date. */
   def parseDayMonthYear(s: String): Option[LocalDate] =
     DayMonthYearPat.findFirstMatchIn(s).flatMap { m =>
       polishMonth(m.group(2))
-        .flatMap(month => Try(LocalDate.of(m.group(3).toInt, month, m.group(1).toInt)).toOption)
+        .flatMap(month => TimeValue.of(LocalDate.of(m.group(3).toInt, month, m.group(1).toInt)))
     }
 
   /** The year a yearless page date belongs to: this year's, unless that lies

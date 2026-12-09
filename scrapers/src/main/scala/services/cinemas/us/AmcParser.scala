@@ -3,7 +3,6 @@ package services.cinemas.us
 import java.time.{LocalDate, OffsetDateTime, ZoneOffset}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import org.jsoup.Jsoup
@@ -154,7 +153,7 @@ object AmcParser {
   private def localStart(node: JsLookupResult) =
     for {
       utc    <- (node \ "showDateTimeUtc").asOpt[String]
-      offset <- (node \ "utcOffset").asOpt[String].flatMap(o => Try(ZoneOffset.of(o)).toOption)
+      offset <- (node \ "utcOffset").asOpt[String].flatMap(o => TimeValue.of(ZoneOffset.of(o)))
       instant <- TimeValue.of(OffsetDateTime.parse(utc))
     } yield instant.withOffsetSameInstant(offset).toLocalDateTime
 

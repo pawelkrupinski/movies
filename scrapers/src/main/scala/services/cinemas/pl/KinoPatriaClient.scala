@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.{LocalDate, LocalDateTime, LocalTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -11,7 +10,7 @@ import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime}
 import services.cinemas.common.SlotsToMovies
 import services.titles.FormatTags
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Kino Patria (Ruda Śląska) — a single-screen independent cinema hosted on a
@@ -134,7 +133,7 @@ object KinoPatriaClient {
         val dateStr  = a.attr("data-date")
         val movieIds = a.attr("data-movie").split(",").map(_.trim).filter(_.nonEmpty)
         val date = DailyDatePat.findFirstMatchIn(dateStr).flatMap { m =>
-          Try(LocalDate.of(m.group(3).toInt, m.group(2).toInt, m.group(1).toInt)).toOption
+          TimeValue.of(LocalDate.of(m.group(3).toInt, m.group(2).toInt, m.group(1).toInt))
         }
         date.foreach { d =>
           movieIds.foreach { id =>

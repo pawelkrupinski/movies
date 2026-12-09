@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.LocalDateTime
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -11,6 +10,7 @@ import org.jsoup.nodes.Element
 import services.cinemas.common.{ListingPageScraper, ScrapeClock, ScrapeImages}
 import services.titles.FormatTags
 import tools.HttpFetch
+import tools.TimeValue
 
 /**
  * Kino Ślęża (Sobótka, run by the Regionalne Centrum Kultury Sobótka). Its
@@ -68,9 +68,9 @@ object KinoSlezaClient {
       for {
         d <- DatePat.findFirstMatchIn(text)
         t <- TimePat.findFirstMatchIn(text)
-        dt <- Try(LocalDateTime.of(
+        dt <- TimeValue.of(LocalDateTime.of(
                 d.group(3).toInt, d.group(2).toInt, d.group(1).toInt,
-                t.group(1).toInt, t.group(2).toInt)).toOption
+                t.group(1).toInt, t.group(2).toInt))
       } yield Showtime(dt, None)
     }.distinctBy(_.dateTime).sortBy(_.dateTime)
 

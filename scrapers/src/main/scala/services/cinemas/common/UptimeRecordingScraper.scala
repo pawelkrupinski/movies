@@ -32,13 +32,13 @@ class UptimeRecordingScraper(
   monitor:  UptimeRecorder,
   listener: ScrapeOutcomeListener = ScrapeOutcomeListener.NoOp,
   clock:    Clock
-) extends DelegatingCinemaScraper(delegate) {
+) extends DelegatingCinemaScraper(delegate) with play.api.Logging {
 
   // Forward the tick's outcome to the listener alongside the monitor stamp,
   // defensively — a cross-cutting watcher must never drop a cinema from the cache.
   private def notifyOutcome(outcome: ScrapeOutcome): Unit =
     try listener.onOutcome(cinema, outcome)
-    catch { case NonFatal(_) => () }
+    catch { case NonFatal(e) => logger.warn(s"the outcome listener for ${cinema.displayName} failed: ${e.getMessage}", e) }
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val t0 = tools.Stopwatch.start()

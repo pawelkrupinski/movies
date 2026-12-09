@@ -4,10 +4,10 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.{Cinema, City, Country}
 import play.api.libs.json.{Json, Reads}
+import services.cinemas.common.ListingPages
 import tools.{BoundedParallel, HttpFetch, HttpRead}
 
 /**
@@ -39,7 +39,7 @@ class FilmwebCinemaIdResolver(http: HttpFetch) {
    *  slugs). A town list or town listing that fails to fetch leaves its cinemas
    *  UNMATCHED rather than failing the whole resolution. */
   def resolveAll(cityFilter: Set[String] = Set.empty): Seq[Resolution] =
-    resolveOver(Try(readTowns()).getOrElse(Nil), cityFilter)
+    resolveOver(ListingPages.readOptional("filmweb-towns")(readTowns()).getOrElse(Nil), cityFilter)
 
   /** [[resolveAll]], but THROWING when Filmweb's town list cannot be read: without it every cinema bar the overrides
    *  reads unmatched, which a caller keeping the answer (the worker's fallbacks) must not take for Filmweb's. A town
@@ -53,7 +53,7 @@ class FilmwebCinemaIdResolver(http: HttpFetch) {
     val townIds  = towns.groupMap(_.name)(_.id)
     val listings = new ConcurrentHashMap[Int, Seq[FilmwebCinema]]()
     BoundedParallel.foreach("filmweb-town-cinemas", cinemas.flatMap((_, towns) => idsOf(townIds, towns)).distinct, MaxConcurrent) { id =>
-      Try(parseCinemaListing(HttpRead.page(http, townCinemasUrl(id)))).foreach(listings.put(id, _))
+      ListingPages.readOptional(s"filmweb-town-$id")(parseCinemaListing(HttpRead.page(http, townCinemasUrl(id)))).foreach(listings.put(id, _))
     }
     resolutions(cinemas, townIds, listings.asScala.toMap)
   }

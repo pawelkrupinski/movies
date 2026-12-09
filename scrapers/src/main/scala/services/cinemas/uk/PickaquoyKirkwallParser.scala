@@ -3,13 +3,13 @@ package services.cinemas.uk
 import java.time.{LocalDate, LocalDateTime, LocalTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{AgeRating, FilmDetail, ScrapeHorizon, ScraperParse}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
+import tools.TimeValue
 
 /**
  * Pure reading of the Phoenix Cinema's pages on the Pickaquoy Centre's site (Kirkwall, Orkney; an Umbraco site, captured 2026-12-07). The
@@ -60,7 +60,7 @@ object PickaquoyKirkwallParser {
 
   private def timesOf(text: String): Seq[(LocalTime, Option[String])] =
     Time.findAllMatchIn(text).toSeq.flatMap { printed =>
-      Try(LocalTime.of(printed.group(1).take(2).toInt, printed.group(1).drop(2).toInt)).toOption.map(_ -> Option(printed.group(2)).map(_.plain))
+      TimeValue.of(LocalTime.of(printed.group(1).take(2).toInt, printed.group(1).drop(2).toInt)).map(_ -> Option(printed.group(2)).map(_.plain))
     }
 
   /** A film's own page: the running time, trailer and synopsis. */

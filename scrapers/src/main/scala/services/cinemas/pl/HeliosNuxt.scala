@@ -2,12 +2,11 @@ package services.cinemas.pl
 
 import java.time.LocalDateTime
 
-import scala.util.Try
-
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
 import services.cinemas.common.SlotsToMovies
 import services.titles.TitleNormalizer
+import tools.JsonText
 
 /** Per-cinema Helios configuration: which `Cinema` the scrape feeds, the page
  *  URL slug (`<citySlug>/<cinemaSlug>`) whose `/repertuar` carries the NUXT
@@ -168,12 +167,16 @@ object HeliosNuxt {
     val valuesRaw  = script.substring(bodyEnd + 2)
     val valuesEnd  = valuesRaw.lastIndexOf("))")
 
-    val parameterMap = Try {
-      val clean = valuesRaw.substring(0, valuesEnd)
-        .replaceAll("""Array\(\d+\)""", "null")
-        .replace("undefined", "null")
-      parameterNames.zip(Json.parse("[" + clean + "]").as[JsArray].value).toMap
-    }.getOrElse(Map.empty[String, JsValue])
+    // A values list that is no JSON array (the page's format changed) leaves every parameter unresolved.
+    val parameterMap =
+      if (valuesEnd < 0) Map.empty[String, JsValue]
+      else {
+        val clean = valuesRaw.substring(0, valuesEnd)
+          .replaceAll("""Array\(\d+\)""", "null")
+          .replace("undefined", "null")
+        JsonText.parsed("[" + clean + "]").flatMap(_.asOpt[JsArray])
+          .fold(Map.empty[String, JsValue])(values => parameterNames.zip(values.value).toMap)
+      }
 
     Some((parameterMap, script.substring(parametersEnd + 2, bodyEnd)))
   }

@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.{LocalDate, LocalDateTime, MonthDay}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -90,7 +89,7 @@ object PrahaClient {
       ScrapeDates.polishMonthAbbrev(m.group(2)).flatMap { month =>
         val day = m.group(1).toInt
         val date = Option(m.group(3)) match {
-          case Some(year) => Try(LocalDate.of(year.toInt, month, day)).toOption
+          case Some(year) => TimeValue.of(LocalDate.of(year.toInt, month, day))
           case None       => TimeValue.of(MonthDay.of(month, day)).flatMap(ScrapeDates.upcomingDate(_, today))
         }
         date.flatMap(d => ScrapeClock.clockAt(m, 4).map(d.atTime))

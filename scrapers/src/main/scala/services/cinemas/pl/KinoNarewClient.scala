@@ -4,7 +4,6 @@ import java.time.LocalDate
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -13,6 +12,7 @@ import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse}
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.HttpFetch
+import tools.TimeValue
 
 /**
  * Kino Narew, the cinema hall of MCKiS Pułtusk. Its `mckispultusk.pl/kino-narew/`
@@ -78,8 +78,8 @@ object KinoNarewClient {
         for {
           month <- ScrapeDates.polishMonth(m.group(3))
           year  <- m.group(4).toIntOption
-          from  <- Try(LocalDate.of(year, month, m.group(1).toInt)).toOption
-          to     = Option(m.group(2)).flatMap(d => Try(LocalDate.of(year, month, d.toInt)).toOption).getOrElse(from)
+          from  <- TimeValue.of(LocalDate.of(year, month, m.group(1).toInt))
+          to     = Option(m.group(2)).flatMap(d => TimeValue.of(LocalDate.of(year, month, d.toInt))).getOrElse(from)
         } yield (from, to)
       }
 
