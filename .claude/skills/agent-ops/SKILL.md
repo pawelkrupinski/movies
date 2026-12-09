@@ -114,6 +114,7 @@ header of `scripts/hooks/pre-push`. Run it without pushing: `scripts/hooks/pre-p
   then act on its notification. Never a foreground `until grep; sleep` loop, and never `wait-for` / `ci-wait` /
   `agentctl wait` itself in the foreground: `scripts/claude-hooks/foreground-wait-guard` denies one bounded to more
   than a minute (a week of 2026-11 spent 7-11 agent-hours in ~170 s foreground `wait-for` slices).
+- **A subagent does not hand back before its landing verdict:** `scripts/claude-hooks/handback_guard.py` (SubagentStop) blocks the stop while an `agentctl land` change from the agent's worktree is queued, checking, checked or pushing in agentctl's state.json; wait for the verdict in the background, then hand back. It allows (saying why) a change over 3 h old, a `waiting` one (red main), and an unreadable or stale (over 10 min) state. 2026-12: 41.5 h in "bg wait: land", 28.1 h in "poll: land", lanes handing back before the verdict.
 - **No unbounded loop in the background either:** `scripts/claude-hooks/unbounded-poll-guard` denies a
   `run_in_background` (or `&`) command whose `while`/`until` loop sleeps with no bound, a sleeping `for ((;;))`, or
   `tail -f` without `--pid` -- in the command, a `bash -c` script, a heredoc it runs, or a scratchpad script it runs

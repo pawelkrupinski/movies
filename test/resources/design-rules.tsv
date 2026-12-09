@@ -143,6 +143,7 @@ adapter	js	infra/version-dashboard/src/mobile/release-run.ts	process
 adapter	js	infra/version-dashboard/src/mobile-release/android-signed.ts	process
 adapter	py	scripts/lib/cli/hook_event.py	clock
 adapter	py	scripts/claude-hooks/governed-kill-guard	env
+adapter	py	scripts/claude-hooks/handback_guard.py	env
 adapter	py	infra/nix/files/nixos_auto_apply/applier_clock.py	clock
 adapter	py	infra/nix/files/scheduled_dispatch_parts/dispatch_clock.py	clock
 adapter	py	infra/bin/backtest_clock.py	clock

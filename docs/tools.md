@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (320)
+## Landing and CI (321)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -269,6 +269,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/claude-hooks/foreground-wait-guard` | Refuse a long wait run in the foreground: start it with run_in_background and end the turn instead. | `scripts/claude-hooks/foreground-wait-guard` | skill CLAUDE.md, agent-ops; 1 tool | foreground-wait-guard-test.sh | Python |
 | `scripts/claude-hooks/gh-run-guard` | Steer `gh run ...` calls to the tools that already answer them, and refuse `gh run rerun`. | `scripts/claude-hooks/gh-run-guard` | skill agent-ops | gh-run-guard-test.sh | Python |
 | `scripts/claude-hooks/governed-kill-guard` | Refuse a Bash command that kills a governed `run-script-tests` / `sbt-warm` run while it may be queued, not hung. | `scripts/claude-hooks/governed-kill-guard` | 1 tool | - | Python |
+| `scripts/claude-hooks/handback_guard.py` | Blocks a subagent's hand-back while its own `agentctl land` change is still queued, checking or pushing | `scripts/claude-hooks/handback_guard.py` | skill agent-ops | handback_guard_test.py | Python |
 | `scripts/claude-hooks/masked-exit-guard` | Refuse a Bash command that pipes a test run into a filter: the pipe hides the run's exit status. | `scripts/claude-hooks/masked-exit-guard` | skill CLAUDE.md | masked-exit-guard-test.sh | Python |
 | `scripts/claude-hooks/owner-decisions` | Put agentctl's pending OWNER DECISIONS in front of the session the owner is talking to. | `scripts/claude-hooks/owner-decisions` | agentctl; skill agent-ops | owner-decisions-test.sh | Python |
 | `scripts/claude-hooks/root-checkout-guard` | Keep agents out of the ROOT checkout: every change is made in a worktree of its own. | `scripts/claude-hooks/root-checkout-guard` | hook pre-commit; skill CLAUDE.md, agent-ops | root-checkout-guard-test.sh | Python |
@@ -330,7 +331,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/stall-report.sh` | What a stalled process group was doing, said before it is ended | `scripts/stall-report.sh` | 5 tools | - | KEEP |
 | `scripts/stall-watch` | A no-progress bound: a step is ended once it has made no progress for N seconds | `scripts/stall-watch` | hook pre-push; agentctl; 4 tools | stall_watch_test.py | - |
 | `scripts/stall_watch.py` | A no-progress bound: a step is ended once it has made no progress for N seconds | `scripts/stall_watch.py` | 8 tools | stall_watch_test.py | Python |
-| `scripts/wait-for` | Wait for a line in a file -- the one way an agent waits on its own long run (a slice batch, a local measure, an sbt suite, a capture) | `scripts/wait-for` | skill CLAUDE.md, agent-ops; 8 tools | wait_for_test.py | KEEP |
+| `scripts/wait-for` | Wait for a line in a file -- the one way an agent waits on its own long run (a slice batch, a local measure, an sbt suite, a capture) | `scripts/wait-for` | skill CLAUDE.md, agent-ops; 9 tools | wait_for_test.py | KEEP |
 
 ## Identity (266)
 
@@ -886,7 +887,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lane-handback-check` | Refuses a lane's hand-back that lacks its evidence (fail-before, what-if, unit run, commit rules, sbt stopped) | `scripts/lane-handback-check` | 3 tools | lane_handback_check_test.py | - |
 | `scripts/lane_handback_check.py` | Refuses a lane's hand-back that lacks its evidence (fail-before, what-if, unit run, commit rules, sbt stopped) | `scripts/lane_handback_check.py` | 1 tool | lane_handback_check_test.py | Python |
 | `scripts/lib/atomic.py` | ATOMIC FILE WRITES, the one way the Python tools replace a file (scripts/lib): the new content goes into a uniquely | `imported` | skill CLAUDE.md; 14 tools | atomic_test.py | Python |
-| `scripts/lib/cli/hook_event.py` | THE HOOK EVENT the claude-hooks read: the JSON Claude Code writes on a hook's stdin, read for a bounded time. | `imported` | 7 tools | hook_event_test.py | Python |
+| `scripts/lib/cli/hook_event.py` | THE HOOK EVENT the claude-hooks read: the JSON Claude Code writes on a hook's stdin, read for a bounded time. | `imported` | 8 tools | hook_event_test.py | Python |
 | `scripts/lib/cli/shell_words.py` | THE SHELL READER the claude-hooks share: a Bash command as words and operators, the way the shell splits it. | `imported` | 5 tools | shell_words_test.py | Python |
 | `scripts/lib/cli/tool_actions.py` | GITHUB ACTIONS' WORKFLOW COMMANDS, the one way the Python tools speak to a step (scripts/lib): an annotation | `imported` | 7 tools | tool_actions_test.py | Python |
 | `scripts/lib/cli/tool_cli.py` | THE COMMAND LINE CONVENTIONS the Python tools share (scripts/lib; tool-conventions.sh's `die` and usage exits): a | `imported` | wf main; 33 tools | tool_cli_test.py | Python |
@@ -940,8 +941,8 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/script_tests/select/script_tests_select.py` | WHAT A RUN OF scripts/run-script-tests SELECTS: its options, and the self-tests they pick -- by tag and filter, and | `imported` | by hand | - | Python |
 | `scripts/lib/script_tests/select/script_tests_tree.py` | THE TREE IS LEFT AS FOUND (scripts/run-script-tests): the checkout's state (`git status --porcelain --ignored`: what | `imported` | by hand | - | Python |
 | `scripts/lib/script_tests/tree_slots.py` | Where --linux keeps its tree slots and which of them to drop (pure: values in, values out). | `imported` | 2 tools | - | Python |
-| `scripts/lib/seams/tool_clock.py` | THE CLOCK, INJECTED (scripts/lib; CLAUDE.md, "Design rules": the clock is an injected effect): a poll or wait loop | `imported` | by hand | tool_clock_test.py | Python |
-| `scripts/lib/seams/tool_files.py` | FILES, INJECTED (scripts/lib; CLAUDE.md, "Design rules": files are an injected effect since 2026-11-27): a tool | `imported` | skill CLAUDE.md; 38 tools | tool_files_test.py | Python |
+| `scripts/lib/seams/tool_clock.py` | THE CLOCK, INJECTED (scripts/lib; CLAUDE.md, "Design rules": the clock is an injected effect): a poll or wait loop | `imported` | 1 tool | tool_clock_test.py | Python |
+| `scripts/lib/seams/tool_files.py` | FILES, INJECTED (scripts/lib; CLAUDE.md, "Design rules": files are an injected effect since 2026-11-27): a tool | `imported` | skill CLAUDE.md; 39 tools | tool_files_test.py | Python |
 | `scripts/lib/seams/tool_http.py` | HTTP, INJECTED (scripts/lib; CLAUDE.md, "Design rules": the network is an injected effect since 2026-11-27): a tool | `imported` | skill CLAUDE.md; 5 tools | tool_http_test.py | Python |
 | `scripts/lib/seams/tool_locks.py` | LOCKS, INJECTED (scripts/lib; CLAUDE.md, "Design rules": side effects at the leaves): a named lock one holder at a | `imported` | skill CLAUDE.md; 1 tool | tool_locks_test.py | Python |
 | `scripts/lib/seams/tool_state.py` | STATE AND KEY-VALUE STORAGE, INJECTED (scripts/lib; CLAUDE.md, "Design rules": storage is an injected effect since | `imported` | skill CLAUDE.md; 2 tools | tool_state_test.py | Python |
