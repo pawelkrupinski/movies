@@ -148,12 +148,7 @@ class CinemaScraperCatalog(
   private def germanPrimary(cinema: Cinema): CinemaScraper = {
     val feeds   = germanFeeds(cinema)
     val primary = germanFeedScraper(feeds.head, cinema)
-    feeds.head match {
-      case _: GermanFeed.Cineamo =>
-        feeds.collectFirst { case kinoheld: GermanFeed.Kinoheld => kinoheld }
-          .fold(primary)(kinoheld => new SecondFeedFacts(primary, germanFeedScraper(kinoheld, cinema), lastListing))
-      case _ => primary
-    }
+    GermanFeed.factsLender(feeds).fold(primary)(kinoheld => new SecondFeedFacts(primary, germanFeedScraper(kinoheld, cinema), lastListing))
   }
 
   // Germany — data-driven from the full GermanRoster (436 town pages / 1,515 cinemas):

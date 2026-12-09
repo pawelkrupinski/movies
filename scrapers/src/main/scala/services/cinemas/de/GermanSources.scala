@@ -14,6 +14,13 @@ sealed trait GermanFeed {
 }
 
 object GermanFeed {
+  /** The feed lending its facts to the showings a venue's primary feed (its first) bills bare: kinoheld's, where the
+   *  primary is Cineamo and the venue sells through kinoheld too. */
+  def factsLender(feeds: Seq[GermanFeed]): Option[Kinoheld] = feeds.headOption match {
+    case Some(_: Cineamo) => feeds.collectFirst { case kinoheld: Kinoheld => kinoheld }
+    case _                => None
+  }
+
   final case class Filmstarts(theaterId: String) extends GermanFeed {
     def label = "Filmstarts"; def ref = theaterId
   }
