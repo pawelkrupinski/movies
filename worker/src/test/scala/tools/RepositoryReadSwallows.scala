@@ -28,7 +28,7 @@ object RepositoryReadSwallows {
       "Try(codes.take(code)).recover { case exception =>") ->
       "a single-use code whose take outcome is unknown: answered as unredeemable, the visitor signs in again; a retry could not be honoured safely anyway; logged at WARN",
     ("web/src/main/scala/services/users/UserRepository.scala", "revokeSessions",
-      "Try(Option(Await.result(c.findOneAndUpdate(Filters.eq(\"id\", id), Updates.inc(\"sessionVersion\", 1),") ->
+      "Try(Option(Await.result(c.findOneAndUpdate(Filters.eq(\"id\", id.value), Updates.inc(\"sessionVersion\", 1),") ->
       "None is answered 503 'retry' by AuthController.revokeSessions — never read as 'no such user'",
     ("worker/src/main/scala/services/tasks/MongoChunkScrapeStore.scala", "startRun",
       "Try {") ->

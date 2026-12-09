@@ -857,6 +857,7 @@ models.UsCinema	data
 models.UsRoster	data
 models.UsRosterData	data
 models.User	data
+models.UserId	data
 models.UserState	data
 models.VenueClock	collaborator
 models.VenueTowns	data
@@ -940,6 +941,7 @@ services.RegisteredCollection	data
 services.ResolveRole	data
 services.Retention	data
 services.ServiceTags	collaborator
+services.StringIdCodec	collaborator
 services.Tier	data
 services.UptimeHistory	collaborator
 services.UptimeMonitor	collaborator
@@ -996,6 +998,7 @@ services.auth.FacebookGraphFetch	collaborator
 services.auth.FacebookOauthProvider	collaborator
 services.auth.FacebookSignedRequest	data
 services.auth.FacebookTokenValidator	collaborator
+services.auth.FacebookUserId	data
 services.auth.GoogleOauthProvider	collaborator
 services.auth.GoogleTokenValidator	collaborator
 services.auth.GoogleTokeninfo	data
@@ -2116,6 +2119,7 @@ services.movies.ChangeEventDecoder	collaborator
 services.movies.ChangeFeedOptions	collaborator
 services.movies.ChangeStreamDemand	collaborator
 services.movies.ChangeStreamFanout	collaborator
+services.movies.ChangeStreamId	data
 services.movies.ChangeStreamMetrics	collaborator
 services.movies.ChangeStreamReopen	collaborator
 services.movies.ChangeStreamResumeToken	collaborator
@@ -2455,6 +2459,7 @@ services.tasks.ChunkPageMemo	collaborator
 services.tasks.ChunkPageMemoMetrics	collaborator
 services.tasks.ChunkRun	data
 services.tasks.ChunkRunDeadlines	collaborator
+services.tasks.ChunkRunId	data
 services.tasks.ChunkScrapeCoordinator	collaborator
 services.tasks.ChunkScrapeKeys	data
 services.tasks.ChunkScrapePlanner	collaborator
@@ -2562,6 +2567,7 @@ services.tasks.TaskWorker	collaborator
 services.tasks.VenueCadenceStore	collaborator
 services.tasks.VenueScrapeCadence	collaborator
 services.tasks.WorkerHeartbeat	collaborator
+services.tasks.WorkerId	data
 services.tasks.WorkerTaskMetrics	collaborator
 services.tasktypes.TaskType	data
 services.titles.BbfcCertificate	data

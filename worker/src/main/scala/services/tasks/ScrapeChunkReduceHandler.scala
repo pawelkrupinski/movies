@@ -47,7 +47,9 @@ class ScrapeChunkReduceHandler(
     // and the cache's prune would read that omission as "stopped screening" — which
     // is how UK venues lost their advance-booking titles on 2026-07-27. This used to
     // be computed after the publish and only logged.
-    val reduced = ReducedRun.of(store, run, scraper)
+    // Whatever chunks have landed: the backstop reduces an abandoned run too, so one dead chunk degrades to a partial
+    // listing rather than losing the whole cinema.
+    val reduced = ReducedRun.from(store.loadChunks(run.cinema, run.runId), run, scraper)
     try {
       publisher.publishReduced(scraper, reduced.movies, reduced.whole, now)
       store.completeRun(run.cinema, run.runId)
