@@ -11,8 +11,8 @@ import java.util.concurrent.{ExecutorService, Executors}
 /** A class body's val reads the clock. */
 final class ClockAtBirth(clock: Clock) { val born: Instant = clock.instant() } // built: class val
 
-/** An object's body reads the environment: it runs at the object's first touch. */
-object EnvironmentAtLoad { val home: String = System.getenv("HOME") } // built: object val
+/** An object's body reads a file: it runs at the object's first touch. */
+object FilesAtLoad { val rooted: Boolean = Files.exists(java.nio.file.Paths.get("/")) } // built: object val
 
 /** The class body calls a private method that reads a file. */
 final class LoadsInBody(path: Path) {
@@ -100,8 +100,8 @@ final class BuildsPairing(path: Path) {
 /** None: a lambda run at once (a combinator's) that only builds an object keeping its own lambda. */
 final class PairsAtBirth(sizes: Seq[Int]) { val pairings: Seq[Pairing] = sizes.map(n => new Pairing((p, k) => { Files.size(p) + n + k; () })) }
 
-/** None: a callback of another interface a library keeps (a thread built, not started), and a lambda a method returns. */
-final class ThreadAtBirth(path: Path) { val thread: Thread = new Thread(() => { Files.size(path); () }) }
+/** None: a callback of another interface a library keeps (a task built, not run), and a lambda a method returns. */
+final class TaskAtBirth(path: Path) { val task: java.util.concurrent.FutureTask[Long] = new java.util.concurrent.FutureTask[Long](() => Files.size(path)) }
 final class ReturnsReader(path: Path) {
   def reader(p: Path): () => Long = () => Files.size(p)
   val read: () => Long = reader(path)

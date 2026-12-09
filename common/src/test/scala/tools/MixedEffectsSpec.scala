@@ -163,7 +163,7 @@ class MixedEffectsSpec extends AnyFlatSpec with Matchers {
 
   it should "be a class body's val, an object's body, a private method or a forced lazy val the body calls" in {
     builtAt("class val") shouldBe Seq("ClockAtBirth")
-    builtAt("object val") shouldBe Seq("EnvironmentAtLoad$")
+    builtAt("object val") shouldBe Seq("FilesAtLoad$")
     builtAt("through a method") shouldBe Seq("LoadsInBody")
     builtAt("forced lazy") shouldBe Seq("ForcesLazy")
     constructions.find(_.line == builtMarked("through a method")).map(_.reaches.split(" -> ").last.stripSuffix("()")) shouldBe
@@ -185,7 +185,7 @@ class MixedEffectsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "leave out a lazy val never forced, a kept lambda, a method, a kept by-name or lambda, an anonymous class, an adapter built, info logging" in {
-    val none = Set("LazyOnly", "KeepsReader", "KeepsSleeper$", "BuildsKeeper", "ReadsOnCall", "Later", "BuildsLater", "MakesAnonymous$", "FileSizes", "BuildsSizes", "Pairing", "BuildsPairing", "PairsAtBirth", "ThreadAtBirth", "ReturnsReader")
+    val none = Set("LazyOnly", "KeepsReader", "KeepsSleeper$", "BuildsKeeper", "ReadsOnCall", "Later", "BuildsLater", "MakesAnonymous$", "FileSizes", "BuildsSizes", "Pairing", "BuildsPairing", "PairsAtBirth", "TaskAtBirth", "ReturnsReader")
     constructions.map(_.typeName.stripPrefix(built + ".")).filter(t => none(t) || t.contains("$anon")) shouldBe empty
     constructions.filter(_.typeName.endsWith("WarnsAtLoad$")).map(_.line) shouldBe Seq(builtMarked("warn log"))
   }
