@@ -8,7 +8,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 /** The measures' negative fixtures, second half: the `mixed`, `clock-reads` and `repeat-reads` rows and the safety rows
- *  (`swallowed-error`, `partial-call`, `boolean-parameter`, `parameters`: quality.Safety) measured over
+ *  (`swallowed-error`, `partial-call`, `boolean-parameter`, `parameters`: quality.Safety) and the `string-id` rows
+ *  (quality.TypedIds) measured over
  *  common's tools.measurefixture source (FalsePositives.scala) and its effect sites (test/resources/measure-fixtures/
  *  effect-sites.tsv, which common's MeasureFixturesSpec holds to the class files). Every method marked
  *  `// must count: <kind>` is a row of that kind, every one marked `// must not count: <kind>` is none: one pair a false
@@ -32,12 +33,16 @@ class MeasureFixturesSpec extends AnyFlatSpec with Matchers {
     "mixed" -> MixedMethods.of(measured, sites, threshold).map(_.key).toSet,
     "clock-reads" -> MixedMethods.clockReads(measured, sites).map(_._1).toSet,
     "repeat-reads" -> MixedMethods.repeatReads(measured, sites, MixedMethods.rereadLines(path, source)).map(_._1).toSet) ++
-    SafetyRows.counted(measurement).groupBy(_.kind).map { case (kind, rows) => kind -> rows.flatMap(methodsOf).toSet }
+    SafetyRows.counted(measurement).groupBy(_.kind).map { case (kind, rows) => kind -> rows.flatMap(methodsOf).toSet } +
+    ("string-id" -> measurement.stringIds.getOrElse(path, Nil).flatMap(f => methodSpanning(f.line)).toSet)
 
   /** The methods a safety row's instances lie in: its own key, or (a source's partial calls) each marked method spanning one. */
   private def methodsOf(row: SafetyRows.Counted): Seq[String] =
     if (row.key != row.path) Seq(row.key)
-    else row.found.flatMap(f => measured(path).find(m => m.method.startLine <= f.line && f.line <= m.method.endLine).map(_.key))
+    else row.found.flatMap(f => methodSpanning(f.line))
+
+  private def methodSpanning(line: Int): Option[String] =
+    measured(path).find(m => m.method.startLine <= line && line <= m.method.endLine).map(_.key)
 
   /** A marker ends a def line (`def f(...): T = { // must count: mixed`); one in a comment's text is none. */
   private val Marker = "^\\s+def .*// must (not )?count: (\\S+)$".r
@@ -53,7 +58,7 @@ class MeasureFixturesSpec extends AnyFlatSpec with Matchers {
 
   "the fixture" should "hold a pair, a shape that must count and one that must not, for every kind" in {
     markers.groupBy(_._2).map { case (kind, ms) => kind -> ms.map(_._3).toSet } shouldBe
-      Seq("mixed", "clock-reads", "repeat-reads", "swallowed-error", "partial-call", "boolean-parameter", "parameters").map(_ -> Set(true, false)).toMap
+      Seq("mixed", "clock-reads", "repeat-reads", "swallowed-error", "partial-call", "boolean-parameter", "parameters", "string-id").map(_ -> Set(true, false)).toMap
   }
 
   "every marked method" should "count exactly as its marker says" in {

@@ -105,6 +105,7 @@ MOVIES = Repo("movies", (
     Baseline("test/resources/design-baseline.tsv", "design", ""),
     Baseline("test/resources/scala-mixed-baseline.tsv", "design", "scala"),
     Baseline("test/resources/scala-safety-baseline.tsv", "design", "scala"),
+    Baseline("test/resources/scala-typed-ids-baseline.tsv", "design", "scala"),
     Baseline("test/resources/shell-baseline.tsv", "migration", "shell"),
 ), {
     ("quality", "scala"): FUNCTION_KINDS + ("fanout", "distance", "cycle-edge", "datafanout", "databag"),
@@ -116,7 +117,7 @@ MOVIES = Repo("movies", (
     ("quality", "terraform"): CONFIG_KINDS,
     ("quality", "twirl"): CONFIG_KINDS,
     ("migration", "shell"): SHELL_KINDS,
-    ("design", "scala"): NAMING + ("mixed", "swallowed-error", "partial-call", "boolean-parameter", "parameters"),
+    ("design", "scala"): NAMING + ("mixed", "swallowed-error", "partial-call", "boolean-parameter", "parameters", "string-id"),
     ("design", "py"): NAMING + MODULE_DESIGN + ("dircycle", "databag", "datafanout"),
     ("design", "js"): NAMING + MODULE_DESIGN,
 })

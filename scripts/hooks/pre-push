@@ -107,7 +107,8 @@ before them (2026-11-17, "B1"). The checks:
                 and cyclomatic 3+ in one: `sbt effectSites` reads the effect sites from the class files,
                 project/MixedEffects.scala) to scala-mixed-baseline.tsv, and its SAFETY rows (quality.Safety:
                 swallowed errors, partial calls, Boolean parameters, more than 6 parameters) to
-                scala-safety-baseline.tsv, which no trailer raises; a baseline grows only in a commit
+                scala-safety-baseline.tsv, and its STRING IDS (quality.TypedIds) to scala-typed-ids-baseline.tsv,
+                which no trailer raises either; a baseline grows only in a commit
                 carrying its trailer (`Complexity: <why>`, `Length: <why>`, `Duplication: <why>`, `Design: <why>`;
                 scripts/quality-report --update writes them; falls need no trailer); the declared data tables
                 (test/resources/quality-data-tables.tsv: hand-written literal tables, measured as no method and no

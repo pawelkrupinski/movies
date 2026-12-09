@@ -17,6 +17,8 @@
 #                a method, partial-call a source (quality.Safety: CLAUDE.md, "Errors are seen, calls are total,
 #                signatures are small"); no trailer admits a rise -- a new instance is fixed, or kept as a dated
 #                exception row (scala-mixed-exceptions.tsv, `Design: <why>`)
+#   typed-ids    string-id of a source: its ids declared a bare String / Int / Long  test/resources/scala-typed-ids-baseline.tsv  (none)
+#                (quality.TypedIds: CLAUDE.md, "Typed ids, not strings"); only falls, as safety
 #
 # THE SCALA MIXED EXCEPTIONS (test/resources/scala-mixed-exceptions.tsv; the owner, 2026-12-09): a `mixed` method, a
 # `clock-reads` or `repeat-reads` call chain or a `copies` clone group kept on purpose, with its dated why and limit. Its key is the table's, not the baseline's: the
@@ -60,7 +62,8 @@ from baseline_ratchet import Rows  # noqa: E402
 UPDATE_COMMAND = "scripts/quality-report --update"
 MIXED_EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"
 SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")
-EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "copies") + SAFETY_KINDS
+ID_KINDS = ("string-id",)
+EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "copies") + SAFETY_KINDS + ID_KINDS
 
 
 def integer(text: str) -> float:
@@ -149,6 +152,18 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             " total (a match, a fold, `headOption`, `Option(...)`), turn the flag into an enum or two methods, group the"
             " parameters into the value they make -- or keep it as a dated row of scala-mixed-exceptions.tsv (`Design: <why>`).",
             unadmitted=SAFETY_KINDS),
+    Ratchet("typed-ids", "test/resources/scala-typed-ids-baseline.tsv", "Design", ID_KINDS,
+            """# THE SCALA TYPED-IDS BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every production source declaring an entity's id a bare String / Int / Long on 2026-12-09 (quality.TypedIds; CLAUDE.md,
+# "Typed ids, not strings"), frozen to be fixed:
+#   string-id  <path>, its parameters and fields named `...Id` / `...Ids` (or a city's or venue's slug) declared a bare
+#              String, Int or Long, or a collection of one
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one: a new instance takes the id's type
+# (models.FilmId, ...), or a wire shape is kept as a dated, specific row of scala-mixed-exceptions.tsv under `Design: <why>`.""",
+            "Type it: the id's own type (`final case class XId(value: String) extends AnyVal`, models.FilmId, ...), converted"
+            " only at the wire edge (a codec, a controller's path, a repository's BSON) -- or keep a wire shape as a dated row of"
+            " scala-mixed-exceptions.tsv (`Design: <why>`).",
+            unadmitted=ID_KINDS),
     Ratchet("length", "test/resources/length-baseline.tsv", "Length", ("method-lines", "file-lines"),
             """# THE LENGTH BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every production method and source (*/src/main of a deployed module) past its length limit, frozen at its length:

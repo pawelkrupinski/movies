@@ -66,6 +66,9 @@ class MixedExceptionsTest(ScratchRepositoryCase):
         self.fails(rows(f"partial-call\t{source}\t4"), "past its exemption's limit 3")
         self.except_(kind="partial-call", key=METHOD, limit="3")
         self.fails(rows(f"partial-call\t{METHOD}\t3"), "not `<mixed|clock-reads|repeat-reads|")
+        self.except_(kind="string-id", key=source, limit="2", why="BSON wire codec: the driver's documents carry their ids as plain strings")
+        self.assertEqual(0, self.check(rows(f"string-id\t{source}\t2"))[0])
+        self.fails(rows(f"string-id\t{source}\t3"), "past its exemption's limit 2")
         self.except_(kind="swallowed-error", limit="1")
         self.assertEqual(0, self.check(rows(f"swallowed-error\t{METHOD}\t1"))[0])
 

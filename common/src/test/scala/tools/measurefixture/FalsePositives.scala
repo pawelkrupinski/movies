@@ -104,3 +104,10 @@ object Safe {
   def six(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int): Int = a + b + c + d + e + f // must not count: parameters
   def seven(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int): Int = a + b + c + d + e + f + g // must count: parameters
 }
+
+/** 2026-12-09, the string ids (quality.TypedIds): a name ending in lower-case `id` (`uuid`, `paid`) names no entity's id, and
+ *  an `override`'s signature is its supertype's; a `filmId` declared a bare String is one. */
+object StringIds {
+  def hashed(uuid: String, paid: Long): String = uuid + paid // must not count: string-id
+  def stringly(filmId: String, cinemaIds: Seq[String]): String = filmId + cinemaIds.size // must count: string-id
+}

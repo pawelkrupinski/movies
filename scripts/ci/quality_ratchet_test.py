@@ -23,6 +23,7 @@ LENGTH = "test/resources/length-baseline.tsv"
 DUPLICATION = "test/resources/duplication-baseline.tsv"
 MIXED = "test/resources/scala-mixed-baseline.tsv"
 SAFETY = "test/resources/scala-safety-baseline.tsv"
+TYPED_IDS = "test/resources/scala-typed-ids-baseline.tsv"
 
 ROWS = """# a comment
 limit\tcognitive\t15
@@ -50,6 +51,8 @@ limit\tpartial-call\t0
 partial-call\ta/src/main/scala/A.scala\t3
 limit\tboolean-parameter\t0
 limit\tparameters\t6
+limit\tstring-id\t0
+string-id\ta/src/main/scala/A.scala\t5
 """
 
 
@@ -61,7 +64,7 @@ def rows(*extra: str, drop: tuple = ()) -> str:
 class QualityRatchetTest(ScratchRepositoryCase):
     def setUp(self):
         super().setUp()
-        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS}, "base")
+        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS}, "base")
 
     def run_tool(self, command, current, *extra, tool=None):
         path = os.path.join(self.dir.name, "current.tsv")
@@ -336,6 +339,15 @@ class QualityRatchetTest(ScratchRepositoryCase):
         table = "partial-call\ta/src/main/scala/B.scala\t2026-12-09\twhy\t2\n"
         self.commit({"test/resources/scala-mixed-exceptions.tsv": table}, "except a codec")
         self.assert_passes(rows("partial-call\ta/src/main/scala/B.scala\t2"))
+
+    def test_a_string_id_added_is_refused_whatever_the_trailer_a_fall_is_recorded(self):
+        """The typed-ids baseline (2026-12-09) only falls: a new string id is typed, or a wire shape kept as a dated exception row."""
+        grown = rows("string-id\ta/src/main/scala/B.scala\t1")
+        head = self.commit({TYPED_IDS: grown}, "a stringly id\n\nDesign: no trailer admits it")
+        self.assert_fails(grown, "B.scala", rng=f"{self.base}..{head}")
+        fell = rows("string-id\ta/src/main/scala/A.scala\t2", drop=("string-id\ta/",))
+        head = self.commit({TYPED_IDS: fell}, "type the film ids")
+        self.assert_passes(fell, rng=f"{head}~1..{head}")
 
     def test_another_ratchets_trailer_does_not_count(self):
         grown = rows("cognitive\ta/src/main/scala/A.scala:A.f\t22", drop=("cognitive\ta/",))

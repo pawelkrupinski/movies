@@ -92,6 +92,13 @@ class Reading(unittest.TestCase):
         self.assertEqual(["partial-call common/a/Codec.scala: 2 counted", "    common/a/Codec.scala:12  .get",
                           "    common/a/Codec.scala:30  null", "limit: 0", "baseline: 2 (frozen)", "exception: none"], lines)
 
+    def test_a_string_id_row_lists_each_id_it_counts(self) -> None:
+        found = "string-id\tworker/a/Card.scala\tfinding\tworker/a/Card.scala:7\tfilmId: String\n"
+        code, lines = explained("string-id", "Card.scala", {"explain.tsv": found}, "limit\tstring-id\t0\nstring-id\tworker/a/Card.scala\t1\n")
+        self.assertEqual(0, code)
+        self.assertEqual(["string-id worker/a/Card.scala: 1 counted", "    worker/a/Card.scala:7  filmId: String",
+                          "limit: 0", "baseline: 1 (frozen)", "exception: none"], lines)
+
     def test_a_key_that_is_no_row_names_the_candidates_and_exits_1(self) -> None:
         code, lines = explained("mixed", "Sweep", {"explain.tsv": EXPLAIN + f"mixed\t{KEY}2\tdecision\tx:1\tif\n"})
         self.assertEqual(1, code)

@@ -33,6 +33,7 @@ import scala.jdk.CollectionConverters.*
  *               (MixedMethods.repeatReads), how many reads repeat; limit 1 -- `// reread: <why>` marks a deliberate one
  *
  *   swallowed-error / partial-call / boolean-parameter / parameters  the safety rows (SafetyRows, Safety)
+ *   string-id   a source's ids declared a bare String / Int / Long (TypedIds), limit 0
  *
  *   quality.QualityReport --root <repository> --rows <out> [--files <out>] [--report <markdown out>]
  *                         [--effects <effect sites> [--mixed <ranked out>] [--explain <out>]]
@@ -80,13 +81,14 @@ object QualityReport {
     val repeatReads = options.get("--effects").map(effects => MixedMethods.repeatReadChains(measured, effectSites(effects), rereads))
     write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups) ++ mixed.toSeq.flatMap { case (ms, _) => MixedMethods.rows(ms) } ++
       clockReads.toSeq.flatMap(c => MixedMethods.clockReadRows(c.map(_.row))) ++ repeatReads.toSeq.flatMap(r => MixedMethods.repeatReadRows(r.map(_.row))) ++
-      SafetyRows.rows(measurement))
+      SafetyRows.rows(measurement) ++ TypedIds.rows(measurement.stringIds))
     options.get("--files").foreach(write(_, fileLines(sources, measured)))
     options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++
       mixed.toSeq.flatMap { case (ms, limit) => MixedMethods.report(ms, limit) }))
     for (out <- options.get("--mixed"); (ms, _) <- mixed) write(out, MixedMethods.ranked(ms))
     val mixedExplained = for ((ms, _) <- mixed; c <- clockReads; r <- repeatReads) yield MixedMethods.explained(ms, c, r)
-    options.get("--explain").foreach(write(_, mixedExplained.toSeq.flatten ++ SafetyRows.explained(measurement)))
+    options.get("--explain").foreach(write(_, mixedExplained.toSeq.flatten ++ SafetyRows.explained(measurement) ++
+      TypedIds.explained(measurement.stringIds)))
     println(s"quality: ${sources.size} sources, ${measured.values.map(_.size).sum} methods, ${groups.size} clone groups, " +
       s"${(System.nanoTime - started) / 1000000} ms")
   }
@@ -114,9 +116,9 @@ object QualityReport {
     }.sortBy(_.path)
 
   /** What one parse of every source measures: each source's methods (keyed), constructors (keyed `<Owner.Class>.this`)
-   *  and partial calls. */
+   *  partial calls and string ids. */
   final case class Measurement(methods: Map[String, Seq[Measured]], constructors: Map[String, Seq[(String, Safety.Constructor)]],
-                               partialCalls: Map[String, Seq[Safety.Finding]])
+                               partialCalls: Map[String, Seq[Safety.Finding]], stringIds: Map[String, Seq[Safety.Finding]])
 
   /** Each source's methods, keyed; a source scalameta cannot parse fails the measure, naming it (a source left out
    *  would be a hole in the ratchet). */
@@ -125,13 +127,14 @@ object QualityReport {
   /** Every source parsed once, and measured; a source scalameta cannot parse fails the measure, naming it. */
   def measureAll(sources: Seq[SourceFile]): Measurement = {
     val parsed = sources.par(s => s.path -> MethodMeasures.parse(s.path, s.text).map { tree =>
-      (keyed(s.path, MethodMeasures.methods(tree)), keyedConstructors(s.path, Safety.constructors(tree)), Safety.partialCalls(tree))
+      (keyed(s.path, MethodMeasures.methods(tree)), keyedConstructors(s.path, Safety.constructors(tree)), Safety.partialCalls(tree),
+        TypedIds.of(tree))
     })
     val errors = parsed.collect { case (_, Left(error)) => error }
     if (errors.nonEmpty) throw new IllegalStateException(s"quality: cannot parse ${errors.size} source(s):\n${errors.mkString("\n")}")
     val measured = parsed.collect { case (path, Right(each)) => path -> each }
     Measurement(measured.map { case (path, each) => path -> each._1 }.toMap, measured.map { case (path, each) => path -> each._2 }.toMap,
-      measured.map { case (path, each) => path -> each._3 }.toMap)
+      measured.map { case (path, each) => path -> each._3 }.toMap, measured.map { case (path, each) => path -> each._4 }.toMap)
   }
 
   /** `<path>:<Owner.Class>.this`, a class's second constructor `#2`, ... in source order. */

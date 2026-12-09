@@ -12,6 +12,7 @@ fixed by adding its pair to the measures' negative fixtures (common/src/test/sca
   clock-reads | repeat-reads <key>   the chain's reads: where, the frame (method) making each, its entry and path to IO
   swallowed-error | boolean-parameter | parameters <path>:<Owner.method>, partial-call <path>
                                      each instance counted: where, and what it is (quality.Safety)
+  string-id <path>                   each id declared a bare String / Int / Long: where, its name and type (quality.TypedIds)
   fanout <class>                     the collaborators counted, each with its verdict's reason (collaborators.tsv)
   datafanout <class>                 the data types counted
   databag <type>                     the types a data type references, each with its verdict
@@ -41,12 +42,14 @@ from seams.tool_files import Files  # noqa: E402
 TOOL = "ratchet-explain"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")
-QUALITY_KINDS = ("mixed", "clock-reads", "repeat-reads") + SAFETY_KINDS
+QUALITY_KINDS = ("mixed", "clock-reads", "repeat-reads") + SAFETY_KINDS + ("string-id",)
 COUPLING_KINDS = ("fanout", "datafanout", "databag", "ce")
 # each measure: its tool, and the baseline and exception tables its rows are held to
 MEASURES = {"quality": ("quality-report", "test/resources/scala-mixed-baseline.tsv", "test/resources/scala-mixed-exceptions.tsv"),
             "coupling": ("coupling-report", "test/resources/coupling-baseline.tsv", "test/resources/coupling-exemptions.tsv")}
 SAFETY_BASELINE = "test/resources/scala-safety-baseline.tsv"  # the safety kinds' baseline (their exceptions: the quality table)
+TYPED_IDS_BASELINE = "test/resources/scala-typed-ids-baseline.tsv"  # string-id's baseline (its exceptions: the quality table)
+FINDING_KINDS = SAFETY_KINDS + ("string-id",)  # the kinds explained by their findings
 
 
 class Usage(Exception):
@@ -215,7 +218,7 @@ def explain_findings(kind: str, key: str, lines: List[List[str]]) -> List[str]:
 
 def quality_body(r: Request, key: str, lines: List[List[str]]) -> List[str]:
     mine = [row for row in lines if row[1] == key]
-    if r.kind in SAFETY_KINDS:
+    if r.kind in FINDING_KINDS:
         return explain_findings(r.kind, key, mine)
     return explain_mixed(key, mine) if r.kind == "mixed" else explain_chain(r.kind, key, mine)
 
@@ -285,7 +288,7 @@ def run(r: Request, files: Files, runner: tool_process.Runner, env: Dict[str, st
         read = {n: files.read_text_or(os.path.join(where_of(r, out), n), MISSING) for n in FILES[r.measure]}
         where = where_of(r, out)
     _, baseline, exceptions = MEASURES[r.measure]
-    baseline = SAFETY_BASELINE if r.kind in SAFETY_KINDS else baseline
+    baseline = TYPED_IDS_BASELINE if r.kind == "string-id" else SAFETY_BASELINE if r.kind in SAFETY_KINDS else baseline
     code, said, err = outcome(r, captured, read, where, files.read_text_or(baseline, ""), files.read_text_or(exceptions, ""))
     sys.stdout.write(said)
     sys.stderr.write(err)
