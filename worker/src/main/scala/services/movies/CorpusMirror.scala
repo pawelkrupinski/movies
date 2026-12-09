@@ -143,6 +143,8 @@ final class CorpusMirror(
         hydrate.rehydrateTick()
       }
 
+    // clock-reads kept (CaffeineMovieCache.start, 2): two separate PeriodicLoops, each loop's `started` stamp reads the clock for its own
+    // loop, two units of work armed side by side, not one read twice.
     def start(): Unit = {
       PeriodicLoop.repeating("movie-cache-cold-retry", () => coldRetryTick(), CorpusMirror.ColdRetryInterval,
         CorpusMirror.ColdRetryInterval, ticks, logger, refreshScheduler).start()
