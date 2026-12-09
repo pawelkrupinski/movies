@@ -1,8 +1,5 @@
 package services.identity
 
-import java.time.Instant
-
-import models.TmdbAttempt
 import models.{Cinema, CinemaMovie, CinemaShowing, MovieRecord, Source, SourceData, ListingKey}
 import models.{FilmId, LeanRecords}
 import services.identity.measures.Listing
@@ -80,15 +77,15 @@ final case class ProjectionDraft(drafts: Seq[FilmDraft], retired: Seq[FilmId], v
       // Of a film whose untouched slots are the ones written last ([[ProjectedFilm.touched]]), only the touched can differ.
       val slots = film.touched.fold(film.record.data.iterator)(_.iterator.flatMap(s => film.record.data.get(s).map(s -> _)))
       film -> slots.collect {
-        case (showing: CinemaShowing, slot) if IdentityProjectionPlan.isLean(slot) && !stored(film.id).flatMap(_.data.get(showing))
-          .exists(held => IdentityProjectionPlan.isLean(held) && LeanRecords.slotsEqual(slot, held)) => showing.cinema
+        case (showing: CinemaShowing, slot) if slot.isStripped && !stored(film.id).flatMap(_.data.get(showing))
+          .exists(held => held.isStripped && LeanRecords.slotsEqual(slot, held)) => showing.cinema
       }.toSet
     }
     val built = scala.collection.mutable.HashMap.empty[(Long, Cinema), Seq[(Source, SourceData)]]
     // Each venue's films that differ there, so a batch of venues visits only those, each venue's rows grouped once. Never
     // a set of the films: a film hashes its whole record, a wide release's thousands of slots.
     val filmsAt = wanted.flatMap { case (film, differing) => differing.iterator.map(_ -> film) }.groupMap(_._1)(_._2)
-    filmsAt.keys.toSeq.sortBy(_.displayName).grouped(IdentityProjectionPlan.RowBatch).foreach { batch =>
+    filmsAt.keys.toSeq.sortBy(_.displayName).grouped(VenueSlotSource.RowBatch).foreach { batch =>
       val rows = slotSource.rowsOf(batch.toSet)
       batch.foreach { cinema =>
         val venue = rows.getOrElse(cinema, VenueSlots.VenueRows.empty)
@@ -136,15 +133,6 @@ final case class ProjectionPlan(films: Seq[ProjectedFilm], retired: Seq[FilmId],
  */
 object IdentityProjectionPlan {
 
-  /** What a no-match concluded by the resolver records: not a search's fingerprint (the resolver's
-   *  lookups are observations, re-asked on their own TTL), only that the verdict was reached. */
-  val ResolverVerdict: String = "identity-resolver"
-
-  /** The no-match a film the resolver matched to no TMDB film records: its verdict, at no time — a record is worked out
-   *  from its inputs alone, and the time a verdict was first reached is none of them (a projection from scratch would
-   *  stamp its own). */
-  val ResolverAttempt: TmdbAttempt = TmdbAttempt(ResolverVerdict, Instant.EPOCH)
-
   /** The drafts of the films `scope` names — every film of the corpus, or the ones a tick's changes reach, closed over
    *  everything that couples one film's draft to another's ([[ProjectionScope]]) — over `index`. Drafting a scope so
    *  closed gives each of its films exactly the draft the whole corpus would. */
@@ -152,16 +140,6 @@ object IdentityProjectionPlan {
               memo: VenueSlotMemo = VenueSlotMemo.none, shapes: FilmShapes = FilmShapes.none,
               changed: Set[ListingKey] = Set.empty): ProjectionDraft =
     new ScopeDrafting(index, scope, normalizer, slotSource, memo, shapes, changed).draft
-
-  /** How many venues' rows a projection reads at once to build their slots: a batch's rows are let go before the next. */
-  private[identity] val RowBatch = 200
-
-  /** A slot holds its showtimes elsewhere: only their digest and starts are on it. */
-  private[identity] def isLean(slot: SourceData): Boolean = slot.showtimes.isEmpty && slot.showtimesDigest.isDefined
-
-  /** One film's listings at one venue, and what its slots are built from. */
-  private[identity] final case class VenueGroup(cinema: Cinema, rows: Seq[ProjectedListing], key: VenueSlotMemo.Key, counter: Long)
-
 }
 
 /** One venue of a drafted film: its listings' keys (not the listings — a venue read again holds new ones, and the old

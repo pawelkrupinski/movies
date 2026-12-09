@@ -33,10 +33,7 @@ private[identity] final class ScopeDrafting(index: ProjectionIndex, scope: Proje
   private val records    = new FilmRecordDrafts(index, within, shapes, normalizer, venueSlots, previousIdOf)
   /** The projection's draft of `planned` films drafted as `drafts`: the films retired and the regroupings. */
   private def projectionDraft(planned: Seq[Planned], drafts: Seq[FilmDraft]): ProjectionDraft = {
-    val venues = planned.map(plan => plan.counter -> plan.groups.map {
-      case (cinema, Left(venue))           => cinema -> venue.keys
-      case (cinema, Right((group, _, _)))  => cinema -> group.rows.map(_.listing.key)
-    }.toMap).toMap
+    val venues = planned.map(plan => plan.counter -> plan.venueKeys).toMap
 
     // Retired: a previous film no cluster kept, and a stored film none of whose listings is published.
     val kept    = drafts.flatMap(_.inherited).toSet
@@ -59,8 +56,7 @@ private[identity] final class ScopeDrafting(index: ProjectionIndex, scope: Proje
   /** The draft: plan every film, build the venue slots the plans need, then draft each film's record. */
   def draft: ProjectionDraft = {
     val planned = new FilmPlans(index, scope, shapes, slotSource, changed, assigned).all
-    venueSlots.buildAll(planned.flatMap(_.groups.collect { case (_, Left(venue)) => venue }),
-      planned.flatMap(_.groups.collect { case (_, Right((group, _, _))) => group }))
+    venueSlots.buildAll(planned)
     projectionDraft(planned, planned.map(records.filmDraftOf))
   }
 }

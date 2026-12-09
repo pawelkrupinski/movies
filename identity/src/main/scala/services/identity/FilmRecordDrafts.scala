@@ -1,10 +1,12 @@
 package services.identity
 
-import models.{Cinema, Filmweb, FilmwebPages, Imdb, MovieRecord, Source, SourceData}
+import java.time.Instant
+
+import models.{Cinema, Filmweb, FilmwebPages, Imdb, MovieRecord, Source, SourceData, TmdbAttempt}
 import services.identity.measures.ResolverDecision
 import services.titles.TitleNormalizer
 
-import IdentityProjectionPlan.ResolverAttempt
+import FilmRecordDrafts.ResolverAttempt
 import FilmPlans.Planned
 
 /** Each planned film's record, for one draft ([[ScopeDrafting]]): its venues' slots as `venueSlots` built them,
@@ -78,7 +80,7 @@ private[identity] final class FilmRecordDrafts(index: ProjectionIndex, within: P
     val venueShapes = plan.groups.iterator.map {
       case (cinema, Left(venue))            => cinema -> venue
       case (cinema, Right((group, previous, priors))) => cinema -> FilmShape.reused(kept.flatMap(_.venues.get(cinema)),
-        VenueShape(group.rows.map(_.listing.key), group.key, venueSlots(group.key), VenueShape.inputs(previous, priors, group.key.pages)))
+        group.shape(venueSlots(group.key), previous, priors))
     }.toMap
     // Over the kept map: only a venue that is not the shape held is put in — a wide film moved at a few venues built its
     // map of thousands anew each projection, kept until the next one (dead in the old generation, heap dump 2026-10-05).
@@ -90,6 +92,15 @@ private[identity] final class FilmRecordDrafts(index: ProjectionIndex, within: P
 }
 
 private[identity] object FilmRecordDrafts {
+  /** What a no-match concluded by the resolver records: not a search's fingerprint (the resolver's
+   *  lookups are observations, re-asked on their own TTL), only that the verdict was reached. */
+  val ResolverVerdict: String = "identity-resolver"
+
+  /** The no-match a film the resolver matched to no TMDB film records: its verdict, at no time — a record is worked out
+   *  from its inputs alone, and the time a verdict was first reached is none of them (a projection from scratch would
+   *  stamp its own). */
+  val ResolverAttempt: TmdbAttempt = TmdbAttempt(ResolverVerdict, Instant.EPOCH)
+
   /** The ids an unmatched film is linked by, from its cluster's decision alone: a film TMDB has no record of carries the
    *  IMDb id of the fallback film the resolver took for it, else none. The TMDB film its listings' evidence leans to though
    *  no rule took it ([[ResolverDecision.Leaning]]) links nothing: no rule took it — "Łowca androidów: Final Cut" leans to

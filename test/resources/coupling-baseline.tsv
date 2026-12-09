@@ -177,8 +177,6 @@ datafanout	modules.wiring.IdentityModelWiring	17
 datafanout	modules.wiring.ScrapeWiring	23
 datafanout	modules.wiring.ShareCardWiring	19
 datafanout	modules.wiring.WorkerWiring	18
-datafanout	services.identity.FilmRecordDrafts	17
-datafanout	services.identity.ScopeDrafting	17
 datafanout	settings.ProcessConfiguration	84
 databag	controllers.ApiFilm	13
 databag	controllers.TuneSamples	15
@@ -216,12 +214,11 @@ databag	services.identity.BilledPiece	25
 databag	services.identity.Corroboration	17
 databag	services.identity.FamilyAnatomy	15
 databag	services.identity.FilmKeys	16
-databag	services.identity.IdentityProjectionPlan	14
 databag	services.identity.IdentityResolver	27
 databag	services.identity.ListingBson	10
 databag	services.identity.ListingExplanation	18
 databag	services.identity.NodeCandidates	22
-databag	services.identity.ProjectionDraft	18
+databag	services.identity.ProjectionDraft	17
 databag	services.identity.ProjectionGuard	10
 databag	services.identity.ProjectionIndexing	17
 databag	services.identity.StoredFilmSlots	15

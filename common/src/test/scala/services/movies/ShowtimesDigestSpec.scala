@@ -89,6 +89,13 @@ class ShowtimesDigestSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  "a stripped slot" should "say so, and a slot with its showtimes, or with none and no digest, not" in {
+    val full = SourceData(showtimes = Seq(st("2026-06-11T10:00")))
+    ShowtimesDigest.stripSlot(full).isStripped shouldBe true
+    full.isStripped shouldBe false
+    SourceData().isStripped shouldBe false
+  }
+
   // ── slotOps digest-aware: the screenings delete-vector defense ────────────
   // These are the load-bearing safety property for the index-only strip: an
   // updater that carries a stripped slot through (enrichment/rating — showtimes

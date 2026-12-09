@@ -95,7 +95,7 @@ object ScreeningsSplit {
    *  rows, by slot key; a slot with none stored refills empty. */
   def reStitched(data: Map[Source, SourceData], scr: Map[String, ListedShowtimes]): Map[Source, SourceData] =
     data.map {
-      case (src, sd) if sd.showtimes.isEmpty && sd.showtimesDigest.isDefined =>
+      case (src, sd) if sd.isStripped =>
         src -> sd.copy(showtimes = scr.get(src.displayName).fold(Seq.empty[Showtime])(_.showtimes))
       case other => other
     }

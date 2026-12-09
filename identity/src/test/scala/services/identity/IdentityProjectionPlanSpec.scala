@@ -92,7 +92,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     p.counterAdditions.map(_.counter).sorted shouldBe Seq(1L, 2L)
     val (matched, none) = p.films.partition(_.record.tmdbId.isDefined)
     matched.head.record.tmdbId shouldBe Some(1)
-    none.head.record.tmdbAttempt.map(_.evidence) shouldBe Some(IdentityProjectionPlan.ResolverVerdict)
+    none.head.record.tmdbAttempt.map(_.evidence) shouldBe Some(FilmRecordDrafts.ResolverVerdict)
     none.head.record.readyToProject shouldBe true
     // P4: every listing's showtimes are on its film, at its venue.
     (lalka ++ obcy).foreach { l =>
@@ -226,7 +226,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
    *  carried (item 7's open part), so both sides drop it. */
   it should "be drafted over its stored record exactly as over none, matched or not, answered or not" in {
     val written = MovieRecord(searchTitle = Some("Obcy 8 pasazer Nostromo"), imdbId = Some("tt0078748"), wikidataId = Some("Q103569"),
-      tmdbAttempt = Some(models.TmdbAttempt(IdentityProjectionPlan.ResolverVerdict, Instant.parse("2026-09-01T00:00:00Z"))),
+      tmdbAttempt = Some(models.TmdbAttempt(FilmRecordDrafts.ResolverVerdict, Instant.parse("2026-09-01T00:00:00Z"))),
       retainedSynopses = Map(normalizer.slotKey(Helios, "Obcy") -> "Statek Nostromo."), data = Map(slotOf(obcy.head)))
     val decisions = Seq(decision(None, obcy*), decision(None, obcy*).copy(unanswered = 1)(DecisionTrace.Empty), decision(Some(348), obcy*),
       decision(None, obcy*).copy(fallback = Some(ResolverDecision.Fallback("wikidata", "Q141180912", 1.0)))(DecisionTrace.Empty))
