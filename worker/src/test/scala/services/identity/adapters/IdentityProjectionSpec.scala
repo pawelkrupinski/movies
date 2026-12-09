@@ -602,13 +602,11 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
 
   "A projection that moves a listing's TMDB film" should "report and log the take change, a new listing joined, and nothing for expected churn" in {
     var takes = Map("Lalka" -> Option(501), "Obcy" -> Option(502), "Diuna" -> Option(503))
-    val matched: (() => Seq[Listing]) => Option[IdentityProjection.Resolved] = read => ProjectionWorld.unmatched(read).map { r =>
-      r.copy(resolution = r.resolution.copy(decisions = r.resolution.decisions.map { d =>
+    val matched = ProjectionWorld.decidedBy { (_, d) =>
         val film = takes(d.members.head.rawTitle)
         ResolverDecision(d.members, film, if (film.isDefined) 0.9 else 0.4,
           if (film.isDefined) ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.BelowThreshold,
           Seq(s"because ${d.members.head.rawTitle}", "the resolver's step", s"corrected ${d.members.head.rawTitle}"))()
-      }))
     }
     val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), programme.keys.toSeq, clock, matched)
     w.scrape(programme)
@@ -691,12 +689,10 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
    *  deploy's (or a restart's) boot projection made keeps that mark: its reversal is no flip, as within a process. */
   "A take lost before a worker restart and regained after it" should "count as a reversal, and as no flip when a boot projection lost it" in {
     var takes = Map("Lalka" -> Option(501), "Obcy" -> Option(502), "Diuna" -> Option(503))
-    val matched: (() => Seq[Listing]) => Option[IdentityProjection.Resolved] = read => ProjectionWorld.unmatched(read).map { r =>
-      r.copy(resolution = r.resolution.copy(decisions = r.resolution.decisions.map { d =>
+    val matched = ProjectionWorld.decidedBy { (_, d) =>
         val film = takes(d.members.head.rawTitle)
         ResolverDecision(d.members, film, if (film.isDefined) 0.9 else 0.4,
           if (film.isDefined) ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.BelowThreshold, Seq("because"))()
-      }))
     }
     val time = new tools.MutableClock(Instant.parse("2026-09-26T10:00:00Z"))
     val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), programme.keys.toSeq, time, matched)
@@ -742,11 +738,9 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     // Lalka's cluster: its take, and whether it waits not settled since the worker started (what the agreement says)
     var take    = Option(501)
     var waiting = false
-    val matched: (() => Seq[Listing]) => Option[IdentityProjection.Resolved] = read => ProjectionWorld.unmatched(read).map { r =>
-      r.copy(resolution = r.resolution.copy(decisions = r.resolution.decisions.map { d =>
+    val matched = ProjectionWorld.decidedBy { (_, d) =>
         val film = if (d.members.head.rawTitle == "Lalka") take else Some(d.members.head.rawTitle.length)
         ResolverDecision(d.members, film, 0.9, ResolverDecision.Basis.OwnMatch, Seq("because"))()
-      }))
     }
     val unsettled = (d: ResolverDecision) => waiting && d.members.head.rawTitle == "Lalka"
     val lalka = Seq(Multikino, Helios, KinoApollo).map(_.displayName).sorted
@@ -813,13 +807,11 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
   "A take change's cause" should "be the evidence's when a listing the take rested on leaves, the code's on unchanged inputs after a deploy" in {
     var takes = Map("Lalka" -> Option(501), "Obcy" -> Option(502), "Diuna" -> Option(503))
     // Lalka's film rests on Helios's listing alone: without it, no film
-    val matched: (() => Seq[Listing]) => Option[IdentityProjection.Resolved] = read => ProjectionWorld.unmatched(read).map { r =>
+    val matched = ProjectionWorld.decidedBy { (read, d) =>
       val helios = read().exists(l => l.key.venue == Helios.displayName && l.key.rawTitle == "Lalka")
-      r.copy(resolution = r.resolution.copy(decisions = r.resolution.decisions.map { d =>
         val title = d.members.head.rawTitle
         val film  = if (title == "Lalka" && !helios) None else takes(title)
         ResolverDecision(d.members, film, 0.9, if (film.isDefined) ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.NoCandidate, Nil)()
-      }))
     }
     val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), programme.keys.toSeq, clock, matched)
     w.scrape(programme)
@@ -853,10 +845,8 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
   it should "count a take change once for each change the store took, never on a retry" in {
     var takes   = Map("Lalka" -> Option(501), "Obcy" -> Option(502), "Diuna" -> Option(503))
     var decline = false
-    val matched: (() => Seq[Listing]) => Option[IdentityProjection.Resolved] = read => ProjectionWorld.unmatched(read).map { r =>
-      r.copy(resolution = r.resolution.copy(decisions = r.resolution.decisions.map { d =>
+    val matched = ProjectionWorld.decidedBy { (_, d) =>
         ResolverDecision(d.members, takes(d.members.head.rawTitle), 0.9, ResolverDecision.Basis.OwnMatch, Nil)()
-      }))
     }
     val store = new InMemoryMovieRepository(normalizer = normalizer) {
       override def upsert(film: models.FilmId, key: CacheKey, e: models.MovieRecord): services.movies.WriteOutcome =

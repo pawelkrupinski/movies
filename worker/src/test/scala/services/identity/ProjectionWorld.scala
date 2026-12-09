@@ -128,6 +128,11 @@ private[identity] object ProjectionWorld {
     Some(IdentityProjection.Resolved(IdentityResolver.resolve(listings, NoFilmLookups, normalizer, ResolveInputs.of(new InMemoryPinStore().all())), listings.map(_.key).toSet))
   }
 
+  /** The unmatched resolve with each cluster's decision replaced by what `decide` makes of it (`read` the listings the projection read). */
+  def decidedBy(decide: (() => Seq[Listing], services.identity.measures.ResolverDecision) => services.identity.measures.ResolverDecision)
+      : (() => Seq[Listing]) => Option[IdentityProjection.Resolved] =
+    read => unmatched(read).map { r => r.copy(resolution = r.resolution.copy(decisions = r.resolution.decisions.map(decide(read, _)))) }
+
   /** Every cluster matched to a film numbered from 500 by its place, on its own match. */
   val numbered: (() => Seq[Listing]) => Option[IdentityProjection.Resolved] = read => unmatched(read).map { r =>
     r.copy(resolution = r.resolution.copy(decisions = r.resolution.decisions.zipWithIndex.map { case (d, i) =>
