@@ -1296,7 +1296,7 @@ services.cinemas.roster.AuditedVenue	data
 services.cinemas.roster.ChainDirectory	data
 services.cinemas.roster.CopiedFeedArchive	collaborator
 services.cinemas.roster.CopiedFeedDetector	collaborator
-services.cinemas.roster.DistinctVenuePairs	collaborator
+services.cinemas.roster.DistinctVenuePairs	data
 services.cinemas.roster.PublishedVenue	data
 services.cinemas.roster.RosterFinding	data
 services.cinemas.roster.RosterLocationAudit	collaborator
@@ -2824,7 +2824,6 @@ tools.Gunzip	data
 tools.GzipText	data
 tools.HeapDumper	collaborator
 tools.HeapPressure	collaborator
-tools.HeliosFetch	collaborator
 tools.HostCallStats	collaborator
 tools.HostCircuitBreakerHttpFetch	collaborator
 tools.HostFailure	collaborator
