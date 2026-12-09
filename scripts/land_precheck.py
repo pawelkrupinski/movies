@@ -24,7 +24,8 @@ Eight steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a 
   scripttests  `scripts/run-script-tests --changed <merge base>` when a changed path lies under scripts/, .github/scripts/,
           .github/actions/ or a mobile scripts/ (precheck_refusals.SCRIPT_ROOTS): only the self-tests the change selects, in
           run-script-tests' own governed pool, natively (the floor-bash and Docker legs stay the hook's); a failure names its
-          table rows first (2026-12-09: scripttests was 10 landing reds since 12-04)
+          table rows first (2026-12-09: scripttests was 10 landing reds since 12-04); a change
+          selecting more than PRECHECK_SCRIPTTESTS_MAX (30) tests is left to the landing check, SKIP naming the count
   compile the test configs of the modules the pushed paths touch and of their dependents (the hook's `--compile-plan`), in
           one scripts/sbt-warm call, before the steps that read what it built: a test or main compile error is found
           here, not by the landing check's `sbt` step, and the cold compile of the production code is paid once, here,
@@ -54,7 +55,7 @@ Last line: `PRECHECK PASS (<n> s)`, `PRECHECK FAIL: <steps> (<n> s)` or `PRECHEC
 Exit 0 pass, 1 a step refused the change, 2 a step could not run (sbt never came up, a bound ran out): agentctl land
 queues the change anyway then, and the landing check judges it.
 
-Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_COMPILE_SECONDS (420), PRECHECK_SCRIPTTESTS_SECONDS (300), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300)."""
+Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_COMPILE_SECONDS (420), PRECHECK_SCRIPTTESTS_SECONDS (300), PRECHECK_SCRIPTTESTS_MAX (30 tests), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300)."""
 from __future__ import annotations
 
 import hashlib
@@ -70,7 +71,7 @@ from processes import machine  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
-from pre_push_hook.precheck_refusals import refusal_detail, script_test_detail, touches_script_roots  # noqa: E402
+from pre_push_hook.precheck_refusals import refusal_detail, script_test_detail, selected_tests, touches_script_roots  # noqa: E402
 
 TOOL = "land-precheck"
 PURPOSE = "The fast precheck: before `agentctl land` queues a change, the cheap reasons the landing check would reject it, here"
@@ -272,12 +273,19 @@ class Precheck:
 
     def script_tests(self, merge_base: str, names: str) -> None:
         """The self-tests of the scripts the change touches (`run-script-tests --changed`: only the tests whose test, tool or
-        read files changed, in its own governed pool), when a changed path lies under a script root."""
+        read files changed, in its own governed pool), when a changed path lies under a script root. A change selecting more
+        than PRECHECK_SCRIPTTESTS_MAX tests (a widely imported library: 129 tests, 5+ minutes) is left to the landing check,
+        which runs them on ci-runner: here they would end UNCHECKED at the bound, minutes of the laptop's CPU for no verdict."""
         since = machine.monotonic()
         if not touches_script_roots(names):
             return self.report("scripttests", "SKIP", since)
-        code, text = self.logged("scripttests", ["scripts/run-script-tests", "--changed", merge_base], self.env,
-                                 self.bound("PRECHECK_SCRIPTTESTS_SECONDS", "300"))
+        changed = ["scripts/run-script-tests", "--changed", merge_base]
+        code, listing = self.logged("scripttests-list", [*changed, "--list"], self.env, 60)
+        cap = int(self.bound("PRECHECK_SCRIPTTESTS_MAX", "30"))
+        if code == 0 and selected_tests(listing) > cap:
+            return self.report("scripttests", "SKIP", since,
+                               f"{selected_tests(listing)} self-tests selected, past {cap}: left to the landing check")
+        code, text = self.logged("scripttests", changed, self.env, self.bound("PRECHECK_SCRIPTTESTS_SECONDS", "300"))
         verdict = hook_verdict(code)
         self.report("scripttests", verdict, since, script_test_detail(text) if verdict == "FAIL" else text)
 

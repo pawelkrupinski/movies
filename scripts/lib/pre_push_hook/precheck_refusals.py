@@ -43,6 +43,11 @@ def touches_script_roots(names: str) -> bool:
     return any(line.startswith(SCRIPT_ROOTS) for line in names.splitlines())
 
 
+def selected_tests(listing: str) -> int:
+    """How many self-tests a `run-script-tests --list` answer names (a line each: path, tag, reason)."""
+    return sum(1 for line in listing.splitlines() if line.strip())
+
+
 def ratchet_refusals(lines: Sequence[str]) -> List[str]:
     """One line a refused ratchet entry, `<heading>: <entry>`, the heading alone when it lists none; [] when no
     heading is there."""

@@ -47,6 +47,7 @@ esac
 '''
 RUN_SCRIPT_TESTS = r'''#!/usr/bin/env bash
 echo "run-script-tests $*" >> "$STUB_LOG"
+case "$*" in *--list*) for i in $(seq 1 "${LIST_COUNT:-2}"); do printf 'scripts/t%s-test.sh\t-\t\n' "$i"; done; exit 0 ;; esac
 [ -z "${SCRIPTTESTS_FAIL:-}" ] || { echo "FAIL 3s scripts/x-test.sh"; exit 1; }
 '''
 # infra/bin/fetch-gitops: records the call and where it puts the manifests, fails on $GITOPS_FAIL
@@ -355,7 +356,8 @@ class LandPrecheckTest(cli_harness.ToolCase):
         done = self.precheck()
         self.assertEqual(0, done.code, done.output)
         base = self.git(self.checkout, "merge-base", "origin/main", "HEAD").strip()
-        self.assertEqual([f"run-script-tests --changed {base}"], self.log_lines("run-script-tests"))
+        self.assertEqual([f"run-script-tests --changed {base} --list", f"run-script-tests --changed {base}"],
+                         self.log_lines("run-script-tests"))
         self.assertEqual(1, self.count(r"^precheck scripttests PASS \([0-9]+ s\)$"))
 
     def test_a_failing_self_test_is_exit_1_naming_its_file_first(self) -> None:
@@ -366,6 +368,16 @@ class LandPrecheckTest(cli_harness.ToolCase):
         self.assertEqual(1, self.count(r"^    FAIL 3s scripts/x-test.sh$"))
         self.assertEqual(1, self.count(r"^precheck lints PASS"), "the sbt steps still run")
         self.assertRegex(done.stdout.splitlines()[-1], r"^PRECHECK FAIL: scripttests \([0-9]+ s\)$")
+
+    def test_a_change_selecting_more_self_tests_than_the_cap_leaves_them_to_the_landing_check(self) -> None:
+        self.script_change()
+        done = self.precheck(LIST_COUNT="31")
+        self.assertEqual(0, done.code, done.output)
+        self.assertEqual(1, self.count(r"^precheck scripttests SKIP \([0-9]+ s\)$"))
+        self.assertEqual(1, self.count(r"^    31 self-tests selected, past 30: left to the landing check$"))
+        self.assertEqual(1, len(self.log_lines("run-script-tests")), "listed, never run")
+        self.assertEqual(0, self.precheck(LIST_COUNT="12", PRECHECK_SCRIPTTESTS_MAX="12").code)
+        self.assertEqual(2, len(self.log_lines("run-script-tests")[1:]), "twelve is within a cap of twelve")
 
     def test_a_self_test_run_past_its_bound_is_unchecked(self) -> None:
         self.script_change()
@@ -472,7 +484,7 @@ class LandPrecheckTest(cli_harness.ToolCase):
             self.assertEqual(0, done.code, done.output)
             self.assertIn("THE FAST PRECHECK", done.stdout)
             self.assertIn("scripts/land-precheck [--base <ref>] [--head <ref>]", done.stdout)
-            self.assertIn("Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_COMPILE_SECONDS (420), PRECHECK_SCRIPTTESTS_SECONDS (300), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300).", done.stdout)
+            self.assertIn("Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_COMPILE_SECONDS (420), PRECHECK_SCRIPTTESTS_SECONDS (300), PRECHECK_SCRIPTTESTS_MAX (30 tests), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300).", done.stdout)
             self.assertNotIn("set -uo", done.stdout)
 
     def test_an_unknown_argument_is_a_usage_error_2(self) -> None:
