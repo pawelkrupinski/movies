@@ -119,10 +119,12 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     /** Where a service's woken drains run: a thread of its own, or -- for a spec that drains by hand alone -- nowhere. */
     var scheduler: () => java.util.concurrent.ScheduledExecutorService = () => Executors.newSingleThreadScheduledExecutor()
     def service(): IdentityModelService = new IdentityModelService(
-      () => new IncrementalResolver(new TrackedLookups(lookups, reads), normalizer, calibration, store = store),
+      () => newResolver(),
       reads, () => listingsOf(scrapes), normalizer, 1.second, scheduler(), pageWait = pageWait,
       clock = clock, retained = ListingRetainer.Settings(retained, window = retentionWindow),
       gate = ModelInputGate.Settings(readiness, pendingStore), newWhilePending = newWhilePending, metrics = gate)
+    /** A fresh incremental resolver over the world's lookups (their asks tracked into its reads) and store. */
+    def newResolver(): IncrementalResolver = new IncrementalResolver(new TrackedLookups(lookups, reads), normalizer, calibration, store = store)
     /** A service that has taken up its (empty) model. */
     def takenUp(): IdentityModelService = { val taken = service(); taken.takeUp(); taken }
     /** Multikino bills Lalka (2025) and Matilda and Helios bills Lalka, scraped into `service` and drained. */
@@ -498,7 +500,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     world.scrapes = Map(Multikino -> Seq(movie(Multikino, "Lalka"), movie(Multikino, "Matilda")))
     val reported = scala.collection.mutable.ArrayBuffer.empty[ModelBatch]
     val service  = new IdentityModelService(
-      () => new IncrementalResolver(new TrackedLookups(world.lookups, world.reads), normalizer, calibration, store = world.store),
+      () => world.newResolver(),
       world.reads, () => listingsOf(world.scrapes), normalizer, 1.second, Executors.newSingleThreadScheduledExecutor(),
       metrics = new IdentityModelMetrics { def batch(batch: ModelBatch): Unit = reported += batch; def rebuilt(): Unit = (); def takeUpFailed(): Unit = () }, clock = _root_.tools.SpecClock.Pinned)
     service.takeUp()
@@ -510,7 +512,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     world.scrapes = Map(Multikino -> Seq(movie(Multikino, "Lalka")))
     val batches = scala.collection.mutable.ArrayBuffer.empty[ModelBatch]
     val service = new IdentityModelService(
-      () => new IncrementalResolver(new TrackedLookups(world.lookups, world.reads), normalizer, calibration, store = world.store),
+      () => world.newResolver(),
       world.reads, () => listingsOf(world.scrapes), normalizer, 1.second, Executors.newSingleThreadScheduledExecutor(),
       batched = batches += _, clock = _root_.tools.SpecClock.Pinned)
     service.takeUp()
@@ -527,7 +529,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     world.scrapes = Map(Multikino -> Seq(movie(Multikino, "Lalka"), movie(Multikino, "Matilda")), Helios -> Seq(movie(Helios, "Lalka")))
     val reported = scala.collection.mutable.ArrayBuffer.empty[ModelBatch]
     val service  = new IdentityModelService(
-      () => new IncrementalResolver(new TrackedLookups(world.lookups, world.reads), normalizer, calibration, store = world.store),
+      () => world.newResolver(),
       world.reads, () => listingsOf(world.scrapes), normalizer, 1.second, Executors.newSingleThreadScheduledExecutor(),
       metrics = new IdentityModelMetrics { def batch(batch: ModelBatch): Unit = reported += batch; def rebuilt(): Unit = (); def takeUpFailed(): Unit = () }, clock = _root_.tools.SpecClock.Pinned)
     service.takeUp()
@@ -571,7 +573,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     var announced = 0
     val service = new IdentityModelService(
       () => { if (failing) throw new IllegalStateException("store unreachable")
-              new IncrementalResolver(new TrackedLookups(world.lookups, world.reads), normalizer, calibration, store = world.store) },
+              world.newResolver() },
       world.reads, () => Nil, normalizer, 1.hour, Executors.newSingleThreadScheduledExecutor(), clock = clock,
       takenUp = () => announced += 1)
     service.tick(); service.takeUpSettled shouldBe false
@@ -596,7 +598,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
       () => {
         attempts += java.time.Duration.between(started, clock.instant()).toMinutes
         if (failing) throw new IllegalStateException("store unreachable")
-        new IncrementalResolver(new TrackedLookups(world.lookups, world.reads), normalizer, calibration, store = world.store)
+        world.newResolver()
       },
       world.reads, () => Nil, normalizer, 1.hour, scheduler, clock = clock,
       metrics = new IdentityModelMetrics { def batch(batch: ModelBatch): Unit = (); def rebuilt(): Unit = (); def takeUpFailed(): Unit = failures += 1 })
@@ -623,8 +625,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val scheduler = Executors.newSingleThreadScheduledExecutor()
     val built     = new java.util.concurrent.atomic.AtomicInteger()
     val service   = new IdentityModelService(
-      () => { built.incrementAndGet(); new IncrementalResolver(new TrackedLookups(world.lookups, world.reads), normalizer, calibration,
-        store = world.store) },
+      () => { built.incrementAndGet(); world.newResolver() },
       world.reads, () => Nil, normalizer, 1.hour, scheduler, clock = _root_.tools.SpecClock.Pinned)
     val release = new java.util.concurrent.CountDownLatch(1)
     try {
@@ -662,8 +663,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val built     = new java.util.concurrent.atomic.AtomicInteger()
     var settles   = 0
     val service   = new IdentityModelService(
-      () => { built.incrementAndGet(); new IncrementalResolver(new TrackedLookups(world.lookups, world.reads), normalizer, calibration,
-        store = world.store) },
+      () => { built.incrementAndGet(); world.newResolver() },
       world.reads, () => listingsOf(world.scrapes), normalizer, 1.hour, scheduler,
       beforeDrain = () => { settles += 1; if (settles == 1) throw new IllegalStateException("venue_pages read timed out") }, clock = _root_.tools.SpecClock.Pinned)
     try {
@@ -693,7 +693,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     }
     val service = new IdentityModelService(
       () => { val n = built.incrementAndGet(); if (brokenAt(n)) throw new IllegalStateException("store unreachable")
-              new IncrementalResolver(new TrackedLookups(world.lookups, world.reads), normalizer, calibration, store = world.store) },
+              world.newResolver() },
       world.reads, () => listingsOf(world.scrapes), normalizer, 1.hour, scheduler, pageWait = failingPages,
       metrics = new IdentityModelMetrics { def batch(batch: ModelBatch): Unit = (); def rebuilt(): Unit = rebuilds += 1; def takeUpFailed(): Unit = downs += 1 },
       clock = _root_.tools.SpecClock.Pinned)
@@ -725,7 +725,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
   }
   private def ticking = new tools.MutableClock(java.time.Instant.parse("2026-10-01T10:00:00Z"))
   private def paging(world: World, pages: Pages, clock: java.time.Clock) = new IdentityModelService(
-    () => new IncrementalResolver(new TrackedLookups(world.lookups, world.reads), normalizer, calibration, store = world.store),
+    () => world.newResolver(),
     world.reads, () => listingsOf(world.scrapes), normalizer, 1.second, Executors.newSingleThreadScheduledExecutor(),
     pageWait = pages, clock = clock)
   private def held(service: IdentityModelService) = service.peek(10.seconds).get.resolution.decisions.flatMap(_.listings).toSet
@@ -780,7 +780,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     val manual  = new _root_.tools.ManualScheduler(clock)
     val batches = scala.collection.mutable.ArrayBuffer.empty[ModelBatch]
     val service = new IdentityModelService(
-      () => new IncrementalResolver(new TrackedLookups(world.lookups, world.reads), normalizer, calibration, store = world.store),
+      () => world.newResolver(),
       world.reads, () => listingsOf(world.scrapes), normalizer, 10.seconds, manual, batched = batches += _, clock = clock)
     service.start(); manual.runDue()                                // take-up
     batches.clear()
