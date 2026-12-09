@@ -186,14 +186,14 @@ object BiletynaClient {
    *  must not be mistaken for a metadata separator. */
   private def parseTitle(raw: String): ParsedTitle = {
     val segments = raw.split('|').map(_.trim).filter(_.nonEmpty).toSeq
-    if (segments.length < 2 || !segments.exists(DirectorSegment.matches))
-      ParsedTitle(raw.trim, None, Seq.empty, Seq.empty, None)
-    else {
-      val directors = segments.collectFirst { case DirectorSegment(ds) => splitList(ds) }.getOrElse(Seq.empty)
-      val (countries, year) = segments.tail.collectFirst {
-        case CountryYearSegment(cs, y) => (splitList(cs), y.toIntOption)
-      }.getOrElse((Seq.empty, None))
-      ParsedTitle(stripQuotes(segments.head), Some(raw), directors, countries, year)
+    segments match {
+      case title +: metadata if metadata.nonEmpty && segments.exists(DirectorSegment.matches) =>
+        val directors = segments.collectFirst { case DirectorSegment(ds) => splitList(ds) }.getOrElse(Seq.empty)
+        val (countries, year) = metadata.collectFirst {
+          case CountryYearSegment(cs, y) => (splitList(cs), y.toIntOption)
+        }.getOrElse((Seq.empty, None))
+        ParsedTitle(stripQuotes(title), Some(raw), directors, countries, year)
+      case _ => ParsedTitle(raw.trim, None, Seq.empty, Seq.empty, None)
     }
   }
 
@@ -250,7 +250,7 @@ object BiletynaClient {
   private[pl] def remainingEvents(http: HttpFetch, page: BiletynaPlacePage, html: String): Seq[JsValue] =
     hallToPage(page, html).toSeq.flatMap { hall =>
       ListingPages.walkWhole(MaxFeedPages, s"${page.url}: event feed for hall ${hall.value} did not end after $MaxFeedPages pages")(
-        hallFeedPage(http, page, hall, _))(_.last.size >= FeedPageSize).flatten
+        hallFeedPage(http, page, hall, _))(_.lastOption.exists(_.size >= FeedPageSize)).flatten
     }
 
   /** The hall whose event feed holds the rest of a capped place page's events: None when the page is not full. A full

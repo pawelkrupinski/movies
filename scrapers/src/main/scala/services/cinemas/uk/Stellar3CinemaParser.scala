@@ -32,11 +32,15 @@ object Stellar3CinemaParser {
     val records = (Json.parse(json) \ "records").validate[Seq[JsObject]].getOrElse(throw new IllegalArgumentException("no 'records' in the event search — the box office changed"))
     val screenings = records.filter(record => text(record, "venue").contains(screen) && text(record, "show_type").contains(CinemaShow))
       .filter(record => time(record).exists(at => ScrapeHorizon.includes(today)(at.toLocalDate)))
-    screenings.groupBy(text(_, "name").getOrElse("")).toSeq.sortBy(_._2.map(time(_).get).min).flatMap { case (_, shows) => film(shows.sortBy(time(_)), cinema) }
+    screenings.groupBy(text(_, "name").getOrElse("")).toSeq.sortBy(_._2.flatMap(time(_)).min).flatMap { case (_, shows) =>
+      shows.sortBy(time(_)) match {
+        case sorted @ (first +: _) => film(first, sorted, cinema)
+        case _                     => None
+      }
+    }
   }
 
-  private def film(shows: Seq[JsObject], cinema: Cinema): Option[CinemaMovie] = {
-    val first = shows.head
+  private def film(first: JsObject, shows: Seq[JsObject], cinema: Cinema): Option[CinemaMovie] = {
     val sheet = Jsoup.parse(text(first, "web_information").getOrElse(""))
     val facts = sheet.select("tr").asScala.flatMap(row => row.select("th, td").asScala.map(_.text.plain).toSeq match {
       case Seq(label, value, _*) => Some(label.toLowerCase(java.util.Locale.ROOT) -> value)

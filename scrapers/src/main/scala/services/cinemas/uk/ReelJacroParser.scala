@@ -33,7 +33,7 @@ object ReelJacroParser {
   /** The what's-on window's films with their showtimes within the horizon of `today`. */
   def whatsOn(html: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, base)
-    require(page.selectFirst("div.reel_ticket_lists") != null, s"no '.reel_ticket_lists' on the Reel page $base — the template changed")
+    require(Option(page.selectFirst("div.reel_ticket_lists")).isDefined, s"no '.reel_ticket_lists' on the Reel page $base — the template changed")
     val days = for {
       box   <- page.select("div.nowshowing_film_box_outer").asScala.toSeq
       day   <- dayOf(box) if ScrapeHorizon.includes(today)(day)
@@ -51,7 +51,7 @@ object ReelJacroParser {
   /** The coming-soon page's films that list screenings. */
   def comingSoon(html: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, base)
-    require(page.selectFirst("div.coming-soon-group") != null, s"no '.coming-soon-group' on the Reel page $base — the template changed")
+    require(Option(page.selectFirst("div.coming-soon-group")).isDefined, s"no '.coming-soon-group' on the Reel page $base — the template changed")
     for {
       card      <- page.select("div.coming-soon-group > div.grid-column").asScala.toSeq
       title     <- titleOf(card)

@@ -121,7 +121,7 @@ object KinoprogrammClient {
    *  no films is a genuinely empty week. */
   private[common] def parseWeek(html: String): Seq[Film] = {
     val doc: Document = Jsoup.parse(html, BaseUrl)
-    if (doc.selectFirst("[data-kino-week-list]") == null)
+    if (Option(doc.selectFirst("[data-kino-week-list]")).isEmpty)
       throw new IllegalStateException("kinoprogramm.com page has no [data-kino-week-list] — layout changed or blocked?")
     doc.select("article[data-kino-week-film]").asScala.toSeq.flatMap(parseFilm)
   }
@@ -206,7 +206,7 @@ object KinoprogrammClient {
                                detailOf: String => FilmDetail): Seq[CinemaMovie] =
     SlotsToMovies.foldBlocks(films, film => film.filmPath.getOrElse(film.title), _.showtimes,
       distinctBy = s => (s.dateTime, s.format)) { (_, same, showtimes) =>
-      val first  = same.head
+      val first  = same.first
       val detail = first.filmPath.fold(FilmDetail())(detailOf)
       Some(CinemaMovie(
         movie       = Movie(first.title, runtimeMinutes = same.flatMap(_.runtimeMinutes).headOption,

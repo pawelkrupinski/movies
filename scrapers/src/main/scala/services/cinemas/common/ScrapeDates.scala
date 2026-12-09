@@ -97,8 +97,7 @@ private[cinemas] object ScrapeDates {
   def parseDate(s: String): Option[LocalDate] =
     NumericDate.findFirstMatchIn(s).flatMap { m =>
       val (year, month, day) =
-        if (m.group(1) != null) (m.group(1), m.group(2), m.group(3))
-        else (m.group(6), m.group(5), m.group(4))
+        Option(m.group(1)).fold((m.group(6), m.group(5), m.group(4)))(isoYear => (isoYear, m.group(2), m.group(3)))
       TimeValue.of(LocalDate.of(year.toInt, month.toInt, day.toInt))
     }
 

@@ -44,7 +44,7 @@ class KinoStudioClient(
   // The first page that actually rendered the CMS content div, read lazily so a healthy in-season page costs one
   // request ([[KinoStudioClient.firstContent]]).
   def fetch()(using ListingLedger): Seq[CinemaMovie] =
-    KinoStudioClient.parse(KinoStudioClient.firstContent(KinoStudioClient.PageUrls.iterator.map(url => Try(HttpRead.page(http, url)))).get,
+    KinoStudioClient.parse(KinoStudioClient.firstContent(KinoStudioClient.PageUrls.iterator.map(url => Try(HttpRead.page(http, url)))).fold(throw _, identity),
       cinema, today)
 }
 
@@ -81,7 +81,7 @@ object KinoStudioClient {
   val ContentSelector = "div.ckeditor.clearfix"
 
   private def hasContent(html: String): Boolean =
-    Jsoup.parse(html, BaseUrl).selectFirst(ContentSelector) != null
+    Option(Jsoup.parse(html, BaseUrl).selectFirst(ContentSelector)).isDefined
 
   /** "DD.MM" at the start of an `<h3>` heading. */
   private val DatePat = """^(\d{1,2})\.(\d{1,2})\b""".r

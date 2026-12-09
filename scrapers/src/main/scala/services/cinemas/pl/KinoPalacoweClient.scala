@@ -308,7 +308,7 @@ object KinoPalacoweClient {
    *  it, for the resolver to read. */
   def billedTitle(rawTitle: String): String =
     if (rawTitle.startsWith(LectureSeriesBanner)) rawTitle
-    else rawTitle.split(" \\| ").head.trim
+    else rawTitle.split(" \\| ").headOption.getOrElse("").trim
 
   /** Strip cycle decoration so a decorated screening collapses onto the same
    *  canonical row — and enriches off the same clean title — as the regular

@@ -43,7 +43,7 @@ private[uk] object SavoyFilmBlocks {
   /** The film page's synopsis: the paragraphs under its "Synopsis" heading. */
   def fullSynopsis(filmPage: String): Option[String] =
     Jsoup.parse(filmPage).select("h2.subtitle").asScala.find(_.text.trim.equalsIgnoreCase("synopsis")).flatMap { heading =>
-      val paragraphs = Iterator.iterate(heading.nextElementSibling)(_.nextElementSibling).takeWhile(e => e != null && e.tagName == "p")
+      val paragraphs = heading.nextElementSiblings().asScala.iterator.takeWhile(_.tagName == "p")
       Some(paragraphs.map(_.text.collapsedSpaces).filter(_.nonEmpty).mkString("\n")).filter(_.nonEmpty)
     }
 
@@ -51,7 +51,7 @@ private[uk] object SavoyFilmBlocks {
    *  read for [[cutShort]], by URL. */
   def parse(html: String, dllBase: String, cinema: Cinema, today: LocalDate, fullSynopses: Map[String, String]): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, dllBase)
-    require(page.selectFirst("#whats-on") != null, "no '#whats-on' block on the page — the Savoy template changed")
+    require(Option(page.selectFirst("#whats-on")).isDefined, "no '#whats-on' block on the page — the Savoy template changed")
     val slots = for {
       film  <- films(page)
       title <- titleOf(film).toSeq

@@ -62,17 +62,16 @@ object KinoAmokClient {
   private[cinemas] def parseDocument(document: Document, today: LocalDate): Seq[ScrapedSlot] = {
     // Split the page by ribbon divs (each day section).  We use Jsoup's
     // own select rather than splitting raw HTML.
-    val container = document.selectFirst("div.repertoire_list_f")
-    if (container == null) return Seq.empty
-
-    ScrapeDates.underDayHeaders(container.children.asScala) {
-      // Date header — extract "DD miesiąca"
-      case ribbon if ribbon.hasClass("ribbon") && ribbon.hasClass("rep-ribbon") =>
-        parsePolishDate(Option(ribbon.selectFirst("h3")).map(_.text.trim).getOrElse(""), today)
-    } { (child, date) =>
-      // Film list for the current date
-      if (!child.hasClass("post-list")) Nil
-      else child.select("div.post").asScala.flatMap(parsePost(_, date, BaseUrl))
+    Option(document.selectFirst("div.repertoire_list_f")).toSeq.flatMap { container =>
+      ScrapeDates.underDayHeaders(container.children.asScala) {
+        // Date header — extract "DD miesiąca"
+        case ribbon if ribbon.hasClass("ribbon") && ribbon.hasClass("rep-ribbon") =>
+          parsePolishDate(Option(ribbon.selectFirst("h3")).map(_.text.trim).getOrElse(""), today)
+      } { (child, date) =>
+        // Film list for the current date
+        if (!child.hasClass("post-list")) Nil
+        else child.select("div.post").asScala.flatMap(parsePost(_, date, BaseUrl))
+      }
     }
   }
 

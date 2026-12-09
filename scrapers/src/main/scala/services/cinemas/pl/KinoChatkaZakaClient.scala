@@ -122,7 +122,7 @@ object KinoChatkaZakaClient {
       (pair: (ListEntry, Detail)) => cleanTitle(pair._1.rawTitle).title,
       (pair: (ListEntry, Detail)) => Showtime(LocalDateTime.of(pair._1.date, pair._2.time), Some(pair._1.detailUrl))
     ) { (_, group, showtimes) =>
-      val (entry, detail) = group.head
+      val (entry, detail) = group.first
       val parsed          = cleanTitle(entry.rawTitle)
       CinemaMovie(
         movie     = Movie(
@@ -149,7 +149,7 @@ object KinoChatkaZakaClient {
    *  trailing `reż. …` directors, lift a trailing `(Original)` into its own
    *  field, then sentence-case the ALL-CAPS title the calendar publishes. */
   private def cleanTitle(raw: String): CleanTitle = {
-    val withoutBanner   = raw.split('|').head.trim
+    val withoutBanner   = raw.split('|').headOption.getOrElse("").trim
     val withoutDirector = withoutBanner.replaceAll("""(?i)\s*reż\..*$""", "").trim
     val (title, original) = withoutDirector match {
       case OriginalTitlePat(t, orig) => (t.trim, Some(orig.trim))

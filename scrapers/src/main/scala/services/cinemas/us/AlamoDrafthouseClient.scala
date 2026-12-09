@@ -132,7 +132,7 @@ object AlamoDrafthouseClient {
   def presentationUrl(showSlug: String): String = s"$BaseUrl/s/mother/v2/schedule/presentation/$showSlug"
 
   /** The show slug off a listing's film page (`https://drafthouse.com/show/<slug>`). */
-  def showSlugOf(filmUrl: String): String = filmUrl.trim.stripSuffix("/").split('/').last
+  def showSlugOf(filmUrl: String): String = filmUrl.trim.stripSuffix("/").split('/').lastOption.getOrElse("")
 
   /** How long the chain's shared detail cache keeps a show's body: inside the
    *  `DetailEnrich` refresh window, like every chain's (`CinemaScraperCatalogSpec`). */

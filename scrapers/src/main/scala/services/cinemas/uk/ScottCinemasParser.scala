@@ -33,8 +33,9 @@ object ScottCinemasParser {
   def films(html: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page   = Jsoup.parse(html, base)
     val panels = page.select("div.schedule_day").asScala.toSeq
-    require(panels.nonEmpty && page.select("div.schedule_nav_bar li").last().text.startsWith("All Films"), s"no 'All Films' panel on the Scott Cinemas page $base — the template changed")
-    val cards = panels.last.select("div.film_card").asScala.toSeq.flatMap(card(_, base, cinema, today))
+    val allFilms = panels.lastOption.filter(_ => page.select("div.schedule_nav_bar li").asScala.lastOption.exists(_.text.startsWith("All Films")))
+      .getOrElse(throw new IllegalArgumentException(s"no 'All Films' panel on the Scott Cinemas page $base — the template changed"))
+    val cards = allFilms.select("div.film_card").asScala.toSeq.flatMap(card(_, base, cinema, today))
     SlotsToMovies.mergeMovies(cards, _.movie.title)
   }
 

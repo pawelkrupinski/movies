@@ -64,7 +64,7 @@ class BiletynaNationalFeed(http: HttpFetch, halls: Set[BiletynaPlacePage], loadO
    *  Throws the read's failure while that is held. */
   def eventsAt(page: BiletynaPlacePage): Option[Seq[JsValue]] = {
     val read = programme.get((), (_: Unit, executor: Executor) => CompletableFuture.supplyAsync(() => Try(load()), executor))
-    Option.when(read.isDone)(read.join().get).flatMap(_.get(pathOf(page)))
+    Option.when(read.isDone)(read.join()).flatMap(_.fold(throw _, _.get(pathOf(page))))
   }
 
   private def records(feedPage: Int): Seq[JsValue] =
@@ -97,10 +97,10 @@ object BiletynaNationalFeed {
    *  anything there means the server's own page size is the first page's. */
   def morePages(pages: Seq[Seq[JsValue]]): Boolean = pages match {
     case Seq(first) => first.nonEmpty
-    case _ =>
-      val (first, second) = (pages.head, pages(1))
+    case Seq(first, second, rest*) =>
       val pageSize = if (first.size < PageSize && first.nonEmpty && second.nonEmpty) first.size else PageSize
-      pages.last.size >= pageSize
+      rest.lastOption.getOrElse(second).size >= pageSize
+    case _ => false
   }
 
   def pageUrl(feedPage: Int): String = s"https://biletyna.pl/ajax/events?ipp=$PageSize&page=$feedPage"

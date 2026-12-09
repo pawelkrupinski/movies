@@ -60,7 +60,7 @@ object KinoKarolinkaClient {
       time    <- TimePat.findFirstMatchIn(timeElement.text).flatMap(m => ScrapeClock.parseHHmm(m.group(1)))
       // Headings are "<Film Title> | Kino Karolinka [| <series>]" — the film
       // title is the first pipe-segment; the rest are venue/series tags.
-      title    = heading.split("\\|").head.trim if title.nonEmpty
+      title    = heading.split("\\|").headOption.getOrElse("").trim if title.nonEmpty
     } yield ScrapedSlot(
       title      = title,
       dateTime   = LocalDateTime.of(date, time),

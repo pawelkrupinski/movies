@@ -5,7 +5,6 @@ import java.nio.charset.StandardCharsets
 import java.time.LocalDate
 
 import scala.util.Try
-import scala.util.control.NonFatal
 
 import models.{Cinema, CinemaMovie, TimeZones}
 import tools.{HttpFetch, HttpRead}
@@ -117,12 +116,12 @@ class GatsbyBoxOfficeClient(
     ids.distinct.sorted.grouped(DetailsBatch).flatMap(detailsOfBatch).toMap
 
   private def detailsOfBatch(batch: Seq[String]): Map[String, GatsbyBoxOfficeParser.FilmDetails] =
-    try (1 until DetailsAttempts).foldLeft(Try(askDetails(batch)))((tried, _) => tried.orElse(Try(askDetails(batch)))).get
-    catch {
-      case NonFatal(e) =>
+    (1 until DetailsAttempts).foldLeft(Try(askDetails(batch)))((tried, _) => tried.orElse(Try(askDetails(batch)))).fold(
+      e => {
         logger.warn(s"${cinema.displayName}: film details for ${batch.size} film(s) unavailable, listing them without credits: ${e.getMessage}")
         Map.empty
-    }
+      },
+      identity)
 
   // A 200 naming none of the batch's films is a failed read too, asked once more: three Landmark
   // venues' whole batches came back unparseable on 2026-09-29, and every film there was listed

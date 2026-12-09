@@ -87,7 +87,7 @@ object HeliosNuxt {
     SlotsToMovies.foldBlocks(nuxtRows, { case (m, _) => cleanTitle(m.title, titles) }, _._2.map(showtimeOf),
       distinctBy = SlotsToMovies.byWholeShowtime, order = SlotsToMovies.MovieOrder.asGrouped) { (title, rows, showtimes) =>
         val movies = rows.map(_._1)
-        val movie  = movies.find(_.runtimeMinutes.nonEmpty).getOrElse(movies.head)
+        val movie  = movies.find(_.runtimeMinutes.nonEmpty).getOrElse(rows.first._1)
         // When both a regular film and an event share the same cleaned title (e.g. "Diabeł" + "Diabeł - KNT"),
         // prefer the /filmy/ URL — it points to the canonical movie page rather than a specific event.
         val urls   = movies.flatMap(_.filmUrl)

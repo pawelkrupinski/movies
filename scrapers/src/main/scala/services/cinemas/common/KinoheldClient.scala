@@ -125,7 +125,7 @@ object KinoheldClient {
 
   /** Does another page follow `pages`: the last one says so and lists a show -- an empty page ends the walk whatever
    *  it claims, so a paginator that never says "no more" cannot spin the scrape forever. */
-  def morePages(pages: Seq[Page]): Boolean = pages.last.hasMorePages && pages.last.shows.nonEmpty
+  def morePages(pages: Seq[Page]): Boolean = pages.lastOption.exists(last => last.hasMorePages && last.shows.nonEmpty)
 
   /** One screening, the film it shows already decided ([[linkTrusted]]); `renamedEntry` the catalogue id of a linked
    *  entry its venue renamed for this show ([[entryRenamed]]), `guessedEntry` that of an event's entry kinoheld filled
@@ -385,7 +385,7 @@ object KinoheldClient {
       (show: Show) => show.film.id.getOrElse("name:" + show.film.title),
       (s: Show) => Showtime(s.dateTime, s.bookingUrl, s.room, s.format), SlotsToMovies.byTimeBookingAndFormat) {
       (_, same, showtimes) =>
-        val film = same.head.film
+        val film = same.first.film
         CinemaMovie(
           movie       = Movie(film.title, runtimeMinutes = film.runtimeMinutes, releaseYear = film.year,
                               countries = film.countries, genres = film.genres, originalTitle = film.originalTitle),

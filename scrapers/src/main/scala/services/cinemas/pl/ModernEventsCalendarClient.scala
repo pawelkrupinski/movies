@@ -189,7 +189,7 @@ object ModernEventsCalendarClient {
     val body      = Option(document.selectFirst(".mec-single-event-description"))
                       .orElse(Option(document.selectFirst(".entry-content")))
     val paragraphs = body.toSeq.flatMap(_.select("p").asScala)
-                      .filterNot(p => p.closest(".widget, form") != null)
+                      .filterNot(p => Option(p.closest(".widget, form")).isDefined)
                       .map(_.text.trim).filter(_.nonEmpty)
     val excerpt   = meta(document, "og:description").toSeq.flatMap(_.split("\n")).map(_.trim).filter(_.nonEmpty)
     val fields    = labelled(excerpt ++ paragraphs)

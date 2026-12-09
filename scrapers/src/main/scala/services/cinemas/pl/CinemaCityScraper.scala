@@ -39,7 +39,7 @@ class CinemaCityScraper(
   def fetchChunk(key: String)(using ListingLedger): Seq[CinemaMovie] =
     DayChunks.days(key).flatMap(d => client.fetchDay(cinemaId, cinema, d))
   override def reduceChunks(chunks: Map[String, Seq[CinemaMovie]]): Seq[CinemaMovie] =
-    client.reduce(chunks.values.flatten.toSeq)
+    client.mergeDays(chunks.values.flatten.toSeq)
   def scrapeHosts: Set[String] = CinemaScraper.hostsOf(CinemaCityClient.BaseApiUrl)
   // The numeric `cinemaId` is Cinema City's externalCode (e.g. 1078 = Poznań
   // Plaza); the public venue page is `/kina/<slug>/<id>` where the id is

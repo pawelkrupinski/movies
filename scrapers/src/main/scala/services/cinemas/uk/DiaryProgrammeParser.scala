@@ -33,7 +33,7 @@ object DiaryProgrammeParser {
   /** The event pages the listing links, each once, in its order. */
   def eventPaths(listing: String): Seq[String] = {
     val doc = Jsoup.parse(listing)
-    require(doc.selectFirst("div.programme") != null, "Star and Shadow's film programme has no programme block — the site changed")
+    require(Option(doc.selectFirst("div.programme")).isDefined, "Star and Shadow's film programme has no programme block — the site changed")
     doc.select("div.showing > a[href^=/programme/event/]").asScala.map(_.attr("href")).toSeq.distinct
   }
 
@@ -45,8 +45,11 @@ object DiaryProgrammeParser {
     val booking = main.flatMap(m => Option(m.selectFirst("p.action a[href]"))).map(_.attr("abs:href"))
     val days    = main.toSeq.flatMap(showings(_, today))
     val slots   = days.map(day => BookedSlot(day, booking.filter(_ => days.size == 1)))
-    for { m <- main; name <- heading; if slots.nonEmpty } yield
-      SlotsToMovies.fold(slots, _ => name, _.showtime)((_, _, showtimes) => movie(name, m, doc, page, url, showtimes, cinema)).head
+    for {
+      m     <- main
+      name  <- heading if slots.nonEmpty
+      found <- SlotsToMovies.fold(slots, _ => name, _.showtime)((_, _, showtimes) => movie(name, m, doc, page, url, showtimes, cinema)).headOption
+    } yield found
   }
 
   /** The event's showings from `today` on, each cancelled one left out. */

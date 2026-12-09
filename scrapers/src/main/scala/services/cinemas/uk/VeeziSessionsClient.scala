@@ -49,12 +49,11 @@ object VeeziSessionsClient {
 
   /** One listing a title, the sessions of every site it shows on in time order; the first site's facts, a later site's filling what it lacks. */
   def merged(films: Seq[CinemaMovie]): Seq[CinemaMovie] =
-    films.groupBy(_.movie.title).values.toSeq.map { same =>
-      val first = same.head
-      first.copy(
+    films.groupBy(_.movie.title).values.toSeq.flatMap { same =>
+      same.headOption.map(_.copy(
         posterUrl = same.flatMap(_.posterUrl).headOption,
         synopsis  = same.flatMap(_.synopsis).headOption,
         ageRating = same.flatMap(_.ageRating).headOption,
-        showtimes = same.flatMap(_.showtimes).distinct.sortBy(_.dateTime))
-    }.sortBy(_.showtimes.head.dateTime)
+        showtimes = same.flatMap(_.showtimes).distinct.sortBy(_.dateTime)))
+    }.sortBy(_.showtimes.headOption.map(_.dateTime))
 }

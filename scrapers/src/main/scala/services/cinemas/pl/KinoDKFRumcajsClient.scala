@@ -83,7 +83,7 @@ object KinoDKFRumcajsClient {
     val year     = postYear(document).getOrElse(today.getYear)
     val content  = Option(document.selectFirst("div.entry-content")).getOrElse(document.body)
 
-    parseFilms(content, year).map { film =>
+    parseFilms(content, year).sortBy(film => (film.date.atTime(ScreeningTime), film.title)).map { film =>
       CinemaMovie(
         movie     = Movie(film.title),
         cinema    = cinema,
@@ -92,7 +92,7 @@ object KinoDKFRumcajsClient {
         director  = film.director,
         showtimes = Seq(Showtime(LocalDateTime.of(film.date, ScreeningTime), bookingUrl = None))
       )
-    }.sortBy(c => (c.showtimes.head.dateTime, c.movie.title))
+    }
   }
 
   /** Year from the post title (e.g. "… czerwiec 2026"), so a `D.MM` line with no

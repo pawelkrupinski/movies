@@ -68,7 +68,7 @@ class KinoGramClient(http: HttpFetch) extends CinemaScraper {
         // description is bilingual: "[PL] …polski… [/PL] [EN] …english… [/EN]".
         // Keep only the Polish part.
         synopsis  = (movie \ "description").asOpt[String]
-                      .map(_.replaceFirst("^\\[PL\\]\\s*", "").split("\\[/PL\\]").head.trim)
+                      .map(_.replaceFirst("^\\[PL\\]\\s*", "").split("\\[/PL\\]").headOption.getOrElse("").trim)
                       .filter(_.nonEmpty).map(tools.TextNormalization.stripHtml),
         director  = commaList(movie \ "director"),
         showtimes = showtimesOf(group, format),

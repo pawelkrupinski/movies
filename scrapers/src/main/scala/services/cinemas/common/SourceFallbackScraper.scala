@@ -253,7 +253,7 @@ class SourceFallbackScraper(
    *  on the fallback's behalf. */
   private def tryFallback(): (Seq[CinemaMovie], Long, FallbackAnswer) = {
     val (movies, ms, answer) = fetchFallback()
-    (if (answer == FallbackAnswer.Served) movies.get else Seq.empty, ms, answer)
+    (movies.toOption.filter(_ => answer == FallbackAnswer.Served).getOrElse(Seq.empty), ms, answer)
   }
 
   /** `state` with the fallback's spells after it gave `answer` at `nowI`. Listing nothing

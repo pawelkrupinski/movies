@@ -82,7 +82,7 @@ object AlamoDrafthouseParser {
         val shows = group.map(_._1)
         Some(
           toCinemaMovie(
-            shows.head.copy(
+            group.first._1.copy(
               posterUrl     = shows.flatMap(_.posterUrl).headOption,
               certification = shows.flatMap(_.certification).headOption
             ),

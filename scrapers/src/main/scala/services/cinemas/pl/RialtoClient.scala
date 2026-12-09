@@ -187,7 +187,11 @@ object RialtoClient {
    *  repeats the description in another language. */
   private def paragraphs(lines: Array[String]): Seq[Seq[String]] =
     lines.toSeq.takeWhile(_ != "***").foldLeft(Vector(Vector.empty[String])) { (acc, line) =>
-      if (line.isEmpty) acc :+ Vector.empty else acc.init :+ (acc.last :+ line)
+      if (line.isEmpty) acc :+ Vector.empty
+      else acc match {
+        case earlier :+ current => earlier :+ (current :+ line)
+        case _                  => Vector(Vector(line)) // the fold starts with one paragraph, so never reached
+      }
     }.filter(_.nonEmpty)
 
   /** A synopsis line runs on; no head or credit line is this long. */

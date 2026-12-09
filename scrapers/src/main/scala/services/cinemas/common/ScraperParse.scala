@@ -6,7 +6,7 @@ import java.util.Locale
 import scala.jdk.CollectionConverters.*
 
 import models.CountryNames
-import org.jsoup.nodes.{Document, Element, TextNode}
+import org.jsoup.nodes.{Document, Element, Node, TextNode}
 import play.api.libs.json.{JsArray, JsLookupResult, JsValue}
 import tools.{JsonScalars, JsonText, TimeValue}
 import tools.Whitespace.collapsedSpaces
@@ -32,6 +32,10 @@ private[cinemas] object ScraperParse {
     clone.text().split('\u0001').iterator.map(_.trim).filter(_.nonEmpty).toSeq
   }
 
+  /** The nodes after `node` among its siblings, text and elements alike, in document order. */
+  def nodesAfter(node: Node): Seq[Node] =
+    node.siblingNodes().asScala.drop(node.siblingIndex).toSeq // siblingNodes leaves `node` out
+
   /** [[linesOf]], also breaking at the end of every paragraph, list item and
     * division — a venue's free-text box mixes `<br>`-joined runs with `<p>`s. */
   def blockLinesOf(el: Element): Seq[String] = {
@@ -49,7 +53,7 @@ private[cinemas] object ScraperParse {
   def ddField(document: Document, label: String, dtSelector: String = "dt"): Option[String] =
     document.select(dtSelector).asScala
       .find(_.text.toLowerCase(Locale.ROOT).contains(label))
-      .flatMap(dt => Iterator.iterate(dt.nextElementSibling)(_.nextElementSibling).takeWhile(_ != null)
+      .flatMap(dt => dt.nextElementSiblings().asScala.iterator
         .find(sibling => !(sibling.tagName == "dt" && sibling.text.trim.isEmpty)))
       .filter(_.tagName == "dd")
       .map(_.text.trim)

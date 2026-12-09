@@ -87,7 +87,7 @@ object StamfordArtsParser {
   /** "Run Time: 159 mins" or event cinema's "Approximate runtime: 2h 20min / 140min": the last figure in minutes. */
   private def approximateRuntime(doc: Document): Option[Int] =
     doc.select("div.currentRate p").asScala.map(_.text).find(_.toLowerCase(Locale.ROOT).contains("run")).flatMap { text =>
-      HoursMin.findFirstMatchIn(text.split('/').last).map(m => m.group(1).toInt * 60 + m.group(2).toInt)
+      text.split('/').lastOption.flatMap(HoursMin.findFirstMatchIn(_)).map(m => m.group(1).toInt * 60 + m.group(2).toInt)
         .orElse(Minutes.findAllMatchIn(text).toSeq.lastOption.map(_.group(1).toInt)).filter(_ > 0)
     }
 }

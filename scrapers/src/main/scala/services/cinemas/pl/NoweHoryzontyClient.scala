@@ -154,8 +154,7 @@ object NoweHoryzontyClient {
     el.children.asScala
       .find(c => c.tagName == "h4" && ForeignLangLabel.matches(c.text.replace('\u00a0', ' ').trim))
       .foreach { marker =>
-        var sib = marker.nextElementSibling()
-        while (sib != null) { val next = sib.nextElementSibling(); sib.remove(); sib = next }
+        marker.nextElementSiblings().asScala.toList.foreach(_.remove())
         marker.remove()
       }
     SynopsisProse.cleanSynopsis(el, "h4")
@@ -179,7 +178,7 @@ object NoweHoryzontyClient {
       .map(_.replaceFirst("(?i)^[^:]*:\\s*", "").trim)
       // The genre run is sometimes followed by an age-rating clause in the same
       // element ("Dramat, Kryminał Kategoria Wiekowa: 16+") — drop it.
-      .map(_.split("(?i)kategoria").head.trim).filter(_.nonEmpty)
+      .map(_.split("(?i)kategoria").headOption.getOrElse("").trim).filter(_.nonEmpty)
     val genres  = genreRaw.toSeq.flatMap(_.split("[,/]").map(_.trim).filter(_.nonEmpty))
                     .map(tools.TextNormalization.titleCaseIfAllLower)
     // One link holds every director: "," between names, ";" between an anthology's segments.

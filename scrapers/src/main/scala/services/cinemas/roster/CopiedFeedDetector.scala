@@ -80,16 +80,16 @@ final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cine
   def start(archive: ScrapeArchiveRepository, delay: scala.concurrent.duration.FiniteDuration): Unit = {
     DistinctVenuePairs.unresolvedNote().foreach(note => logger.error(note))
     val scheduler = threadPools.scheduler(s"copied-feed-seed-$countryCode")
-    seeding.set(scheduler)
+    seeding.set(Some(scheduler))
     scheduler.schedule((() => tools.ScheduledTick.logged(s"copied feed ($countryCode) seed", logger)(seedFrom(archive))): Runnable, delay.toSeconds,
       java.util.concurrent.TimeUnit.SECONDS)
     ()
   }
 
-  private val seeding = new java.util.concurrent.atomic.AtomicReference[java.util.concurrent.ScheduledExecutorService](null)
+  private val seeding = new java.util.concurrent.atomic.AtomicReference[Option[java.util.concurrent.ScheduledExecutorService]](None)
 
   /** Cancel a seed not yet run, interrupt one running, and wait for it to end. */
-  override def stop(): Unit = Option(seeding.getAndSet(null)).foreach { scheduler =>
+  override def stop(): Unit = seeding.getAndSet(None).foreach { scheduler =>
     scheduler.shutdownNow()
     scheduler.awaitTermination(StopWaitMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
     ()

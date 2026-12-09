@@ -78,7 +78,7 @@ class KinomuzeumClient(protected val http: HttpFetch, today: => LocalDate
 
   private def cardSlot(titleElement: Element, date: LocalDate): Option[RawSlot] = {
     val link  = Option(titleElement.selectFirst("a[href]")).filterNot(_.attr("href").startsWith(PagePrefix))
-    val card  = titleElement.parents().asScala.find(p => p.selectFirst("p.allcaps") != null)
+    val card  = titleElement.parents().asScala.find(p => Option(p.selectFirst("p.allcaps")).isDefined)
     for {
       a    <- link
       path <- FilmPath.findPrefixMatchOf(a.attr("href")).map(_.matched)

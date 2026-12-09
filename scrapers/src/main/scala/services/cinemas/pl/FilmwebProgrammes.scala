@@ -52,7 +52,7 @@ object FilmwebProgrammes {
 
   /** Each resolved venue's Filmweb id, by display name. */
   private def resolvedIds(resolutions: Seq[FilmwebCinemaIdResolver.Resolution]): Map[String, Int] =
-    resolutions.collect { case resolution if resolution.resolved => resolution.cinema.displayName -> resolution.filmwebId.get }.toMap
+    resolutions.flatMap(resolution => resolution.filmwebId.map(resolution.cinema.displayName -> _)).toMap
 
   def cinemaUrl(cinemaId: Int, date: LocalDate): String = s"$Showtimes/cinema/$cinemaId?date=$date"
   def townUrl(townId: Int, date: LocalDate): String     = s"$Showtimes/city/$townId?date=$date"

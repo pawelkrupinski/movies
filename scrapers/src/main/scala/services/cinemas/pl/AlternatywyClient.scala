@@ -108,7 +108,7 @@ class AlternatywyClient(
       date       <- ScrapeDates.monthDay(day, month).flatMap(ScrapeDates.upcomingDate(_, today, Period.ofWeeks(1)))
       dateTime    = date.atTime(time)
     } yield {
-      val room      = Some(roomStr.split(":", 2).last.trim).filter(_.nonEmpty)
+      val room      = roomStr.split(":", 2).lastOption.map(_.trim).filter(_.nonEmpty)
       val posterUrl = Some(img.attr("data-src")).map(_.trim).filter(_.nonEmpty).map(ResizedPoster.fullSize)
       val filmUrl   = img.parents().asScala.find(_.tagName == "a").map(_.attr("href")).filter(_.nonEmpty)
       Screening(title, rawTitle, Showtime(dateTime, bookingUrl = None, room = room), posterUrl, filmUrl)

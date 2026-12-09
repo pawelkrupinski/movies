@@ -22,7 +22,7 @@ object ListingPages extends play.api.Logging {
   /** Throw the first failure when `attempts` is non-empty and none of them
    *  succeeded; otherwise report each failed one as a page the listing lacks. */
   def requireAnyReached(attempts: Iterable[Try[?]])(using ListingLedger): Unit =
-    if (attempts.nonEmpty && attempts.forall(_.isFailure)) attempts.head.failed.foreach(throw _)
+    if (attempts.nonEmpty && attempts.forall(_.isFailure)) attempts.collectFirst { case Failure(error) => error }.foreach(throw _)
     else reportFailed(attempts)
 
 

@@ -31,7 +31,7 @@ import tools.Whitespace.collapsedSpaces
 object TivoliWimborneParser {
 
   /** An event of the category page. */
-  case class Event(name: String, page: String, poster: Option[String], first: LocalDateTime, last: LocalDate)
+  case class Event(name: String, page: String, poster: Option[String], first: LocalDateTime, lastDay: LocalDate)
 
   private val Bracketed = """(?i)\(\s*(U|PG|12A|12|15|18|R18)(\s+TBC)?\s*\)""".r
   private val Stated    = """(?i)\bcert(?:ificate)?\s+(U|PG|12A|12|15|18|R18)\b(\s+TBC\b)?""".r
@@ -82,7 +82,7 @@ object TivoliWimborneParser {
 
   /** A provisional certificate ("12A TBC") is none yet. */
   private def certificate(stated: Option[scala.util.matching.Regex.Match]): Option[String] =
-    stated.filter(_.group(2) == null).flatMap(m => AgeRating.normalize(m.group(1)))
+    stated.filter(m => Option(m.group(2)).isEmpty).flatMap(m => AgeRating.normalize(m.group(1)))
 
   /** The text lines of a description element: its text split at each `<br>`, an element's own lines. */
   private def linesOf(element: Element): Seq[String] =
@@ -92,7 +92,7 @@ object TivoliWimborneParser {
   private def typedScreenings(line: String, event: Event): Seq[LocalDateTime] = {
     val days = TypedDay.findAllMatchIn(line).toSeq
     ScrapeClock.meridiemClockIn(line).filter(_ => days.nonEmpty).toSeq.flatMap { time =>
-      days.flatMap(typed => event.first.toLocalDate.datesUntil(event.last.plusDays(1)).iterator.asScala
+      days.flatMap(typed => event.first.toLocalDate.datesUntil(event.lastDay.plusDays(1)).iterator.asScala
         .find(day => day.getDayOfMonth == typed.group(2).toInt && day.getDayOfWeek.name.toLowerCase(Locale.ROOT).startsWith(typed.group(1).toLowerCase(Locale.ROOT).take(3))).map(_.atTime(time)))
     }
   }

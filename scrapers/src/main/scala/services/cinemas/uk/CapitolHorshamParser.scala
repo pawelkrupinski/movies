@@ -43,7 +43,7 @@ object CapitolHorshamParser {
     val doc   = Jsoup.parse(page, url)
     val slots = for {
       row  <- doc.select("div#book-tickets div.row").asScala.toSeq
-      day  <- row.select("p").asScala.headOption.flatMap(p => TimeValue.of(LocalDate.parse(p.text.trim.split(' ').last, DayFormat))).toSeq if ScrapeHorizon.includes(today)(day)
+      day  <- row.select("p").asScala.headOption.flatMap(p => p.text.trim.split(' ').lastOption.flatMap(last => TimeValue.of(LocalDate.parse(last, DayFormat)))).toSeq if ScrapeHorizon.includes(today)(day)
       link <- row.select("a[href*=book-tickets]").asScala
       time <- ScrapeClock.meridiemClockIn(link.ownText).toSeq
     } yield Slot(day.atTime(time), Some(link.attr("abs:href")), Option(link.selectFirst("small")).map(_.text.trim).filter(_.nonEmpty).toList)

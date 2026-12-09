@@ -123,8 +123,8 @@ trait PolishVenueRegistry {
   /** A venue's own reader, then its portal's standard MSI month pages ([[MsiClient]]) when the reader lists nothing
    *  (`FirstAnsweringScraper`): a portal moved to MSI's standard pages whose old pages the recorded corpora hold. */
   protected final def ownThenMsi(cinema: Cinema, baseUrl: String)(build: PolishScraperKit => CinemaScraper): PolishVenue =
-    PolishVenue.OwnClient(kit => new services.cinemas.common.FirstAnsweringScraper(Seq(
-      build(kit), new MsiClient(kit.http, baseUrl, cinema, kit.today))))
+    PolishVenue.OwnClient(kit => new services.cinemas.common.FirstAnsweringScraper(
+      build(kit), Seq(new MsiClient(kit.http, baseUrl, cinema, kit.today))))
   protected final def biletyna(cinema: Cinema, page: String): PolishVenue = PolishVenue.Biletyna(cinema, BiletynaPlacePage(page))
   protected final def biletynaHalls(cinema: Cinema, halls: Seq[(String, String)]): PolishVenue =
     PolishVenue.BiletynaHalls(cinema, halls.map { case (page, hall) => BiletynaPlacePage(page) -> hall })

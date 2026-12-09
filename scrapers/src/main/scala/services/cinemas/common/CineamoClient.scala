@@ -150,7 +150,7 @@ object CineamoClient {
           cinema      = cinema,
           showtimes   = showtimes,
           externalIds = same.flatMap(_.catalogueId).headOption.map(CatalogueSource -> _).toMap,
-          trailerUrl  = same.head.trailerUrl
+          trailerUrl  = same.first.trailerUrl
         )
     }
 

@@ -44,12 +44,11 @@ object ArtesieteParser {
     Json.parse(json).as[Seq[JsValue]]
       .filter(s => field(s, "VisibleEnWeb").forall(_ == "1"))
       .groupBy(s => field(s, "ID_Espectaculo"))
-      .toSeq.collect { case (Some(id), sessions) => film(id, sessions, baseUrl, cinema) }
+      .toSeq.collect { case (Some(id), sessions @ (first +: _)) => film(id, first, sessions, baseUrl, cinema) }
       .flatten.sortBy(_.movie.title)
   }
 
-  private def film(id: String, sessions: Seq[JsValue], baseUrl: String, cinema: Cinema): Option[CinemaMovie] = {
-    val first = sessions.head
+  private def film(id: String, first: JsValue, sessions: Seq[JsValue], baseUrl: String, cinema: Cinema): Option[CinemaMovie] = {
     val title = field(first, "Titulo").orElse(field(first, "NombreEspectaculo"))
       .getOrElse(throw new IllegalStateException(s"Artesiete film $id has no title"))
     val showtimes = sessions.flatMap(session(_, baseUrl)).distinctBy(s => (s.dateTime, s.room)).sortBy(s => (s.dateTime, s.room.getOrElse("")))

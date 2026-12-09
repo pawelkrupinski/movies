@@ -117,7 +117,7 @@ class CharlieMonroeClient(http: HttpFetch) extends CinemaScraper {
         val sorted  = events.sortBy(_.dateTime)
         val details = detailsByTitle.getOrElse(title, ArticleDetails(None, None, None, Seq.empty))
         CinemaMovie(
-          movie     = sorted.head.movie.copy(genres = details.genres),
+          movie     = events.minBy(_.dateTime).movie.copy(genres = details.genres),
           cinema    = CharlieMonroe,
           posterUrl = details.posterUrl.orElse(sorted.flatMap(_.posterUrl).headOption),
           filmUrl   = details.filmUrl,

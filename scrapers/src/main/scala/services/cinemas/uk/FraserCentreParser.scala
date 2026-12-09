@@ -28,7 +28,7 @@ object FraserCentreParser {
   private final case class Slot(title: String, dateTime: LocalDateTime, booking: Option[String], format: List[String], row: Element) extends BookedScreening
 
   def films(html: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val rows  = Jsoup.parse(html, base + "/").select("div.vc_row").asScala.toSeq.filter(_.selectFirst("h2.vc_custom_heading") != null)
+    val rows  = Jsoup.parse(html, base + "/").select("div.vc_row").asScala.toSeq.filter(element => Option(element.selectFirst("h2.vc_custom_heading")).isDefined)
     require(rows.nonEmpty, s"$base/films-live-events has no programme rows: the site changed")
     val slots = rows.flatMap(slotsOf(_, today))
     SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => filmOf(title, group.first.row, cinema, showtimes))
@@ -48,12 +48,13 @@ object FraserCentreParser {
 
   private def slotsOf(row: Element, today: LocalDate): Seq[Slot] = {
     val lines = linesOf(row)
-    if (!lines.exists(Runtime.matches)) Nil
-    else {
-      val title   = billedTitle(lines.head)._1
-      val booking = Option(row.selectFirst("a[href*=ticketsource.com]")).map(_.attr("abs:href")).filter(_.nonEmpty)
-      val format  = if (row.text.contains("Smart Glasses accessible")) List("WatchWord Smart Glasses") else Nil
-      lines.tail.flatMap(UkPrintedDay.spokenSlot(_, today)).filter(dateTime => ScrapeHorizon.includes(today)(dateTime.toLocalDate)).map(Slot(title, _, booking, format, row))
+    lines match {
+      case billed +: later if lines.exists(Runtime.matches) =>
+        val title   = billedTitle(billed)._1
+        val booking = Option(row.selectFirst("a[href*=ticketsource.com]")).map(_.attr("abs:href")).filter(_.nonEmpty)
+        val format  = if (row.text.contains("Smart Glasses accessible")) List("WatchWord Smart Glasses") else Nil
+        later.flatMap(UkPrintedDay.spokenSlot(_, today)).filter(dateTime => ScrapeHorizon.includes(today)(dateTime.toLocalDate)).map(Slot(title, _, booking, format, row))
+      case _ => Nil
     }
   }
 
@@ -67,6 +68,6 @@ object FraserCentreParser {
       synopsis   = Some(row.select(".section__content p").asScala.map(_.text.plain).filter(text => text.nonEmpty && !text.contains("Smart Glasses accessible")).mkString("\n\n")).filter(_.nonEmpty),
       showtimes  = showtimes,
       trailerUrl = Option(row.selectFirst("iframe[src*=youtube]")).map(_.attr("src")).flatMap(ScraperParse.canonicalTrailer),
-      ageRating  = billedTitle(lines.head)._2)
+      ageRating  = lines.headOption.flatMap(billed => billedTitle(billed)._2))
   }
 }

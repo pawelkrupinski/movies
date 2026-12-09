@@ -56,7 +56,7 @@ object AdmitOnePanelsParser {
   /** Each day panel of the page with its day, within the horizon of `today`. */
   private def dayPanels(html: String, url: String, today: LocalDate): Seq[(Element, LocalDate)] = {
     val page = Jsoup.parse(html, url)
-    require(page.selectFirst("div#panels") != null, s"no '#panels' on the Admit One page $url — the template changed")
+    require(Option(page.selectFirst("div#panels")).isDefined, s"no '#panels' on the Admit One page $url — the template changed")
     val tabDays = days(page, today)
     page.select("div.tab-content[id^=panel]").asScala.toSeq.flatMap(panel => dayOf(panel, tabDays).map(panel -> _)).filter(p => ScrapeHorizon.includes(today)(p._2))
   }
@@ -96,7 +96,7 @@ object AdmitOnePanelsParser {
 
   /** The film's card a screening button sits in: the nearest ancestor with the film's title link. */
   private def filmCard(button: Element): Option[Element] =
-    Iterator.iterate(button.parent)(_.parent).takeWhile(_ != null).find(_.selectFirst("h2 a") != null)
+    button.parents().asScala.find(element => Option(element.selectFirst("h2 a")).isDefined)
 
   private def film(title: String, card: Element, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie =
     AdmitOneSlot.film(title, card, showtimes, cinema,

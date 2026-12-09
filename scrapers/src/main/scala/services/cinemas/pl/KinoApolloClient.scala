@@ -223,9 +223,7 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
   // formatter on the homepage card.
   private def parseSynopsis(html: String): Option[String] = {
     val document = Jsoup.parse(html)
-    val firstEditor = document.select("div.elementor-widget-text-editor div.elementor-widget-container").first()
-    if (firstEditor == null) None
-    else {
+    Option(document.select("div.elementor-widget-text-editor div.elementor-widget-container").first()).flatMap { firstEditor =>
       val paragraphs = firstEditor.select("p").iterator().asScala
         .map(_.text().trim)
         .filter(_.nonEmpty)

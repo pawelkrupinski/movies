@@ -82,7 +82,10 @@ object BfiCinemasClient {
 
   /** Does another list page follow `pages`: fewer than [[MaxPages]] read, and the last one added a card. */
   def moreCards(pages: Seq[Seq[Card]]): Boolean =
-    pages.size < MaxPages && pages.last.exists(card => !pages.init.exists(_.exists(_.slug == card.slug)))
+    pages.size < MaxPages && (pages match {
+      case earlier :+ last => last.exists(card => !earlier.exists(_.exists(_.slug == card.slug)))
+      case _               => false
+    })
 
   val BaseUrl = "https://cinemas.bfi.org.uk"
 
@@ -234,8 +237,8 @@ object BfiCinemasClient {
     } yield Slot(card, page.facts, showtime)
 
     SlotsToMovies.fold(slots, _.card.title, _.showtime) { (title, group, showtimes) =>
-      val card  = group.head.card
-      val facts = group.head.facts
+      val card  = group.first.card
+      val facts = group.first.facts
       CinemaMovie(
         movie       = Movie(title, runtimeMinutes = card.runtime, releaseYear = card.year.orElse(facts.year), countries = facts.countries),
         cinema      = cinema,

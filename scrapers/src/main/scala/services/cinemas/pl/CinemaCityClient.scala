@@ -27,7 +27,7 @@ class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, ti
   // task that calls `fetchFilmDetail` for countries/genres/synopsis/cast/
   // director/trailer.
   def fetch(cinemaId: String, cinema: Cinema): Seq[CinemaMovie] =
-    reduce(dates(cinemaId).flatMap(d => fetchDay(cinemaId, cinema, d)))
+    mergeDays(dates(cinemaId).flatMap(d => fetchDay(cinemaId, cinema, d)))
 
   /** The cinema's available screening dates = the chunk keys. A well-formed
    *  empty `dates` list is a venue with nothing scheduled (an empty plan); a
@@ -48,7 +48,7 @@ class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, ti
    *  + sorting their showtimes — the cross-day fold the old whole-venue scrape did
    *  (deterministic by id; the film metadata is the first row's in `movies`' order,
    *  which `CinemaCityScraper.reduceChunks` takes from its chunk map, not by day). */
-  def reduce(movies: Seq[CinemaMovie]): Seq[CinemaMovie] =
+  def mergeDays(movies: Seq[CinemaMovie]): Seq[CinemaMovie] =
     SlotsToMovies.mergeMovies(movies, m => m.externalIds.getOrElse("cc", m.movie.title),
       distinctBy = SlotsToMovies.keepEvery, order = SlotsToMovies.MovieOrder.byKey)
 

@@ -40,7 +40,7 @@ object AdmitOneAllFilmsParser {
   /** The page's film cards as films with their showtimes within the horizon of `today`. */
   def parse(html: String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, url)
-    require(page.selectFirst("div.grid-cols-10 h1") != null, s"no film cards on the Admit One page $url — the template changed")
+    require(Option(page.selectFirst("div.grid-cols-10 h1")).isDefined, s"no film cards on the Admit One page $url — the template changed")
     val slots = for {
       card     <- page.select("div.grid-cols-10:has(h1)").asScala.toSeq
       title    <- Option(card.selectFirst("h1")).map(_.text.collapsedSpaces).filter(_.nonEmpty).toSeq

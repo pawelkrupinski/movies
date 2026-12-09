@@ -147,9 +147,9 @@ object KinoIskraClient {
     Jsoup.parse(html, BaseUrl).select("div.list-by-movie h2.movie-title[data-movie]").asScala.toSeq.flatMap { heading =>
       val title  = heading.ownText.trim
       val format = FormatTags.formatTokensIn(heading.select("sup").asScala.map(_.text).mkString(" ").toLowerCase(Locale.ROOT))
-      val block  = heading.closest("div.bg-gray-light")
-      if (title.isEmpty || block == null) Seq.empty
-      else block.select("button.event-button").asScala.toSeq.flatMap { button =>
+      val buttons = Option(heading.closest("div.bg-gray-light")).toSeq.flatMap(_.select("button.event-button").asScala)
+      if (title.isEmpty) Seq.empty
+      else buttons.flatMap { button =>
         val spans = button.select("span").asScala.toSeq.map(_.text.trim)
         for {
           dayMonth <- spans.headOption.flatMap(ScrapeDates.parseDayMonth)
@@ -163,7 +163,7 @@ object KinoIskraClient {
   private[pl] def record(html: String): Record = {
     val document = Jsoup.parse(html, BaseUrl)
     val lines    = document.select("p.text-dark").asScala.toSeq
-    val production = lines.find(_.selectFirst("b") == null).map(_.text.trim).getOrElse("")
+    val production = lines.find(element => Option(element.selectFirst("b")).isEmpty).map(_.text.trim).getOrElse("")
     val (genrePart, rest) = production.split(",", 2) match {
       case Array(genres, tail) => (genres, tail)
       case Array(genres)       => (genres, "")
@@ -191,6 +191,6 @@ object KinoIskraClient {
 
   /** The synopsis: the record's small paragraph that carries no `<b>` label. */
   private def synopsisOf(document: Document): Option[String] =
-    document.select("p.small.mb-3").asScala.find(_.selectFirst("b") == null)
+    document.select("p.small.mb-3").asScala.find(element => Option(element.selectFirst("b")).isEmpty)
       .map(SynopsisProse.cleanSynopsis(_)).filter(_.nonEmpty)
 }

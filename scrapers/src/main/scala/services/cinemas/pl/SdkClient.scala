@@ -70,7 +70,7 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
   /** Does another listing page follow `pages`: the last one was full, and the next one's offset is within the
    *  listing's first 200 items. */
   private def moreItems(pages: Seq[Seq[Item]]): Boolean =
-    pages.last.size >= PageSize && pages.size * PageSize <= MaxStart
+    pages.lastOption.exists(_.size >= PageSize) && pages.size * PageSize <= MaxStart
 
   private def parseListPage(html: String): Seq[Item] =
     for {
@@ -91,7 +91,7 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
     Option(document.selectFirst("a[href*=biletyna]")).map(_.attr("href")).filter(_.nonEmpty)
 
   private def room(document: org.jsoup.nodes.Document): Option[String] =
-    document.select("dl.event-details dd").asScala.find(_.selectFirst("span.text-muted") != null)
+    document.select("dl.event-details dd").asScala.find(element => Option(element.selectFirst("span.text-muted")).isDefined)
       .flatMap(d => Option(d.selectFirst("span.text-muted"))).map(_.text.trim).filter(_.nonEmpty)
 
   private def metaLi(document: org.jsoup.nodes.Document, label: String): Option[String] =

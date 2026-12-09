@@ -85,7 +85,7 @@ object KinoWarsClient {
   /** The page after `read`'s last, if it links one. A programme still linking one after [[MaxPages]] pages fails the
    *  scrape: cut there, its later pages' films would be pruned. */
   private def followingPage(read: Seq[Document]): Option[String] =
-    nextPageUrl(read.last).map { next =>
+    read.lastOption.flatMap(nextPageUrl).map { next =>
       if (read.size >= MaxPages) throw new IllegalStateException(s"$RepertoireUrl did not end after $MaxPages pages")
       next
     }
@@ -204,7 +204,7 @@ object KinoWarsClient {
       paragraphs
         .dropWhile(!_.text.contains("|"))
         .drop(1)
-        .takeWhile(p => p.selectFirst("a[href*=bilety.]") == null && !p.text.contains(TicketParagraphMarker))
+        .takeWhile(p => Option(p.selectFirst("a[href*=bilety.]")).isEmpty && !p.text.contains(TicketParagraphMarker))
         .map(_.text.trim)
         .filterNot(t => t.isEmpty || t.startsWith("UWAGA") || ScreeningDay.findFirstIn(t).isDefined)
         .mkString("\n\n")

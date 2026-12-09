@@ -238,8 +238,8 @@ trait ScrapeWiring { self: WorkerWiring =>
       // fallback keeps the "Kinoprogramm" its stored state carries.
       FallbackPlan(feeds.map(_.label).mkString(" → "), () => feeds.headOption.map(_.ref),
         () => Some(feeds.map(cinemaScraperCatalog.germanFeedScraper(_, cinema)) match {
-          case Seq(only) => only
-          case chain     => new FirstAnsweringScraper(chain)
+          case Seq(only)         => only
+          case Seq(first, rest*) => new FirstAnsweringScraper(first, rest)
         }),
         FallbackAfter.FailedRuns(GermanFailedRuns), primaryIsPeerListing = germanAggregatorPrimaries(cinema))
     }).orElse(spanishSensacineFallback.get(cinema).map { theaterId =>

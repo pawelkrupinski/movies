@@ -105,7 +105,7 @@ class FilmwebShowtimesClient(
     val url = seancesUrl(cinemaId)
     ParallelDetailFetch("filmweb-seances", Seq(url), pageTimeout, maxConcurrent = 1) { url =>
       Try(HttpRead.page(http, url)).map(parseSeances)
-    }.getOrElse(url, Failure(new TimeoutException(s"Filmweb seances took longer than $pageTimeout"))).get
+    }.getOrElse(url, Failure(new TimeoutException(s"Filmweb seances took longer than $pageTimeout"))).fold(throw _, identity)
   }
 
   // One /title/{id}/info per unique film, in parallel. A film whose info failed is still listed

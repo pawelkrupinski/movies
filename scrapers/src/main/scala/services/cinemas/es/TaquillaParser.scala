@@ -46,13 +46,12 @@ object TaquillaParser {
       .getOrElse(throw new IllegalStateException(s"taquilla.com day body has no events: ${json.take(200)}"))
     val catalog = (root \ "entity_map").asOpt[JsObject].getOrElse(Json.obj())
     events.groupBy(e => (e \ "main_entity_id").asOpt[Long]).toSeq.flatMap {
-      case (None, _)          => Nil
-      case (Some(id), shown)  => film(id, shown, (catalog \ id.toString \ "details" \ "movie_info").toOption, cinema)
+      case (Some(id), shown @ (first +: _)) => film(id, first, shown, (catalog \ id.toString \ "details" \ "movie_info").toOption, cinema)
+      case _                                => Nil
     }.sortBy(_.movie.title)
   }
 
-  private def film(id: Long, events: Seq[JsValue], info: Option[JsValue], cinema: Cinema): Option[CinemaMovie] = {
-    val first     = events.head
+  private def film(id: Long, first: JsValue, events: Seq[JsValue], info: Option[JsValue], cinema: Cinema): Option[CinemaMovie] = {
     val rawTitle  = field(first, "entity_name").orElse(field(first, "event_name"))
       .getOrElse(throw new IllegalStateException(s"taquilla.com film $id has no name"))
     val title     = cleanTitle(rawTitle)

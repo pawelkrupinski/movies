@@ -101,7 +101,7 @@ object KinoTomiClient {
 
     val synopsis = about.map(SynopsisProse.cleanSynopsis(_, "ul")).filter(_.nonEmpty)
     val runtime = doc.select(".duration-area .item").asScala
-      .find(_.selectFirst(".fa-clock") != null).flatMap(i => ScrapeRuntime.hoursMinutesRuntime(i.text))
+      .find(element => Option(element.selectFirst(".fa-clock")).isDefined).flatMap(i => ScrapeRuntime.hoursMinutesRuntime(i.text))
     val trailer = Option(doc.selectFirst("a.video-popup[href]"))
       .flatMap(a => YouTubeId.findFirstMatchIn(a.attr("href")))
       .flatMap(m => ScraperParse.canonicalTrailer(s"https://www.youtube.com/watch?v=${m.group(1)}"))

@@ -38,7 +38,7 @@ object AdmitOneScheduleParser {
   /** The full schedule's films with their showtimes within the horizon of `today`. */
   def parse(html: String, url: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, url)
-    require(page.selectFirst("div.films_on_day") != null, s"no '.films_on_day' on the Admit One page $url — the template changed")
+    require(Option(page.selectFirst("div.films_on_day")).isDefined, s"no '.films_on_day' on the Admit One page $url — the template changed")
     val slots = for {
       card  <- page.select("div[data-frame=full] div.filmCard").asScala.toSeq
       title <- Option(card.selectFirst("h2.overlay")).map(_.text.collapsedSpaces).filter(_.nonEmpty).toSeq

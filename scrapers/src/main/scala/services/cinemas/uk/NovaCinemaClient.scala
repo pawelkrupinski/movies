@@ -72,7 +72,7 @@ object NovaCinemaClient {
    *  programme. */
   def parse(html: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, HomeUrl)
-    require(page.selectFirst(".films") != null, "no '.films' list on the Nova home page — the template changed")
+    require(Option(page.selectFirst(".films")).isDefined, "no '.films' list on the Nova home page — the template changed")
 
     val slots = for {
       show  <- page.select("section.movie").asScala.toSeq
@@ -90,12 +90,12 @@ object NovaCinemaClient {
       format     = if (Option(card.selectFirst(".tags")).exists(t => Subtitled.findFirstIn(t.text).isDefined)) List("SUB") else Nil))
 
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
-      val show = group.head.show
+      val show = group.first.show
       val link = Option(show.selectFirst("h4 a"))
       CinemaMovie(
         movie = Movie(
           title          = title,
-          rawTitle       = Some(group.head.raw).filterNot(_ == title),
+          rawTitle       = Some(group.first.raw).filterNot(_ == title),
           runtimeMinutes = Option(show.selectFirst("[data-rt]")).flatMap(rt => rt.attr("data-rt").toIntOption).filter(_ > 0)
             .orElse(Minutes.findFirstMatchIn(show.text).map(_.group(1).toInt))
         ),

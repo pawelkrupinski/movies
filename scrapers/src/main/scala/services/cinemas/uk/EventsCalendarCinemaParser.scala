@@ -125,12 +125,12 @@ object EventsCalendarCinemaParser {
    *  types "Cert", "Running time" and (the French film centre's) "Director" so, the Leatherhead Theatre "Rating" and "Running Time". */
   private def labelledValues(description: Element): Map[String, String] =
     description.select("strong").asScala.flatMap { label =>
-      val following = Iterator.iterate(label.nextSibling)(_.nextSibling).takeWhile(n => n != null && !n.nodeName.matches("br|strong"))
+      val following = ScraperParse.nodesAfter(label).takeWhile(n => !n.nodeName.matches("br|strong"))
         .map { case t: TextNode => t.text; case e: Element => e.text; case _ => "" }.mkString.replace('\u00a0', ' ').collapsedSpaces
       val typed = label.text.replace('\u00a0', ' ').trim
       val (name, value) = if (following.nonEmpty) (typed, following) else typed.span(_ != ':') match { case (before, after) => (before, after.stripPrefix(":").trim) }
       Option.when(value.nonEmpty)(name.stripSuffix(":").trim.toLowerCase(Locale.ROOT) -> value)
-    }.toList.groupMap(_._1)(_._2).view.mapValues(_.head).toMap
+    }.toList.reverse.toMap // the first value of a label wins
 
   /** "1h 46m" as 106; none when the title states no time. */
   private def minutes(hours: String, rest: String): Option[Int] =
@@ -151,7 +151,7 @@ object EventsCalendarCinemaParser {
   }
 
   private def nestedSynopsis(description: Element): Option[String] = {
-    val paragraphs = description.select("p").asScala.toSeq.takeWhile(p => p.selectFirst("strong") == null).map(_.text.collapsedSpaces)
+    val paragraphs = description.select("p").asScala.toSeq.takeWhile(p => Option(p.selectFirst("strong")).isEmpty).map(_.text.collapsedSpaces)
     Some(paragraphs.filter(_.nonEmpty).mkString("\n")).filter(_.nonEmpty)
   }
 

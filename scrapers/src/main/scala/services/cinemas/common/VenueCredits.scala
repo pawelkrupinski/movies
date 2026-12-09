@@ -42,7 +42,16 @@ object VenueCredits {
   /** A labelled production value: countries, and a year when it carries one ("Polska 2026"). */
   private case object Production    extends Field
 
-  private type Fact = (Field, Any)
+  /** One stated fact, typed by what it says; `field` is the fact it states, so two differing statements of one
+   *  field can be told. */
+  private sealed trait Fact { def field: Field }
+  /** The director's or the cast's names. */
+  private final case class Credit(field: Field, names: Seq[String]) extends Fact
+  private final case class Original(title: String) extends Fact { val field: Field = OriginalTitle }
+  private final case class Minutes(value: Int) extends Fact { val field: Field = Runtime }
+  private final case class YearStated(value: Int) extends Fact { val field: Field = Year }
+  private final case class CountriesStated(names: Seq[String]) extends Fact { val field: Field = Countries }
+  private final case class ProductionStated(countries: Seq[String], year: Option[Int]) extends Fact { val field: Field = Production }
 
   // Longest spelling first, so "kraj i rok produkcji" is not read as "kraj".
   private val Labels: Seq[(String, Field)] = Seq(
@@ -86,21 +95,25 @@ object VenueCredits {
    *  identity fields set. */
   def parse(lines: Seq[String]): FilmDetail = {
     val byField = lines.iterator.map(clean).filter(l => l.nonEmpty && l.length <= MaxCreditLine)
-      .flatMap(factsOf).toSeq.groupMap(_._1)(_._2).view.mapValues(_.distinct).toMap
+      .flatMap(factsOf).toSeq.distinct.groupBy(_.field)
     // One value per fact — or the page bills more than one film, and none of its facts is the listing's.
-    if (byField.values.exists(_.size > 1)) FilmDetail()
-    else {
-      def one[A](field: Field): Option[A] = byField.get(field).flatMap(_.headOption).map(_.asInstanceOf[A])
-      val production = one[(Seq[String], Option[Int])](Production)
-      FilmDetail(
-        director       = one[Seq[String]](Director).getOrElse(Nil),
-        cast           = one[Seq[String]](Cast).getOrElse(Nil),
-        originalTitle  = one[String](OriginalTitle),
-        runtimeMinutes = one[Int](Runtime),
-        releaseYear    = one[Int](Year).orElse(production.flatMap(_._2)),
-        countries      = production.map(_._1).orElse(one[Seq[String]](Countries)).getOrElse(Nil))
-    }
+    if (byField.values.exists(_.size > 1)) FilmDetail() else detailOf(byField.values.flatten.toSeq)
   }
+
+  /** The [[FilmDetail]] `facts` state, each field at most once. */
+  private def detailOf(facts: Seq[Fact]): FilmDetail = {
+    val production = facts.collectFirst { case stated: ProductionStated => stated }
+    FilmDetail(
+      director       = namesOf(facts, Director),
+      cast           = namesOf(facts, Cast),
+      originalTitle  = facts.collectFirst { case Original(title) => title },
+      runtimeMinutes = facts.collectFirst { case Minutes(value) => value },
+      releaseYear    = facts.collectFirst { case YearStated(value) => value }.orElse(production.flatMap(_.year)),
+      countries      = production.map(_.countries).orElse(facts.collectFirst { case CountriesStated(found) => found }).getOrElse(Nil))
+  }
+
+  private def namesOf(facts: Seq[Fact], field: Field): Seq[String] =
+    facts.collectFirst { case Credit(`field`, found) => found }.getOrElse(Nil)
 
   /** Does `line` state a film fact [[parse]] reads — a line a synopsis should leave out? */
   def statesFacts(line: String): Boolean = {
@@ -114,7 +127,7 @@ object VenueCredits {
   private def factsOf(line: String): Seq[Fact] = {
     val segments = Separator.split(line).iterator.map(_.trim).filter(_.nonEmpty).toSeq
     val labelled = segments.flatMap(labelledFacts)
-    if (labelled.exists(_._1 == Director)) labelled
+    if (labelled.exists(_.field == Director)) labelled
     else inlineCredit(line) match {
       case credit if credit.nonEmpty => labelled ++ credit
       case _                         => labelled ++ looseProduction(segments.filter(labelledFacts(_).isEmpty).flatMap(items), labelled.nonEmpty)
@@ -131,19 +144,19 @@ object VenueCredits {
       if (countries.isEmpty && year.isEmpty) Nil
       else if (year.isEmpty && runtime.isEmpty && !besideLabelled) Nil
       else countries.map(stripYear).distinct match {
-        case Nil => year.map(Year -> _).toSeq
-        case cs  => Seq(Countries -> cs) ++ year.map(Year -> _)
+        case Nil => year.map(YearStated(_)).toSeq
+        case cs  => Seq(CountriesStated(cs)) ++ year.map(YearStated(_))
       }
-    production ++ runtime.filter(_ => production.nonEmpty).map(Runtime -> _)
+    production ++ runtime.filter(_ => production.nonEmpty).map(Minutes(_))
   }
 
   private def labelledFacts(segment: String): Seq[Fact] = segment match {
     case Labelled(label, value) =>
       LabelOf(label.toLowerCase(Locale.ROOT)) match {
-        case field @ (Director | Cast) => Some(names(value)).filter(_.nonEmpty).map(field -> _).toSeq
-        case OriginalTitle             => Seq(OriginalTitle -> value.trim)
-        case Runtime                   => runtimeOf(value).map(Runtime -> _).toSeq
-        case Year                      => ScraperParse.yearIn(value).map(Year -> _).toSeq
+        case field @ (Director | Cast) => Some(names(value)).filter(_.nonEmpty).map(Credit(field, _)).toSeq
+        case OriginalTitle             => Seq(Original(value.trim))
+        case Runtime                   => runtimeOf(value).map(Minutes(_)).toSeq
+        case Year                      => ScraperParse.yearIn(value).map(YearStated(_)).toSeq
         case _                         => labelledProduction(value)
       }
     case _ => Nil
@@ -156,8 +169,8 @@ object VenueCredits {
     val its       = items(value)
     val countries = its.filter(isCountry).map(stripYear).distinct
     val year      = productionYear(its)
-    Option.when(countries.nonEmpty || year.isDefined)(Production -> (countries, year)).toSeq ++
-      its.flatMap(runtimeOf).headOption.map(Runtime -> _)
+    Option.when(countries.nonEmpty || year.isDefined)(ProductionStated(countries, year)).toSeq ++
+      its.flatMap(runtimeOf).headOption.map(Minutes(_))
   }
 
   /** The year of the first piece that is a bare year or a country with one ("Francja 2026"). */
@@ -181,8 +194,8 @@ object VenueCredits {
       val runtime   = rest.flatMap(runtimeOf).headOption
       val corroborated = countries.nonEmpty || year.isDefined || runtime.isDefined
       if (directors.isEmpty || (m.start > 0 && !corroborated)) Nil
-      else Seq(Director -> directors) ++ Option.when(countries.nonEmpty)(Countries -> countries) ++
-        year.map(Year -> _) ++ runtime.map(Runtime -> _)
+      else Seq(Credit(Director, directors)) ++ Option.when(countries.nonEmpty)(CountriesStated(countries)) ++
+        year.map(YearStated(_)) ++ runtime.map(Minutes(_))
     }
 
   /** A fact's pieces: commas, slashes and pipes all separate them. */

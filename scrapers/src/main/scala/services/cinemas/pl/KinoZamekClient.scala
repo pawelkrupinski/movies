@@ -143,7 +143,7 @@ object KinoZamekClient {
     * `KinoStudioClient` / `MsiClient`.) */
   private[cinemas] def eventUrls(html: String): Seq[String] = {
     val document = Jsoup.parse(html, BaseUrl)
-    if (document.selectFirst("#events-list") == null)
+    if (Option(document.selectFirst("#events-list")).isEmpty)
       throw new IllegalStateException(
         s"Kino Zamek listing at $ListingUrl rendered no #events-list container — the page shape drifted")
     document.select("a[href*='/wydarzenie/kino/']").asScala.toSeq
@@ -270,7 +270,7 @@ object KinoZamekClient {
     * umbrella page calls the same screening "POCIĄGI – …", and the two rendered
     * as two cards for one 18:00 showing until both sides were stripped. */
   private def stripStrand(title: String): String =
-    title.split("[–—]").head.trim match {
+    title.split("[–—]").headOption.getOrElse("").trim match {
       case stripped if stripped.nonEmpty => stripped
       case _                             => title
     }

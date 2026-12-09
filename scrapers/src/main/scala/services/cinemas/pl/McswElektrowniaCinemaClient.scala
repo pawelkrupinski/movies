@@ -159,7 +159,7 @@ object McswElektrowniaCinemaClient {
     }
     val (title, fromDash) = dashed.getOrElse(head.trim -> Nil)
     val pieces = fromDash ++ rest.flatMap(_.split("/")).flatMap(piece(_).getOrElse(Nil))
-    val version = code.flatMap(m => Option(m.group(2)).orElse(Option(m.group(5)))).flatMap(l => VersionOf.get(l.head))
+    val version = code.flatMap(m => Option(m.group(2)).orElse(Option(m.group(5)))).flatMap(l => l.headOption.flatMap(VersionOf.get))
     val dim     = code.flatMap(m => Option(m.group(3)).orElse(Option(m.group(4))))
     TitleParts(
       title     = title,

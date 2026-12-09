@@ -34,8 +34,8 @@ object KinoDigitalParser {
   /** The site token of `town`, from the CMS config answer. */
   def siteToken(config: String, town: String): String = {
     val entry = (Json.parse(config) \ "resources").as[Seq[JsValue]].find(resource => (resource \ "entry").asOpt[String].contains("veeziSiteTokens"))
-    require(entry.isDefined, "no 'veeziSiteTokens' in the Kino config — the CMS changed")
-    (Json.parse((entry.get \ "value").as[String]) \ town).asOpt[String].filter(_.nonEmpty)
+      .getOrElse(throw new IllegalArgumentException("no 'veeziSiteTokens' in the Kino config — the CMS changed"))
+    (Json.parse((entry \ "value").as[String]) \ town).asOpt[String].filter(_.nonEmpty)
       .getOrElse(throw new IllegalArgumentException(s"no Veezi site token for '$town' in the Kino config"))
   }
 

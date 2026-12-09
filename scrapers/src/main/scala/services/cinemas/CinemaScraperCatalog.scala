@@ -146,8 +146,9 @@ class CinemaScraperCatalog(
   /** A German venue's primary scraper: its first source's — and where that is Cineamo and the venue sells through
    *  kinoheld too, with kinoheld's facts lent to the showings Cineamo bills bare ([[SecondFeedFacts]]). */
   private def germanPrimary(cinema: Cinema): CinemaScraper = {
-    val feeds   = germanFeeds(cinema)
-    val primary = germanFeedScraper(feeds.head, cinema)
+    val feeds = germanFeeds(cinema)
+    val first = feeds.headOption.getOrElse(throw new IllegalStateException(s"${cinema.displayName} has no German source: venue-sources.json names none"))
+    val primary = germanFeedScraper(first, cinema)
     GermanFeed.factsLender(feeds).fold(primary)(kinoheld => new SecondFeedFacts(primary, germanFeedScraper(kinoheld, cinema), lastListing))
   }
 
@@ -320,7 +321,7 @@ class CinemaScraperCatalog(
   /** Each German venue's FALLBACK chain — its sources after the primary, in order
    *  ([[GermanSources]]); absent for a venue with only the one source. */
   val germanFallbackFeeds: Map[Cinema, Seq[GermanFeed]] =
-    models.Country.Germany.cities.flatMap(_.cinemas).map(c => c -> germanFeeds(c).tail).filter(_._2.nonEmpty).toMap
+    models.Country.Germany.cities.flatMap(_.cinemas).map(c => c -> germanFeeds(c).drop(1)).filter(_._2.nonEmpty).toMap
 
   /** The German venues whose primary is an aggregator ([[GermanFeed.aggregator]]) and so a peer of its
    *  fallback chain: its listing no day the chain lists is a gap the fallback covers, not a page. */
@@ -378,7 +379,7 @@ object CinemaScraperCatalog {
    *  on no page is kept as [[Filed.unplaced]] rather than dropped. */
   def file(groups: Seq[Seq[CinemaScraper]], pageOf: Cinema => Option[City]): Filed = {
     val all = groups.flatten
-    val (placed, unplaced) = all.partition(s => pageOf(s.cinema).isDefined)
-    Filed(placed.groupBy(s => pageOf(s.cinema).get), unplaced)
+    val pages = all.map(s => s -> pageOf(s.cinema))
+    Filed(pages.collect { case (s, Some(city)) => city -> s }.groupMap(_._1)(_._2), pages.collect { case (s, None) => s })
   }
 }

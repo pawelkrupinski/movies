@@ -169,7 +169,7 @@ object SavoyClient {
     // the venue's own filing of each event: "Live Music", "Theatre" mark the live shows a mixed venue sells beside its films
     val filed = events.flatMap(event => titleOf(event).map(_ -> jsonText(event \ "TypeDescription").getOrElse(""))).groupMap(_._1)(_._2)
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
-      val event = group.head.event
+      val event = group.first.event
       def text(field: String): Option[String] =
         (event \ field).asOpt[String].map(unescape).filter(_.nonEmpty)
       def names(field: String): Seq[String] =
@@ -256,7 +256,7 @@ object SavoyClient {
    *  Seat" filed among the films — is skipped. */
   def parseBoxOffice(html: String, dllBase: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, dllBase)
-    require(page.selectFirst("#Detail.PerformanceList") != null,
+    require(Option(page.selectFirst("#Detail.PerformanceList")).isDefined,
       "no '#Detail.PerformanceList' on the box office page — the Savoy template changed")
     val marks = page.select(s"a[href*=TcsProgramme_], $LinklessTitle, td.PeformanceListDate").asScala.toSeq
     val slots = marks.foldLeft((Option.empty[Programme], Vector.empty[(Programme, Showtime)])) {
@@ -266,7 +266,7 @@ object SavoyClient {
     }._2
 
     SlotsToMovies.fold(slots, _._1.title, _._2) { (title, group, showtimes) =>
-      val programme = group.head._1
+      val programme = group.first._1
       val credit    = programme.synopsis.flatMap(CreditLine.read)
       CinemaMovie(
         movie       = Movie(
@@ -333,7 +333,7 @@ object SavoyClient {
         certificate = heading.flatMap(h => Certificate.findFirstMatchIn(h.ownText)).map(_.group(1).trim),
         // The block's artwork, never an image inside a heading: Folkestone's Silver Screen
         // prints the BBFC certificate badge beside the title, and no artwork at all.
-        poster      = block.flatMap(_.select("img[src]").asScala.find(_.closest("h1, h2, h3, h4") == null))
+        poster      = block.flatMap(_.select("img[src]").asScala.find(image => Option(image.closest("h1, h2, h3, h4")).isEmpty))
           .flatMap(ScrapeImages.largestImageUrl),
         synopsis    = block.flatMap(b => Option(b.selectFirst(".synopsis"))).map(_.text.trim)
           .filter(s => s.nonEmpty && !s.equalsIgnoreCase("tbc"))

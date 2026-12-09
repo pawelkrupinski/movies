@@ -76,7 +76,7 @@ object GulbenkianParser {
   /** The page's summary, then its paragraphs up to the trailer, less the venue's note of a captioned screening and a summary the first paragraph already opens with (its sentence, less the full stop). */
   private def synopsis(page: Document): Option[String] = {
     val summary    = Option(page.selectFirst("div.entry-content h1.summary")).map(_.text.collapsedSpaces).filter(_.nonEmpty)
-    val paragraphs = page.select("div.entry-content > p").asScala.toSeq.takeWhile(_.selectFirst("iframe") == null)
+    val paragraphs = page.select("div.entry-content > p").asScala.toSeq.takeWhile(element => Option(element.selectFirst("iframe")).isEmpty)
       .map(_.text.collapsedSpaces).filter(text => text.nonEmpty && CaptionedNote.findFirstIn(text).isEmpty)
     val lines = summary.filterNot(opening => paragraphs.headOption.exists(_.startsWith(opening.stripSuffix(".")))).toSeq ++ paragraphs
     Some(lines.mkString("\n")).filter(_.nonEmpty)

@@ -54,8 +54,8 @@ object WooCommerceCinemaParser {
     } yield Slot(title, product, day.atTime(time))
   }
 
-  private def movie(title: String, group: Seq[Slot], showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
-    val product = group.head.product
+  private def movie(title: String, group: SlotsToMovies.SlotGroup[Slot], showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
+    val product = group.first.product
     val page    = body(product)
     val facts   = page.select("p").eachText.asScala.toSeq.map(_.plain)
     CinemaMovie(

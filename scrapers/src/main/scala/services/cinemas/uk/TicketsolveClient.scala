@@ -136,7 +136,7 @@ object TicketsolveClient {
    *  without its `<venues>` root throws: that is an error page, not an empty programme. */
   def parse(xml: String, cinema: Cinema, today: LocalDate, programme: Programme = Programme.Filed): Seq[CinemaMovie] = {
     val feed = Jsoup.parse(xml, "", Parser.xmlParser())
-    require(feed.selectFirst("venues") != null, "no <venues> root in the Ticketsolve feed")
+    require(Option(feed.selectFirst("venues")).isDefined, "no <venues> root in the Ticketsolve feed")
 
     val slots = for {
       show  <- feed.select("show").asScala.toSeq if isFilm(show, programme)

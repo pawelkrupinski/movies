@@ -65,7 +65,12 @@ object QuadDerbyClient {
         (name +: certificate.map(c => s"$name ($c)").toSeq).map(nameKey(_) -> page)
       }
     }
-    cards.groupBy(_._1).collect { case (name, pages) if pages.map(_._2).distinct.size == 1 => name -> pages.head._2 }
+    cards.groupBy(_._1).flatMap { case (name, pages) =>
+      pages.map(_._2).distinct match {
+        case Seq(only) => Some(name -> only)
+        case _         => None
+      }
+    }
   }
 
   /** The running time, which the page gives as bare minutes ("96"). */

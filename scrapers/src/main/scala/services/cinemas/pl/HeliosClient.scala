@@ -183,7 +183,7 @@ class HeliosClient(
    *  canonical `/filmy` film as the base, fill any field it lacks from the
    *  siblings, and union their showtimes. */
   private[cinemas] def mergeDuplicateFilms(movies: Seq[CinemaMovie]): Seq[CinemaMovie] =
-    movies.groupBy(m => titles.sanitize(m.movie.title)).values.toSeq.map(_.reduce { (a, b) =>
+    movies.groupBy(m => titles.sanitize(m.movie.title)).values.toSeq.flatMap(_.reduceOption { (a, b) =>
       if (HeliosClient.mergeRank(a) >= HeliosClient.mergeRank(b)) HeliosClient.mergeInto(a, b) else HeliosClient.mergeInto(b, a)
     })
 

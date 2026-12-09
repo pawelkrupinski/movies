@@ -77,7 +77,7 @@ object DistinctVenuePairs {
   /** Names in [[byName]] the roster no longer holds — a regeneration renamed or dropped the
    *  venue. Their pairs are left out rather than failing the worker's load; the detector may
    *  then flag that pair again, and `CopiedFeedDetectorSpec` fails until the entry is fixed. */
-  private val resolved: (Set[Set[Cinema]], Seq[String]) = resolve(byName, Cinema.byDisplayName.get)
+  private val resolved: (Set[Set[Cinema]], Seq[String]) = resolve(byName, Cinema.byDisplayName.get(_))
   val unresolved: Seq[String] = resolved._2
 
   /** What to tell an operator of `names` on no roster (none when every name resolved): said at the worker's boot, when

@@ -142,8 +142,8 @@ object RosterLocationAudit {
     located
       .flatMap { case (v, Located(p, _)) => p.street.map(s => (Slugify.stable(p.town), streetKey(s)) -> (v, p)) }
       .groupMap(_._1)(_._2).toSeq
-      .collect { case (_, all) if all.map(_._1.cinema).distinct.size > 1 =>
-        SharedAddress(all.map(_._1), all.head._2.town, all.head._2.street.getOrElse(""))
+      .collect { case (_, all @ ((_, first) +: _)) if all.map(_._1.cinema).distinct.size > 1 =>
+        SharedAddress(all.map(_._1), first.town, first.street.getOrElse(""))
       }
 
   /** A street as a comparable key: folded, the `ul.`/`al.`/`pl.` prefix
@@ -155,7 +155,7 @@ object RosterLocationAudit {
   /** The run as a GitHub job summary. */
   def markdown(readings: Seq[(AuditedVenue, SourceReading)], findings: Seq[RosterFinding], throughput: String): String = {
     val (failing, notes) = findings.partition(_.failing)
-    val located = readings.count(_._2.isInstanceOf[Located])
+    val located = readings.count { case (_, _: Located) => true; case _ => false }
     val header =
       s"""## Cinema roster audit
          |

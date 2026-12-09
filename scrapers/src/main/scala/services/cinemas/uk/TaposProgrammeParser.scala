@@ -35,12 +35,12 @@ object TaposProgrammeParser {
   /** The films a programme page lists. */
   def cards(html: String, base: String): Seq[Card] = {
     val page = Jsoup.parse(html, base)
-    require(page.selectFirst("div.programme-section, section.programme-section") != null, s"no '.programme-section' on the Tapos page $base — the template changed")
+    require(Option(page.selectFirst("div.programme-section, section.programme-section")).isDefined, s"no '.programme-section' on the Tapos page $base — the template changed")
     for {
       card  <- page.select("div.programme-film").asScala.toSeq
       link  <- Option(card.selectFirst("h3.programme-film-title a[href]")).toSeq
       title  = link.text.collapsedSpaces if title.nonEmpty
-    } yield Card(title, link.attr("abs:href"), card.selectFirst("a.programme-performance-time[href]") != null)
+    } yield Card(title, link.attr("abs:href"), Option(card.selectFirst("a.programme-performance-time[href]")).isDefined)
   }
 
   /** The film as the venue lists it, from its own page: every screening within the horizon of `today`, and every fact the page

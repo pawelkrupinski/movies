@@ -13,7 +13,8 @@ import models.{Cinema, CinemaMovie}
  * a hall is never silently pruned for the other hall's programme.
  */
 class MultiListingScraper(override val cinema: Cinema, val listings: Seq[CinemaScraper]) extends CinemaScraper {
-  require(listings.nonEmpty, s"${cinema.displayName}: no listings")
+  private val firstListing: CinemaScraper =
+    listings.headOption.getOrElse(throw new IllegalArgumentException(s"${cinema.displayName}: no listings"))
   require(listings.forall(_.cinema == cinema), s"${cinema.displayName}: every listing must scrape this cinema")
 
   def scrapeHosts: Set[String] = listings.flatMap(_.scrapeHosts).toSet
@@ -24,7 +25,7 @@ class MultiListingScraper(override val cinema: Cinema, val listings: Seq[CinemaS
   override def listingStructure: ListingStructure = ListingStructure.of(listings.map(_.listingStructure))
   override def emptyListing: EmptyListing = EmptyListing.of(listings.map(_.emptyListing))
   /** The client reading the listings (`BiletynaClient` for Końskie's two halls), not this combinator. */
-  override def clientName: String = listings.head.clientName
+  override def clientName: String = firstListing.clientName
   override def sourceUrlResolving: Option[SourceUrlResolving] = listings.flatMap(_.sourceUrlResolving).headOption
   override def sourceUrl: Option[String] = listings.flatMap(_.sourceUrl).headOption
   /** The listings' keys together. The roster audit reads [[listings]] to hold
@@ -34,7 +35,7 @@ class MultiListingScraper(override val cinema: Cinema, val listings: Seq[CinemaS
   override def chainVenueId: Option[String] = listings.flatMap(_.chainVenueId).headOption
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] =
-    listings.flatMap(_.fetch()).groupBy(_.movie.title).values.toSeq.map { same =>
-      same.head.copy(showtimes = same.flatMap(_.showtimes).distinct.sortBy(_.dateTime))
+    listings.flatMap(_.fetch()).groupBy(_.movie.title).values.toSeq.flatMap { same =>
+      same.headOption.map(_.copy(showtimes = same.flatMap(_.showtimes).distinct.sortBy(_.dateTime)))
     }.sortBy(_.movie.title)
 }
