@@ -223,7 +223,8 @@ RetiredPlan.of(stampsOf(screenings), stampsOf(slots), roster, cutoff) match {
     of `design-rules.tsv` names (a source, or a directory ending in `/`). The calls of adapters and of composition
     roots (`modules.*`, `AppLoader`, a `main`) are not sites.
   - `quality.MixedMethods` joins the sites with each method's cyclomatic number, computed by the quality module's
-    scalameta measure. The rows go to `test/resources/scala-mixed-baseline.tsv`.
+    scalameta measure. The rows go to `test/resources/scala-mixed-baseline.tsv`, except a method or call chain kept on purpose:
+    its dated, reasoned row is in `test/resources/scala-mixed-exceptions.tsv` (2026-12-09), which holds it to its limit.
   - The same sites measure read once: a method holding two or more sites whose path ends in a wall-clock read (an
     injected `Clock`'s `instant` or `millis`, a `java.time` type's `now`, `System.currentTimeMillis`) is a
     `clock-reads <path>:<Owner.method>` row of the same baseline, whatever its complexity, under the same `Design:`
