@@ -850,7 +850,7 @@ models.Ujazdowski	data
 models.UkCinema	data
 models.UkPage	data
 models.UkPages	data
-models.UkRoster	data
+models.UkRoster	collaborator
 models.UnscrapedVenue	data
 models.UnscrapedVenues	data
 models.UsCinema	data
@@ -2576,7 +2576,7 @@ services.titles.FormatTags	collaborator
 services.titles.NonMovieEventClassifier	collaborator
 services.titles.PersonKey	data
 services.titles.RelayBanner	collaborator
-services.titles.RepresentativeSlots	data
+services.titles.RepresentativeSlots	collaborator
 services.titles.SamePerson	collaborator
 services.titles.SearchTitles	data
 services.titles.SequelMarker	collaborator
