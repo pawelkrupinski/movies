@@ -25,6 +25,7 @@ MIXED = "test/resources/scala-mixed-baseline.tsv"
 SAFETY = "test/resources/scala-safety-baseline.tsv"
 TYPED_IDS = "test/resources/scala-typed-ids-baseline.tsv"
 CONSTRUCTION = "test/resources/scala-construction-baseline.tsv"
+TEST_DUPLICATION = "test/resources/test-duplication-baseline.tsv"
 
 ROWS = """# a comment
 limit\tcognitive\t15
@@ -56,6 +57,10 @@ limit\tstring-id\t0
 string-id\ta/src/main/scala/A.scala\t5
 limit\tconstruction-io\t0
 construction-io\ta/src/main/scala/A.scala:A$\t2
+limit\ttest-copies\t0
+limit\ttest-clone-tokens\t50
+test-copies\ta/src/test/scala/ASpec.scala|a/src/test/scala/BSpec.scala\t2
+test-copies\ta/src/test/scala/ASpec.scala\t2
 """
 
 
@@ -67,7 +72,7 @@ def rows(*extra: str, drop: tuple = ()) -> str:
 class QualityRatchetTest(ScratchRepositoryCase):
     def setUp(self):
         super().setUp()
-        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, CONSTRUCTION: ROWS}, "base")
+        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, CONSTRUCTION: ROWS, TEST_DUPLICATION: ROWS}, "base")
 
     def run_tool(self, command, current, *extra, tool=None):
         path = os.path.join(self.dir.name, "current.tsv")
@@ -295,6 +300,24 @@ class QualityRatchetTest(ScratchRepositoryCase):
         self.assert_fails(twice, "MIXED GREW", "repeat-reads a/src/main/scala/B.scala:B.g")
         bare = self.commit({MIXED: twice}, "a second fetch of one source")
         self.assert_fails(twice, "THE MIXED BASELINE GREW", rng=f"{self.base}..{bare}")
+
+    def test_a_new_test_clone_group_fails_and_no_trailer_admits_it(self):
+        """The owner, 2026-12-09, "add ratchets and start fixing the code": the Scala TEST code's clone groups (quality.TestClones)
+        are frozen, a group inside one file or spanning two included. A new group, or a group gaining a copy, is refused, a fall
+        must be recorded, and no trailer admits a rise: a group kept on purpose is a `test-copies` row of the exceptions table."""
+        spec = "a/src/test/scala/ASpec.scala"
+        grown = rows("test-copies\ta/src/test/scala/CSpec.scala|a/src/test/scala/DSpec.scala\t2")
+        self.assert_fails(grown, "TEST-DUPLICATION GREW", "test-copies a/src/test/scala/CSpec.scala|a/src/test/scala/DSpec.scala: 2, past the limit 0")
+        risen = rows(f"test-copies\t{spec}\t3", drop=(f"test-copies\t{spec}\t",))
+        self.assert_fails(risen, f"test-copies {spec}: 3, past its baseline 2")
+        fell = rows(drop=(f"test-copies\t{spec}\t",))
+        self.assert_only_unrecorded(fell, f"test-copies {spec} 2 -> within the limit")
+        trailed = self.commit({TEST_DUPLICATION: grown}, "a copied fixture\n\nDuplication: nobody may admit this\n")
+        self.assert_fails(grown, "THE TEST-DUPLICATION BASELINE GREW", rng=f"{self.base}..{trailed}")
+        self.commit({TEST_DUPLICATION: ROWS}, "back")
+        self.commit({"test/resources/scala-mixed-exceptions.tsv":
+                     "test-copies\ta/src/test/scala/CSpec.scala|a/src/test/scala/DSpec.scala\t2026-12-09\twhy\t2\n"}, "keep one")
+        self.assert_passes(grown)
 
     def test_a_new_construction_io_fails_and_its_row_lands_only_under_design(self):
         """CLAUDE.md, "No IO at construction" (2026-12-09): a type newly reaching IO while built is refused, a frozen one may

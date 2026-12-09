@@ -471,6 +471,14 @@ assets) ranks sources by 90-day relative churn × cognitive complexity and names
 `scripts/ratchet-explain <kind> <key>` says why a Scala `mixed`, `clock-reads`, `repeat-reads`, `fanout`, `datafanout`, `databag` or `ce` row counts (its sites and decisions, a chain's reads and frames, the types counted with their verdicts, the exception covering it), read from the measures' own output; a confirmed false positive is fixed by first adding its pair -- the shape that must not count and its twin that must -- to `common/src/test/scala/tools/measurefixture/FalsePositives.scala`.
 A lane's report pastes `scripts/ratchet-diff <base>..<head>` (every changed row, fell / rose / new, `--measure` for
 unrecorded falls), never hand-written numbers; a split is checked with `scripts/coupling-report --check-split <X> <piece>...`.
+**The Scala TEST code's clone ratchet** (the owner, 2026-12-09: "add ratchets and start fixing the code"; the `test-duplication` ratchet of
+`scripts/ci/quality_ratchet.py`, run by the pre-push `sbt` check's quality step whenever a `*/src/{test,it,page}/scala`, testkit or itkit source
+changes, beside the production measure, its own thread, no added wall time there): the same PMD CPD measure as the production sources' (50 tokens,
+`package`/`import` lines blanked; `quality.TestClones` over every module's `src/test`, `src/it` and `src/page` Scala and the testkit and itkit
+sources) holds the test code's clone groups to `test/resources/test-duplication-baseline.tsv` (`test-copies <path>|<path>...`, a group inside
+one file one path; frozen at 828 groups / 1947 copies, only falling, NO trailer admits a rise): a new group, or one gaining a copy, is
+extracted (a shared spec base, testkit, an existing fake or builder, "Extract repeated patterns at two uses") or kept as a dated, specific
+`test-copies` row of `scala-mixed-exceptions.tsv` under `Design: <why>`. Test method length is reported (`scripts/quality-report`), never held.
 **The JS/TS quality ratchet** (the owner, 2026-11-21; pre-push `jsquality`, ~2-3 s) holds the production JS/TS
 (`web/src/main/assets/js/`, `infra/version-dashboard/src/`: `scripts/js-quality/ratchet-areas.tsv`) to
 `test/resources/js-quality-baseline.tsv` on the same limits -- cognitive / cyclomatic 10, inner defs 2, function 50 lines,

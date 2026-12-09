@@ -24,6 +24,8 @@ import scala.jdk.CollectionConverters.*
  *   copies      the copies of the clone groups spanning exactly the files `<path>|<path>...` (Clones: PMD CPD, 50
  *               tokens or more), limit 0 -- every clone group is a row; limit `clone-tokens` the shortest clone counted
  *               (a measure counting only longer ones would hide clones: the ratchet holds it like any limit)
+ *   test-copies the same measure over the Scala TEST code (TestClones: `<module>/src/{test,it,page}/scala`, testkit, itkit),
+ *               limit 0, a row `<path>|<path>...` a file set (one path: a group inside one file)
  *
  *   mixed       a method performing an effect and deciding (MixedMethods: `--effects`, `sbt effectSites`' output), its
  *               cyclomatic complexity; limit 0 -- every mixed method is a row
@@ -70,12 +72,13 @@ object QualityReport {
     val root    = Paths.get(options("--root"))
     val sources = productionSources(root)
     val tables  = dataTables(sources, DataTables.declared(root))
-    // CPD is one thread and the measure's longest part: it runs beside the (parallel) parse
-    val cpd = Executors.newSingleThreadExecutor()
-    val (measurement, groups) =
+    // CPD is one thread and the measure's longest part: it runs beside the (parallel) parse, the test code's own CPD beside it
+    val cpd = Executors.newFixedThreadPool(2)
+    val (measurement, groups, testGroups) =
       try {
-        val clones = cpd.submit(() => Clones.of(sources.map(s => s.path -> s.text)))
-        (measureAll(sources), clones.get())
+        val clones     = cpd.submit(() => Clones.of(sources.map(s => s.path -> s.text)))
+        val testClones = cpd.submit(() => Clones.of(TestClones.testSources(root).map(s => s.path -> s.text)))
+        (measureAll(sources), clones.get(), testClones.get())
       } finally cpd.shutdown()
     val measured = measurement.methods
     val mixed = options.get("--effects").map(effects => mixedOf(root, measured, effects))
@@ -83,19 +86,19 @@ object QualityReport {
     val rereads = sources.flatMap(s => MixedMethods.rereadLines(s.path, s.text)).toSet
     val repeatReads = options.get("--effects").map(effects => MixedMethods.repeatReadChains(measured, effectSites(effects), rereads))
     val construction = options.get("--construction").map(built => ConstructionIo.sites(linesOf(Paths.get(built))))
-    write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups) ++ mixed.toSeq.flatMap { case (ms, _) => MixedMethods.rows(ms) } ++
+    write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups) ++ TestClones.cloneRows(testGroups) ++ mixed.toSeq.flatMap { case (ms, _) => MixedMethods.rows(ms) } ++
       clockReads.toSeq.flatMap(c => MixedMethods.clockReadRows(c.map(_.row))) ++ repeatReads.toSeq.flatMap(r => MixedMethods.repeatReadRows(r.map(_.row))) ++
       SafetyRows.rows(measurement) ++ TypedIds.rows(measurement.stringIds) ++
       construction.toSeq.flatMap(ConstructionIo.rows))
     options.get("--files").foreach(write(_, fileLines(sources, measured)))
-    options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++
+    options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++ TestClones.report(testGroups) ++
       mixed.toSeq.flatMap { case (ms, limit) => MixedMethods.report(ms, limit) } ++ construction.toSeq.flatMap(ConstructionIo.report)))
     for (out <- options.get("--mixed"); (ms, _) <- mixed) write(out, MixedMethods.ranked(ms))
     val mixedExplained = for ((ms, _) <- mixed; c <- clockReads; r <- repeatReads) yield MixedMethods.explained(ms, c, r)
     options.get("--explain").foreach(write(_, mixedExplained.toSeq.flatten ++ SafetyRows.explained(measurement) ++
       TypedIds.explained(measurement.stringIds) ++
       construction.toSeq.flatMap(ConstructionIo.explained)))
-    println(s"quality: ${sources.size} sources, ${measured.values.map(_.size).sum} methods, ${groups.size} clone groups, " +
+    println(s"quality: ${sources.size} sources, ${measured.values.map(_.size).sum} methods, ${groups.size} clone groups, ${testGroups.size} test clone groups, " +
       s"${(System.nanoTime - started) / 1000000} ms")
   }
 

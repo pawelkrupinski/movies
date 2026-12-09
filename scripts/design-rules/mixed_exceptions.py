@@ -7,6 +7,7 @@ clone groups, and to the four safety kinds -- `swallowed-error`, `partial-call` 
 (CLAUDE.md, "Read once") or a clone group (`copies`, CLAUDE.md, "Code quality ratchets") of the Scala measure kept on purpose:
 
   <mixed|clock-reads|repeat-reads><TAB><path>:<Owner.method><TAB><added YYYY-MM-DD><TAB><role>: <what it does, and why it stays><TAB><limit>
+  test-copies<TAB><path>[|<path>..]<TAB>...   the same, a Scala TEST clone group (quality.TestClones; one path: a group inside one file)
   copies<TAB><path>|<path>..<TAB><added YYYY-MM-DD><TAB><role>: <why the clone stays><TAB><limit: the group's copies>
   <swallowed-error|boolean-parameter|parameters><TAB><path>:<Owner.method><TAB>...   (the safety kinds, quality.Safety)
   partial-call<TAB><path><TAB><added YYYY-MM-DD><TAB><role>: <why the source keeps them><TAB><limit: its partial calls>
@@ -38,12 +39,13 @@ from seams import tool_files  # noqa: E402
 EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"  # as scripts/ci/quality_ratchet.py's MIXED_EXCEPTIONS, which leaves these keys to it
 SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")
 ID_KINDS = ("string-id",)
-KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies") + SAFETY_KINDS + ID_KINDS  # its EXCEPTED_KINDS
+KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies") + SAFETY_KINDS + ID_KINDS  # its EXCEPTED_KINDS
 PER_SOURCE = ("partial-call", "string-id")  # the kinds keyed by a source
 TABLE = exemptions.Table(EXCEPTIONS, trailers={"Design": KINDS}, only_kinds=KINDS,
                          standing="Mixed methods, read call chains and clone groups kept as exceptions")
 FORM = ("<mixed|clock-reads|repeat-reads|swallowed-error|boolean-parameter|parameters><TAB><path>:<Owner.method> | <partial-call|string-id><TAB><path>"
         " | construction-io<TAB><path>:<Type>"
+        " | test-copies<TAB><path>[|<path>..]"
         " | copies<TAB><path>|<path>..<TAB>added<TAB><role>: <why><TAB><limit>")
 
 
@@ -51,6 +53,9 @@ def well_formed(cols: Sequence[str]) -> bool:
     """A `copies` key is its sorted file set (two or more paths), a `partial-call` or `string-id` key a source; any other kind's a `<path>:<Owner.method>`."""
     if cols[0] in PER_SOURCE:
         return cols[1].endswith(".scala") and ":" not in cols[1]
+    if cols[0] == "test-copies":
+        paths = cols[1].split("|")  # a group inside one test file has one path
+        return all(p.endswith(".scala") for p in paths) and paths == sorted(paths)
     if cols[0] != "copies":
         return ":" in cols[1]
     paths = cols[1].split("|")

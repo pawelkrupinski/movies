@@ -9,6 +9,8 @@
 #   length       method-lines of a method, file-lines of a source   test/resources/length-baseline.tsv       Length:
 #   duplication  copies of the clone groups over a set of files     test/resources/duplication-baseline.tsv  Duplication:
 #                (and clone-tokens, a limit only: the shortest clone counted)
+#   test-duplication  copies of the clone groups over a set of Scala TEST files  test/resources/test-duplication-baseline.tsv  Duplication:
+#                (`test-copies`, quality.TestClones: CLAUDE.md, "Extract repeated patterns at two uses"); only falls
 #   mixed        a method performing an effect and deciding         test/resources/scala-mixed-baseline.tsv  Design:
 #                (its counted decisions; quality.MixedMethods over `sbt effectSites`: CLAUDE.md, "Side effects
 #                live at the leaves"), and clock-reads: a method reading the wall clock twice (CLAUDE.md, "Read once"),
@@ -66,7 +68,7 @@ UPDATE_COMMAND = "scripts/quality-report --update"
 MIXED_EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"
 SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")
 ID_KINDS = ("string-id",)
-EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies") + SAFETY_KINDS + ID_KINDS
+EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies", "test-copies") + SAFETY_KINDS + ID_KINDS
 
 
 def integer(text: str) -> float:
@@ -123,6 +125,19 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 # ratchets").""",
             "Extract the copied block (CLAUDE.md: extract at two uses; scripts/quality-report lists every group and its"
             " lines), or record it: scripts/quality-report --update, committed with a `Duplication: <why>` trailer."),
+    Ratchet("test-duplication", "test/resources/test-duplication-baseline.tsv", "Duplication", ("test-copies", "test-clone-tokens"),
+            """# THE TEST DUPLICATION BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every clone group in the Scala TEST code (`<module>/src/{test,it,page}/scala`, testkit, itkit; PMD CPD, `package`/`import` lines
+# blanked: quality.TestClones; the owner, 2026-12-09), frozen at its introduction to be fixed:
+#   limit       test-copies 0: a file set without a row holds no clone; test-clone-tokens: the shortest token run counted
+#   test-copies <path>|<path>..., the test files a clone group spans (sorted; one path: a group inside one file), and the copies
+#               of every group spanning exactly them: a new group adds a row, a group gaining a copy raises one
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one: extract the shared shape (a shared base,
+# a testkit helper, an existing fake) or keep the group as a dated, specific `test-copies` row of scala-mixed-exceptions.tsv.""",
+            "Extract the copied block where most callers already see it (a shared spec base, testkit, an existing fake or"
+            " builder; CLAUDE.md, \"Extract repeated patterns at two uses\"), named for its concept, the inline copies deleted -- or keep it as a"
+            " dated, specific `test-copies` row of scala-mixed-exceptions.tsv (`Design: <why>`).",
+            unadmitted=("test-copies",)),
     Ratchet("mixed", "test/resources/scala-mixed-baseline.tsv", "Design", ("mixed", "clock-reads", "repeat-reads"),
             """# THE SCALA MIXED BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every production method (*/src/main of a deployed module) that performs an effect AND decides, frozen at its counted

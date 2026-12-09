@@ -59,6 +59,14 @@ class MixedExceptionsTest(ScratchRepositoryCase):
         self.assertEqual(0, self.check(rows(f"copies\t{CLONES}\t2"))[0])
         self.fails(rows(f"copies\t{CLONES}\t3"), "past its exemption's limit 2")
 
+    def test_a_test_clone_group_is_a_kind_too_and_may_sit_inside_one_file(self) -> None:
+        one = "common/src/test/scala/ASpec.scala"
+        self.except_(kind="test-copies", key=one, limit="2", why="scenario table: each test states its own input rows, the clone is that literal layout")
+        self.assertEqual(0, self.check(rows(f"test-copies\t{one}\t2"))[0])
+        self.fails(rows(f"test-copies\t{one}\t3"), "past its exemption's limit 2")
+        self.except_(kind="test-copies", key="common/src/test/scala/B.scala|common/src/test/scala/A.scala", limit="2")
+        self.fails(rows("test-copies\tcommon/src/test/scala/B.scala|common/src/test/scala/A.scala\t2"), "not `<mixed|clock-reads|repeat-reads|")
+
     def test_a_safety_kind_is_held_too_a_partial_call_keyed_by_its_source(self) -> None:
         source = "common/a/Codec.scala"
         self.except_(kind="partial-call", key=source, limit="3", why="BSON wire codec: the driver hands absent fields over as null, read at this edge")
@@ -74,7 +82,7 @@ class MixedExceptionsTest(ScratchRepositoryCase):
 
     def test_an_unknown_kind_and_an_unsorted_or_single_clone_key_are_refused(self) -> None:
         self.except_(kind="lines")
-        self.fails(rows(f"mixed\t{METHOD}\t4"), "not a mixed / clock-reads / repeat-reads / construction-io / copies / swallowed-error")
+        self.fails(rows(f"mixed\t{METHOD}\t4"), "not a mixed / clock-reads / repeat-reads / construction-io / copies / test-copies / swallowed-error")
         self.except_(kind="copies", key="scrapers/a/C.scala|scrapers/a/B.scala", limit="2")
         self.fails(rows(f"copies\t{CLONES}\t2"), "not `<mixed|clock-reads|repeat-reads|")
         self.except_(kind="copies", key="scrapers/a/B.scala", limit="2")
@@ -94,7 +102,7 @@ class MixedExceptionsTest(ScratchRepositoryCase):
         self.commit({TABLE: f"mixed\t{METHOD}\t2026-12-09\t{WHY}\n"}, "no limit")
         self.fails(rows(f"mixed\t{METHOD}\t4"), "not `<mixed|clock-reads|repeat-reads|")
         self.except_(kind="cognitive")
-        self.fails(rows(f"mixed\t{METHOD}\t4"), "not a mixed / clock-reads / repeat-reads / construction-io / copies / swallowed-error")
+        self.fails(rows(f"mixed\t{METHOD}\t4"), "not a mixed / clock-reads / repeat-reads / construction-io / copies / test-copies / swallowed-error")
 
     def test_a_row_added_or_loosened_needs_the_design_trailer(self) -> None:
         head = self.except_(message="keep\n\nComplexity: not this one")

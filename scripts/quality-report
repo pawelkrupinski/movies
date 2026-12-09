@@ -8,7 +8,7 @@
 #   scripts/quality-report             the markdown report (the counts over each limit, the worst methods) to stdout,
 #                                      then each ratchet's verdict against its baseline (scripts/ci/quality_ratchet.py)
 #   scripts/quality-report --update    the same, then the measured rows written to each baseline
-#                                      (test/resources/{complexity,length,duplication}-baseline.tsv,
+#                                      (test/resources/{complexity,length,duplication,test-duplication}-baseline.tsv,
 #                                      scala-mixed-baseline.tsv, scala-safety-baseline.tsv, scala-typed-ids-baseline.tsv, scala-construction-baseline.tsv): every fall recorded; a rise must be committed with its
 #                                      trailer (`Complexity: <why>`, `Length: <why>`, `Duplication: <why>`, `Design: <why>`)
 #   scripts/quality-report --out DIR   keep rows.tsv, report.md, effects.tsv, mixed-ranked.tsv (every mixed method,
