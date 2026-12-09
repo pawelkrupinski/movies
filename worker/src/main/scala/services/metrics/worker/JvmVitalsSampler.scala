@@ -12,7 +12,6 @@ import scala.util.Try
 import io.prometheus.metrics.core.metrics.Gauge
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import play.api.Logging
-import tools.ThreadPools
 
 /**
  * Periodic JVM native-memory + vitals sampler, on the SAME registry/`/metrics`
@@ -51,7 +50,9 @@ class JvmVitalsSampler(
   sampleInterval: FiniteDuration  = JvmVitalsSampler.DefaultSampleInterval,
   readNmtSummary: () => String    = JvmVitalsSampler.readNmtSummaryViaMBean,
   readProcStatus: () => String    = JvmVitalsSampler.readProcSelfStatus,
-  threadPools: ThreadPools
+  // The thread it samples on, built by the root (`threadPools.scheduler("worker-jvm-vitals")`): building the sampler starts
+  // none (CLAUDE.md, "No IO at construction"); [[stop]] shuts it.
+  scheduler:      java.util.concurrent.ScheduledExecutorService
 ) extends Logging {
   import JvmVitalsSampler._
 
@@ -79,7 +80,6 @@ class JvmVitalsSampler(
   processRss.set(0.0)
   offbookGap.set(0.0)
 
-  private val scheduler = threadPools.scheduler("worker-jvm-vitals")
   private var tick      = 0L
 
   /** Read NMT, publish per-category committed bytes, and (every `LogEveryTicks`

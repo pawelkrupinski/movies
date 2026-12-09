@@ -53,7 +53,7 @@ class WorkerMetrics(countryCodes: Seq[String], poolSize: settings.WorkerPoolSize
   val mongoWriteErrors: tools.MongoWriteErrors.Series = tools.MongoWriteErrors.Series.worker(registry)
 
   // Native-memory + vitals sampler — one JVM, so a single process-level sampler.
-  val jvmVitals: JvmVitalsSampler = new JvmVitalsSampler(registry, threadPools = threadPools)
+  val jvmVitals: JvmVitalsSampler = new JvmVitalsSampler(registry, scheduler = threadPools.scheduler("worker-jvm-vitals"))
 
   // The intern pool every country's movie cache interns its slot strings into — one per
   // process, so a string Poland interned is the instance Germany gets back — and its
