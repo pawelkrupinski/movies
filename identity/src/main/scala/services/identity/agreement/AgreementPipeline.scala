@@ -34,6 +34,10 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
   /** The verdicts kept ([[VerdictIndex]]), by their cluster's key and by their listings' digest. */
   private[agreement] val verdicts = new VerdictIndex(sources)
 
+  /** The stage's boot read of the stored verdicts ([[VerdictIndex.load]]): its builders call it once, before any apply --
+   *  never the constructor (CLAUDE.md, "No IO at construction"). Returns the pipeline, loaded. */
+  private[agreement] def loaded(): AgreementPipeline = { verdicts.load(); this }
+
   /** What the pipeline read of each model decision, kept while the model hands that same object over ([[DecisionCaches]]). */
   private val caches = new DecisionCaches(evidence)
   import caches.{eventOf, reused}
