@@ -186,8 +186,8 @@ class GatsbyBoxOfficeClientSpec extends AnyFlatSpec with Matchers with OptionVal
   private val expired = """{"startsAt":"2026-07-27T09:00:00","tags":[],"isExpired":true,"data":{"ticketing":[{"urls":["https://x/gone"],"provider":"default"}]}}"""
 
   private def parsed(scheduleJson: String, catalogueJson: String = catalogue) =
-    GatsbyBoxOfficeParser.parse(scheduleJson, catalogueJson, Bluewater, UkRoster("ShowcaseDeLuxBluewater"),
-      GatsbyBoxOfficeClient.ShowcaseBaseUrl)
+    GatsbyBoxOfficeParser.parse(scheduleJson, catalogueJson,
+      GatsbyBoxOfficeParser.Venue(Bluewater, UkRoster("ShowcaseDeLuxBluewater"), GatsbyBoxOfficeClient.ShowcaseBaseUrl))
 
   "the parser" should "drop expired sessions and keep the live ones" in {
     val showtimes = parsed(schedule(s"$expired,$live")).loneElement.showtimes
@@ -242,7 +242,7 @@ class GatsbyBoxOfficeClientSpec extends AnyFlatSpec with Matchers with OptionVal
     val catalogue = FixtureFile.read(showcaseFixture("page-data").getPath)
     def rated(certificate: String, ratings: Set[String]) = {
       val details = Map("8488" -> GatsbyBoxOfficeParser.FilmDetails(Nil, None, Nil, None, Some(certificate)))
-      GatsbyBoxOfficeParser.parse(schedule, catalogue, Bluewater, UkRoster("ShowcaseDeLuxBluewater"), GatsbyBoxOfficeClient.ShowcaseBaseUrl, details, ratings)
+      GatsbyBoxOfficeParser.parse(schedule, catalogue, GatsbyBoxOfficeParser.Venue(Bluewater, UkRoster("ShowcaseDeLuxBluewater"), GatsbyBoxOfficeClient.ShowcaseBaseUrl, ratings), details)
         .find(_.movie.title == "Jurassic Park").value.ageRating
     }
     rated("12A", GatsbyBoxOfficeParser.BbfcCertificates) shouldBe Some("12A")
@@ -255,7 +255,7 @@ class GatsbyBoxOfficeClientSpec extends AnyFlatSpec with Matchers with OptionVal
     val schedule  = FixtureFile.read(showcaseFixture("schedule").getPath)
     val catalogue = FixtureFile.read(showcaseFixture("page-data").getPath)
     val details   = Map("8488" -> GatsbyBoxOfficeParser.FilmDetails(Seq("Steven Spielberg"), Some(127), Seq("Sam Neill"), Some("Dinosaurs.")))
-    val parsed    = GatsbyBoxOfficeParser.parse(schedule, catalogue, Bluewater, UkRoster("ShowcaseDeLuxBluewater"), GatsbyBoxOfficeClient.ShowcaseBaseUrl, details)
+    val parsed    = GatsbyBoxOfficeParser.parse(schedule, catalogue, GatsbyBoxOfficeParser.Venue(Bluewater, UkRoster("ShowcaseDeLuxBluewater"), GatsbyBoxOfficeClient.ShowcaseBaseUrl), details)
     val jurassic  = parsed.find(_.movie.title == "Jurassic Park").value
     jurassic.director shouldBe Seq("Steven Spielberg")
     jurassic.movie.runtimeMinutes.value shouldBe 127

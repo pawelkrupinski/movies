@@ -44,7 +44,7 @@ class ParallelDetailFetchSpec extends AnyFlatSpec with Matchers {
   // fetch that overruns loses only its own key, the rest of the batch returns.
   it should "drop only the key of a fetch that overruns the timeout and return the rest" in {
     val clock  = new VirtualClock
-    val result = ParallelDetailFetch.timed("test-slow", Seq("slow", "fast"), 100.millis, 1, clock)(identity) { url =>
+    val result = ParallelDetailFetch.timed(ParallelDetailFetch.Batch("test-slow", 100.millis, 1, clock), Seq("slow", "fast"))(identity) { url =>
       if (url == "slow") clock.advance(2000)
       url.toUpperCase(java.util.Locale.ROOT)
     }
@@ -61,7 +61,7 @@ class ParallelDetailFetchSpec extends AnyFlatSpec with Matchers {
     // Serial, each fetch 60ms, timeout 100ms: the fifth starts 240ms after the batch did. A batch
     // deadline would cut it off; a per-fetch one lets every one finish.
     val clock  = new VirtualClock
-    val result = ParallelDetailFetch.timed("test-per-fetch", (1 to 5).map(_.toString), 100.millis, 1, clock)(identity) { url =>
+    val result = ParallelDetailFetch.timed(ParallelDetailFetch.Batch("test-per-fetch", 100.millis, 1, clock), (1 to 5).map(_.toString))(identity) { url =>
       clock.advance(60)
       url
     }
@@ -141,7 +141,7 @@ class ParallelDetailFetchSpec extends AnyFlatSpec with Matchers {
 
   it should "fail only the key whose fetch overran the timeout" in {
     val clock  = new VirtualClock
-    val result = ParallelDetailFetch.timed("test-keyed-timeout", Seq("hangs", "answers"), 100.millis, 1, clock)(k => s"https://x/$k") { url =>
+    val result = ParallelDetailFetch.timed(ParallelDetailFetch.Batch("test-keyed-timeout", 100.millis, 1, clock), Seq("hangs", "answers"))(k => s"https://x/$k") { url =>
       if (url.endsWith("hangs")) clock.advance(2000)
       url.length
     }

@@ -105,8 +105,8 @@ class GatsbyBoxOfficeClient(
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val catalogue = HttpRead.page(http, catalogueUrl(baseUrl))
     val schedule  = HttpRead.page(http, scheduleUrl(baseUrl, theaterId, timeZone, today, today.plusDays(MaxHorizonDays.toLong)))
-    GatsbyBoxOfficeParser.parse(schedule, catalogue, theaterId, cinema, baseUrl,
-      details(GatsbyBoxOfficeParser.scheduledMovieIds(schedule, theaterId)), ageRatings)
+    GatsbyBoxOfficeParser.parse(schedule, catalogue, GatsbyBoxOfficeParser.Venue(theaterId, cinema, baseUrl, ageRatings),
+      details(GatsbyBoxOfficeParser.scheduledMovieIds(schedule, theaterId)))
   }
 
   /** The scheduled films' credits and running times, [[DetailsBatch]] ids per request. Optional: a

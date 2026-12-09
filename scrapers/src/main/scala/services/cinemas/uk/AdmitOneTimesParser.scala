@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon, SlotsToMovies}
+import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -40,11 +40,11 @@ object AdmitOneTimesParser {
       cell  <- row.select("td:not(.noPerfHolder)").asScala.toSeq
       start <- ScrapeClock.atClock(day, cell.text).toSeq
     } yield AdmitOneSlot(title, card, Showtime(dateTime = start, bookingUrl = Option(cell.selectFirst("a[href]")).map(_.attr("abs:href"))))
-    SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => film(title, group.first.card, showtimes, cinema))
+    AdmitOneSlot.films(slots, cinema)(found)
   }
 
-  private def film(title: String, card: Element, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie =
-    AdmitOneSlot.film(title, card, showtimes, cinema,
+  private def found(card: Element): AdmitOneSlot.Found =
+    AdmitOneSlot.Found(
       poster    = Option(card.selectFirst("img[src]")),
       link      = Option(card.selectFirst("h3 a[href]")),
       ageRating = Rating.findFirstMatchIn(card.text).flatMap(m => AgeRating.normalize(m.group(1))))

@@ -48,7 +48,7 @@ object DiaryProgrammeParser {
     for {
       m     <- main
       name  <- heading if slots.nonEmpty
-      found <- SlotsToMovies.fold(slots, _ => name, _.showtime)((_, _, showtimes) => movie(name, m, doc, page, url, showtimes, cinema)).headOption
+      found <- SlotsToMovies.fold(slots, _ => name, _.showtime)((_, _, showtimes) => movie(name, m, doc, page, showtimes, cinema)).headOption
     } yield found
   }
 
@@ -59,7 +59,7 @@ object DiaryProgrammeParser {
       .flatMap(line => Showing.findFirstMatchIn(line).flatMap(m => UkPrintedDay.date(m, today).zip(ScrapeClock.clockAt(m, 5)).headOption))
       .collect { case (day, time) if ScrapeHorizon.includes(today)(day) => day.atTime(time) }
 
-  private def movie(heading: String, main: Element, doc: Document, html: String, url: String, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
+  private def movie(heading: String, main: Element, doc: Document, html: String, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
     val info     = Option(main.selectFirst("p.info")).map(_.text.plain).filter(isCredits)
     val titleYear = TitleYear.findFirstMatchIn(heading).map(_.group(1).toInt)
     val title    = TitleYear.replaceFirstIn(heading, "")
@@ -68,7 +68,7 @@ object DiaryProgrammeParser {
         countries = info.toSeq.flatMap(countries), rawTitle = Some(heading).filter(_ != title)),
       cinema     = cinema,
       posterUrl  = Option(doc.selectFirst("div.event_image a[href]")).map(_.attr("abs:href")).filter(_.nonEmpty),
-      filmUrl    = Some(url),
+      filmUrl    = Some(doc.location),
       synopsis   = Some(synopsis(main)).filter(_.nonEmpty),
       director   = info.toSeq.flatMap(director),
       showtimes  = showtimes,

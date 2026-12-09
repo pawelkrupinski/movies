@@ -105,8 +105,17 @@ private[uk] object AdmitOneSlot {
   def runtimeMinutes(card: Element): Option[Int] =
     Runtime.findFirstMatchIn(card.text).flatMap(m => m.group(1).toIntOption).filter(_ > 0)
 
-  /** The film of a card: its poster and page from the `poster` and `link` elements the layout found, its age rating as it read it. */
-  def film(title: String, card: Element, showtimes: Seq[Showtime], cinema: Cinema, poster: Option[Element], link: Option[Element], ageRating: Option[String]): CinemaMovie =
+  /** What a layout found in a film's card: the `poster` and `link` elements, and the age rating as it read it. */
+  final case class Found(poster: Option[Element], link: Option[Element], ageRating: Option[String])
+
+  /** The films of `slots`, each film's facts read off the first of its slots' card by the layout's `found`. */
+  def films(slots: Seq[AdmitOneSlot], cinema: Cinema)(found: Element => Found): Seq[CinemaMovie] =
+    SlotsToMovies.foldBlocks(slots, _.title, slot => Seq(slot.showtime))((title, group, showtimes) =>
+      group.headOption.map(first => film(title, first.card, showtimes, cinema, found(first.card))))
+
+  /** The film of a card: its poster and page from the elements the layout `found`, its age rating as it read it. */
+  def film(title: String, card: Element, showtimes: Seq[Showtime], cinema: Cinema, found: Found): CinemaMovie = {
+    val Found(poster, link, ageRating) = found
     CinemaMovie(
       movie     = Movie(title = title, runtimeMinutes = runtimeMinutes(card)),
       cinema    = cinema,
@@ -114,4 +123,5 @@ private[uk] object AdmitOneSlot {
       filmUrl   = link.map(_.attr("abs:href")).filter(_.nonEmpty),
       showtimes = showtimes,
       ageRating = ageRating)
+  }
 }

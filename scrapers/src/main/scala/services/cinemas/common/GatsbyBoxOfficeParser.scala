@@ -42,27 +42,20 @@ object GatsbyBoxOfficeParser {
     trailerUrl:    Option[String]
   )
 
-  /** Join the venue's schedule against the chain's film catalogue.
-   *
-   *  `theaterId` selects this venue's branch of the schedule response (the
-   *  endpoint takes a list of theatres and keys the reply by id, even though we
-   *  only ever ask for one). `baseUrl` turns the catalogue's site-relative
-   *  `path` into the absolute film-page URL. */
-  def parse(
-    scheduleJson:  String,
-    catalogueJson: String,
-    theaterId:     String,
-    cinema:        Cinema,
-    baseUrl:       String,
-    details:       Map[String, FilmDetails] = Map.empty,
-    ageRatings:    Set[String] = BbfcCertificates
-  ): Seq[CinemaMovie] = {
+  /** The venue a response is read for. `theaterId` selects its branch of the schedule response (the endpoint takes a
+   *  list of theatres and keys the reply by id, even though we only ever ask for one). `baseUrl` turns the catalogue's
+   *  site-relative `path` into the absolute film-page URL. `ageRatings` are the certificates the brand's rating system
+   *  speaks: BBFC for the UK brands, MPA for the US. */
+  final case class Venue(theaterId: String, cinema: Cinema, baseUrl: String, ageRatings: Set[String] = BbfcCertificates)
+
+  /** Join the venue's schedule against the chain's film catalogue. */
+  def parse(scheduleJson: String, catalogueJson: String, venue: Venue, details: Map[String, FilmDetails] = Map.empty): Seq[CinemaMovie] = {
     val catalogue = parseCatalogue(catalogueJson)
-    scheduleOf(scheduleJson, theaterId).flatMap { case (movieId, byDate) =>
+    scheduleOf(scheduleJson, venue.theaterId).flatMap { case (movieId, byDate) =>
       val showtimes = parseShowtimes(byDate)
       catalogue.get(movieId)
         .filter(_ => showtimes.nonEmpty)
-        .map(film => toCinemaMovie(movieId, film, showtimes, cinema, baseUrl, details.get(movieId), ageRatings))
+        .map(film => toCinemaMovie(movieId, film, showtimes, venue, details.get(movieId)))
     }.sortBy(_.movie.title)
   }
 
@@ -241,11 +234,10 @@ object GatsbyBoxOfficeParser {
     movieId:   String,
     film:      CatalogueFilm,
     showtimes: Seq[Showtime],
-    cinema:    Cinema,
-    baseUrl:   String,
-    details:   Option[FilmDetails],
-    ageRatings: Set[String]
-  ): CinemaMovie =
+    venue:     Venue,
+    details:   Option[FilmDetails]
+  ): CinemaMovie = {
+    val Venue(_, cinema, baseUrl, ageRatings) = venue
     CinemaMovie(
       movie = Movie(
         title          = film.title,
@@ -267,6 +259,7 @@ object GatsbyBoxOfficeParser {
       externalIds = Map("boxoffice" -> movieId),
       trailerUrl  = film.trailerUrl
     )
+  }
 }
 
 /**

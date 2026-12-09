@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
-import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon, SlotsToMovies}
+import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -42,7 +42,7 @@ object AdmitOnePanelsParser {
       (panel, day) <- dayPanels(html, url, today)
       slot         <- slotsOf(panel, day)
     } yield slot
-    SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => film(title, group.first.card, showtimes, cinema))
+    AdmitOneSlot.films(slots, cinema)(found)
   }
 
   /** An event's own page (no film cards: the film is the page's): the showtimes of its day panels within the horizon of `today`. */
@@ -98,8 +98,8 @@ object AdmitOnePanelsParser {
   private def filmCard(button: Element): Option[Element] =
     button.parents().asScala.find(element => Option(element.selectFirst("h2 a")).isDefined)
 
-  private def film(title: String, card: Element, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie =
-    AdmitOneSlot.film(title, card, showtimes, cinema,
+  private def found(card: Element): AdmitOneSlot.Found =
+    AdmitOneSlot.Found(
       poster    = Option(card.selectFirst("img[src*=customFilmImages]")),
       link      = Option(card.selectFirst("h2 a[href]")),
       ageRating = Option(card.selectFirst("img[src*=/ratings/][alt]")).flatMap(img => AgeRating.normalize(img.attr("alt"))))
