@@ -100,7 +100,7 @@ class TaskWorker(
 
   // The process's own worker id, `<host>-<pid>`; each pool thread works as one of its threads (`WorkerId.thread`).
   private val baseId: WorkerId = {
-    val host = Try(InetAddress.getLocalHost.getHostName).getOrElse("unknown")
+    val host = try InetAddress.getLocalHost.getHostName catch { case _: java.net.UnknownHostException => "unknown" }
     WorkerId(s"$host-${ProcessHandle.current().pid()}")
   }
 

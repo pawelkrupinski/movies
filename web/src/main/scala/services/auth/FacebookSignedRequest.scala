@@ -6,8 +6,6 @@ import java.util.Base64
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-import scala.util.Try
-
 import tools.JsonText
 
 /**
@@ -58,7 +56,7 @@ object FacebookSignedRequest {
   // URL decoder treats trailing padding as optional, so this handles
   // either form.
   private def decode(segment: String): Option[Array[Byte]] =
-    Try(Base64.getUrlDecoder.decode(segment)).toOption
+    try Some(Base64.getUrlDecoder.decode(segment)) catch { case _: IllegalArgumentException => None }
 
   private def hmac(payloadSegment: String, appSecret: String): Array[Byte] = {
     val mac = Mac.getInstance(HmacName)

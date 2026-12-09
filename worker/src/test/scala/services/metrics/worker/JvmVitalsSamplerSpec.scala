@@ -137,6 +137,17 @@ class JvmVitalsSamplerSpec extends AnyFlatSpec with Matchers {
     ExpositionSamples.value(text, JvmVitalsSampler.GapName) shouldBe Some(0.0)
   }
 
+  it should "publish what could be read, then raise the failure of the NMT read it could not make" in {
+    val registry = new PrometheusRegistry()
+    val sampler  = new JvmVitalsSampler(
+      registry, readNmtSummary = () => throw new IllegalStateException("nmt down"), readProcStatus = () => procStatus, scheduler = idle)
+
+    val failure = the[IllegalStateException] thrownBy sampler.sample()
+
+    failure.getMessage shouldBe "nmt down"
+    ExpositionSamples.value(PrometheusExposition.render(registry), JvmVitalsSampler.RssName) shouldBe Some(812345.0 * 1024)
+  }
+
   it should "seed the common categories at 0 before the first sample" in {
     val registry = new PrometheusRegistry()
     new JvmVitalsSampler(registry, readNmtSummary = () => "", scheduler = idle) // constructed, not sampled

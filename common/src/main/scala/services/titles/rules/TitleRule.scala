@@ -1,6 +1,5 @@
 package services.titles.rules
 
-import scala.util.control.NonFatal
 import scala.util.matching.Regex
 
 import models.Country
@@ -53,7 +52,7 @@ case class TitleRule(
   // editor) is caught here and the rule becomes a no-op rather than throwing
   // inside the hot normalisation path and taking down every scrape.
   val compiled: Option[Regex] =
-    try Some(new Regex(pattern)) catch { case NonFatal(_) => None }
+    try Some(new Regex(pattern)) catch { case _: java.util.regex.PatternSyntaxException => None }
 
   val patternValid: Boolean = compiled.isDefined
 

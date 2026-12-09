@@ -89,7 +89,7 @@ final class FileSnapshotStore(dir: Path) extends SnapshotStore with Logging {
    *  lookup can miss. */
   private final class ClassLoaderObjectInputStream(in: InputStream, loader: ClassLoader) extends ObjectInputStream(in) {
     override def resolveClass(desc: ObjectStreamClass): Class[?] =
-      Try(Class.forName(desc.getName, false, loader)).getOrElse(super.resolveClass(desc))
+      try Class.forName(desc.getName, false, loader) catch { case _: ClassNotFoundException => super.resolveClass(desc) }
   }
 }
 

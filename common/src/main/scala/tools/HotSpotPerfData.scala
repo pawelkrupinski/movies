@@ -1,5 +1,6 @@
 package tools
 
+import java.io.IOException
 import java.nio.channels.FileChannel
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths, StandardOpenOption}
@@ -49,19 +50,20 @@ object HotSpotPerfData {
   def own(): Option[HotSpotPerfData] = {
     val process = ProcessHandle.current()
     val user    = process.info().user().orElse("")
-    val tempDir = scala.util.Try { val probe = Files.createTempFile("hsperf", ""); try probe.getParent finally Files.delete(probe) }.toOption
+    val tempDir = try Some { val probe = Files.createTempFile("hsperf", ""); try probe.getParent finally Files.delete(probe) } catch { case _: IOException => None }
     (Paths.get("/tmp") +: tempDir.toSeq).distinct
       .map(_.resolve(s"hsperfdata_$user").resolve(process.pid.toString))
       .find(Files.isReadable(_))
       .flatMap(open)
   }
 
-  private def open(file: Path): Option[HotSpotPerfData] = scala.util.Try {
+  /** The file as perf data; none when it cannot be read or is not perf data (`require`'s IllegalArgumentException). */
+  private def open(file: Path): Option[HotSpotPerfData] = try Some {
     val channel = FileChannel.open(file, StandardOpenOption.READ)
     val buffer  = try channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size()) finally channel.close()
     buffer.order(ByteOrder.BIG_ENDIAN)
     require(buffer.getInt(0) == Magic, s"$file is not HotSpot perf data")
     buffer.order(if (buffer.get(ByteOrderAt) == 0) ByteOrder.BIG_ENDIAN else ByteOrder.LITTLE_ENDIAN)
     new HotSpotPerfData(buffer)
-  }.toOption
+  } catch { case _: IOException | _: IllegalArgumentException => None }
 }

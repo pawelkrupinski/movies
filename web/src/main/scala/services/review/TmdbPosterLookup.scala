@@ -15,7 +15,7 @@ import services.identity.vocabulary.PosterAnswers
  * moment (a 429, a 5xx, a timeout) is none now and not kept, so the next card asks again.
  * Never wired in production.
  */
-final class TmdbPosterLookup(http: tools.HttpFetch, key: settings.TmdbApiKey) {
+final class TmdbPosterLookup(http: tools.HttpFetch, key: settings.TmdbApiKey) extends play.api.Logging {
   import TmdbPosterLookup.Film
   private val found = tools.BoundedCache.ofSize(TmdbPosterLookup.Kept).build[(Int, String), Option[Film]]()
 
@@ -24,7 +24,7 @@ final class TmdbPosterLookup(http: tools.HttpFetch, key: settings.TmdbApiKey) {
 
   /** The film as TMDB names it in `language` — its title, year and poster — from the same read as its poster. */
   def film(tmdbId: Int, language: Locale): Option[Film] =
-    Try(found.get((tmdbId, language.toLanguageTag), { case (id, tag) => read(id, tag) })).toOption.flatten
+    tools.WarnedRead.option(logger, s"TMDB poster lookup of $tmdbId")(found.get((tmdbId, language.toLanguageTag), { case (id, tag) => read(id, tag) })).flatten
 
   private def read(tmdbId: Int, tag: String): Option[Film] =
     TmdbPosterLookup.answer(Try(http.get(s"https://api.themoviedb.org/3/movie/$tmdbId?language=$tag&api_key=${key.value}", key.authorization)))

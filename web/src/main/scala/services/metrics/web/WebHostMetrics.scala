@@ -3,8 +3,6 @@ package services.metrics.web
 import java.io.File
 import java.nio.file.{Files, Path, Paths}
 
-import scala.util.Try
-
 import io.prometheus.metrics.core.metrics.GaugeWithCallback
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 
@@ -89,14 +87,14 @@ class WebHostMetrics(
       .register(registry)
 
   private def meminfoField(key: String): Option[Long] =
-    Try(Files.readString(meminfo)).toOption.flatMap(WebHostMetrics.meminfoBytes(_, key))
+    tools.FileRead.of(Files.readString(meminfo)).flatMap(WebHostMetrics.meminfoBytes(_, key))
 
   /** One cgroup v2 pseudo-file as a byte count. `None` when the file is absent
    *  (not containerised, or cgroup v1) or holds `max`, the kernel's spelling for
    *  "no limit" — both mean the cgroup has nothing useful to say and the caller
    *  should fall back to the machine's own numbers. */
   private def cgroupBytes(file: String): Option[Long] =
-    Try(Files.readString(cgroup.resolve(file))).toOption
+    tools.FileRead.of(Files.readString(cgroup.resolve(file)))
       .map(_.trim)
       .filter(_.forall(_.isDigit))
       .flatMap(text => text.toLongOption)

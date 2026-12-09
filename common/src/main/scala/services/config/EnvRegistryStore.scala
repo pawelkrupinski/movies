@@ -118,7 +118,7 @@ object MongoEnvRegistryStore {
     for {
       app  <- str(d, "app")
       key  <- str(d, "key")
-      kind <- str(d, "kind").flatMap(s => Try(Env.Kind.valueOf(s)).toOption)
+      kind <- str(d, "kind").flatMap(s => Env.Kind.values.find(_.toString == s))
     } yield RegisteredKnob(app, key, kind, str(d, "default"), str(d, "current"))
 
   private def str(d: Document, key: String): Option[String] =

@@ -2,8 +2,6 @@ package services.sharecards
 
 import java.time.{Clock, Instant}
 
-import scala.util.Try
-
 import models.ResolvedMovie
 import play.api.Logging
 import tools.concurrent.AtomicState
@@ -106,7 +104,7 @@ class ShareCardBackfill(
   /** Enqueue what the last sweep found missing while the render backlog has room: the pending films while the room
    *  lasts, then a retry of the posterless ones in what room is left. */
   private def topUp(): Unit =
-    if (state.get.hasBacklogWork) Try(queue.waitingCount(TaskType.RenderShareCard)).toOption.foreach { backlog =>
+    if (state.get.hasBacklogWork) tools.WarnedRead.option(logger, "share cards backfill: the render backlog count")(queue.waitingCount(TaskType.RenderShareCard)).foreach { backlog =>
       val roomLeft = drain(maxBacklog.value - backlog)
       publish()
       retryPosterless(roomLeft)

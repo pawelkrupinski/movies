@@ -40,6 +40,11 @@ class TitleTidySpec extends AnyFlatSpec with Matchers {
     TitleText.decodeEntities("Lilo &amp; Stitch") shouldBe "Lilo & Stitch"
   }
 
+  it should "leave an entity naming no code point as written" in {
+    TitleText.decodeEntities("A &#1114112; B") shouldBe "A &#1114112; B"
+    TitleText.decodeEntities("A &#99999999999999; B") shouldBe "A &#99999999999999; B"
+  }
+
   it should "decode &amp; last, so a double-encoded entity resolves one level" in {
     TitleText.decodeEntities("Rieu &amp;quot;Maastricht&amp;quot;") shouldBe
       """Rieu &quot;Maastricht&quot;"""

@@ -139,7 +139,7 @@ class MongoReadModelRepository(
       Try(codec.decode(new BsonDocumentReader(doc), DecoderContext.builder().build())) match {
         case scala.util.Success(a) => Some(a)
         case scala.util.Failure(exception) =>
-          val id = Try(doc.getString("_id").getValue).getOrElse("<unknown>")
+          val id = Option(doc.get("_id")).filter(_.isString).fold("<unknown>")(_.asString.getValue)
           logger.error(s"$label: skipping undecodable document _id=$id: ${exception.getClass.getSimpleName}: ${exception.getMessage}")
           decodeFailures.recordDecodeFailure(collection)
           None

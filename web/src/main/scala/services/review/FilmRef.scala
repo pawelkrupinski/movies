@@ -1,9 +1,6 @@
 package services.review
 
-import java.net.URI
 import java.util.Locale
-
-import scala.util.Try
 
 /**
  * A film named in another database, in the `source:id` form `identity-judgements.tsv` files its `film` column
@@ -72,7 +69,7 @@ object FilmRef {
 
   private def fromUrl(text: String): Option[FilmRef] = {
     val withScheme = if (text.contains("://")) text else "https://" + text
-    Try(new URI(withScheme.replace(" ", "%20"))).toOption.flatMap { uri =>
+    tools.UrlHost.parsed(withScheme.replace(" ", "%20")).flatMap { uri =>
       val host = Option(uri.getHost).getOrElse("").toLowerCase(Locale.ROOT).stripPrefix("www.").stripPrefix("m.")
       val path = UrlPath(Option(uri.getRawPath).getOrElse("").split("/").filter(_.nonEmpty).toList)
       UrlReaders.collectFirst { case (site, read) if host.endsWith(site) => read(path) }.flatten

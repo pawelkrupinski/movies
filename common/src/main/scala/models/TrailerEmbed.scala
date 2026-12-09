@@ -1,9 +1,6 @@
 package models
 
-import java.net.URI
 import java.util.Locale
-
-import scala.util.Try
 
 /**
  * Pure URL → embed-URL translation for trailer links.
@@ -36,12 +33,9 @@ object TrailerEmbed {
    *   - https://www.youtube.com/shorts/ID
    *  Returns None for non-YouTube URLs and YouTube URLs we can't parse
    *  (channel pages, search results, malformed strings). */
-  def youTubeId(url: String): Option[String] = Try {
-    val cleaned = url.trim
-    val parsed  = URI.create(cleaned)
-    val host    = Option(parsed.getHost).getOrElse("").toLowerCase(Locale.ROOT).stripPrefix("www.").stripPrefix("m.")
-    val path    = Option(parsed.getPath).getOrElse("")
-    host match {
+  def youTubeId(url: String): Option[String] = tools.UrlHost.parsed(url.trim).flatMap { parsed =>
+    val path = Option(parsed.getPath).getOrElse("")
+    hostOf(parsed).stripPrefix("m.") match {
       case "youtu.be" =>
         Some(path.stripPrefix("/")).map(_.takeWhile(_ != '/')).filter(isYouTubeId)
       case "youtube.com" | "youtube-nocookie.com" =>
@@ -52,22 +46,23 @@ object TrailerEmbed {
         else None
       case _ => None
     }
-  }.toOption.flatten
+  }
 
   /** Extract the Vimeo numeric id. Accepts `vimeo.com/123456` and
    *  `player.vimeo.com/video/123456` plus an optional `/<hash>` review-link
    *  suffix that Vimeo's private-link share UI appends. */
-  def vimeoId(url: String): Option[String] = Try {
-    val parsed = URI.create(url.trim)
-    val host   = Option(parsed.getHost).getOrElse("").toLowerCase(Locale.ROOT).stripPrefix("www.")
-    val parts  = Option(parsed.getPath).getOrElse("").split("/").filter(_.nonEmpty).toList
-    val candidate = (host, parts) match {
+  def vimeoId(url: String): Option[String] = tools.UrlHost.parsed(url.trim).flatMap { parsed =>
+    val parts = Option(parsed.getPath).getOrElse("").split("/").filter(_.nonEmpty).toList
+    val candidate = (hostOf(parsed), parts) match {
       case ("vimeo.com",        id :: _)               => Some(id)
       case ("player.vimeo.com", "video" :: id :: _)    => Some(id)
       case _                                            => None
     }
     candidate.filter(_.forall(_.isDigit))
-  }.toOption.flatten
+  }
+
+  /** `uri`'s host, lower-cased and without a leading `www.`; empty for a URI naming none. */
+  private def hostOf(uri: java.net.URI): String = Option(uri.getHost).getOrElse("").toLowerCase(Locale.ROOT).stripPrefix("www.")
 
   /** YouTube IDs are 11 chars from `[A-Za-z0-9_-]`. Used to reject channel
    *  pages, search results, and other paths that share `/watch` but don't

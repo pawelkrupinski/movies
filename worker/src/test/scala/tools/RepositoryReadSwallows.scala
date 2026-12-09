@@ -12,9 +12,6 @@ object RepositoryReadSwallows {
     ("web/src/main/scala/controllers/MirrorFreshness.scala", "newestIn",
       "Try(Await.result(") ->
       "a dev /debug label's freshness stamp: None reads as 'freshness unknown', which is what a failed read is; logged",
-    ("common/src/main/scala/tools/MongoIndex.scala", "uniqueNow",
-      "Try(Await.result(database.getCollection[Document](collection).listIndexes().toFuture(), Timeout)).toOption.exists(_.exists { spec =>") ->
-      "asked only after a conversion attempt failed, as 'did a sibling pod convert it meanwhile?': false retries the conversion, which is idempotent",
     ("common/src/main/scala/services/ServiceTags.scala", "load",
       "def load(c: MongoCollection[Document]): tools.TickRun = Try {") ->
       "a periodic refresh of an in-memory map: a failed read leaves every entry as it was and the next cycle retries; logged, and the run is TickRun.Incomplete",

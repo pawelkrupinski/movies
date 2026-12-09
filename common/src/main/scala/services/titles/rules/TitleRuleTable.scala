@@ -1,7 +1,6 @@
 package services.titles.rules
 
 import models.Country
-import play.api.libs.json.Json
 
 /** Every title rule as one row of data (`title-rules.tsv`), read by the few mechanisms a row's KIND names:
  *
@@ -82,7 +81,7 @@ object TitleRuleTable {
 
     private def examplesOf(examples: String): Seq[(String, String)] = {
       if (examples.isEmpty) fail("no examples: a row needs at least one [billing, reading] pair")
-      val pairs = scala.util.Try(Json.parse(examples).as[Seq[Seq[String]]]).getOrElse(fail("examples are not a JSON list of pairs")).map {
+      val pairs = tools.JsonText.parsed(examples).flatMap(_.asOpt[Seq[Seq[String]]]).getOrElse(fail("examples are not a JSON list of pairs")).map {
         case Seq(title, query) => title -> query
         case other             => fail(s"an example is a [billing, reading] pair, not $other")
       }

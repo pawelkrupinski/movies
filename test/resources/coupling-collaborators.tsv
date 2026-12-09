@@ -2783,6 +2783,7 @@ tools.AppliedPrefix	collaborator
 tools.AsciiUrl	data
 tools.BoundedCache	data
 tools.BoundedParallel	collaborator
+tools.BsonField	data
 tools.BsonRoundTrip	collaborator
 tools.CacheOccupancy	data
 tools.CachingDetailFetch	collaborator
@@ -2819,6 +2820,7 @@ tools.FailureText	data
 tools.FallbackHttpFetch	collaborator
 tools.FetchClock	collaborator
 tools.FetchedPage	data
+tools.FileRead	data
 tools.FleetHostPace	collaborator
 tools.FormEncoding	collaborator
 tools.ForwardingHttpFetch	collaborator

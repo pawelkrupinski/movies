@@ -1,7 +1,6 @@
 package services.enrichment
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import org.jsoup.Jsoup
 import tools.{HttpFetch, HttpRead, ReadOutcome}
@@ -58,7 +57,7 @@ class LetterboxdClient(http: HttpFetch) {
     val body = Jsoup.parse(html).body()
     val tmdbId =
       if (body.attr("data-tmdb-type") == "movie")
-        Try(body.attr("data-tmdb-id").trim.toInt).toOption
+        body.attr("data-tmdb-id").trim.toIntOption
       else None
     val imdbId = body.select("a[href*=/title/tt]").asScala.iterator
       .flatMap(a => ImdbIdPattern.findFirstIn(a.attr("href")))

@@ -160,9 +160,14 @@ object MongoIndex extends Logging {
       Await.result(database.runCommand(ImmutableDocument(
         "collMod" -> collection, "index" -> ImmutableDocument("name" -> index, flag -> value))).toFuture(), Timeout)
     def uniqueNow: Boolean =
-      Try(Await.result(database.getCollection[Document](collection).listIndexes().toFuture(), Timeout)).toOption.exists(_.exists { spec =>
-        spec.get("name").exists(_.asString.getValue == index) && spec.get("unique").exists(_.asBoolean.getValue)
-      })
+      MongoRead(Timeout)(database.getCollection[Document](collection).listIndexes().toFuture()) match {
+        case ReadOutcome.Answered(specs) => specs.exists { spec =>
+          spec.get("name").exists(_.asString.getValue == index) && spec.get("unique").exists(_.asBoolean.getValue)
+        }
+        case other =>
+          logger.warn(s"$label: whether `$index` on $ns is unique ${other.explain} — read as not unique yet")
+          false
+      }
     retryRaced(ConversionAttempts, pause)(
       () => { collMod("prepareUnique", value = true); collMod("unique", value = true) }, () => uniqueNow) match {
       case Success(_) =>

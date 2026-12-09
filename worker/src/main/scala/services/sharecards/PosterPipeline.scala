@@ -141,7 +141,7 @@ class RememberedFailurePosterDownload(delegate: PosterDownload, dir: Path, clock
   private def remembered(url: String): Option[String] =
     entries(url).flatMap { entry =>
       val reason = entry.getFileName.toString.dropWhile(_ != '.').drop(1)
-      val alive  = Try(Files.getLastModifiedTime(entry).toInstant).toOption
+      val alive  = tools.FileRead.of(Files.getLastModifiedTime(entry).toInstant)
         .exists(at => clock.instant().isBefore(at.plusMillis(forReason(reason).toMillis)))
       if (!alive) Try(Files.deleteIfExists(entry))
       Option.when(alive)(reason)
@@ -291,7 +291,7 @@ class VipsPosterShrinker(
       } else if (child.exitValue() != 0) {
         // vips reads JPEG, PNG, WebP, GIF, TIFF, HEIF: for any of those a failure is a real one (the
         // cap among them). Only a file none of those is goes to the JDK decoder.
-        if (VipsPosterShrinker.knownFormat(file)) Left(VipsPosterShrinker.failure(child.exitValue(), Try(Files.readString(log)).getOrElse("")))
+        if (VipsPosterShrinker.knownFormat(file)) Left(VipsPosterShrinker.failure(child.exitValue(), tools.FileRead.of(Files.readString(log)).getOrElse("")))
         else javaDecode(file)
       } else Option(ImageIO.read(out.toFile)).map(OgCardRenderer.coverSlot).toRight(PosterFailure.DecodeError)   // opaque RGB, whatever vips wrote
     } catch { case _: Exception => Left(PosterFailure.DecodeError) }
@@ -300,7 +300,7 @@ class VipsPosterShrinker(
 
   /** The bounded JDK decode (pixel cap + subsampled read). */
   private def javaDecode(file: Path): Either[String, BufferedImage] =
-    Try(PosterDecode.fromFile(file.toFile)).toOption.flatten.map(OgCardRenderer.coverSlot).toRight(PosterFailure.DecodeError)
+    tools.FileRead.of(PosterDecode.fromFile(file.toFile)).flatten.map(OgCardRenderer.coverSlot).toRight(PosterFailure.DecodeError)
 }
 
 object VipsPosterShrinker {
@@ -329,11 +329,11 @@ object VipsPosterShrinker {
   def newGate(): PosterDecodeGate = new PosterDecodeGate(permits = 1)
 
   /** True when `file` starts like an image format vips reads. */
-  private[sharecards] def knownFormat(file: Path): Boolean = Try {
+  private[sharecards] def knownFormat(file: Path): Boolean = tools.FileRead.of {
     val head = Using.resource(Files.newInputStream(file))(_.readNBytes(12))
     isJpeg(head) || (at(head, 0, "RIFF") && at(head, 8, "WEBP")) ||
       VipsPosterShrinker.Signatures.exists { case (offset, ascii) => at(head, offset, ascii) }
-  }.getOrElse(false)
+  }.exists(identity)
 
   private def isJpeg(head: Array[Byte]): Boolean = head.length >= 2 && (head(0) & 0xff) == 0xff && (head(1) & 0xff) == 0xd8
 
@@ -414,7 +414,7 @@ class ShareCardPosters(store: ShareCardStore, download: PosterDownload, shrinker
   private def cached(filmId: String, candidates: Seq[String]): Option[(String, BufferedImage)] = {
     val path = store.posterPath(filmId)
     ShareCardPosters.cachedUrl(store.version(path), candidates)
-      .flatMap(url => Try(Option(ImageIO.read(path.toFile))).toOption.flatten.map(url -> _))
+      .flatMap(url => tools.FileRead.of(ImageIO.read(path.toFile)).map(url -> _))
   }
 
   /** `url`'s poster — the first of its renditions that downloads, shrinks AND encodes — cached, or

@@ -42,6 +42,18 @@ class ReviewWhySpec extends AnyFlatSpec with Matchers with tools.ScratchDirector
       .why("pl", vetoed.id)(FakeRequest())) shouldBe NOT_FOUND
   }
 
+  it should "say a failed decisions read, not 404 as if the cluster were gone" in {
+    val unreadable = new ReviewSource {
+      export ReviewSource.empty.{decisions as _, *}
+      def decisions(unmatchedOnly: Boolean): Seq[services.identity.measures.ResolverDecision] = throw new IllegalStateException("mirror down")
+    }
+    val pages = new ReviewPages(Helpers.stubControllerComponents(), Mode.Dev, Map(Country.Poland -> unreadable),
+      new ReviewAnswers(new InMemoryReviewAnswerStore), tempFile("labels", ".tsv"), Clock.fixed(ProdReviewSample.newestSlot, ZoneOffset.UTC))
+    val result = pages.why("pl", "any-cluster")(FakeRequest())
+    status(result) shouldBe INTERNAL_SERVER_ERROR
+    contentAsString(result) should include("mirror down")
+  }
+
   "an evidence line" should "read as its feature and its signed weight" in {
     Contribution.parse("director=same_person +4.22") shouldBe Contribution("director=same_person", 4.22, "director=same_person +4.22")
     Contribution.parse("year.delta=31 -7.77").isFor shouldBe false

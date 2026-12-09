@@ -137,7 +137,7 @@ final class ServiceTags(collection: Option[MongoCollection[Document]]) extends L
     ) { documents =>
       documents.foreach { document =>
         Option(document.getString("service")).foreach { service =>
-          val loaded = Try(document.getList("tags", classOf[String])).toOption.flatMap(Option(_))
+          val loaded = tools.BsonField.of(document.getList("tags", classOf[String]))
             .map(_.asScala.toSet).getOrElse(Set.empty[String])
           if (loaded.nonEmpty) tags.put(service, loaded) else tags.remove(service)
         }

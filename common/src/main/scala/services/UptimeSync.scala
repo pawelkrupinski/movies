@@ -134,16 +134,16 @@ private[services] object UptimeSync {
       document.getInteger("successes", 0),
       document.getInteger("failures", 0),
       document.getInteger("zeroes", 0),
-      Try(document.get("durationSumMs").map(_.asNumber().longValue()).getOrElse(0L)).getOrElse(0L),
+      tools.BsonField.of(document.get("durationSumMs").map(_.asNumber().longValue())).flatten.getOrElse(0L),
       document.getInteger("durationCount", 0),
-      Try(document.getList("errors", classOf[String])).toOption.fold(Seq.empty[String])(_.asScala.toSeq),
+      tools.BsonField.of(document.getList("errors", classOf[String])).fold(Seq.empty[String])(_.asScala.toSeq),
       flag(document, "fallback"),
       flag(document, "thin"))
 
   /** A bucket's optional boolean marker (`fallback`, `thin`): false when the
    *  document predates the field. */
   private def flag(document: Document, field: String): Boolean =
-    Try(document.getBoolean(field, false)).getOrElse(false)
+    tools.BsonField.of(document.getBoolean(field, false)).exists(identity)
 
   /** The poll only needs buckets that can still change. Writes only ever land in
    *  the CURRENT 15-min slot (see `UptimeMonitor.currentBucket`), so a bucket is

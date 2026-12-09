@@ -2,8 +2,6 @@ package clients
 
 import java.util.Locale
 
-import scala.util.Try
-
 import _root_.tools.{HttpFetch, HttpStatusException}
 import play.api.libs.json.*
 
@@ -47,7 +45,7 @@ class HttpTmdbClient(
   // the identity store's normalizer, which parsed the same bodies a moment before on this thread
   // (`tools.JsonBodies`) — every reader of them takes that parse, so none stays on the thread.
   bodies: _root_.tools.JsonBodies = new _root_.tools.JsonBodies,
-) extends TmdbClient {
+) extends TmdbClient with play.api.Logging {
 
   import TmdbClient.{ApiBase, urlEncode}
 
@@ -278,8 +276,8 @@ class HttpTmdbClient(
    *  it in costs one fixture migration and removes both problems: same request count as
    *  before the feature, and the rating now arrives in the body every test already replays. */
   def fullDetails(tmdbId: Int): Option[TmdbClient.FullDetails] = authHeader.flatMap { auth =>
-    Try(httpGet(fullDetailsUrl(tmdbId), auth))
-      .toOption.map { body =>
+    _root_.tools.WarnedRead.option(logger, s"TMDB full details of $tmdbId")(httpGet(fullDetailsUrl(tmdbId), auth))
+      .map { body =>
         // Prefer the best deployment-language portrait poster from `/images` over the
         // default `poster_path` (which is whatever TMDB flags primary,
         // regardless of language or shape). This poster only ever surfaces
@@ -289,7 +287,7 @@ class HttpTmdbClient(
         // A failed `/images` read falls back to `poster_path` — the poster TMDB flags
         // primary is a real answer, so a poster hiccup never breaks the resolve.
         TmdbResponses.fullDetails(bodies.parse(body), language,
-          Try(posters(tmdbId)).toOption.flatMap(TmdbResponses.bestPortraitPosterUrl(_, language.getLanguage)))
+          _root_.tools.WarnedRead.option(logger, s"TMDB posters of $tmdbId")(posters(tmdbId)).flatMap(TmdbResponses.bestPortraitPosterUrl(_, language.getLanguage)))
       }
   }
 

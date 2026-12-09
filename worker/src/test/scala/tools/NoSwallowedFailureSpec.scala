@@ -100,6 +100,21 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("http/src/main/scala/tools/UrlHost.scala", "parsed",
       "try Some(URI.create(url)) catch { case _: IllegalArgumentException => None }") ->
       "a total read, not a swallow: only URI.create's refusal (not a URL) is none; any other throw propagates",
+    ("base/src/main/scala/tools/FileRead.scala", "of",
+      "def of[A](read: => A): Option[A] = try Option(read) catch { case _: IOException => None }") ->
+      "a total read, not a swallow: only the file system's own refusal (an absent or unreadable file) is none, which each caller acts on; any other throw propagates",
+    ("common/src/main/scala/services/titles/TitleText.scala", "codePointText",
+      "try Some(new String(Character.toChars(Integer.parseInt(digits, radix)))) catch { case _: IllegalArgumentException => None }") ->
+      "a total read, not a swallow: only the number's or the code point's own refusal is none, and the entity is then kept as the listing wrote it; any other throw propagates",
+    ("common/src/main/scala/settings/MongoMirror.scala", "databaseFromUri",
+      "(try Option(new com.mongodb.ConnectionString(uri).getDatabase) catch { case _: IllegalArgumentException => None })") ->
+      "a total read, not a swallow: only the ConnectionString's refusal of a malformed URI is none, and `MongoConnection` then applies its own required/optional handling to that URI; any other throw propagates",
+    ("common/src/main/scala/tools/HotSpotPerfData.scala", "own",
+      "val tempDir = try Some { val probe = Files.createTempFile(\"hsperf\", \"\"); try probe.getParent finally Files.delete(probe) } catch { case _: IOException => None }") ->
+      "a probe of the per-user temp directory: a file system that refuses a temp file has no perf data there, and `own` answers none for a JVM that keeps none; any other throw propagates",
+    ("web/src/main/scala/services/auth/FacebookSignedRequest.scala", "decode",
+      "try Some(Base64.getUrlDecoder.decode(segment)) catch { case _: IllegalArgumentException => None }") ->
+      "a total read, not a swallow: only the decoder's refusal of a segment that is not base64url is none, which the caller refuses as a malformed signed_request; any other throw propagates",
     ("http/src/main/scala/tools/WarnedRead.scala", "option",
       "case NonFatal(e) =>") ->
       "the one policy helper for a read whose caller treats a failure as nothing held: the failure is logged at WARN with its cause",
@@ -133,24 +148,6 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("scrapers/src/main/scala/services/cinemas/pl/BiletynaClient.scala", "fromNationalFeed",
       "catch { case e: Exception =>") ->
       "None is not 'no screenings' but 'read the venue's own place page instead', which still propagates its own failure",
-    ("common/src/main/scala/services/UptimeSync.scala", "storedBucket",
-      "Try(document.getList(\"errors\", classOf[String])).toOption.fold(Seq.empty[String])(_.asScala.toSeq),") ->
-      "an optional field's default while decoding one document: absent on documents written before the field existed",
-    ("common/src/main/scala/services/UptimeSync.scala", "storedBucket",
-      "Try(document.get(\"durationSumMs\").map(_.asNumber().longValue()).getOrElse(0L)).getOrElse(0L),") ->
-      "an optional field's default while decoding one document: absent on documents written before the field existed",
-    ("common/src/main/scala/services/UptimeSync.scala", "flag",
-      "Try(document.getBoolean(field, false)).getOrElse(false)") ->
-      "an optional field's default while decoding one document: absent on documents written before the field existed",
-    ("common/src/main/scala/services/fallback/FallbackStore.scala", "instant",
-      "active              = Try(document.getBoolean(\"active\", false)).getOrElse(false),") ->
-      "an optional field's default while decoding one document: absent on documents written before the field existed",
-    ("common/src/main/scala/services/fallback/FallbackStore.scala", "instant",
-      "consecutiveFailures = Try(document.getInteger(\"consecutiveFailures\", 0)).getOrElse(0),") ->
-      "an optional field's default while decoding one document: absent on documents written before the field existed",
-    ("common/src/main/scala/services/fallback/FallbackStore.scala", "instant",
-      "failedRuns          = Try(document.getInteger(\"failedRuns\", 0)).getOrElse(0),") ->
-      "an optional field's default while decoding one document: absent on documents written before the field existed",
     ("common/src/main/scala/services/tasks/MongoTaskQueue.scala", "amendWaiting",
       "case exception =>") ->
       "false files the re-try as not upgraded — which a failed amend is (the mode never reached the task); logged at WARN",
@@ -162,9 +159,6 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
       "None is an idle poll: the worker claims again on its next poll, and nothing is decided from it",
     ("common/src/main/scala/services/tasks/MongoTaskQueue.scala", "dropRetiredTypes", "Try {") ->
       "a failed sweep decides nothing: the retired rows wait for the next reaper pass, logged at WARN",
-    ("common/src/main/scala/services/titles/rules/TitleRule.scala", "compiled",
-      "try Some(new Regex(pattern)) catch { case NonFatal(_) => None }") ->
-      "an invalid (half-typed) pattern disables only its own rule, and is surfaced to the editor through patternValid",
     ("worker/src/main/scala/tools/ResidentialProxyProbe.scala", "statusThrough",
       "case e: IOException =>") ->
       "a health probe: a port that cannot be reached IS the answer (no status, so the probe fails), logged at DEBUG",
@@ -198,30 +192,9 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("scrapers/src/main/scala/services/cinemas/uk/VistaAuthHarvester.scala", "meteredBrowserHtml",
       "case NonFatal(e) =>") ->
       "no token: the failure is metered here, and Odeon then throws for want of a token, which falls back to flicks",
-    ("worker/src/main/scala/services/metrics/worker/JvmVitalsSampler.scala", "sample",
-      "val committed = parseCommittedByCategory(Try(readNmtSummary()).getOrElse(\"\"))") ->
-      "/proc and NMT exist only on Linux with -XX:NativeMemoryTracking; elsewhere the gauges stay unset",
-    ("worker/src/main/scala/services/metrics/worker/JvmVitalsSampler.scala", "sample",
-      "val rss = parseVmRssBytes(Try(readProcStatus()).getOrElse(\"\"))") ->
-      "/proc and NMT exist only on Linux with -XX:NativeMemoryTracking; elsewhere the gauges stay unset",
-    ("worker/src/main/scala/services/metrics/worker/JvmVitalsSampler.scala", "readProcSelfStatus",
-      "Try(new String(Files.readAllBytes(Paths.get(\"/proc/self/status\")), StandardCharsets.UTF_8)).getOrElse(\"\")") ->
-      "/proc and NMT exist only on Linux with -XX:NativeMemoryTracking; elsewhere the gauges stay unset",
     ("worker/src/main/scala/services/schedule/ScheduledRunStore.scala", "claim",
       "case exception =>") ->
       "fail-closed on purpose: an unclaimable occurrence is skipped rather than risk a double run; the next occurrence claims afresh",
-    ("worker/src/main/scala/services/sharecards/PosterPipeline.scala", "vips",
-      "if (VipsPosterShrinker.knownFormat(file)) Left(VipsPosterShrinker.failure(child.exitValue(), Try(Files.readString(log)).getOrElse(\"\")))") ->
-      "the vips log only decorates a failure already being returned",
-    ("worker/src/main/scala/services/sharecards/PosterPipeline.scala", "knownFormat",
-      "private[sharecards] def knownFormat(file: Path): Boolean = Try {") ->
-      "false routes the file to the JDK decoder, which reports its own failure",
-    ("worker/src/main/scala/services/sharecards/ShareCardStore.scala", "usable",
-      "def usable: Boolean = Try {") ->
-      "a JVM with no share-card mount runs without share cards — the documented meaning of false",
-    ("worker/src/main/scala/services/sharecards/ShareCardStore.scala", "deleteFilm",
-      "case (path, kind) if Try(Files.getLastModifiedTime(path).toInstant.isBefore(olderThan)).getOrElse(false) && deletePath(path) => kind") ->
-      "a file whose age cannot be read is not deleted — the safe direction for a janitor",
     ("worker/src/main/scala/services/sharecards/ShareCardStore.scala", "deletePath",
       "catch { case _: NoSuchFileException => false; case _: IOException => false }") ->
       "a file that could not be deleted is reported as not deleted, which is what happened",

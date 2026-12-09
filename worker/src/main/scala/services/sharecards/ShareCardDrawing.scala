@@ -82,7 +82,7 @@ final class ShareCardDrawing(store: ShareCardStore, posters: ShareCardPosters, m
   private def onBase(next: ShareCardInputs, first: Boolean, commit: Commit): Option[String] = {
     val path = store.basePath(next.filmId)
     store.version(path).flatMap(v => next.posterUrls.find(url => next.baseVersion(Some(url)) == v))
-      .flatMap(url => Try(Option(ImageIO.read(path.toFile))).toOption.flatten.map(url -> _))
+      .flatMap(url => tools.FileRead.of(ImageIO.read(path.toFile)).map(url -> _))
       .map { case (url, base) =>
         metrics.renderPath(ShareCardMetrics.Path.BaseHit)
         writeCard(next, OgCardRenderer.withBadges(base, slot(next, hasPoster = true), next.badges), next.version(Some(url)), first, commit)

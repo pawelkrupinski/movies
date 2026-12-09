@@ -65,9 +65,9 @@ final class ReviewReads(sources: Map[Country, ReviewSource]) {
     (clusters.sortBy { case (_, i) => order(i.id) }, errors)
   }
 
-  /** The cluster `id` of `country`'s decisions: none when it is not there or they could not be read. */
-  def cluster(country: Country, id: String): Option[ReviewCluster] =
-    Try(sourceOf(country).decisions(unmatchedOnly = false)).toOption.flatMap(_.iterator.map(ReviewCluster.of(country, _)).find(_.id == id))
+  /** The cluster `id` of `country`'s decisions: none when it is not there, the failure when they could not be read. */
+  def cluster(country: Country, id: String): Try[Option[ReviewCluster]] =
+    Try(sourceOf(country).decisions(unmatchedOnly = false)).map(_.iterator.map(ReviewCluster.of(country, _)).find(_.id == id))
 
   /** The cards of `shown`, each country's built from its own source on its own thread. */
   def cards(shown: Seq[(ReviewCluster, Option[Instant])], labels: Seq[LabelRow], index: ReviewAnswers.Index): Seq[ReviewCard] = {

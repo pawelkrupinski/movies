@@ -58,11 +58,11 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
 
   /** True when this process can write the directory — false in a test or dev JVM with no mount,
    *  which then runs without share cards. */
-  def usable: Boolean = Try {
+  def usable: Boolean = tools.FileRead.of {
     Files.createDirectories(posters)
     Files.createDirectories(bases)
     Files.isDirectory(root) && Files.isWritable(root) && Files.isWritable(posters) && Files.isWritable(bases)
-  }.getOrElse(false)
+  }.exists(identity)
 
   def cardPath(filmId: String): Path   = root.resolve(ShareCardFile.name(filmId))
   def basePath(filmId: String): Path   = bases.resolve(ShareCardFile.name(filmId))
@@ -71,7 +71,7 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
   def cityCardPath(city: models.City): Path = root.resolve(city.shareImage)
 
   /** When the file at `path` was last written, or None when it is absent. */
-  def written(path: Path): Option[Instant] = Try(Files.getLastModifiedTime(path).toInstant).toOption
+  def written(path: Path): Option[Instant] = tools.FileRead.of(Files.getLastModifiedTime(path).toInstant)
 
   /** Mark the file at `path` written now without rewriting it — a re-render that would draw the
    *  same picture. False when it is gone. */
@@ -93,7 +93,7 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
   /** The stamp [[stamped]] wrote into the file at `path`, as its `key=value` fields; empty for a file with none. An
    *  absent or unreadable card reads as unstamped, which re-renders it — the costly-but-safe direction. */
   private def stamp(path: Path): Map[String, String] =
-    Try(Using.resource(Files.newInputStream(path))(_.readNBytes(StampReadBytes))).toOption
+    tools.FileRead.of(Using.resource(Files.newInputStream(path))(_.readNBytes(StampReadBytes)))
       .flatMap(leadingComment).filter(_.startsWith(StampPrefix))
       .fold(Map.empty[String, String])(_.stripPrefix(StampPrefix).split(';').toSeq.flatMap(_.split("=", 2) match {
         case Array(key, value) => Some(key -> value)
@@ -118,10 +118,10 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
   /** The file at `path`, listed in a directory of `kind`'s: None for anything not a regular file, or gone. */
   private def storedFile(path: Path, kind: String): Option[StoredFile] = {
     val name = path.getFileName.toString
-    Try {
+    tools.FileRead.of {
       Option.when(Files.isRegularFile(path))(StoredFile(path, name, if (kind == Kind.Card && isCityCard(name)) Kind.City else kind,
         temp = name.endsWith(TempSuffix), bytes = Files.size(path), modified = Files.getLastModifiedTime(path).toInstant))
-    }.toOption.flatten
+    }.flatten
   }
 
   /** The lock file a card write to `target` holds (see [[writeAtomically]]). */
@@ -209,7 +209,7 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
    *  deleted. */
   def deleteFilm(filmId: String, olderThan: Instant): Seq[String] =
     Seq(cardPath(filmId) -> Kind.Card, basePath(filmId) -> Kind.Base, posterPath(filmId) -> Kind.Poster).collect {
-      case (path, kind) if Try(Files.getLastModifiedTime(path).toInstant.isBefore(olderThan)).getOrElse(false) && deletePath(path) => kind
+      case (path, kind) if written(path).exists(_.isBefore(olderThan)) && deletePath(path) => kind
     }
 
   private def deletePath(path: Path): Boolean =
@@ -328,8 +328,8 @@ object ShareCardRoom {
   /** The room on the volume holding `root`. A volume that cannot be asked reads as roomy: the
    *  budget still holds, and a stat failing must not stop every render. */
   def onVolumeOf(root: Path, minimumFree: settings.ShareCardMinimumFree, refused: String => Unit): ShareCardRoom =
-    new ShareCardRoom(minimumFree.bytes, () => Try(Files.getFileStore(root).getUsableSpace).getOrElse(Long.MaxValue), refused)
+    new ShareCardRoom(minimumFree.bytes, () => tools.FileRead.of(Files.getFileStore(root).getUsableSpace.longValue).getOrElse(Long.MaxValue), refused)
 
   /** The volume's total size, for the gauge beside the free bytes. */
-  def volumeSize(root: Path): Option[Long] = Try(Files.getFileStore(root).getTotalSpace).toOption
+  def volumeSize(root: Path): Option[Long] = tools.FileRead.of(Files.getFileStore(root).getTotalSpace.longValue)
 }
