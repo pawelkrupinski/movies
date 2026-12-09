@@ -47,7 +47,7 @@ Eight steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a 
           tree `agentctl land` refuses); UNCHECKED when git cannot say
 A rebase or rules FAIL ends the checks there: the gates, ratchets and lints are SKIPped (`refused already`), so a refusal the cheap
 steps find comes back in seconds, never after the lints' wait on sbt; the tree step still runs.
-A refusal names what failed (scripts/lib/precheck_refusals.py): agentctl's NOT LANDED line quotes a refused step's first two lines
+A refusal names what failed (scripts/lib/pre_push_hook/precheck_refusals.py): agentctl's NOT LANDED line quotes a refused step's first two lines
 that are not noise, so each step's detail starts with the entries -- a ratchet's `<heading>: <kind and key>`, an sbt step's
 `failing specs:` and failing tests, a self-test run's table rows, a conflict's files -- and drops the hook's chatter.
 Last line: `PRECHECK PASS (<n> s)`, `PRECHECK FAIL: <steps> (<n> s)` or `PRECHECK UNCHECKED: <steps> (<n> s)`.
@@ -70,7 +70,7 @@ from processes import machine  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
-from precheck_refusals import refusal_detail, script_test_detail, touches_script_roots  # noqa: E402
+from pre_push_hook.precheck_refusals import refusal_detail, script_test_detail, touches_script_roots  # noqa: E402
 
 TOOL = "land-precheck"
 PURPOSE = "The fast precheck: before `agentctl land` queues a change, the cheap reasons the landing check would reject it, here"

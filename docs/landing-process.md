@@ -239,7 +239,7 @@ leading landing reds.
 **A refusal names what failed** (2026-12-09). agentctl's `NOT LANDED` line quotes a refused step's first two lines that
 are not noise (`hookoutput.precheck_reason`); the 12-03 logs showed those two were the hook's `pre-push --checks-only: the
 red gate is not judged` line and a frozen-rows WARN, with the failing entry 15 lines below. The pure
-`scripts/lib/precheck_refusals.py` now puts the entries first, one line each: a ratchet's refusal as `<heading>: <kind
+`scripts/lib/pre_push_hook/precheck_refusals.py` now puts the entries first, one line each: a ratchet's refusal as `<heading>: <kind
 and key>` (`COMPLEXITY GREW past test/resources/complexity-baseline.tsv: cyclomatic scrapers/A.scala:A.run: 11, past the
 limit 10 (no baseline row)`), an sbt failure as `failing specs: a.ASpec, b.BSpec` then each failing test with its message,
 a self-test failure as its table rows, a rebase conflict as its files, a tree FAIL as its files; the hook's chatter and

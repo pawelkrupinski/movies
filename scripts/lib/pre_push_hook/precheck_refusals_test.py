@@ -7,8 +7,8 @@ import os
 import sys
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import precheck_refusals as r  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from pre_push_hook import precheck_refusals as r  # noqa: E402
 
 CYAN, YELLOW, OFF = "\x1b[36m", "\x1b[33m", "\x1b[0m"
 RATCHET_LOG = f"""    WARN frozen-rows: 2 frozen ratchet row(s) in 1 file(s) this push touches did not fall
