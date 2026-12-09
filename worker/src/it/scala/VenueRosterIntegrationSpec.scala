@@ -1,7 +1,7 @@
 package services.movies
 
 import _root_.integration.MongoMovieStores
-import models.{CinemaShowing, Country, KinoEtiuda, Showtime, SourceData, UkRoster}
+import models.{CinemaShowing, Country, FilmId, KinoEtiuda, Showtime, SourceData, UkRoster}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 

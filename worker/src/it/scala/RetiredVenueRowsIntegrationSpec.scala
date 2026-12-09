@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import _root_.integration.MongoMovieStores
 import tools.SpecTimeouts
 
@@ -33,8 +35,8 @@ class RetiredVenueRowsIntegrationSpec extends AnyFlatSpec with Matchers with too
       // The rows are written now, as the real clock's rows are: the sweep's grace period is judged against them.
       val written = java.time.Clock.systemUTC().instant()
       def seed(filmId: String, slotKey: String): Unit = {
-        screenings.upsertSlot(filmId, slotKey, ListedShowtimes(tomorrow, None), written)
-        slots.upsertSlot(filmId, slotKey, SourceData(title = Some(filmId)), written)
+        screenings.upsertSlot(FilmId(filmId), slotKey, ListedShowtimes(tomorrow, None), written)
+        slots.upsertSlot(FilmId(filmId), slotKey, SourceData(title = Some(filmId)), written)
       }
       try {
         live.foreach(c => seed("live|2026", CinemaShowing(c, "live").displayName))
@@ -49,7 +51,7 @@ class RetiredVenueRowsIntegrationSpec extends AnyFlatSpec with Matchers with too
             Updates.set("updatedAt", java.util.Date.from(java.time.Instant.now().minusSeconds(2 * 86400)))).toFuture(), SpecTimeouts.Io)
         }
         seed("fresh|2026", s"$Retired${CinemaShowing.Separator}fresh")
-        val freshIds = Set(SlotKeyed.idOf("fresh|2026", s"$Retired${CinemaShowing.Separator}fresh"))
+        val freshIds = Set(SlotKeyed.idOf(FilmId("fresh|2026"), s"$Retired${CinemaShowing.Separator}fresh"))
 
         val screeningIdsBefore = screenings.rowIdsChecked().required
         val slotIdsBefore      = slots.rowIdsChecked().required
@@ -60,7 +62,7 @@ class RetiredVenueRowsIntegrationSpec extends AnyFlatSpec with Matchers with too
 
         screenings.rowIdsChecked() shouldBe tools.ReadOutcome.Answered(screeningIdsBefore.filterNot(RetiredVenueRows.venueOf(_) == Retired) ++ freshIds)
         slots.rowIdsChecked()      shouldBe tools.ReadOutcome.Answered(slotIdsBefore.filterNot(RetiredVenueRows.venueOf(_) == Retired) ++ freshIds)
-        screenings.findForFilmChecked("other|2025") shouldBe
+        screenings.findForFilmChecked(FilmId("other|2025")) shouldBe
           tools.ReadOutcome.Answered(Map(CinemaShowing(KinoEtiuda, "other").displayName -> tomorrow))
 
         RetiredVenueRows.sweep(Some(screenings), Some(slots), VenueRoster.venuesOf(Country.Poland), now = java.time.Instant.now()) shouldBe

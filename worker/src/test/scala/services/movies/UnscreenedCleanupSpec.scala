@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import models.StoredMovieRecord
 
 import tools.SpecClock.given
@@ -140,7 +142,7 @@ class UnscreenedCleanupSpec extends AnyFlatSpec with Matchers {
     // makes the two views disagree.
     val (repository, slots) = splitRepository(Seq(("Filipinana", Some(2026), mkRecord("tt9", Map.empty))))
     val cache = HydratedMovieCache.over(repository)
-    slots.upsertSlot(filmId("Filipinana", Some(2026)), Helios.displayName, cinemaSlot("Filipinana"), _root_.tools.SpecClock.PinnedInstant)
+    slots.upsertSlot(FilmId(filmId("Filipinana", Some(2026))), Helios.displayName, cinemaSlot("Filipinana"), _root_.tools.SpecClock.PinnedInstant)
 
     val removed = new UnscreenedCleanup(cache, repository, scheduler = tools.DaemonExecutors.scheduler("unscreened-cleanup"), clock = tools.SpecClock.Pinned).removeUnscreened()
 

@@ -1,5 +1,7 @@
 package services
 
+import models.FilmId
+
 import _root_.integration.MongoMovieStores
 import tools.SpecTimeouts
 
@@ -51,7 +53,7 @@ class ChangeStreamReplySizeIntegrationSpec extends AnyFlatSpec with Matchers wit
         val start = java.time.LocalDateTime.parse("2031-06-12T10:00")
         val rows  = 240
         // ~20 KB a row: a presale's 150 showtimes, each with its booking link.
-        screenings.replaceFilm("presale|2031", (1 to rows).map { v =>
+        screenings.replaceFilm(FilmId("presale|2031"), (1 to rows).map { v =>
           s"Venue $v Cinema␟presale" -> ListedShowtimes((1 to 150).map(n => Showtime(start.plusMinutes(n * 37L + v),
             bookingUrl = Some(s"https://tickets.example.com/venue-$v/showtime/$n?seats=select&format=imax"))), None)
         }.toMap, _root_.tools.SpecClock.PinnedInstant)

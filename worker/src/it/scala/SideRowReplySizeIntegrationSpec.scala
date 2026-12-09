@@ -1,5 +1,7 @@
 package services
 
+import models.FilmId
+
 import _root_.integration.MongoMovieStores
 import tools.SpecTimeouts
 
@@ -55,16 +57,16 @@ class SideRowReplySizeIntegrationSpec extends AnyFlatSpec with Matchers with too
         s"Venue $v Cinema 16␟verity" -> ListedShowtimes((1 to 14).map(n => Showtime(start.plusHours(n * 9L + v % 7),
           bookingUrl = Some(s"https://tickets.example-cinemas.com/purchase/venue-$v/showtime/${v * 100 + n}?format=standard&seats=select"))), None)
       }.toMap
-      screenings.replaceFilm("verity|2026", listed, _root_.tools.SpecClock.PinnedInstant)
-      slots.replaceFilm("verity|2026", listed.keys.map(k => k -> SourceData(title = Some("Verity"), rawTitle = Some("VERITY"),
+      screenings.replaceFilm(FilmId("verity|2026"), listed, _root_.tools.SpecClock.PinnedInstant)
+      slots.replaceFilm(FilmId("verity|2026"), listed.keys.map(k => k -> SourceData(title = Some("Verity"), rawTitle = Some("VERITY"),
         releaseYear = Some(2026), director = Seq("Michael Showalter"), cast = Seq("Anne Hathaway", "Dakota Johnson", "Josh Hartnett"),
         posterUrl = Some(s"https://images.example-cinemas.com/posters/verity-${k.length}.jpg"),
         filmUrl = Some(s"https://www.example-cinemas.com/movies/verity-${k.hashCode.abs}"))).toMap, _root_.tools.SpecClock.PinnedInstant)
       replies.reset()
-      screenings.findListedForFilmChecked("verity|2026").answered.map(_.size) shouldBe Some(Venues)
-      screenings.findForFilmsChecked(Set("verity|2026")).answered.map(_.values.map(_.size).sum) shouldBe Some(Venues)
-      slots.findForFilmChecked("verity|2026").answered.map(_.size) shouldBe Some(Venues)
-      slots.findForFilmsChecked(Set("verity|2026")).answered.map(_.values.map(_.size).sum) shouldBe Some(Venues)
+      screenings.findListedForFilmChecked(FilmId("verity|2026")).answered.map(_.size) shouldBe Some(Venues)
+      screenings.findForFilmsChecked(Set(FilmId("verity|2026"))).answered.map(_.values.map(_.size).sum) shouldBe Some(Venues)
+      slots.findForFilmChecked(FilmId("verity|2026")).answered.map(_.size) shouldBe Some(Venues)
+      slots.findForFilmsChecked(Set(FilmId("verity|2026"))).answered.map(_.values.map(_.size).sum) shouldBe Some(Venues)
       info(s"largest replies: screenings ${replies.of("screenings")} B, movie_slots ${replies.of("movie_slots")} B")
       replies.of("screenings") should (be > 0L and be <= MaxReply)
       replies.of("movie_slots") should (be > 0L and be <= MaxReply)
@@ -83,11 +85,11 @@ class SideRowReplySizeIntegrationSpec extends AnyFlatSpec with Matchers with too
         s"Venue $v Cinema 24\u241fpresale" -> ListedShowtimes((1 to 500).map(n => Showtime(start.plusMinutes(n * 15L + v),
           bookingUrl = Some(s"https://tickets.example.com/venue-$v/$n"))), None)
       }.toMap
-      screenings.replaceFilm("presale|2031", listed, _root_.tools.SpecClock.PinnedInstant)
+      screenings.replaceFilm(FilmId("presale|2031"), listed, _root_.tools.SpecClock.PinnedInstant)
       replies.reset()
-      screenings.findListedForFilmChecked("presale|2031").answered.map(_.size) shouldBe Some(listed.size)
-      screenings.findForFilmsChecked(Set("presale|2031")).answered.map(_.values.map(_.size).sum) shouldBe Some(listed.size)
-      screenings.findAtCinemasChecked("presale|2031", (1 to 400).map(v => s"Venue $v Cinema 24").toSet).answered.map(_.size) shouldBe Some(listed.size)
+      screenings.findListedForFilmChecked(FilmId("presale|2031")).answered.map(_.size) shouldBe Some(listed.size)
+      screenings.findForFilmsChecked(Set(FilmId("presale|2031"))).answered.map(_.values.map(_.size).sum) shouldBe Some(listed.size)
+      screenings.findAtCinemasChecked(FilmId("presale|2031"), (1 to 400).map(v => s"Venue $v Cinema 24").toSet).answered.map(_.size) shouldBe Some(listed.size)
       info(s"largest presale reply: ${replies.of("screenings")} B")
       replies.of("screenings") should (be > 0L and be <= 512L * 1024)
     } finally { Await.result(db.drop().toFuture(), SpecTimeouts.Io); client.close() }
@@ -97,12 +99,12 @@ class SideRowReplySizeIntegrationSpec extends AnyFlatSpec with Matchers with too
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "rowsize-forget") { db =>
       val screenings = MongoMovieStores.screenings(db)
       val rows = Map("Venue 1 Cinema\u241ffilm" -> ListedShowtimes(Seq(Showtime(java.time.LocalDateTime.parse("2031-06-12T10:00"), None)), None))
-      Seq("deleted", "emptied", "pruned").foreach(film => screenings.replaceFilm(film, rows, _root_.tools.SpecClock.PinnedInstant))
-      Seq("deleted", "emptied", "pruned").foreach(film => withClue(film)(screenings.knowsRowsOf(film) shouldBe true))
-      screenings.deleteFilm("deleted")
-      screenings.replaceFilm("emptied", Map.empty, _root_.tools.SpecClock.PinnedInstant)
-      screenings.deleteFilms(Set("pruned"))
-      Seq("deleted", "emptied", "pruned").foreach(film => withClue(film)(screenings.knowsRowsOf(film) shouldBe false))
+      Seq("deleted", "emptied", "pruned").foreach(film => screenings.replaceFilm(FilmId(film), rows, _root_.tools.SpecClock.PinnedInstant))
+      Seq("deleted", "emptied", "pruned").foreach(film => withClue(film)(screenings.knowsRowsOf(FilmId(film)) shouldBe true))
+      screenings.deleteFilm(FilmId("deleted"))
+      screenings.replaceFilm(FilmId("emptied"), Map.empty, _root_.tools.SpecClock.PinnedInstant)
+      screenings.deleteFilms(Set(FilmId("pruned")))
+      Seq("deleted", "emptied", "pruned").foreach(film => withClue(film)(screenings.knowsRowsOf(FilmId(film)) shouldBe false))
     }
   }
 }

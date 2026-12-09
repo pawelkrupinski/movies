@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import _root_.integration.MongoMovieStores
 import java.util.concurrent.atomic.AtomicReference
 import modules.moviestore.{MongoMovies, MovieStoreTuning}
@@ -117,9 +119,9 @@ class RepositoryWriteFailureIntegrationSpec extends AnyFlatSpec with Matchers wi
       val viewScreenings = new MongoScreeningsRepository(Some(viewDb), writeMetrics = metrics, stopwatch = _root_.tools.Stopwatch.System)
 
       viewSlots.deleteRows(Set("__repository-delete-failure-sentinel__␟Multikino")) shouldBe 0L
-      viewSlots.deleteFilms(Set("__repository-delete-failure-sentinel__")) shouldBe 0L
+      viewSlots.deleteFilms(Set(FilmId("__repository-delete-failure-sentinel__"))) shouldBe 0L
       viewScreenings.deleteRows(Set("__repository-delete-failure-sentinel__␟Multikino")) shouldBe 0L
-      viewScreenings.deleteFilms(Set("__repository-delete-failure-sentinel__")) shouldBe 0L
+      viewScreenings.deleteFilms(Set(FilmId("__repository-delete-failure-sentinel__"))) shouldBe 0L
 
       metrics.failures.get.map(f => f._1 -> f._2) shouldBe Vector(
         SlotsRepository.Collection -> "deleteRows", SlotsRepository.Collection -> "deleteFilms",
