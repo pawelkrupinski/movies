@@ -1,5 +1,7 @@
 package services
 
+import services.movies.ChangeStreamId
+
 import services.tasks.WorkerId
 
 import models.FilmId
@@ -256,7 +258,7 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
       ledger.record("Kino Gone", services.closure.LedgerEntry(services.closure.LedgerKind.SourceDropped, Far, "evidence")); ledger.entries(); ledger.withdraw("Kino Gone")
       val fingerprints = new MongoVenueSlotFingerprints(db)
       fingerprints.update((1L to 10L).toSet, Set.empty); fingerprints.update(Set(11L), Set(1L)); fingerprints.all()
-      val token = new ChangeStreamResumeToken("movies", new MongoResumeTokenStore(db), stopwatch = _root_.tools.Stopwatch.System)
+      val token = new ChangeStreamResumeToken(ChangeStreamId("movies"), new MongoResumeTokenStore(db), stopwatch = _root_.tools.Stopwatch.System)
       token.advance(new org.bson.BsonDocument("_data", new org.bson.BsonString("826A")), token.generation)
       token.save(force = true)
       token.load().answered shouldBe defined

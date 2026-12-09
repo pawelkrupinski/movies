@@ -24,22 +24,22 @@ import play.api.Logging
  */
 trait ResumeTokenStore {
   /** The saved position: absent when none was saved, FAILED when it could not be read. */
-  def load(streamId: String): tools.ReadOutcome[BsonDocument]
+  def load(streamId: ChangeStreamId): tools.ReadOutcome[BsonDocument]
   /** Save `token` as the stream's position; `synchronously` waits for the write (a clean
    *  shutdown), otherwise it is fire-and-forget. Completes once the write has landed or failed
    *  (a failure is logged here, never handed on): what a [[clear]] must wait for. */
-  def save(streamId: String, token: BsonDocument, synchronously: Boolean): scala.concurrent.Future[Unit]
+  def save(streamId: ChangeStreamId, token: BsonDocument, synchronously: Boolean): scala.concurrent.Future[Unit]
   /** Forget the stream's position, so the next open starts at "now". */
-  def clear(streamId: String): Unit
+  def clear(streamId: ChangeStreamId): Unit
 }
 
 object ResumeTokenStore {
   /** Keeps nothing: every open starts at "now". */
   val Ephemeral: ResumeTokenStore = new ResumeTokenStore {
-    def load(streamId: String): tools.ReadOutcome[BsonDocument] = tools.ReadOutcome.none(s"$streamId resume token (not persisted)")
-    def save(streamId: String, token: BsonDocument, synchronously: Boolean): scala.concurrent.Future[Unit] =
+    def load(streamId: ChangeStreamId): tools.ReadOutcome[BsonDocument] = tools.ReadOutcome.none(s"$streamId resume token (not persisted)")
+    def save(streamId: ChangeStreamId, token: BsonDocument, synchronously: Boolean): scala.concurrent.Future[Unit] =
       scala.concurrent.Future.unit
-    def clear(streamId: String): Unit = ()
+    def clear(streamId: ChangeStreamId): Unit = ()
   }
 
   /** The positions in `database`, or none kept where there is no database. */
@@ -52,22 +52,22 @@ final class MongoResumeTokenStore(database: MongoDatabase) extends ResumeTokenSt
   private lazy val coll: MongoCollection[Document] =
     database.getCollection[Document]("change_stream_tokens").withWriteConcern(WriteConcern.W1.withJournal(false))
 
-  def load(streamId: String): tools.ReadOutcome[BsonDocument] =
-    tools.MongoRead.one(s"$streamId resume token", 5.seconds)(coll.find(Filters.eq("_id", streamId)).headOption())
+  def load(streamId: ChangeStreamId): tools.ReadOutcome[BsonDocument] =
+    tools.MongoRead.one(s"$streamId resume token", 5.seconds)(coll.find(Filters.eq("_id", streamId.value)).headOption())
       .flatMap(_.get("token").fold[tools.ReadOutcome[BsonDocument]](tools.ReadOutcome.none(s"$streamId resume token"))(
         token => tools.ReadOutcome.Answered(token.asDocument())))
 
-  def save(streamId: String, token: BsonDocument, synchronously: Boolean): scala.concurrent.Future[Unit] = {
-    val write = coll.replaceOne(Filters.eq("_id", streamId),
-      Document("_id" -> streamId, "token" -> token), new ReplaceOptions().upsert(true)).toFuture()
+  def save(streamId: ChangeStreamId, token: BsonDocument, synchronously: Boolean): scala.concurrent.Future[Unit] = {
+    val write = coll.replaceOne(Filters.eq("_id", streamId.value),
+      Document("_id" -> streamId.value, "token" -> token), new ReplaceOptions().upsert(true)).toFuture()
       .transform(outcome => { outcome.failed.foreach(failed(s"save($streamId)")); scala.util.Success(()) })(
         using scala.concurrent.ExecutionContext.parasitic)
     if (synchronously) Try(Await.ready(write, 5.seconds)).failed.foreach(failed(s"save($streamId)"))
     write
   }
 
-  def clear(streamId: String): Unit =
-    Try(Await.result(coll.deleteOne(Filters.eq("_id", streamId)).toFuture(), 5.seconds)).failed.foreach(failed(s"clear($streamId)"))
+  def clear(streamId: ChangeStreamId): Unit =
+    Try(Await.result(coll.deleteOne(Filters.eq("_id", streamId.value)).toFuture(), 5.seconds)).failed.foreach(failed(s"clear($streamId)"))
 
   private def failed(what: String)(e: Throwable): Unit =
     logger.warn(s"change-stream resume token $what failed, dropped: ${e.getMessage}")

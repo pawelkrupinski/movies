@@ -105,7 +105,7 @@ trait WatchedSlotKeyedRows[Dto: ClassTag](
   /** The collection watched; `None` (no database) watches nothing. */
   protected def watchedCollection: Option[MongoCollection[Dto]]
 
-  private val resumeToken = new ChangeStreamResumeToken(collectionName, resumeTokens, stopwatch)
+  private val resumeToken = new ChangeStreamResumeToken(ChangeStreamId(collectionName), resumeTokens, stopwatch)
 
   private lazy val changes: Option[SideCollectionWatch[Dto]] =
     watchedCollection.map(c => new SideCollectionWatch(collectionName, c, filmIdOf, resumeToken, metrics, decodeFailures, stopwatch))

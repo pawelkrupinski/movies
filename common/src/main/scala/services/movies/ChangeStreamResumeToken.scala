@@ -27,7 +27,7 @@ import play.api.Logging
  * a restart's resume is deterministic.
  */
 class ChangeStreamResumeToken(
-  streamId: String,
+  streamId: ChangeStreamId,
   store:    ResumeTokenStore,
   // The owner's monotonic clock: what the save throttle times the gap since the last save on.
   stopwatch: tools.Stopwatch
@@ -160,7 +160,7 @@ object ChangeStreamResumeToken {
   /** Where stream `streamId`'s cursor opens on the saved position's `read`, after `unreadableOpens` opens in a row
    *  found it unreadable: the saved position, or "now" when none was saved -- both resetting the count. An unreadable
    *  one defers the open (the count up), until [[MaxDeferredOpens]] deferrals in a row open it at now. */
-  def opening(read: tools.ReadOutcome[BsonDocument], unreadableOpens: Int, streamId: String): Opening = read match {
+  def opening(read: tools.ReadOutcome[BsonDocument], unreadableOpens: Int, streamId: ChangeStreamId): Opening = read match {
     case tools.ReadOutcome.Answered(token) => Opening(Position.At(Some(token)), 0, None)
     case tools.ReadOutcome.Absent(_)       => Opening(Position.At(None), 0, None)
     case tools.ReadOutcome.Failed(cause) if unreadableOpens + 1 <= MaxDeferredOpens =>
