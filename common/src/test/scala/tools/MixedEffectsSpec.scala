@@ -142,4 +142,55 @@ class MixedEffectsSpec extends AnyFlatSpec with Matchers {
     operands("operand beside field") shouldBe Some("L:path")
     sites.find(_.line == marked("operand computed")).map(_.operands) shouldBe Some("")
   }
+
+  // THE CONSTRUCTION MEASURE (MixedEffects.constructionSites): the IO reached while an object or class is built
+  private val built = "tools.constructionfixture"
+  private val builtPath = "common/src/test/scala/tools/constructionfixture/Built.scala"
+  private lazy val builtSource = {
+    val dir = Paths.get(getClass.getResource("/" + built.replace('.', '/')).toURI)
+    MixedEffects.Source(builtPath, Files.list(dir).iterator.asScala.toSeq.filter(_.toString.endsWith(".class")).map(p => ClassReferences.read(Files.readAllBytes(p))))
+  }
+  private lazy val builtMarked: Map[String, Int] = {
+    val file = Seq(Paths.get(builtPath), Paths.get(builtPath.stripPrefix("common/"))).find(Files.exists(_)).get
+    Files.readAllLines(file).asScala.zipWithIndex.collect { case (line, i) if line.contains("// built: ") => line.split("// built: ")(1).trim -> (i + 1) }.toMap
+  }
+  private lazy val constructions = MixedEffects.constructionSites(Seq(builtSource), Nil)
+  private def builtAt(what: String): Seq[String] = constructions.filter(_.line == builtMarked(what)).map(_.typeName.stripPrefix(built + "."))
+
+  "a construction site" should "be every IO a type's body reaches, on its line, and nothing else" in {
+    constructions.map(_.line).toSet shouldBe builtMarked.values.toSet
+  }
+
+  it should "be a class body's val, an object's body, a private method or a forced lazy val the body calls" in {
+    builtAt("class val") shouldBe Seq("ClockAtBirth")
+    builtAt("object val") shouldBe Seq("EnvironmentAtLoad$")
+    builtAt("through a method") shouldBe Seq("LoadsInBody")
+    builtAt("forced lazy") shouldBe Seq("ForcesLazy")
+    constructions.find(_.line == builtMarked("through a method")).map(_.reaches.split(" -> ").last.stripSuffix("()")) shouldBe
+      Some("java.nio.file.Files#readAllLines")
+  }
+
+  it should "be a lambda a combinator runs at once, a pool started, a warning logged, another type built" in {
+    builtAt("combinator lambda") shouldBe Seq("MapsAtBirth")
+    builtAt("pool") shouldBe Seq("PoolAtBirth")
+    builtAt("warn log") shouldBe Seq("WarnsAtLoad$")
+    builtAt("built class") shouldBe Seq("BuildsClocked")
+    builtAt("adapter's method") shouldBe Seq("AsksSizes")
+  }
+
+  it should "charge a trait's or a parent's body to that type once, never to the classes extending it" in {
+    builtAt("trait body") shouldBe Seq("StampedAtMix")
+    builtAt("parent body") shouldBe Seq("ExistsAtBirth")
+    constructions.map(_.typeName.stripPrefix(built + ".")).filter(t => t == "MixesStamped" || t == "ExistsChild") shouldBe empty
+  }
+
+  it should "leave out a lazy val never forced, a kept lambda, a method, a kept by-name or lambda, an anonymous class, an adapter built, info logging" in {
+    val none = Set("LazyOnly", "KeepsReader", "KeepsSleeper$", "BuildsKeeper", "ReadsOnCall", "Later", "BuildsLater", "MakesAnonymous$", "FileSizes", "BuildsSizes", "Pairing", "BuildsPairing", "PairsAtBirth", "ThreadAtBirth", "ReturnsReader")
+    constructions.map(_.typeName.stripPrefix(built + ".")).filter(t => none(t) || t.contains("$anon")) shouldBe empty
+    constructions.filter(_.typeName.endsWith("WarnsAtLoad$")).map(_.line) shouldBe Seq(builtMarked("warn log"))
+  }
+
+  it should "leave out the composition roots and an adapter row's sources" in {
+    MixedEffects.constructionSites(Seq(builtSource), Seq(builtPath)) shouldBe empty
+  }
 }

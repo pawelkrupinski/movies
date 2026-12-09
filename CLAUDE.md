@@ -605,6 +605,25 @@ boot: the next unit reads afresh. Example: `val now = clock.instant(); Sweep.pla
 kept as a reviewed exception, a `clock-reads` row of `test/resources/scala-mixed-exceptions.tsv` (the same table and terms as
 the mixed methods' above): the baseline freezes none (the owner, 2026-12-09). A `repeat-reads` chain takes the same kind of row (2026-12-09).
 
+**No IO at construction** (the owner, 2026-12-09: "add ratchets and start fixing the code"; "keep going until all is fixed
+or exempted"; every JVM language, the Scala twin of the Python design lint's `import-io`): building an object -- a class's
+constructor, an object's body (its static initialiser, run at first touch), a trait's body -- reaches no IO: the clock, files,
+the network, a database, the environment, a process, a thread pool, a warning or error logged. A body that does hides a
+stateful singleton and a boot-order surprise. Move it to an explicit `start()` or a factory the composition root calls, read
+the value once at the root and pass it in, or make it a `lazy val` where reading it later is the honest meaning (a lazy val
+the body forces counts). Exempt: the composition roots (`AppLoader`, `modules.*`, a tool's `main`) and the ADAPTERS of
+"Side effects live at the leaves" -- a leaf may build its own resource (a Mongo index, a pool), and building one is no IO of
+its builder's. Measured from the class files (`sbt effectSites <sites> <construction>`, `project/MixedEffects.scala`'s
+`constructionSites`, held by `MixedEffectsSpec`'s construction fixture): `construction-io <path>:<Type>` rows (`Foo$` an
+object) of `test/resources/scala-construction-baseline.tsv`, the type's sites, frozen 2026-12-09 and only falling; a new one
+needs `Design: <why>`, a type kept on purpose a dated `construction-io` row of `scala-mixed-exceptions.tsv`
+(`scripts/ratchet-explain construction-io <Type>` lists its sites). A lambda the body keeps (a field, a production
+constructor's or method's argument, a registered callback) is not run there: an undercount, never a false row.
+```scala
+final class Stamps(clock: Clock) { private val last = AtomicReference(clock.instant()) }   // bad: the clock read at birth
+final class Stamps(born: Instant) { private val last = AtomicReference(born) }              // good: the root reads it once
+```
+
 **No `synchronized`, and few locks** (the owner, 2026-12-01: "never use synchronized, at best use ReentrantLock, ideally
 java.concurrent structures"; "a lot of straight synchronized / reentrant lock can be replaced with atomic contract on
 Atomic*, ConcurrentHashMap or other atomic structures like Queues, minimize direct usage of ReentrantLocks as well"; every

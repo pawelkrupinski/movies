@@ -1,0 +1,28 @@
+# THE SCALA CONSTRUCTION BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every production type (*/src/main of a deployed module) that reaches IO while it is built -- its constructor, an object's
+# static initialiser, a trait's body -- frozen at its sites (CLAUDE.md, "No IO at construction"; the owner, 2026-12-09):
+#   limit  construction-io 0: a type without a row reaches no IO while it is built
+#   construction-io  <path>:<Type> (`Foo$` an object), the source lines of its body reaching IO (`sbt effectSites`' second
+#          output, project/MixedEffects.scala's constructionSites: the clock, files, the network, a database, the
+#          environment, a process, a thread pool, a warning or error logged -- directly or through any production
+#          method, a forced lazy val included; the adapters and composition roots left out)
+# A row may only fall (--update records it, no trailer); a row added or raised lands only in a commit carrying
+# `Design: <why>`; a type kept on purpose is a `construction-io` row of scala-mixed-exceptions.tsv instead.
+limit	construction-io	0
+construction-io	common/src/main/scala/services/config/EnvOverrideStore.scala:MongoEnvOverrideStore	1
+construction-io	common/src/main/scala/services/readmodel/ReadModelStamps.scala:ReadModelStamps	1
+construction-io	common/src/main/scala/services/readmodel/WebReadModel.scala:WebReadModel	1
+construction-io	common/src/main/scala/tools/ChangeStreamLiveness.scala:ChangeStreamLiveness	1
+construction-io	identity/src/main/scala/services/identity/CandidateGeneration.scala:CandidateGeneration	1
+construction-io	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.Subsets	1
+construction-io	identity/src/main/scala/services/identity/ResolveStages.scala:ResolveStages	1
+construction-io	identity/src/main/scala/services/identity/TakeReversals.scala:TakeReversals	1
+construction-io	identity/src/main/scala/services/identity/agreement/AgreementPipeline.scala:AgreementPipeline	1
+construction-io	identity/src/main/scala/services/identity/agreement/VerdictIndex.scala:VerdictIndex	1
+construction-io	scrapers/src/main/scala/services/cinemas/roster/DistinctVenuePairs.scala:DistinctVenuePairs$	1
+construction-io	scrapers/src/main/scala/tools/HeliosFetch.scala:HeliosFetch$	1
+construction-io	web/src/main/scala/services/metrics/web/WebJvmMetrics.scala:WebJvmMetrics	1
+construction-io	worker/src/main/scala/services/metrics/worker/JvmVitalsSampler.scala:JvmVitalsSampler	1
+construction-io	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache	2
+construction-io	worker/src/main/scala/services/movies/CorpusMirror.scala:CorpusMirror.Attached	1
+construction-io	worker/src/main/scala/services/tasks/TaskLeaseReaper.scala:TaskLeaseReaper	1

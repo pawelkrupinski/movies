@@ -11,6 +11,7 @@ clone groups, and to the four safety kinds -- `swallowed-error`, `partial-call` 
   <swallowed-error|boolean-parameter|parameters><TAB><path>:<Owner.method><TAB>...   (the safety kinds, quality.Safety)
   partial-call<TAB><path><TAB><added YYYY-MM-DD><TAB><role>: <why the source keeps them><TAB><limit: its partial calls>
   string-id<TAB><path><TAB><added YYYY-MM-DD><TAB><role>: <why its ids stay strings: a wire shape><TAB><limit: its string ids>
+  construction-io<TAB><path>:<Type><TAB><added YYYY-MM-DD><TAB><role>: <why it builds its resource itself><TAB><limit: its sites>
 
 A clone group's key is its sorted file set, the key of its duplication-baseline.tsv row; a group gaining a copy is a rise.
 
@@ -37,11 +38,12 @@ from seams import tool_files  # noqa: E402
 EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"  # as scripts/ci/quality_ratchet.py's MIXED_EXCEPTIONS, which leaves these keys to it
 SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")
 ID_KINDS = ("string-id",)
-KINDS = ("mixed", "clock-reads", "repeat-reads", "copies") + SAFETY_KINDS + ID_KINDS  # its EXCEPTED_KINDS
+KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies") + SAFETY_KINDS + ID_KINDS  # its EXCEPTED_KINDS
 PER_SOURCE = ("partial-call", "string-id")  # the kinds keyed by a source
 TABLE = exemptions.Table(EXCEPTIONS, trailers={"Design": KINDS}, only_kinds=KINDS,
                          standing="Mixed methods, read call chains and clone groups kept as exceptions")
 FORM = ("<mixed|clock-reads|repeat-reads|swallowed-error|boolean-parameter|parameters><TAB><path>:<Owner.method> | <partial-call|string-id><TAB><path>"
+        " | construction-io<TAB><path>:<Type>"
         " | copies<TAB><path>|<path>..<TAB>added<TAB><role>: <why><TAB><limit>")
 
 

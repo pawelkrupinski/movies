@@ -2,6 +2,9 @@
 # common/src/test/scala/tools/measurefixture/FalsePositives.scala's class files (common's tools.MeasureFixturesSpec holds it;
 # on a change it prints the rows to write here), which quality's MeasureFixturesSpec runs the rows' measures over.
 # path	line	method	reaches	entry	stamping	task	operands
+common/src/test/scala/tools/measurefixture/FalsePositives.scala	101	tools.measurefixture.SizedNow#size	tools.measurefixture.SizedNow#size$lzyINIT2 -> java.nio.file.Files#size	tools.measurefixture.SizedNow#size$lzyINIT2			L:this
+common/src/test/scala/tools/measurefixture/FalsePositives.scala	101	tools.measurefixture.SizedNow#size$lzyINIT2	java.nio.file.Files#size	java.nio.file.Files#size			L:this.root
+common/src/test/scala/tools/measurefixture/FalsePositives.scala	102	tools.measurefixture.SizedNow#<init>	tools.measurefixture.SizedNow#size -> tools.measurefixture.SizedNow#size$lzyINIT2 -> java.nio.file.Files#size	tools.measurefixture.SizedNow#size$lzyINIT2			L:this
 common/src/test/scala/tools/measurefixture/FalsePositives.scala	20	tools.measurefixture.Destructuring#destructured	java.nio.file.Files#exists	java.nio.file.Files#exists			L:this.root,?
 common/src/test/scala/tools/measurefixture/FalsePositives.scala	24	tools.measurefixture.Destructuring#refuted	java.nio.file.Files#exists	java.nio.file.Files#exists			L:this.root,?
 common/src/test/scala/tools/measurefixture/FalsePositives.scala	31	tools.measurefixture.Arming$#handOver$$anonfun$1	java.time.Clock#instant	java.time.Clock#instant		body	L:clock$1
@@ -26,3 +29,6 @@ common/src/test/scala/tools/measurefixture/FalsePositives.scala	85	tools.measure
 common/src/test/scala/tools/measurefixture/FalsePositives.scala	86	tools.measurefixture.Stamping#appended	java.time.Clock#instant	java.time.Clock#instant			L:this.clock
 common/src/test/scala/tools/measurefixture/FalsePositives.scala	89	tools.measurefixture.Stamping#stamped	tools.measurefixture.ClockStamps#now -> java.time.Clock#instant()	tools.measurefixture.ClockStamps#now			L:this.stamps
 common/src/test/scala/tools/measurefixture/FalsePositives.scala	90	tools.measurefixture.Stamping#stamped	java.time.Clock#instant	java.time.Clock#instant			L:this.clock
+common/src/test/scala/tools/measurefixture/FalsePositives.scala	97	tools.measurefixture.SizedLater#size	tools.measurefixture.SizedLater#size$lzyINIT1 -> java.nio.file.Files#size	tools.measurefixture.SizedLater#size$lzyINIT1			L:this
+common/src/test/scala/tools/measurefixture/FalsePositives.scala	97	tools.measurefixture.SizedLater#size$lzyINIT1	java.nio.file.Files#size	java.nio.file.Files#size			L:this.root
+common/src/test/scala/tools/measurefixture/FalsePositives.scala	98	tools.measurefixture.SizedLater#sized	tools.measurefixture.SizedLater#size -> tools.measurefixture.SizedLater#size$lzyINIT1 -> java.nio.file.Files#size	tools.measurefixture.SizedLater#size$lzyINIT1			L:this

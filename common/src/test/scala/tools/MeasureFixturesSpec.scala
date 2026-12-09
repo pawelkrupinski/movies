@@ -39,4 +39,16 @@ class MeasureFixturesSpec extends AnyFlatSpec with Matchers {
     rows.filter(r => r(2) == s"$fixture.Stamping#appended").map(r => r(4) -> r(5)) shouldBe
       Seq(s"$fixture.FileJournal#append" -> "stamping", "java.time.Clock#instant" -> "")
   }
+
+  /** A class marker ends a class line (`final class X(...) { // must count: construction-io`). */
+  private val ClassMarker = "^final class (\\w+).*// must (not )?count: construction-io$".r
+
+  "the construction pair" should "count exactly as its class markers say, a shape and its twin" in {
+    val dir = Paths.get(getClass.getResource("/" + fixture.replace('.', '/')).toURI)
+    val classes = Files.list(dir).iterator.asScala.toSeq.filter(_.toString.endsWith(".class")).map(p => ClassReferences.read(Files.readAllBytes(p)))
+    val built = MixedEffects.constructionSites(Seq(MixedEffects.Source(path, classes)), Nil).map(_.typeName.stripPrefix(fixture + ".")).toSet
+    val markers = Files.readAllLines(repository(path)).asScala.toSeq.flatMap(l => ClassMarker.findFirstMatchIn(l).map(m => m.group(1) -> (m.group(2) == null)))
+    markers.map(_._2).toSet shouldBe Set(true, false)
+    markers.filter { case (name, must) => built(name) != must } shouldBe empty
+  }
 }

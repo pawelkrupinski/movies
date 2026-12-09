@@ -252,6 +252,44 @@ object MixedEffects {
       if (!isLazyInit(owner, method)) Set.empty
       else method.handedTo.collect { case (lambda, callee) if classes.contains(callee.takeWhile(_ != '#')) => lambda }.toSet
 
+    /** The lambdas (`owner#name`) a method RUNS itself, read for construction: one level down, each nested lambda being run
+     *  (or not) by the lambda holding it. A method runs a lambda it hands to a call that runs it: a Scala or `java.util.function`
+     *  function handed to a library combinator (`map`, `foreach`, `Try`, `fold`), a `Runnable` or
+     *  `Callable` handed to an executor (work started). It runs none it KEEPS ([[kept]]: a field's, a production
+     *  constructor's, a task armer's), none it returns or hands nowhere, and no callback of another interface (a cache's
+     *  `Ticker`, a listener: the library keeps it). An `$anonfun$adapted$N` bridge runs its `$anonfun$N`. */
+    def runs(owner: String, m: ClassReferences.Method): Seq[String] = {
+      val keptHere = kept(owner, m)
+      val own = m.handedTo.toSeq.collect { case (lambda, callee) if runsAtOnce(m.lambdaTypes.getOrElse(lambda, ""), callee.stripSuffix("()")) => s"$owner#$lambda" }
+      val bridged = if (m.name.contains("$anonfun$adapted$")) Seq(s"$owner#${m.name.replace("$anonfun$adapted$", "$anonfun$")}") else Nil
+      (own.filterNot(keptHere) ++ bridged).filter(l => methods(owner).contains(l.substring(l.indexOf('#') + 1))).distinct.sorted
+    }
+
+    /** Whether a lambda of the functional interface `type` handed to `callee` runs there and then: a library's (a production
+     *  method may keep it -- a by-name `today` passed on to a client -- so it is read as kept: an undercount, never a false row). */
+    private def runsAtOnce(lambdaType: String, callee: String): Boolean =
+      !classes.contains(callee.takeWhile(_ != '#')) && (Seq("scala.Function", "scala.runtime.function.", "java.util.function.").exists(lambdaType.startsWith) ||
+        (lambdaType == "java.lang.Runnable" || lambdaType == "java.util.concurrent.Callable") && any(HandOvers)(callee))
+
+    /** Whether a lambda is one of `roots` or nested in one; an `$anonfun$adapted$N` (the boxing bridge a Unit- or
+     *  primitive-typed lambda is built as) stands for its `$anonfun$N`. */
+    private def within(roots: Set[String])(lambda: String): Boolean = {
+      def plain(name: String): String = name.replace("$anonfun$adapted$", "$anonfun$")
+      roots.exists(r => lambda == r || plain(lambda) == plain(r) || plain(lambda).startsWith(plain(r) + "$$anonfun$"))
+    }
+
+    /** Whether a call keeps the lambda handed to it, to run later: a production constructor's, a task armer's. */
+    private def keeps(callee: String): Boolean = {
+      val call = callee.stripSuffix("()")
+      TaskArmers(call) || call.endsWith("#<init>") && classes.contains(call.takeWhile(_ != '#'))
+    }
+
+    /** The lambdas (`owner#name`) a method KEEPS: writes to a field or hands to a call keeping it, with those nested in them. */
+    def kept(owner: String, m: ClassReferences.Method): Set[String] = {
+      val roots = m.stored.toSet ++ m.handedTo.collect { case (lambda, callee) if keeps(callee) => lambda }
+      methods(owner).keys.filter(within(roots)).map(l => s"$owner#$l").toSet
+    }
+
     /** A method's lambdas and the by-name or local bodies the compiler lifted into its class (`run$$anonfun$1`, and a
      *  bare `$anonfun$1` on its lines): its own code, but the thunks it hands to production code. */
     def lifted(owner: String, method: ClassReferences.Method): Seq[String] = {
@@ -269,19 +307,31 @@ object MixedEffects {
 
   /** Each production method (`binary#name`, overloads as one) that reaches an IO call -> how: the IO call, or the
    *  production method it calls on the way. */
-  private def reaching(index: Index, io: String => Boolean = isIo): Map[String, String] = {
+  private def reaching(index: Index, io: String => Boolean = isIo, constructing: Option[Set[String]] = None): Map[String, String] = {
     val calls: Map[String, Seq[String]] = index.classes.toSeq.flatMap { case (owner, c) =>
       c.shape.methods.groupBy(_.name).map { case (name, ms) =>
         // a lambda a lazy val's initializer only hands on is named by its call (the indy's method handle) too: not its to run
         val keptCalls = ms.flatMap(m => index.keptLambdas(owner, m)).map(l => s"$owner#$l").toSet
-        s"$owner#$name" -> (ms.flatMap(_.calls).filterNot(keptCalls) ++ ms.flatMap(index.lifted(owner, _))).distinct
+        s"$owner#$name" -> (constructing match {
+          case None => ms.flatMap(_.calls).filterNot(keptCalls) ++ ms.flatMap(index.lifted(owner, _))
+          // read for construction: a method's own lambdas are those it runs -- a body's those [[Index.ran]] names, any other
+          // method's those it does not keep (a field, a production constructor, a task armer); never one by its handle alone
+          case Some(_) =>
+            val ran = ms.flatMap(index.runs(owner, _)).toSet
+            ms.flatMap(_.calls).filterNot(call => call.takeWhile(_ != '#') == owner && isLambda(call) && !ran(call.stripSuffix("()"))) ++ ran
+        }).distinct
       }
     }.toMap
+    // read for construction, an adapter's constructor is its own (it may build its resource): no IO of its builder's
+    val opaque: String => Boolean = constructing match {
+      case Some(adapters) => target => target.endsWith("#<init>") && adapters(topOf(target.takeWhile(_ != '#')))
+      case None => _ => false
+    }
     val reach = scala.collection.mutable.Map.empty[String, String]
     calls.foreach { case (m, cs) => cs.find(io).foreach(call => reach(m) = call) }
     // each call's production targets, once
     val edges: Map[String, Seq[String]] = calls.map { case (m, cs) =>
-      m -> cs.flatMap(index.targets).distinct.filter(_ != m)
+      m -> cs.flatMap(index.targets).distinct.filter(t => t != m && !opaque(t))
     }
     var changed = true
     while (changed) {
@@ -319,6 +369,63 @@ object MixedEffects {
   def calledName(reaches: String): String = {
     val first = reaches.split(" -> ").head
     first.substring(first.indexOf('#') + 1).stripSuffix("()")
+  }
+
+  /** A warning or an error logged: no effect for the `mixed` measure, but one at construction (a boot-time surprise). */
+  def isLoudLog(call: String): Boolean = {
+    val hash = call.indexOf('#')
+    hash > 0 && any(Seq("org.slf4j.", "play.api.Logger"))(call) && Set("warn", "error")(call.substring(hash + 1).stripSuffix("()"))
+  }
+
+  /** The class file methods that BUILD a type: a class's constructor, an object's (or a class's) static initialiser, a
+   *  trait's body (`$init$`). */
+  val Constructors: Set[String] = Set("<init>", "<clinit>", "$init$")
+
+  /** One construction site (CLAUDE.md, "No IO at construction"): building `typeName` (a binary name: `a.Foo`, an object
+   *  `a.Foo$`) reaches IO at `path:line`, in its body's `method`, through `reaches`. */
+  final case class Construction(typeName: String, path: String, line: Int, method: String, reaches: String) {
+    def row: String = s"$path\t$typeName\t$line\t$method\t$reaches"
+  }
+
+  /** Every construction site of the production types outside the adapters and the composition roots: each call of a type's
+   *  body (its constructor, static initialiser or trait body) that reaches IO -- the effect sites' IO, a thread pool made, a
+   *  warning or error logged -- directly or through any production method (a private method, a forced lazy val, another
+   *  type built), and each lambda the body hands to a call that runs it (a library combinator's `map`, an executor):
+   *  never one it only keeps (a field, a by-name a production constructor keeps, a `tools.PeriodicLoop` run). A type's
+   *  own super constructor and trait bodies are theirs, charged once there; an anonymous class is its creator's doing. */
+  def constructionSites(sources: Seq[Source], adapterPaths: Seq[String]): Seq[Construction] = {
+    val index = new Index(sources)
+    val skipped = adapters(sources, adapterPaths)
+    val reach = reaching(index, c => isIo(c) || isLoudLog(c), constructing = Some(skipped))
+    def how(owner: String, m: ClassReferences.Method, call: String): Option[String] =
+      if (isIo(call) || isLoudLog(call)) Some(call)
+      else if (call == "scala.Function0#apply" || call == "scala.Function0#apply()")
+        index.evaluators.getOrElse(s"$owner#${m.name}", Nil).find(reach.contains).map(t => s"$t -> ${path(t, reach)}")
+      else index.targets(call).filterNot(t => t.endsWith("#<init>") && skipped(topOf(t.takeWhile(_ != '#')))).find(reach.contains).map(t => s"$t -> ${path(t, reach)}")
+    def own(c: ClassReferences.Compiled)(call: String): Boolean = {
+      val hash = call.indexOf('#')
+      val (owner, name) = (call.substring(0, math.max(hash, 0)), call.substring(hash + 1).stripSuffix("()"))
+      name == "<init>" && (owner == c.name || owner == c.shape.superName) || name == "$init$" && c.shape.interfaces.contains(owner)
+    }
+    // a body and every lambda it runs, transitively
+    def running(owner: String, body: ClassReferences.Method): Seq[ClassReferences.Method] = {
+      val seen = scala.collection.mutable.LinkedHashMap(body.name -> Seq(body))
+      var frontier = Seq(body)
+      while (frontier.nonEmpty) {
+        frontier = frontier.flatMap(index.runs(owner, _)).map(_.stripPrefix(owner + "#")).distinct.filterNot(seen.contains)
+          .flatMap { name => val ms = index.methods(owner)(name); seen(name) = ms; ms }
+      }
+      seen.values.flatten.toSeq
+    }
+    val found = for {
+      s <- sources
+      c <- s.classes if !skipped(topOf(c.name)) && !isRoot(topOf(c.name)) && !c.name.contains("$anon")
+      body <- c.shape.methods if Constructors(body.name)
+      m <- running(c.name, body)
+      (call, line) <- m.sites if line > 0 && !own(c)(call)
+      reaches <- how(c.name, m, call)
+    } yield Construction(c.name, s.path, line, s"${c.name}#${m.name}", reaches)
+    found.groupBy(s => (s.typeName, s.line)).values.map(_.minBy(s => (s.reaches.length, s.reaches))).toSeq.sortBy(s => (s.path, s.typeName, s.line))
   }
 
   /** Every effect site outside the adapters and the composition roots, by path and line (one a line). */

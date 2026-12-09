@@ -105,19 +105,26 @@ couplingExemptionSlack := {
   IO.write(file(args(0)), kinowo.build.ExemptionSlack.report(slacks, t => graph.collaboratorWhy.getOrElse(t, "")))
 }
 
-// `effectSites <out>` (project/MixedEffects.scala, scripts/quality-report): every call of the production class files that
-// performs an effect, on its source line, outside the adapters and composition roots -- `path<TAB>line<TAB>method<TAB>how`
-// a line, what quality.QualityReport's `--effects` joins with each method's cyclomatic complexity (the `mixed` rows).
-lazy val effectSites = inputKey[Unit]("effectSites <out>: the production code's effect sites, for the Scala mixed measure")
+// `effectSites <out> [<construction out>]` (project/MixedEffects.scala, scripts/quality-report): every call of the production
+// class files that performs an effect, on its source line, outside the adapters and composition roots --
+// `path<TAB>line<TAB>method<TAB>how` a line, what quality.QualityReport's `--effects` joins with each method's cyclomatic
+// complexity (the `mixed` rows); and, to the second file, every construction site (MixedEffects.constructionSites:
+// `path<TAB>type<TAB>line<TAB>method<TAB>how`, what `--construction` counts as the `construction-io` rows).
+lazy val effectSites = inputKey[Unit]("effectSites <out> [<construction out>]: the production code's effect and construction sites, for the Scala mixed and construction-io measures")
 
 effectSites := {
-  val args = Def.spaceDelimited("<out>").parsed
-  require(args.size == 1, "effectSites <out>")
+  val args = Def.spaceDelimited("<out> [<construction out>]").parsed
+  require(args.size == 1 || args.size == 2, "effectSites <out> [<construction out>]")
   val started = System.nanoTime
   val sources = CouplingAnalysis.sourceClasses(baseDirectory.value, couplingUnits.value, fileConverter.value)
   val adapterRows = kinowo.build.MixedEffects.adapterRows(IO.readLines(baseDirectory.value / "test" / "resources" / "design-rules.tsv"))
   val sites = kinowo.build.MixedEffects.sites(sources, adapterRows)
   IO.writeLines(file(args(0)), sites.map(_.row))
-  streams.value.log.info(s"effectSites: ${sites.size} effect sites in ${sites.map(_.path).distinct.size} of ${sources.size} sources, " +
-    s"${(System.nanoTime - started) / 1000000} ms after the compiles, to ${args(0)}")
+  val built = args.drop(1).headOption.map { out =>
+    val construction = kinowo.build.MixedEffects.constructionSites(sources, adapterRows)
+    IO.writeLines(file(out), construction.map(_.row))
+    s", ${construction.size} construction sites in ${construction.map(_.typeName).distinct.size} types"
+  }
+  streams.value.log.info(s"effectSites: ${sites.size} effect sites in ${sites.map(_.path).distinct.size} of ${sources.size} sources${built.getOrElse("")}, " +
+    s"${(System.nanoTime - started) / 1000000} ms after the compiles, to ${args.mkString(" and ")}")
 }

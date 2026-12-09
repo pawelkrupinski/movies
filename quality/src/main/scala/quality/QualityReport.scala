@@ -31,16 +31,19 @@ import scala.jdk.CollectionConverters.*
  *               many; limit 1 -- a unit of work reads the time once (CLAUDE.md, "Read once")
  *   repeat-reads a call chain reading one source (an adapter's read entry point) on two source lines or more
  *               (MixedMethods.repeatReads), how many reads repeat; limit 1 -- `// reread: <why>` marks a deliberate one
+ *   construction-io a type reaching IO while it is built (ConstructionIo: `--construction`, `sbt effectSites`' second
+ *               output), its sites; limit 0 -- CLAUDE.md, "No IO at construction"
  *
  *   swallowed-error / partial-call / boolean-parameter / parameters  the safety rows (SafetyRows, Safety)
  *   string-id   a source's ids declared a bare String / Int / Long (TypedIds), limit 0
  *
  *   quality.QualityReport --root <repository> --rows <out> [--files <out>] [--report <markdown out>]
- *                         [--effects <effect sites> [--mixed <ranked out>] [--explain <out>]]
+ *                         [--effects <effect sites> [--mixed <ranked out>] [--explain <out>]] [--construction <construction sites>]
  *
  * `--files` writes one line a source -- `path<TAB>lines<TAB>cognitive` (its methods' sum) -- for scripts/hotspots;
  * `--report` the counts over each limit, the worst methods, the longest sources and every clone group; `--explain` why each
- * mixed, clock-reads and repeat-reads row counts (MixedMethods.explained: scripts/ratchet-explain reads it).
+ * mixed, clock-reads, repeat-reads and construction-io row counts (MixedMethods.explained, ConstructionIo.explained:
+ * scripts/ratchet-explain reads it).
  */
 object QualityReport {
 
@@ -62,7 +65,7 @@ object QualityReport {
   def main(args: Array[String]): Unit = {
     val options = args.grouped(2).collect { case Array(k, v) => k -> v }.toMap
     require(args.length % 2 == 0 && options.contains("--root") && options.contains("--rows"),
-      "quality.QualityReport --root <repository> --rows <out> [--files <out>] [--report <markdown out>] [--effects <sites> [--mixed <out>] [--explain <out>]]")
+      "quality.QualityReport --root <repository> --rows <out> [--files <out>] [--report <markdown out>] [--effects <sites> [--mixed <out>] [--explain <out>]] [--construction <sites>]")
     val started = System.nanoTime
     val root    = Paths.get(options("--root"))
     val sources = productionSources(root)
@@ -79,16 +82,19 @@ object QualityReport {
     val clockReads = options.get("--effects").map(effects => MixedMethods.clockReadChains(measured, effectSites(effects)))
     val rereads = sources.flatMap(s => MixedMethods.rereadLines(s.path, s.text)).toSet
     val repeatReads = options.get("--effects").map(effects => MixedMethods.repeatReadChains(measured, effectSites(effects), rereads))
+    val construction = options.get("--construction").map(built => ConstructionIo.sites(linesOf(Paths.get(built))))
     write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups) ++ mixed.toSeq.flatMap { case (ms, _) => MixedMethods.rows(ms) } ++
       clockReads.toSeq.flatMap(c => MixedMethods.clockReadRows(c.map(_.row))) ++ repeatReads.toSeq.flatMap(r => MixedMethods.repeatReadRows(r.map(_.row))) ++
-      SafetyRows.rows(measurement) ++ TypedIds.rows(measurement.stringIds))
+      SafetyRows.rows(measurement) ++ TypedIds.rows(measurement.stringIds) ++
+      construction.toSeq.flatMap(ConstructionIo.rows))
     options.get("--files").foreach(write(_, fileLines(sources, measured)))
     options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++
-      mixed.toSeq.flatMap { case (ms, limit) => MixedMethods.report(ms, limit) }))
+      mixed.toSeq.flatMap { case (ms, limit) => MixedMethods.report(ms, limit) } ++ construction.toSeq.flatMap(ConstructionIo.report)))
     for (out <- options.get("--mixed"); (ms, _) <- mixed) write(out, MixedMethods.ranked(ms))
     val mixedExplained = for ((ms, _) <- mixed; c <- clockReads; r <- repeatReads) yield MixedMethods.explained(ms, c, r)
     options.get("--explain").foreach(write(_, mixedExplained.toSeq.flatten ++ SafetyRows.explained(measurement) ++
-      TypedIds.explained(measurement.stringIds)))
+      TypedIds.explained(measurement.stringIds) ++
+      construction.toSeq.flatMap(ConstructionIo.explained)))
     println(s"quality: ${sources.size} sources, ${measured.values.map(_.size).sum} methods, ${groups.size} clone groups, " +
       s"${(System.nanoTime - started) / 1000000} ms")
   }

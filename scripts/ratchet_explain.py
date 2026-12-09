@@ -13,6 +13,7 @@ fixed by adding its pair to the measures' negative fixtures (common/src/test/sca
   swallowed-error | boolean-parameter | parameters <path>:<Owner.method>, partial-call <path>
                                      each instance counted: where, and what it is (quality.Safety)
   string-id <path>                   each id declared a bare String / Int / Long: where, its name and type (quality.TypedIds)
+  construction-io <path>:<Type>      the sites its body reaches IO from while it is built: where, the body's method, the path to IO
   fanout <class>                     the collaborators counted, each with its verdict's reason (collaborators.tsv)
   datafanout <class>                 the data types counted
   databag <type>                     the types a data type references, each with its verdict
@@ -22,7 +23,7 @@ then the frozen baseline row and any exception-table row covering the key (scala
 coupling-exemptions.tsv). A key may be given by its unique ending (`Owner.method`, a class's simple name).
 
 The measure runs in this checkout's kept sbt server: `scripts/quality-report --out` (explain.tsv, effects.tsv) for the
-first three kinds, `scripts/coupling-report --out` (fanouts.tsv, datauses.tsv, edges.tsv, collaborators.tsv) for the
+first four kinds, `scripts/coupling-report --out` (fanouts.tsv, datauses.tsv, edges.tsv, collaborators.tsv) for the
 rest. `--from DIR` reads an earlier `--out DIR` instead, in a second. Exit 0 explained, 1 the key is no row of that
 kind (the candidates said), 2 a usage error or a failed measure."""
 from __future__ import annotations
@@ -42,7 +43,7 @@ from seams.tool_files import Files  # noqa: E402
 TOOL = "ratchet-explain"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")
-QUALITY_KINDS = ("mixed", "clock-reads", "repeat-reads") + SAFETY_KINDS + ("string-id",)
+QUALITY_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io") + SAFETY_KINDS + ("string-id",)
 COUPLING_KINDS = ("fanout", "datafanout", "databag", "ce")
 # each measure: its tool, and the baseline and exception tables its rows are held to
 MEASURES = {"quality": ("quality-report", "test/resources/scala-mixed-baseline.tsv", "test/resources/scala-mixed-exceptions.tsv"),
@@ -50,6 +51,9 @@ MEASURES = {"quality": ("quality-report", "test/resources/scala-mixed-baseline.t
 SAFETY_BASELINE = "test/resources/scala-safety-baseline.tsv"  # the safety kinds' baseline (their exceptions: the quality table)
 TYPED_IDS_BASELINE = "test/resources/scala-typed-ids-baseline.tsv"  # string-id's baseline (its exceptions: the quality table)
 FINDING_KINDS = SAFETY_KINDS + ("string-id",)  # the kinds explained by their findings
+# a kind held to a baseline of its own, not its measure's
+BASELINES = {**{kind: SAFETY_BASELINE for kind in SAFETY_KINDS}, "string-id": TYPED_IDS_BASELINE,
+             "construction-io": "test/resources/scala-construction-baseline.tsv"}
 
 
 class Usage(Exception):
@@ -216,10 +220,18 @@ def explain_findings(kind: str, key: str, lines: List[List[str]]) -> List[str]:
     return [f"{kind} {key}: {len(lines)} counted"] + [f"    {r[3]}  {cell(r, 4)}" for r in lines]
 
 
+def explain_construction(key: str, lines: List[List[str]]) -> List[str]:
+    """A type's construction sites (explain.tsv's `construction-io` lines of the key): where, the body's method, the path to IO."""
+    out = [f"construction-io {key}: {len({r[3] for r in lines})} sites reach IO while it is built"]
+    return out + [f"    {r[3]}  in {cell(r, 4)}\n      {cell(r, 5)}" for r in lines]
+
+
 def quality_body(r: Request, key: str, lines: List[List[str]]) -> List[str]:
     mine = [row for row in lines if row[1] == key]
     if r.kind in FINDING_KINDS:
         return explain_findings(r.kind, key, mine)
+    if r.kind == "construction-io":
+        return explain_construction(key, mine)
     return explain_mixed(key, mine) if r.kind == "mixed" else explain_chain(r.kind, key, mine)
 
 
@@ -287,8 +299,8 @@ def run(r: Request, files: Files, runner: tool_process.Runner, env: Dict[str, st
         captured = [runner.capture(c) for c in commands(r, out, env)]
         read = {n: files.read_text_or(os.path.join(where_of(r, out), n), MISSING) for n in FILES[r.measure]}
         where = where_of(r, out)
-    _, baseline, exceptions = MEASURES[r.measure]
-    baseline = TYPED_IDS_BASELINE if r.kind == "string-id" else SAFETY_BASELINE if r.kind in SAFETY_KINDS else baseline
+    _, measured_baseline, exceptions = MEASURES[r.measure]
+    baseline = BASELINES.get(r.kind, measured_baseline)
     code, said, err = outcome(r, captured, read, where, files.read_text_or(baseline, ""), files.read_text_or(exceptions, ""))
     sys.stdout.write(said)
     sys.stderr.write(err)

@@ -30,6 +30,8 @@ EXPLAIN = "\n".join([
     "repeat-reads\tw/R.scala:R.load\tread\tw/R.scala:3\tw/R.scala:R.load\ta.Repo#find\ta.Repo#find -> com.mongodb.X#find\t",
     "repeat-reads\tw/R.scala:R.load\tread\tw/R.scala:5\tw/R.scala:R.load\ta.Repo#find\ta.Repo#find -> com.mongodb.X#find\t",
     "repeat-reads\tw/R.scala:R.load\tread\tw/R.scala:7\tw/R.scala:R.helper\ta.Other#get\ta.Other#get -> java.nio.file.Files#readAllBytes\t",
+    "construction-io\tw/B.scala:Boot$\tsite\tw/B.scala:4\ta.Boot$#<clinit>\tjava.lang.System#getenv",
+    "construction-io\tw/B.scala:Boot$\tsite\tw/B.scala:6\ta.Boot$#<clinit>\ta.Boot$#load -> java.nio.file.Files#readAllBytes",
 ]) + "\n"
 MIXED_BASELINE = "# header\nlimit\tmixed\t0\nlimit\tclock-reads\t1\nmixed\tother:X.y\t4\n"
 MIXED_EXCEPTIONS = f"# kind\tkey\tadded\twhy\tlimit\nmixed\t{KEY}\t2026-12-09\tsweep: the store's answer decides the next page\t3\n"
@@ -98,6 +100,15 @@ class Reading(unittest.TestCase):
         self.assertEqual(0, code)
         self.assertEqual(["string-id worker/a/Card.scala: 1 counted", "    worker/a/Card.scala:7  filmId: String",
                           "limit: 0", "baseline: 1 (frozen)", "exception: none"], lines)
+
+    def test_a_construction_lists_each_site_its_body_reaches_io_from(self) -> None:
+        code, lines = explained("construction-io", "Boot$", {"explain.tsv": EXPLAIN}, "limit\tconstruction-io\t0\nconstruction-io\tw/B.scala:Boot$\t2\n")
+        self.assertEqual(0, code)
+        self.assertEqual([
+            "construction-io w/B.scala:Boot$: 2 sites reach IO while it is built",
+            "    w/B.scala:4  in a.Boot$#<clinit>\n      java.lang.System#getenv",
+            "    w/B.scala:6  in a.Boot$#<clinit>\n      a.Boot$#load -> java.nio.file.Files#readAllBytes",
+            "limit: 0", "baseline: 2 (frozen)", "exception: none"], lines)
 
     def test_a_key_that_is_no_row_names_the_candidates_and_exits_1(self) -> None:
         code, lines = explained("mixed", "Sweep", {"explain.tsv": EXPLAIN + f"mixed\t{KEY}2\tdecision\tx:1\tif\n"})
@@ -176,6 +187,12 @@ class Running(unittest.TestCase):
         self.assertEqual(os.path.join(tool.ROOT, "scripts", "quality-report"), runner.calls[0][0])
         self.assertIn("exception: mixed", out)
         self.assertEqual([], self.files.list("/scratch"), "the scratch directory is removed")
+
+    def test_a_construction_is_held_to_its_own_baseline(self) -> None:
+        self.files.write_text("test/resources/scala-construction-baseline.tsv", "construction-io\tw/B.scala:Boot$\t2\n")
+        code, out, _ = self.ran(tool.Request("construction-io", "Boot$", ""), Measuring(self.files, {"explain.tsv": EXPLAIN}))
+        self.assertEqual(0, code)
+        self.assertIn("baseline: 2 (frozen)", out)
 
     def test_a_failed_measure_or_a_missing_file_is_exit_2(self) -> None:
         code, _, err = self.ran(tool.Request("fanout", "a.Client", ""), Measuring(self.files, {}, code=2))

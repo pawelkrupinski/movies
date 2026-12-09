@@ -74,7 +74,7 @@ class MixedExceptionsTest(ScratchRepositoryCase):
 
     def test_an_unknown_kind_and_an_unsorted_or_single_clone_key_are_refused(self) -> None:
         self.except_(kind="lines")
-        self.fails(rows(f"mixed\t{METHOD}\t4"), "not a mixed / clock-reads / repeat-reads / copies / swallowed-error")
+        self.fails(rows(f"mixed\t{METHOD}\t4"), "not a mixed / clock-reads / repeat-reads / construction-io / copies / swallowed-error")
         self.except_(kind="copies", key="scrapers/a/C.scala|scrapers/a/B.scala", limit="2")
         self.fails(rows(f"copies\t{CLONES}\t2"), "not `<mixed|clock-reads|repeat-reads|")
         self.except_(kind="copies", key="scrapers/a/B.scala", limit="2")
@@ -94,7 +94,7 @@ class MixedExceptionsTest(ScratchRepositoryCase):
         self.commit({TABLE: f"mixed\t{METHOD}\t2026-12-09\t{WHY}\n"}, "no limit")
         self.fails(rows(f"mixed\t{METHOD}\t4"), "not `<mixed|clock-reads|repeat-reads|")
         self.except_(kind="cognitive")
-        self.fails(rows(f"mixed\t{METHOD}\t4"), "not a mixed / clock-reads / repeat-reads / copies / swallowed-error")
+        self.fails(rows(f"mixed\t{METHOD}\t4"), "not a mixed / clock-reads / repeat-reads / construction-io / copies / swallowed-error")
 
     def test_a_row_added_or_loosened_needs_the_design_trailer(self) -> None:
         head = self.except_(message="keep\n\nComplexity: not this one")

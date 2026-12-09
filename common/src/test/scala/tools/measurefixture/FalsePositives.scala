@@ -111,3 +111,14 @@ object StringIds {
   def hashed(uuid: String, paid: Long): String = uuid + paid // must not count: string-id
   def stringly(filmId: String, cinemaIds: Seq[String]): String = filmId + cinemaIds.size // must count: string-id
 }
+
+/** The construction measure's pair (CLAUDE.md, "No IO at construction"): a lazy val is read when it is forced -- a body
+ *  that never forces it builds nothing; a body forcing it reads at construction. Its marker ends the class line. */
+final class SizedLater(root: Path) { // must not count: construction-io
+  lazy val size: Long = Files.size(root)
+  def sized(): Long = size
+}
+final class SizedNow(root: Path) { // must count: construction-io
+  lazy val size: Long = Files.size(root)
+  val eager: Long = size
+}

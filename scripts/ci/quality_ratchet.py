@@ -19,6 +19,9 @@
 #                exception row (scala-mixed-exceptions.tsv, `Design: <why>`)
 #   typed-ids    string-id of a source: its ids declared a bare String / Int / Long  test/resources/scala-typed-ids-baseline.tsv  (none)
 #                (quality.TypedIds: CLAUDE.md, "Typed ids, not strings"); only falls, as safety
+#   construction a type reaching IO while it is built              test/resources/scala-construction-baseline.tsv  Design:
+#                (construction-io: its sites; quality.ConstructionIo over `sbt effectSites`' second output: CLAUDE.md,
+#                "No IO at construction")
 #
 # THE SCALA MIXED EXCEPTIONS (test/resources/scala-mixed-exceptions.tsv; the owner, 2026-12-09): a `mixed` method, a
 # `clock-reads` or `repeat-reads` call chain or a `copies` clone group kept on purpose, with its dated why and limit. Its key is the table's, not the baseline's: the
@@ -63,7 +66,7 @@ UPDATE_COMMAND = "scripts/quality-report --update"
 MIXED_EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"
 SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")
 ID_KINDS = ("string-id",)
-EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "copies") + SAFETY_KINDS + ID_KINDS
+EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "construction-io", "copies") + SAFETY_KINDS + ID_KINDS
 
 
 def integer(text: str) -> float:
@@ -164,6 +167,20 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             " only at the wire edge (a codec, a controller's path, a repository's BSON) -- or keep a wire shape as a dated row of"
             " scala-mixed-exceptions.tsv (`Design: <why>`).",
             unadmitted=ID_KINDS),
+    Ratchet("construction", "test/resources/scala-construction-baseline.tsv", "Design", ("construction-io",),
+            """# THE SCALA CONSTRUCTION BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# Every production type (*/src/main of a deployed module) that reaches IO while it is built -- its constructor, an object's
+# static initialiser, a trait's body -- frozen at its sites (CLAUDE.md, "No IO at construction"; the owner, 2026-12-09):
+#   limit  construction-io 0: a type without a row reaches no IO while it is built
+#   construction-io  <path>:<Type> (`Foo$` an object), the source lines of its body reaching IO (`sbt effectSites`' second
+#          output, project/MixedEffects.scala's constructionSites: the clock, files, the network, a database, the
+#          environment, a process, a thread pool, a warning or error logged -- directly or through any production
+#          method, a forced lazy val included; the adapters and composition roots left out)
+# A row may only fall (--update records it, no trailer); a row added or raised lands only in a commit carrying
+# `Design: <why>`; a type kept on purpose is a `construction-io` row of scala-mixed-exceptions.tsv instead.""",
+            "Move the IO out of the body: a `start()` or a factory the composition root calls, a value read once at the root"
+            " and passed in, or a lazy val where reading it later is the honest meaning (CLAUDE.md, \"No IO at"
+            " construction\") -- or record it: scripts/quality-report --update, committed with a `Design: <why>` trailer."),
     Ratchet("length", "test/resources/length-baseline.tsv", "Length", ("method-lines", "file-lines"),
             """# THE LENGTH BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every production method and source (*/src/main of a deployed module) past its length limit, frozen at its length:

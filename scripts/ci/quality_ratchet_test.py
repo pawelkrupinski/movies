@@ -24,6 +24,7 @@ DUPLICATION = "test/resources/duplication-baseline.tsv"
 MIXED = "test/resources/scala-mixed-baseline.tsv"
 SAFETY = "test/resources/scala-safety-baseline.tsv"
 TYPED_IDS = "test/resources/scala-typed-ids-baseline.tsv"
+CONSTRUCTION = "test/resources/scala-construction-baseline.tsv"
 
 ROWS = """# a comment
 limit\tcognitive\t15
@@ -53,6 +54,8 @@ limit\tboolean-parameter\t0
 limit\tparameters\t6
 limit\tstring-id\t0
 string-id\ta/src/main/scala/A.scala\t5
+limit\tconstruction-io\t0
+construction-io\ta/src/main/scala/A.scala:A$\t2
 """
 
 
@@ -64,7 +67,7 @@ def rows(*extra: str, drop: tuple = ()) -> str:
 class QualityRatchetTest(ScratchRepositoryCase):
     def setUp(self):
         super().setUp()
-        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS}, "base")
+        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS, TYPED_IDS: ROWS, CONSTRUCTION: ROWS}, "base")
 
     def run_tool(self, command, current, *extra, tool=None):
         path = os.path.join(self.dir.name, "current.tsv")
@@ -292,6 +295,22 @@ class QualityRatchetTest(ScratchRepositoryCase):
         self.assert_fails(twice, "MIXED GREW", "repeat-reads a/src/main/scala/B.scala:B.g")
         bare = self.commit({MIXED: twice}, "a second fetch of one source")
         self.assert_fails(twice, "THE MIXED BASELINE GREW", rng=f"{self.base}..{bare}")
+
+    def test_a_new_construction_io_fails_and_its_row_lands_only_under_design(self):
+        """CLAUDE.md, "No IO at construction" (2026-12-09): a type newly reaching IO while built is refused, a frozen one may
+        not rise, and a fall must be recorded; a row lands only under `Design:`, a type kept on purpose in the exceptions."""
+        built = rows("construction-io\ta/src/main/scala/B.scala:B\t1")
+        self.assert_fails(built, "CONSTRUCTION GREW", "construction-io a/src/main/scala/B.scala:B")
+        risen = rows("construction-io\ta/src/main/scala/A.scala:A$\t3", drop=("construction-io\ta/",))
+        self.assert_fails(risen, "construction-io a/src/main/scala/A.scala:A$: 3, past its baseline 2")
+        fell = rows("construction-io\ta/src/main/scala/A.scala:A$\t1", drop=("construction-io\ta/",))
+        self.assert_only_unrecorded(fell, "construction-io a/src/main/scala/A.scala:A$ 2 -> 1")
+        bare = self.commit({CONSTRUCTION: built}, "a clock read in a body")
+        self.assert_fails(built, "THE CONSTRUCTION BASELINE GREW", rng=f"{self.base}..{bare}")
+        self.commit({CONSTRUCTION: ROWS}, "back")
+        self.commit({"test/resources/scala-mixed-exceptions.tsv": "construction-io\ta/src/main/scala/B.scala:B\t2026-12-09\twhy\t1\n"},
+                    "keep one")
+        self.assert_passes(built)
 
     def test_a_key_the_mixed_exceptions_hold_is_theirs_not_the_baselines(self):
         """THE SCALA MIXED EXCEPTIONS (2026-12-09): a mixed method or clock-read call chain kept on purpose is held by its
