@@ -15,7 +15,7 @@ class VenueRosterIntegrationSpec extends AnyFlatSpec with Matchers with tools.In
 
 
   private val tomorrow = Seq(Showtime(LocalDateTime.now.plusDays(1).withNano(0), bookingUrl = None))
-  private val film     = "odyseja|2026"
+  private val film     = FilmId("odyseja|2026")
   private val polish   = CinemaShowing(KinoEtiuda, "odyseja").displayName
   private val foreign  = CinemaShowing(UkRoster("CineworldFeltham"), "odyseja").displayName
   private val other    = CinemaShowing(UkRoster("CineworldFeltham"), "other").displayName
