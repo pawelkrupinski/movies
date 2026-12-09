@@ -110,7 +110,7 @@ class UserRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befor
     val second = org.mongodb.scala.Document("id" -> u.id.value, "provider" -> "facebook", "providerSub" -> "fb-race")
     val refused = scala.util.Try(Await.result(raw.insertOne(second).toFuture(), SpecTimeouts.Io))
     withClue("a second document under one id: ")(refused.failed.toOption.exists { case e: com.mongodb.MongoWriteException => tools.MongoErrors.isDuplicateKey(e); case _ => false } shouldBe true)
-    Await.result(raw.countDocuments(Filters.eq("id", u.id)).toFuture(), SpecTimeouts.Io) shouldBe 1L
+    Await.result(raw.countDocuments(Filters.eq("id", u.id.value)).toFuture(), SpecTimeouts.Io) shouldBe 1L
   }
 
   it should "keep serving, its plain index kept, over a database that already holds a duplicate id" in {

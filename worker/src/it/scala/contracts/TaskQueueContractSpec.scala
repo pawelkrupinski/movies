@@ -174,7 +174,7 @@ class TaskQueueContractSpec extends AnyFlatSpec with Matchers with BeforeAndAfte
       queue.enqueue(TaskType.ResolveImdbId, "a|2026", Map.empty, t0)
       queue.claim(WorkerId("w1"), 1.minute, t0.plusSeconds(30)).map(_.dedupKey) shouldBe Some("a|2026")
       queue.countByState() shouldBe Map(services.tasks.TaskState.Waiting -> 2L, services.tasks.TaskState.WorkedOn -> 1L)
-      def listed(limit: Int) = queue.monitor(limit).active.map(row => (row.dedupKey, row.taskType, row.state, row.workerId))
+      def listed(limit: Int) = queue.monitor(limit).active.map(row => (row.dedupKey, row.taskType, row.state, row.workerId.map(_.value)))
       listed(2) shouldBe Seq(("a|2026", "ResolveImdbId", services.tasks.TaskState.WorkedOn, Some("w1")),
                              ("b|2026", "ScrapeCinema", services.tasks.TaskState.Waiting, None))
       listed(10).map(_._1) shouldBe Seq("a|2026", "b|2026", "c|2026")
