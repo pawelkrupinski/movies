@@ -64,8 +64,11 @@ object MixedMethods {
       .getOrElse(throw new IllegalStateException("the design rules table holds no `limit mixed-cyclomatic` row"))
 
   /** Every method holding an effect site at or past `threshold`, by key; a site on the lines of two (a method inside
-   *  another's span) is the innermost one's. */
-  def of(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site], threshold: Int): Seq[Mixed] = {
+   *  another's span) is the innermost one's. A site whose path only runs INTO a task the call arms (`Site.task` `through`)
+   *  is none: the task's body is the effect, charged at its lambda in the method defining it, never twice (CLAUDE.md,
+   *  "Side effects live at the leaves", item 6). */
+  def of(measured: Map[String, Seq[QualityReport.Measured]], allSites: Seq[Site], threshold: Int): Seq[Mixed] = {
+    val sites = allSites.filterNot(_.task == "through")
     val called: Map[(String, Int), Set[String]] =
       sites.groupBy(s => (s.path, s.line)).map { case (k, ss) => k -> ss.map(s => calledName(s.reaches)).toSet }
     val holder: Map[Site, QualityReport.Measured] = sites.flatMap { site =>

@@ -58,6 +58,12 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
     MixedMethods.of(measured, Nil, threshold = 3) shouldBe empty
   }
 
+  it should "be none for a site whose path only runs into a task it arms: the task's body is the effect, charged at its lambda, never twice" in {
+    val arming = Seq(site(5).copy(task = "through"), site(10).copy(task = "through"))
+    MixedMethods.of(measured, arming, threshold = 3) shouldBe empty
+    MixedMethods.of(measured, Seq(site(5).copy(task = "body")), threshold = 3).map(_.key) shouldBe Seq(s"$path:MixedRefresher.refresh")
+  }
+
   "a task handed to an executor" should "make a mixed row only through the IO in its lambda, charged once; a pure task and its hand-over none" in {
     val handed = "worker/src/main/scala/a/Handing.scala"
     val text =
