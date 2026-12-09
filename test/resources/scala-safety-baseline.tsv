@@ -32,9 +32,6 @@ swallowed-error	common/src/main/scala/settings/MongoMirror.scala:MongoMirror.dat
 swallowed-error	common/src/main/scala/tools/HotSpotPerfData.scala:HotSpotPerfData.open	1
 swallowed-error	common/src/main/scala/tools/HotSpotPerfData.scala:HotSpotPerfData.own	1
 swallowed-error	common/src/main/scala/tools/MongoIndex.scala:MongoIndex.convertToUnique	1
-swallowed-error	http/src/main/scala/tools/BestEffort.scala:BestEffort.apply	1
-swallowed-error	http/src/main/scala/tools/Gunzip.scala:Gunzip.decode#2	1
-swallowed-error	http/src/main/scala/tools/HttpRead.scala:HttpRead.pageAfterWarmup	1
 swallowed-error	http/src/main/scala/tools/LiteralAddress.scala:LiteralAddress.IsLocal	1
 swallowed-error	identity/src/main/scala/services/identity/IdentityAnswerBson.scala:IdentityAnswerBson.recordOf	1
 swallowed-error	identity/src/main/scala/services/identity/MongoPinStore.scala:MongoPinStore.decode	1

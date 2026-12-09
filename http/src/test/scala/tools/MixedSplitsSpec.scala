@@ -53,8 +53,24 @@ class MixedSplitsSpec extends AnyFlatSpec with Matchers {
     (the[HttpStatusException] thrownBy RememberingDetailFetch.replay("u", Left(410))).code shouldBe 410
   }
 
-  "BestEffort" should "swallow an exception and let an error through" in {
-    noException should be thrownBy BestEffort(throw new IllegalStateException("late"))
-    an[AssertionError] should be thrownBy BestEffort(throw new AssertionError("bug"))
+  "WarmedRetry" should "answer the retry after a warm-up, the warm-up's own refusal no error" in {
+    var calls = 0
+    WarmedRetry { calls += 1; if (calls == 1) throw new IllegalStateException("cold") else "ok" }(_ =>
+      throw new IllegalStateException("refused")) shouldBe "ok"
+  }
+
+  it should "throw the retry's failure carrying the cold read's and the warm-up's" in {
+    var calls = 0
+    val thrown = the[IllegalStateException] thrownBy WarmedRetry[String] {
+      calls += 1; throw new IllegalStateException(s"read $calls")
+    }(_ => throw new IllegalArgumentException("refused"))
+    thrown.getMessage shouldBe "read 2"
+    thrown.getSuppressed.map(_.getMessage).toList shouldBe List("read 1", "refused")
+  }
+
+  it should "let an error through without a retry" in {
+    var calls = 0
+    an[AssertionError] should be thrownBy WarmedRetry[String] { calls += 1; throw new AssertionError("bug") }(_ => ())
+    calls shouldBe 1
   }
 }
