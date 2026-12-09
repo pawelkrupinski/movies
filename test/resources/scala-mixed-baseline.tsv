@@ -45,7 +45,6 @@ mixed	identity/src/main/scala/services/identity/vocabulary/DocumentDigest.scala:
 mixed	scrapers/src/main/scala/services/cinemas/CinemaScraperCatalog.scala:CinemaScraperCatalog.germanPrimary	3
 mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.scraper	4
 mixed	scrapers/src/main/scala/services/cinemas/uk/StamfordArtsClient.scala:StamfordArtsClient.paths	3
-mixed	web/src/main/scala/controllers/ImageLoadBeacon.scala:ImageLoadBeacon.recordOne	3
 mixed	worker/src/main/scala/services/agreementasks/AgreementPosters.scala:PosterHashing.film	3
 mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.enqueue	3
 mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.file	5
@@ -70,7 +69,6 @@ mixed	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:Rea
 mixed	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:ReadModelDerivationPass.finish	3
 mixed	worker/src/main/scala/services/refresh/RatingRefreshSource.scala:RatingRefreshSource.refresh	3
 mixed	worker/src/main/scala/services/resolution/ResolutionCache.scala:WriteThroughResolutionCache.loadOrResolve	3
-mixed	worker/src/main/scala/services/sharecards/CityCardWriter.scala:CityCardWriter.render	3
 mixed	worker/src/main/scala/services/sharecards/PosterPipeline.scala:ShareCardPosters.cache	3
 mixed	worker/src/main/scala/services/sharecards/RescrapePageSender.scala:RescrapePageSender.sendPage	3
 mixed	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.drain	3

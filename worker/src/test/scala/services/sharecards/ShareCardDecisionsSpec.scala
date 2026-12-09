@@ -53,6 +53,12 @@ class ShareCardDecisionsSpec extends AnyFlatSpec with Matchers with OptionValues
     CityCardWriter.complaint(city, new java.io.IOException("disk")).value should include("could not be drawn: IOException: disk")
   }
 
+  "A city card drawn" should "be unchanged when the stored card is its version, rendered otherwise" in {
+    CityCardWriter.outcome(Some("abc"), "abc") shouldBe CityOutcome.Unchanged
+    CityCardWriter.outcome(Some("old"), "abc") shouldBe CityOutcome.Rendered
+    CityCardWriter.outcome(None, "abc") shouldBe CityOutcome.Rendered
+  }
+
   "A finished render's follow-up" should "re-project when the card is the render's own, release a first card's hold otherwise" in {
     val in      = inputs()
     val current = in.version(None)
