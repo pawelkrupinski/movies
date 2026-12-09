@@ -18,6 +18,13 @@ import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.duration._
 
 class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
+
+  /** An observer keeping the outcome of every task it saw finish, in order. */
+  private final class RecordedOutcomes extends TaskObserver {
+    val outcomes = scala.collection.mutable.Buffer.empty[String]
+    def onStarted(task: Task): Unit = ()
+    def onFinished(task: Task, outcome: String, handleMillis: Long): Unit = outcomes += outcome
+  }
   import TaskType._
   import TaskWorker.PollResult
 
@@ -224,11 +231,8 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     q.enqueue(ImdbRating, "imdb|x", submittedAt = t0)
     // Walk the task to one attempt short of the cap with bare claim/release cycles.
     (1 until 3).foreach { _ => val t = q.claim(WorkerId("w9"), 1.minute, t0).get; q.release(t.id, WorkerId("w9")) }
-    val outcomes = scala.collection.mutable.Buffer.empty[String]
-    val observer = new TaskObserver {
-      def onStarted(task: Task): Unit = ()
-      def onFinished(task: Task, outcome: String, handleMillis: Long): Unit = outcomes += outcome
-    }
+    val observer = new RecordedOutcomes
+    val outcomes = observer.outcomes
     val w = TaskWorkers(q, Seq(handler), maxAttempts = services.tasks.TaskWorker.MaxAttempts(3), observer = observer, clock = specClock)
     val result = w.claimAndRun(WorkerId("w0"))
     (q, outcomes.toSeq, result)
@@ -315,11 +319,8 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
   private def firstAttemptThrowing(e: Throwable): (InMemoryTaskQueue, Seq[String], PollResult) = {
     val q = new InMemoryTaskQueue
     q.enqueue(ResolveImdbId, "resolve-imdbid|La luz|2026", submittedAt = t0)
-    val outcomes = scala.collection.mutable.Buffer.empty[String]
-    val observer = new TaskObserver {
-      def onStarted(task: Task): Unit = ()
-      def onFinished(task: Task, outcome: String, handleMillis: Long): Unit = outcomes += outcome
-    }
+    val observer = new RecordedOutcomes
+    val outcomes = observer.outcomes
     val throwing = new TaskHandler { val taskType = ResolveImdbId; def handle(task: Task) = throw e }
     val result = TaskWorkers(q, Seq(throwing), maxAttempts = services.tasks.TaskWorker.MaxAttempts(12), observer = observer, clock = specClock).claimAndRun(WorkerId("w0"))
     (q, outcomes.toSeq, result)
