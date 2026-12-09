@@ -13,11 +13,8 @@
 limit	mixed	0
 limit	clock-reads	1
 limit	repeat-reads	1
-mixed	common/src/main/scala/tools/PeriodicLoop.scala:PeriodicLoop.start	4
-mixed	http/src/main/scala/tools/RetryWithBackoff.scala:RetryWithBackoff.apply	3
 mixed	identity/src/main/scala/services/identity/FamilyIndex.scala:FamilyIndex.build	3
 mixed	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.FamilyWalk.resolve	3
-mixed	identity/src/main/scala/services/identity/Regions.scala:Regions.inOrder	4
 mixed	identity/src/main/scala/services/identity/ScrapeLanding.scala:ScrapeLanding.filed	4
 mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scala:AgreementEvidence.recording	3
 mixed	identity/src/main/scala/services/identity/agreement/AgreementEvidence.scala:AgreementEvidence.reread	7
@@ -30,10 +27,7 @@ mixed	identity/src/main/scala/services/identity/agreement/ClusterCandidates.scal
 mixed	identity/src/main/scala/services/identity/agreement/FamilyVerdicts.scala:FamilyVerdicts.verdict	4
 mixed	identity/src/main/scala/services/identity/agreement/StageWaits.scala:StageWaits.correctionRereads	4
 mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.scraper	4
-mixed	scrapers/src/main/scala/services/cinemas/uk/StamfordArtsClient.scala:StamfordArtsClient.paths	3
 mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.file	5
-mixed	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.drain	3
-mixed	worker/src/main/scala/tools/ConcurrentCandidateProbe.scala:ConcurrentCandidateProbe.firstMatch	4
 clock-reads	web/src/main/scala/controllers/ImageEventController.scala:ImageEventController.imgEvent	2
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.start	2
 clock-reads	worker/src/main/scala/services/venuepages/RecordedPageReader.scala:RecordedPageReader.read	2

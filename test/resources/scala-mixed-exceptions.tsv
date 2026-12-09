@@ -37,3 +37,11 @@ mixed	worker/src/main/scala/services/tasks/ChunkSlices.scala:ChunkSlices.read	20
 mixed	worker/src/main/scala/services/sharecards/PosterPipeline.scala:ShareCardPosters.cache	2026-12-09	poster cache write: a directory refusing a new file is logged at debug, an IO failure at warn; either leaves the render its poster	3
 mixed	worker/src/main/scala/services/agreementasks/AgreementPosters.scala:PosterHashing.film	2026-12-09	poster hashing: a durable HTTP status on the image list means no posters; each new path is downloaded and hashed once	3
 mixed	worker/src/main/scala/services/agreementasks/CatalogueLinkReader.scala:CatalogueLinkReader.links	2026-12-09	catalogue links: the declared page's fetch, an unavailable source answering no links rather than failing the read	3
+#
+# a loop, paging, retry or concurrency primitive: the loop's condition is the round's own answer
+mixed	common/src/main/scala/tools/PeriodicLoop.scala:PeriodicLoop.start	2026-12-09	periodic loop start: stamps the loop's start on the tick recorder, then arms the run by its pacing; each arm only hands the task over	4
+mixed	http/src/main/scala/tools/RetryWithBackoff.scala:RetryWithBackoff.apply	2026-12-09	retry loop: each attempt's outcome decides the next wait (waitBefore is pure) and the jitter draw is injected; the attempt is the effect	3
+mixed	scrapers/src/main/scala/services/cinemas/uk/StamfordArtsClient.scala:StamfordArtsClient.paths	2026-12-09	listing pager: each page read names the next by its scroll link, bounded by MaxPages; the page read is the loop's condition	3
+mixed	worker/src/main/scala/services/sharecards/ShareCardBackfill.scala:ShareCardBackfill.drain	2026-12-09	backfill drain: takes one pending film a time while room lasts; each ask's enqueued count is the next round's room	3
+mixed	identity/src/main/scala/services/identity/Regions.scala:Regions.inOrder	2026-12-09	region fan-out: the pool width (poolWidth, pure) picks the calling thread or a bounded pool made for the call, results gathered in order	4
+mixed	worker/src/main/scala/tools/ConcurrentCandidateProbe.scala:ConcurrentCandidateProbe.firstMatch	2026-12-09	concurrent probe: rounds of virtual-thread probes in priority order, the first match or failure ends it and interrupts the rest	4
