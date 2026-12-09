@@ -41,7 +41,7 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
    *  2018–19 page). None for a cluster whose listings bill no stage work or link no such page, nor while a search the
    *  read asks has no answer. */
   private[agreement] def uncatalogued(listings: Seq[Listing], lookups: IdentityLookups): Seq[Int] =
-    if (!listings.exists(ListingShape.stagesAWork) || !listings.exists(_.page.exists(services.identity.measures.SourceReliability.listingsSiteEntry))) Nil
+    if (!AgreementCandidates.catalogueLinkedRelay(listings)) Nil
     // the catalogue-blind resolve's answers are read up front, in its rounds: a gap among them reads no film
     else evidence.knownNodesOf(listings, new CatalogueBlind(lookups)).fold(Seq.empty[Int])(ClusterCandidates.filmsOf)
 
@@ -94,6 +94,11 @@ private[agreement] final class AgreementCandidates(evidence: AgreementEvidence, 
 }
 
 private[agreement] object AgreementCandidates {
+  /** Whether `listings` bill a stage work and one links a listings site's catalogue entry as its page: a relay whose
+   *  candidates are read without that entry's facts ([[AgreementCandidates.uncatalogued]]). */
+  def catalogueLinkedRelay(listings: Seq[Listing]): Boolean =
+    listings.exists(ListingShape.stagesAWork) && listings.exists(_.page.exists(services.identity.measures.SourceReliability.listingsSiteEntry))
+
   /** The TMDB films the `listings`' own title searches find by `search` ([[titleQueries]]) — the candidates a
    *  poster may name against a model take, read off the answers the model already holds without scoring them again: a
    *  resolver pass per take cost a cold projection 10 GB of allocation over the five corpora (2026-10-06). None while

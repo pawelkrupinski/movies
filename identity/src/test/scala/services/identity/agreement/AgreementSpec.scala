@@ -467,6 +467,14 @@ class AgreementSpec extends AnyFlatSpec with Matchers {
       thisYear = Some(2026)) shouldBe None
   }
 
+  "A relay linking a listings site's entry" should "be read without the entry only when it bills a stage work and links one" in {
+    val relay  = listing(KinoMuza, "ReTransmisje Met: Na żywo w HD - Così fan tutte")
+    val linked = relay.copy(page = Some("https://www.flicks.co.uk/movie/met-opera-cosi-fan-tutte/"))
+    AgreementCandidates.catalogueLinkedRelay(Seq(relay, linked)) shouldBe true
+    AgreementCandidates.catalogueLinkedRelay(Seq(relay)) shouldBe false
+    AgreementCandidates.catalogueLinkedRelay(Seq(listing(KinoMuza, "Klondike").copy(page = linked.page))) shouldBe false
+  }
+
   "A listing naming a stage work" should "agree on none of its screen namesakes" in {
     val relay = listing(KinoMuza, "ReTransmisje Met: Na żywo w HD - Così fan tutte")
     ListingShape.stagesAWork(relay) shouldBe true
