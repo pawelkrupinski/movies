@@ -139,7 +139,7 @@ class AdapterAndStandingTest(ScratchRepositoryCase):
     def test_the_standing_listing_shows_every_kept_row_with_its_reason(self) -> None:
         self.commit({self.MIXED_KEEPS: f"# keeps\n{self.KEEP}\n"}, f"keep one\n\nDesign: thin\n{CO}")
         out = self.run_python(TOOL, "--standing").stdout
-        self.assertIn("## Mixed methods and clock-read call chains kept as exceptions (scala-mixed-exceptions.tsv): 1", out)
+        self.assertIn("## Mixed methods, read call chains and clone groups kept as exceptions (scala-mixed-exceptions.tsv): 1", out)
         self.assertIn("- worker/a/B.scala:B.run (added 2026-12-03): retry loop: each attempt's own outcome", out)
 
 

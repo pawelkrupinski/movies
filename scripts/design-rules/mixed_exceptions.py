@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-# Purpose: The Scala mixed exceptions' check (scala-mixed-exceptions.tsv): a mixed method or clock-read call chain kept on purpose, with its dated why and limit
+# Purpose: The Scala exceptions' check (scala-mixed-exceptions.tsv): a mixed method, clock-read or repeat-read call chain or clone group kept on purpose, with its dated why and limit
 """THE SCALA MIXED EXCEPTIONS (test/resources/scala-mixed-exceptions.tsv; the owner, 2026-12-09: no frozen `mixed` or
-`clock-reads` row -- each method or call chain is fixed or a reviewed exception): a `mixed` method (CLAUDE.md, "Side effects
-live at the leaves") or a `clock-reads` call chain (CLAUDE.md, "Read once") of the Scala measure kept on purpose:
+`clock-reads` row -- each method or call chain is fixed or a reviewed exception; 2026-12-09, extended to `repeat-reads` and
+clone groups): a `mixed` method (CLAUDE.md, "Side effects live at the leaves"), a `clock-reads` or `repeat-reads` call chain
+(CLAUDE.md, "Read once") or a clone group (`copies`, CLAUDE.md, "Code quality ratchets") of the Scala measure kept on purpose:
 
-  <mixed|clock-reads><TAB><path>:<Owner.method><TAB><added YYYY-MM-DD><TAB><role>: <what it does, and why it stays><TAB><limit>
+  <mixed|clock-reads|repeat-reads><TAB><path>:<Owner.method><TAB><added YYYY-MM-DD><TAB><role>: <what it does, and why it stays><TAB><limit>
+  copies<TAB><path>|<path>..<TAB><added YYYY-MM-DD><TAB><role>: <why the clone stays><TAB><limit: the group's copies>
 
-A key with a row here has none in scala-mixed-baseline.tsv: the quality ratchet leaves it to this table
+A clone group's key is its sorted file set, the key of its duplication-baseline.tsv row; a group gaining a copy is a rise.
+
+A key with a row here has none in scala-mixed-baseline.tsv or duplication-baseline.tsv: the quality ratchet leaves it to this table
 (scripts/ci/quality_ratchet.py, `excepted`), and this check holds it to its LIMIT, the value it measured when kept -- a rise
 past it is refused, a fall is refused until the limit is lowered to it, a key no longer measured strikes its row. Its why is
 the one specific why every exception table shares (40+ characters besides the method's name, no generic phrase). A row
@@ -27,15 +31,23 @@ import exemptions  # noqa: E402
 from seams import tool_files  # noqa: E402
 
 EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"  # as scripts/ci/quality_ratchet.py's MIXED_EXCEPTIONS, which leaves these keys to it
-KINDS = ("mixed", "clock-reads")                           # its EXCEPTED_KINDS
+KINDS = ("mixed", "clock-reads", "repeat-reads", "copies")                           # its EXCEPTED_KINDS
 TABLE = exemptions.Table(EXCEPTIONS, trailers={"Design": KINDS}, only_kinds=KINDS,
-                         standing="Mixed methods and clock-read call chains kept as exceptions")
-FORM = "<mixed|clock-reads><TAB><path>:<Owner.method><TAB>added<TAB><role>: <why><TAB><limit>"
+                         standing="Mixed methods, read call chains and clone groups kept as exceptions")
+FORM = "<mixed|clock-reads|repeat-reads><TAB><path>:<Owner.method> | copies<TAB><path>|<path>..<TAB>added<TAB><role>: <why><TAB><limit>"
+
+
+def well_formed(cols: Sequence[str]) -> bool:
+    """A `copies` key is its sorted file set (two or more paths); any other kind's a `<path>:<Owner.method>`."""
+    if cols[0] != "copies":
+        return ":" in cols[1]
+    paths = cols[1].split("|")
+    return len(paths) > 1 and paths == sorted(paths)
 
 
 def shape_problems(text: str) -> List[str]:
-    """A row's SHAPE: five columns, a `<path>:<Owner.method>` key, no key of one kind twice."""
-    return table_cli.shape_problems(EXCEPTIONS, text, FORM, lambda cols: ":" in cols[1], columns=5)
+    """A row's SHAPE: five columns, a key of its kind's form, no key of one kind twice."""
+    return table_cli.shape_problems(EXCEPTIONS, text, FORM, well_formed, columns=5)
 
 
 def problems(text: str, current: Mapping[Tuple[str, str], float], ranges: Sequence[str]) -> List[str]:
@@ -46,10 +58,10 @@ def problems(text: str, current: Mapping[Tuple[str, str], float], ranges: Sequen
 
 def main(argv: Sequence[str], files: Optional[tool_files.Files] = None) -> int:
     return table_cli.measured_main("mixed_exceptions", __doc__ or "", argv, files, EXCEPTIONS,
-                                   f"THE SCALA MIXED EXCEPTIONS of {EXCEPTIONS} do not hold:",
-                                   "Fix the method or the call chain, or hold its row to what it measures (a fall lowers the limit;"
+                                   f"THE SCALA EXCEPTIONS of {EXCEPTIONS} do not hold:",
+                                   "Fix the method, call chain or clone group, or hold its row to what it measures (a fall lowers the limit;"
                                    " a row added or loosened needs `Design: <why>`).",
-                                   problems, lambda text: f"mixed exceptions: {len(exemptions.parse(text))} kept, each with its reason and limit")
+                                   problems, lambda text: f"scala exceptions: {len(exemptions.parse(text))} kept, each with its reason and limit")
 
 
 if __name__ == "__main__":

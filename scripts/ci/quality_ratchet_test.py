@@ -301,6 +301,17 @@ class QualityRatchetTest(ScratchRepositoryCase):
         self.assertIn("mixed\ta/src/main/scala/A.scala:A.f\t12", written)
         self.assert_passes(current)
 
+    def test_a_clone_group_and_a_repeat_read_the_exceptions_hold_are_theirs_too(self):
+        """2026-12-09: the table also holds `copies` clone groups and `repeat-reads` chains, so a new group the table holds
+        passes the duplication ratchet; one it does not hold is still a new group, refused."""
+        group = "a/src/main/scala/C.scala|a/src/main/scala/D.scala"
+        current = rows(f"copies\t{group}\t2")
+        self.assert_fails(current, "DUPLICATION GREW", group)
+        table = (f"copies\t{group}\t2026-12-09\twhy\t2\n"
+                 "repeat-reads\ta/src/main/scala/B.scala:B.g\t2026-12-09\twhy\t2\n")
+        self.commit({"test/resources/scala-mixed-exceptions.tsv": table}, "except a clone group and a repeated read")
+        self.assert_passes(rows(f"copies\t{group}\t2", "repeat-reads\ta/src/main/scala/B.scala:B.g\t2"))
+
     def test_a_mixed_row_with_the_design_trailer_passes(self):
         mixed = rows("mixed\ta/src/main/scala/B.scala:B.g\t3")
         head = self.commit({MIXED: mixed}, "the claim's compare-and-set\n\nDesign: the adapter's one atomic call")

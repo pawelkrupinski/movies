@@ -14,6 +14,7 @@ from harness.cli_harness import ScratchRepositoryCase  # noqa: E402
 TOOL = os.path.join(HERE, "mixed_exceptions.py")
 TABLE = "test/resources/scala-mixed-exceptions.tsv"
 METHOD = "worker/a/B.scala:B.run"
+CLONES = "scrapers/a/B.scala|scrapers/a/C.scala"
 WHY = "retry loop: each attempt's own outcome decides the next wait, the IO and its answer are one step"
 
 
@@ -34,8 +35,8 @@ class MixedExceptionsTest(ScratchRepositoryCase):
         return done.returncode, done.stdout + done.stderr
 
     def except_(self, kind: str = "mixed", added: str = "2026-12-09", why: str = WHY, limit: str = "4",
-                message: str = "keep\n\nDesign: a retry loop") -> str:
-        return self.commit({TABLE: f"# exceptions\n{kind}\t{METHOD}\t{added}\t{why}\t{limit}\n"}, message)
+                message: str = "keep\n\nDesign: a retry loop", key: str = METHOD) -> str:
+        return self.commit({TABLE: f"# exceptions\n{kind}\t{key}\t{added}\t{why}\t{limit}\n"}, message)
 
     def fails(self, current: str, *said: str) -> None:
         rc, out = self.check(current)
@@ -47,9 +48,24 @@ class MixedExceptionsTest(ScratchRepositoryCase):
         self.except_()
         rc, out = self.check(rows(f"mixed\t{METHOD}\t4"))
         self.assertEqual(0, rc, out)
-        self.assertIn("mixed exceptions: 1 kept", out)
+        self.assertIn("scala exceptions: 1 kept", out)
         self.except_(kind="clock-reads", limit="2")
         self.assertEqual(0, self.check(rows(f"clock-reads\t{METHOD}\t2"))[0])
+
+    def test_repeat_reads_and_a_clone_group_are_kinds_too(self) -> None:
+        self.except_(kind="repeat-reads", limit="2")
+        self.assertEqual(0, self.check(rows(f"repeat-reads\t{METHOD}\t2"))[0])
+        self.except_(kind="copies", key=CLONES, limit="2", why="constructor header: the clone is the 5-line header every origin client shares")
+        self.assertEqual(0, self.check(rows(f"copies\t{CLONES}\t2"))[0])
+        self.fails(rows(f"copies\t{CLONES}\t3"), "past its exemption's limit 2")
+
+    def test_an_unknown_kind_and_an_unsorted_or_single_clone_key_are_refused(self) -> None:
+        self.except_(kind="lines")
+        self.fails(rows(f"mixed\t{METHOD}\t4"), "not a mixed / clock-reads / repeat-reads / copies row")
+        self.except_(kind="copies", key="scrapers/a/C.scala|scrapers/a/B.scala", limit="2")
+        self.fails(rows(f"copies\t{CLONES}\t2"), "not `<mixed|clock-reads|repeat-reads>")
+        self.except_(kind="copies", key="scrapers/a/B.scala", limit="2")
+        self.fails(rows(f"copies\t{CLONES}\t2"), "not `<mixed|clock-reads|repeat-reads>")
 
     def test_a_rise_a_fall_and_a_key_gone_are_refused(self) -> None:
         self.except_()
@@ -63,9 +79,9 @@ class MixedExceptionsTest(ScratchRepositoryCase):
         self.except_(why="retry loop: needed")
         self.fails(rows(f"mixed\t{METHOD}\t4"), "too short")
         self.commit({TABLE: f"mixed\t{METHOD}\t2026-12-09\t{WHY}\n"}, "no limit")
-        self.fails(rows(f"mixed\t{METHOD}\t4"), "not `<mixed|clock-reads>")
+        self.fails(rows(f"mixed\t{METHOD}\t4"), "not `<mixed|clock-reads|repeat-reads>")
         self.except_(kind="cognitive")
-        self.fails(rows(f"mixed\t{METHOD}\t4"), "not a mixed / clock-reads row")
+        self.fails(rows(f"mixed\t{METHOD}\t4"), "not a mixed / clock-reads / repeat-reads / copies row")
 
     def test_a_row_added_or_loosened_needs_the_design_trailer(self) -> None:
         head = self.except_(message="keep\n\nComplexity: not this one")

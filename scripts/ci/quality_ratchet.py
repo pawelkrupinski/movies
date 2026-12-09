@@ -14,8 +14,8 @@
 #                live at the leaves"), and clock-reads: a method reading the wall clock twice (CLAUDE.md, "Read once"),
 #                and repeat-reads: a call chain fetching one source twice
 #
-# THE SCALA MIXED EXCEPTIONS (test/resources/scala-mixed-exceptions.tsv; the owner, 2026-12-09): a `mixed` method or a
-# `clock-reads` call chain kept on purpose, with its dated why and limit. Its key is the table's, not the baseline's: the
+# THE SCALA MIXED EXCEPTIONS (test/resources/scala-mixed-exceptions.tsv; the owner, 2026-12-09): a `mixed` method, a
+# `clock-reads` or `repeat-reads` call chain or a `copies` clone group kept on purpose, with its dated why and limit. Its key is the table's, not the baseline's: the
 # mixed ratchet leaves it out of the measured rows (`check` and `update` alike), and scripts/design-rules/mixed_exceptions.py
 # holds it to its row's limit in the same pre-push step.
 #
@@ -55,7 +55,7 @@ from baseline_ratchet import Rows  # noqa: E402
 
 UPDATE_COMMAND = "scripts/quality-report --update"
 MIXED_EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"
-EXCEPTED_KINDS = ("mixed", "clock-reads")
+EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "copies")
 
 
 def integer(text: str) -> float:
@@ -107,7 +107,8 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
 #           them: a new group adds a row or raises one, a group gaining a copy too; an edit moving a clone's lines
 #           leaves its row
 # A row may only fall (--update records it, no trailer); a row added or raised lands only in a commit carrying
-# `Duplication: <why>` (CLAUDE.md, "Code quality ratchets").""",
+# `Duplication: <why>`; a group kept on purpose is a `copies` row of scala-mixed-exceptions.tsv instead (CLAUDE.md, "Code quality
+# ratchets").""",
             "Extract the copied block (CLAUDE.md: extract at two uses; scripts/quality-report lists every group and its"
             " lines), or record it: scripts/quality-report --update, committed with a `Duplication: <why>` trailer."),
     Ratchet("mixed", "test/resources/scala-mixed-baseline.tsv", "Design", ("mixed", "clock-reads", "repeat-reads"),
@@ -157,15 +158,15 @@ def _read(path: str) -> str:
 
 
 def excepted(table_text: str) -> Set[Tuple[str, str]]:
-    """The keys the mixed exceptions table holds (`<kind><TAB><key><TAB>...`, a `mixed` or `clock-reads` row): its own, not the baseline's."""
+    """The keys the mixed exceptions table holds (`<kind><TAB><key><TAB>...`, a row of a kind the measure holds as an exception): its own, not the baseline's."""
     cells = [line.split("\t") for line in table_text.splitlines() if line.strip() and not line.startswith("#")]
     return {(c[0], c[1]) for c in cells if len(c) > 1 and c[0] in EXCEPTED_KINDS}
 
 
 def chosen(names: List[str], measured: Rows, exceptions: Set[Tuple[str, str]]) -> List[Tuple[Ratchet, Rows]]:
-    """Each chosen ratchet (every one when none is named) with the measured rows it holds: the mixed ratchet's without the
-    keys its exceptions table holds."""
-    return [(r, {key: value for key, value in measured.items() if r.name != "mixed" or key not in exceptions})
+    """Each chosen ratchet (every one when none is named) with the measured rows it holds, without the keys its exceptions
+    table holds (the mixed ratchet's and the duplication one's)."""
+    return [(r, {key: value for key, value in measured.items() if key not in exceptions})
             for r in (RATCHETS[name] for name in (names or sorted(RATCHETS)))]
 
 

@@ -1,10 +1,12 @@
-# THE SCALA MIXED EXCEPTIONS (scripts/design-rules/mixed_exceptions.py; the owner, 2026-12-09): the `mixed` methods (CLAUDE.md,
+# THE SCALA EXCEPTIONS (scripts/design-rules/mixed_exceptions.py; the owner, 2026-12-09): the `mixed` methods (CLAUDE.md,
 # "Side effects live at the leaves") and `clock-reads` call chains (CLAUDE.md, "Read once") kept on purpose. A key here has no
 # row in scala-mixed-baseline.tsv: the quality ratchet leaves it to this table, which holds it to its LIMIT (the value it
 # measured when kept: a rise past it refused, a fall lowering it, a key no longer measured struck). Its why is SPECIFIC
 # (`<role>: <what it does, and why it stays>`, 40+ characters besides the method's name). A row added or loosened needs
 # `Design: <why>`; listed weekly, and every standing row monthly (scripts/design-rules/weekly_exceptions.py --standing), so the
 # owner can strike one and have the method fixed.
+# A `copies` row keys a clone group by its sorted file set (its duplication-baseline.tsv key), its limit the group's copies; a
+# `repeat-reads` row keys a call chain like `clock-reads`.
 # kind	path:Owner.method	added	why	limit
 #
 # the decision IS the effect's own answer: the store's or the service's reply decides the next step, read once, in order
@@ -69,3 +71,6 @@ mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:Agre
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.start	2026-12-09	corpus mirror start: arms two separate periodic loops, each stamping its own start on the tick recorder; one read would need every PeriodicLoop.start to take an instant	2
 clock-reads	web/src/main/scala/controllers/ImageEventController.scala:ImageEventController.imgEvent	2026-12-09	image beacon: each event's success or failure is stamped by the uptime recorder for its own bucket; one instant per request needs an `at` on every UptimeRecorder call (~19 production call sites, ~40 in specs)	2
 clock-reads	worker/src/main/scala/services/venuepages/RecordedPageReader.scala:RecordedPageReader.read	2026-12-09	venue page read: the page is filed at the reader's instant and the uptime recorder stamps its bucket itself; one instant needs an `at` on every UptimeRecorder call	2
+#
+# a clone group of the duplication ratchet: the copies are one shared shape, whose fix is a redesign
+copies	scrapers/src/main/scala/services/cinemas/uk/LewesDepotClient.scala|scrapers/src/main/scala/services/cinemas/uk/TaposProgrammeClient.scala	2026-12-09	constructor header: the clone is the 5-line OriginSiteClient constructor header shared by ~48 subclasses; the fix is one data-driven client, a redesign	2
