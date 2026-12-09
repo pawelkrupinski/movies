@@ -94,6 +94,9 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("scrapers/src/main/scala/services/cinemas/uk/VistaAuthHarvester.scala", "jwtExpiryMillis",
       "val decoded = try Some(Base64.getUrlDecoder.decode(payload)) catch { case _: IllegalArgumentException => None }") ->
       "a total read, not a swallow: only the Base64 decoder's refusal is none, and a JWT without a readable exp is treated as expired, so a fresh token is harvested",
+    ("identity/src/main/scala/services/identity/measures/TmdbFilmRecord.scala", "unwrapped",
+      "try Some(Json.parse(text)) catch { case _: JsonProcessingException => None }).getOrElse(js))") ->
+      "a total read, not a swallow: only the parser's own refusal (a recorder's text that is not JSON) is none, and the answer is then read as it came, unwrapped; any other throw propagates",
     ("base/src/main/scala/tools/TimeValue.scala", "of",
       "def of[A](read: => A): Option[A] = try Some(read) catch { case _: DateTimeException => None }") ->
       "a total read, not a swallow: only java.time's own refusal (not a date) is none; any other throw is a bug and propagates",
