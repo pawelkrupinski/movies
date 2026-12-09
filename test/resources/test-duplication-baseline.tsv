@@ -256,7 +256,7 @@ test-copies	worker/src/test/scala/services/identity/adapters/IdentityAgreementMe
 test-copies	worker/src/test/scala/services/identity/adapters/IdentityHistoryReplaySpec.scala|worker/src/test/scala/services/identity/adapters/TakeExplanationSpec.scala	2
 test-copies	worker/src/test/scala/services/identity/adapters/IdentityHistoryReplaySpec.scala|worker/src/test/scala/services/identity/adapters/TmdbStoreSpec.scala	2
 test-copies	worker/src/test/scala/services/identity/adapters/IdentityModelServiceSpec.scala	35
-test-copies	worker/src/test/scala/services/identity/adapters/IdentityProjectionSpec.scala	35
+test-copies	worker/src/test/scala/services/identity/adapters/IdentityProjectionSpec.scala	18
 test-copies	worker/src/test/scala/services/identity/adapters/IdentityStagingPublisherSpec.scala	4
 test-copies	worker/src/test/scala/services/identity/adapters/LiveAsksSpec.scala	2
 test-copies	worker/src/test/scala/services/identity/adapters/LiveAsksSpec.scala|worker/src/test/scala/services/identity/adapters/TmdbStoreSpec.scala	2
@@ -294,11 +294,10 @@ test-copies	worker/src/test/scala/services/tasks/ClaimedPeriodicTaskSpec.scala	2
 test-copies	worker/src/test/scala/services/tasks/EnrichmentReaperSpec.scala	2
 test-copies	worker/src/test/scala/services/tasks/PartialReducePruneSpec.scala	4
 test-copies	worker/src/test/scala/services/tasks/PremiereRatingWatchSpec.scala	5
-test-copies	worker/src/test/scala/services/tasks/ProxyParkingSpec.scala|worker/src/test/scala/services/tasks/ScrapeTasksSpec.scala	4
 test-copies	worker/src/test/scala/services/tasks/RatingEnqueuerSpec.scala	2
 test-copies	worker/src/test/scala/services/tasks/RatingTasksSpec.scala	2
 test-copies	worker/src/test/scala/services/tasks/ScrapeFreshnessPolicySpec.scala	2
-test-copies	worker/src/test/scala/services/tasks/ScrapeTasksSpec.scala	20
+test-copies	worker/src/test/scala/services/tasks/ScrapeTasksSpec.scala	10
 test-copies	worker/src/test/scala/services/tasks/TaskWorkerSpec.scala	14
 test-copies	worker/src/test/scala/services/tasks/WorkerTaskMetricsSpec.scala	2
 test-copies	worker/src/test/scala/services/venuepages/DetailReaperSpec.scala	2
