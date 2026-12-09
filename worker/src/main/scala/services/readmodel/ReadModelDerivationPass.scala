@@ -120,7 +120,7 @@ class ReadModelDerivationPass(
     } else
       continuing("read-model derivation pass: recording the derivation failed; the next sweep runs the pass again") {
         derivationMarker.record(derivationHistory.last.version)
-        logger.info(s"read-model derivation pass: re-projected ${if (done.scope == DerivationScope.Cards) "the cards of " else ""}" +
+        logger.info(s"read-model derivation pass: re-projected ${done.scope.reprojected}" +
           s"all ${done.walk.rows} row(s) under ${derivationHistory.last.version}, rewriting ${done.written} document(s); recorded.")
         Pass.Current
       }.getOrElse(Pass.Unchecked)
