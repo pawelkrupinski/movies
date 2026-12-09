@@ -232,25 +232,31 @@ def excepted(table_text: str) -> Set[Tuple[str, str]]:
     return {(c[0], c[1]) for c in cells if len(c) > 1 and c[0] in EXCEPTED_KINDS}
 
 
+def _files(key: str) -> Set[str]:
+    return set(key.split("|"))
+
+
+def _ancestor(key: str, value: float, base: Dict[str, float], counted: Rows, kind: str) -> Optional[str]:
+    """The smallest baseline row whose file set holds `key`'s files and whose budget (its value less what already counts under
+    it) covers `value`; None when there is none."""
+    holders = sorted((a for a in base if _files(key) < _files(a)), key=lambda a: (len(_files(a)), a))
+    return next((a for a in holders if base[a] - counted.get((kind, a), 0.0) >= value), None)
+
+
 def folded_into_ancestors(measured: Rows, baseline: Optional[Rows], kind: str = "test-copies") -> Rows:
     """THE SHRUNK GROUPS (the owner's test clone ratchet, 2026-12-09): a clone group keyed by its file set that LOSES a file (one
     spec fixed, the others still copy) is measured under a smaller file set the baseline has no row for, which would read as a
     new group. A measured `kind` row with no baseline row is counted under the smallest baseline row whose file set holds
-    its files, while that row's budget (its baseline value less what already counts under it) covers it: the fix lowers the
-    old row, the update records the fall under the old key, and a group with no such ancestor, or one past the budget, stays
-    a new row, refused."""
+    its files, while that row's budget covers it: the fix lowers the old row, the update records the fall under the old key,
+    and a group with no such ancestor, or one past the budget, stays a new row, refused."""
     if not baseline:
         return measured
     base = {key: value for (k, key), value in baseline.items() if k == kind}
     folded = dict(measured)
-    new = sorted((key for (k, key) in measured if k == kind and key not in base), key=lambda key: (-len(key.split("|")), key))
-    for key in new:
-        files = set(key.split("|"))
-        ancestors = sorted((a for a in base if files < set(a.split("|"))), key=lambda a: (len(a.split("|")), a))
-        for ancestor in ancestors:
-            if base[ancestor] - folded.get((kind, ancestor), 0.0) >= folded[(kind, key)]:
-                folded[(kind, ancestor)] = folded.get((kind, ancestor), 0.0) + folded.pop((kind, key))
-                break
+    for key in sorted((key for (k, key) in measured if k == kind and key not in base), key=lambda key: (-len(_files(key)), key)):
+        ancestor = _ancestor(key, folded[(kind, key)], base, folded, kind)
+        if ancestor is not None:
+            folded[(kind, ancestor)] = folded.get((kind, ancestor), 0.0) + folded.pop((kind, key))
     return folded
 
 
