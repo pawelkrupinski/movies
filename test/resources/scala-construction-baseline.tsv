@@ -12,7 +12,6 @@ limit	construction-io	0
 construction-io	common/src/main/scala/services/config/EnvOverrideStore.scala:MongoEnvOverrideStore	1
 construction-io	common/src/main/scala/services/readmodel/ReadModelStamps.scala:ReadModelStamps	1
 construction-io	common/src/main/scala/services/readmodel/WebReadModel.scala:WebReadModel	1
-construction-io	common/src/main/scala/tools/ChangeStreamLiveness.scala:ChangeStreamLiveness	1
 construction-io	identity/src/main/scala/services/identity/CandidateGeneration.scala:CandidateGeneration	1
 construction-io	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.Subsets	1
 construction-io	identity/src/main/scala/services/identity/ResolveStages.scala:ResolveStages	1

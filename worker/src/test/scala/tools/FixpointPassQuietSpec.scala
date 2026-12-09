@@ -14,7 +14,7 @@ import scala.concurrent.duration._
 class FixpointPassQuietSpec extends AnyFlatSpec with Matchers {
 
   private def pinnedLiveness(): ChangeStreamLiveness = {
-    val liveness = new ChangeStreamLiveness(Clock.fixed(Instant.parse("2026-08-02T00:00:00Z"), ZoneOffset.UTC))
+    val liveness = ChangeStreamLiveness.opened(Clock.fixed(Instant.parse("2026-08-02T00:00:00Z"), ZoneOffset.UTC))
     liveness.watching(ChangeStreamLiveness.Movies)
     liveness
   }

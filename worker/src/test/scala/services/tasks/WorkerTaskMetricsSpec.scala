@@ -81,7 +81,7 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
   it should "age every change-stream cursor off its last delivered event, at scrape time" in {
     val (_, series) = newPl()
     val clock    = new tools.MutableClock(now.minusSeconds(600))
-    val liveness = new ChangeStreamLiveness(clock)                  // "booted" 600s before `now`
+    val liveness = ChangeStreamLiveness.opened(clock)                  // "booted" 600s before `now`
     clock.advanceSeconds(480)
     val _ = liveness.delivered(ChangeStreamLiveness.Movies)                 // the movies cursor delivered 120s before `now`
 
@@ -102,7 +102,7 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
   it should "publish each cursor's unapplied backlog and the oldest one's wait, at scrape time" in {
     val (_, series) = newPl()
     val clock    = new tools.MutableClock(now.minusSeconds(300))
-    val liveness = new ChangeStreamLiveness(clock)
+    val liveness = ChangeStreamLiveness.opened(clock)
     liveness.queued(ChangeStreamLiveness.Screenings)                // handed off 300s before `now`
     clock.advanceSeconds(200)
     val done = liveness.queued(ChangeStreamLiveness.Screenings)
@@ -325,7 +325,7 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
     // A millisecond earlier than the delivery: the liveness takes its open and each delivery from a
     // strictly increasing stamp sequence, so on this unmoving clock the delivery is the open's + 1 ms.
     val clock    = new tools.MutableClock(now.minusSeconds(10).minusMillis(1))
-    val liveness = new ChangeStreamLiveness(clock)
+    val liveness = ChangeStreamLiveness.opened(clock)
     val _ = liveness.delivered(ChangeStreamLiveness.Movies)                 // 10s before `now`
     val queued   = QueueSnapshot(Map(TaskState.Waiting -> 5L), Nil)
     series.scrape(Seq(CountryQueueSample.read("pl", queued, liveness)), now)

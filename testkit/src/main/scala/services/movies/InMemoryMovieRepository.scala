@@ -87,7 +87,7 @@ class InMemoryMovieRepository(
   // would model only one and hide the multiplexing the real cursor now does.
   private val changes = new ChangeStreamFanout[StoredMovieRecord, VenueSlots]("InMemoryMovieRepository")
   // Every dispatch below is a `movies` delivery, the same way the real cursor's `onNext` is.
-  override val changeStreamLiveness: ChangeStreamLiveness = new ChangeStreamLiveness(clock)
+  override val changeStreamLiveness: ChangeStreamLiveness = ChangeStreamLiveness.opened(clock)
   private def notifyWatcher(id: String, t: String, y: Option[Int], e: MovieRecord): Unit = {
     val _ = changeStreamLiveness.delivered(ChangeStreamLiveness.Movies)
     given LatestTitleYear = LatestTitleYear.of(clock)

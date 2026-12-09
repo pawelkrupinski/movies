@@ -21,7 +21,7 @@ class MovieChangeApplyRideSpec extends AnyFlatSpec with Matchers {
 
   private final class Rig {
     val livenessClock = new MutableClock(Instant.EPOCH)
-    val liveness      = new ChangeStreamLiveness(livenessClock)
+    val liveness      = ChangeStreamLiveness.opened(livenessClock)
     val clock         = new MutableClock(Instant.EPOCH)
     val scheduler     = new ManualScheduler(clock)
     val apply = new MovieChangeApply(
@@ -78,7 +78,7 @@ class MovieChangeApplyRideSpec extends AnyFlatSpec with Matchers {
   }
 
   "RereadTicket" should "close the record whether the re-read finishes before or after it is opened" in {
-    val liveness = new ChangeStreamLiveness(SpecClock.Pinned)
+    val liveness = ChangeStreamLiveness.opened(SpecClock.Pinned)
     val late     = new MovieChangeApply.RereadTicket(liveness)
     late.finish()                                   // the apply won the race to the entry
     late.open(SpecClock.Pinned.instant())

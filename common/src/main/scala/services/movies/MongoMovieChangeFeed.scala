@@ -62,7 +62,7 @@ trait MongoMovieChangeFeed(
       changeDemandWindow  = options.changeDemandWindow,
       clock               = clock,
       // On the store's stamp sequence: a catch-up floor and a row's `updatedAt` are strictly ordered.
-      liveness            = new ChangeStreamLiveness(clock, Some(stamps)),
+      liveness            = ChangeStreamLiveness.opened(clock, Some(stamps)),
       // Decoded with the collection's own codecs; a document they refuse is counted and skipped.
       postImages          = ChangeEventDecoder.of[StoredMovieDto](ChangeStreamLiveness.Movies, c.codecRegistry, decodeFailures, stopwatch),
       debounce            = options.changeDebounce,
