@@ -44,13 +44,16 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
                         pages: VenuePageStore = new InMemoryVenuePageStore): EnrichDetailsHandler =
     EnrichDetailsHandlerOf(enrichers, cache, freshness, uptime, noBus, dueWindow, clock = specClock, enrichmentLanguage = polish, pages = pages)
 
+  /** A listing as a bare scrape leaves it: the venue's film page and one booked showtime, no detail yet. */
+  private def bareListing(movie: Movie, venue: models.Cinema, page: String): CinemaMovie =
+    CinemaMovie(movie, venue, posterUrl = None, filmUrl = Some(page), synopsis = None, cast = Seq.empty, director = Seq.empty,
+      showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book"))))
+
   /** A cache pre-seeded with one (KinoApollo, title) row whose slot carries
    *  showtimes but no detail — exactly what a bare scrape leaves behind. */
   private def seededCache(title: String, listedYear: Option[Int] = None, listedCountries: Seq[String] = Nil) = {
     val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
-    val bare = CinemaMovie(Movie(title, releaseYear = listedYear, countries = listedCountries), KinoApollo, posterUrl = None, filmUrl = Some("http://ref"),
-      synopsis = None, cast = Seq.empty, director = Seq.empty,
-      showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book"))))
+    val bare = bareListing(Movie(title, releaseYear = listedYear, countries = listedCountries), KinoApollo, "http://ref")
     services.movies.ListingSeed.land(cache, KinoApollo, Seq(bare))
     cache
   }
@@ -195,9 +198,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     val asked = scala.collection.mutable.ListBuffer.empty[Set[services.movies.RetriggerKind]]
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer,
       clock = _root_.tools.SpecClock.Pinned, retrigger = (_, _, kinds, _) => { asked += kinds; () }).bootHydrated()
-    val bare = CinemaMovie(Movie("Afrykanska Przygoda", releaseYear = Some(2007)), CinemaCityPoznanPlaza, posterUrl = None,
-      filmUrl = Some("http://ref"), synopsis = None, cast = Seq.empty, director = Seq.empty,
-      showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book"))))
+    val bare = bareListing(Movie("Afrykanska Przygoda", releaseYear = Some(2007)), CinemaCityPoznanPlaza, "http://ref")
     services.movies.ListingSeed.land(cache, CinemaCityPoznanPlaza, Seq(bare))
     val key = cache.keyOf("Afrykanska Przygoda", Some(2007))
     cache.putIfPresent(key, _.copy(tmdbAttempt = Some(models.TmdbAttempt.Legacy))) shouldBe true
@@ -218,9 +219,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
   it should "write a chain enricher's detail into its shared network source, leaving venue slots untouched, so every venue shows it" in {
     // Two Cinema City venues scrape the same film (bare: showtimes only, no detail).
     val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
-    def bareAt(venue: models.Cinema) = CinemaMovie(Movie("Dune"), venue, posterUrl = None,
-      filmUrl = Some("http://ref"), synopsis = None, cast = Seq.empty, director = Seq.empty,
-      showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book"))))
+    def bareAt(venue: models.Cinema) = bareListing(Movie("Dune"), venue, "http://ref")
     services.movies.ListingSeed.land(cache, CinemaCityPoznanPlaza, Seq(bareAt(CinemaCityPoznanPlaza)))
     services.movies.ListingSeed.land(cache, CinemaCityKinepolis, Seq(bareAt(CinemaCityKinepolis)))
 
@@ -256,9 +255,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     // A listings site's film page is the same page at every venue it lists: one group for the whole market, so
     // the handler holds ONE of its enrichers — here a venue that does not even show the film.
     val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
-    def bareAt(venue: models.Cinema, page: String) = CinemaMovie(Movie("Dune"), venue, posterUrl = None,
-      filmUrl = Some(page), synopsis = None, cast = Seq.empty, director = Seq.empty,
-      showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book"))))
+    def bareAt(venue: models.Cinema, page: String) = bareListing(Movie("Dune"), venue, page)
     services.movies.ListingSeed.land(cache, KinoApollo, Seq(bareAt(KinoApollo, "http://ref")))
     services.movies.ListingSeed.land(cache, models.UkRoster("OdeonNorwich"), Seq(bareAt(models.UkRoster("OdeonNorwich"), "http://ref")))
     services.movies.ListingSeed.land(cache, CinemaCityKinepolis, Seq(bareAt(CinemaCityKinepolis, "http://another-page")))
@@ -447,9 +444,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
   // "Changed" is measured against what the rows last TOOK from the page, not what venue_pages last read.
   it should "still overrule a slot with a changed page whose first read missed the re-keyed row" in {
     val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
-    services.movies.ListingSeed.land(cache, CinemaCityPoznanPlaza, Seq(CinemaMovie(Movie("Dune"), CinemaCityPoznanPlaza, posterUrl = None,
-      filmUrl = Some("http://ref"), synopsis = None, cast = Seq.empty, director = Seq.empty,
-      showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book"))))))
+    services.movies.ListingSeed.land(cache, CinemaCityPoznanPlaza, Seq(bareListing(Movie("Dune"), CinemaCityPoznanPlaza, "http://ref")))
     val fresh = new InMemoryFreshnessStore
     val pages = new InMemoryVenuePageStore
     def handle(detail: FilmDetail, task: DetailEnricher => Task) = {
@@ -481,9 +476,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
   // runtime land authoritatively once, and the page is landed.
   it should "heal a row a page read before `landed` was kept never reached, and land that page" in {
     val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
-    services.movies.ListingSeed.land(cache, CinemaCityPoznanPlaza, Seq(CinemaMovie(Movie("Dune"), CinemaCityPoznanPlaza, posterUrl = None,
-      filmUrl = Some("http://ref"), synopsis = None, cast = Seq.empty, director = Seq.empty,
-      showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book"))))))
+    services.movies.ListingSeed.land(cache, CinemaCityPoznanPlaza, Seq(bareListing(Movie("Dune"), CinemaCityPoznanPlaza, "http://ref")))
     val fresh = new InMemoryFreshnessStore
     def handle(detail: FilmDetail, pages: InMemoryVenuePageStore) = {
       val enricher = new FakeDetailEnricher(CinemaCityPoznanPlaza, "cinema-city", Some(detail), target = Some(CinemaCityChain))
@@ -511,9 +504,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
   // named the page again, so the slot only filled gaps and kept the old year.
   it should "not record a page as landed when no slot of the row took it" in {
     val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
-    services.movies.ListingSeed.land(cache, KinoApollo, Seq(CinemaMovie(Movie("Dune"), KinoApollo, posterUrl = None,
-      filmUrl = Some("http://another-page"), synopsis = None, cast = Seq.empty, director = Seq.empty,
-      showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book"))))))
+    services.movies.ListingSeed.land(cache, KinoApollo, Seq(bareListing(Movie("Dune"), KinoApollo, "http://another-page")))
     val pages    = new InMemoryVenuePageStore
     val enricher = new FakeDetailEnricher(models.UkRoster("BarnCinemaDartingtonArtCentre"), "flicks|uk",
       Some(FilmDetail(releaseYear = Some(2021))), sharedPages = true)
