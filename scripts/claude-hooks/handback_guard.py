@@ -6,7 +6,7 @@
 their landing verdict, leaving the orchestrator to watch the change and clean up after it.
 
 SubagentStop (.claude/settings.json): the event carries the subagent's `cwd`. The change an agent landed is an item of
-agentctl's state.json (`changes`, each with its `worktree`, `state` and `entered_at`). When one of those lies in the
+agentctl's state.json (`changes`, each with its `id`, `worktree` and `state`). When one of those lies in the
 stopping agent's worktree and is queued, checking, checked or pushing, the stop is BLOCKED (exit 2, the reason on
 stderr): wait for the verdict, in the background (`agentctl wait run <id>` or `scripts/wait-for`), then hand back.
 
@@ -16,9 +16,12 @@ is `waiting` (main is red: the change lands by itself later, a lane must not sit
 `decide` is the pure judgement; reads go through scripts/lib's `Files` and `Clock`."""
 from __future__ import annotations
 
+import calendar
 import json
 import os
+import re
 import sys
+import time
 from dataclasses import dataclass
 from typing import Any, List, Mapping, Optional, Sequence
 
@@ -44,6 +47,21 @@ def inside(cwd: str, worktree: str) -> bool:
     return bool(root) and (cwd == root or cwd.startswith(root + "/"))
 
 
+def submitted_at(change: Mapping[str, Any]) -> Optional[float]:
+    """When the change was submitted: its `entered_at` / `submitted_at` when the row has one, else the UTC stamp its id
+    starts with (`20261209-143924-movies-...`, which is all the state.json snapshot's rows carry)."""
+    for key in ("entered_at", "submitted_at"):
+        if isinstance(change.get(key), (int, float)):
+            return float(change[key])
+    match = re.match(r"(\d{8})-(\d{6})-", str(change.get("id") or ""))
+    if not match:
+        return None
+    try:
+        return float(calendar.timegm(time.strptime(match.group(1) + match.group(2), "%Y%m%d%H%M%S")))
+    except ValueError:
+        return None
+
+
 def own_changes(changes: Sequence[Mapping[str, Any]], cwd: str) -> List[Mapping[str, Any]]:
     return [c for c in changes if isinstance(c.get("worktree"), str) and inside(cwd, c["worktree"])]
 
@@ -57,7 +75,8 @@ def decide(state: Optional[Mapping[str, Any]], cwd: str, now: float) -> Verdict:
     changes = state.get("changes")
     mine = own_changes(changes if isinstance(changes, list) else [], cwd)
     for change in mine:
-        age = now - float(change.get("entered_at") or change.get("submitted_at") or now)
+        when = submitted_at(change)
+        age = 0.0 if when is None else now - when
         if change.get("state") in BLOCKING_STATES:
             if age > MAX_CHANGE_SECONDS:
                 return Verdict(False, f"change {change.get('id')} is over 3 h old: allowing the stop")

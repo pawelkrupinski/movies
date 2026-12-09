@@ -2,6 +2,7 @@
 """scripts/claude-hooks/handback_guard.py: the pure decision, then the hook end to end (an event on stdin, a state file)."""
 from __future__ import annotations
 
+import calendar
 import json
 import os
 import subprocess
@@ -21,6 +22,11 @@ WT = "/Users/x/projects/wt/movies-lane"
 
 def change(state: str = "queued", age: float = 600, worktree: str = WT) -> dict:
     return {"id": "c1", "state": state, "entered_at": NOW - age, "worktree": worktree}
+
+
+def snapshot_row(stamp: str, state: str = "checking") -> dict:
+    """A row as agentctl's state.json snapshot writes it: id, state, deadline, worktree; no submission time."""
+    return {"id": f"{stamp}-movies-lane-abc123", "state": state, "deadline": 0, "worktree": WT}
 
 
 def state(*changes: dict, tick_age: float = 5) -> dict:
@@ -63,6 +69,18 @@ class DecideTest(unittest.TestCase):
         stale = guard.decide(state(change(), tick_age=guard.STALE_STATE_SECONDS + 1), WT, NOW)
         self.assertFalse(stale.block)
         self.assertIn("not ticked", stale.message)
+
+    def test_a_snapshot_row_is_aged_by_the_stamp_of_its_id(self) -> None:
+        now = float(calendar.timegm((2026, 12, 9, 15, 0, 0)))
+        fresh = guard.decide({"tick_at": now, "changes": [snapshot_row("20261209-143924")]}, WT, now)
+        self.assertTrue(fresh.block)
+        old = guard.decide({"tick_at": now, "changes": [snapshot_row("20261209-100000")]}, WT, now)
+        self.assertFalse(old.block)
+        self.assertIn("over 3 h", old.message)
+
+    def test_a_row_with_no_age_blocks_rather_than_guesses_old(self) -> None:
+        row = {"id": "weird", "state": "queued", "worktree": WT}
+        self.assertTrue(guard.decide(state(row), WT, NOW).block)
 
     def test_a_malformed_changes_field_allows(self) -> None:
         self.assertFalse(guard.decide({"tick_at": NOW, "changes": "x"}, WT, NOW).block)
