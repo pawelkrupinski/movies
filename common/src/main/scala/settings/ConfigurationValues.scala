@@ -72,7 +72,7 @@ object MongoApplicationName {
   /** `raw`, cut to [[MaxBytes]] UTF-8 bytes at a character boundary. */
   def of(raw: String): MongoApplicationName = {
     val characters = raw.codePoints().toArray.toSeq.map(Character.toString)
-    val widths     = characters.map(_.getBytes(java.nio.charset.StandardCharsets.UTF_8).length).scanLeft(0)(_ + _).tail
+    val widths     = characters.map(_.getBytes(java.nio.charset.StandardCharsets.UTF_8).length).scanLeft(0)(_ + _).drop(1)
     new MongoApplicationName(characters.zip(widths).takeWhile(_._2 <= MaxBytes).map(_._1).mkString)
   }
 }

@@ -28,7 +28,8 @@ final class HotSpotPerfData private (buffer: MappedByteBuffer) {
   def long(name: String): Option[Long] = longs.get(name).map(buffer.getLong)
 
   private def nameAt(at: Int): String = {
-    val end = Iterator.from(at).find(buffer.get(_) == 0).get
+    val end = Iterator.from(at).find(buffer.get(_) == 0)
+      .getOrElse(throw new IllegalStateException(s"perf data name at $at is unterminated"))
     val bytes = new Array[Byte](end - at)
     buffer.get(at, bytes)
     new String(bytes, StandardCharsets.US_ASCII)

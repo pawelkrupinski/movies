@@ -152,13 +152,13 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
       "catch { case e: Exception =>") ->
       "None is not 'no screenings' but 'read the venue's own place page instead', which still propagates its own failure",
     ("common/src/main/scala/services/tasks/MongoTaskQueue.scala", "amendWaiting",
-      "case exception =>") ->
+      "case NonFatal(exception) =>") ->
       "false files the re-try as not upgraded — which a failed amend is (the mode never reached the task); logged at WARN",
     ("common/src/main/scala/services/tasks/MongoTaskQueue.scala", "raise",
-      "case exception =>") ->
+      "case NonFatal(exception) =>") ->
       "false leaves the queued task where it was -- the ask is still queued, only not moved up; logged at WARN, and the input gate's own bound takes the listing in",
     ("common/src/main/scala/services/tasks/TaskLeases.scala", "claim",
-      "Try(rows.claimOldest(claimable(now), leased)).recover { case exception =>") ->
+      "case NonFatal(exception) =>") ->
       "None is an idle poll: the worker claims again on its next poll, and nothing is decided from it",
     ("common/src/main/scala/services/tasks/MongoTaskQueue.scala", "dropRetiredTypes", "Try {") ->
       "a failed sweep decides nothing: the retired rows wait for the next reaper pass, logged at WARN",

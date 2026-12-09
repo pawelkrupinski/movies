@@ -116,5 +116,8 @@ object Env {
 
   /** An instance over a fixed map — for a spec that needs a knob set without
    *  touching the process environment. */
-  def of(vars: (String, String)*): Env = new Env(vars.toMap.get)
+  def of(vars: (String, String)*): Env = {
+    val byKey = vars.toMap
+    new Env(key => byKey.get(key))
+  }
 }

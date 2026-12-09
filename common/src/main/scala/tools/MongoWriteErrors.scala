@@ -110,12 +110,12 @@ object MongoWriteErrors {
          _: org.bson.BsonInvalidOperationException => Some(Kind.Serialization)
     case write: com.mongodb.MongoWriteException => Option.when(write.getError.getCode != DuplicateKeyCode)(Kind.Rejected)
     case bulk: com.mongodb.MongoBulkWriteException =>
-      Option.when(bulk.getWriteConcernError != null || bulk.getWriteErrors.asScala.exists(_.getCode != DuplicateKeyCode))(Kind.Rejected)
+      Option.when(Option(bulk.getWriteConcernError).isDefined || bulk.getWriteErrors.asScala.exists(_.getCode != DuplicateKeyCode))(Kind.Rejected)
     case _: com.mongodb.MongoServerException => Some(Kind.Failed)
   }.flatten
 
   private def causes(exception: Throwable): Iterator[Throwable] =
-    Iterator.iterate(exception)(_.getCause).takeWhile(_ != null).take(10)
+    Iterator.iterate(Option(exception))(_.flatMap(cause => Option(cause.getCause))).takeWhile(_.isDefined).flatten.take(10)
 
   /** Mongo's error code for a command the user's roles do not allow. */
   val UnauthorizedCode = 13

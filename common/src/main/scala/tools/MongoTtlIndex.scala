@@ -189,12 +189,9 @@ object MongoTtlIndex extends Logging {
                       label: String, mismatches: TtlIndexMismatches): Unit = {
     val name = collection.namespace.getCollectionName
     val key  = collection.namespace.getFullName
-    Try {
-      // By the name read: the read accepts any single-field index on `field`, and one whose key spec
-      // is not the ascending one (descending, say) is "not found" when dropped by that spec.
-      Await.result(collection.dropIndex(index).toFuture(), 10.seconds)
-      create(collection, field, wantedSeconds).get
-    } match {
+    // By the name read: the read accepts any single-field index on `field`, and one whose key spec
+    // is not the ascending one (descending, say) is "not found" when dropped by that spec.
+    Try(Await.result(collection.dropIndex(index).toFuture(), 10.seconds)).flatMap(_ => create(collection, field, wantedSeconds)) match {
       case Failure(exception) =>
         logger.error(s"$label: $name TTL index on `$field` could not be rebuilt to ${wantedSeconds}s: ${exception.getMessage}")
         mismatches.record(key)

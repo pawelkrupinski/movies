@@ -66,7 +66,7 @@ object MongoConnectionSettings {
     // cost, not an epoll spin. The fix was moving projection OFF the Mongo I/O threads
     // (change-stream apply offload) and making projection cheap — the transport was
     // irrelevant, so it's back to the driver default.
-    if ((cs.getCompressorList == null || cs.getCompressorList.isEmpty) && isLoopbackLink(cs))
+    if (Option(cs.getCompressorList).forall(_.isEmpty) && isLoopbackLink(cs))
       builder.compressorList(java.util.List.of(MongoCompressor.createZlibCompressor()))
     // Bound the pool. The driver's default is 100 connections PER CLIENT, and mongod
     // costs roughly a megabyte of RSS per connection — so six-ish clients (web x3,
@@ -77,9 +77,9 @@ object MongoConnectionSettings {
     // data), and web boots hydrate straight off Mongo — so when it thrashed, boot went
     // 20s -> 4m+ and flyctl's health-check wait expired, failing the deploy.
     // A URI that names its own `maxPoolSize=` still wins, same as `compressors=`.
-    if (cs.getMaxConnectionPoolSize == null)
+    if (Option(cs.getMaxConnectionPoolSize).isEmpty)
       builder.applyToConnectionPoolSettings { b => b.maxSize(tuning.maxPoolSize.value); () }
-    if (cs.getApplicationName == null) builder.applicationName(tuning.applicationName.value)
+    if (Option(cs.getApplicationName).isEmpty) builder.applicationName(tuning.applicationName.value)
     serverSelectionTimeout.foreach { timeout =>
       builder.applyToClusterSettings { b =>
         b.serverSelectionTimeout(timeout.value.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); ()

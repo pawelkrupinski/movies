@@ -35,11 +35,11 @@ final class AppliedPrefix(advance: (BsonDocument, Long) => Unit) {
     entry.done.set(true)
     advancing.submit {
       var last = Option.empty[Entry]
-      while (Option(delivered.peek()).exists(_.done.get)) last = Some(delivered.poll())
+      while (Option(delivered.peek()).exists(_.done.get())) last = Some(delivered.poll())
       last.foreach(e => advance(e.token, e.generation))
     }
   }
 
   /** How many delivered events still wait on an apply. */
-  def waiting: Int = delivered.stream().filter(!_.done.get).count().toInt
+  def waiting: Int = delivered.stream().filter(!_.done.get()).count().toInt
 }

@@ -70,21 +70,19 @@ object KeysetScan {
     // this one arrives, and a consumer (a boot hydrate stitching side rows and populating the
     // cache) spends about as long on a page as Mongo takes to deliver one, so reading them in
     // turn left each waiting on the other. At most two pages are ever held.
-    var pending: Future[(Seq[A], Option[String])] = read(None)
-    var outcome: Option[ScanOutcome] = None
-    while (outcome.isEmpty) {
+    @scala.annotation.tailrec
+    def drain(pending: Future[(Seq[A], Option[String])]): ScanOutcome =
       Try(Await.result(pending, Duration.Inf)) match {
         case Success((batch, nextAfter)) =>
-          val more = batch.sizeIs == batchSize
-          if (more) pending = read(nextAfter)
+          val more      = batch.sizeIs == batchSize
+          val following = if (more) read(nextAfter) else pending
           onBatch(batch)   // outside the Try: a consumer failure is not a read failure
-          if (!more) outcome = Some(ScanOutcome.Complete)
+          if (more) drain(following) else ScanOutcome.Complete
         case Failure(exception) =>
           onIncomplete(exception)
-          outcome = Some(ScanOutcome.Incomplete(exception))
+          ScanOutcome.Incomplete(exception)
       }
-    }
-    outcome.get
+    drain(read(None))
   }
 
   /** What `decode` makes of each row of `scanning` — a [[scan]] with its paging given, awaiting its `onBatch` —

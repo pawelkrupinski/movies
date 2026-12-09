@@ -94,15 +94,15 @@ final class InMemoryStoreDocuments private (expiring: Option[(DocumentExpiry, ja
     uniqueness.lock()
     try {
       swept()
-      documents.count(d => !clashes(d) && held.putIfAbsent(idOf(d), tools.BsonRoundTrip.bytes(d)) == null)
+      documents.count(d => !clashes(d) && Option(held.putIfAbsent(idOf(d), tools.BsonRoundTrip.bytes(d))).isEmpty)
     } finally uniqueness.unlock()
   }
 
-  def insert(document: BsonDocument): Boolean = { swept(); held.putIfAbsent(idOf(document), tools.BsonRoundTrip.bytes(document)) == null }
+  def insert(document: BsonDocument): Boolean = { swept(); Option(held.putIfAbsent(idOf(document), tools.BsonRoundTrip.bytes(document))).isEmpty }
 
   def take(id: BsonValue): Option[BsonDocument] = { swept(); Option(held.remove(id)).map(read) }
 
-  def delete(ids: Seq[BsonValue]): Int = { swept(); ids.distinct.count(id => held.remove(id) != null) }
+  def delete(ids: Seq[BsonValue]): Int = { swept(); ids.distinct.count(id => Option(held.remove(id)).isDefined) }
 
   def increment(id: BsonValue, field: String, by: Long, below: Option[Long]): Option[Long] = {
     swept()
@@ -151,9 +151,12 @@ object InMemoryStoreDocuments {
   private def edited(document: BsonDocument, edit: DocumentEdit): BsonDocument = {
     edit.set.foreach((field, value) => document.put(field, value))
     edit.unset.foreach { path =>
-      val steps  = path.split('.').toList
-      val parent = steps.init.foldLeft(Option[BsonDocument](document))((at, step) => at.flatMap(d => Option(d.get(step)).filter(_.isDocument).map(_.asDocument)))
-      parent.foreach(_.remove(steps.last))
+      path.split('.').toList match {
+        case parents :+ leaf =>
+          val parent = parents.foldLeft(Option[BsonDocument](document))((at, step) => at.flatMap(d => Option(d.get(step)).filter(_.isDocument).map(_.asDocument)))
+          parent.foreach(_.remove(leaf))
+        case _ => ()
+      }
     }
     document
   }
