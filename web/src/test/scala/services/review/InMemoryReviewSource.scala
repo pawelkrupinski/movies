@@ -22,8 +22,8 @@ final class InMemoryReviewSource(
   def traces(listingKeys: Seq[String]): Map[String, services.identity.ListingTrace] =
     tracesHeld.map(t => ListingKey.serialised(t.listing) -> t).toMap.filter(e => listingKeys.contains(e._1))
   def filmRecords(tmdbIds: Seq[Int]): Map[Int, FilmCard] = recordsHeld.filter(e => tmdbIds.contains(e._1))
-  def decisions(unmatchedOnly: Boolean): Seq[ResolverDecision] =
-    if (unmatchedOnly) decisionsHeld.filter(_.film.isEmpty) else decisionsHeld
+  def decisions(scope: services.review.DecisionScope): Seq[ResolverDecision] =
+    if (scope == services.review.DecisionScope.UnmatchedFamilies) decisionsHeld.filter(_.film.isEmpty) else decisionsHeld
   def slots(listingKeys: Seq[String]): Map[String, SlotFacts] =
     slotsHeld.map { case (k, v) => ListingKey.serialised(k) -> v }.filter(e => listingKeys.contains(e._1))
   def updatedSince(since: Instant): Map[String, Instant] =

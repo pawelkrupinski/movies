@@ -36,10 +36,10 @@ final class CachingReviewSource(underlying: ReviewSource, clock: Clock,
       .executor(refreshOn)
       .build[K, V](new CacheLoader[K, V] { def load(key: K): V = read(key) })
 
-  // by `unmatchedOnly`
+  // by `scope`
   // the one whole read of what each listing is served as
   private val servedKept    = kept[java.lang.Boolean, Map[String, Option[Int]]](1)(_ => underlying.served())
-  private val decisionsKept = kept[java.lang.Boolean, Seq[ResolverDecision]](2)(unmatchedOnly => underlying.decisions(unmatchedOnly))
+  private val decisionsKept = kept[DecisionScope, Seq[ResolverDecision]](2)(underlying.decisions)
   // by the look-back in whole minutes, read back from the moment of each (re-)read: a later look-back of the same window
   // starts no earlier than the kept read did, so its rows are the kept ones written since it
   private val slotTimesKept = kept[java.lang.Long, Map[String, Instant]](8)(minutes =>
@@ -52,7 +52,7 @@ final class CachingReviewSource(underlying: ReviewSource, clock: Clock,
   private val filmsKept   = kept[Seq[Int], Map[Int, FilmCard]](8)(underlying.films)
   private val recordsKept = kept[Seq[Int], Map[Int, FilmCard]](8)(underlying.filmRecords)
 
-  def decisions(unmatchedOnly: Boolean): Seq[ResolverDecision] = decisionsKept.get(unmatchedOnly)
+  def decisions(scope: DecisionScope): Seq[ResolverDecision] = decisionsKept.get(scope)
   def served(): Map[String, Option[Int]]                         = servedKept.get(true)
   def slots(listingKeys: Seq[String]): Map[String, SlotFacts]                    = slotsKept.get(listingKeys)
   def venuePages(urls: Seq[String]): Map[String, VenueFacts]                     = pagesKept.get(urls)

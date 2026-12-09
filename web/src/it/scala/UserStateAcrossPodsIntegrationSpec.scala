@@ -97,7 +97,7 @@ class UserStateAcrossPodsIntegrationSpec extends AnyFlatSpec with Matchers with 
     val before   = instances.map(drops)
     val reported = instances.map(_ => new java.util.concurrent.ConcurrentLinkedQueue[Boolean]())
     val pods = instances.zip(reported).map { case (instance, health) =>
-      new UserStatePod(instance.database, new InMemoryUserRepository, clock, indexHealth = (present: Boolean) => { health.add(present); () })
+      new UserStatePod(instance.database, new InMemoryUserRepository, clock, indexHealth = (outcome: tools.MongoIndex.Outcome) => { health.add(outcome.inPlace); () })
     }
     try {
       // Joined past `MongoIndex`'s own 30 s, so a slow boot reports what IT decided rather than

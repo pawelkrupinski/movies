@@ -28,9 +28,9 @@ class AppleJwtSpec extends AnyFlatSpec with Matchers {
   }
 
   "AppleJwt.keysStale" should "fetch again when the cache is older than its ttl or lacks the key" in {
-    AppleJwt.keysStale(10_000, 9_000, 3_600_000, kidKnown = true) shouldBe false
-    AppleJwt.keysStale(10_000, 9_000, 3_600_000, kidKnown = false) shouldBe true
-    AppleJwt.keysStale(3_700_000, 0, 3_600_000, kidKnown = true) shouldBe true
+    AppleJwt.keysStale(10_000, 9_000, 3_600_000, Set("k"), "k") shouldBe false
+    AppleJwt.keysStale(10_000, 9_000, 3_600_000, Set("k"), "other") shouldBe true
+    AppleJwt.keysStale(3_700_000, 0, 3_600_000, Set("k"), "k") shouldBe true
   }
 
   "AppleJwt.profile" should "describe a current token for this bundle" in {

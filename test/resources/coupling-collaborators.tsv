@@ -14,6 +14,7 @@ controllers.AdminGate	collaborator
 controllers.AgentJudgedCards	collaborator
 controllers.AgentJudgedController	collaborator
 controllers.AgentJudgedTakes	collaborator
+controllers.AnsweredCards	data
 controllers.ApiCinemaArea	data
 controllers.ApiCinemaSeason	data
 controllers.ApiCinemaShowings	data
@@ -24,6 +25,7 @@ controllers.ApiFilmDetails	data
 controllers.ApiRatings	data
 controllers.ApiShowtime	data
 controllers.BarData	data
+controllers.BodyCache	data
 controllers.BrowseHref	data
 controllers.BrowsePage	collaborator
 controllers.CachePolicy	data
@@ -88,6 +90,8 @@ controllers.ImageEventController	collaborator
 controllers.ImageLoadBeacon	collaborator
 controllers.ImageOriginRoster	collaborator
 controllers.JsLocale	collaborator
+controllers.LabelsFile	data
+controllers.Landing	data
 controllers.LandingController	collaborator
 controllers.LanguageNames	collaborator
 controllers.LegacyRedirectController	collaborator
@@ -147,7 +151,7 @@ controllers.ShareCardUrl	data
 controllers.ShowingsMarkup	collaborator
 controllers.SignInFlow	collaborator
 controllers.SignedInUser	collaborator
-controllers.SitemapBuilder	data
+controllers.SitemapBuilder	collaborator
 controllers.SnapshotStore	collaborator
 controllers.SourceAttemptStatus	data
 controllers.SpeculationRules	data
@@ -995,6 +999,7 @@ services.auth.AppleJwt	collaborator
 services.auth.AppleTokenValidator	collaborator
 services.auth.AuthExchangeCodeStore	collaborator
 services.auth.AuthExchangeCodes	collaborator
+services.auth.CodeExchange	data
 services.auth.FacebookDebugToken	data
 services.auth.FacebookGraphFetch	collaborator
 services.auth.FacebookOauthProvider	collaborator
@@ -2318,6 +2323,7 @@ services.resolution.WriteThroughResolutionCache	collaborator
 services.review.AnswerRequest	data
 services.review.CachingReviewSource	collaborator
 services.review.Contribution	data
+services.review.DecisionScope	data
 services.review.DigestItem	collaborator
 services.review.Disagreement	data
 services.review.FactCheck	collaborator

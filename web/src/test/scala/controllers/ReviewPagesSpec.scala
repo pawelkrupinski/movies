@@ -21,10 +21,10 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
 
   /** A review server's pages and its writes over one answers store and labels file, as the wiring builds them. */
   private final class ReviewServer(mode: Mode, answers: ReviewAnswers, labels: java.nio.file.Path, clock: Clock,
-                                   tmdbPosters: Option[TmdbPosterLookup] = None, labelsWritable: Boolean = true) {
+                                   tmdbPosters: Option[TmdbPosterLookup] = None, labelsFile: LabelsFile = LabelsFile.Writable) {
     private val sources: Map[Country, ReviewSource] = Map(Country.Poland -> ReviewFixtures.source(now))
     val pages  = new ReviewPages(Helpers.stubControllerComponents(), mode, sources, answers, labels, clock, tmdbPosters = tmdbPosters)
-    val writes = new ReviewAnswerController(Helpers.stubControllerComponents(), mode, sources, answers, labels, clock, labelsWritable)
+    val writes = new ReviewAnswerController(Helpers.stubControllerComponents(), mode, sources, answers, labels, clock, labelsFile)
     export pages.{agentJudged, matchable, queue, recent, tmdbPoster}
     export writes.{answer, exportLabels, history}
   }
@@ -45,7 +45,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
   "an answer with no labels file configured" should "be kept, refused for the file with the fix named, and write nowhere" in {
     val labels  = tempDirectory("unconfigured").resolve("identity-judgements.tsv")
     val answers = new ReviewAnswers(new InMemoryReviewAnswerStore)
-    val c = new ReviewServer(Mode.Dev, answers, labels, clock, labelsWritable = false)
+    val c = new ReviewServer(Mode.Dev, answers, labels, clock, labelsFile = LabelsFile.Unconfigured)
     val card = ReviewDigest.pending(Seq(LabelRow("pl", "Kino Opalenica", "Ruchomy zamek Hauru", "tmdb:4935", "right",
       "agent judged 2026-10-22 (test): x", judged = "2026-10-22")), Nil).head.payload
     val reply = contentAsJson(c.answer()(FakeRequest().withBody(Json.obj("card" -> card, "verdict" -> "right"))))
@@ -137,7 +137,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
       "agent judged 2026-10-22 (test): x", judged = "2026-10-22")))
     Files.writeString(ReviewDigest.candidatesPath(labels), ReviewDigest.CandidatesHeader +
       "\nde\tRaststätte\tLatcho Drom\ttmdb:1247239\tLatcho Drom - Good Road (2024)\t2026-10-23\tlooks wrong: a 19′ short\n")
-    val c = new ReviewServer(Mode.Dev, new ReviewAnswers(new InMemoryReviewAnswerStore), labels, clock, labelsWritable = false)
+    val c = new ReviewServer(Mode.Dev, new ReviewAnswers(new InMemoryReviewAnswerStore), labels, clock, labelsFile = LabelsFile.Unconfigured)
     def kinds = "Agent-judged \\d+|Candidates \\d+".r.findAllIn(contentAsString(c.agentJudged(None, None, 20, false)(FakeRequest()))).toSeq
     kinds shouldBe Seq("Agent-judged 1", "Candidates 1")
     val item = ReviewDigest.pending(LabelsTsv.read(labels), Nil).head
@@ -344,7 +344,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     def meeting(held: Seq[services.identity.measures.ResolverDecision]): ReviewSource = new ReviewSource {
       private val source = new InMemoryReviewSource(held)
       export source.{decisions as _, *}
-      def decisions(unmatchedOnly: Boolean) = { barrier.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); source.decisions(unmatchedOnly) }
+      def decisions(scope: services.review.DecisionScope) = { barrier.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); source.decisions(scope) }
     }
     val c = new ReviewPages(Helpers.stubControllerComponents(), Mode.Dev,
       Map(Country.Poland -> meeting(Seq(heldDecision)), Country.UnitedKingdom -> meeting(Nil)),
@@ -361,7 +361,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     val meeting: ReviewSource = new ReviewSource {
       private val source = ReviewFixtures.source(now)
       export source.{decisions as _, updatedSince as _, *}
-      def decisions(unmatchedOnly: Boolean) = meet(source.decisions(unmatchedOnly))
+      def decisions(scope: services.review.DecisionScope) = meet(source.decisions(scope))
       def updatedSince(since: Instant)      = meet(source.updatedSince(since))
     }
     val html = contentAsString(new ReviewPages(Helpers.stubControllerComponents(), Mode.Dev, Map(Country.Poland -> meeting),
@@ -392,7 +392,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     val rereading: ReviewSource = new ReviewSource {
       private val source = ReviewFixtures.source(now)
       export source.{decisions as _, *}
-      def decisions(unmatchedOnly: Boolean) = held                                   // the same read until it changes
+      def decisions(scope: services.review.DecisionScope) = held                                   // the same read until it changes
     }
     val c = new ReviewPages(Helpers.stubControllerComponents(), Mode.Dev, Map(Country.Poland -> rereading),
       new ReviewAnswers(new InMemoryReviewAnswerStore), tempFile("labels", ".tsv"), clock)

@@ -80,7 +80,7 @@ class MongoUserStateRepositoryOutcomesSpec extends AnyFlatSpec with Matchers {
     val db     = client.getDatabase("closed")
     client.close()
     val reported = mutable.ListBuffer.empty[Boolean]
-    val store = new MongoUserStateRepository(Some(db), indexHealth = (present: Boolean) => reported += present)
+    val store = new MongoUserStateRepository(Some(db), indexHealth = (outcome: tools.MongoIndex.Outcome) => reported += outcome.inPlace)
 
     store.enabled shouldBe true   // still serves: a missing index is not a reason to refuse every read
     reported.toList shouldBe List(false)

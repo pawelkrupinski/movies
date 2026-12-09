@@ -45,7 +45,7 @@ class ReviewWhySpec extends AnyFlatSpec with Matchers with tools.ScratchDirector
   it should "say a failed decisions read, not 404 as if the cluster were gone" in {
     val unreadable = new ReviewSource {
       export ReviewSource.empty.{decisions as _, *}
-      def decisions(unmatchedOnly: Boolean): Seq[services.identity.measures.ResolverDecision] = throw new IllegalStateException("mirror down")
+      def decisions(scope: services.review.DecisionScope): Seq[services.identity.measures.ResolverDecision] = throw new IllegalStateException("mirror down")
     }
     val pages = new ReviewPages(Helpers.stubControllerComponents(), Mode.Dev, Map(Country.Poland -> unreadable),
       new ReviewAnswers(new InMemoryReviewAnswerStore), tempFile("labels", ".tsv"), Clock.fixed(ProdReviewSample.newestSlot, ZoneOffset.UTC))

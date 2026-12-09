@@ -18,9 +18,9 @@ class NativeSignInSpec extends AnyFlatSpec with Matchers {
   private def refused(run: => Any): String = intercept[RuntimeException](run).getMessage
 
   private val Table = Map(
-    "apple"  -> NativeSignIn("Apple", Some((t, n) => FromToken.copy(email = Some(t), displayName = n)), None, codeOnRedirect = false),
-    "google" -> NativeSignIn("Google", Some((t, _) => FromToken.copy(email = Some(t))), Some(Exchanging), codeOnRedirect = true),
-    "bare"   -> NativeSignIn("Bare", None, None, codeOnRedirect = true))
+    "apple"  -> NativeSignIn("Apple", Some((t, n) => FromToken.copy(email = Some(t), displayName = n)), None, codeExchange = CodeExchange.Never),
+    "google" -> NativeSignIn("Google", Some((t, _) => FromToken.copy(email = Some(t))), Some(Exchanging), codeExchange = CodeExchange.OnRedirect),
+    "bare"   -> NativeSignIn("Bare", None, None, codeExchange = CodeExchange.OnRedirect))
   private val verifier = new NativeTokenVerifier(Table)
 
   "NativeTokenVerifier" should "validate a token, handing Apple the name the app sent" in {

@@ -125,7 +125,7 @@
   </div>
   <pre id="export-summary"></pre>
   <div class="bar" data-total="@{view.total + view.answeredHidden}" data-answered="@view.answered" data-hidden="@view.answeredHidden"
-       data-show-answered="@view.showAnswered" data-answered-link="@view.link("answered" -> Some("true"))"
+       data-show-answered="@(view.showAnswered == controllers.AnsweredCards.Shown)" data-answered-link="@view.link("answered" -> Some("true"))"
        data-open-link="@view.link("answered" -> None)">
     <div class="meter" aria-hidden="true"><i id="meterFill"></i></div>
     <span class="count" id="count">@view.answered / @{view.total + view.answeredHidden} answered</span>
@@ -137,7 +137,7 @@
   </div>
   <div class="summary">
     @view.cards.size shown of @view.total@if(view.answeredHidden > 0){ · @view.answeredHidden answered hidden (<a href="@view.link("answered" -> Some("true"))">show</a>)}
-    @if(view.showAnswered){ · <a href="@view.link("answered" -> None)">hide answered</a>}
+    @if(view.showAnswered == controllers.AnsweredCards.Shown){ · <a href="@view.link("answered" -> None)">hide answered</a>}
     @if(view.total > view.cards.size){ · <strong>@(view.total - view.cards.size) more beyond the limit</strong>
       (<a href="@view.link("limit" -> Some((view.limit * 2).toString))">show @(view.limit * 2)</a> ·
       <a href="@view.link("limit" -> Some(view.total.toString))">show all</a>)}

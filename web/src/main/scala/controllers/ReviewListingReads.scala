@@ -21,7 +21,7 @@ final class ReviewListingReads(reads: ReviewReads) {
    *  the listings whose title contains it, to pick from ([[ListingExplain.find]], [[ListingExplain.near]]). None when
    *  no mirror holds `country`. */
   def listingsBilled(country: Country, venue: Option[String], title: String): Option[Try[(Seq[ListingKey], Seq[ListingKey])]] =
-    Option.when(reads.holds(country))(Try(reads.sourceOf(country).decisions(unmatchedOnly = false)).map(ReviewListingAnswer.billedAs(_, venue, title)))
+    Option.when(reads.holds(country))(Try(reads.sourceOf(country).allDecisions()).map(ReviewListingAnswer.billedAs(_, venue, title)))
 
   /** One listing of `country` explained ([[ListingExplain.build]]) against the labels file's `labels`. */
   def explained(country: Country, listing: ListingKey, labels: Seq[LabelRow]): ListingExplain =

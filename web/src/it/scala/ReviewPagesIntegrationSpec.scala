@@ -76,8 +76,8 @@ class ReviewPagesIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAn
   private val source = new MongoReviewSource(mirror.database)
 
   "the mirror reads" should "find each listing's own facts, feed and page, and the film's record by its TMDB id" in {
-    source.decisions(unmatchedOnly = true).map(_.members) should contain theSameElementsAs Seq(Seq(Held), Seq(Matched), Seq(Vetoed))
-    source.decisions(unmatchedOnly = false) should have size 3
+    source.decisions(services.review.DecisionScope.UnmatchedFamilies).map(_.members) should contain theSameElementsAs Seq(Seq(Held), Seq(Matched), Seq(Vetoed))
+    source.decisions(services.review.DecisionScope.Every) should have size 3
     source.slots(Seq(ListingKey.serialised(Held))).values.map(_.facts.synopsis) shouldBe Seq(Some("Biografia Kafki."))
     source.updatedSince(now.minusSeconds(5400)).keySet shouldBe Set(ListingKey.serialised(Matched))
     source.feeds(Seq("Kino Opalenica" -> "FRANZ KAFKA")) shouldBe

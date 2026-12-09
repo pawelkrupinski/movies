@@ -105,12 +105,12 @@ object CorpusListing {
 final class DebugCountries private (
   bootCountry: Country,
   stacks:      Map[Country, DebugStack],
-  devMode:     Boolean,
+  environment: play.api.Mode,
 ) {
   /** Whether the Dev-only same-origin switch is live: Dev mode AND more than one
    *  country wired. The debug navbar renders the `?country=` switcher only then;
    *  otherwise it keeps the prod cross-deployment links. */
-  val switchable: Boolean = devMode && stacks.sizeIs > 1
+  val switchable: Boolean = DevMode.enabled(environment) && stacks.sizeIs > 1
 
   /** The country this request's `/debug` view should read. Always the boot
    *  country when the switch is off. */
@@ -141,10 +141,10 @@ object DebugCountries {
   /** The single-country holder — prod and every controller test. One stack, no
    *  switching: a `?country=` param is ignored. */
   def single(bootStack: DebugStack): DebugCountries =
-    new DebugCountries(bootStack.country, Map(bootStack.country -> bootStack), devMode = false)
+    new DebugCountries(bootStack.country, Map(bootStack.country -> bootStack), play.api.Mode.Prod)
 
-  /** The boot stack plus any Dev-only extra per-country stacks. `devMode` gates
+  /** The boot stack plus any Dev-only extra per-country stacks. `environment` gates
    *  the switch; when false only the boot stack is ever selected. */
-  def of(bootStack: DebugStack, extras: Map[Country, DebugStack], devMode: Boolean): DebugCountries =
-    new DebugCountries(bootStack.country, extras + (bootStack.country -> bootStack), devMode)
+  def of(bootStack: DebugStack, extras: Map[Country, DebugStack], environment: play.api.Mode): DebugCountries =
+    new DebugCountries(bootStack.country, extras + (bootStack.country -> bootStack), environment)
 }

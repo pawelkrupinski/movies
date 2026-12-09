@@ -122,7 +122,7 @@ trait DebugWiring { self: Wiring =>
   lazy val debugCountries: DebugCountries =
     DebugCountries.of(bootDebugStack,
       debugExtraStacks.map { case (country, _, stack, _) => country -> stack }.toMap,
-      devMode = environmentMode != Mode.Prod)
+      environmentMode)
 
   // The warm-up ticker: Dev only — prod 404s every /debug route, and a spec's
   // wiring must not start reading Mongo behind its back. `stop()` shuts it down (`managedResources`), so

@@ -56,7 +56,7 @@ object ListingExplain {
   /** `listing` explained from `source`'s reads and the judgement rows `labels`. */
   def build(country: Country, listing: ListingKey, source: ReviewSource, labels: Seq[LabelRow]): ListingExplain = {
     val serialised = ListingKey.serialised(listing)
-    val decision   = source.decisions(unmatchedOnly = false).find(_.listings.contains(listing)).map(d => d -> ReviewCluster.of(country, d))
+    val decision   = source.allDecisions().find(_.listings.contains(listing)).map(d => d -> ReviewCluster.of(country, d))
     val trace      = source.traces(Seq(serialised)).get(serialised)
     val served     = source.served().get(serialised)
     val ids = (decision.toSeq.flatMap { case (d, c) => d.film.toSeq ++ c.candidateFilms } ++ trace.flatMap(_.film) ++

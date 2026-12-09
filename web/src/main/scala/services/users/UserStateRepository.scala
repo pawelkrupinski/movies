@@ -173,7 +173,7 @@ object MongoUserStateRepository {
         logger.error(s"userStates has NO unique userId index ($reason). Writes keyed on userId may pick either of two rows.")
       case _ => ()
     }
-    indexHealth.uniqueUserIdIndex(outcome.inPlace)
+    indexHealth.uniqueUserIdIndex(outcome)
   }
 
   import tools.MongoExpressions.{field, literal, op}

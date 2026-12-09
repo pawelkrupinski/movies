@@ -175,8 +175,8 @@ class SitemapBuilderSpec extends AnyFlatSpec with Matchers {
     xml.linesIterator.find(_.contains(s"<loc>$Origin/wroclaw/</loc>")).get should include("<lastmod>2026-06-15</lastmod>")
   }
 
-  it should "omit the landing URL entirely when includeLanding is false" in {
-    val xml = SitemapBuilder.build(Origin, Country.Poland, entries, includeLanding = false)
+  it should "omit the landing URL entirely when the landing is omitted" in {
+    val xml = SitemapBuilder.build(Origin, Country.Poland, entries, landing = Landing.Omitted)
     xml should not include s"<loc>$Origin/</loc>"
     xml should include(s"<loc>$Origin/poznan/</loc>")
   }

@@ -33,8 +33,8 @@ object AppleJwt {
   }
 
   /** Whether the cached keys must be fetched again: they are older than `ttlMillis`, or lack the key `kid` asks for. */
-  def keysStale(nowMillis: Long, loadedAtMillis: Long, ttlMillis: Long, kidKnown: Boolean): Boolean =
-    nowMillis - loadedAtMillis > ttlMillis || !kidKnown
+  def keysStale(nowMillis: Long, loadedAtMillis: Long, ttlMillis: Long, cachedKids: Set[String], kid: String): Boolean =
+    nowMillis - loadedAtMillis > ttlMillis || !cachedKids.contains(kid)
 
   /** The signing keys of an Apple `/auth/keys` answer, by `kid`. */
   def keysIn(body: String): Map[String, PublicKey] = {

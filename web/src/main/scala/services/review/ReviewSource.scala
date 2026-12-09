@@ -63,13 +63,20 @@ final case class FilmCard(tmdb: Int, imdb: Option[String], title: Option[String]
   def facts: FilmFacts = FilmFacts(FilmRef.tmdb(tmdb), title, year, directors)
 }
 
+/** Which of the model's decisions a read returns. */
+enum DecisionScope {
+  case Every, UnmatchedFamilies
+}
+
 /**
  * The storage seam of ONE country's review pages: the reads, and nothing about what they mean.
  * Every read is bounded by the keys it is given, or paged.
  */
 trait ReviewSource {
-  /** The model's decisions — only those of families holding an unmatched one when `unmatchedOnly`. */
-  def decisions(unmatchedOnly: Boolean): Seq[ResolverDecision]
+  /** The model's decisions — only those of families holding an unmatched one for [[DecisionScope.UnmatchedFamilies]]. */
+  def decisions(scope: DecisionScope): Seq[ResolverDecision]
+  /** Every decision of the model. */
+  final def allDecisions(): Seq[ResolverDecision] = decisions(DecisionScope.Every)
   /** The slot rows of these listings (by [[models.ListingKey.serialised]]). */
   def slots(listingKeys: Seq[String]): Map[String, SlotFacts]
   /** When each listing slot row written since `since` was written, by its serialised listing key. */
@@ -98,7 +105,7 @@ trait ReviewSource {
 object ReviewSource {
   /** A country with no mirror to read: every read is empty. */
   val empty: ReviewSource = new ReviewSource {
-    def decisions(unmatchedOnly: Boolean): Seq[ResolverDecision] = Nil
+    def decisions(scope: DecisionScope): Seq[ResolverDecision] = Nil
     def slots(listingKeys: Seq[String]): Map[String, SlotFacts] = Map.empty
     def updatedSince(since: Instant): Map[String, Instant] = Map.empty
     def venuePages(urls: Seq[String]): Map[String, VenueFacts] = Map.empty

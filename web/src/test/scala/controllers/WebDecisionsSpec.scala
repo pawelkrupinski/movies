@@ -72,10 +72,10 @@ class WebDecisionsSpec extends AnyFlatSpec with Matchers {
     val (a, b, c) = (cluster("a"), cluster("b"), cluster("c"))
     val selected  = Seq(a, b, c).map(_ -> None)
     val answered  = Set(a.id)
-    val hidden    = ReviewCardsPage.choose(selected, cluster => answered(cluster.id), showAnswered = false, limit = 1)
+    val hidden    = ReviewCardsPage.choose(selected, cluster => answered(cluster.id), showAnswered = AnsweredCards.Hidden, limit = 1)
     hidden.shown.map(_._1) shouldBe Seq(b)
     (hidden.open, hidden.answeredHidden, hidden.answered) shouldBe ((2, 1, 1))
-    val all = ReviewCardsPage.choose(selected, cluster => answered(cluster.id), showAnswered = true, limit = 5)
+    val all = ReviewCardsPage.choose(selected, cluster => answered(cluster.id), showAnswered = AnsweredCards.Shown, limit = 5)
     all.shown.map(_._1) shouldBe Seq(a, b, c)
     (all.open, all.answeredHidden, all.answered) shouldBe ((3, 0, 1))
   }

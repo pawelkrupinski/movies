@@ -7,6 +7,11 @@ import org.apache.pekko.util.ByteString
 import play.api.mvc.Results.{NotModified, Ok}
 import play.api.mvc.{RequestHeader, Result}
 
+/** Whether a response's gzipped body is kept in the shared response cache ([[Shared]]) or gzipped as it is written ([[Bypassed]]). */
+enum BodyCache {
+  case Shared, Bypassed
+}
+
 /** Conditional-GET + compressed-response cache for a response that is
  *  byte-identical for every client at the current read-model version — the
  *  bare city listing, its `?filter=` variants, and the mobile JSON payloads.
@@ -21,7 +26,7 @@ import play.api.mvc.{RequestHeader, Result}
  *  latest change while its re-render runs, in which case every validator names
  *  that copy's version, not the current one. Naming the `Content-Encoding`
  *  ourselves is also what keeps Play's `GzipFilter` off the response: it skips
- *  anything that already declares one. A `cacheBody = false` caller gets its
+ *  anything that already declares one. A [[BodyCache.Bypassed]] caller gets its
  *  body gzipped straight from the walk that writes it; only a client that
  *  refuses gzip gets it uncompressed.
  *
@@ -59,7 +64,7 @@ class ConditionalResponse(responseCache: EncodedResponseCache,
 
   /** The conditional response for `request`: a 304 when the client already holds
    *  the current version, otherwise `body` — gzipped from the cache when
-   *  `cacheBody` and the client takes gzip, gzipped as it is written when only
+   *  the body is [[BodyCache.Shared]] and the client takes gzip, gzipped as it is written when only
    *  the client does, uncompressed otherwise.
    *
    *  `cacheKey` carries every input beyond host + path that changes the body (a
@@ -71,7 +76,7 @@ class ConditionalResponse(responseCache: EncodedResponseCache,
    *  the two, and for why every one of them carries `no-transform`. */
   def serve(request: RequestHeader, contentType: String, policy: CachePolicy,
             cacheKey: String = "", city: Option[City] = None,
-            cacheBody: Boolean = true)(body: => ResponseBody): Result = {
+            bodyCache: BodyCache = BodyCache.Shared)(body: => ResponseBody): Result = {
     val instant    = now()
     val lastMod    = validatorFor(city, instant)
     val validators = ResponseValidators(bodyKeyFor(request, cacheKey), cacheControlFor(policy))
@@ -91,7 +96,7 @@ class ConditionalResponse(responseCache: EncodedResponseCache,
       // Cloudflare adds the missing token on the way out, so the edge looked
       // correct and the origin was not -- and nothing else in front of us would.
       validators.notModified(lastMod)
-    else if (cacheBody && acceptsGzip(request)) serveCachedGzip(request, contentType, city, instant, lastMod, validators)(body)
+    else if (bodyCache == BodyCache.Shared && acceptsGzip(request)) serveCachedGzip(request, contentType, city, instant, lastMod, validators)(body)
     else if (acceptsGzip(request))
       // An uncached response (a filter variant mints no blob) to a client that takes
       // gzip: gzipped straight from the walk that writes it. Sent plain, the GzipFilter

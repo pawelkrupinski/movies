@@ -18,7 +18,7 @@ class AppleTokenValidator(http: HttpFetch, appleBundleId: settings.AppleBundleId
 
   private def getKey(kid: String, now: Long): java.security.PublicKey = {
     val stale = (held: Option[(Map[String, java.security.PublicKey], Long)]) =>
-      AppleJwt.keysStale(now, held.fold(0L)(_._2), keysCacheTtl, held.exists(_._1.contains(kid)))
+      AppleJwt.keysStale(now, held.fold(0L)(_._2), keysCacheTtl, held.fold(Set.empty[String])(_._1.keySet), kid)
     keys.get(stale)(Some((AppleJwt.keysIn(http.get("https://appleid.apple.com/auth/keys")), now)))
       .flatMap(_._1.get(kid)).getOrElse(throw new RuntimeException(s"Apple JWKS key not found for kid=$kid"))
   }

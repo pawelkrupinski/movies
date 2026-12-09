@@ -18,7 +18,7 @@ object ReviewQueueReport {
   }
 
   def queued(country: Country, source: ReviewSource, judged: JudgedListings, answered: ReviewAnswers.Index): Queued =
-    unanswered(country, ReviewSelection.queue(source.decisions(unmatchedOnly = false).map(ReviewCluster.of(country, _)), source.served(), judged), answered)
+    unanswered(country, ReviewSelection.queue(source.allDecisions().map(ReviewCluster.of(country, _)), source.served(), judged), answered)
 
   /** The queue's clusters an answer would settle a listing of and none has answered yet. */
   private[review] def unanswered(country: Country, ranked: Seq[(ReviewCluster, ReviewPriority)], answered: ReviewAnswers.Index): Queued =
