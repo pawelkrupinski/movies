@@ -75,7 +75,7 @@ final class MoviesChangeCursor(
     val ack = acknowledge(change.getResumeToken)
     postImages.postImage(change) match {
       case ChangeEventDecoder.PostImage.Present(dto) => applyMoviesUpsert(FilmId(dto._id), ack, arrived.toEpochMilli)
-      case ChangeEventDecoder.PostImage.Absent       => applyMoviesDelete(ChangeEventDecoder.documentIdOf(change).map(FilmId(_)), ack)
+      case ChangeEventDecoder.PostImage.Absent       => applyMoviesDelete(ChangeEventDecoder.documentIdOf(change), ack)
       // A document the codec refuses (counted and logged by the decoder). Nothing to apply,
       // and it must not END the cursor: decoded inside the driver, it did — and a cursor
       // resuming from a persisted token met it again on every reopen, dead for good. Its
@@ -122,7 +122,8 @@ final class MoviesChangeCursor(
    *  film deleted and re-created under the same key comes back with the same id — riding
    *  the earlier apply would dispatch the re-created film first and the delete last,
    *  leaving every listener on "deleted" for a film that exists. */
-  private def applyMoviesDelete(deletedId: Option[FilmId], ack: () => Unit): Unit = {
+  private def applyMoviesDelete(deletedDocument: Option[String], ack: () => Unit): Unit = {
+    val deletedId = deletedDocument.map(FilmId(_))
     // Only a re-read already QUEUED is behind the barrier: one the debounce still holds is
     // queued after this delete, so it runs after it and reads whatever the key holds then.
     deletedId.foreach(changeApply.barrier)

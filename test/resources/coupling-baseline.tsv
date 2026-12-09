@@ -164,7 +164,7 @@ fanout	services.identity.measures.TitleShapeMeasures	13
 fanout	services.identity.measures.TitleTextMeasures	11
 fanout	services.identitymodel.IdentityModelService	12
 fanout	services.identityprojection.IdentityProjection	18
-fanout	services.identityprojection.ProjectionDrafter	12
+fanout	services.identityprojection.ProjectionDrafter	11
 fanout	services.identityprojection.ProjectionTakeReports	10
 fanout	services.identityprojection.ProjectionWrite	14
 fanout	services.identitystaging.StagedChanges	10

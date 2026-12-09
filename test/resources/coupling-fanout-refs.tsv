@@ -654,7 +654,6 @@ services.identityprojection.IdentityProjection	services.movies.MovieCache
 services.identityprojection.IdentityProjection	tools.LogFields
 services.identityprojection.IdentityProjection	tools.Stopwatch
 services.identityprojection.ProjectionDrafter	models.MovieRecord
-services.identityprojection.ProjectionDrafter	services.identity.FilmKeys
 services.identityprojection.ProjectionDrafter	services.identity.FilmShapes
 services.identityprojection.ProjectionDrafter	services.identity.ProjectionIndex
 services.identityprojection.ProjectionDrafter	services.identity.ProjectionScope
