@@ -21,12 +21,12 @@ final class SerialRunner {
   /** Queue `task` and run it, with every task queued before it, unless another thread is already
    *  draining -- which then runs it. Returns without waiting for it. */
   def submit(task: => Unit): Unit =
-    if (owner.get.contains(Thread.currentThread)) task
+    if (owner.get.exists(_ eq Thread.currentThread)) task
     else { queue.add(() => task); drain() }
 
   /** [[submit]] `task` and wait for its result (a failure is rethrown here). */
   def run[A](task: => A): A =
-    if (owner.get.contains(Thread.currentThread)) task
+    if (owner.get.exists(_ eq Thread.currentThread)) task
     else {
       val done = new CompletableFuture[A]
       queue.add(() => try done.complete(task) catch { case scala.util.control.NonFatal(e) => done.completeExceptionally(e) })
