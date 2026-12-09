@@ -31,6 +31,7 @@ echo "hook $* only=$PREPUSH_ONLY asked=${PREPUSH_AFTER_LANDING:-} reuse=${PREPUS
 [ -z "${GATES_FAIL:-}" ] || [ "${PREPUSH_ONLY%% *}" != pyquality ] || { echo "py quality: a new function past cognitive 10" >&2; exit 1; }
 [ -z "${GATES_SLOW:-}" ] || [ "${PREPUSH_ONLY%% *}" != pyquality ] || sleep 30
 [ -z "${RATCHET_FAIL:-}" ] || [ -z "${PREPUSH_RATCHETS_ONLY:-}" ] || { echo "coupling: a package cycle edge" >&2; exit 1; }
+[ -z "${RATCHET_HEADING:-}" ] || [ -z "${PREPUSH_RATCHETS_ONLY:-}" ] || { printf '\033[36m▸ pre-push\033[0m the red gate is not judged\n    WARN frozen-rows: 1 row\n    coupling: within x.tsv (1 rows)\nCOMPLEXITY GREW past c.tsv:\n  - cyclomatic a/B.scala:B.run: 11, past the limit 10\n! pre-push sbt FAILED (3s)\n' >&2; exit 1; }
 [ -z "${RATCHET_SLOW:-}" ] || [ -z "${PREPUSH_RATCHETS_ONLY:-}" ] || sleep 30
 [ -z "${HOOK_FAIL:-}" ] || [ -n "${PREPUSH_RATCHETS_ONLY:-}" ] || { echo "driftguards: abc123: Drift-Slice missing" >&2; exit 1; }
 '''
@@ -344,14 +345,54 @@ class LandPrecheckTest(cli_harness.ToolCase):
         self.assertEqual(1, self.count(r"^precheck rules PASS"))
         self.assertEqual(1, done.code)
 
-    # a changed script: its self-tests are left to the landing check
-    def test_a_changed_script_runs_no_self_test(self) -> None:
-        self.write("repo/scripts/ci/x.sh", "echo x\n")
+    # a changed script: its self-tests run here, so the landing check's scripttests row is not the first to refuse it
+    def script_change(self, path: str = "scripts/ci/x.sh") -> None:
+        self.write(f"repo/{path}", "echo x\n")
         self.commit_tree(self.checkout, "a script change")
+
+    def test_a_changed_script_runs_its_self_tests_changed_since_the_merge_base(self) -> None:
+        self.script_change()
         done = self.precheck()
         self.assertEqual(0, done.code, done.output)
+        base = self.git(self.checkout, "merge-base", "origin/main", "HEAD").strip()
+        self.assertEqual([f"run-script-tests --changed {base}"], self.log_lines("run-script-tests"))
+        self.assertEqual(1, self.count(r"^precheck scripttests PASS \([0-9]+ s\)$"))
+
+    def test_a_failing_self_test_is_exit_1_naming_its_file_first(self) -> None:
+        self.script_change()
+        done = self.precheck(SCRIPTTESTS_FAIL="1")
+        self.assertEqual(1, done.code, done.output)
+        self.assertEqual(1, self.count(r"^precheck scripttests FAIL"))
+        self.assertEqual(1, self.count(r"^    FAIL 3s scripts/x-test.sh$"))
+        self.assertEqual(1, self.count(r"^precheck lints PASS"), "the sbt steps still run")
+        self.assertRegex(done.stdout.splitlines()[-1], r"^PRECHECK FAIL: scripttests \([0-9]+ s\)$")
+
+    def test_a_self_test_run_past_its_bound_is_unchecked(self) -> None:
+        self.script_change()
+        self.write("repo/scripts/run-script-tests", RUN_SCRIPT_TESTS + "sleep 30\n")
+        done = self.precheck(PRECHECK_SCRIPTTESTS_SECONDS="1")
+        self.assertEqual(2, done.code, done.output)
+        self.assertEqual(1, self.count(r"^precheck scripttests UNCHECKED"))
+
+    def test_a_change_under_no_script_root_runs_no_self_test(self) -> None:
+        done = self.precheck()
         self.assertEqual([], self.log_lines("run-script-tests"))
-        self.assertEqual(0, self.count("scripttests"))
+        self.assertEqual(1, self.count(r"^precheck scripttests SKIP"))
+
+    def test_a_refused_rebase_or_rule_skips_the_self_tests(self) -> None:
+        self.script_change()
+        self.precheck(HOOK_FAIL="1")
+        self.assertEqual([], self.log_lines("run-script-tests"))
+        self.assertEqual(1, self.count(r"^precheck scripttests SKIP \(0 s\): refused already by rules"))
+
+    # a refusal names what failed: the NOT LANDED line quotes a refused step's first two lines
+    def test_a_refused_ratchet_names_its_kind_and_key_first_without_the_hooks_chatter(self) -> None:
+        done = self.precheck(RATCHET_HEADING="1")
+        self.assertEqual(1, done.code, done.output)
+        detail = done.output.split("precheck ratchets FAIL")[1].splitlines()[1:3]
+        self.assertEqual(["    COMPLEXITY GREW past c.tsv: cyclomatic a/B.scala:B.run: 11, past the limit 10"], detail[:1])
+        self.assertNotIn("red gate", done.output)
+        self.assertNotIn("frozen-rows", done.output)
 
     def test_a_change_selecting_no_lint_skips_the_lints(self) -> None:
         self.git(self.checkout, "reset", "-q", "--hard", "HEAD~1")
@@ -431,7 +472,7 @@ class LandPrecheckTest(cli_harness.ToolCase):
             self.assertEqual(0, done.code, done.output)
             self.assertIn("THE FAST PRECHECK", done.stdout)
             self.assertIn("scripts/land-precheck [--base <ref>] [--head <ref>]", done.stdout)
-            self.assertIn("Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_COMPILE_SECONDS (420), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300).", done.stdout)
+            self.assertIn("Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_COMPILE_SECONDS (420), PRECHECK_SCRIPTTESTS_SECONDS (300), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300).", done.stdout)
             self.assertNotIn("set -uo", done.stdout)
 
     def test_an_unknown_argument_is_a_usage_error_2(self) -> None:

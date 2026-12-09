@@ -226,13 +226,28 @@ visible now?" in ~20-60 s on a warm checkout (a production Scala change adds the
 - **rules**: the hook's own `allowlists driftguards newchecks judgements shellcheck actionlint` checks
   (`PREPUSH_ONLY`, `--checks-only`, so not the red gate), the stranded-trailer rule with them;
 - **gates** (2026-12-04): the hook's `pyquality jsquality mobilequality configquality nosync shellgate catalogue dashboards metricalerts` checks (`PREPUSH_ONLY`), each selected by the pushed paths through the hook's own plan, so local and CI select alike. In a week 22 of 129 refused changes and 83 of 362 `check (rest)` jobs in three days failed on one of these after the queue, though the precheck had passed. About 1 min when a Python tool changed, seconds otherwise; past `PRECHECK_GATES_SECONDS` (240) it is UNCHECKED. `scripts/land-precheck --gates-only` runs just this step, and `scripts/lane-handback-check` runs it over the lane's range;
+- **scripttests** (2026-12-09): when a changed path lies under `scripts/`, `.github/scripts/`, `.github/actions/` or a mobile `scripts/`, `scripts/run-script-tests --changed <merge base>` -- only the self-tests whose test, tool or read files changed, in its own governed pool (one core a test under the governor; no second ticket) -- natively, no floor-bash or Docker leg (those stay the hook's). Scripttests was 10 landing reds since 12-04 and 41 of the month's "no failing test named" refusals; the landing check ran the same tests only after the queue. A failing run names its table rows first (`FAIL 3s scripts/x-test.sh`, the shape agentctl reads); past `PRECHECK_SCRIPTTESTS_SECONDS` (300) it is UNCHECKED. The precheck runs beside the queue, so this costs CPU, not landing wall time; a change under no script root skips it in a millisecond;
 - **compile** (2026-12-04): the test configs of the modules the pushed paths touch and of their dependents (the hook's `--compile-plan`), in one `scripts/sbt-warm` call before the ratchets and lints, which then run on a warm server. A compile error was a landing check's `sbt` refusal (3 of 76 `sbt` refusals in a week were a change's own; a batch's two changes meeting in a symbol are the rest), and a cold compile spent the ratchets' whole bound (3 of 30 changes since 12-03: UNCHECKED at 180 s, then compiled again inside the lints). A compile error ends the sbt steps (`refused already`); past `PRECHECK_COMPILE_SECONDS` (420) it is UNCHECKED;
 - **ratchets** (2026-12-03): when the paths select the coupling or quality reports (production Scala), the hook's `sbt` check with `PREPUSH_RATCHETS_ONLY=1` -- the coupling report, effect sites and quality report over the kept server's classes and their ratchets, no test compile, no spec. Cost: ~2 s coupling + ~7 s quality warm, plus the incremental compile of the production code the change touched (minutes cold: past `PRECHECK_RATCHET_SECONDS`, 180, it is UNCHECKED and the landing check decides); a change selecting none skips it in a second;
 - **lints**: the specs the LINT REGISTRY (`scripts/hooks/lint-registry.tsv`) selects for the pushed paths, in one
   `scripts/sbt-warm` call, its JVM admitted by the governor as a landing check's (`KINOWO_GOV_CLASS=check`).
 
-Not the script self-tests (2026-11-17): the landing check runs them on every change, so the precheck's run was the same
-tests twice (148 s beside the check's 125 s).
+The script self-tests were dropped from the precheck on 2026-11-17 (the same tests twice, 148 s beside the check's 125 s)
+and came back on 2026-12-09 for script-root changes only (the **scripttests** step above), once scripttests was one of the
+leading landing reds.
+
+**A refusal names what failed** (2026-12-09). agentctl's `NOT LANDED` line quotes a refused step's first two lines that
+are not noise (`hookoutput.precheck_reason`); the 12-03 logs showed those two were the hook's `pre-push --checks-only: the
+red gate is not judged` line and a frozen-rows WARN, with the failing entry 15 lines below. The pure
+`scripts/lib/precheck_refusals.py` now puts the entries first, one line each: a ratchet's refusal as `<heading>: <kind
+and key>` (`COMPLEXITY GREW past test/resources/complexity-baseline.tsv: cyclomatic scrapers/A.scala:A.run: 11, past the
+limit 10 (no baseline row)`), an sbt failure as `failing specs: a.ASpec, b.BSpec` then each failing test with its message,
+a self-test failure as its table rows, a rebase conflict as its files, a tree FAIL as its files; the hook's chatter and
+the rows that passed (`coupling: within ...`) are dropped. The `(no failing test named)` text of a landing check's
+refusal is agentctl's (`queuefailure.unnamed`): it says a failed hook check printed no `*** FAILED ***`, `[error]
+pkg.Class` or `FAIL <n>s <path>` line, which is what a ratchet refusal looks like (45 `pyquality` and 40 `sbt` of the
+month's refusals); the way to fewer of them is the precheck catching those first, as pyquality's move into `gates` did
+(landing reds 80 to 8).
 
 A rebase or rules refusal ends the precheck at once: the gates, compile, ratchets, lints and self-tests are skipped (`refused already`), so that
 refusal comes back in seconds rather than after the lints' wait on sbt and a JVM slot.
