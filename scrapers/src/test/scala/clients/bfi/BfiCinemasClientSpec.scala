@@ -20,15 +20,14 @@ import tools.SpecTimeouts
  *  the client reads.
  *
  *  BFI Southbank never had a showtime from Flicks, its only source. */
-class BfiCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class BfiCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.ResultsByTitle {
 
   private val today   = LocalDate.of(2026, 10, 12)
   private val noon    = java.time.Instant.parse("2026-10-12T11:00:00Z")
   private def bfi(programme: BfiProgramme, venue: String, site: BfiCinemasClient.Site, on: LocalDate) =
     new BfiCinemasClient(programme, UkRoster(venue), site, () => noon, on)
   private def scrape(on: LocalDate) = bfi(new BfiProgramme(new FakeHttpFetch("bfi")), "BfiLondonSouthbank", BfiCinemasClient.Site.Southbank, on).fetch()
-  private val results = scrape(today)
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = scrape(today)
 
   "BfiCinemasClient.fetch" should "read the Southbank programme Flicks never listed off the BFI's cinemas site" in {
     results.size shouldBe 118

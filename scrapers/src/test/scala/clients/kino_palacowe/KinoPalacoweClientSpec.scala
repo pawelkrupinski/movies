@@ -12,11 +12,10 @@ import services.cinemas.pl.KinoPalacoweClient
 import java.time.LocalDateTime
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-class KinoPalacoweClientSpec extends AnyFlatSpec with Matchers {
+class KinoPalacoweClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new KinoPalacoweClient(new FakeHttpFetch("kino-palacowe"), titles = titleNormalizer)
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   private def detailFor(title: String): FilmDetail =
     client.fetchFilmDetail(byTitle(title).filmUrl.getOrElse(fail(s"no filmUrl for $title")))

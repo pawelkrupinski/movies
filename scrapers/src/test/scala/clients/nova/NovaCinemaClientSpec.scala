@@ -14,12 +14,11 @@ import java.time.{LocalDate, LocalDateTime}
  *
  *  Nova Cinema Woking's seven screens never had a showtime from Flicks, their only
  *  source; the cinema's own home page carries the whole programme. */
-class NovaCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class NovaCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.ResultsByTitle {
 
   private val today   = LocalDate.of(2026, 10, 12)
   private def scrape(on: LocalDate) = new NovaCinemaClient(new FakeHttpFetch("nova"), UkRoster("NovaCinemaWoking"), on).fetch()
-  private val results = scrape(today)
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = scrape(today)
 
   "NovaCinemaClient.fetch" should "read the whole programme Flicks never listed off the home page" in {
     results.size shouldBe 40

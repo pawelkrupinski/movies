@@ -18,11 +18,10 @@ import java.time.LocalDate
  *  The box office files a film with no description, image, web link, year or director — "Obsession (PG)", 96 min, is
  *  all it says — so the listing matched nothing. The venue's page says Edward Dmytryk, UK, 1949, with a synopsis and a
  *  poster. */
-class QuadDerbyClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class QuadDerbyClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new QuadDerbyClient(new FakeHttpFetch("quad-derby"), LocalDate.of(2026, 10, 18))
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   "QuadDerbyClient.fetch" should "read Derby QUAD's films off its Spektrix box office" in {
     results.map(_.cinema).toSet shouldBe Set(UkRoster("QuadDerby"))

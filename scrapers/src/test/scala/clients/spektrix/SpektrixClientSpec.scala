@@ -17,11 +17,10 @@ import java.time.{LocalDate, LocalDateTime}
  *
  *  The ICA had never had a showtime from Flicks, its only source, though its own box
  *  office sells the cinema two months ahead beside gigs, talks and exhibitions. */
-class SpektrixClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class SpektrixClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.ResultsByTitle {
 
   private val today   = LocalDate.of(2026, 10, 12)
-  private val results = new SpektrixClient(new FakeHttpFetch("spektrix"), "ica", UkRoster("InstituteOfContemporaryArts"), today).fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = new SpektrixClient(new FakeHttpFetch("spektrix"), "ica", UkRoster("InstituteOfContemporaryArts"), today).fetch()
 
   "SpektrixClient.fetch" should "read the ICA's cinema programme Flicks never listed" in {
     results.size shouldBe 122

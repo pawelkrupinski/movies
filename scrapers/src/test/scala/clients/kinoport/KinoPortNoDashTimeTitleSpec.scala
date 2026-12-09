@@ -19,12 +19,11 @@ import java.time.{LocalDate, LocalDateTime}
   * 3-day window, almost entirely these undashed screenings (Pucio Kocha
   * Zwierzaki, Asterix i Obelix: Misja Kleopatra ×2, Orlando ×2, Moje Matki,
   * Tony, Ojczyzna). */
-class KinoPortNoDashTimeTitleSpec extends AnyFlatSpec with Matchers {
+class KinoPortNoDashTimeTitleSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new KinoPortClient(
     new FakeHttpFetch("kinoport-no-dash-time-title-2026-09"), KinoPort, LocalDate.of(2026, 9, 18))
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   "KinoPortClient.fetch" should "read a screening whose time has no dash before the title" in {
     val m = byTitle("PUCIO KOCHA ZWIERZAKI")

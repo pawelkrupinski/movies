@@ -10,16 +10,15 @@ import services.cinemas.pl.{MultikinoClient, MultikinoParser}
 import java.time.LocalDateTime
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-class MultikinoClientSpec extends AnyFlatSpec with Matchers {
+class MultikinoClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new MultikinoClient(new FakeHttpFetch("multikino"), titles = titleNormalizer)
   // casing is applied centrally now (TitleNormalizer.recase); apply it here so assertions read display titles
-  private val results = client.fetch()
+  protected val results = client.fetch()
     .map(cm => cm.copy(movie = cm.movie.copy(title = titleNormalizer.recase(cm.movie.title))))
   // Each entry now has a distinct title — the "Kino na obcasach: …" ladies-programme
   // screening keeps its banner rather than folding onto the base film — so titles
   // map 1:1 (the regular "Drugie życie" and "Kino na obcasach: Drugie życie" differ).
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
 
   // ── Totals ────────────────────────────────────────────────────────────────
 

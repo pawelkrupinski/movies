@@ -10,12 +10,11 @@ import services.cinemas.pl.IluzjonClient
 
 import java.time.{LocalDate, LocalDateTime}
 
-class IluzjonClientSpec extends AnyFlatSpec with Matchers {
+class IluzjonClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val today   = LocalDate.of(2026, 6, 5)
   private val client  = new IluzjonClient(new FakeHttpFetch("iluzjon"), today)
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   private def detailFor(title: String): FilmDetail =
     client.fetchFilmDetail(

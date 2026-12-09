@@ -9,11 +9,10 @@ import services.cinemas.pl.SdkClient
 
 import java.time.LocalDateTime
 
-class SdkClientSpec extends AnyFlatSpec with Matchers {
+class SdkClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new SdkClient(new FakeHttpFetch("kino-sdk"))
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   "SdkClient.fetch" should "page through the Joomla listing and return 18 films / 18 showtimes" in {
     results.size shouldBe 18

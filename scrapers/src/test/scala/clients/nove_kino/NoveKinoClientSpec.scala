@@ -10,11 +10,10 @@ import services.cinemas.pl.NoveKinoClient
 
 import java.time.LocalDateTime
 
-class NoveKinoClientSpec extends AnyFlatSpec with Matchers {
+class NoveKinoClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new NoveKinoClient(new FakeHttpFetch("kino-atlantic"), "atlantic", KinoAtlantic)
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   private def detailFor(title: String): FilmDetail =
     client.fetchFilmDetail(

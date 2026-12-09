@@ -11,15 +11,14 @@ import services.cinemas.common.ScrapeHorizon
 
 import java.time.{LocalDate, LocalDateTime}
 
-class NoweHoryzontyClientSpec extends AnyFlatSpec with Matchers {
+class NoweHoryzontyClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   // The full schedule comes from the per-day `rep.json?dzien=DD-MM-YYYY` AJAX
   // endpoint, not the `program.s` teaser page. Pin `today` to the recording
   // date so the seven day-requests hit the recorded fixtures deterministically.
   private val today   = LocalDate.of(2026, 6, 6)
   private val client  = new NoweHoryzontyClient(new FakeHttpFetch("nowe-horyzonty"), today)
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   private def detailFor(title: String): FilmDetail =
     client.fetchFilmDetail(byTitle(title).filmUrl.getOrElse(fail(s"no filmUrl for $title")))

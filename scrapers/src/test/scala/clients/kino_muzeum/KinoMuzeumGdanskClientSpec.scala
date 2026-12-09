@@ -18,11 +18,10 @@ import java.time.LocalDateTime
  * and stitches the multi-day programme together, deriving each screening's year
  * from the day link's `timestamp` epoch.
  */
-class KinoMuzeumGdanskClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class KinoMuzeumGdanskClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new KinoMuzeumGdanskClient(new FakeHttpFetch("kino-muzeum"), KinoMuzeumGdansk)
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   "KinoMuzeumGdanskClient.fetch" should "return the eight distinct films across the captured days" in {
     results.size shouldBe 8

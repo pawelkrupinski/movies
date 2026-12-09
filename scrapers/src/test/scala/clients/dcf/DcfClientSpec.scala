@@ -10,11 +10,10 @@ import services.cinemas.pl.DcfClient
 
 import java.time.LocalDateTime
 
-class DcfClientSpec extends AnyFlatSpec with Matchers {
+class DcfClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new DcfClient(new FakeHttpFetch("dcf"))
-  private val results  = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results  = client.fetch()
 
   private def detailFor(title: String): FilmDetail =
     client.fetchFilmDetail(

@@ -10,11 +10,10 @@ import services.cinemas.pl.AmondoClient
 
 import java.time.LocalDateTime
 
-class AmondoClientSpec extends AnyFlatSpec with Matchers {
+class AmondoClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new AmondoClient(new FakeHttpFetch("kino-amondo"))
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   private def detailFor(title: String): FilmDetail =
     client.fetchFilmDetail(

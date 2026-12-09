@@ -10,14 +10,13 @@ import services.cinemas.common.ScrapeHorizon
 
 import java.time.{LocalDate, LocalDateTime}
 
-class UjazdowskiClientSpec extends AnyFlatSpec with Matchers {
+class UjazdowskiClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   // Pinned to the fixture capture date so the walked days resolve to the
   // recorded `week.ajax?ut=N` files.
   private val today   = LocalDate.of(2026, 6, 13)
   private val client  = new UjazdowskiClient(new FakeHttpFetch("ujazdowski"), today)
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   "UjazdowskiClient.fetch" should "return 12 films and 31 showtimes from the day AJAX pages" in {
     results.size shouldBe 12

@@ -9,11 +9,10 @@ import services.cinemas.pl.FalenicaClient
 
 import java.time.LocalDateTime
 
-class FalenicaClientSpec extends AnyFlatSpec with Matchers {
+class FalenicaClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new FalenicaClient(new FakeHttpFetch("kino-falenica"))
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   "FalenicaClient.fetch" should "return 25 films and 51 showtimes" in {
     results.size shouldBe 25
