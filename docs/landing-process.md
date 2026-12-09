@@ -42,6 +42,12 @@ Landing is the cost, so land fewer, bigger, cleaner changes and keep working whi
 5. **Identity code changed beyond a move:** `scripts/identity-what-if` (it skips a pure move by itself; its base side
    is kept per mirror moment, so a second run is the head side only). 0 takes moved in every country -> land. Any take
    moved -> it is a behaviour change, not a refactor: stop and judge it (`identity-investigation` skill).
+   **`docs/tools.md` keeps itself too** (the owner, 2026-12-09: it was in 100 commit subjects a month and 25+ `no longer applies` conflicts):
+   it is a pure function of the tree (`scripts/tool_catalogue.py`), registered `merge: derived` in agentctl's
+   `red-repos.json` (a conflict, or a clean merge both sides changed, is regenerated over the combined tree, never merged and never a
+   hold), and `land-before-queue`'s second step (`scripts/regenerate_tool_catalogue.py`) regenerates it after land's rebase and commits
+   it as "docs/tools.md regenerated after rebase" only when it changed. A lane need not hand-commit it to land; it regenerates
+   it only to run the `catalogue` check on its own tree, and two lanes never conflict on it.
    **The stamps are kept by themselves** either way (step 4 or 5): `agentctl land` runs `scripts/land-before-queue`
    after its rebase, whose `scripts/identity-stamp-carry auto` commits the carry rows into the same push (each pure
    move, or the change by its whole five-country what-if). The deploy then re-resolves no stored family on boot; the
