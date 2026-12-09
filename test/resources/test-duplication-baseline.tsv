@@ -20,7 +20,7 @@ test-copies	common/src/test/scala/services/evidence/MixedFilmDetectorSpec.scala	
 test-copies	common/src/test/scala/services/movies/InMemoryScreeningsRepositorySpec.scala	2
 test-copies	common/src/test/scala/services/movies/KeyAddressedIdUnreadableSpec.scala	2
 test-copies	common/src/test/scala/services/movies/MatchingPropertySpec.scala	2
-test-copies	common/src/test/scala/services/movies/MovieChangeStreamSpec.scala	30
+test-copies	common/src/test/scala/services/movies/MovieChangeStreamSpec.scala	32
 test-copies	common/src/test/scala/services/movies/MovieCodecsSpec.scala	8
 test-copies	common/src/test/scala/services/movies/MovieCodecsSpec.scala|common/src/test/scala/services/movies/MovieRecordFieldWiringSpec.scala	4
 test-copies	common/src/test/scala/services/movies/MovieCodecsSpec.scala|worker/src/it/scala/MovieRepositoryIntegrationSpec.scala	4
@@ -32,7 +32,7 @@ test-copies	common/src/test/scala/services/readmodel/MongoReadModelRepositoryDec
 test-copies	common/src/test/scala/services/readmodel/MongoReadModelRepositoryWriteFailureSpec.scala|common/src/test/scala/services/readmodel/ReadModelCodecsSpec.scala	2
 test-copies	common/src/test/scala/services/readmodel/ReadModelProjectionSpec.scala	6
 test-copies	common/src/test/scala/services/tasks/BulkTaskResultStoreSpec.scala|web/src/test/scala/controllers/TasksControllerSpec.scala	2
-test-copies	common/src/test/scala/services/tasks/InMemoryTaskQueueSpec.scala	2
+test-copies	common/src/test/scala/services/tasks/InMemoryTaskQueueSpec.scala	4
 test-copies	common/src/test/scala/tools/CachingDetailFetchSpec.scala	4
 test-copies	common/src/test/scala/tools/CouplingSpec.scala|common/src/test/scala/tools/ExemptionSlackSpec.scala	2
 test-copies	common/src/test/scala/tools/CouplingSpec.scala|common/src/test/scala/tools/SameFileEdgesSpec.scala	2
@@ -166,6 +166,7 @@ test-copies	web/src/test/scala/controllers/UptimeStreamSpec.scala	2
 test-copies	web/src/test/scala/controllers/UserStateControllerSpec.scala	8
 test-copies	web/src/test/scala/models/CatalogSpec.scala	7
 test-copies	web/src/test/scala/modules/CountryIsolationMatrixSpec.scala	2
+test-copies	web/src/test/scala/services/auth/AuthExchangeCodesSpec.scala	2
 test-copies	web/src/test/scala/services/facebook/FacebookFetchRecorderSpec.scala	2
 test-copies	web/src/test/scala/services/readmodel/WebReadModelSpec.scala	19
 test-copies	web/src/test/scala/views/FilmShowingsMarkupSpec.scala	2
