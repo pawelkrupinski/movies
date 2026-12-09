@@ -2369,6 +2369,7 @@ services.review.VenueFacts	data
 services.schedule.AlwaysClaimScheduledRunStore	data
 services.schedule.KeyedScheduledRunStore	collaborator
 services.schedule.MongoScheduledRunStore	collaborator
+services.schedule.OccurrenceId$package	data
 services.schedule.OccurrenceKey	data
 services.schedule.ScheduledRunStore	collaborator
 services.scrapes.ArchivedFilmDto	data

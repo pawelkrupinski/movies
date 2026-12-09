@@ -174,7 +174,6 @@ string-id	worker/src/main/scala/services/readmodel/ShareCardGate.scala	4
 string-id	worker/src/main/scala/services/readmodel/ShareCardLedger.scala	4
 string-id	worker/src/main/scala/services/readmodel/SweepVerdict.scala	2
 string-id	worker/src/main/scala/services/readmodel/SweptProjection.scala	6
-string-id	worker/src/main/scala/services/schedule/ScheduledRunStore.scala	2
 string-id	worker/src/main/scala/services/sharecards/CityFilms.scala	1
 string-id	worker/src/main/scala/services/sharecards/FilmPageUrls.scala	5
 string-id	worker/src/main/scala/services/sharecards/PosterPipeline.scala	5
