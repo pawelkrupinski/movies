@@ -2775,7 +2775,7 @@ settings.ZyteApiKey	data
 tools.AbsentReason	collaborator
 tools.AdaptiveParallel	collaborator
 tools.AddressFailover	collaborator
-tools.AddressOrder	data
+tools.AddressOrder	collaborator
 tools.AllBackendsFailedException	collaborator
 tools.AnswerLadder	data
 tools.AnyThrowable	data
