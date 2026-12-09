@@ -46,13 +46,11 @@ mixed	scrapers/src/main/scala/services/cinemas/CinemaScraperCatalog.scala:Cinema
 mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.scraper	4
 mixed	scrapers/src/main/scala/services/cinemas/uk/StamfordArtsClient.scala:StamfordArtsClient.paths	3
 mixed	worker/src/main/scala/services/agreementasks/AgreementPosters.scala:PosterHashing.film	3
-mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.enqueue	3
 mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.file	5
 mixed	worker/src/main/scala/services/agreementasks/CatalogueLinkReader.scala:CatalogueLinkReader.links	4
 mixed	worker/src/main/scala/services/closure/ClosureRetirement.scala:ClosureRetirement.requestRetirement	3
 mixed	worker/src/main/scala/services/enrichment/ImdbRatings.scala:ImdbRatings.refreshAll	3
 mixed	worker/src/main/scala/services/enrichment/OMDbClient.scala:OMDbClient.record	4
-mixed	worker/src/main/scala/services/enrichment/OMDbClient.scala:OMDbClient.takeBudget	3
 mixed	worker/src/main/scala/services/enrichment/OmdbBackoff.scala:OmdbBackoff.attemptFor	3
 mixed	worker/src/main/scala/services/enrichment/OmdbBudget.scala:KeyedOmdbBudget.take	3
 mixed	worker/src/main/scala/services/identitymodel/ListingRetainer.scala:ListingRetainer.resumedFrom	3

@@ -59,6 +59,14 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
     queue.claim("w1", scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(1)).map(_.taskType) shouldBe Some(TaskType.AskQuestion)
   }
 
+  it should "raise only a duplicate, and only for an ask claimed ahead of the agreement's own" in {
+    import services.tasks.EnqueueResult
+    val now = clock.instant()
+    AgreementQuestions.raisedTo(EnqueueResult.Duplicate, scala.concurrent.duration.Duration.Zero, now) shouldBe Some(now)
+    AgreementQuestions.raisedTo(EnqueueResult.Duplicate, -AgreementQuestions.Behind, now) shouldBe None
+    AgreementQuestions.raisedTo(EnqueueResult.Added, scala.concurrent.duration.Duration.Zero, now) shouldBe None
+  }
+
   it should "be claimed after every other task, one enqueued after them included" in {
     val queue = new InMemoryTaskQueue
     AgreementQuestions.enqueue(queue, Set(Question.Family(VoterFamily.Imdb, "title|Klondike")), newMemory(), clock.instant())

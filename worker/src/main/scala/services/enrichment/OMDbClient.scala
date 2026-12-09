@@ -120,12 +120,8 @@ class OMDbClient(http: HttpFetch, apiKey: Option[settings.OmdbApiKey], clock: Cl
   }
 
   /** Take one call of `ask`'s share of the day's budget; THROWS when it is spent. */
-  private def takeBudget(lookup: Lookup): Unit = budget.take(lookup.ask, lookup.at) match {
-    case OmdbBudget.Granted => ()
-    case OmdbBudget.Spent(retryAt) =>
-      val wait = java.time.Duration.between(lookup.at, retryAt).toMillis.max(0L).millis
-      throw new BudgetSpentException(lookup.ask, retryAt, wait)
-  }
+  private def takeBudget(lookup: Lookup): Unit =
+    OMDbClient.refusal(budget.take(lookup.ask, lookup.at), lookup.ask, lookup.at).foreach(refused => throw refused)
 
   /** OMDb refused the key with `failure`. Its day's quota gone (its 401 or its "Request limit reached!" document):
    *  nobody in the fleet asks again until its day turns. A bad key ("Invalid API key!") is the pause's alone. */
@@ -218,6 +214,13 @@ object OMDbClient {
    *  failure of OMDb, and never a "no such film". `retryAfter` is the wait from when it was refused. */
   final class BudgetSpentException(val ask: OmdbAsk, val retryAt: Instant, val retryAfter: FiniteDuration)
       extends RuntimeException(s"OMDb budget spent for $ask requests; ask again at $retryAt")
+
+  /** What `permit`, taken for `ask` at `at`, refuses the read with: none when granted, else the wait until its retry. */
+  private[enrichment] def refusal(permit: OmdbBudget.Permit, ask: OmdbAsk, at: Instant): Option[BudgetSpentException] = permit match {
+    case OmdbBudget.Granted        => None
+    case OmdbBudget.Spent(retryAt) =>
+      Some(new BudgetSpentException(ask, retryAt, java.time.Duration.between(at, retryAt).toMillis.max(0L).millis))
+  }
 
   private[enrichment] def answer(url: String, js: JsObject): ReadOutcome[JsObject] =
     (js \ "Response").asOpt[String] match {
