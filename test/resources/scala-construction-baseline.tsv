@@ -19,7 +19,6 @@ construction-io	identity/src/main/scala/services/identity/ResolveStages.scala:Re
 construction-io	identity/src/main/scala/services/identity/TakeReversals.scala:TakeReversals	1
 construction-io	identity/src/main/scala/services/identity/agreement/AgreementPipeline.scala:AgreementPipeline	1
 construction-io	identity/src/main/scala/services/identity/agreement/VerdictIndex.scala:VerdictIndex	1
-construction-io	web/src/main/scala/services/metrics/web/WebJvmMetrics.scala:WebJvmMetrics	1
 construction-io	worker/src/main/scala/services/metrics/worker/JvmVitalsSampler.scala:JvmVitalsSampler	1
 construction-io	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache	2
 construction-io	worker/src/main/scala/services/movies/CorpusMirror.scala:CorpusMirror.Attached	1
