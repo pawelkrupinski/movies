@@ -38,6 +38,18 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     store.onChanged(key => changed += key)
     val normalizer = new TmdbNormalizer(store)
     def lookups = new StoredTmdbLookups(store, language, UnansweredTmdbLookups, new ObservationReads)
+    /** The recorded film's local and English responses, filed through the normalizer as a fetch of them would. */
+    def filedFilm(): Unit = {
+      normalizer.filed("GET", url("credits,release_dates", language), Success(local()))
+      normalizer.filed("GET", url("alternative_titles", "en-US"), Success(english))
+    }
+    /** The recorded film read through TMDB's client over the recorded fixtures, so the store holds its record. */
+    def readRecordedFilm(): HttpTmdbClient = {
+      val observed = new NormalizingHttpFetch(new FakeHttpFetch("08-06-2026", strict = true), normalizer)
+      val client   = new HttpTmdbClient(observed, apiKey = Some(settings.TmdbApiKey("k")))
+      client.identityRecord(film) shouldBe defined
+      client
+    }
     /** A store over these documents counting each read it makes of them: the counter and the store. */
     def countingStore(): (java.util.concurrent.atomic.AtomicInteger, TmdbStore) = {
       val gets = new java.util.concurrent.atomic.AtomicInteger()
@@ -88,8 +100,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
 
   it should "not move, nor wake anyone, when a re-fetch changes only popularity within its bucket" in {
     val w = new World
-    w.normalizer.filed("GET", url("credits,release_dates", language), Success(local()))
-    w.normalizer.filed("GET", url("alternative_titles", "en-US"), Success(english))
+    w.filedFilm()
     val first = w.docs.get(TmdbKind.Film, Seq(film.toString))
     w.changed.clear()
     w.clock.advance(java.time.Duration.ofDays(1))
@@ -102,16 +113,14 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
 
   it should "keep the day the film was released, not only its year: a broadcast's air date" in {
     val w = new World
-    w.normalizer.filed("GET", url("credits,release_dates", language), Success(local()))
-    w.normalizer.filed("GET", url("alternative_titles", "en-US"), Success(english))
+    w.filedFilm()
     w.lookups.film(film).answered.flatten.flatMap(_.released) shouldBe Some(java.time.LocalDate.of(2001, 6, 6))
   }
 
   // What the rating schedule holds a still-unrated film's premiere week by (`PremiereRatingWatch`).
   it should "answer each recorded film's release date, and none for a film it holds no record of" in {
     val w = new World
-    w.normalizer.filed("GET", url("credits,release_dates", language), Success(local()))
-    w.normalizer.filed("GET", url("alternative_titles", "en-US"), Success(english))
+    w.filedFilm()
     w.store.releasedOn(Seq(film, 4242)) shouldBe Map(film -> java.time.LocalDate.of(2001, 6, 6))
   }
 
@@ -122,8 +131,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     w.lookups.candidates(CandidateQuery.Title("Mulholland")) shouldBe
       Answer.Known(Seq(Hit(film, "Mulholland Dr.", Some("Mulholland Drive"), Some(2001), PopularityBucket.representative(3))))
     w.lookups.film(film) shouldBe Answer.Unknown                                                    // no record yet: the fill's question
-    w.normalizer.filed("GET", url("credits,release_dates", language), Success(local()))
-    w.normalizer.filed("GET", url("alternative_titles", "en-US"), Success(english))
+    w.filedFilm()
     w.docs.get(TmdbKind.Film, Seq(film.toString))(film.toString).containsKey("hit") shouldBe false
     w.lookups.candidates(CandidateQuery.Title("Mulholland")).answered.get.map(_.title) shouldBe Seq("Mulholland Drive")
   }
@@ -133,8 +141,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   // ~4.8 writes/s, the fill's whole pace, for records that had not changed (2026-10-04).
   it should "not write a film whose record it names again, however long ago that record was fetched" in {
     val w = new World
-    w.normalizer.filed("GET", url("credits,release_dates", language), Success(local()))
-    w.normalizer.filed("GET", url("alternative_titles", "en-US"), Success(english))
+    w.filedFilm()
     val before = w.docs.get(TmdbKind.Film, Seq(film.toString))(film.toString)
     w.clock.advance(java.time.Duration.ofMillis((TmdbStore.RenewEvery * 3).toMillis))
     val search = """{"results":[{"id":1018,"title":"Mulholland Dr.","original_title":"Mulholland Drive","release_date":"2001-06-06","popularity":8.9}]}"""
@@ -596,8 +603,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
    *  film it named — UK's store batches took 12.4 s of a 21 s context. Answers read only what they use. */
   "the model's lookups" should "read a film's answer fields, of its partial responses only the IMDb id and the runtime" in {
     val w = new World
-    val observed = new NormalizingHttpFetch(new FakeHttpFetch("08-06-2026", strict = true), w.normalizer)
-    new HttpTmdbClient(observed, apiKey = Some(settings.TmdbApiKey("k"))).identityRecord(film) shouldBe defined
+    w.readRecordedFilm()
     val wholeFilmReads = new java.util.concurrent.atomic.AtomicInteger()
     val docs = readingThrough(w.docs)(kind => if (kind == TmdbKind.Film) { wholeFilmReads.incrementAndGet(); () })
     val lookups = new StoredTmdbLookups(new TmdbStore(docs, w.clock), language, UnansweredTmdbLookups, new ObservationReads)
@@ -613,8 +619,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   // its titles, tokens and credits out again (worker-pl's identity model, JFR 2026-10-05).
   "a film the prefetch holds" should "be one record object for the prefetch, the same record, and let go with it" in {
     val w = new World
-    val observed = new NormalizingHttpFetch(new FakeHttpFetch("08-06-2026", strict = true), w.normalizer)
-    new HttpTmdbClient(observed, apiKey = Some(settings.TmdbApiKey("k"))).identityRecord(film) shouldBe defined
+    w.readRecordedFilm()
     // untracked: naming each ask's reads to an index is the tracking's own cost (TrackedLookups' before the batch
     // adapter, the same per ask), not the record's
     val lookups = new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, ObservationReads.Untracked)
@@ -688,8 +693,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   // `imdb_id` — the number a no-match's lean is compared with a card's carried IMDb id by.
   "a film's record filed without its IMDb number" should "still answer with the number its responses name" in {
     val w = new World
-    val observed = new NormalizingHttpFetch(new FakeHttpFetch("08-06-2026", strict = true), w.normalizer)
-    new HttpTmdbClient(observed, apiKey = Some(settings.TmdbApiKey("k"))).identityRecord(film) shouldBe defined
+    w.readRecordedFilm()
     w.lookups.film(film).answered.flatten.map(_.imdbNumber) shouldBe Some(166924)
     val filed = w.docs.get(TmdbKind.Film, Seq(film.toString))(film.toString)
     filed.getDocument("record").remove("imdbNumber")
