@@ -155,14 +155,12 @@ object BillingParse {
    *  drift replay's CPU re-running these regexes over the same few thousand strings (2026-10-26 profile). A parse is a
    *  function of its text alone, its parts thread-safe lazy vals, so a held one reads as a new one would. */
   def apply(text: String): BillingParse = {
-    val held = parses.get(text)
-    if (held != null) held
-    else {
+    Option(parses.get(text)).getOrElse {
       // dropped whole when full, never grown past: a long-lived worker's corpus moves on, a replay's fits many times over
       if (parses.size >= Held) parses.clear()
       val made  = new BillingParse(text)
       val raced = parses.putIfAbsent(text, made)
-      if (raced == null) made else raced
+      Option(raced).getOrElse(made)
     }
   }
 

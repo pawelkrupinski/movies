@@ -10,7 +10,8 @@ object RepresentativeSlots {
 
   def of(record: MovieRecord, latestYear: Int): Map[Cinema, SourceData] = {
     val byVenue = record.cinemaShowings.groupMap(_._1)(_._2)
-    if (byVenue.valuesIterator.forall(_.lengthIs == 1)) byVenue.view.mapValues(_.head).toMap
+    val singles = byVenue.collect { case (cinema, Seq(only)) => cinema -> only }
+    if (singles.sizeIs == byVenue.size) singles
     else {
       val venuesPerSpelling = byVenue.valuesIterator
         .flatMap(_.flatMap(_.title).map(TitleContainment.tokens).distinct)

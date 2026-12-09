@@ -106,8 +106,8 @@ object SamePerson {
     val an = a.filterNot(Suffixes.contains)
     val bn = b.filterNot(Suffixes.contains)
     an.length >= 2 && bn.length >= 2 &&
-      sameToken(an.last, bn.last) &&
-      an.head.headOption == bn.head.headOption
+      an.lastOption.zip(bn.lastOption).exists((x, y) => sameToken(x, y)) &&
+      an.headOption.flatMap(_.headOption) == bn.headOption.flatMap(_.headOption)
   }
 
   /** Every token of `narrow` accounted for by some token of `wide` — so a middle

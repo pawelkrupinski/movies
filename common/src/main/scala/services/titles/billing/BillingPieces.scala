@@ -212,7 +212,7 @@ object BillingPieces {
   /** Is the billing two segments a dash joins, and nothing else ("LÍDA BAAROVÁ – DOOMED BEAUTY")? */
   def dashedPair(raw: String): Boolean = {
     val breaks = SegmentBreak.findAllIn(raw).toSeq.map(_.trim)
-    breaks.sizeIs == 1 && Dash.matches(breaks.head) && SegmentBreak.split(raw).count(_.trim.nonEmpty) == 2
+    breaks.sizeIs == 1 && breaks.headOption.exists(Dash.matches(_)) && SegmentBreak.split(raw).count(_.trim.nonEmpty) == 2
   }
   private val Dash = "[-–—]".r
 
