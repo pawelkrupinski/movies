@@ -17,14 +17,16 @@ import services.identity.vocabulary.{CandidateQuery, Dependency, Memo}
 private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSource) {
   /** The index of per-search filings its changes carry, if any. */
   private def searchFilings: Option[SearchFilings] = sources.changes.searchFilings
-  /** The verdicts kept, by their cluster's key: the stored ones read as the index is made -- the stage's boot, its read
-   *  of them before any apply decides or any filing asks what they read ([[reads]]). Before, the first decision or
-   *  reader to touch one read the store from inside it. */
+  /** The verdicts kept, by their cluster's key: the stored ones read by [[load]], which the stage's builders call as they
+   *  make it -- the stage's boot, its read of them before any apply decides or any filing asks what they read ([[reads]]).
+   *  Before, the first decision or reader to touch one read the store from inside it; the constructor reads none (CLAUDE.md,
+   *  "No IO at construction"). */
   val memo: Memo[String, StoredVerdict] = new Memo[String, StoredVerdict](_.reads, _.readsTmdb, VerdictIndex.pushed,
     held = searched(_)(_.held), released = searched(_)(_.released))
-  // Each distinct dependency once among the stored receipts (~half of UK's were another's twin, 2026-12-07): the table that
-  // makes them one is this load's alone, so it holds nothing once the verdicts are in.
-  locally {
+  /** Reads the stored verdicts into [[memo]], once, at the stage's boot (AgreementStageComposition, the specs' fixture),
+   *  before any apply. Each distinct dependency once among the stored receipts (~half of UK's were another's twin,
+   *  2026-12-07): the table that makes them one is this load's alone, so it holds nothing once the verdicts are in. */
+  def load(): Unit = {
     val canonical = scala.collection.mutable.HashMap.empty[Dependency, Dependency]
     sources.stored.all().foreach(v => memo.put(v.id, v.sharing(read => canonical.getOrElseUpdate(read, read))))
   }

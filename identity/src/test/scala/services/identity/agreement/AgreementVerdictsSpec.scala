@@ -9,7 +9,7 @@ import org.scalatest.matchers.should.Matchers
 class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest.LoneElement {
   private def read(id: String): Dependency = Dependency.parse(id)
 
-  "the verdict index" should "read the stored verdicts once, as it is made: before any apply decides or a filing asks what they read" in {
+  "the verdict index" should "read the stored verdicts once, when the stage's builder loads it: before any apply decides or a filing asks what they read" in {
     // docs/design/resolver-answer-snapshot.md, stage 4: the stored verdicts are the stage's read round, never read from
     // inside the first decision (or filing's reader) to touch one
     val held    = new InMemoryAgreementVerdicts
@@ -21,6 +21,8 @@ class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest
       def replace(removed: Set[String], added: Seq[StoredVerdict]): Unit = held.replace(removed, added)
     }
     val index = new VerdictIndex(new AgreementSources.VerdictSource { val stored = counted; val changes = AnswerChanges.Unknown })
+    reads shouldBe 0 // building the index reads nothing (CLAUDE.md, "No IO at construction"): the stage's builder loads it
+    index.load()
     reads shouldBe 1
     index.get("k") shouldBe Some(verdict)
     index.byListings(42L, correction = false) shouldBe Some(verdict)

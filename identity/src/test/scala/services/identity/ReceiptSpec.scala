@@ -68,6 +68,7 @@ class ReceiptSpec extends AnyFlatSpec with Matchers {
     val held = new InMemoryAgreementVerdicts
     held.replace(Set.empty, Seq(StoredVerdict("a", 1L, reads(20), None), StoredVerdict("b", 2L, reads(20, from = 10), None)))
     val index = new VerdictIndex(new AgreementSources.VerdictSource { val stored = held; val changes = AnswerChanges.Unknown })
+    index.load()
     val (a, b) = (index.get("a").get.reads, index.get("b").get.reads)
     val shared = dependency(15)
     a.keys.find(_ == shared).get should be theSameInstanceAs b.keys.find(_ == shared).get

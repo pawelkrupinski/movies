@@ -42,6 +42,7 @@ object AgreementStageComposition {
     val unbudgeted = overrides(Override.Unbudgeted)
     val pipeline   = new AgreementPipeline(sources, sources.identities,
       services.identity.agreement.UnifiedRules.resolver, sources.listedOn, effects.askNow, sources.clock)
+    pipeline.verdicts.load() // the stage's boot read of the stored verdicts, before any apply
     new AgreementStage(pipeline, ask = effects.ask, metrics = effects.metrics,
       correctionPostersAtOnce = if (unbudgeted) Int.MaxValue else AgreementStage.CorrectionPostersAtOnce,
       correctionsPerApply = overrides.collectFirst { case Override.CorrectionsPerApply(n) => n }

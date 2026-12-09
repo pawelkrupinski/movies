@@ -34,11 +34,14 @@ object AgreementStageFixture {
             pressed: () => Boolean = () => false,
             fullValidationEvery: Int = AgreementStage.FullValidationEvery): AgreementStage =
     new AgreementStage(
-      new AgreementPipeline(Given(families, venuePages, tmdb, normalizer, stored, changes, posters, catalogue, calibration, tmdbOf, attempted, givenUp),
-        identities, rules, listedOn, askNow, clock, tmdbReads),
+      loaded(new AgreementPipeline(Given(families, venuePages, tmdb, normalizer, stored, changes, posters, catalogue, calibration, tmdbOf, attempted, givenUp),
+        identities, rules, listedOn, askNow, clock, tmdbReads)),
       ask = ask, metrics = metrics, correctionPostersAtOnce = correctionPostersAtOnce, correctionsPerApply = correctionsPerApply,
       backfillPerApply = backfillPerApply, givenUp = givenUp, attemptsMarked = attemptsMarked, staging = staging,
       clusterKeys = clusterKeys, pressed = pressed, fullValidationEvery = fullValidationEvery)
+
+  /** The pipeline with its stored verdicts read, as AgreementStageComposition boots it: before any apply. */
+  private def loaded(pipeline: AgreementPipeline): AgreementPipeline = { pipeline.verdicts.load(); pipeline }
 
   /** The hand-made sources, each role as the spec gave it. */
   private final case class Given(families: Map[VoterFamily, FamilyAnswers], venuePages: IdentityLookups,
