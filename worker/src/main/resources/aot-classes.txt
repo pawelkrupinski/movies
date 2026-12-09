@@ -13387,6 +13387,7 @@ tools.MongoErrors$
 tools.MongoTtlIndex$
 tools.MongoTtlIndex$$anon$3
 tools.MongoTtlIndex$$anon$4
+tools.MxBeanThreadCpuClock
 tools.OgCardRenderer$
 tools.OgCardRenderer$Badge
 tools.OgCardRenderer$Badge$
@@ -13445,7 +13446,6 @@ tools.TextLanguage$
 tools.TextNormalization$
 tools.ThreadCpuClock
 tools.ThreadCpuClock$
-tools.ThreadCpuClock$$anon$1
 tools.ThrottledHttpFetch
 tools.ThrottledHttpFetch$
 tools.TlsTrust$

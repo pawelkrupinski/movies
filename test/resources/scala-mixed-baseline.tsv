@@ -19,7 +19,6 @@ mixed	common/src/main/scala/services/movies/SideCollectionWatch.scala:SideCollec
 mixed	common/src/main/scala/services/movies/SideCollectionWatch.scala:SideCollectionWatch.Cursor.open	4
 mixed	common/src/main/scala/tools/PeriodicLoop.scala:PeriodicLoop.start	4
 mixed	common/src/main/scala/tools/ScheduledTick.scala:ScheduledTick.recorded	3
-mixed	common/src/main/scala/tools/TempDirectories.scala:TempDirectories.deleteTree	7
 mixed	http/src/main/scala/tools/RetryWithBackoff.scala:RetryWithBackoff.apply	3
 mixed	identity/src/main/scala/services/identity/FamilyIndex.scala:FamilyIndex.build	3
 mixed	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.FamilyWalk.resolve	3
@@ -63,7 +62,6 @@ mixed	worker/src/main/scala/services/tasks/ChunkSlices.scala:ChunkSlices.read	3
 mixed	worker/src/main/scala/services/tasks/ProxyParking.scala:ProxyParking.releaseIfRecovered	3
 mixed	worker/src/main/scala/services/tasks/TaskDispatch.scala:TaskDispatch.run	3
 mixed	worker/src/main/scala/tools/ConcurrentCandidateProbe.scala:ConcurrentCandidateProbe.firstMatch	4
-mixed	worker/src/main/scala/tools/ThreadCpuClock.scala:ThreadCpuClock.threadMxBean	3
 clock-reads	web/src/main/scala/controllers/ImageEventController.scala:ImageEventController.imgEvent	2
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.start	2
 clock-reads	worker/src/main/scala/services/venuepages/RecordedPageReader.scala:RecordedPageReader.read	2

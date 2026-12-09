@@ -173,6 +173,10 @@ adapter	scala	worker/src/main/scala/services/alerts/TelegramNotifier.scala	netwo
 # the heap dump: the leaf that writes an HPROF file through the JVM's diagnostic bean and answers its own call's result (logs it,
 # Some(path) or None); when a dump is wanted is the watchdog's and the endpoint's, outside it
 adapter	scala	worker/src/main/scala/tools/HeapDumper.scala	files process
+# the temp directories: the leaf that creates, remembers and deletes the JVM's temp directories and files, its whole tree walk
+# (permissions granted back, a link never followed, a file that will not go left quietly) the filesystem's own answers; who
+# needs a directory and when it goes are its callers', outside it
+adapter	scala	common/src/main/scala/tools/TempDirectories.scala	files
 #
 # Distance D: where abstractions exist (the owner, 2026-11-26): the Python library packages and the TypeScript
 # dashboard. Plain browser JS (web/src/main/assets/js) has none, so D measures nothing there: cycles and layers hold it.
