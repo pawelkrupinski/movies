@@ -275,8 +275,8 @@ lowering it); its trailers are `Naming:`, `Design:` and `Coupling:`. A movies ch
 `import-io`: IO when a module loads; `mixed`: below, for Scala the build's own measure). Its exemptions (`test/resources/design-exemptions.tsv`) take the coupling
 exemptions' dated, specific why; its trailers are `Naming:`, `Design:` and `Coupling:`. A movies change to a vendored
 file (`scripts/design-rules/*`, `scripts/ci/baseline_ratchet.py`, `scripts/ci/trailers.py`, `scripts/lib/ps_table.py`,
-`scripts/lib/atomic.py`) is followed by agentctl's automatic sync: agentctl's `VENDOR_DRIFT` escalation (ef8d8bb). No
-manual follow-up is needed. **The split credit for importers** (the owner, 2026-11-27; `scripts/design-rules/splits.py`,
+`scripts/lib/atomic.py`) is followed by agentctl's mechanical sync, with no agent (copy, scoped tests, push; a `VENDOR_DRIFT` agent
+only when that fails, e.g. a copy also edited there). No manual follow-up is needed. **The split credit for importers** (the owner, 2026-11-27; `scripts/design-rules/splits.py`,
 every language): a commit whose final trailer block says `Coupling: split of <X> into <A>[, <B>]` may raise an
 importer's `fanout` row by at most the pieces it newly imports, only where its reads of each piece were reads of X's
 own names at the base and it gained no other collaborator; the row is re-frozen there and falls as callers move to
