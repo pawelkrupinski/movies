@@ -314,7 +314,7 @@ object PopulationMonotonicitySpec {
     val families  = all.groupBy(l => whole.familyOf.getOrElse(l.key, -1)).toSeq
       .filter { case (id, ls) => id >= 0 && ls.sizeIs >= 2 && ls.exists(l => core(l.key)) }.sortBy(_._1).map(_._2)
     val (small, large) = families.partition(_.sizeIs <= PopulationMonotonicity.ExhaustiveMax)
-    val subsets   = new PopulationMonotonicity.Subsets(all, lookups, reads.normalizer, inputs)
+    val subsets   = PopulationMonotonicity.Subsets.of(all, lookups, reads.normalizer, inputs)
     type Takes    = Map[ListingKey, Decided]
     // a population's namesake-ambiguous listings a kind (iii) rule decided ([[RuleContract.namesakeBreaches]]), by take
     val namesakes = new java.util.concurrent.ConcurrentLinkedQueue[String]()

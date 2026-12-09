@@ -140,7 +140,7 @@ object IdentityResolver {
   private[identity] def contextOf(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms,
                                   pins: PinConstraints = PinConstraints.None,
                                   decorations: TitleDecorations = TitleDecorations.None): CorpusContext =
-    new CandidateGeneration(listings.toSeq.sorted.distinctBy(_.key), lookups, normalizer, pins, decorations, None).context
+    CandidateGeneration.gathered(listings.toSeq.sorted.distinctBy(_.key), lookups, normalizer, pins, decorations, None).context
 
   /** [[contextOf]] under `inputs`' pins and decorations. */
   private[identity] def contextOf(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms,

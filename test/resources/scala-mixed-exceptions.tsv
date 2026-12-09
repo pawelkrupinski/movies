@@ -74,3 +74,4 @@ clock-reads	worker/src/main/scala/services/venuepages/RecordedPageReader.scala:R
 #
 # a clone group of the duplication ratchet: the copies are one shared shape, whose fix is a redesign
 copies	scrapers/src/main/scala/services/cinemas/uk/LewesDepotClient.scala|scrapers/src/main/scala/services/cinemas/uk/TaposProgrammeClient.scala	2026-12-09	constructor header: the clone is the 5-line OriginSiteClient constructor header shared by ~48 subclasses; the fix is one data-driven client, a redesign	2
+construction-io	identity/src/main/scala/services/identity/ResolveStages.scala:ResolveStages	2026-12-09	resolve wiring: builds one resolve's stage A (generation, scoring, links, families) per call inside the resolver's methods, never at boot; gathering the answers through its injected lookups IS building that stage, and a lazy split only moved the read into every stage reading it	1

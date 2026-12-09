@@ -19,11 +19,6 @@ import services.titles.TitleForms
  *  ([[AnswerSnapshot.Missing]]). */
 private[identity] final class CandidateGeneration(rounds: CandidateRounds.Gathered, val normalizer: TitleForms,
                                                   corpus: Option[CorpusContext]) {
-  /** Stage A over `ordered` (the listings in the order they are walked), its answers gathered from `lookups` in rounds
-   *  first ([[CandidateRounds]]). */
-  def this(ordered: Seq[Listing], lookups: IdentityLookups, normalizer: TitleForms, pins: PinConstraints, decorations: TitleDecorations,
-           corpus: Option[CorpusContext] = None) =
-    this(new CandidateRounds(lookups, pins, decorations).of(ordered, corpus), normalizer, corpus)
 
   /** Every answer the rounds gathered: what this resolve decides over. */
   val snapshot: AnswerSnapshot = rounds.snapshot
@@ -109,6 +104,11 @@ private[identity] final class CandidateGeneration(rounds: CandidateRounds.Gather
 }
 
 private[identity] object CandidateGeneration {
+  /** Stage A over `ordered` (the listings in the order they are walked), its answers gathered from `lookups` in rounds
+   *  first ([[CandidateRounds]]): the asking is this factory's, never the constructor's (CLAUDE.md, "No IO at construction"). */
+  def gathered(ordered: Seq[Listing], lookups: IdentityLookups, normalizer: TitleForms, pins: PinConstraints, decorations: TitleDecorations,
+               corpus: Option[CorpusContext] = None): CandidateGeneration =
+    new CandidateGeneration(new CandidateRounds(lookups, pins, decorations).of(ordered, corpus), normalizer, corpus)
   /** Which node a listing is one of: identical evidence, and — a pinned listing being a node of
    *  its own kind — the same pins. */
   def nodeKey(listing: Listing, evidence: Evidence, pins: PinConstraints): (String, Set[String]) = (evidence.key, pins.blockKeys(listing.key))

@@ -107,12 +107,18 @@ object PopulationMonotonicity {
    *  against it with the family's absent listings taken out ([[Without]]), the rest of the corpus fixed -- what the
    *  report's walk resolves, and the population walk's model under both its takes (a resolve of a few listings, not of
    *  the corpus beside them). */
-  final class Subsets(listings: Seq[Listing], lookups: IdentityLookups, normalizer: TitleForms, inputs: ResolveInputs) {
-    val generation  = new CandidateGeneration(listings.sorted.distinctBy(_.key), lookups, normalizer, inputs.pins, inputs.decorations)
+  final class Subsets(val generation: CandidateGeneration, lookups: IdentityLookups, normalizer: TitleForms, inputs: ResolveInputs) {
     private val without = new Without.Index(generation)
     def resolve(family: Set[ListingKey], present: Seq[Listing]): Resolution =
       IdentityResolver.resolveWith(present, lookups, normalizer, inputs.calibration, IdentityResolver.Mutation.None, inputs.pins,
         inputs.decorations, Some(without(generation.context, family -- present.map(_.key))))
+  }
+  object Subsets {
+    /** The context of `listings` (one per key, sorted), their answers gathered through `lookups` here -- the asking this
+     *  factory's, never the constructor's (CLAUDE.md, "No IO at construction"). */
+    def of(listings: Seq[Listing], lookups: IdentityLookups, normalizer: TitleForms, inputs: ResolveInputs): Subsets =
+      new Subsets(CandidateGeneration.gathered(listings.sorted.distinctBy(_.key), lookups, normalizer, inputs.pins, inputs.decorations),
+        lookups, normalizer, inputs)
   }
 
   /** A whole resolve of `listings` (no corpus beyond them), every listing's take as [[takeOf]] reads it. */
@@ -156,7 +162,7 @@ object PopulationMonotonicity {
              focus: ListingKey => Boolean = _ => true, threads: Int = 1): Report = {
     val started    = stopwatch.start()
     val all        = listings.sorted.distinctBy(_.key)
-    val subsets    = new Subsets(all, lookups, normalizer, inputs)
+    val subsets    = Subsets.of(all, lookups, normalizer, inputs)
     val nodeOf     = subsets.generation.nodeOfListing
     val families   = multiListingFamilies(all, whole.familyOf, focus)
     val (fits, large) = families.partition(_._2.sizeIs <= maxFamily)

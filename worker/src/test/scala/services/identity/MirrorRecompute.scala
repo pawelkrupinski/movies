@@ -40,7 +40,7 @@ object MirrorRecompute {
                               rounds: Int)
 
   def recompute(from: FamilyIndex, to: Corpus, normalizer: TitleNormalizer, inputs: ResolveInputs): Recomputed = {
-    val generation = new CandidateGeneration(to.listings, to.lookups, normalizer, inputs.pins, inputs.decorations)
+    val generation = CandidateGeneration.gathered(to.listings, to.lookups, normalizer, inputs.pins, inputs.decorations)
     val byKey      = to.listings.map(l => l.key -> l).toMap
     val now        = FamilyIndex.Now(generation.context, to.lookups, byKey.get, inputs.pins, FamilyIndex.blockKeyHolders(from))
     val stale      = from.stale(now)

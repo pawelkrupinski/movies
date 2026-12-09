@@ -97,7 +97,7 @@ class IdentityResolverPropertiesSpec extends AnyFlatSpec with Matchers {
     }.nextOption()
 
   private val gathered: (Seq[Listing], IdentityLookups) => Unit = (listings, lookups) =>
-    val _ = new CandidateGeneration(listings, lookups, normalizer, PinConstraints(Nil), TitleDecorations.None)
+    val _ = CandidateGeneration.gathered(listings, lookups, normalizer, PinConstraints(Nil), TitleDecorations.None)
 
   /** A question gathered conditionally on another's answer: the searches asked node by node in arrival order, a title
    *  search skipped once a node of the same sanitised title was answered with a film -- the old "sister-row shortcut",
