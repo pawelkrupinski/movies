@@ -39,7 +39,7 @@ class MovieChangeApplyRideSpec extends AnyFlatSpec with Matchers {
       retryScheduler      = () => new ManualScheduler(clock))
     val demand = new ChangeStreamDemand(ChangeStreamDemand.DefaultWindow)
     def request(film: String, ack: () => Unit): Boolean =
-      apply.request(film, ChangeStreamLiveness.Movies, demand, ack, debounced = true)
+      apply.request(film, ChangeStreamLiveness.Movies, demand, ack, debounced = true, now = clock.instant().toEpochMilli)
   }
 
   "request" should "open the liveness record from the instant it read, never reading a clock inside the map's compute" in {
@@ -48,6 +48,16 @@ class MovieChangeApplyRideSpec extends AnyFlatSpec with Matchers {
     rig.request("f", () => ()) shouldBe true
     rig.livenessClock.readCount shouldBe before
     rig.liveness.appliedThrough(rig.liveness.lastTicket) shouldBe false // the held re-read is open
+    rig.apply.drainForClose()
+  }
+
+  it should "schedule the event by its arrival, the cursor's one clock read, never reading the clock again" in {
+    val rig     = new Rig
+    val arrived = rig.liveness.delivered(ChangeStreamLiveness.Movies)
+    val before  = rig.clock.readCount
+    rig.apply.request("f", ChangeStreamLiveness.Movies, rig.demand, () => (), debounced = true, now = arrived.toEpochMilli) shouldBe true
+    rig.clock.readCount shouldBe before + 1 // the debounce timer's own, arming the wait: the request read none
+    rig.scheduler.pendingDueMillis.map(_ - rig.clock.millis()) shouldBe Seq(30.seconds.toMillis) // the quiet, from the arrival
     rig.apply.drainForClose()
   }
 

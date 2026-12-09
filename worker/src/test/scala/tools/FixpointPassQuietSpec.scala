@@ -21,7 +21,7 @@ class FixpointPassQuietSpec extends AnyFlatSpec with Matchers {
 
   "awaitQuiet" should "settle once nothing was delivered for the quiet window, though the liveness's clock is pinned" in {
     val liveness = pinnedLiveness()
-    liveness.delivered(ChangeStreamLiveness.Movies)
+    val _ = liveness.delivered(ChangeStreamLiveness.Movies)
     noException should be thrownBy
       FixpointPass.awaitQuiet(liveness, () => 0, () => (), quiet = 300.millis, within = 5.seconds)
   }
@@ -29,7 +29,7 @@ class FixpointPassQuietSpec extends AnyFlatSpec with Matchers {
   it should "not settle while a cursor keeps delivering" in {
     val liveness   = pinnedLiveness()
     val delivering = new AtomicBoolean(true)
-    DedicatedThreads.execute(() => while (delivering.get()) { liveness.delivered(ChangeStreamLiveness.Movies); Thread.onSpinWait() })
+    DedicatedThreads.execute(() => while (delivering.get()) { val _ = liveness.delivered(ChangeStreamLiveness.Movies); Thread.onSpinWait() })
     try {
       the[IllegalStateException] thrownBy
         FixpointPass.awaitQuiet(liveness, () => 0, () => (), quiet = 300.millis, within = 1.second) should

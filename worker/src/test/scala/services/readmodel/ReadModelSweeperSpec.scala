@@ -360,7 +360,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
 
     repository.putEmbeddedOutOfBand("Foo", Some(2024), record(Some(9.9), Seq(at("2026-06-12T20:00"))))
     clock.advanceSeconds(1)
-    liveness.delivered(ChangeStreamLiveness.Movies)           // the cursor delivered it…
+    val _ = liveness.delivered(ChangeStreamLiveness.Movies)           // the cursor delivered it…
     val ticket = liveness.queued(ChangeStreamLiveness.Movies) // …and its apply waits in the queue
     clock.advanceSeconds(1)
 

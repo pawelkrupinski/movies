@@ -39,9 +39,6 @@ final class MoviesChangeCursor(
   private val acknowledge = resumeToken.acknowledgements()
 
   /** Open the cursor after `resumeFrom` (at "now" when `None`). Called on the stream's lifecycle writer ([[ChangeStreamReopen.serially]]). */
-  // Kept clock-reads rows (MoviesChangeCursor.onMoviesChange, MovieChangeStream.open#2): two units of work, not one. The subscription's
-  // `liveness.watching` stamps when the cursor was ARMED (once per open); each event's `liveness.delivered` stamps THAT event's own
-  // arrival, on the driver's thread, long after the open. One value passed from the open to every later event would be a stale delivery time.
   def open(resumeFrom: Option[BsonDocument]): Unit = {
     subscribe(resumeFrom, new Observer[ChangeStreamDocument[BsonDocument]] {
       override def onSubscribe(s: Subscription): Unit = {
@@ -66,7 +63,7 @@ final class MoviesChangeCursor(
    *  projection must not run there (they made the loops contend + spin — see `MovieChangeApply.changeApply`). */
   private def onMoviesChange(change: ChangeStreamDocument[BsonDocument]): Unit = {
     reopen.opened() // a delivered event is what proves the cursor healthy — reset the backoff
-    liveness.delivered(ChangeStreamLiveness.Movies)
+    val arrived = liveness.delivered(ChangeStreamLiveness.Movies)
     recordChangeMetrics(change)
     // The resume position moves only once this event is APPLIED — in its apply task,
     // AFTER the fan-out (see `MovieChangeApply.applyReread`). Advancing HERE, at delivery, persisted a
@@ -75,7 +72,7 @@ final class MoviesChangeCursor(
     // a `clear()` (invalid token) landing while this event is still queued.
     val ack = acknowledge(change.getResumeToken)
     postImages.postImage(change) match {
-      case ChangeEventDecoder.PostImage.Present(dto) => applyMoviesUpsert(dto._id, ack)
+      case ChangeEventDecoder.PostImage.Present(dto) => applyMoviesUpsert(dto._id, ack, arrived.toEpochMilli)
       case ChangeEventDecoder.PostImage.Absent       => applyMoviesDelete(ChangeEventDecoder.documentIdOf(change), ack)
       // A document the codec refuses (counted and logged by the decoder). Nothing to apply,
       // and it must not END the cursor: decoded inside the driver, it did — and a cursor
@@ -108,8 +105,8 @@ final class MoviesChangeCursor(
    *  content silently lost, since nothing about that path re-read `movies` itself.
    *  `reread` closes that window the same way the side cursors' own re-read already
    *  does, at the cost of one extra point read per movies apply.) */
-  private def applyMoviesUpsert(filmId: String, ack: () => Unit): Unit =
-    if (!changeApply.request(filmId, ChangeStreamLiveness.Movies, moviesDemand, ack, debounced = false)) {
+  private def applyMoviesUpsert(filmId: String, ack: () => Unit, arrived: Long): Unit =
+    if (!changeApply.request(filmId, ChangeStreamLiveness.Movies, moviesDemand, ack, debounced = false, arrived)) {
       changeStreamMetrics.recordCoalescedChange(); moviesDemand.applied()
     }
 

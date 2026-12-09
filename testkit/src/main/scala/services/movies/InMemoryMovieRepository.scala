@@ -89,7 +89,7 @@ class InMemoryMovieRepository(
   // Every dispatch below is a `movies` delivery, the same way the real cursor's `onNext` is.
   override val changeStreamLiveness: ChangeStreamLiveness = new ChangeStreamLiveness(clock)
   private def notifyWatcher(id: String, t: String, y: Option[Int], e: MovieRecord): Unit = {
-    changeStreamLiveness.delivered(ChangeStreamLiveness.Movies)
+    val _ = changeStreamLiveness.delivered(ChangeStreamLiveness.Movies)
     given LatestTitleYear = LatestTitleYear.of(clock)
     // Watchers get the record a READER would see, not the shrunken `movies` document —
     // the real change stream re-decodes the row and `decodeStitched` puts its slots and
@@ -328,7 +328,7 @@ class InMemoryMovieRepository(
       // the cascade the real repository owns
       val sideDeletes = screenings.map(_.deleteFilm(id)) ++ slots.map(_.deleteFilm(id))
       deletes.append((removed.title, removed.year))
-      changeStreamLiveness.delivered(ChangeStreamLiveness.Movies)
+      val _ = changeStreamLiveness.delivered(ChangeStreamLiveness.Movies)
       changes.dispatchDelete(id)
       WriteOutcome.all(sideDeletes)
     }

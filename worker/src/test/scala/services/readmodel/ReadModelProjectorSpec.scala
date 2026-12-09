@@ -1223,7 +1223,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     // The previous process wrote it long before, and the cursor has delivered since — so the
     // silent-cursor catch-up, overlap and all, has no reason to read it again.
     clock.advance(services.movies.MovieRepository.CatchUpOverlap.multipliedBy(3))
-    repository.changeStreamLiveness.delivered(ChangeStreamLiveness.Movies)
+    val _ = repository.changeStreamLiveness.delivered(ChangeStreamLiveness.Movies)
     val m      = new RecordingReadModelProjectionMetrics()
     val booted = ReadModelProjector(repository, rm, rm, m,
                                         stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = clockSkippingSliceOf(repository.findAll().head.id))

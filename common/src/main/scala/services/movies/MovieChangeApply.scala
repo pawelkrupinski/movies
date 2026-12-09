@@ -154,11 +154,11 @@ final class MovieChangeApply(
   /** Re-read `filmId` for an event `cursor` delivered, acknowledged by `ack` once the film is
    *  applied: true when the event opened the film's re-read (and it is scheduled), false when it
    *  rode one already pending — whose caller still owes its cursor's demand the event's
-   *  `applied()`, since a rider never reaches that re-read's `finally`. See [[ride]]. The clock is read ONCE here, for the
-   *  ride and the schedule alike. */
+   *  `applied()`, since a rider never reaches that re-read's `finally`. See [[ride]]. `now` is the event's arrival
+   *  (epoch millis), the one clock read its cursor made ([[tools.ChangeStreamLiveness.delivered]]), for the ride and the
+   *  schedule alike. */
   private[movies] def request(filmId: String, cursor: String, demand: ChangeStreamDemand, ack: () => Unit,
-                              debounced: Boolean, venue: Option[models.Cinema] = None): Boolean = {
-    val now    = clock.millis()
+                              debounced: Boolean, now: Long, venue: Option[models.Cinema] = None): Boolean = {
     val opened = ride(filmId, cursor, demand, ack, debounced, venue, now)
     opened.foreach(schedule(filmId, _, now))
     opened.isDefined

@@ -61,8 +61,9 @@ final class ChangeStreamLiveness(
   def isWatching(collection: String): Boolean = subscribed.containsKey(collection)
 
   /** One event was DELIVERED by `collection`'s cursor (the driver's `onNext`), whatever
-   *  it carried and whatever the apply does with it. */
-  def delivered(collection: String): Unit = { last.put(collection, sequence.next()); () }
+   *  it carried and whatever the apply does with it: the instant it arrived, the event's one
+   *  clock read, which its apply's debounce reads by too (CLAUDE.md, "Read once"). */
+  def delivered(collection: String): Instant = { val at = sequence.next(); last.put(collection, at); at }
 
   /** The instant of the last delivered event, `None` when the cursor delivered nothing
    *  since [[openedAt]]. */

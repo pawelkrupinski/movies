@@ -83,7 +83,7 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
     val clock    = new tools.MutableClock(now.minusSeconds(600))
     val liveness = new ChangeStreamLiveness(clock)                  // "booted" 600s before `now`
     clock.advanceSeconds(480)
-    liveness.delivered(ChangeStreamLiveness.Movies)                 // the movies cursor delivered 120s before `now`
+    val _ = liveness.delivered(ChangeStreamLiveness.Movies)                 // the movies cursor delivered 120s before `now`
 
     val out = series.scrape(Seq(CountryQueueSample("pl", emptySnapshot, liveness)), now)
     out should include ("""kinowo_worker_change_stream_last_event_age_seconds{collection="movies",country="pl"} 120.0""")
@@ -326,7 +326,7 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
     // strictly increasing stamp sequence, so on this unmoving clock the delivery is the open's + 1 ms.
     val clock    = new tools.MutableClock(now.minusSeconds(10).minusMillis(1))
     val liveness = new ChangeStreamLiveness(clock)
-    liveness.delivered(ChangeStreamLiveness.Movies)                 // 10s before `now`
+    val _ = liveness.delivered(ChangeStreamLiveness.Movies)                 // 10s before `now`
     val queued   = QueueSnapshot(Map(TaskState.Waiting -> 5L), Nil)
     series.scrape(Seq(CountryQueueSample.read("pl", queued, liveness)), now)
 
