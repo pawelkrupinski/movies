@@ -67,7 +67,7 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
   import models.{MovieRecord, Source, SourceData, Tmdb}
 
   private def service(seed: (String, Option[Int], MovieRecord)*): MovieService = {
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(seed, normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(seed, normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     new MovieService(cache, new InProcessEventBus(), new HttpTmdbClient(FailingHttpFetch.Unexpected, apiKey = None), freshness = new services.freshness.InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
   }
 
@@ -80,7 +80,7 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
     val fetch = new PatchedHttpFetch(fixture)({
       case url if failing.get && url.contains("/external_ids") => throw new tools.HttpStatusException(503, "GET", url, retryAfter = None)
     })
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val svc = new MovieService(cache, new InProcessEventBus(),
       new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("test-key"))), freshness = new services.freshness.InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
     svc.withFilmDetails(MovieRecord(), 1018) shouldBe None
@@ -97,7 +97,7 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
       "/movie/311/images"           -> """{"posters":[]}""",
       "/movie/311?language=pl-PL"   -> recorded("movie_311_pl.json"),
       "/movie/311?language=en-US"   -> recorded("movie_311_en.json")))
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val svc = new MovieService(cache, new InProcessEventBus(),
       new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("test-key"))), freshness = new services.freshness.InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
     svc.withFilmDetails(MovieRecord(), 311).flatMap(_.runtimeMinutes) shouldBe Some(229)
@@ -112,7 +112,7 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
       "/movie/311/images"         -> """{"posters":[]}""",
       "/movie/311?language=pl-PL" -> """{"id":311}""",
       "/movie/311?language=en-US" -> """{"id":311}"""))
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val svc = new MovieService(cache, new InProcessEventBus(),
       new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("test-key"))), freshness = new services.freshness.InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
     def slotIn(language: String) = SourceData(title = Some("Dawno temu w Ameryce"), originalTitle = Some("Once Upon a Time in America"),

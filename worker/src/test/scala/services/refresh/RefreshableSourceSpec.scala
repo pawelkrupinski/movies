@@ -97,7 +97,7 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(
       ("Oczy Ghany", Some(2025), MovieRecord(tmdbId = Some(1525208))),
       ("Żar", Some(2025), MovieRecord(tmdbId = Some(1658185))),
-      ("Lalka", Some(2026), MovieRecord(tmdbId = Some(42)))), normalizer = normalizer), normalizer = normalizer, clock = tools.SpecClock.Pinned)
+      ("Lalka", Some(2026), MovieRecord(tmdbId = Some(42)))), normalizer = normalizer), normalizer = normalizer, clock = tools.SpecClock.Pinned).bootHydrated()
     val (refresher, links) = (new Refresher(cache), new Links)
     val result = new RatingRefreshSource("rt", refresher, cache, links).refresh(Seq("1525208", "1658185", "999"))
     // the rows as the cache keys them: the two films', never Lalka's
@@ -112,7 +112,7 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
   // recordBulkChange, which the full-corpus walk reports through for the same reason).
   it should "tell the adaptive cadence of each badge it moved, under the row's TMDB id" in {
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(
-      ("Żar", Some(2025), MovieRecord(tmdbId = Some(1658185)))), normalizer = normalizer), normalizer = normalizer, clock = tools.SpecClock.Pinned)
+      ("Żar", Some(2025), MovieRecord(tmdbId = Some(1658185)))), normalizer = normalizer), normalizer = normalizer, clock = tools.SpecClock.Pinned).bootHydrated()
     val cadence = mutable.Buffer.empty[(String, Option[Int], Option[String])]
     new RatingRefreshSource("rt", new Refresher(cache, cadence), cache, new Links).refresh(Seq("1658185"))
     cadence.map { case (title, tmdbId, value) => (title.toLowerCase(java.util.Locale.ROOT), tmdbId, value) } shouldBe
@@ -124,7 +124,7 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
   it should "count a row whose refresh throws as failed and refresh the rest" in {
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(
       ("Oczy Ghany", Some(2025), MovieRecord(tmdbId = Some(1525208))),
-      ("Żar", Some(2025), MovieRecord(tmdbId = Some(1658185)))), normalizer = normalizer), normalizer = normalizer, clock = tools.SpecClock.Pinned)
+      ("Żar", Some(2025), MovieRecord(tmdbId = Some(1658185)))), normalizer = normalizer), normalizer = normalizer, clock = tools.SpecClock.Pinned).bootHydrated()
     val refresher = new Refresher(cache, failing = Set("oczyghany"))
     val result    = new RatingRefreshSource("rt", refresher, cache, new Links).refresh(Seq("1525208", "1658185"))
     refresher.refreshed.map(_.toLowerCase(java.util.Locale.ROOT)).sorted shouldBe Seq("oczyghany", "zar")
@@ -139,7 +139,7 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
     val stored = "https://www.rottentomatoes.com/m/the_odyssey"
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(
       ("The Odyssey", Some(2026), MovieRecord(tmdbId = Some(1368337), rottenTomatoesUrl = Some(stored)))), normalizer = normalizer),
-      normalizer = normalizer, clock = tools.SpecClock.Pinned)
+      normalizer = normalizer, clock = tools.SpecClock.Pinned).bootHydrated()
     val asked = mutable.Set.empty[String]
     val rt = services.enrichment.SiteRatingsOf.rottenTomatoes(cache, new clients.HttpTmdbClient(clients.tools.FailingHttpFetch.Unexpected, apiKey = None),
       new services.enrichment.RottenTomatoesClient(http = new clients.tools.ScriptedByUrlHttpFetch(url => { asked += url; tools.UpstreamNotFound(url) })))

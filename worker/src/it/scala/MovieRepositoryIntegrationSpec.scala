@@ -661,7 +661,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         normalizer = titleNormalizer,
         stopwatch = _root_.tools.Stopwatch.System))
     // The system clock on purpose: the Mongo repositories stamp with it too.
-    val cache  = new CaffeineMovieCache(repo, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache  = new CaffeineMovieCache(repo, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val title  = "__integration-test-cache-delete__"
     val year   = Some(1910)
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)

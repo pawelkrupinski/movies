@@ -26,7 +26,7 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
   private def watch(clock: Clock, releases: Map[Int, LocalDate] = Map(TmdbId -> Release),
                     country: Country = Country.default): PremiereRatingWatch = {
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer),
-      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     // IMDb already rated it (a festival screening); Filmweb, RT and Metacritic have nothing.
     ListingSeed.row(cache, "Jak żyć, żeby nie zwariować")(_.copy(tmdbId = Some(TmdbId), imdbId = Some("tt1"), imdbRating = Some(6.8)))
     new PremiereRatingWatch(cache, ids => releases.view.filterKeys(ids.toSet).toMap, country, clock)
@@ -47,7 +47,7 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
     val opened  = new java.util.concurrent.CountDownLatch(1)
     val reads   = new java.util.concurrent.atomic.AtomicInteger(0)
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer),
-      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     ListingSeed.row(cache, "Jak żyć, żeby nie zwariować")(_.copy(tmdbId = Some(TmdbId), imdbId = Some("tt1"), imdbRating = Some(6.8)))
     val w = new PremiereRatingWatch(cache, ids => {
       if (reads.incrementAndGet() > 1) { entered.countDown(); opened.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) }
@@ -66,7 +66,7 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
     val clock = new _root_.tools.MutableClock(Instant.parse("2026-10-22T09:00:00Z"))
     val reads = new java.util.concurrent.atomic.AtomicInteger(0)
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer),
-      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     ListingSeed.row(cache, "Jak żyć, żeby nie zwariować")(_.copy(tmdbId = Some(TmdbId), imdbId = Some("tt1"), imdbRating = Some(6.8)))
     val w = new PremiereRatingWatch(cache, ids => {
       if (reads.incrementAndGet() > 1) throw new java.io.IOException("mongo down")

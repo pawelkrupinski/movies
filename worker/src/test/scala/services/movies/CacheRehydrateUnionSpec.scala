@@ -53,12 +53,12 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
 
   "boot hydrate" should "retry an empty findAll (Mongo not ready) so quiescent rows still load" in {
     val cache = new CaffeineMovieCache(
-      flakeyRepository(base), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned, mirror = new CorpusMirror(bootHydrateMaxAttempts = settings.BootHydrateMaxAttempts(5), bootHydrateRetry = settings.BootHydrateRetryInterval(20.millis), threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking))
+      flakeyRepository(base), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned, mirror = new CorpusMirror(bootHydrateMaxAttempts = settings.BootHydrateMaxAttempts(5), bootHydrateRetry = settings.BootHydrateRetryInterval(20.millis), threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking)).bootHydrated()
     cache.entries should have size 1   // boot retried past the empty first findAll
   }
 
   it should "give up after the configured attempts on a genuinely empty repository" in {
-    val cache = new CaffeineMovieCache(repositoryOf(), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned, mirror = new CorpusMirror(bootHydrateMaxAttempts = settings.BootHydrateMaxAttempts(3), bootHydrateRetry = settings.BootHydrateRetryInterval(5.millis), threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking))
+    val cache = new CaffeineMovieCache(repositoryOf(), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned, mirror = new CorpusMirror(bootHydrateMaxAttempts = settings.BootHydrateMaxAttempts(3), bootHydrateRetry = settings.BootHydrateRetryInterval(5.millis), threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking)).bootHydrated()
     cache.entries should have size 0  // no rows, and it didn't hang
   }
 
@@ -78,7 +78,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
   // was invisible to the fold and the settle for hours after a Mongo blip at boot.
   "the cold-retry tick" should "re-read a cache whose boot read failed, until a read completes" in {
     val repository = new FailingReadRepository(base)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     cache.entries should have size 0
 
     cache.mirroring.coldRetryTick()          // still failing: still cold
@@ -90,7 +90,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
 
   it should "complete its tick only for a read that completed" in {
     val repository = new FailingReadRepository(base)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val ticks = new _root_.tools.RecordingTickRecorder
     def tick(): Unit = _root_.tools.ScheduledTick.recorded("movie-cache-cold-retry", 1.minute, play.api.Logger(getClass), ticks)(
       cache.mirroring.coldRetryTick())
@@ -104,7 +104,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
   it should "cost nothing once a read has completed" in {
     val repository = new FailingReadRepository(base)
     repository.failing.set(false)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val readsAtBoot = repository.reads.get()
     cache.mirroring.coldRetryTick()
     repository.reads.get() shouldBe readsAtBoot
@@ -168,7 +168,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
       Iterator.continually { System.gc(); collected() }.take(20).find(_ == 0)
       heldAtSecondPage = collected()
     })
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     heldAtSecondPage shouldBe 0
     cache.entries should have size 2
     val first = cache.entries.collectFirst { case (_, record) if record.cinemaData.values.exists(_.title.contains("Film 0")) => record }.get
@@ -180,7 +180,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
     val log    = scala.collection.mutable.ListBuffer.empty[String]
     val reader = new RecordingBootReader(log)
     new CaffeineMovieCache(new PagedRepository(i => showingAt(s"Film $i", Multikino, Nil), pages = 2, between = i => log += s"reading page $i"),
-      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned, mirror = new CorpusMirror(bootReaders = Seq(reader), threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking))
+      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned, mirror = new CorpusMirror(bootReaders = Seq(reader), threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking)).bootHydrated()
     log.toList shouldBe List("page of Film 0", "reading page 1", "page of Film 1", "read ended: Whole")
   }
 
@@ -191,7 +191,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
     val rows = Vector(showingAt("Takie jest życie/Kino Cafe", Multikino, Seq(evening(1, "https://book/a"))),
                       showingAt("Takie jest życie", Multikino, Seq(evening(2, "https://book/b"))))
     val cache = new CaffeineMovieCache(new PagedRepository(rows, pages = 2), clock = _root_.tools.SpecClock.Pinned,
-      normalizer = new TitleNormalizer(TitleRuleSet(services.titles.rules.TitleRules.all :+ kinoCafeRule)))
+      normalizer = new TitleNormalizer(TitleRuleSet(services.titles.rules.TitleRules.all :+ kinoCafeRule))).bootHydrated()
     cache.entries should have size 1
     cache.entries.head._2.cinemaData.values.map(ShowtimesDigest.slotShowtimeCount).toSeq shouldBe Seq(2)
   }
@@ -201,7 +201,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
                       showingAt("Takie jest życie", Multikino, Seq(evening(2, "https://book/b"))))
     val repository = new BatchCountingRepository(rows)
     new CaffeineMovieCache(repository, clock = _root_.tools.SpecClock.Pinned,
-      normalizer = new TitleNormalizer(TitleRuleSet(services.titles.rules.TitleRules.all :+ kinoCafeRule)))
+      normalizer = new TitleNormalizer(TitleRuleSet(services.titles.rules.TitleRules.all :+ kinoCafeRule))).bootHydrated()
     repository.batches.get shouldBe Vector(2)
   }
 
@@ -240,7 +240,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
       showingAt("Takie jest życie/Kino Cafe", Multikino, Seq(evening(1, "https://book/a"))),
       showingAt("Takie jest życie", Multikino, Seq(evening(2, "https://book/b")))))
     val cache = new CaffeineMovieCache(repository, clock = aYearLaterEachRead,
-      normalizer = new TitleNormalizer(TitleRuleSet(services.titles.rules.TitleRules.all :+ kinoCafeRule)))
+      normalizer = new TitleNormalizer(TitleRuleSet(services.titles.rules.TitleRules.all :+ kinoCafeRule))).bootHydrated()
     repository.years.clear()
     cache.rehydrate()
     repository.years.size should be >= 3     // the page read, then each collided document read again
@@ -252,7 +252,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
   "the boot hydrate" should "hand its complete read to the boot readers, once" in {
     val reader = new RecordingBootReader
     val cache  = new CaffeineMovieCache(repositoryOf(base, decorated), normalizer = titleNormalizer,
-      clock = _root_.tools.SpecClock.Pinned, mirror = new CorpusMirror(bootReaders = Seq(reader), threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking))
+      clock = _root_.tools.SpecClock.Pinned, mirror = new CorpusMirror(bootReaders = Seq(reader), threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking)).bootHydrated()
     reader.offers.map(_.map(_.map(_.title).toSet)) shouldBe Seq(Some(Set(base.title, decorated.title)))
     cache.rehydrate()                                      // a backstop read is not the boot's
     reader.offers should have size 1
@@ -262,7 +262,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
   it should "hand over nothing but a None when its read failed, so each reader reads for itself" in {
     val reader = new RecordingBootReader
     new CaffeineMovieCache(new FailingReadRepository(base), normalizer = titleNormalizer,
-      clock = _root_.tools.SpecClock.Pinned, mirror = new CorpusMirror(bootReaders = Seq(reader), threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking))
+      clock = _root_.tools.SpecClock.Pinned, mirror = new CorpusMirror(bootReaders = Seq(reader), threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking)).bootHydrated()
     reader.offers shouldBe Seq(None)
   }
 
@@ -271,11 +271,11 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
     val reader = new RecordingBootReader
     new CaffeineMovieCache(flakeyRepository(base), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned,
       mirror = new CorpusMirror(bootHydrateMaxAttempts = settings.BootHydrateMaxAttempts(5),
-        bootHydrateRetry = settings.BootHydrateRetryInterval(5.millis), bootReaders = Seq(reader), threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking))
+        bootHydrateRetry = settings.BootHydrateRetryInterval(5.millis), bootReaders = Seq(reader), threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking)).bootHydrated()
     reader.offers.map(_.map(_.map(_.title))) shouldBe Seq(Some(Seq(base.title)))
 
     val empty = new RecordingBootReader
-    new CaffeineMovieCache(repositoryOf(), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned, mirror = new CorpusMirror(bootReaders = Seq(empty), threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking))
+    new CaffeineMovieCache(repositoryOf(), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned, mirror = new CorpusMirror(bootReaders = Seq(empty), threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking)).bootHydrated()
     empty.offers shouldBe Seq(None)
   }
 }

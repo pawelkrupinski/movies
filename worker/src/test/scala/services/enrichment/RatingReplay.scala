@@ -26,7 +26,7 @@ private[enrichment] object RatingReplay {
   /** `rows` in a cache over an in-memory repository whose seeding writes are forgotten: the replay counts its own. */
   def cacheOf(rows: Seq[Row]): (CaffeineMovieCache, InMemoryMovieRepository) = {
     val repository = new InMemoryMovieRepository(rows.map(r => (r.title, r.year, r.record)), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     repository.upserts.clear()
     (cache, repository)
   }

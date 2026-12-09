@@ -19,7 +19,7 @@ class PutSlotsIfPresentSpec extends AnyFlatSpec with Matchers {
 
   private final class Side {
     val repository = new InMemoryMovieRepository(normalizer = normalizer, screenings = Some(new InMemoryScreeningsRepository()))
-    val cache      = new CaffeineMovieCache(repository, normalizer = normalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache      = new CaffeineMovieCache(repository, normalizer = normalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val announced  = new java.util.concurrent.atomic.AtomicInteger(0)
     cache.onChanged(_ => { announced.incrementAndGet(); () })
     /** What a reader can see: each stored row with its per-slot showtimes, and the cache's row. */

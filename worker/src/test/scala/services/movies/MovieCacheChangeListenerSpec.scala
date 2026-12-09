@@ -23,7 +23,7 @@ class MovieCacheChangeListenerSpec extends AnyFlatSpec with Matchers {
   private final class World {
     val repository = new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository()), slots = Some(new InMemorySlotsRepository()),
       normalizer = normalizer)
-    val cache   = new CaffeineMovieCache(repository, normalizer = normalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache   = new CaffeineMovieCache(repository, normalizer = normalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val changed = scala.collection.mutable.ListBuffer.empty[FilmId]
     cache.onChanged(changed += _)
     cache.writeProjected(id, filmKey, film)
@@ -132,7 +132,7 @@ class MovieCacheChangeListenerSpec extends AnyFlatSpec with Matchers {
   it should "hear an update the store refused put back as it was" in {
     val repository = new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository()),
       slots = Some(new UnwritableSlotsRepository), normalizer = normalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = normalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = new CaffeineMovieCache(repository, normalizer = normalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     // resident as the change stream delivers a film, then updated in a slot the store refuses
     cache.mirroring.applyUpsert(StoredMovieRecord("Listener", Some(2026), film, id, Some("listener|2026")), FilmWriteFence.Unfenced)
     val heard = scala.collection.mutable.ListBuffer.empty[Option[MovieRecord]]

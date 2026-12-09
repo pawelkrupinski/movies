@@ -74,7 +74,7 @@ object CorpusMetricsFixtures {
 
   /** The worker's cache over `repository`, hydrated from it. */
   def cacheOver(repository: MovieRepository & MovieChangeFeed): CaffeineMovieCache =
-    new CaffeineMovieCache(repository, normalizer = SingleCountryNormalizer.titleNormalizer, clock = clock)
+    new CaffeineMovieCache(repository, normalizer = SingleCountryNormalizer.titleNormalizer, clock = clock).bootHydrated()
 
   /** The census over `cache`, onto `registry`'s census gauges, reading `at`. Not started: a spec seeds and publishes it. */
   def censusOver(cache: MovieCache, registry: PrometheusRegistry, at: Clock = clock,

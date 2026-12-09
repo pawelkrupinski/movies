@@ -89,7 +89,7 @@ class RepositoryWriteFailureIntegrationSpec extends AnyFlatSpec with Matchers wi
 
   "an update of a film whose movies write Mongo refuses" should "be counted, rolled back in the cache, and land on the next identical update" in {
     acceptWrites()
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val key   = cache.keyOf(title, Some(2026))
     ProjectedRows.write(cache, key, landed) shouldBe WriteOutcome.Written
     moviesDocuments shouldBe 1L

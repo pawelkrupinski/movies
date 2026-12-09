@@ -86,10 +86,12 @@ class CaffeineMovieCache(
 
   def onChanged(listener: FilmId => Unit): Unit = resident.onChanged(listener)
 
-  // Hydrate from Mongo on construction, here — after the funnels and the index it fills, before
-  // the HTTP request that could read the cache (see `CorpusMirror.Attached.bootHydrate`).
   private val mirrored = mirror.attach(resident, logger)
-  mirrored.bootHydrate()(using LatestTitleYear.of(clock)) // the boot's one read of the year, held across its retries
+
+  /** Hydrate from Mongo: the boot step its root (and every spec) runs as it builds the cache -- after the funnels and the
+   *  index it fills, before the HTTP request that could read the cache (see `CorpusMirror.Attached.bootHydrate`) --
+   *  never the constructor (CLAUDE.md, "No IO at construction"). The boot's one read of the year, held across its retries. */
+  def bootHydrated(): this.type = { mirrored.bootHydrate()(using LatestTitleYear.of(clock)); this }
 
   /** Set once a rehydrate's corpus read has been answered whole, and never cleared. */
   def hydrated: Boolean = mirrored.hydrated

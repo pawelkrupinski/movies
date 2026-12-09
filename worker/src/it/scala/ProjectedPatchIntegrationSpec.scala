@@ -30,7 +30,7 @@ class ProjectedPatchIntegrationSpec extends AnyFlatSpec with Matchers with tools
               normalizer = titleNormalizer,
               stopwatch = _root_.tools.Stopwatch.System))
           opened += repository
-          ProjectedPatchCheck.World(new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned),
+          ProjectedPatchCheck.World(new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated(),
             repository, screenings, slots)
         }
         try check(() => world()) shouldBe Right(())

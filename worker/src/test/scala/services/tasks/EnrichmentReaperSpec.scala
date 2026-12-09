@@ -16,7 +16,7 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
 
   private val t0 = Instant.parse("2026-06-18T00:00:00Z").toEpochMilli
 
-  private def newCache() = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+  private def newCache() = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
 
   private def seedRow(cache: CaffeineMovieCache, title: String)(edit: MovieRecord => MovieRecord): Unit =
     services.movies.ListingSeed.row(cache, title)(edit)

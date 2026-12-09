@@ -48,7 +48,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
       data   = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Mortal Kombat II")))
     )
     val repository  = new InMemoryMovieRepository(Seq(("Mortal Kombat 2", Some(2026), tmdbOnly)), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val resolver = ImdbIdResolverOf(cache, imdbStub(
       Map("suggestion" -> FixtureFile.resource("/fixtures/imdb/suggestion_mortal_kombat_ii.json"))
     ), stopwatch = _root_.tools.SpecStopwatch.Frozen, retries = tools.DaemonExecutors.scheduler("imdb-id-retry"), executionContext = tools.DaemonExecutors.virtualThreadEC("imdb-id-resolver"), sleep = tools.Sleep.Blocking)
@@ -69,7 +69,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
       data = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Mortal Kombat II"))))
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(
       Seq(("Mortal Kombat", Some(1995), holder), ("Mortal Kombat 2", Some(2026), seeking)), normalizer = titleNormalizer),
-      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val resolver = ImdbIdResolverOf(cache, imdbStub(Map("suggestion" -> FixtureFile.resource("/fixtures/imdb/suggestion_mortal_kombat_ii.json"))), stopwatch = _root_.tools.SpecStopwatch.Frozen, retries = tools.DaemonExecutors.scheduler("imdb-id-retry"), executionContext = tools.DaemonExecutors.virtualThreadEC("imdb-id-resolver"), sleep = tools.Sleep.Blocking)
     bus.subscribe(resolver.onImdbIdMissing)
     bus.publish(ImdbIdMissing("Mortal Kombat 2", Some(2026), "Mortal Kombat II"))
@@ -86,7 +86,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
       val row   = MovieRecord(tmdbId = tmdbId, imdbId = imdbId,
         data = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Mortal Kombat II"))))
       val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Mortal Kombat 2", Some(2026), row)), normalizer = titleNormalizer),
-        normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+        normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
       val resolver = ImdbIdResolverOf(cache, imdbStub(Map("suggestion" -> FixtureFile.resource("/fixtures/imdb/suggestion_mortal_kombat_ii.json"))), stopwatch = _root_.tools.SpecStopwatch.Frozen, retries = tools.DaemonExecutors.scheduler("imdb-id-retry"), executionContext = tools.DaemonExecutors.virtualThreadEC("imdb-id-resolver"), sleep = tools.Sleep.Blocking)
       bus.subscribe(resolver.onImdbIdMissing)
       bus.publish(ImdbIdMissing("Mortal Kombat 2", Some(2026), "Mortal Kombat II"))
@@ -106,7 +106,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     val row   = MovieRecord(tmdbId = Some(1024),
       data = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Mortal Kombat II"))))
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Mortal Kombat 2", Some(2026), row)), normalizer = titleNormalizer),
-      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val key   = cache.keyOf("Mortal Kombat 2", Some(2026))
     val resolver = ImdbIdResolverOf(cache, new ImdbClient(http = new ScriptedByUrlHttpFetch(_ => {
       cache.putIfPresent(key, _.copy(imdbId = Some("tt0000001")))
@@ -135,7 +135,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     val decorated = MovieRecord(tmdbId = Some(9323))
     val repository = new InMemoryMovieRepository(
       Seq(("Ghost in the Shell | Kino Azji", Some(1995), decorated)), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val resolver = ImdbIdResolverOf(cache, new ImdbClient(http = new ScriptedByUrlHttpFetch(url =>
       // The banner never reaches IMDb: only the bare film title answers.
       if (url.toLowerCase(java.util.Locale.ROOT).contains("kino") || url.toLowerCase(java.util.Locale.ROOT).contains("azji")) """{"d":[]}"""
@@ -161,7 +161,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     val down = new AtomicBoolean(true)
     val row   = MovieRecord(tmdbId = Some(1024), data = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Mortal Kombat II"))))
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Mortal Kombat 2", Some(2026), row)), normalizer = titleNormalizer),
-      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val resolver = ImdbIdResolverOf(cache, imdbAnswering { url =>
       asked.incrementAndGet()
       if (down.get) throw new tools.HttpStatusException(503, "GET", url, retryAfter = None)
@@ -194,7 +194,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     val asked     = new java.util.concurrent.atomic.AtomicInteger()
     val row   = MovieRecord(tmdbId = Some(1024))
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Nothing Known", Some(2026), row)), normalizer = titleNormalizer),
-      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val resolver = ImdbIdResolverOf(cache, imdbAnswering { url => asked.incrementAndGet(); throw new IllegalArgumentException(s"malformed query $url") },
       retries = scheduler, random = () => 0.0, stopwatch = _root_.tools.SpecStopwatch.Frozen, executionContext = tools.DaemonExecutors.virtualThreadEC("imdb-id-resolver"), sleep = tools.Sleep.Blocking)
     resolver.onImdbIdMissing(ImdbIdMissing("Nothing Known", Some(2026), "Nothing Known"))
@@ -212,7 +212,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     val asked     = new java.util.concurrent.atomic.AtomicInteger()
     val row   = MovieRecord(tmdbId = Some(1024))
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Swan Lake", Some(2027), row)), normalizer = titleNormalizer),
-      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val resolver = ImdbIdResolverOf(cache, imdbAnswering { url =>
       asked.incrementAndGet(); throw new java.io.IOException(s"HERMETIC: no recorded fixture for $url")
     }, retries = scheduler, retriesFailures = false, random = () => 0.0, stopwatch = _root_.tools.SpecStopwatch.Frozen, executionContext = tools.DaemonExecutors.virtualThreadEC("imdb-id-resolver"), sleep = tools.Sleep.Blocking)
@@ -252,7 +252,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     val listed = MovieRecord(tmdbId = Some(1024),
       data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Mortal Kombat II"))))
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Mortal Kombat 2", Some(2026), listed)),
-      normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+      normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val resolver = ImdbIdResolverOf(cache, imdbAnswering(url =>
       if (java.net.URLDecoder.decode(url, java.nio.charset.StandardCharsets.UTF_8).toLowerCase(java.util.Locale.ROOT).contains("kombat ii"))
         FixtureFile.resource("/fixtures/imdb/suggestion_mortal_kombat_ii.json")
@@ -269,7 +269,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
       data   = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Imaginary Film")))
     )
     val repository  = new InMemoryMovieRepository(Seq(("Imaginary Film", None, tmdbOnly)), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     repository.upserts.clear()
     val resolver = ImdbIdResolverOf(cache, imdbStub(Map("suggestion" -> """{"d":[]}""")), stopwatch = _root_.tools.SpecStopwatch.Frozen, retries = tools.DaemonExecutors.scheduler("imdb-id-retry"), executionContext = tools.DaemonExecutors.virtualThreadEC("imdb-id-resolver"), sleep = tools.Sleep.Blocking)
     bus.subscribe(resolver.onImdbIdMissing)
@@ -287,7 +287,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
       data   = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Foo")))
     )
     val repository  = new InMemoryMovieRepository(Seq(("Foo", None, resolved)), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     repository.upserts.clear()
     // Stub that THROWS if findId or any HTTP call lands — confirms the
     // resolver short-circuits before hitting IMDb when the id is already
@@ -307,7 +307,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
       tmdbId = Some(5252),
       data   = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Another Obscure Film"), releaseYear = Some(2017)))
     )
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Another Obscure Film", Some(2017), tmdbOnly)), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Another Obscure Film", Some(2017), tmdbOnly)), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val letterboxd = new LetterboxdIdResolver(new LetterboxdClient(
       RoutingHttpFetch.getOnly(Seq("/tmdb/5252/" ->
         """<html><body data-tmdb-id="5252" data-tmdb-type="movie"><a href="https://www.imdb.com/title/tt7002002/">imdb</a></body></html>"""))))
@@ -323,7 +323,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     // endpoint doesn't index — the Malayalam/Indian long tail OMDb's English DB
     // covers. This is the rung that would previously only fire on the daily sweep.
     val noImdb = MovieRecord(tmdbId = Some(7701))
-    val cache  = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Varavu", Some(2026), noImdb)), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache  = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Varavu", Some(2026), noImdb)), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val omdb   = new OMDbClient(RoutingHttpFetch.getOnly(Seq("?t=" ->
       """{"Title":"Varavu","Year":"2026","imdbID":"tt37963237","Director":"Shaji Kailas","Response":"True"}""")),
       apiKey = Some(settings.OmdbApiKey("stub")), clock = tools.SpecClock.Pinned)
@@ -336,7 +336,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
 
   "the Cinemeta backstop" should "recover the imdbId via Cinemeta when every earlier rung (incl. OMDb) abstains" in {
     val noImdb = MovieRecord(tmdbId = Some(7702))
-    val cache  = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Cactus Pears", Some(2026), noImdb)), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache  = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Cactus Pears", Some(2026), noImdb)), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val cinemeta = new CinemetaClient(RoutingHttpFetch.getOnly(Seq("search=" ->
       """{"metas":[{"id":"tt31000001","type":"movie","name":"Cactus Pears","releaseInfo":"2026"}]}""")))
     val resolver = ImdbIdResolverOf(cache, imdbStub(Map("suggestion" -> """{"d":[]}""")),
@@ -348,7 +348,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
 
   it should "still reach Cinemeta when OMDb cannot be read (down, or its daily quota spent)" in {
     val noImdb = MovieRecord(tmdbId = Some(7702))
-    val cache  = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Cactus Pears", Some(2026), noImdb)), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache  = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Cactus Pears", Some(2026), noImdb)), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val omdb   = new OMDbClient(new ScriptedByUrlHttpFetch(url => throw new tools.HttpStatusException(401, "GET", url, None)), apiKey = Some(settings.OmdbApiKey("stub")), clock = tools.SpecClock.Pinned)
     val cinemeta = new CinemetaClient(RoutingHttpFetch.getOnly(Seq("search=" ->
       """{"metas":[{"id":"tt31000001","type":"movie","name":"Cactus Pears","releaseInfo":"2026"}]}""")))
@@ -366,13 +366,13 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
   "the ladder" should "throw, not conclude 'no match', when IMDb's read failed and no backstop answered" in {
     // IMDb's suggestion endpoint blocked used to come back as None and be logged (and
     // stamped done for good) as "no match".
-    val cache    = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache    = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val resolver = ImdbIdResolverOf(cache, imdbDown, stopwatch = _root_.tools.SpecStopwatch.Frozen, retries = tools.DaemonExecutors.scheduler("imdb-id-retry"), executionContext = tools.DaemonExecutors.virtualThreadEC("imdb-id-resolver"), sleep = tools.Sleep.Blocking)
     a[tools.HttpStatusException] should be thrownBy resolver.lookupId("Mortal Kombat II", Some(2026))
   }
 
   it should "still take a later rung's answer when an earlier rung failed" in {
-    val cache    = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache    = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val cinemeta = new CinemetaClient(RoutingHttpFetch.getOnly(Seq("search=" ->
       """{"metas":[{"id":"tt31000001","type":"movie","name":"Cactus Pears","releaseInfo":"2026"}]}""")))
     val resolver = ImdbIdResolverOf(cache, imdbDown, cinemeta = Some(cinemeta), stopwatch = _root_.tools.SpecStopwatch.Frozen, retries = tools.DaemonExecutors.scheduler("imdb-id-retry"), executionContext = tools.DaemonExecutors.virtualThreadEC("imdb-id-resolver"), sleep = tools.Sleep.Blocking)
@@ -393,7 +393,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     // Recorded from the hard-clusters UK responses.
     val resolver = ImdbIdResolverOf(
       new CaffeineMovieCache(new InMemoryMovieRepository(Seq.empty, normalizer = titleNormalizer),
-        normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned),
+        normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated(),
       imdbStub(Map("suggestion" -> FixtureFile.resource("/fixtures/imdb/suggestion_it.json"))), stopwatch = _root_.tools.SpecStopwatch.Frozen, retries = tools.DaemonExecutors.scheduler("imdb-id-retry"), executionContext = tools.DaemonExecutors.virtualThreadEC("imdb-id-resolver"), sleep = tools.Sleep.Blocking)
     resolver.lookupId("It (1990)", None) shouldBe None
     resolver.lookupId("It (2017)", None) shouldBe Some("tt1396484")
@@ -401,7 +401,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
 
   "the IMDb id cache" should "look up the same search once for two lookupId calls" in {
     val calls = new java.util.concurrent.atomic.AtomicInteger(0)
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val resolver = ImdbIdResolverOf(cache, countingImdb(calls),
       imdbIdCache = new services.resolution.WriteThroughResolutionCache(new services.resolution.InMemoryResolutionStore(normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)), stopwatch = _root_.tools.SpecStopwatch.Frozen, retries = tools.DaemonExecutors.scheduler("imdb-id-retry"), executionContext = tools.DaemonExecutors.virtualThreadEC("imdb-id-resolver"), sleep = tools.Sleep.Blocking)
 
@@ -412,7 +412,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
 
   it should "look up on every call without a cache (control)" in {
     val calls = new java.util.concurrent.atomic.AtomicInteger(0)
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val resolver = ImdbIdResolverOf(cache, countingImdb(calls),
       imdbIdCache = services.resolution.ResolutionCache.passthrough, stopwatch = _root_.tools.SpecStopwatch.Frozen, retries = tools.DaemonExecutors.scheduler("imdb-id-retry"), executionContext = tools.DaemonExecutors.virtualThreadEC("imdb-id-resolver"), sleep = tools.Sleep.Blocking)
 
@@ -432,7 +432,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
       data       = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Ashes and Diamonds")))
     )
     val repository = new InMemoryMovieRepository(Seq(("Popiół i diament", Some(1958), record)), normalizer = titleNormalizer)
-    val cache      = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache      = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     // IMDb suggestion returns no match; Wikidata stub returns tt0052080 for filmweb id 1118
     val wikidataStub = new WikidataClient(clients.tools.UrlFragmentHttpFetch(
       "haswbstatement" -> """{"query":{"search":[{"title":"Q722281"}]}}""",
@@ -461,7 +461,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
       data       = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("The Matrix")))
     )
     val repository = new InMemoryMovieRepository(Seq(("Matrix", Some(1999), record)), normalizer = titleNormalizer)
-    val cache      = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache      = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val wikidataStub = new WikidataClient(new ScriptedByUrlHttpFetch(url =>
       if (url.contains("haswbstatement")) """{"query":{"search":[{"title":"Q83495"}]}}"""
       else if (url.contains("wbgetentities"))
@@ -496,7 +496,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
       data       = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Unknown Film")))
     )
     val repository = new InMemoryMovieRepository(Seq(("Unknown Film", Some(2024), record)), normalizer = titleNormalizer)
-    val cache      = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache      = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     repository.upserts.clear()
     val wikidataThrows = new WikidataClient(new FailingHttpFetch((_, _) => new RuntimeException("Wikidata should not be called for search URLs")))
     val resolver = ImdbIdResolverOf(cache, imdbStub(Map("suggestion" -> """{"d":[]}""")),
@@ -525,7 +525,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
       ))
     )
     val repository = new InMemoryMovieRepository(Seq(("Nasz Film", Some(2026), tmdbOnly)), normalizer = titleNormalizer)
-    val cache      = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache      = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     // IMDb suggestion returns the film under a different title
     val suggestionBody =
       """{"d":[{"id":"tt9999999","l":"IMDb Title","q":"feature","qid":"movie","rank":1}]}"""

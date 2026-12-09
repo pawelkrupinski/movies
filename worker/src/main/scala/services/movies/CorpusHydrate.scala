@@ -31,7 +31,7 @@ private[movies] final class CorpusHydrate(
   private val wholeCorpusRead = new java.util.concurrent.atomic.AtomicBoolean(false)
   def hydrated: Boolean = wholeCorpusRead.get
 
-  // Hydrate from Mongo on construction (the cache calls this, through its mirror, from its constructor).
+  // Hydrate from Mongo at boot (the cache's `bootHydrated`, which its root calls as it builds it, calls this through its mirror).
   // Synchronous: Wiring builds the cache during `start()`, so the first HTTP request only lands after the initial
   // findAll has completed. Pages render against a fully-populated cache; no
   // first-request flicker, no scrape-vs-hydrate race.
@@ -54,7 +54,7 @@ private[movies] final class CorpusHydrate(
     while (CorpusHydrate.readAgain(read, attempt, bootHydrateMaxAttempts.value)) {
       bootReaders.foreach(_.bootReadEnded(BootReadEnd.Retrying))
       attempt += 1
-      sleep(bootHydrateRetry.value) // an interrupt (shutdown mid-boot) ends the construction
+      sleep(bootHydrateRetry.value) // an interrupt (shutdown mid-boot) ends the boot hydrate
       read = rehydrateFrom(offer).getOrElse(0)
     }
     bootReaders.foreach(_.bootReadEnded(CorpusHydrate.bootEnd(read)))

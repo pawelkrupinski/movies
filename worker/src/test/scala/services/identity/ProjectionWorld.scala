@@ -59,7 +59,7 @@ private[identity] final class ProjectionWorld(
   /** Every enrichment the cache re-asked, by film title, in order: what a write changed that a lookup reads. */
   val retriggered = scala.collection.mutable.ListBuffer.empty[(String, Set[services.movies.RetriggerKind])]
   val cache      = new CaffeineMovieCache(repository, normalizer = normalizer, clock = _root_.tools.SpecClock.Pinned,
-    retrigger = (key, _, kinds, _) => { retriggered += ((key.cleanTitle, kinds)); () })
+    retrigger = (key, _, kinds, _) => { retriggered += ((key.cleanTitle, kinds)); () }).bootHydrated()
   val intake     = new IdentityListingIntake(accepted, archive, new services.identity.ScrapeLanding(accepted, archive, new InMemoryScrapeGuardLedger, normalizer, 3, services.movies.ListingIntakeMetrics.noop), normalizer, clock)
   val announced  = scala.collection.mutable.ListBuffer.empty[CacheKey]
   /** Every venue whose rows the projection read back, showtimes and all, to build its slots. */

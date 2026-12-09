@@ -89,7 +89,7 @@ final class CorpusMirror(
 
     /** Set once a rehydrate's corpus read has been answered whole, and never cleared ([[CorpusHydrate]]). */
     def hydrated: Boolean = hydrate.hydrated
-    /** The boot hydrate ([[CorpusHydrate]]): the cache calls it from its constructor. */
+    /** The boot hydrate ([[CorpusHydrate]]): the cache's [[CaffeineMovieCache.bootHydrated]], which its root calls as it builds it. */
     def bootHydrate()(using LatestTitleYear): Unit = hydrate.bootHydrate()
     /** Put every stored row and evict the keys gone from the store; how many rows it put ([[CorpusHydrate]]). */
     def rehydrate(): Int = hydrate.rehydrate()
@@ -126,9 +126,10 @@ final class CorpusMirror(
     //     case the reaper already self-heals. Tunable via KINOWO_CACHE_REHYDRATE_SECONDS.
     //
     // The scheduler + watch only start when `start()` is called (Wiring does,
-    // tests don't), so unit tests still get a single one-shot hydrate at
-    // construction unless they opt into the live sync.
-    private val refreshScheduler        = threadPools.scheduler("movie-cache-refresh")
+    // tests don't), so unit tests still get a single one-shot boot hydrate
+    // unless they opt into the live sync. The scheduler is built there too, never
+    // while the mirror attaches (CLAUDE.md, "No IO at construction").
+    private val refreshScheduler        = new java.util.concurrent.atomic.AtomicReference[Option[java.util.concurrent.ScheduledExecutorService]](None)
     private val BackstopIntervalSeconds = rehydrateInterval.value.toSeconds
     private val watchHandle = new java.util.concurrent.atomic.AtomicReference[Option[AutoCloseable]](None)
 
@@ -146,19 +147,21 @@ final class CorpusMirror(
     // clock-reads kept (CaffeineMovieCache.start, 2): two separate PeriodicLoops, each loop's `started` stamp reads the clock for its own
     // loop, two units of work armed side by side, not one read twice.
     def start(): Unit = {
+      val scheduler = threadPools.scheduler("movie-cache-refresh")
+      refreshScheduler.set(Some(scheduler))
       PeriodicLoop.repeating("movie-cache-cold-retry", () => coldRetryTick(), CorpusMirror.ColdRetryInterval,
-        CorpusMirror.ColdRetryInterval, ticks, logger, refreshScheduler).start()
+        CorpusMirror.ColdRetryInterval, ticks, logger, scheduler).start()
       watchHandle.set(corpus.repository.watchChangesFencedWithVenues(changes.applyUpsert, changes.applyDelete, changes.applyVenueSlots))
       logger.info(
         s"MovieCache incremental change-stream watch ${if (watchHandle.get.isDefined) "active" else "unavailable — backstop only"}; " +
         s"backstop rehydrate every ${BackstopIntervalSeconds}s.")
       PeriodicLoop.repeating("movie-cache-rehydrate", () => hydrate.rehydrateTick(), rehydrateInterval.value,
-        rehydrateInterval.value, ticks, logger, refreshScheduler).start()
+        rehydrateInterval.value, ticks, logger, scheduler).start()
     }
 
     def stop(): Unit = {
       watchHandle.get.foreach(h => Try(h.close()))
-      refreshScheduler.shutdown()
+      refreshScheduler.get.foreach(_.shutdown())
     }
   }
 }

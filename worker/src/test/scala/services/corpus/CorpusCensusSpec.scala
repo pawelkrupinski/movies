@@ -214,7 +214,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     val cache = new services.movies.CaffeineMovieCache(splitRepository(), normalizer = normalizer, clock = CorpusMetricsFixtures.clock) {
       override def onResident(listener: (CacheKey, Option[models.StoredMovieRecord]) => Unit): Unit =
         if (failures > 0) { failures -= 1; throw new IllegalStateException("cache busy") } else super.onResident(listener)
-    }
+    }.bootHydrated()
     val census = censusOver(cache, registry, metrics = CorpusCensusMetrics.prometheus(counter, "pl"))
     an[IllegalStateException] should be thrownBy census.seed()
     census.publish() shouldBe tools.TickRun.Completed
@@ -236,7 +236,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
   // deriving its part there cost a pass over its thousands of slots per landing.
   it should "only note a changed film when told of it, and derive it at the next reading" in {
     val counting = new services.movies.CountingNormalizer(normalizer.rules, _.startsWith("Wide"))
-    val cache    = new services.movies.CaffeineMovieCache(splitRepository(), normalizer = counting, clock = CorpusMetricsFixtures.clock)
+    val cache    = new services.movies.CaffeineMovieCache(splitRepository(), normalizer = counting, clock = CorpusMetricsFixtures.clock).bootHydrated()
     val census   = censusOver(cache, new PrometheusRegistry())
     census.seed()
     val wide = row("Wide Film", MovieRecord(tmdbId = Some(1), data = venues.map(v =>
