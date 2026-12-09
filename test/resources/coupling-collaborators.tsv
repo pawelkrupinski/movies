@@ -982,7 +982,6 @@ services.attempts.EnrichmentAttempts	collaborator
 services.attempts.InMemoryEnrichmentAttemptStore	collaborator
 services.attempts.KeyedEnrichmentAttemptStore	collaborator
 services.attempts.MongoEnrichmentAttemptStore	collaborator
-services.attempts.RatingKeys	data
 services.auth.AppleJwt	collaborator
 services.auth.AppleTokenValidator	collaborator
 services.auth.AuthExchangeCodeStore	collaborator

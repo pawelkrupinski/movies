@@ -6,7 +6,7 @@ import scala.concurrent.duration.{DurationInt, FiniteDuration}
 import scala.concurrent.{Await, ExecutionContext, Future}
 
 import models.{EnrichmentAttempt, RatingChangeStats}
-import services.attempts.{EnrichmentAttemptReader, RatingKeys}
+import services.attempts.EnrichmentAttemptReader
 import services.cadence.{RatingCadence, RatingCadenceReader}
 import services.freshness.FreshnessKind
 
@@ -49,7 +49,7 @@ object FilmAttemptReport {
     Seq(FreshnessKind.ImdbRating, FreshnessKind.FilmwebRating, FreshnessKind.RtRating, FreshnessKind.McRating)
 
   /** Every rating key for a resolved film — what the readers' `forKeys` take. */
-  def keysFor(tmdbId: Int): Seq[String] = Sources.map(RatingKeys.tmdbKey(_, tmdbId))
+  def keysFor(tmdbId: Int): Seq[String] = Sources.map(_.tmdbKey(tmdbId))
 
   /**
    * Join the attempt log and the cadence history into one per-source row.
@@ -67,7 +67,7 @@ object FilmAttemptReport {
   ): Seq[SourceAttemptStatus] =
     tmdbId.toSeq.flatMap { id =>
       Sources.map { source =>
-        val key = RatingKeys.tmdbKey(source, id)
+        val key = source.tmdbKey(id)
         SourceAttemptStatus(source, key, attempts.get(key), cadence.get(key))
       }
     }

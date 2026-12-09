@@ -25,7 +25,7 @@ object RatingTasks {
    *  corpus-wide rating surge that exhausted the worker's CPU credit after a merge
    *  wave. Falls back to the title key for a rare eligible row without a tmdbId. */
   def dedupKey(kind: FreshnessKind, key: CacheKey, tmdbId: Option[Int]): String =
-    tmdbId.fold(dedupKey(kind, key))(services.attempts.RatingKeys.tmdbKey(kind, _))
+    tmdbId.fold(dedupKey(kind, key))(kind.tmdbKey)
 
   /** Record in `attempts`, under the rating task's `key`, what one refresh attempt `attempted` at `at`, taking
    *  `durationMs`, came to: the value it (re)set, none, or its failure. */

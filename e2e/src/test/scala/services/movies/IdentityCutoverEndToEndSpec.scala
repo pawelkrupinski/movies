@@ -121,7 +121,7 @@ class IdentityCutoverEndToEndSpec extends AnyFlatSpec with Matchers with StopsIt
       tmdbId <- film.record.tmdbId.toSeq
       kind   <- Seq(services.freshness.FreshnessKind.ImdbRating, services.freshness.FreshnessKind.RtRating,
                     services.freshness.FreshnessKind.McRating)
-      at     <- w.freshnessStore.lastFetchedAt(services.attempts.RatingKeys.tmdbKey(kind, tmdbId)).toSeq
+      at     <- w.freshnessStore.lastFetchedAt(kind.tmdbKey(tmdbId)).toSeq
     } yield at
     stamps should not be empty
     stamps.distinct shouldBe Seq(w.clock.instant())

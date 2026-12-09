@@ -7,7 +7,6 @@ import scala.util.Try
 
 import models.Country
 import play.api.Logging
-import services.attempts.RatingKeys
 import services.cadence.{RatingCadence, RatingCadenceStore}
 import services.evidence.LatestTitleYear
 import services.movies.MovieCacheReader
@@ -72,7 +71,7 @@ final class PremiereRatingWatch(
     val releaseOf = datesFor(unrated.map(_._1).distinct, today)
     unrated.iterator.collect {
       case (id, unratedSources) if releaseOf.get(id).flatten.exists(RatingCadence.aroundPremiere(_, today)) =>
-        unratedSources.map(s => RatingKeys.tmdbKey(s.kind, id))
+        unratedSources.map(s => s.kind.tmdbKey(id))
     }.flatten.toSet
   }
 
