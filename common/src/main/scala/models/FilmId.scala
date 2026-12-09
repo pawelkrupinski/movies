@@ -24,11 +24,16 @@ package models
  * identity projection, does one with a retired film's id: the FilmId map keeps it for
  * good, so it is never handed out again (`FilmKeys.finish`).
  */
-final case class FilmId(value: String) extends AnyVal {
-  override def toString: String = value
-}
+opaque type FilmId = String
 
 object FilmId {
+  def apply(value: String): FilmId = value
+  extension (id: FilmId) def value: String = id
+  /** A FilmId compares only with a FilmId (CLAUDE.md, "Typed ids, not strings"). */
+  given CanEqual[FilmId, FilmId] = CanEqual.derived
+  /** By the raw id: a stable order for a report or a log line, as the String ids sorted. */
+  given Ordering[FilmId] = Ordering.String
+
   /** The id of a row created under `key`. `taken` says whether a candidate is a live
    *  id already — the corpus index in the cache, a lookup in the fold's transaction. */
   def fresh(key: CacheKey, taken: FilmId => Boolean): FilmId =

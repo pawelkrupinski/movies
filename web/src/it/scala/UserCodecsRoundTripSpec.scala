@@ -11,7 +11,7 @@ import tools.persistence.{FullyPopulated, PersistedRoundTrip}
  *  unchanged. The list comes from the registry, so a new field or type needs no edit. */
 class UserCodecsRoundTripSpec extends AnyFlatSpec with Matchers with tools.IntegrationMongoSuite {
 
-  // A typed id is a leaf, its raw string (StringIdCodec writes it so).
+  // A typed id is a leaf: an opaque String, written as one.
   private given FullyPopulated[UserId] = leaves => UserId(s"value-${leaves.next()}")
 
   "UserCodecs" should "write and read back every persisted type unchanged" in {

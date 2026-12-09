@@ -324,18 +324,20 @@ instance a row counts; a false positive gets its pair in the measures' negative 
 **Typed ids, not strings** (the owner, 2026-12-09: "add ratchets and start fixing the code"; "keep going until all is fixed or
 exempted"; production Scala, `quality.TypedIds`). A parameter or field naming an entity's id -- `filmId`, `tmdbId`, `cinemaIds`,
 `citySlug`, anything ending in `Id` / `Ids` -- is never a bare `String`, `Int` or `Long` (or a collection of one): a film id and
-a venue id must not be silently swappable. THE ONE FORM is the house's value class, as `models.FilmId` and every setting of
-`settings/ConfigurationValues.scala` already are: `final case class TmdbId(value: Int) extends AnyVal` (chosen over an
-`opaque type`: one form across the codebase, a real class an implicit codec, a pattern match and an overload can tell apart,
-`toString` overridden to the raw value where it is rendered). One type per id kind, in `models` (or the package owning the
-entity), reused, never a parallel one; converted ONLY at the wire edge -- a BSON or JSON codec (`FilmId(doc.getString("filmId"))`,
-`Format.of[String].bimap(FilmId(_), _.value)`), a controller's path parsing, a repository's filter -- so wire formats stay
-byte-identical; a Twirl template takes the typed id and renders it (`@filmId`, its `toString`). Good: `def afterRender(filmId:
-FilmId)`. Bad: `def afterRender(filmId: String)`, or a `.value` unwrap in the middle of domain code. Counted per source by the
-pre-push `sbt` quality step into `test/resources/scala-typed-ids-baseline.tsv` (`string-id`), which only falls -- no trailer
-raises it: a new id takes its type, or a file whose whole job is a wire shape (a scraped site's JSON DTO, a codec) is a dated
-`string-id` row of `scala-mixed-exceptions.tsv`, keyed by its source, under `Design: <why>`. Typing a parameter types its
-callers and callees in the same change. `scripts/ratchet-explain string-id <path>` lists each id a row counts.
+a venue id must not be silently swappable. THE ONE FORM is a Scala 3 opaque type with its companion, as `models.FilmId` is:
+`opaque type TmdbId = Int; object TmdbId { def apply(value: Int): TmdbId = value; extension (id: TmdbId) def value: Int = id;
+given CanEqual[TmdbId, TmdbId] = CanEqual.derived }` (plus `given Ordering` where ids are sorted). Not a value class
+(`final case class X(value: String) extends AnyVal`): Scala 3.10 eta-reduces `id => f(id.value)` to `f` and the boxed id then
+fails `f`'s String cast at run time (2026-12-09, `TypedIdsSpec`); an opaque id IS its String at run time, so a BSON or JSON
+macro codec, a Twirl `@id`, a log line and a hash map treat it exactly as the String it replaced -- wire formats stay
+byte-identical with no codec of its own -- while the compiler refuses it where another id or a raw String is meant, `==`
+included (the `CanEqual`). One type per id kind, in `models` (or the package owning the entity), reused, never a parallel one;
+`.value` only at the wire edge (a hand-built BSON document or filter, a path or payload parsed, a log of the raw form). Good:
+`def afterRender(filmId: FilmId)`. Bad: `def afterRender(filmId: String)`, or a `.value` unwrap in the middle of domain code.
+Counted per source by the pre-push `sbt` quality step into `test/resources/scala-typed-ids-baseline.tsv` (`string-id`), which
+only falls -- no trailer raises it: a new id takes its type, or a file whose whole job is a wire shape (a scraped site's JSON
+DTO, a codec) is a dated `string-id` row of `scala-mixed-exceptions.tsv`, keyed by its source, under `Design: <why>`. Typing a
+parameter types its callers and callees in the same change. `scripts/ratchet-explain string-id <path>` lists each id a row counts.
 
 **Extract repeated patterns at two uses, not three.** A multi-line shape written a second time — a fake repository
 inside every spec, a regex + `replaceAll` chain in two parsers, a "load fixture and feed through this client" helper,
