@@ -103,7 +103,7 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("http/src/main/scala/tools/JsonText.scala", "parsed",
       "def parsed(bytes: Array[Byte]): Option[JsValue] = try Some(Json.parse(bytes)) catch { case _: JsonProcessingException => None }") ->
       "a total read, not a swallow: only the parser's own refusal (not JSON) is none, which each caller acts on; any other throw propagates",
-    ("http/src/main/scala/tools/UrlHost.scala", "parsed",
+    ("base/src/main/scala/tools/UrlHost.scala", "parsed",
       "try Some(URI.create(url)) catch { case _: IllegalArgumentException => None }") ->
       "a total read, not a swallow: only URI.create's refusal (not a URL) is none; any other throw propagates",
     ("base/src/main/scala/tools/FileRead.scala", "of",
