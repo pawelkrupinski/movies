@@ -70,7 +70,7 @@ final class ListingRetainer(retainedStore: RetainedListingStore, heldBefore: () 
     val found  = ListingRetainer.departures(leaving, seen, seenKeys, departed.values.asScala.toSeq, retained.contains, engine.held, now)
     val stored = found.twins.filter(departed.containsKey)
     stored.foreach(departed.remove)
-    deleteTwins(stored, atBoot = false)
+    deleteTwins(stored, IdentityModelMetrics.Phase.Drain)
     found.left
   }
 
@@ -105,8 +105,8 @@ final class ListingRetainer(retainedStore: RetainedListingStore, heldBefore: () 
   /** [[resumed]] of what the store `read` (none: never written). */
   private def resumedFrom(read: Option[Seq[ListingRetention.Departed]], present: Seq[Listing], now: Long): Seq[Listing] = {
     val stored    = read.getOrElse(heldBefore().map(ListingRetention.Departed(_, ListingRetention.Unknown)))
-    val resumed   = ListingRetainer.resumption(written = read.isDefined, stored, present, now, retentionWindow)
-    deleteTwins(resumed.twins, atBoot = true)
+    val resumed   = ListingRetainer.resumption(ListingRetainer.StoreRead.of(read), stored, present, now, retentionWindow)
+    deleteTwins(resumed.twins, IdentityModelMetrics.Phase.Boot)
     resumed.live.foreach(d => departed.put(d.listing.key, d))
     if (resumed.rewrite) persist(retainedStore.replace(resumed.live))
     val kept = ListingRetention.retainedAt(resumed.live, present, now, normalizer, formsOf, retentionWindow)
@@ -117,11 +117,11 @@ final class ListingRetainer(retainedStore: RetainedListingStore, heldBefore: () 
 
   /** `twins` (departed listings billed again under another key) deleted from the store, logged and counted: duplicates, so
    *  deleted, never expired. A delete that fails is logged; the next take-up or drain finds them again. */
-  private def deleteTwins(twins: Set[models.ListingKey], atBoot: Boolean): Unit =
+  private def deleteTwins(twins: Set[models.ListingKey], phase: IdentityModelMetrics.Phase): Unit =
     if (twins.nonEmpty) {
       persist(retainedStore.delete(twins))
-      metrics.twinsDeleted(twins.size, atBoot)
-      logger.info(ListingRetainer.twinsLine(twins.size, atBoot))
+      metrics.twinsDeleted(twins.size, phase)
+      logger.info(ListingRetainer.twinsLine(twins.size, phase))
     }
 
   /** A write of the departed listings: one that fails is logged, never the drain's failure -- the next move writes again. */
@@ -135,9 +135,9 @@ object ListingRetainer {
     Option.when(stored > 0)(s"identity model: $kept kept listing(s) resumed of ${resumed.live.size} departed, ${resumed.aged} past ${window.toDays} days")
 
   /** The line logged for `count` twins deleted. */
-  def twinsLine(count: Int, atBoot: Boolean): String =
+  def twinsLine(count: Int, phase: IdentityModelMetrics.Phase): String =
     s"identity model: $count departed listing(s) deleted as twins of a listing billed again under another key" +
-      (if (atBoot) " (take-up)" else "")
+      (if (phase == IdentityModelMetrics.Phase.Boot) " (take-up)" else "")
 
   /** The departures of a drain: the billed listings of `leaving` that `left` now, each with its facts as last held and `now`
    *  -- one a venue's page no longer names, held as kept, left before and keeps the departure it has --, and the `twins`:
@@ -185,9 +185,15 @@ object ListingRetainer {
    *  not billed, within `window`, and not billed again under another key (those are `twins`, deleted) -- how many have
    *  `aged` past the window, and whether the store is to be rewritten with the live ones (never written, any undated,
    *  any aged, billed or a twin). */
+  /** What a take-up read of the departed-listings store: its rows, or nothing (never written). */
+  enum StoreRead { case Written, NeverWritten }
+  object StoreRead {
+    def of(read: Option[?]): StoreRead = if (read.isDefined) Written else NeverWritten
+  }
+
   final case class Resumption(live: Seq[ListingRetention.Departed], twins: Set[models.ListingKey], aged: Int, rewrite: Boolean)
 
-  def resumption(written: Boolean, stored: Seq[ListingRetention.Departed], present: Seq[Listing], now: Long,
+  def resumption(store: StoreRead, stored: Seq[ListingRetention.Departed], present: Seq[Listing], now: Long,
                  window: java.time.Duration): Resumption = {
     val dated          = stored.map(d => if (d.at == ListingRetention.Unknown) d.copy(at = now) else d)
     val billed         = present.iterator.map(_.key).toSet
@@ -195,7 +201,7 @@ object ListingRetainer {
     val twins          = ListingRetention.returnedUnderAnotherKey(inputs.map(_.listing), present).iterator.map(_.key).toSet
     val live           = inputs.filterNot(d => twins(d.listing.key))
     Resumption(live, twins, aged.size,
-      rewrite = !written || stored.exists(_.at == ListingRetention.Unknown) || aged.nonEmpty || live.size + twins.size != stored.size)
+      rewrite = store == StoreRead.NeverWritten || stored.exists(_.at == ListingRetention.Unknown) || aged.nonEmpty || live.size + twins.size != stored.size)
   }
 
   /** The kept listings `settings` set up, reading titles with `normalizer`, on `clock`, reporting to `metrics`. */

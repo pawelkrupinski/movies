@@ -24,7 +24,7 @@ class ListingResumptionSpec extends AnyFlatSpec with Matchers {
 
   "a take-up" should "resume the departed listings within the window, not billed, and leave a store that holds just those" in {
     val stored  = Seq(Departed(listing(1), daysAgo(2)), Departed(listing(2), daysAgo(3)))
-    ListingRetainer.resumption(written = true, stored, present = Seq(listing(3)), now, window) shouldBe
+    ListingRetainer.resumption(ListingRetainer.StoreRead.Written, stored, present = Seq(listing(3)), now, window) shouldBe
       ListingRetainer.Resumption(stored, Set.empty, aged = 0, rewrite = false)
   }
 
@@ -36,14 +36,14 @@ class ListingResumptionSpec extends AnyFlatSpec with Matchers {
 
   it should "rewrite the store when a listing aged past the window or is billed again" in {
     val stored  = Seq(Departed(listing(1), daysAgo(2)), Departed(listing(2), daysAgo(9)), Departed(listing(3), daysAgo(1)))
-    val resumed = ListingRetainer.resumption(written = true, stored, present = Seq(listing(3)), now, window)
+    val resumed = ListingRetainer.resumption(ListingRetainer.StoreRead.Written, stored, present = Seq(listing(3)), now, window)
     resumed.live shouldBe Seq(Departed(listing(1), daysAgo(2)))
     resumed.aged shouldBe 1
     resumed.rewrite shouldBe true
   }
 
   it should "date the history's undated listings now, and write them, when the store was never written" in {
-    val resumed = ListingRetainer.resumption(written = false, Seq(Departed(listing(1), ListingRetention.Unknown)), Nil, now, window)
+    val resumed = ListingRetainer.resumption(ListingRetainer.StoreRead.NeverWritten, Seq(Departed(listing(1), ListingRetention.Unknown)), Nil, now, window)
     resumed.live shouldBe Seq(Departed(listing(1), now))
     resumed.rewrite shouldBe true
   }

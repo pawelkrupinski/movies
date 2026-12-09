@@ -31,19 +31,19 @@ final class ProjectionScoping(normalizer: TitleNormalizer, pagesMoved: () => Opt
 
   /** The index moved under `venues` as the resolution decided them (`decisions`, of the listings `held`; a waiting take of
    *  no film of a cluster `unsettled` since the worker started held on the film the store shows, [[BlankHolds]]), and — when
-   *  `building` on what the last projection wrote — the scope what moved reaches, closed over every film a moved one's
+   *  built on what the last projection wrote — the scope what moved reaches, closed over every film a moved one's
    *  draft can move. Exactly the listings the resolution decided: one that reached the intake after the model's snapshot
    *  is projected by the next tick, never left out of its film by this one. `at`: the projection's one read of the clock,
    *  which the latest year a title may name is read off. */
   def apply(venues: Seq[(Cinema, Seq[ProjectedListing])], byVenue: Seq[(String, Seq[ProjectedListing])], held: Iterable[ListingKey],
-            decisions: Seq[ResolverDecision], stored: Seq[StoredMovieRecord], counters: FilmIdCounters, building: Boolean,
+            decisions: Seq[ResolverDecision], stored: Seq[StoredMovieRecord], counters: FilmIdCounters, build: ProjectionScoping.Build,
             phases: ProjectionPhases, at: java.time.Instant,
             unsettled: ResolverDecision => Boolean = _ => false): ProjectionScoping.Scoped = {
     val updated = phases("index")(index.update(byVenue, held, decisions, stored, LatestTitleYear.at(at).value, unsettled) ++ pageChanges(venues))
     val now     = index.index(counters)
     // None when the last projection did not write all it planned, the FilmId map is not the one it left, or a stored
     // film is not numbered yet — each re-decided only by projecting the whole corpus.
-    val changes = Option.when(building && now.additions.isEmpty)(carried ++ updated ++ ProjectionScope.standing(now))
+    val changes = Option.when(build == ProjectionScoping.Build.OnLastWrite && now.additions.isEmpty)(carried ++ updated ++ ProjectionScope.standing(now))
     ProjectionScoping.Scoped(updated, now, changes, changes.map(c => phases("scope")(ProjectionScope.close(now, c))))
   }
 
@@ -64,6 +64,12 @@ final class ProjectionScoping(normalizer: TitleNormalizer, pagesMoved: () => Opt
 }
 
 object ProjectionScoping {
+  /** What a scope is built on: what the last projection wrote, or (nothing to build on) the whole corpus. */
+  enum Build { case OnLastWrite, WholeCorpus }
+  object Build {
+    def of(previous: ProjectionProgress, counters: FilmIdCounters): Build = if (previous.buildsOn(counters.size)) OnLastWrite else WholeCorpus
+  }
+
   /** The listings of `venues` whose page `moved` (`None`: the feed no longer holds every filing since, so any page may have
    *  moved), as changes; none when the feed holds filings and none moved. */
   def pageChanges(moved: Option[Seq[(Cinema, String)]], venues: Seq[(Cinema, Seq[ProjectedListing])]): ProjectionScope.Changes = {
@@ -82,10 +88,13 @@ object ProjectionScoping {
    *  is projected) and the scope they close over. */
   final case class Scoped(updated: ProjectionScope.Changes, index: ProjectionIndex, changes: Option[ProjectionScope.Changes],
                           moved: Option[ProjectionScope]) {
-    /** Whether the projection reconciles with a scope to measure its drift against: it `reconciling`, and the changes closed over one. */
-    def reconciles(reconciling: Boolean): Boolean = moved.isDefined && reconciling
-    /** The scope to draft: the whole corpus when it `reconcile`s, else what the changes reach (the whole corpus when none). */
-    def draftScope(reconcile: Boolean): ProjectionScope = moved.filterNot(_ => reconcile).getOrElse(ProjectionScope.Whole)
+    /** How a projection that reconciles (is to project the whole corpus) goes on: with a scope to measure its drift against
+     *  when the changes closed over one, else unmeasured. */
+    def reconciled: IdentityProjectionMetrics.Reconciliation =
+      if (moved.isDefined) IdentityProjectionMetrics.Reconciliation.Measured else IdentityProjectionMetrics.Reconciliation.Unmeasured
+    /** The scope to draft: the whole corpus when it reconciles with a scope to measure, else what the changes reach (the whole corpus when none). */
+    def draftScope(reconciliation: IdentityProjectionMetrics.Reconciliation): ProjectionScope =
+      moved.filterNot(_ => reconciliation == IdentityProjectionMetrics.Reconciliation.Measured).getOrElse(ProjectionScope.Whole)
     /** The film keys the changes freed. */
     def freed: Set[String] = changes.fold(Set.empty[String])(_.keys)
     /** The listings the changes name. */

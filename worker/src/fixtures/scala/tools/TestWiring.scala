@@ -231,7 +231,7 @@ trait TestWiring extends WorkerWiring {
     // Each stage timed: a cut-over replay is this one call, and its log said only
     // how long the whole of it took, not whether the projection or the enrichment after it spent it.
     val scope = country.code
-    val tick  = PhaseTimer.timed(scope, "  identityTick")(projection.tick(whole))
+    val tick  = PhaseTimer.timed(scope, "  identityTick")(if (whole) projection.tickWhole() else projection.tick())
     enrichAfterProjection(scope)
     // Production projects again whatever that enrichment moved — an IMDb year completing a yearless film's key — as
     // the cache tells its trigger (`MovieCache.onChanged`). Here it is done at once, never on a timer beside this one.

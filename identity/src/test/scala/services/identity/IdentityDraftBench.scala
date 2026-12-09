@@ -185,7 +185,7 @@ object IdentityDraftBench {
       counters = counters.appended(plan.counterAdditions).toOption.get
       val (_, writtenS, writtenMB) = timed(live.written(changed, plan.retired, SpecYear))
       println(f"  written ${writtenS}%.3fs ${writtenMB}%.0fMB")
-      shapes.commit(whole = scope.whole)
+      shapes.commit(scope)
       lastOk   = true
       churnGcs.foreach { gcs =>
         val until = youngCollections() + gcs

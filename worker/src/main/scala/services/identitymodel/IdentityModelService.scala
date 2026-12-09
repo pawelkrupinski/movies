@@ -32,18 +32,21 @@ trait IdentityModelMetrics {
   def takeUpFailed(): Unit
   /** The input gate holds `count` listings, the oldest waiting `oldestSeconds` (0 with none): after every drain and take-up. */
   def held(count: Int, oldestSeconds: Double): Unit = ()
-  /** Held listings taken in, each after waiting so many seconds; `atBoot`: by a take-up, its answers filed while down. */
-  def promoted(heldSeconds: Seq[Double], atBoot: Boolean): Unit = ()
+  /** Held listings taken in, each after waiting so many seconds; `Boot`: by a take-up, its answers filed while down. */
+  def promoted(heldSeconds: Seq[Double], phase: IdentityModelMetrics.Phase): Unit = ()
   /** Held listings taken in past the hold's bound, its questions still open: the backstop, never the rule. */
   def bounded(heldSeconds: Seq[Double]): Unit = ()
   /** After every drain and take-up: the listings billed (`present`), the departed ones the model holds as kept, and the
    *  departed ones the store holds as inputs ([[ListingRetention]]): the retention window's cost, watched before it bites. */
   def retention(present: Int, kept: Int, departed: Int): Unit = ()
   /** Departed listings deleted from the store as twins of a listing billed again under another key
-   *  ([[ListingRetention.returnedUnderAnotherKey]]): `atBoot` by a take-up, else by a drain. */
-  def twinsDeleted(count: Int, atBoot: Boolean): Unit = ()
+   *  ([[ListingRetention.returnedUnderAnotherKey]]): `Boot` by a take-up, else by a drain. */
+  def twinsDeleted(count: Int, phase: IdentityModelMetrics.Phase): Unit = ()
 }
 object IdentityModelMetrics {
+  /** What moved a listing: a take-up at boot, or a drain. */
+  enum Phase(val label: String) { case Boot extends Phase("boot"); case Drain extends Phase("drain") }
+
   val Silent: IdentityModelMetrics = new IdentityModelMetrics {
     def batch(batch: ModelBatch): Unit = (); def rebuilt(): Unit = (); def takeUpFailed(): Unit = ()
   }

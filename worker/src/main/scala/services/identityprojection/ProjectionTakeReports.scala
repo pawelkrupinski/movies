@@ -21,8 +21,9 @@ final class ProjectionTakeReports(metrics: IdentityProjectionMetrics, changeFeed
    *  drill-down, and summed up in one line by kind and basis; the lines and their fields are [[TakeChangeLines]]'. The
    *  country, build and projection id are every worker log line's own fields. `at`: the projection's one read of the clock (epoch millis). */
   def apply(changed: Seq[TakeChange], resolution: Resolution, stored: Seq[StoredMovieRecord], written: Seq[ProjectedFilm],
-            live: LiveProjectionIndex, trigger: String, ownTakes: Boolean, fresh: Boolean, at: Long): Unit = {
-    ProjectionTakeReports.of(changed, resolution, stored, written, live, trigger, ownTakes, fresh, takeLines).foreach(emit(_, live, at))
+            live: LiveProjectionIndex, trigger: String, ownTakes: ProjectionProgress.StoredTakes, build: ProjectionTakeReports.IndexBuild,
+            at: Long): Unit = {
+    ProjectionTakeReports.of(changed, resolution, stored, written, live, trigger, ownTakes, build, takeLines).foreach(emit(_, live, at))
     ProjectionTakeReports.unplacedLines(live.unplaced, resolution, stored, live, trigger, takeLines).foreach(log)
   }
 
@@ -41,6 +42,12 @@ final class ProjectionTakeReports(metrics: IdentityProjectionMetrics, changeFeed
 }
 
 object ProjectionTakeReports {
+  /** Whether the live index was kept from the last projection or built afresh for this one (which knows no listing as re-published). */
+  enum IndexBuild { case Kept, Fresh }
+  object IndexBuild {
+    def of(previous: ProjectionProgress): IndexBuild = if (previous.hasBuiltOn) Kept else Fresh
+  }
+
   /** What a written projection tells of its take changes: the change list completed (`changes`), the match changes among it
    *  (`takes`) with each one's line and decision (`lines`), the first of those lines logged (`logged`) and the summary of all. */
   final case class Report(decisions: Map[ListingKey, ResolverDecision], changes: Seq[TakeChange], takes: Seq[TakeChange],
@@ -49,12 +56,14 @@ object ProjectionTakeReports {
 
   /** The report of `changed`, none when nothing changed. */
   def of(changed: Seq[TakeChange], resolution: Resolution, stored: Seq[StoredMovieRecord], written: Seq[ProjectedFilm],
-         live: LiveProjectionIndex, trigger: String, ownTakes: Boolean, fresh: Boolean, takeLines: TakeChangeLines): Option[Report] =
+         live: LiveProjectionIndex, trigger: String, ownTakes: ProjectionProgress.StoredTakes, build: IndexBuild,
+         takeLines: TakeChangeLines): Option[Report] =
     Option.when(changed.nonEmpty) {
       val decisions = decisionsOf(resolution, changed.iterator.map(_.listing).toSet)
       lazy val before = stored.iterator.map(r => r.id -> r).toMap
       val reading   = TakeCauses.Reading(id => before.get(FilmId(id)), k => live.listing(k).isDefined, live.publishedAt,
-        Option.unless(fresh)(live.lastRepublished), k => decisions.get(k).fold(Seq.empty[ListingKey])(_.members), trigger, ownTakes)
+        Option.when(build == IndexBuild.Kept)(live.lastRepublished), k => decisions.get(k).fold(Seq.empty[ListingKey])(_.members), trigger,
+        ownTakes == ProjectionProgress.StoredTakes.Own)
       val changes   = changed.map { t =>
         val prior = live.priorTake(t.listing)
         val take  = t.copy(basisBefore = prior.map(_.basis), basisAfter = decisions.get(t.listing).map(_.basis), prior = prior,

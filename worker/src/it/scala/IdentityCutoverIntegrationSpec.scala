@@ -107,7 +107,7 @@ class IdentityCutoverIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     var tick = w.projectIdentity()
     var n    = 1
     while (!tick.atRest && n < 5) { tick = w.projectIdentity(); n += 1 }
-    w.identityProjection.tick(whole = true)
+    w.identityProjection.tickWhole()
   }
 
   /** EVERY boot this spec asserts on — each country's three passes, each in its own database and

@@ -164,7 +164,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
       val index = ProjectionIndexing.index(lalka ++ obcy, r, stored, counters, normalizer)
       val d = IdentityProjectionPlan.draftOf(index, index.everything, normalizer,
         new VenueSlots.FromArchive(normalizer, slots, tokens, rowsOf(lalka ++ obcy)), memo, shapes)
-      memo.endTick(); shapes.commit(whole = true); d
+      memo.endTick(); shapes.commit(ProjectionScope.Whole); d
     }
     val first     = drafted(Nil, FilmIdCounters.empty)
     val firstPlan = FilmKeys.finish(first, normalizer, _ => false)

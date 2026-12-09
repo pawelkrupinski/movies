@@ -434,11 +434,11 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     })
     venues.foreach(c => s.programme(c) = Vector.fill(2)(s.listing(c)))
     w.scrape(s.programme.toMap)
-    w.projection.tick(whole = true)
-    w.projection.tick(whole = true)
+    w.projection.tickWhole()
+    w.projection.tickWhole()
     val held = stored(w)
     stale = true
-    val reconcile = w.projection.tick(whole = true)
+    val reconcile = w.projection.tickWhole()
     (reconcile.changed.map(_.id), w.drifts.toSeq) shouldBe ((Nil, Seq(0, 0)))
     stored(w) shouldBe held
   }
@@ -529,9 +529,9 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     val w = world(s, IdentityProjection.ScopedBetweenWhole)
     venues.foreach(c => s.programme(c) = Vector.fill(2)(s.listing(c)))
     w.scrape(s.programme.toMap)
-    w.projection.tick(whole = true)
+    w.projection.tickWhole()
     (w.reconciles.toSeq, w.drifts.toSeq) shouldBe ((Seq(false), Nil))
-    w.projection.tick(whole = true)
+    w.projection.tickWhole()
     (w.reconciles.toSeq, w.drifts.toSeq) shouldBe ((Seq(false, true), Seq(0)))
   }
 

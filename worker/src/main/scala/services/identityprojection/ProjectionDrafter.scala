@@ -25,16 +25,16 @@ final class ProjectionDrafter(normalizer: TitleNormalizer, slotSources: VenueSlo
   def forget(): Unit = shapes = FilmShapes()
 
   /** The last drafts were written: kept for the next projection's ([[FilmShapes.commit]]). */
-  def commit(whole: Boolean): Unit = shapes.commit(whole)
+  def commit(scope: ProjectionScope): Unit = shapes.commit(scope)
 
   /** The last drafts were not written. */
   def discard(): Unit = shapes.discard()
 
   /** Close the slot memo's tick (recording its fingerprints on a periodic projection) and note what it reused and
    *  built: the reused and built counts, and the misses by cause. */
-  private def slotReport(periodic: Boolean, scope: ProjectionScope, phases: ProjectionPhases): ((Int, Int), (Int, Int, Int)) = {
+  private def slotReport(mode: IdentityProjection.Mode, scope: ProjectionScope, phases: ProjectionPhases): ((Int, Int), (Int, Int, Int)) = {
     val slotCounts = slotMemo.endTick(retainUnseen = !scope.whole)
-    if (periodic) phases("fingerprints")(fingerprints.record(slotMemo))
+    if (mode.periodic) phases("fingerprints")(fingerprints.record(slotMemo))
     val misses = slotMemo.lastMisses()
     ProjectionDrafter.slotNotes(slotCounts, misses, scope).foreach(phases.note)
     (slotCounts, misses)
@@ -47,10 +47,10 @@ final class ProjectionDrafter(normalizer: TitleNormalizer, slotSources: VenueSlo
     detailed.complete(films, stored, index, slotSources.at(LatestTitleYear.at(at)))
 
   /** The drafts of `start`, detailed and titled, and what the venue slot memo reused and built for them (its
-   *  fingerprints recorded on a `periodic` projection). A scope is closed again over every stored film outside it under
+   *  fingerprints recorded on a periodic `mode`). A scope is closed again over every stored film outside it under
    *  one of its films' plain title keys, new or old — the older of two films of one title and year keeps the plain key,
    *  so their keys are decided together — until none is left outside. */
-  def drafted(start: ProjectionScope, freed: Set[String], changed: Set[ListingKey], index: ProjectionIndex, periodic: Boolean,
+  def drafted(start: ProjectionScope, freed: Set[String], changed: Set[ListingKey], index: ProjectionIndex, mode: IdentityProjection.Mode,
               phases: ProjectionPhases, at: java.time.Instant): ProjectionDrafter.Drafted = {
     // the latest year a title may name, off the projection's one read of the clock, and the slots built under it
     given LatestTitleYear = LatestTitleYear.at(at)
@@ -69,7 +69,7 @@ final class ProjectionDrafter(normalizer: TitleNormalizer, slotSources: VenueSlo
       }
     }
     val (scope, draft, detailed, plan) = loop(start)
-    val (slots, misses) = slotReport(periodic, scope, phases)
+    val (slots, misses) = slotReport(mode, scope, phases)
     ProjectionDrafter.Drafted(scope, draft, detailed, plan, slots, misses)
   }
 }

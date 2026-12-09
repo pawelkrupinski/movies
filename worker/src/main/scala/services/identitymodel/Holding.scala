@@ -13,8 +13,13 @@ import services.tmdb.PendingListingStore
 object Holding {
   import ModelInputGate.Held
 
-  /** Held past `maxHold` at `now`: taken in whatever it still waits on. */
-  def overdue(since: Long, now: Long, maxHold: java.time.Duration): Boolean = now - since >= maxHold.toMillis
+  /** How long a listing has waited against the backstop: in time, or held past `maxHold` (then taken in whatever it still waits on). */
+  enum Wait { case InTime, Overdue }
+
+  def overdue(since: Long, now: Long, maxHold: java.time.Duration): Wait = if (now - since >= maxHold.toMillis) Wait.Overdue else Wait.InTime
+
+  /** Whether a write of the held listings went through the store. */
+  enum Sent { case Went, Failed }
 
   /** The keys `held` lists for a venue that the venue's scrape no longer bills: held no more. */
   def gone(held: Seq[Held], scraped: Seq[(String, Seq[Listing])]): Seq[ListingKey] =
@@ -62,9 +67,9 @@ object Holding {
   /** Taken in: its stand-in released. */
   final case class TakenIn(promoted: Promoted, standIn: Option[ListingKey]) extends Promotion
 
-  def promotion(held: Held, waits: Set[Question], late: Boolean, now: Long): Promotion =
+  def promotion(held: Held, waits: Set[Question], hold: Wait, now: Long): Promotion =
     if (waits.nonEmpty) Waiting(held, waits)
-    else TakenIn(Promoted(held.newest, late, (now - held.since) / 1000.0), held.standIn)
+    else TakenIn(Promoted(held.newest, hold == Wait.Overdue, (now - held.since) / 1000.0), held.standIn)
 
   /** How long each promoted listing waited, told to the metrics: those taken in time, and those past the bound. */
   final case class Reported(inTime: Seq[Double], bounded: Seq[Double])
@@ -90,9 +95,10 @@ object Holding {
     def untouched(listing: Listing): Resumed = Resumed(Some(listing), None, None, None, None)
   }
 
-  /** `listing`, held in `row`, waiting on `waits` (none once `late`) at `now`: taken in when nothing is awaited, else held
+  /** `listing`, held in `row`, waiting on `waits` (none once overdue) at `now`: taken in when nothing is awaited, else held
    *  again, the model reading its last ready version. */
-  def resumed(listing: Listing, row: PendingListingStore.Pending, waits: Set[Question], late: Boolean, now: Long): Resumed = {
+  def resumed(listing: Listing, row: PendingListingStore.Pending, waits: Set[Question], hold: Wait, now: Long): Resumed = {
+    val late    = hold == Wait.Overdue
     val held    = (now - row.since).max(0L) / 1000.0
     val bounded = Option.when(late)(held)
     if (waits.isEmpty) Resumed(Some(listing), Some(listing.key), Option.when(!late)(held), bounded, None)
@@ -119,7 +125,7 @@ object Holding {
       released ++ held.collect { case (key, None) => key })
   }
 
-  /** The keys not written after an attempt of `write`: all cleared when it `went` through, else those of `write` added. */
-  def unwrittenAfter(before: Set[ListingKey], write: Write, went: Boolean): Set[ListingKey] =
-    if (went) Set.empty else before ++ write.keys
+  /** The keys not written after an attempt of `write`: all cleared when it `Went` through, else those of `write` added. */
+  def unwrittenAfter(before: Set[ListingKey], write: Write, sent: Sent): Set[ListingKey] =
+    if (sent == Sent.Went) Set.empty else before ++ write.keys
 }

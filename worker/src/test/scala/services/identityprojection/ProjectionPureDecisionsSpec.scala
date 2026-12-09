@@ -21,17 +21,19 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
     ProjectionProgress(consecutiveShrinks = 1).held(None, grace = 2) shouldBe None
   }
 
+  private val scopeOf = ProjectionScope(whole = false, Set("a"), Set.empty, Set.empty)
+
   "a projection's progress" should "build on nothing after a begin, keep what a refusal asks to, and count scoped periodic ones" in {
-    val written = ProjectionProgress().committed(whole = true, periodic = true, counters = 7)
-    written shouldBe ProjectionProgress(ownTakes = true, lastWrite = Some(ProjectionProgress.Last(7)))
+    val written = ProjectionProgress().committed(ProjectionScope.Whole, IdentityProjection.Mode.Reconcile, counters = 7)
+    written shouldBe ProjectionProgress(ownTakes = ProjectionProgress.StoredTakes.Own, lastWrite = Some(ProjectionProgress.Last(7)))
     written.begun.lastWrite shouldBe None
-    written.begun.refused(keep = true, previous = written).lastWrite shouldBe written.lastWrite
-    written.begun.refused(keep = false, previous = written).lastWrite shouldBe None
+    written.begun.refused(stored = ProjectionProgress.StoredFilms.AsLastLeft, previous = written).lastWrite shouldBe written.lastWrite
+    written.begun.refused(stored = ProjectionProgress.StoredFilms.Unknown, previous = written).lastWrite shouldBe None
     (written.hasBuiltOn, written.begun.hasBuiltOn, written.buildsOn(7), written.buildsOn(8)) shouldBe ((true, false, true, false))
-    val scoped = written.committed(whole = false, periodic = true, counters = 8)
+    val scoped = written.committed(scopeOf, IdentityProjection.Mode.Periodic, counters = 8)
     scoped.scopedSinceWhole shouldBe 1
-    scoped.committed(whole = false, periodic = false, counters = 8).scopedSinceWhole shouldBe 1
-    scoped.committed(whole = true, periodic = true, counters = 8).scopedSinceWhole shouldBe 0
+    scoped.committed(scopeOf, IdentityProjection.Mode.Changed, counters = 8).scopedSinceWhole shouldBe 1
+    scoped.committed(ProjectionScope.Whole, IdentityProjection.Mode.Reconcile, counters = 8).scopedSinceWhole shouldBe 0
     ProjectionProgress().shrunk.shrunk.consecutiveShrinks shouldBe 2
     ProjectionProgress().shrunk.unshrunk.consecutiveShrinks shouldBe 0
     ProjectionProgress().asked.periodAsked shouldBe true
@@ -39,11 +41,11 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
 
   "what a written projection goes on to do" should "follow its scope, its reconcile and what the store declined" in {
     val moved = Some(ProjectionScope(whole = false, Set("a"), Set.empty, Set.empty))
-    IdentityProjection.AfterWrite.of(whole = true, periodic = true, reconciling = true, reconcile = false, moved, declined = 0) shouldBe
+    IdentityProjection.AfterWrite.of(ProjectionScope.Whole, IdentityProjection.Mode.Reconcile, IdentityProjectionMetrics.Reconciliation.Unmeasured, moved, declined = 0) shouldBe
       IdentityProjection.AfterWrite(handsSuspects = true, reconciled = IdentityProjectionMetrics.Reconciliation.Unmeasured, drift = None, commits = true)
-    IdentityProjection.AfterWrite.of(whole = false, periodic = true, reconciling = true, reconcile = true, moved, declined = 2) shouldBe
+    IdentityProjection.AfterWrite.of(scopeOf, IdentityProjection.Mode.Periodic, IdentityProjectionMetrics.Reconciliation.Measured, moved, declined = 2) shouldBe
       IdentityProjection.AfterWrite(handsSuspects = false, reconciled = IdentityProjectionMetrics.Reconciliation.Measured, drift = moved, commits = false)
-    IdentityProjection.AfterWrite.of(whole = true, periodic = false, reconciling = false, reconcile = false, None, declined = 0) shouldBe
+    IdentityProjection.AfterWrite.of(ProjectionScope.Whole, IdentityProjection.Mode.Changed, IdentityProjectionMetrics.Reconciliation.NotReconciling, None, declined = 0) shouldBe
       IdentityProjection.AfterWrite(handsSuspects = false, reconciled = IdentityProjectionMetrics.Reconciliation.NotReconciling, drift = None, commits = true)
   }
 
@@ -62,12 +64,12 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
   "a scoped projection" should "reconcile only with a scope to measure against, and draft the whole corpus when it reconciles or has no scope" in {
     val scope  = ProjectionScope(whole = false, Set("a"), Set.empty, Set.empty)
     val scoped = ProjectionScoping.Scoped(ProjectionScope.Changes.none, null, Some(ProjectionScope.Changes.none), Some(scope))
-    scoped.reconciles(reconciling = true) shouldBe true
-    scoped.reconciles(reconciling = false) shouldBe false
-    scoped.copy(moved = None).reconciles(reconciling = true) shouldBe false
-    scoped.draftScope(reconcile = false) shouldBe scope
-    scoped.draftScope(reconcile = true) shouldBe ProjectionScope.Whole
-    scoped.copy(moved = None).draftScope(reconcile = false) shouldBe ProjectionScope.Whole
+    scoped.reconciled shouldBe IdentityProjectionMetrics.Reconciliation.Measured
+    scoped.copy(moved = None).reconciled shouldBe IdentityProjectionMetrics.Reconciliation.Unmeasured
+    scoped.draftScope(IdentityProjectionMetrics.Reconciliation.NotReconciling) shouldBe scope
+    scoped.draftScope(IdentityProjectionMetrics.Reconciliation.Unmeasured) shouldBe scope
+    scoped.draftScope(IdentityProjectionMetrics.Reconciliation.Measured) shouldBe ProjectionScope.Whole
+    scoped.copy(moved = None).draftScope(IdentityProjectionMetrics.Reconciliation.Unmeasured) shouldBe ProjectionScope.Whole
   }
 
   "the venue pages that moved" should "change the listings on them, all when the feed lost count, none when it held and nothing moved" in {
@@ -98,10 +100,10 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
 
   "the write's comparison" should "write whole a lean film another writer moved, or any of a store without lean slots" in {
     val lean = film("f", touched = Some(Set.empty))
-    ProjectionWrite.wholeWhereUnsafe(Seq(lean), Set.empty, holdsSlotsLean = true).head.touched shouldBe Some(Set.empty)
-    ProjectionWrite.wholeWhereUnsafe(Seq(lean), Set("f"), holdsSlotsLean = true).head.touched shouldBe None
-    ProjectionWrite.wholeWhereUnsafe(Seq(lean), Set.empty, holdsSlotsLean = false).head.touched shouldBe None
-    ProjectionWrite.wholeWhereUnsafe(Seq(film("g")), Set("g"), holdsSlotsLean = false).head shouldBe film("g")
+    ProjectionWrite.wholeWhereUnsafe(Seq(lean), Set.empty, ProjectionWrite.StoredSlots.Lean).head.touched shouldBe Some(Set.empty)
+    ProjectionWrite.wholeWhereUnsafe(Seq(lean), Set("f"), ProjectionWrite.StoredSlots.Lean).head.touched shouldBe None
+    ProjectionWrite.wholeWhereUnsafe(Seq(lean), Set.empty, ProjectionWrite.StoredSlots.InRecord).head.touched shouldBe None
+    ProjectionWrite.wholeWhereUnsafe(Seq(film("g")), Set("g"), ProjectionWrite.StoredSlots.InRecord).head shouldBe film("g")
   }
 
   it should "see a film as moved when it is new, or its key or record differs, and patch only a scoped projection's kept key" in {
@@ -111,9 +113,9 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
     moved(film("new")) shouldBe true
     moved(film("f", MovieRecord(imdbId = Some("tt1")))) shouldBe false
     moved(film("f", MovieRecord(imdbId = Some("tt2")))) shouldBe true
-    ProjectionWrite.patchSource(before, normalizer, patch = false)(film("f")) shouldBe None
-    ProjectionWrite.patchSource(before, normalizer, patch = true)(film("f")) shouldBe Some(stored.record)
-    ProjectionWrite.patchSource(before, normalizer, patch = true)(film("f").copy(key = "other|2020")) shouldBe None
+    ProjectionWrite.patchSource(before, normalizer, ProjectionScope.Whole)(film("f")) shouldBe None
+    ProjectionWrite.patchSource(before, normalizer, scopeOf)(film("f")) shouldBe Some(stored.record)
+    ProjectionWrite.patchSource(before, normalizer, scopeOf)(film("f").copy(key = "other|2020")) shouldBe None
   }
 
   it should "announce a film whose TMDB answer is whole and which was identified otherwise" in {

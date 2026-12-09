@@ -217,9 +217,9 @@ final class FilmShapes private (keeping: Boolean) {
     known
   }
 
-  /** The last drafts were written: keep them — and, after a scoped projection, every film it did not draft. */
-  def commit(whole: Boolean): Unit = {
-    kept = if (whole) drafted.toMap else kept ++ drafted
+  /** The last drafts, of `scope`, were written: keep them — and, after a scoped projection, every film it did not draft. */
+  def commit(scope: ProjectionScope): Unit = {
+    kept = if (scope.whole) drafted.toMap else kept ++ drafted
     drafted.clear()
     endPriors()
   }

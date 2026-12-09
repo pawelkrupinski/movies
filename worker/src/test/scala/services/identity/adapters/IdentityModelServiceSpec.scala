@@ -75,16 +75,16 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
 
   private final class GateReports extends IdentityModelMetrics {
     var heldReports = Seq.empty[(Int, Double)]
-    var promotions  = Seq.empty[(Seq[Double], Boolean)]
+    var promotions  = Seq.empty[(Seq[Double], IdentityModelMetrics.Phase)]
     def batch(batch: ModelBatch): Unit = (); def rebuilt(): Unit = (); def takeUpFailed(): Unit = ()
     override def held(count: Int, oldestSeconds: Double): Unit = heldReports :+= (count -> oldestSeconds)
-    override def promoted(heldSeconds: Seq[Double], atBoot: Boolean): Unit = promotions :+= (heldSeconds -> atBoot)
+    override def promoted(heldSeconds: Seq[Double], phase: IdentityModelMetrics.Phase): Unit = promotions :+= (heldSeconds -> phase)
     var bounds = Seq.empty[Seq[Double]]
     override def bounded(heldSeconds: Seq[Double]): Unit = bounds :+= heldSeconds
     var retention = Seq.empty[(Int, Int, Int)]
     override def retention(present: Int, kept: Int, departed: Int): Unit = retention :+= ((present, kept, departed))
-    var twinsDeleted = Seq.empty[(Int, Boolean)]
-    override def twinsDeleted(count: Int, atBoot: Boolean): Unit = twinsDeleted :+= (count -> atBoot)
+    var twinsDeleted = Seq.empty[(Int, IdentityModelMetrics.Phase)]
+    override def twinsDeleted(count: Int, phase: IdentityModelMetrics.Phase): Unit = twinsDeleted :+= (count -> phase)
   }
 
   /** `world`, its services' woken drains run nowhere: the spec drains by hand alone, so no drain on a thread of its own races
@@ -420,7 +420,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     world.scrape(service, Helios, Seq(bare(Helios, "Lalka"), movie(Helios, "Matilda")))               // back bare: the stored twin goes
     service.drain()
     deleted.toSeq shouldBe Seq(lentKey)
-    world.gate.twinsDeleted shouldBe Seq(1 -> false)
+    world.gate.twinsDeleted shouldBe Seq(1 -> IdentityModelMetrics.Phase.Drain)
   }
 
   // `identity_retained` reads in key order since the keyed store (2026-11-27; in its index's order before): the order a
@@ -1108,7 +1108,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     clock.advance(java.time.Duration.ofSeconds(30))
     world.families.unanswered = Set.empty
     first.drain()
-    world.gate.promotions.last shouldBe (Seq(120.0) -> false)
+    world.gate.promotions.last shouldBe (Seq(120.0) -> IdentityModelMetrics.Phase.Drain)
     world.gate.heldReports.last shouldBe (0 -> 0.0)
     // held again, then answered while the worker is down: promoted at boot
     world.families.unanswered = Set("Lalka")
@@ -1117,7 +1117,7 @@ class IdentityModelServiceSpec extends AnyFlatSpec with Matchers with LoneElemen
     clock.advance(java.time.Duration.ofSeconds(300))
     world.families.unanswered = Set.empty
     world.service().takeUp()
-    world.gate.promotions.last shouldBe (Seq(300.0) -> true)
+    world.gate.promotions.last shouldBe (Seq(300.0) -> IdentityModelMetrics.Phase.Boot)
     world.gate.heldReports.last shouldBe (0 -> 0.0)
   }
 

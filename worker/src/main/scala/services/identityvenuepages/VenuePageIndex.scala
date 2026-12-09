@@ -23,7 +23,7 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
 
   /** What `page` of `reader`'s group said: `None` while unread; `Some(None)` when gone; `Some(Some(detail))` otherwise. */
   def answer(reader: PageReader, page: String): Option[Option[FilmDetail]] = {
-    if (!state.get().scanned) settle()
+    if (state.get().scan == VenuePageIndex.Scan.Unscanned) settle()
     state.get().answers.get((reader.detailGroup, page))
   }
 
@@ -60,7 +60,7 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
     // the whole store: the pages past it stay gaps only until the next settle scans again, which
     // reports every answer it moved — a page the model found a gap is re-asked then.
     // announced once in place, as `rereadOne` does: a read at or after a change's position reads its content
-    val before = state.getAndSet(Held(read, scanned = true, complete = reachedEnd.isComplete))
+    val before = state.getAndSet(Held(read, Scan.Scanned, complete = reachedEnd.isComplete))
     before.movedBy(read).foreach(key => changed(keyOf(key._1, key._2)))
   }
 
@@ -84,7 +84,7 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
 
   /** The answers, whether a scan of the whole store has run at all, and whether one reached every page: one immutable
    *  value, swapped whole by [[settle]]'s one writer (the [[settling]] runner) and read from any thread. */
-  private val state = new java.util.concurrent.atomic.AtomicReference(Held(Map.empty, scanned = false, complete = false))
+  private val state = new java.util.concurrent.atomic.AtomicReference(Held(Map.empty, Scan.Unscanned, complete = false))
   private val pending = ConcurrentHashMap.newKeySet[(String, String)]()
 }
 
@@ -95,10 +95,13 @@ object VenuePageIndex {
   private def settlement(scanComplete: Boolean, noted: Boolean): Settlement =
     if (!scanComplete) Settlement.Rescan else if (noted) Settlement.Reread else Settlement.Nothing
 
-  private[identityvenuepages] final case class Held(answers: Map[(String, String), Option[FilmDetail]], scanned: Boolean, complete: Boolean) {
+  /** Whether a scan of the store has been read yet: the first is the baseline. */
+  private[identityvenuepages] enum Scan { case Unscanned, Scanned }
+
+  private[identityvenuepages] final case class Held(answers: Map[(String, String), Option[FilmDetail]], scan: Scan, complete: Boolean) {
     /** The keys whose answer a fresh scan `read` moved: none for the first scan, which is the baseline. */
     def movedBy(read: Map[(String, String), Option[FilmDetail]]): Set[(String, String)] =
-      if (!scanned) Set.empty else (read.keySet ++ answers.keySet).filter(key => read.get(key) != answers.get(key))
+      if (scan == Scan.Unscanned) Set.empty else (read.keySet ++ answers.keySet).filter(key => read.get(key) != answers.get(key))
 
     /** This index with `key`'s answer now read as `now` (None: the page is gone), or None when it already holds it. */
     def reconciled(key: (String, String), now: Option[Option[FilmDetail]]): Option[Held] =

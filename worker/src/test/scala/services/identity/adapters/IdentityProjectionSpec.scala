@@ -119,11 +119,11 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     val w = World(backlog = () => unread)
     w.scrape(programme)
     w.projection.tick()
-    val quiet = w.projection.tick(whole = true)
+    val quiet = w.projection.tickWhole()
     quiet.wroteNothing shouldBe true
     quiet.atRest shouldBe false
     unread = false
-    w.projection.tick(whole = true).atRest shouldBe true
+    w.projection.tickWhole().atRest shouldBe true
   }
 
   // The venue slot fingerprints are a saving: a store that cannot take them must not fail the projection, and the
@@ -213,7 +213,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     val first = w.projection.tick()
     w.suspected.toSeq shouldBe Seq((first.resolution.get.decisions.size, first.listings))
     // handed again: whether the same decisions over the same listings are counted again is the count's to tell
-    w.projection.tick(whole = true).scoped shouldBe false
+    w.projection.tickWhole().scoped shouldBe false
     w.suspected.size shouldBe 2
     w.scrape(Map(KinoMuza -> Seq(film(KinoMuza, "Diuna", Some(2021), 7, 8, 9))))
     w.projection.tickChanged()
@@ -227,9 +227,9 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     w.suspected.size shouldBe 1
     // Rialto and Multikino stop listing "Obcy": the guard refuses the whole projection for its grace
     w.scrape(Map(Rialto -> Seq(film(Rialto, "Diuna", Some(2021), 9)), Multikino -> programme(Multikino).take(1)))
-    (1 to ProjectionGuard.Grace).foreach(_ => w.projection.tick(whole = true).refused should not be empty)
+    (1 to ProjectionGuard.Grace).foreach(_ => w.projection.tickWhole().refused should not be empty)
     w.suspected.size shouldBe 1
-    w.projection.tick(whole = true).refused shouldBe None
+    w.projection.tickWhole().refused shouldBe None
     w.suspected.size shouldBe 2
   }
 
@@ -488,13 +488,13 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), programme.keys.toSeq, clock, matched)
     w.scrape(programme)
     w.projection.tick()
-    w.projection.tick(whole = true)
+    w.projection.tickWhole()
     w.retriggered.clear()
     w.scrape(Map(KinoApollo -> Seq(film(KinoApollo, "Lalka", Some(2026), 4).copy(director = Seq("Wojciech Has")))))
-    w.projection.tick(whole = true)
+    w.projection.tickWhole()
     w.retriggered.filter(_._2.contains(services.movies.RetriggerKind.FilmwebRating)).map(_._1).distinct shouldBe Seq("Lalka")
     w.retriggered.clear()
-    w.projection.tick(whole = true)
+    w.projection.tickWhole()
     w.retriggered shouldBe empty
   }
 
@@ -508,10 +508,10 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), Seq(KinoApollo), clock, matched)
     w.scrape(Map(KinoApollo -> Seq(film(KinoApollo, "Lalka", None, 4))))
     w.projection.tick()
-    w.projection.tick(whole = true)
+    w.projection.tickWhole()
     w.retriggered.clear()
     w.scrape(Map(KinoApollo -> Seq(film(KinoApollo, "Lalka", Some(2026), 4))))
-    w.projection.tick(whole = true)
+    w.projection.tickWhole()
     w.retriggered.filter(_._2.contains(services.movies.RetriggerKind.ResolveImdbId)).map(_._1).distinct shouldBe Seq("Lalka")
   }
 
@@ -534,7 +534,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
     w.repository.findAll().find(_.title == "Lalka").flatMap(_.record.tmdbId) should not be empty   // served all the same
 
     pending = false
-    w.projection.tick(whole = true)
+    w.projection.tickWhole()
     provisional.values.toSet shouldBe Set(false)
   }
 
@@ -543,7 +543,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
   "A projection whose agreement left a backlog" should "not be settled, so it is tried again" in {
     val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), programme.keys.toSeq, clock)
     w.projection.settled(ProjectionTick(None, None, 0, 0, 0, 0, None)) shouldBe true
-    w.projection.settled(ProjectionTick(None, None, 0, 0, 0, 0, None, backlog = true)) shouldBe false
+    w.projection.settled(ProjectionTick(None, None, 0, 0, 0, 0, None, agreement = ProjectionTick.Agreement.Backlog)) shouldBe false
   }
 
   /** The live alarm's input: a listing still published whose TMDB film a projection moved — lost, changed or gained — is
@@ -556,7 +556,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
       .flatMap(e => Option(e.getMDCPropertyMap.get("projection_trigger"))).distinct
     triggers(w.projection.tick()) shouldBe Seq("deploy")
     triggers(w.projection.tick()) shouldBe Seq("periodic")
-    triggers(w.projection.tick(whole = true)) shouldBe Seq("periodic")
+    triggers(w.projection.tickWhole()) shouldBe Seq("periodic")
     w.scrape(Map(KinoMuza -> Seq(film(KinoMuza, "Diuna", Some(2021), 7, 8, 9))))
     w.projection.asked(IdentityProjection.Trigger.Scrape)
     w.projection.asked(IdentityProjection.Trigger.Answer)
