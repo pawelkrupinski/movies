@@ -29,8 +29,13 @@ private[identity] object DocumentDigest {
     val stored = Await.result(collection.find(Filters.in("_id", docs.map(_._1)*)).projection(Projections.include(field))
       .batchSize(tools.MongoReplies.Default).toFuture(), timeout)
       .flatMap(d => d.get("_id").map(_.asString.getValue -> d.get(field).flatMap(BsonFields.int64))).toMap
-    val moved  = docs.filterNot { case (id, doc) => stored.get(id).flatten.contains(doc.getInt64(field).getValue) }
+    val moved  = DocumentDigest.moved(docs, stored, field)
     if (moved.nonEmpty) Await.result(collection.bulkWrite(moved.map(write.tupled)).toFuture(), timeout)
     moved.size
   }
+
+  /** Those of `docs` (id → document, digested under `field`) whose digest is not the one `stored` (id → its stored
+   *  digest, none for a document stored without one) holds: a document stored with no digest, or not at all, moved. */
+  def moved(docs: Seq[(String, BsonDocument)], stored: Map[String, Option[Long]], field: String): Seq[(String, BsonDocument)] =
+    docs.filterNot { case (id, doc) => stored.get(id).flatten.contains(doc.getInt64(field).getValue) }
 }

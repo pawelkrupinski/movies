@@ -144,7 +144,7 @@ final class IdentityStaging(docs: StagingDocuments, clock: Clock) {
 
   /** Every cluster `country` holds staging, as last published: what its worker resumes from after a restart. */
   def ofCountry(country: String): Seq[StagedCluster] = {
-    val ids = docs.index().filter(e => e.country == country && e.kind == ClusterKind).map(_.id)
+    val ids = clusterIdsOf(docs.index(), country)
     if (ids.isEmpty) Nil else docs.bodies(ids).values.toSeq.flatMap(body => Json.parse(body).asOpt[StagedCluster])
   }
 
@@ -181,6 +181,10 @@ object IdentityStaging {
     byCountry.toSeq.flatMap { case (country, entries) =>
       entries.filter(e => e.kind == BeatKind || since.get(country).forall(cursor => !e.updatedAt.isBefore(cursor))).map(_.id)
     }
+
+  /** Of the `index`'s entries, the ids of `country`'s staging clusters (not its resolutions, nor its beat). */
+  private[staging] def clusterIdsOf(index: Seq[StagingEntry], country: String): Seq[String] =
+    index.filter(e => e.country == country && e.kind == ClusterKind).map(_.id)
 
   /** Every country's part, by country, from its entries and the `bodies` read of [[wantedIds]]. */
   private[staging] def partsOf(byCountry: Map[String, Seq[StagingEntry]], bodies: Map[String, String], since: Map[String, Instant]): Seq[StagingCountry] =

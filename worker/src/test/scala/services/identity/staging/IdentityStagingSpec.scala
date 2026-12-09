@@ -17,6 +17,14 @@ class IdentityStagingSpec extends AnyFlatSpec with Matchers {
     Seq(StagedQuestion("FamilySearch", "imdb", s"imdb|title|Film $key", StagedQuestion.NotAttempted)), 1, 0, since = clock.millis())
   private def beat(staging: Int) = StagingBeat(clock.millis(), staging, staging, 0, Map("FamilySearch" -> staging), staging)
 
+  "A country's staging clusters" should "be its cluster entries alone: no other country's, no resolution, no beat" in {
+    val at    = clock.instant()
+    val index = Seq(StagingEntry("pl|c|a", "pl", "cluster", at), StagingEntry("pl|r|a", "pl", "resolved", at),
+      StagingEntry("pl|beat", "pl", "beat", at), StagingEntry("uk|c|b", "uk", "cluster", at))
+    IdentityStaging.clusterIdsOf(index, "pl") shouldBe Seq("pl|c|a")
+    IdentityStaging.clusterIdsOf(index, "de") shouldBe Nil
+  }
+
   "The staging store" should "hand back what a country published, every country at once, its beat included" in {
     val staging = store()
     staging.publish("pl", Seq(cluster("a"), cluster("b")), Nil, beat(2))
