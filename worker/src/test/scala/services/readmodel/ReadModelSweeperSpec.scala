@@ -27,7 +27,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   // that removes deleted/re-keyed rows WITHOUT re-projecting anything.
   "pruneOrphans" should "prune a vanished film WITHOUT re-projecting live rows" in {
     val Swept(repository, rm, _, projector, sweeper) = sweptOver()
-    repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
+    seedFoo(repository)
     sweeper.reconcile()                     // full sweep: projects Foo
     rm.movieUpserts should have size 1
     // A live row's metadata changes: the CHEAP prune must NOT re-project it — that's
@@ -58,9 +58,9 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
         complete
       }
     }
-    repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
+    seedFoo(repository)
     val projector = projectorOver(repository, rm)
-    val sweeper = ReadModelSweeper(projector.projection)
+    val sweeper = sweeperOf(projector)
     sweeper.reconcile()
     val cards = rm.findAllMovieIds().toSet
     sweeper.pruneOrphans()
@@ -237,7 +237,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   "the prune sweep" should "re-project a row written after the movies cursor's last delivery" in {
     val clock = movableClock()
     val Swept(repository, rm, m, _, sweeper) = sweptOver(repositoryOn(clock))
-    repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))   // delivered at t0
+    seedFoo(repository)   // delivered at t0
     sweeper.reconcile()
     rm.movieUpserts should have size 1
 
@@ -294,7 +294,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   it should "catch up a row stamped before the last catch-up's floor but written after its scan" in {
     val clock = movableClock()
     val Swept(repository, rm, m, _, sweeper) = sweptOver(repositoryOn(clock))
-    repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
+    seedFoo(repository)
     sweeper.reconcile()
     clock.advanceSeconds(60)
     repository.changeStreamLiveness.watching(ChangeStreamLiveness.Movies)
@@ -328,7 +328,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   it should "not count an overlap row whose delivered event is still waiting to be applied" in {
     val clock = movableClock()
     val Swept(repository, rm, m, _, sweeper) = sweptOver(repositoryOn(clock))
-    repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
+    seedFoo(repository)
     sweeper.reconcile()
     val liveness = repository.changeStreamLiveness
     liveness.watching(ChangeStreamLiveness.Movies)
@@ -372,8 +372,8 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   it should "not re-project a changed row the cursor did deliver" in {
     val (projector, repository, rm) = fixture()
     val projectorBoot = new ReadModelBoot(projector, ReadModelProjectorFixtures.scheduler())
-    val sweeper = ReadModelSweeper(projector.projection)
-    repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
+    val sweeper = sweeperOf(projector)
+    seedFoo(repository)
     sweeper.reconcile()
     projectorBoot.start(sweeper)                                        // subscribed: the next write is DELIVERED
     try {
@@ -389,7 +389,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   // reconcile() (the seed/backfill path) records nothing; every sweep row is kind=prune.
   "the reconcile-sweep metric" should "meter only the prune sweep, never the reproject seed" in {
     val Swept(repository, rm, m, _, sweeper) = sweptOver()
-    repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
+    seedFoo(repository)
     sweeper.reconcile()                                    // seed Foo — NOT metered
     m.sweeps shouldBe empty
     sweeper.pruneOrphans()                                 // nothing to prune (Foo live) → no-op

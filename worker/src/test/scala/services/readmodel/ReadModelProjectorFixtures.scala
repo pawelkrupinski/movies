@@ -2,6 +2,7 @@ package services.readmodel
 
 import models._
 import services.movies.InMemoryMovieRepository
+import tools.SpecClock.given
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.time.LocalDateTime
@@ -25,6 +26,19 @@ trait ReadModelProjectorFixtures {
   // film passes its own.
   protected def record(rating: Option[Double], showtimes: Seq[Showtime], tmdbId: Int = 1): MovieRecord =
     MovieRecord(imdbRating = rating, tmdbId = Some(tmdbId), data = Map[Source, SourceData](Multikino -> slot(showtimes)))
+
+  /** Foo, rated 8.0, showing at Multikino on the 12th. */
+  protected def seedFoo(repository: InMemoryMovieRepository): Unit =
+    repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
+
+  /** [[seedFoo]], and Bar (tmdbId 2, rated 7.0) showing at Multikino on the 13th. */
+  protected def seedFooAndBar(repository: InMemoryMovieRepository): Unit = {
+    seedFoo(repository)
+    repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
+  }
+
+  /** The sweeper over `projector`'s projection. */
+  protected def sweeperOf(projector: ReadModelProjector): ReadModelSweeper = ReadModelSweeper(projector.projection)
 
   /** Foo (tmdbId 1) as each venue screens it, one showtime at the time given. */
   protected def fooAcross(venues: (Source, String)*): MovieRecord =
