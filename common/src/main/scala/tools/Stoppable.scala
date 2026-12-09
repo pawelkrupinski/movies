@@ -12,5 +12,5 @@ trait Stoppable {
 
   /** Stop, finishing within `budget` — what is left of the root's stop grace. A service whose
    *  stop drains a backlog overrides this to bound the drain; the rest need not. */
-  def stopWithin(@unused budget: FiniteDuration): Unit = stop()
+  def stopWithin(@unused budget: FiniteDuration): Unit = stop() // default ignores the budget: only overriders bound a drain
 }

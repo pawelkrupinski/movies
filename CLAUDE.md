@@ -598,6 +598,12 @@ passed, `TimeUnit.X.sleep(…)`, in ANY tree, tests and programs too -- has a ro
 takes the root's `sleep` (`tools.Sleep`, the one adapter) or waits on an event (a scheduler's tick, a latch, a queue); a
 pacer facing a queue task turns a long wait back (`tools.HostWait`) so the task defers. A new sleep with no row or past
 its row fails the push; a row added or loosened needs `Design: <why>`; a fall lowers its row.
+**Unused code fails the build, and a silenced warning says why** (the owner, 2026-12-09: "add ratchets and start fixing the code"):
+`-Wunused:all` with `-Werror` (`build.sbt`) already refuses any unused import, local, private, parameter or implicit, 0 today; the
+one way around it is an `@unused` or `@nowarn`, so every one in production Scala (`*/src/main/scala`) carries a why of 3+ words as a
+comment on its line or the line above, or the `nosync` check refuses it (`unexplained-suppression`, limit 0, no row, no trailer):
+`def stopWithin(@unused budget: FiniteDuration): Unit = stop() // default ignores the budget: only overriders bound a drain`.
+Twirl views and `-Wconf` rules in `build.sbt` are not measured.
 **Avoid**, beside it: `@volatile` as hand-rolled coordination (use `Atomic*`); hand-rolled `Thread.sleep` loops and
 `new Thread` (a `ScheduledExecutorService`, a `DelayQueue`, a blocking poll with a timeout); a shared mutable `var` or
 mutable collection reachable from two threads; check-then-act on a concurrent map (`putIfAbsent` / `compute` / `merge`);

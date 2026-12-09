@@ -121,6 +121,7 @@ sealed abstract class City(
  *  generated [[PolishPage]]. The 41 are declared in `MajorPolishCities.scala`, where
  *  `data/pl/scripts/build_pages.py` reads them; not `sealed`, so they can sit there, but its
  *  constructor is the package's alone. */
+// Shadowing is deliberate: the 41 cities pass `slug = ..., lat = ...` by name (read by build_pages.py), so the parameters keep City's names
 @annotation.nowarn("msg=shadows field")
 abstract class MajorPolishCity private[models] (slug: String, labels: CityLabels, lat: Double, lon: Double)
   extends City(slug, labels, lat, lon, TimeZones.Poland) {

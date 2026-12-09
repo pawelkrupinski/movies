@@ -34,7 +34,7 @@ trait FamilyAnswers {
   def record(id: String): Answer[Option[SourceRecord]]
   /** The films the family's site lists a venue screening ([[VenueListings]]): its own programme of the venue, else its
    *  town's; `Known(Nil)` for a family that lists no programmes. */
-  def showing(@unused venue: String): Answer[Seq[Showing]] = Answer.Known(Nil)
+  def showing(@unused venue: String): Answer[Seq[Showing]] = Answer.Known(Nil) // default: a family that lists no programmes
   /** Is there an answer to `question` (`title|<text>`, `director|<name>`, `record|<id>`, `showing|<venue>`), and is it
    *  still fresh? A stale one is read all the same, and asked again; a missing one is a gap. */
   def fresh(question: String): Boolean = true

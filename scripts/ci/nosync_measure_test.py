@@ -84,6 +84,35 @@ class NosyncMeasureTest(unittest.TestCase):
                 "Thread.currentThread().interrupt()\nowner.get eq Thread.currentThread\nnames.add(Thread.currentThread.getName)\n")
         self.assertEqual(3, measure.count_of("thread-local", "x/src/main/A.scala", text))
 
+    MAIN = "common/src/main/scala/tools/A.scala"
+
+    def test_a_suppression_with_no_why_counts_in_production_scala(self) -> None:
+        text = "def a(@unused x: Int) = 1\n@nowarn(\"id=E235\")\ndef b = 1\n@annotation.nowarn\ndef c = 1\n"
+        self.assertEqual(3, measure.count_of("unexplained-suppression", self.MAIN, text))
+
+    def test_a_why_on_the_same_line_or_the_line_above_explains_it(self) -> None:
+        text = ("def a(@unused x: Int) = 1 // a hook: subclasses override it and read the argument\n"
+                "// Catching Throwable is the point here: the boundary logs and rethrows nothing\n@nowarn(\"id=E235\")\ndef b = 1\n"
+                "/** A default for overriders; they use the parameter. */\ndef c(@unused y: Int) = 1\n")
+        self.assertEqual(0, measure.count_of("unexplained-suppression", self.MAIN, text))
+
+    def test_a_blank_line_or_code_above_is_no_why(self) -> None:
+        text = "// about something else\n\n@nowarn\ndef a = 1\nval b = 2\n@unused val c = 3\n"
+        self.assertEqual(2, measure.count_of("unexplained-suppression", self.MAIN, text))
+
+    def test_a_token_of_a_comment_is_no_why(self) -> None:
+        self.assertEqual(1, measure.count_of("unexplained-suppression", self.MAIN, "// TODO\n@unused val a = 1\n"))
+
+    def test_an_import_a_comment_or_a_string_is_no_suppression(self) -> None:
+        text = 'import scala.annotation.{nowarn, unused}\n// @unused a\nval s = "@nowarn"\n'
+        self.assertEqual(0, measure.count_of("unexplained-suppression", self.MAIN, text))
+
+    def test_only_production_scala_is_held(self) -> None:
+        text = "@unused val a = 1\n"
+        self.assertEqual([0, 0, 0, 1], [measure.count_of("unexplained-suppression", p, text) for p in
+                                        ("common/src/test/scala/A.scala", "a/src/it/scala/A.scala", "x/src/main/java/A.java",
+                                         "worker/src/main/scala/A.scala")])
+
     def test_every_jvm_suffix_is_held(self) -> None:
         self.assertEqual([True, True, True, True, False], [measure.holds(p) for p in ("a.scala", "a.kt", "a.kts", "a.java", "a.py")])
 

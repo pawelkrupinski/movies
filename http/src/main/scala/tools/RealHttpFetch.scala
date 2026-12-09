@@ -129,7 +129,7 @@ class RealHttpFetch(
   private def withProxyCredentials(builder: HttpRequest.Builder): HttpRequest.Builder =
     proxy.fold(builder)(p => builder.setHeader("Proxy-Authorization", p.basicCredentials))
 
-  protected def decorateBuilder(builder: HttpRequest.Builder, @unused url: String): HttpRequest.Builder = builder
+  protected def decorateBuilder(builder: HttpRequest.Builder, @unused url: String): HttpRequest.Builder = builder // hook: subclasses read the url, the default decorates nothing
 }
 
 /** A page body and the URL it was finally served from, after redirects. */
