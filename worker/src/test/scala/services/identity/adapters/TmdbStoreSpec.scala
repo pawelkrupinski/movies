@@ -30,6 +30,14 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   private val film = 1018
   private val language = "pl-PL"
 
+  /** The one listing the model specs resolve: Multikino's "Lalka" (2025), one showtime. */
+  private def lalkaAtMultikino: Seq[Listing] = {
+    import models.{Movie, CinemaMovie, Multikino, Showtime}
+    Listing.distinct(Listing.all(Seq(Multikino -> Seq(CinemaMovie(Movie("Lalka", releaseYear = Some(2025)), Multikino, None,
+      Some("Multikino/Lalka"), None, Nil, Nil, Seq(Showtime(java.time.LocalDateTime.of(2026, 10, 1, 18, 0), None))))),
+      services.movies.SingleCountryNormalizer.titleNormalizer))
+  }
+
   private final class World {
     val clock   = new MutableClock(TestWiring.FixedInstant)
     val docs    = new InMemoryTmdbDocuments
@@ -180,12 +188,9 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
   }
 
   "a model over the store" should "take up with every question a gap, decide once the fill's answers are normalized in, and sleep through popularity drift" in {
-    import models.{Movie, CinemaMovie, Multikino, Showtime}
     val w        = new World
     val reads    = new ObservationReads
-    val titles   = services.movies.SingleCountryNormalizer.titleNormalizer
-    val listings = Listing.distinct(Listing.all(Seq(Multikino -> Seq(CinemaMovie(Movie("Lalka", releaseYear = Some(2025)), Multikino, None,
-      Some("Multikino/Lalka"), None, Nil, Nil, Seq(Showtime(java.time.LocalDateTime.of(2026, 10, 1, 18, 0), None))))), titles))
+    val listings = lalkaAtMultikino
     val (service, model) = modelOver(w, reads, listings, new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, reads))
     service.takeUp()
     model().decisions.flatMap(_.film) shouldBe empty
@@ -220,12 +225,9 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
    *  and Odeon Cabot Circus's "The Hunger Games: Catching Fire (2026)" took Sunrise on the Reaping (Main #2712, #2716,
    *  #2717). A filing by a question the model still holds unanswered wakes it. */
   "a record filed by its own question's ask elsewhere" should "still be read by the model that holds it as a gap" in {
-    import models.{Movie, CinemaMovie, Multikino, Showtime}
     val w        = new World
     val reads    = new ObservationReads
-    val titles   = services.movies.SingleCountryNormalizer.titleNormalizer
-    val listings = Listing.distinct(Listing.all(Seq(Multikino -> Seq(CinemaMovie(Movie("Lalka", releaseYear = Some(2025)), Multikino, None,
-      Some("Multikino/Lalka"), None, Nil, Nil, Seq(Showtime(java.time.LocalDateTime.of(2026, 10, 1, 18, 0), None))))), titles))
+    val listings = lalkaAtMultikino
     val (search, records) = lalka(popularity = 12.4).partition(_._1.contains("/search/"))
     search.foreach { case (u, b) => w.normalizer.filed("GET", u, Success(b)) }   // the search answered, no record yet
     val (service, model) = modelOver(w, reads, listings, new StoredTmdbLookups(w.store, language, UnansweredTmdbLookups, reads))
@@ -247,12 +249,9 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
    *  TMDB back, a family's round asks them live for itself (`CandidateGeneration.records`), its own filings -- and reads
    *  them back after those filings. The corpus still holds `Failed`: the drain must read the records the round filed. */
   "a record given up on in an outage and filed by another round once TMDB is back" should "reach the model's take" in {
-    import models.{Movie, CinemaMovie, Multikino, Showtime}
     val w        = new World
     val reads    = new ObservationReads
-    val titles   = services.movies.SingleCountryNormalizer.titleNormalizer
-    val listings = Listing.distinct(Listing.all(Seq(Multikino -> Seq(CinemaMovie(Movie("Lalka", releaseYear = Some(2025)), Multikino, None,
-      Some("Multikino/Lalka"), None, Nil, Nil, Seq(Showtime(java.time.LocalDateTime.of(2026, 10, 1, 18, 0), None))))), titles))
+    val listings = lalkaAtMultikino
     val (search, records) = lalka(popularity = 12.4).partition(_._1.contains("/search/"))
     search.foreach { case (u, b) => w.normalizer.filed("GET", u, Success(b)) }    // the search answered before the outage
     val down = new java.util.concurrent.atomic.AtomicBoolean(true)
@@ -498,12 +497,9 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
    *  Germany sample, 2026-10-14; ~38 s of a Germany boot). A filing wakes the questions that read the document before
    *  it was filed, never the one that filed it and has read it since. */
   "a take-up that fills its own gaps live" should "decide once, and leave its first drain nothing to resolve again" in {
-    import models.{Movie, CinemaMovie, Multikino, Showtime}
     val w        = new World
     val reads    = new ObservationReads
-    val titles   = services.movies.SingleCountryNormalizer.titleNormalizer
-    val listings = Listing.distinct(Listing.all(Seq(Multikino -> Seq(CinemaMovie(Movie("Lalka", releaseYear = Some(2025)), Multikino, None,
-      Some("Multikino/Lalka"), None, Nil, Nil, Seq(Showtime(java.time.LocalDateTime.of(2026, 10, 1, 18, 0), None))))), titles))
+    val listings = lalkaAtMultikino
     val live = new LiveTmdb(w, popularity = 12.4)
     val (service, model) = modelOver(w, reads, listings, new StoredFirstLookups(new StoredTmdbLookups(w.store, language,
         UnansweredTmdbLookups, reads), _ => live, w.clock))
