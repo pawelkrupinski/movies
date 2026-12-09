@@ -353,9 +353,9 @@ class MongoSlotsRepository(
       // The caller's read when it has one — `MovieRepository.upsert` reads these rows to
       // decide whether to write at all, so making this read them again was a duplicated
       // full-film read on the hottest write path in the system.
-      val (current, readComplete) = stored.map(_ -> true).getOrElse(SlotKeyed.rowsOrNone(findForFilmChecked(filmId)))
+      val (current, read) = stored.map(_ -> FilmRowsRead.Seen).getOrElse(SlotKeyed.rowsOrNone(findForFilmChecked(filmId)))
       val writable = roster.writable(SlotsRepository.Collection, filmId, current, slots)
-      val changed  = SlotKeyed.changedRows(current, readComplete, writable).toSeq.map { case (k, sd) => StoredSlotDto.of(filmId, k, sd, at) }
+      val changed  = SlotKeyed.changedRows(current, read, writable).toSeq.map { case (k, sd) => StoredSlotDto.of(filmId, k, sd, at) }
       replaceFilmRows(c, filmId, changed, keep = slots.keySet)
       WriteOutcome.Written
     }

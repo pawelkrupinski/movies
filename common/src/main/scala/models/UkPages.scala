@@ -11,12 +11,12 @@ package models
  *  [[Row]] that `City.ukPages` builds. */
 private[models] object UkPages {
 
-  /** A page. `multiTown` pages are named "X area"; `towns` is the town the page
+  /** A page. `TownCluster` pages are named "X area"; `towns` is the town the page
    *  is named after, then the rest of its towns. */
   final case class Row(slug: String, name: String, lat: Double, lon: Double, nation: String, county: String,
-                       multiTown: Boolean, towns: Seq[String], cinemas: Seq[Cinema]) {
+                       span: PageSpan, towns: Seq[String], cinemas: Seq[Cinema]) {
     /** The page's name: the town, or "<town> area" for a cluster of towns. */
-    def nominative: String = if (multiTown) s"$name area" else name
+    def nominative: String = if (span == PageSpan.TownCluster) s"$name area" else name
   }
 
   private val Dir = "generated/uk-pages"
@@ -27,7 +27,7 @@ private[models] object UkPages {
   /** Every page, London first; a venue key the roster lacks fails here ([[UkRoster.apply]]). */
   private val pages: Seq[Row] = GeneratedTable.rows(s"$Dir/pages.tsv").map {
     case Seq(slug, name, lat, lon, nation, county, multiTown, towns, cinemas) =>
-      Row(slug, name, lat.toDouble, lon.toDouble, nation, county, multiTown.toBoolean, GeneratedTable.list(towns),
+      Row(slug, name, lat.toDouble, lon.toDouble, nation, county, PageSpan.fromCell(multiTown), GeneratedTable.list(towns),
           GeneratedTable.list(cinemas).map(UkRoster(_)))
     case row => throw new IllegalStateException(s"$Dir/pages.tsv: a row of ${row.size} cells, not 9: ${row.mkString(" | ")}")
   }

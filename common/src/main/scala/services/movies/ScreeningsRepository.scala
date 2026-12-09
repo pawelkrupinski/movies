@@ -304,10 +304,10 @@ class MongoScreeningsRepository(
       // The DELETE vector is unaffected: it is derived from `slots.keySet` (what the film
       // should end up with), never from the subset being written, so a row that is correct and
       // therefore skipped is still a row this call keeps.
-      val (current, readComplete) = stored.map(_ -> true).getOrElse(SlotKeyed.rowsOrNone(findListedForFilmChecked(filmId)))
+      val (current, read) = stored.map(_ -> FilmRowsRead.Seen).getOrElse(SlotKeyed.rowsOrNone(findListedForFilmChecked(filmId)))
       // The rows as they will stand, after the read of those they replace.
       if (slots.isEmpty) forget(Seq(filmId)) else learn(filmId, slots.values.map(_.showtimes))
-      val changed = ScreeningsSplit.changedSlots(current, readComplete,
+      val changed = ScreeningsSplit.changedSlots(current, read,
         roster.writable(ScreeningsRepository.Collection, filmId, current, slots))
       // The SKIP is counted here and the WRITE is counted after the bulkWrite returns, which is
       // not fussiness: a failed bulkWrite leaves this block as a `WriteOutcome.Failed`, so counting

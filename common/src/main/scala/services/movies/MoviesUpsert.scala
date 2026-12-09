@@ -42,20 +42,20 @@ object MoviesUpsert {
 
   /**
    * @param restitched      the record's slots after the screenings re-stitch
-   * @param slotsLanded     whether `movie_slots` now holds those slots (or already did)
+   * @param slotsWrite     the `movie_slots` write: `Written` when it now holds those slots (or already did)
    * @param slotsForStorage the repository's [[MovieRepository.slotsForStorage]] — the slot
    *                        map `movies` may carry when the slots have NOT landed
    * @param stored          the `movies` row as read: `Success(None)` is "no such document",
    *                        `Failure` is "could not look" — and the two are NOT the same thing
    * @param now             the `updatedAt` to stamp
    */
-  def plan(id: String, key: String, record: MovieRecord, restitched: Map[Source, SourceData], slotsLanded: Boolean,
+  def plan(id: String, key: String, record: MovieRecord, restitched: Map[Source, SourceData], slotsWrite: Option[WriteOutcome],
            slotsForStorage: Map[Source, SourceData] => Map[Source, SourceData],
            stored: Try[Option[StoredMovieDto]], now: Instant): Plan = {
     // Under the read-split `movies` carries no showtimes (they go to `screenings`), and
     // once the slots have landed it carries no sourceData either — which is what shrinks
     // the document the change stream re-decodes on every write.
-    val dataForMovies = if (slotsLanded) Map.empty[Source, SourceData] else slotsForStorage(restitched)
+    val dataForMovies = if (slotsWrite.contains(WriteOutcome.Written)) Map.empty[Source, SourceData] else slotsForStorage(restitched)
     val document      = StoredMovieDto.fromDomain(id, key, record.copy(data = dataForMovies), now)
     // The timestamp is normalised away before comparing: `updatedAt` is stamped
     // `Instant.now()` on every call, so comparing it would make every document differ and

@@ -108,7 +108,7 @@ class TaskWorker(
   // The task each worker holds while its handler runs: what `stop()` hands back if the handler outlives the grace.
   private val inFlight = new java.util.concurrent.ConcurrentHashMap[WorkerId, Task]()
   // Set by `stop()` alone: a worker driven without `start()` (a test's `claimAndRun`) is not stopping.
-  private val stopping = new AtomicBoolean(false)
+  private val pool = new java.util.concurrent.atomic.AtomicReference[PoolState](PoolState.Running)
   // Written by `start()`, read by `stop()` on another thread.
   private val workers = new java.util.concurrent.atomic.AtomicReference[Option[java.util.concurrent.ScheduledExecutorService]](None)
   // Decouples the change-stream producer from the worker threads: producers ring,
@@ -199,7 +199,7 @@ class TaskWorker(
         doorbell.ring()
         observer.onStarted(task)          // claimed and kicked off
         inFlight.put(workerId, task)
-        try dispatch.run(task, workerId, stopping.get)
+        try dispatch.run(task, workerId, pool.get)
         finally inFlight.remove(workerId, task)
     }
 
@@ -212,7 +212,7 @@ class TaskWorker(
    *  off as failures (prod PL 2026-10-04: three tasks held by a pod gone since 22:08 until 22:13). The queue's ownership
    *  guard turns a late completion from a handler that outlived the grace into a no-op. */
   override def stop(): Unit = {
-    stopping.set(true)
+    pool.set(PoolState.Stopping)
     running.set(false)
     watchHandle.get.foreach(h => Try(h.close()))
     leases.stop()                  // the reap, and every hold's pending ring with it
@@ -225,7 +225,7 @@ class TaskWorker(
     // A task is handed back only by whoever takes it out of `inFlight`: a handler that returned meanwhile took its own.
     val held = inFlight.asScala.toSeq.filter { case (workerId, task) => inFlight.remove(workerId, task) }
     held.foreach { case (workerId, task) =>
-      Try(queue.release(task.id, workerId, Some("the worker stopped"), notBefore = None, refundAttempt = true))
+      Try(queue.release(task.id, workerId, Some("the worker stopped"), notBefore = None, refundAttempt = AttemptRefund.Refund))
     }
     if (held.nonEmpty) logger.info(s"TaskWorker stopped: handed back ${held.size} task(s) still running after ${stopGrace.toSeconds}s")
     ()

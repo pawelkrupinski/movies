@@ -68,7 +68,7 @@ final class StitchedCorpusScan(movies: => Option[MongoCollection[StoredMovieDto]
           slotRows.getOrElse(FilmId(dto._id), Map.empty)))))
       }
     }
-    timing.report(films, wholeCorpus = filter.toBsonDocument.isEmpty)
+    timing.report(films, filter)
     moviesComplete.andThen(tools.ScanOutcome.of(sideReadsComplete, "a side-collection read failed for a page of films"))
   }
 
@@ -96,11 +96,11 @@ final class StitchedCorpusScan(movies: => Option[MongoCollection[StoredMovieDto]
 
     /** A whole-corpus scan (the hydrate, the backstop rehydrate) at info; a catch-up's
      *  updated-since slice, which runs on every read-model sweep, only at debug. */
-    def report(films: Int, wholeCorpus: Boolean): Unit = {
+    def report(films: Int, filter: Bson): Unit = {
       val line = s"MovieRepository.scanStitched: $films film(s) in ${wall.millis}ms — slot reads " +
         s"${slotReads.elapsed.toMillis}ms, screening reads ${screeningReads.elapsed.toMillis}ms (alongside), " +
         s"stitch ${stitching.elapsed.toMillis}ms over ${stitching.count} page(s)."
-      if (wholeCorpus) logger.info(line) else logger.debug(line)
+      if (filter.toBsonDocument.isEmpty) logger.info(line) else logger.debug(line)
     }
   }
 

@@ -310,10 +310,10 @@ class WebReadModel(
   /** Stream every served screening over the live rows — but none the streams applied meanwhile —
    *  and, on a complete read, evict the ones it did not see: whether that read was complete. */
   private def reloadScreenings(during: WebReadModel.Streamed): Boolean = {
-    val sweep    = new ScreeningSweep(during)
-    val complete = reader.foreachServedScreening(sweep.accept).isComplete
-    sweep.conclude(complete)
-    complete
+    val sweep = new ScreeningSweep(during)
+    val scan  = reader.foreachServedScreening(sweep.accept)
+    sweep.conclude(scan)
+    scan.isComplete
   }
 
   /** One streamed screenings read: each row written over the live ones as it arrives (none a stream applied meanwhile),
@@ -331,8 +331,8 @@ class WebReadModel(
       nextFilmCities.computeIfAbsent(s.filmId, _ => new java.util.HashSet[String]()).add(s.city)
     }
 
-    def conclude(complete: Boolean): Unit =
-      if (complete) {
+    def conclude(scan: tools.ScanOutcome): Unit =
+      if (scan.isComplete) {
         // A bucket left empty stays: removing it would race a stream apply already holding it.
         byCity.forEach { (city, bucket) =>
           val seen = Option(seenByCity.get(city)).getOrElse(java.util.Collections.emptySet[String]())

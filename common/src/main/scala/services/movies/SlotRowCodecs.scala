@@ -79,7 +79,7 @@ private[movies] object StreamingScreeningsCodec extends Codec[StoredScreeningsDt
     }
 
     def result: StoredScreeningsDto = {
-      BsonReads.require(keyed && sawShowtimes, "StoredScreeningsDto", id)
+      if (!(keyed && sawShowtimes)) BsonReads.missingRequired("StoredScreeningsDto", id)
       StoredScreeningsDto(id, FilmId(filmId), slotKey, ShowtimeCodec.completed(showtimes.result(), urlPrefix), updatedAt, listingKey)
     }
   }
@@ -108,7 +108,7 @@ private[movies] object StreamingSlotCodec {
     }
 
     def result: StoredSlotDto = {
-      BsonReads.require(keyed && slot != null, "StoredSlotDto", id)
+      if (!(keyed && slot != null)) BsonReads.missingRequired("StoredSlotDto", id)
       StoredSlotDto(id, FilmId(filmId), slotKey, slot, updatedAt, listingKey)
     }
   }

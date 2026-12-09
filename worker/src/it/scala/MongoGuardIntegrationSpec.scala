@@ -30,7 +30,7 @@ class MongoGuardIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAnd
 
   "MongoGuard" should "land over the row as read, sub-documents compared whole" in {
     await(collection.insertOne(Document("_id" -> "a", "v" -> 1, "sub" -> Document("x" -> 1, "y" -> "z"))).toFuture())
-    MongoGuard.updateIfUnchanged(collection, guard("a", read("a")), bump, 10.seconds, insert = false) shouldBe true
+    MongoGuard.updateIfUnchanged(collection, guard("a", read("a")), bump, 10.seconds, absent = MongoGuard.AbsentRow.StayDeleted) shouldBe true
     read("a").map(_.getInt32("v").getValue) shouldBe Some(2)
   }
 
@@ -38,19 +38,19 @@ class MongoGuardIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAnd
     await(collection.insertOne(Document("_id" -> "b", "v" -> 1)).toFuture())
     val asRead = read("b")
     await(collection.updateOne(Filters.eq("_id", "b"), Updates.set("v", 7)).toFuture())
-    MongoGuard.updateIfUnchanged(collection, guard("b", asRead), bump, 10.seconds, insert = true) shouldBe false
+    MongoGuard.updateIfUnchanged(collection, guard("b", asRead), bump, 10.seconds, absent = MongoGuard.AbsentRow.Create) shouldBe false
     read("b").map(_.getInt32("v").getValue) shouldBe Some(7)
   }
 
   it should "miss, not fail, when a row absent at the read was created since" in {
     val asRead = read("c")
     await(collection.insertOne(Document("_id" -> "c", "v" -> 3)).toFuture())
-    MongoGuard.updateIfUnchanged(collection, guard("c", asRead), bump, 10.seconds, insert = true) shouldBe false
+    MongoGuard.updateIfUnchanged(collection, guard("c", asRead), bump, 10.seconds, absent = MongoGuard.AbsentRow.Create) shouldBe false
     read("c").map(_.getInt32("v").getValue) shouldBe Some(3)
   }
 
   it should "create a row absent at the read when told it may" in {
-    MongoGuard.updateIfUnchanged(collection, guard("d", read("d")), Updates.set("v", 1), 10.seconds, insert = true) shouldBe true
+    MongoGuard.updateIfUnchanged(collection, guard("d", read("d")), Updates.set("v", 1), 10.seconds, absent = MongoGuard.AbsentRow.Create) shouldBe true
     read("d").map(_.getInt32("v").getValue) shouldBe Some(1)
   }
 
@@ -58,7 +58,7 @@ class MongoGuardIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAnd
     await(collection.insertOne(Document("_id" -> "e", "v" -> 1)).toFuture())
     val asRead = read("e")
     await(collection.deleteOne(Filters.eq("_id", "e")).toFuture())
-    MongoGuard.replaceIfUnchanged(collection, guard("e", asRead), Document("_id" -> "e", "v" -> 2), 10.seconds, insert = false) shouldBe false
+    MongoGuard.replaceIfUnchanged(collection, guard("e", asRead), Document("_id" -> "e", "v" -> 2), 10.seconds, absent = MongoGuard.AbsentRow.StayDeleted) shouldBe false
     read("e") shouldBe None
   }
 }

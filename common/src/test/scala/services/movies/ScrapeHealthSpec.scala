@@ -41,19 +41,15 @@ class ScrapeHealthSpec extends AnyFlatSpec with Matchers {
     ScrapeHealth.isRewire(stored = Some("filmweb.pl/cinema/2352"), current = None) shouldBe false
   }
 
-  "the breadth guard" should "trust a caller that says the listing is short" in {
-    ScrapeHealth.looksPartial(knownSlots = 2, batchSlots = 2, listingIsComplete = false) shouldBe true
-  }
-
-  it should "infer a partial scrape from an implausible shrink of a big board" in {
-    ScrapeHealth.looksPartial(knownSlots = 20, batchSlots = 9, listingIsComplete = true) shouldBe true
-    ScrapeHealth.looksPartial(knownSlots = 20, batchSlots = 10, listingIsComplete = true) shouldBe false
+  "the breadth guard" should "infer a partial scrape from an implausible shrink of a big board" in {
+    ScrapeHealth.looksPartial(knownSlots = 20, batchSlots = 9) shouldBe true
+    ScrapeHealth.looksPartial(knownSlots = 20, batchSlots = 10) shouldBe false
   }
 
   it should "never infer one from a small venue's ordinary swing" in {
     // 7 -> 5, a drop of 2 — the biggest UNGUARDED drop seen across 68 real small
     // venues over 2026-09-03..09-08 was 2 (Kino Forum, 8 -> 6).
-    ScrapeHealth.looksPartial(knownSlots = ScrapeHealth.MinSlotsForShrinkGuard - 1, batchSlots = 5, listingIsComplete = true) shouldBe false
+    ScrapeHealth.looksPartial(knownSlots = ScrapeHealth.MinSlotsForShrinkGuard - 1, batchSlots = 5) shouldBe false
   }
 
   it should "still catch a small venue's near-total collapse" in {
@@ -61,7 +57,7 @@ class ScrapeHealthSpec extends AnyFlatSpec with Matchers {
     // exempt this outright (7 < 8) regardless of the ratio, and scrape-prune deleted
     // six still-screening films. The ratio here (1/7 = 0.14) would have tripped the
     // guard easily had the venue been one slot bigger.
-    ScrapeHealth.looksPartial(knownSlots = 7, batchSlots = 1, listingIsComplete = true) shouldBe true
+    ScrapeHealth.looksPartial(knownSlots = 7, batchSlots = 1) shouldBe true
   }
 
   it should "trip exactly at the absolute-drop floor, and not one slot short of it" in {
@@ -70,8 +66,8 @@ class ScrapeHealthSpec extends AnyFlatSpec with Matchers {
     // inclusive boundary above ("exactly half is not below the floor" reads the
     // other way because that one is a `<` against the ratio, not a `>=` against
     // the drop — both boundaries land ON the healthy side at the last healthy value).
-    ScrapeHealth.looksPartial(knownSlots = 7, batchSlots = 4, listingIsComplete = true) shouldBe false
-    ScrapeHealth.looksPartial(knownSlots = 7, batchSlots = 3, listingIsComplete = true) shouldBe true
+    ScrapeHealth.looksPartial(knownSlots = 7, batchSlots = 4) shouldBe false
+    ScrapeHealth.looksPartial(knownSlots = 7, batchSlots = 3) shouldBe true
   }
 
   "the breadth guard's stateful form" should "reject a tick that looks partial, and count the rejection" in {

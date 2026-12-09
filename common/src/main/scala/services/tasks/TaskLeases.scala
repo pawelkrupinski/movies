@@ -38,11 +38,16 @@ final case class TaskRowChange(
   lastError:      Option[String]          = None
 )
 
+/** Whether a release gives back the attempt the claim charged. */
+enum AttemptRefund {
+  case Refund, Keep
+}
+
 object TaskRowChange {
   /** A held task given back to waiting: eligible again at `notBefore`, the claim's attempt refunded when asked. */
-  def released(error: Option[String], notBefore: Option[Instant], refundAttempt: Boolean): TaskRowChange =
+  def released(error: Option[String], notBefore: Option[Instant], refundAttempt: AttemptRefund): TaskRowChange =
     TaskRowChange(TaskState.Waiting, lease = None, nextEligibleAt = Some(notBefore),
-      attemptsBy = if (refundAttempt) -1 else 0, lastError = error)
+      attemptsBy = if (refundAttempt == AttemptRefund.Refund) -1 else 0, lastError = error)
 }
 
 /**
@@ -109,7 +114,7 @@ final class TaskLeases(rows: TaskRows) extends Logging {
    *  one), the claim's attempt given back on `refundAttempt`, while `workerId` still holds it. The
    *  refund cannot go negative: `claim` charged at least one before the handler ran, and the
    *  ownership guard no-ops a release of a task since reaped and reclaimed. */
-  def release(id: String, workerId: WorkerId, error: Option[String], notBefore: Option[Instant], refundAttempt: Boolean): Unit =
+  def release(id: String, workerId: WorkerId, error: Option[String], notBefore: Option[Instant], refundAttempt: AttemptRefund): Unit =
     try rows.updateOne(heldBy(id, workerId), TaskRowChange.released(error, notBefore, refundAttempt))
     catch { case NonFatal(exception) => logger.warn(s"TaskQueue.release($id) failed: ${exception.getMessage}") }
 
@@ -150,7 +155,7 @@ abstract class LeasedTaskQueue extends TaskQueue {
 
   override def complete(id: String, workerId: WorkerId): Unit = leases.complete(id, workerId)
 
-  override def release(id: String, workerId: WorkerId, error: Option[String], notBefore: Option[Instant], refundAttempt: Boolean): Unit =
+  override def release(id: String, workerId: WorkerId, error: Option[String], notBefore: Option[Instant], refundAttempt: AttemptRefund): Unit =
     leases.release(id, workerId, error, notBefore, refundAttempt)
 
   override def reapExpiredLeases(now: Instant): Int = leases.reap(now)

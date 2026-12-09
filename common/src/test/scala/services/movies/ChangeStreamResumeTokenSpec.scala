@@ -97,7 +97,7 @@ class ChangeStreamResumeTokenSpec extends AnyFlatSpec with Matchers {
     val writing, release = new java.util.concurrent.CountDownLatch(1)
     val store = new ResumeTokenStore {
       def load(streamId: ChangeStreamId) = tools.ReadOutcome.none("test")
-      def save(streamId: ChangeStreamId, token: BsonDocument, synchronously: Boolean) = {
+      def save(streamId: ChangeStreamId, token: BsonDocument, mode: ResumeTokenSave) = {
         writing.countDown(); release.await(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); scala.concurrent.Future.unit
       }
       def clear(streamId: ChangeStreamId): Unit = ()
@@ -106,7 +106,7 @@ class ChangeStreamResumeTokenSpec extends AnyFlatSpec with Matchers {
     token.advance(new BsonDocument("_data", new BsonString("one")), token.generation)
     val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
     try {
-      val saving = pool.submit[Unit](() => token.save(force = true))
+      val saving = pool.submit[Unit](() => token.save(ResumeTokenSave.Now))
       writing.await(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
       // returns while the write is still held open: bounded, so a regression fails rather than hangs
       pool.submit[Unit](() => token.advance(new BsonDocument("_data", new BsonString("two")), token.generation)).get(_root_.tools.SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
@@ -150,9 +150,9 @@ class ChangeStreamResumeTokenSpec extends AnyFlatSpec with Matchers {
   }
 
   "a save" should "be due when forced, before any save, or once the throttle has passed since the last" in {
-    ChangeStreamResumeToken.due(force = true, sinceLastSaveMillis = Some(0L)) shouldBe true
-    ChangeStreamResumeToken.due(force = false, sinceLastSaveMillis = None) shouldBe true
-    ChangeStreamResumeToken.due(force = false, sinceLastSaveMillis = Some(4999L)) shouldBe false
-    ChangeStreamResumeToken.due(force = false, sinceLastSaveMillis = Some(5000L)) shouldBe true
+    ChangeStreamResumeToken.due(ResumeTokenSave.Now, sinceLastSaveMillis = Some(0L)) shouldBe true
+    ChangeStreamResumeToken.due(ResumeTokenSave.WhenDue, sinceLastSaveMillis = None) shouldBe true
+    ChangeStreamResumeToken.due(ResumeTokenSave.WhenDue, sinceLastSaveMillis = Some(4999L)) shouldBe false
+    ChangeStreamResumeToken.due(ResumeTokenSave.WhenDue, sinceLastSaveMillis = Some(5000L)) shouldBe true
   }
 }

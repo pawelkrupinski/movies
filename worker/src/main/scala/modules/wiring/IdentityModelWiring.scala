@@ -214,8 +214,8 @@ trait IdentityModelWiring { self: WorkerWiring =>
    *  the reads and writes they file answers with into one round-trip per batch
    *  (`CoalescedTmdbDocuments`), so they share connections of the pool instead of each holding one. */
   protected lazy val identityPrefetchPool: java.util.concurrent.ExecutorService =
-    managedResources.executor("identity prefetch")(tools.DaemonExecutors.boundedPool(s"identity-prefetch-${country.code}",
-      WorkerWiring.IdentityPrefetchThreads, WorkerWiring.IdentityPrefetchQueue, tools.WhenFull.RunOnCaller, virtual = true))
+    managedResources.executor("identity prefetch")(tools.DaemonExecutors.boundedVirtualPool(s"identity-prefetch-${country.code}",
+      WorkerWiring.IdentityPrefetchThreads, WorkerWiring.IdentityPrefetchQueue, tools.WhenFull.RunOnCaller))
 
   /** One daemon thread for the model: it is not thread-safe, and every event is drained on it. */
   protected lazy val identityModelScheduler: java.util.concurrent.ScheduledExecutorService =

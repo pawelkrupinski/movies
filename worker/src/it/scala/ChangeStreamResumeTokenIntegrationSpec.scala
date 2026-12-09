@@ -35,7 +35,7 @@ class ChangeStreamResumeTokenIntegrationSpec extends AnyFlatSpec with Matchers w
   it should "answer the position a save persisted" in {
     val saved = new ChangeStreamResumeToken(ChangeStreamId("saved"), new MongoResumeTokenStore(isolated.database), stopwatch = _root_.tools.Stopwatch.System)
     saved.advance(token, saved.generation)
-    saved.save(force = true)
+    saved.save(services.movies.ResumeTokenSave.Now)
     new ChangeStreamResumeToken(ChangeStreamId("saved"), new MongoResumeTokenStore(isolated.database), stopwatch = _root_.tools.Stopwatch.System).load() shouldBe ReadOutcome.Answered(token)
   }
 
@@ -46,12 +46,12 @@ class ChangeStreamResumeTokenIntegrationSpec extends AnyFlatSpec with Matchers w
     def persisted = new ChangeStreamResumeToken(ChangeStreamId("throttled"), new MongoResumeTokenStore(isolated.database), stopwatch = _root_.tools.Stopwatch.System).load()
     val later     = new BsonDocument("_data", new BsonString("826A92A31D00000104"))
     throttled.advance(token, throttled.generation)
-    throttled.save(force = false)
+    throttled.save(services.movies.ResumeTokenSave.WhenDue)
     tools.Eventually.eventually(persisted shouldBe ReadOutcome.Answered(token))
     // The window has passed on the handed stopwatch, though barely any real time has: the next save goes out.
     nanos += 5_000_000_000L
     throttled.advance(later, throttled.generation)
-    throttled.save(force = false)
+    throttled.save(services.movies.ResumeTokenSave.WhenDue)
     tools.Eventually.eventually(persisted shouldBe ReadOutcome.Answered(later))
   }
 

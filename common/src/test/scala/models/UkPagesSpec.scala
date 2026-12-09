@@ -160,7 +160,7 @@ object UkPagesSpec {
   /** Everything [[UkPages]] holds, one line a fact, in its order. */
   def dump: String = {
     def page(r: UkPages.Row): Seq[String] =
-      s"ROW ${r.slug}|${r.name}|${r.lat}|${r.lon}|${r.nation}|${r.county}|${r.multiTown}|${r.towns.mkString(";")}|${r.nominative}" +:
+      s"ROW ${r.slug}|${r.name}|${r.lat}|${r.lon}|${r.nation}|${r.county}|${r.span == PageSpan.TownCluster}|${r.towns.mkString(";")}|${r.nominative}" +:
         r.cinemas.map("  " + venueLine(_))
     (Seq("NATIONS " + UkPages.nations.mkString(";")) ++ (UkPages.london +: UkPages.rows).flatMap(page) ++
       UkPages.retired.toSeq.sorted.map { case (k, v) => s"RETIRED $k -> $v" } ++

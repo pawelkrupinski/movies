@@ -23,12 +23,17 @@ import java.util.Locale
  * once per country and iterate [[all]]. Nothing reads a global "current
  * country" — the resolved `Country` is passed down from the composition root.
  */
+/** Whether the Filmweb rating/fallback path is wired for a country. */
+enum FilmwebPath {
+  case Wired, Absent
+}
+
 sealed abstract class Country(
   val code:           String,          // ISO-ish short code, also the URL-free identifier: "pl", "uk"
   val displayName:    String,          // human label for the country switcher (native/English name)
   val language:       Locale,          // UI language + collation locale
   val mongoDb:        String,          // database name on the shared cluster
-  val filmwebEnabled: Boolean,         // is the Filmweb rating/fallback path wired for this country?
+  val filmweb:        FilmwebPath,     // is the Filmweb rating/fallback path wired for this country?
   val webOrigin:      Option[String],  // public ORIGIN of this country's deployment (scheme+host, no path, no trailing slash); None = not deployed yet
   val pathPrefix:     String,          // where the deployment is MOUNTED on that origin: "" on its own domain, "/uk" when it shares one
   val brandName:      String,          // customer-facing app name: "Kinowo" in PL, "Showtimes" elsewhere (the Polish coinage means nothing abroad)
@@ -36,6 +41,8 @@ sealed abstract class Country(
   /** The cities this country serves. Authoritative per-country list; [[City.all]]
    *  is the union across every country. */
   def cities: Seq[City]
+
+  def filmwebEnabled: Boolean = filmweb == FilmwebPath.Wired
 
   /** Public BASE URL of this country's site: origin + [[pathPrefix]], no
    *  trailing slash. `https://kinowo.net` for the country that owns a domain,
@@ -226,7 +233,7 @@ object Country {
     // Poland keeps the original database name so the existing prod deployment is
     // byte-identical — do NOT rename this to `kinowo_pl`.
     mongoDb        = "kinowo",
-    filmwebEnabled = true,
+    filmweb = FilmwebPath.Wired,
     // Poland owns its domain outright, so it is mounted at the root and its URLs
     // are byte-identical to the ones it has always served.
     webOrigin      = Some("https://kinowo.net"),
@@ -250,7 +257,7 @@ object Country {
     displayName    = "United Kingdom",
     language       = Locale.forLanguageTag("en-GB"),
     mongoDb        = "kinowo_uk",
-    filmwebEnabled = false,
+    filmweb = FilmwebPath.Absent,
     webOrigin      = Some("https://showtimes.cc"),
     pathPrefix     = "/uk",
     brandName      = "Showtimes",
@@ -281,7 +288,7 @@ object Country {
     displayName    = "Deutschland",
     language       = Locale.forLanguageTag("de-DE"),
     mongoDb        = "kinowo_de",
-    filmwebEnabled = false,
+    filmweb = FilmwebPath.Absent,
     webOrigin      = Some("https://showtimes.cc"),
     pathPrefix     = "/de",
     brandName      = "Showtimes",
@@ -314,7 +321,7 @@ object Country {
     displayName    = "United States",
     language       = Locale.forLanguageTag("en-US"),
     mongoDb        = "kinowo_us",
-    filmwebEnabled = false,
+    filmweb = FilmwebPath.Absent,
     webOrigin      = Some("https://showtimes.cc"),
     pathPrefix     = "/us",
     brandName      = "Showtimes",
@@ -352,7 +359,7 @@ object Country {
     displayName    = "España",
     language       = Locale.forLanguageTag("es-ES"),
     mongoDb        = "kinowo_es",
-    filmwebEnabled = false,
+    filmweb = FilmwebPath.Absent,
     webOrigin      = Some("https://showtimes.cc"),
     pathPrefix     = "/es",
     brandName      = "Showtimes",

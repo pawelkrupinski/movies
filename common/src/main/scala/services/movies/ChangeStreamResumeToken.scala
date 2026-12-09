@@ -88,23 +88,23 @@ class ChangeStreamResumeToken(
    *  the throttle — past each contiguous run of applied events ([[tools.AppliedPrefix]]). The generation is captured
    *  at delivery, so an event delivered before a [[clear]] cannot re-arm the token. One per cursor. */
   def acknowledgements(): BsonDocument => (() => Unit) = {
-    val prefix = new tools.AppliedPrefix((token, deliveredAt) => { advance(token, deliveredAt); save(force = false) })
+    val prefix = new tools.AppliedPrefix((token, deliveredAt) => { advance(token, deliveredAt); save(ResumeTokenSave.WhenDue) })
     token => prefix.deliver(token, generation)
   }
 
   /** The position a save would persist now — for specs. */
   private[movies] def current: Option[BsonDocument] = position.get().token
 
-  /** Persist the advanced position. `force` (clean shutdown) writes SYNCHRONOUSLY so a
+  /** Persist the advanced position. [[ResumeTokenSave.Now]] (clean shutdown) writes SYNCHRONOUSLY so a
    *  restart resumes deterministically; otherwise fire-and-forget + time-throttled. */
-  def save(force: Boolean): Unit = {
+  def save(mode: ResumeTokenSave): Unit = {
     def write(): Unit = position.get().token.foreach { token =>
-      if (ChangeStreamResumeToken.due(force, lastSave.map(_.millis))) {
+      if (ChangeStreamResumeToken.due(mode, lastSave.map(_.millis))) {
         lastSave = Some(stopwatch.start())
-        lastWrite = store.save(streamId, token, synchronously = force)
+        lastWrite = store.save(streamId, token, mode)
       }
     }
-    if (force) writes.run(write()) else writes.submit(write())
+    if (mode == ResumeTokenSave.Now) writes.run(write()) else writes.submit(write())
   }
 
   /** Drop the token so the next open starts fresh at "now" — for a too-old / invalidated
@@ -133,9 +133,16 @@ class ChangeStreamResumeToken(
         "persisted token; the backstop covers the meantime.")
 }
 
+/** When a resume-token save is made: [[Now]] (the clean shutdown's, written synchronously) or [[WhenDue]] (fire-and-forget,
+ *  once the throttle has passed). */
+enum ResumeTokenSave {
+  case Now, WhenDue
+}
+
 object ChangeStreamResumeToken {
-  /** Is a save due: a `force`d one (the clean shutdown's) always, else once the throttle has passed since the last save sent (`sinceLastSaveMillis`, none before any). */
-  def due(force: Boolean, sinceLastSaveMillis: Option[Long]): Boolean = force || sinceLastSaveMillis.forall(_ >= TokenSaveThrottleMs)
+  /** Is a save due: a [[ResumeTokenSave.Now]] one (the clean shutdown's) always, else once the throttle has passed since the last save sent (`sinceLastSaveMillis`, none before any). */
+  def due(mode: ResumeTokenSave, sinceLastSaveMillis: Option[Long]): Boolean =
+    mode == ResumeTokenSave.Now || sinceLastSaveMillis.forall(_ >= TokenSaveThrottleMs)
 
   /** The position to save and the generation (bumped by each clear) it belongs to. */
   private[movies] final case class Held(generation: Long, token: Option[BsonDocument])

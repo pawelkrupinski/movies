@@ -292,15 +292,15 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
 
   // The mode/opt-out → required policy used by Wiring.
   "MongoRequirement.of" should "require Mongo outside test mode by default" in {
-    MongoRequirement.of(testMode = false, optedOut = settings.MongoOptional(false)) shouldBe MongoRequirement.Required
+    MongoRequirement.of(mode = settings.ApplicationMode.Production, optedOut = settings.MongoOptional(false)) shouldBe MongoRequirement.Required
   }
 
   it should "never require Mongo in test mode" in {
-    MongoRequirement.of(testMode = true, optedOut = settings.MongoOptional(false)) shouldBe MongoRequirement.Optional
+    MongoRequirement.of(mode = settings.ApplicationMode.Test, optedOut = settings.MongoOptional(false)) shouldBe MongoRequirement.Optional
   }
 
   it should "let a local opt-out disable the requirement outside tests" in {
-    MongoRequirement.of(testMode = false, optedOut = settings.MongoOptional(true)) shouldBe MongoRequirement.Optional
+    MongoRequirement.of(mode = settings.ApplicationMode.Production, optedOut = settings.MongoOptional(true)) shouldBe MongoRequirement.Optional
   }
 
   // Boot-probe timeout. The old value was a hard-coded 10s; a slow/recovering

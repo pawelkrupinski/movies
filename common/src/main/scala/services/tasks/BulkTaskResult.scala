@@ -47,9 +47,9 @@ case class BulkTaskResult(
 )
 
 object BulkTaskResult {
-  /** Fold a walk's [[BulkRefreshResult]] into the persisted record for `taskType`. */
-  def from(taskType: TaskType, ranAt: Instant, succeeded: Boolean, result: BulkRefreshResult): BulkTaskResult =
-    BulkTaskResult(taskType, ranAt, succeeded, result.message,
+  /** Fold a walk's [[BulkRefreshResult]] into the persisted record for `taskType`: a walk that returned a result succeeded. */
+  def from(taskType: TaskType, ranAt: Instant, result: BulkRefreshResult): BulkTaskResult =
+    BulkTaskResult(taskType, ranAt, succeeded = true, result.message,
       result.walked, result.changed, result.discovered, result.failed)
 }
 

@@ -236,7 +236,7 @@ class InMemoryMovieRepository(
     }
     val now         = clock.instant()
     val sidesBefore = sideRowsOf(film)
-    val stitch = screenings.fold(ScreeningsSplit.ReStitched(e.data, Map.empty, complete = true))(
+    val stitch = screenings.fold(ScreeningsSplit.ReStitched(e.data, Map.empty, FilmRowsRead.Seen))(
       ScreeningsSplit.reStitchChecked(_, film, e.data))
     val restitched = stitch.data
     // Slots go FIRST, and the embedded map is dropped only once they have actually landed —
@@ -244,8 +244,7 @@ class InMemoryMovieRepository(
     // cinemas outright.
     val slotPayload = SlotsRepository.slotsOf(restitched)
     val slotsWrite  = slots.map(SlotsRepository.applyFilm(_, film, slotPayload, now))
-    val slotsLanded = slotsWrite.contains(WriteOutcome.Written)
-    val dataForMovies = if (slotsLanded) Map.empty[Source, SourceData] else stripFor(restitched)
+    val dataForMovies = if (slotsWrite.contains(WriteOutcome.Written)) Map.empty[Source, SourceData] else stripFor(restitched)
     val row = StoredMovieRecord(t, y, e.copy(data = dataForMovies), film, Some(storedKey))
     val screeningsWrite = screenings.map(ScreeningsSplit.applyFilm(_, film, ScreeningsSplit.screeningsOf(restitched), stitch, now))
     upserts.append((t, y, e))
@@ -257,7 +256,7 @@ class InMemoryMovieRepository(
     // per sweep over the fixture corpus while production wrote none. "Nothing" is the movies
     // row AND its side rows: a side change alone still notifies, as the side cursors re-deliver
     // the film in production.
-    val plan = MoviesUpsert.plan(id, storedKey, e, restitched, slotsLanded, stripFor,
+    val plan = MoviesUpsert.plan(id, storedKey, e, restitched, slotsWrite, stripFor,
       scala.util.Success(previous.map(p => StoredMovieDto.fromDomain(id, p.key(normalizer), p.record, now))), now)
     // Inline showtimes compared too: the document `plan` compares carries none, which is right
     // when they live in `screenings` and wrong for a fake with no screenings store, where they

@@ -14,11 +14,11 @@ package models
 private[models] object PolishPages {
   private val Directory = "generated/pl-pages"
 
-  /** A page that is not a major city. `multiTown` pages are named "X i okolice". */
+  /** A page that is not a major city. `TownCluster` pages are named "X i okolice". */
   final case class Row(slug: String, name: String, locative: String, lat: Double, lon: Double,
-                       voivodeship: String, multiTown: Boolean, cinemas: Seq[Cinema]) {
+                       voivodeship: String, span: PageSpan, cinemas: Seq[Cinema]) {
     /** The page's name: the town, or "<town> i okolice" for a cluster of towns. */
-    def nominative: String = if (multiTown) s"$name i okolice" else name
+    def nominative: String = if (span == PageSpan.TownCluster) s"$name i okolice" else name
   }
 
   /** The venue behind a generated table's object name. Resolved by reflection on the top-level `case object`
@@ -40,7 +40,7 @@ private[models] object PolishPages {
   val rows: Seq[Row] = {
     val cinemasBySlug = GeneratedTable.lookup(s"$Directory/cinemas.tsv")
     GeneratedTable.rows(s"$Directory/pages.tsv").map { cells =>
-      Row(cells(0), cells(1), cells(2), cells(3).toDouble, cells(4).toDouble, cells(5), cells(6).toBoolean,
+      Row(cells(0), cells(1), cells(2), cells(3).toDouble, cells(4).toDouble, cells(5), PageSpan.fromCell(cells(6)),
         cinemasIn(cinemasBySlug.getOrElse(cells(0),
           throw new IllegalStateException(s"$Directory/cinemas.tsv has no row for page ${cells(0)}"))))
     }

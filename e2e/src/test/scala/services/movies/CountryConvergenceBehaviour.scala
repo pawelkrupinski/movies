@@ -1774,7 +1774,7 @@ abstract class CountryConvergenceBehaviour(
           // as a degraded scrape keeps its slot on purpose, and proves nothing here.
           val held = fs.map(_.showtimes.size).sum
           def healthyWithout(cm: CinemaMovie): Boolean =
-            !ScrapeHealth.looksPartial(today.getOrElse(c, Nil).size, fs.size - 1, listingIsComplete = true) &&
+            !ScrapeHealth.looksPartial(today.getOrElse(c, Nil).size, fs.size - 1) &&
               ScrapeHealth.depth(held, held - cm.showtimes.size, consecutiveRejections = 0) == ScrapeHealth.Depth.Healthy
           fs.filter(_.showtimes.nonEmpty).sortBy(_.movie.title).iterator.filter(healthyWithout).flatMap(cm =>
             holderOf.get((c, keyOf(c, cm)))

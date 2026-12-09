@@ -107,7 +107,7 @@ final class SideCollectionWatch[Dto: ClassTag](
 
     def close(): Unit = {
       reopen.close()
-      resumeToken.save(force = true) // final position synchronously so the next process resumes here
+      resumeToken.save(ResumeTokenSave.Now) // final position synchronously so the next process resumes here
       demand.closed()
       Option(subRef.get()).foreach(_.unsubscribe())
     }

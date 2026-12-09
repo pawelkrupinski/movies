@@ -194,7 +194,7 @@ final class MovieChangeStream(
   private def stopWatchingIfIdle(): Unit = changeReopen.serially {
     if (movieChanges.isEmpty) {
       // Persist the final position synchronously so the next process resumes from here.
-      resumeToken.save(force = true)
+      resumeToken.save(ResumeTokenSave.Now)
       moviesCursor.unsubscribe()
       sideCursors.foreach(_.close())
     }
@@ -214,7 +214,7 @@ final class MovieChangeStream(
     // are applied before the final positions are saved; and the applies already queued FINISH
     // (bounded) before them: saved first, a position misses them ([[MovieChangeApply.drainForClose]]).
     changeApply.drainForClose()
-    resumeToken.save(force = true)
+    resumeToken.save(ResumeTokenSave.Now)
     // Each side handle stops its own reopen driver too — left open, a Mongo side cursor whose
     // client is closed under it would fail and reschedule its reopen for the life of the JVM.
     // Closing one persists its final position, so it comes after the drain as well.

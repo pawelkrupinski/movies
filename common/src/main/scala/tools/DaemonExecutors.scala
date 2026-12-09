@@ -151,9 +151,15 @@ object DaemonExecutors {
    *  and order does not matter (fan-out work), [[WhenFull.WaitForRoom]] when order must be kept
    *  ([[singleThreadExecutor]]). In a wiring, register it:
    *  `managedResources.executor("x")(DaemonExecutors.boundedPool("x", 4, 1_000, WhenFull.RunOnCaller))`. */
-  def boundedPool(name: String, threads: Int, queueCapacity: Int, whenFull: WhenFull, virtual: Boolean = false): ExecutorService = {
+  def boundedPool(name: String, threads: Int, queueCapacity: Int, whenFull: WhenFull): ExecutorService =
+    pool(name, threads, queueCapacity, whenFull, daemonPlatform(name))
+
+  /** [[boundedPool]] whose `threads` workers are virtual threads. */
+  def boundedVirtualPool(name: String, threads: Int, queueCapacity: Int, whenFull: WhenFull): ExecutorService =
+    pool(name, threads, queueCapacity, whenFull, Thread.ofVirtual().name(s"$name-", 0L).factory())
+
+  private def pool(name: String, threads: Int, queueCapacity: Int, whenFull: WhenFull, factory: ThreadFactory): ExecutorService = {
     require(threads > 0 && queueCapacity > 0, s"$name: threads ($threads) and queue capacity ($queueCapacity) must be positive")
-    val factory: ThreadFactory = if (virtual) Thread.ofVirtual().name(s"$name-", 0L).factory() else daemonPlatform(name)
     dropRejectedAfterShutdown(new ThreadPoolExecutor(threads, threads, 0L, TimeUnit.MILLISECONDS,
       new LinkedBlockingQueue[Runnable](queueCapacity), factory, whenFull.handler))
   }

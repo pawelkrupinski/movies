@@ -201,10 +201,9 @@ private[services] object ShowtimeCodec extends Codec[Showtime] {
 
 /** The BSON reads the hand-written decoders share. Stateless. */
 private[services] object BsonReads {
-  /** Fail the decode of the `what` row `id` unless `present`: a required field is missing. */
-  def require(present: Boolean, what: String, id: String): Unit =
-    if (!present)
-      throw new org.bson.codecs.configuration.CodecConfigurationException(s"$what ${Option(id).getOrElse("?")}: a required field is missing")
+  /** Fail the decode of the `what` row `id`: a required field is missing. */
+  def missingRequired(what: String, id: String): Nothing =
+    throw new org.bson.codecs.configuration.CodecConfigurationException(s"$what ${Option(id).getOrElse("?")}: a required field is missing")
 
   def optionalString(r: BsonReader): Option[String] =
     if (r.getCurrentBsonType == BsonType.NULL) { r.readNull(); None } else Some(r.readString())

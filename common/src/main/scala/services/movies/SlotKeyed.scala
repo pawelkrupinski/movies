@@ -118,7 +118,7 @@ trait WatchedSlotKeyedRows[Dto: ClassTag](
   override def watchRowsApplied(onChange: (String, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] =
     changes.map(_.watch(onChange, demand))
 
-  override def close(): Unit = resumeToken.save(force = true)
+  override def close(): Unit = resumeToken.save(ResumeTokenSave.Now)
 }
 
 /**
@@ -191,13 +191,13 @@ object SlotKeyed {
    *  the rows are whole `SourceData` documents (title, synopsis, cast, poster), so it is MORE
    *  bytes, on the same film, at the same rate.
    *
-   *  `readComplete = false` returns EVERYTHING: a read that did not see the film cannot say
+   *  An [[FilmRowsRead.Unseen]] read returns EVERYTHING: a read that did not see the film cannot say
    *  which of its rows are unchanged, and writing a row that did not need it is the harmless
    *  direction — skipping one that did is not. Same convention as `reStitchChecked`.
    *
    *  Pure, so the rule both guards rest on is unit-tested without a Mongo. */
-  def changedRows[A](stored: Map[String, A], readComplete: Boolean, incoming: Map[String, A]): Map[String, A] =
-    if (!readComplete) incoming else incoming.filter { case (k, v) => !stored.get(k).contains(v) }
+  def changedRows[A](stored: Map[String, A], read: FilmRowsRead, incoming: Map[String, A]): Map[String, A] =
+    if (read == FilmRowsRead.Unseen) incoming else incoming.filter { case (k, v) => !stored.get(k).contains(v) }
 
   /** The stored rows of `filmId` that `keep` no longer names — the DELETE half of a
    *  `replaceFilm`, as ONE server-side predicate rather than a read plus a delete per
@@ -273,8 +273,8 @@ object SlotKeyed {
 
   /** A per-film read as the rows a write compares against and whether they are the whole truth:
    *  an unread film is no rows, NOT complete — so the write rewrites every row and deletes none. */
-  def rowsOrNone[A](read: tools.ReadOutcome[Map[String, A]]): (Map[String, A], Boolean) =
-    read.answered.fold((Map.empty[String, A], false))((_, true))
+  def rowsOrNone[A](read: tools.ReadOutcome[Map[String, A]]): (Map[String, A], FilmRowsRead) =
+    read.answered.fold((Map.empty[String, A], FilmRowsRead.Unseen))((_, FilmRowsRead.Seen))
 
   /** The stamped listing key's field, on both side collections. */
   val ListingKeyField = "listingKey"
@@ -349,4 +349,12 @@ object SlotKeyed {
     if (filmIds.isEmpty) 0L
     else RepositoryWrite.guarded(collection, "deleteFilms", s"$collection.deleteFilms(${sample(filmIds, "film")})", metrics, logger)(
       Await.result(c.deleteMany(Filters.in("filmId", filmIds.toSeq*)).toFuture(), 60.seconds).getDeletedCount)(_ => 0L)
+}
+
+/** Whether a per-film read of a side collection's rows saw the film: what a write comparing against them may trust. */
+enum FilmRowsRead {
+  /** The read answered: its rows are the film's stored rows. */
+  case Seen
+  /** The read did not answer: no rows say nothing of what is stored. */
+  case Unseen
 }

@@ -27,7 +27,7 @@ private[readmodel] final class CardStore(
     val moved         = upsertIfChanged(movie, hash)
     moved.foreach(parts => drift.foreach(_.card(movie._id, parts)))
     val screeningDiff = screeningRows.diff(movie._id, screenings)
-    auditTrimmed(movie._id, screeningDiff, screenings.isEmpty)
+    auditTrimmed(movie._id, screeningDiff, screenings.size)
     drift.foreach(_.screenings(screeningDiff))
     // Remembered only once the screenings are written too: a throw in the screenings
     // write used to leave the card's hash "current", so the screenings were never
@@ -39,9 +39,9 @@ private[readmodel] final class CardStore(
   // A card kept but some of its screening slots trimmed — routine reprojection
   // churn (DEBUG), but it's how a film can drop out of "served tomorrow" without
   // its whole card being deleted, so the audit covers it too.
-  private def auditTrimmed(cardId: String, diff: ScreeningDiff, whole: Boolean): Unit =
+  private def auditTrimmed(cardId: String, diff: ScreeningDiff, remaining: Int): Unit =
     if (diff.deleted.nonEmpty)
-      services.movies.RemovalAudit.screeningsCleared("read-model.diff", cardId, diff.deleted.size, whole = whole, reason = "reproject-trim")
+      services.movies.RemovalAudit.screeningsCleared("read-model.diff", cardId, diff.deleted.size, remaining = remaining, reason = "reproject-trim")
 
   /** Rewrite a card whose own document moved, its screenings rows left as they stand: whether it was written. */
   def rewrite(movie: ResolvedMovie): Boolean = {

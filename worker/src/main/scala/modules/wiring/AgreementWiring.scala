@@ -26,8 +26,8 @@ trait AgreementWiring { self: WorkerWiring =>
       ask = questions => { enqueueAgreementQuestions(questions, clock.instant()); () },
       metrics = workerMetrics.identityAgreement.stage(country.code),
       askNow = new services.agreementasks.InlineFamilyAsks(agreementAsker,
-        managedResources.executor("identity inline family asks")(tools.DaemonExecutors.boundedPool(s"identity-inline-asks-${country.code}",
-          threads = InlineFamilyAskThreads, queueCapacity = 256, tools.WhenFull.WaitForRoom, virtual = true)),
+        managedResources.executor("identity inline family asks")(tools.DaemonExecutors.boundedVirtualPool(s"identity-inline-asks-${country.code}",
+          threads = InlineFamilyAskThreads, queueCapacity = 256, tools.WhenFull.WaitForRoom)),
         stopwatch = stopwatch, metrics = agreementQuestionMetrics),
       staging = Some(identityStagingEvents.offer), keys = agreementKeys, searchFilings = Some(agreementSearchFilings))
     familyAnswerStore.follow(services.tmdb.FamilyAnswerStore.Followed(question => stage.wanted.contains(question), stage.reads,

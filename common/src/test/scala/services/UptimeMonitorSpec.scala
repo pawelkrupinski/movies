@@ -483,13 +483,13 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
   // thin scrapes in a row can be pulled into their own triage section.
   "recentStatuses" should "report a thin green bucket as \"thin\"" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
-    monitor.recordSuccess("Kino Polonez", 20L, thin = true)
+    monitor.recordSuccess("Kino Polonez", 20L, thin = services.ListingThinness.Thin)
     monitor.recentStatuses("Kino Polonez", 3) shouldBe Seq("thin")
   }
 
   "recordSuccess with thin" should "stay green, mark the bucket thin, and carry it into the flushed write" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
-    monitor.recordSuccess("Kino Polonez", 20L, thin = true)
+    monitor.recordSuccess("Kino Polonez", 20L, thin = services.ListingThinness.Thin)
     val bucket = monitor.history("Kino Polonez").head
     bucket.status shouldBe "green"
     bucket.thin   shouldBe true

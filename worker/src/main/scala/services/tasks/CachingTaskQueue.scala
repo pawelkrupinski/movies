@@ -51,7 +51,7 @@ class CachingTaskQueue(
    *  round-trip per re-enqueue, so riding its ceiling means the dedup is being
    *  evicted and those round-trips are coming back. */
   def occupancy: tools.CacheOccupancy =
-    tools.CacheOccupancy.of(active, weighted = false)
+    tools.CacheOccupancy.of(active)
 
   override def enqueue(taskType: TaskType, dedupKey: String, payload: Map[String, String], submittedAt: Instant, notBefore: Option[Instant], claimAhead: FiniteDuration): EnqueueResult =
     if (Option(active.getIfPresent(dedupKey)).isDefined) EnqueueResult.Duplicate // known-active: skip the Mongo round-trip

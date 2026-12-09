@@ -29,7 +29,7 @@ import scala.annotation.tailrec
  * GuardedWrite(3)(() => readProjected(id, Fields)) { asRead =>
  *   decide(asRead)                                  // Option[Bson]: the update, or None for nothing to do
  * } { (asRead, update) =>
- *   MongoGuard.updateIfUnchanged(c, MongoGuard.unchanged(id, asRead, Fields), update, timeout, insert = false)
+ *   MongoGuard.updateIfUnchanged(c, MongoGuard.unchanged(id, asRead, Fields), update, timeout, absent = MongoGuard.AbsentRow.StayDeleted)
  * } match {
  *   case GuardedWrite.Landed(_)            => …
  *   case GuardedWrite.Unneeded             => …

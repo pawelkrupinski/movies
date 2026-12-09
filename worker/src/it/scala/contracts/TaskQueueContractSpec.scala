@@ -141,7 +141,7 @@ class TaskQueueContractSpec extends AnyFlatSpec with Matchers with BeforeAndAfte
       val queue = fresh(cls)
       queue.enqueue(TaskType.ResolveImdbId, "film|2026", Map.empty, t0)
       val task = queue.claim(WorkerId("w1"), 1.minute, t0).get
-      queue.release(task.id, WorkerId("w1"), Some("circuit open"), notBefore = Some(t0.plusSeconds(60)), refundAttempt = true)
+      queue.release(task.id, WorkerId("w1"), Some("circuit open"), notBefore = Some(t0.plusSeconds(60)), refundAttempt = services.tasks.AttemptRefund.Refund)
       queue.claim(WorkerId("w1"), 1.minute, t0.plusSeconds(59)) shouldBe None
       val again = queue.claim(WorkerId("w1"), 1.minute, t0.plusSeconds(60)).get
       again.attempts shouldBe 1

@@ -396,7 +396,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
       val dispatch = new TaskDispatch(handlers, new TaskSettlement(q, clock = moving), tools.SpecStopwatch.Frozen)
       val task   = q.claim(WorkerId("w0"), 5.minutes, t0).get
       val before = moving.readCount
-      dispatch.run(task, WorkerId("w0"), stopping = false) shouldBe PollResult.Returned
+      dispatch.run(task, WorkerId("w0"), pool = PoolState.Running) shouldBe PollResult.Returned
       moving.readCount - before shouldBe 1
     }
   }

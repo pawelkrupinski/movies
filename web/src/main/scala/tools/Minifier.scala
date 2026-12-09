@@ -70,7 +70,7 @@ class MemoisingMinifier(maxEntries: Long = MemoisingMinifier.MaxEntries) extends
   /** The block cache's size and hit ratio, for `WebCacheMetrics`. */
   def occupancy: tools.CacheOccupancy = {
     blockCache.cleanUp()
-    tools.CacheOccupancy.of(blockCache, weighted = false)
+    tools.CacheOccupancy.of(blockCache)
   }
 }
 

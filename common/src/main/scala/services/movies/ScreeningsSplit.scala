@@ -44,10 +44,10 @@ object ScreeningsSplit {
    * is carried out rather than dropped because the caller's next act is to write those
    * same rows back, and comparing against what is already there is the difference between
    * rewriting every slot of the film and writing nothing. Free: the read has happened
-   * either way. Meaningless when `complete` is false — a read that did not see the film
+   * either way. Meaningless when `read` is [[FilmRowsRead.Unseen]] — a read that did not see the film
    * cannot say what it holds.
    */
-  case class ReStitched(data: Map[Source, SourceData], stored: Map[String, ListedShowtimes], complete: Boolean)
+  case class ReStitched(data: Map[Source, SourceData], stored: Map[String, ListedShowtimes], read: FilmRowsRead)
 
   /**
    * Write one film's showtimes the way `MovieRepository.upsert` must, given the re-stitch that
@@ -77,18 +77,18 @@ object ScreeningsSplit {
 
   /** How `rows` reach the store given the stitch read: pure. */
   def filmApplication(rows: Map[String, ListedShowtimes], stitch: ReStitched): FilmApplication =
-    if (!stitch.complete) FilmApplication.UpsertEach
+    if (stitch.read == FilmRowsRead.Unseen) FilmApplication.UpsertEach
     else if (rows != stitch.stored) FilmApplication.Replace
     else FilmApplication.Landed
 
   /** [[reStitch]] plus whether the screenings read that fed it SAW the film. A
-   *  `complete = false` means the stripped slots could not be refilled, so the result
+   *  an [[FilmRowsRead.Unseen]] read means the stripped slots could not be refilled, so the result
    *  under-reports the film's showtimes and MUST NOT be handed to a full `replaceFilm` —
    *  its delete vector would erase every slot the read failed to return. */
   def reStitchChecked(screenings: ScreeningsRepository, id: FilmId,
                       data: Map[Source, SourceData]): ReStitched = {
-    val (scr, complete) = SlotKeyed.rowsOrNone(screenings.findListedForFilmChecked(id))
-    ReStitched(reStitched(data, scr), scr, complete)
+    val (scr, read) = SlotKeyed.rowsOrNone(screenings.findListedForFilmChecked(id))
+    ReStitched(reStitched(data, scr), scr, read)
   }
 
   /** `data` with each slot stripped of its showtimes (empty, a digest kept) refilled from the film's stored `scr`
@@ -185,9 +185,9 @@ object ScreeningsSplit {
   /** The slots this film's write actually has to make — [[SlotKeyed.changedRows]] at this
    *  collection's payload type. Named here because `changedSlots` is what the write path reads
    *  as; the rule itself is shared with `movie_slots`, which has the identical shape. */
-  def changedSlots(stored: Map[String, ListedShowtimes], readComplete: Boolean,
+  def changedSlots(stored: Map[String, ListedShowtimes], read: FilmRowsRead,
                    incoming: Map[String, ListedShowtimes]): Map[String, ListedShowtimes] =
-    SlotKeyed.changedRows(stored, readComplete, incoming)
+    SlotKeyed.changedRows(stored, read, incoming)
 }
 
 /**

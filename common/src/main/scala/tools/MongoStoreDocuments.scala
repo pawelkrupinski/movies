@@ -131,8 +131,13 @@ final class MongoStoreDocuments(collection: MongoCollection[BsonDocument], expir
 
   /** A secondary index on `keys`, made now (idempotent; throws when it cannot be made): a store whose reads depend on it
    *  makes it at boot, before its first read. */
-  def createIndex(keys: org.bson.conversions.Bson, unique: Boolean = false): Unit = {
-    await(collection.createIndex(keys, IndexOptions().unique(unique)).toFuture())
+  def createIndex(keys: org.bson.conversions.Bson): Unit = makeIndex(keys, IndexOptions())
+
+  /** [[createIndex]] refusing a second row with the same `keys`. */
+  def createUniqueIndex(keys: org.bson.conversions.Bson): Unit = makeIndex(keys, IndexOptions().unique(true))
+
+  private def makeIndex(keys: org.bson.conversions.Bson, options: IndexOptions): Unit = {
+    await(collection.createIndex(keys, options).toFuture())
     ()
   }
 

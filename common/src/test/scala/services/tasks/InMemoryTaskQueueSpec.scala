@@ -146,7 +146,7 @@ class InMemoryTaskQueueSpec extends AnyFlatSpec with Matchers {
     q.enqueue(ScrapeCinema, "scrape|x", submittedAt = t0)
     val first = q.claim(WorkerId("w1"), 1.minute, t0).get
     first.attempts shouldBe 1
-    q.release(first.id, WorkerId("w1"), Some("circuit open"), notBefore = None, refundAttempt = true)
+    q.release(first.id, WorkerId("w1"), Some("circuit open"), notBefore = None, refundAttempt = AttemptRefund.Refund)
     q.claim(WorkerId("w1"), 1.minute, t0).get.attempts shouldBe 1   // re-claimed at 1, not 2 — the refund cancelled the charge
   }
 
@@ -154,9 +154,9 @@ class InMemoryTaskQueueSpec extends AnyFlatSpec with Matchers {
     val q = new InMemoryTaskQueue
     q.enqueue(ScrapeCinema, "scrape|x", submittedAt = t0)
     val task = q.claim(WorkerId("w1"), 1.minute, t0).get
-    q.release(task.id, WorkerId("w1"), None, notBefore = None, refundAttempt = true)   // 1 → 0
+    q.release(task.id, WorkerId("w1"), None, notBefore = None, refundAttempt = AttemptRefund.Refund)   // 1 → 0
     val again = q.claim(WorkerId("w1"), 1.minute, t0).get
-    q.release(again.id, WorkerId("w1"), None, notBefore = None, refundAttempt = true)  // 1 → 0, not -1
+    q.release(again.id, WorkerId("w1"), None, notBefore = None, refundAttempt = AttemptRefund.Refund)  // 1 → 0, not -1
     q.claim(WorkerId("w1"), 1.minute, t0).get.attempts shouldBe 1
   }
 

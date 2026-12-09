@@ -140,7 +140,7 @@ class WorkerWiring(
   }
 
   protected lazy val mongoRequirement: services.MongoRequirement =
-    services.MongoRequirement.of(testMode = false, optedOut = configuration.mongoOptional)
+    services.MongoRequirement.deployed(configuration.mongoOptional)
 
   /** Every database this wiring bound at boot: a reconnect to any of them asks for a restart ([[services.DatabaseBinding]]). */
   def databaseBindings: Seq[services.DatabaseBinding] = Seq(mongoConnection, fleetMongoConnection)

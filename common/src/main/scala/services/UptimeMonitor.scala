@@ -139,15 +139,15 @@ class UptimeMonitor(
   def addListener(f: BucketListener): Unit = { listeners.add(f); () }
   def removeListener(f: BucketListener): Unit = { listeners.remove(f); () }
 
-  def recordSuccess(service: String): Unit = countSuccess(service, None, fallback = false, thin = false)
+  def recordSuccess(service: String): Unit = countSuccess(service, None, fallback = false, ListingThinness.Ordinary)
 
-  def recordSuccess(service: String, durationMs: Long, thin: Boolean): Unit =
+  def recordSuccess(service: String, durationMs: Long, thin: ListingThinness): Unit =
     countSuccess(service, Some(durationMs), fallback = false, thin)
 
-  def recordFallbackSuccess(service: String, durationMs: Long, thin: Boolean): Unit =
+  def recordFallbackSuccess(service: String, durationMs: Long, thin: ListingThinness): Unit =
     countSuccess(service, Some(durationMs), fallback = true, thin)
 
-  private def countSuccess(service: String, durationMs: Option[Long], fallback: Boolean, thin: Boolean): Unit = {
+  private def countSuccess(service: String, durationMs: Option[Long], fallback: Boolean, thin: ListingThinness): Unit = {
     val bucket = currentBucket(service)
     bucket.successes.incrementAndGet()
     durationMs.foreach { ms =>
@@ -155,7 +155,7 @@ class UptimeMonitor(
       bucket.durationCount.incrementAndGet()
     }
     if (fallback) bucket.fallback.set(true)
-    if (thin) bucket.thin.set(true)
+    if (thin == ListingThinness.Thin) bucket.thin.set(true)
     bucket.dirty.set(true)
     notifyListeners(service, bucket)
   }

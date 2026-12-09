@@ -118,8 +118,8 @@ final class CachedTmdbDocuments(inner: TmdbDocuments & TmdbDocumentRetention, ma
    *  rather than one summed: each has its own bound, so a sum against a summed budget would read as room to spare
    *  while one of them sat at its ceiling evicting. Cheap enough to read on every scrape. */
   val occupancies: Seq[(String, () => CacheOccupancy)] = Seq(
-    AnswersCache -> (() => CacheOccupancy.of(held, weighted = true)),
-    HitsCache    -> (() => CacheOccupancy.of(hits, weighted = true)))
+    AnswersCache -> (() => CacheOccupancy.ofWeighted(held)),
+    HitsCache    -> (() => CacheOccupancy.ofWeighted(hits)))
 }
 
 object CachedTmdbDocuments {

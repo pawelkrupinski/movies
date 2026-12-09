@@ -212,7 +212,7 @@ trait TaskConsumer {
    *  the refund a task can be retried out of existence by preconditions it never
    *  got past. Floors at 0 — a refund can never push the counter negative. */
   def release(id: String, workerId: WorkerId, error: Option[String] = None,
-              notBefore: Option[Instant] = None, refundAttempt: Boolean = false): Unit
+              notBefore: Option[Instant] = None, refundAttempt: AttemptRefund = AttemptRefund.Keep): Unit
 
   /** Return every worked-on task whose lease has expired to waiting. Returns how
    *  many were reaped; throws when the store could not be written — a failed reap is

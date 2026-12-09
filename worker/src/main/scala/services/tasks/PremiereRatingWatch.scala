@@ -98,5 +98,7 @@ object PremiereRatingWatch {
  *  worker builds this window eagerly, ahead of the store it reads at each call. */
 object RatingSchedule {
   def dueWindow(cadence: => RatingCadenceStore, awaitingFirstRating: String => Boolean): DueWindow =
-    new DueWindow(key => RatingCadence.intervalFor(cadence.statsFor(key), awaitingFirstRating(key)), RatingCadence.BaseInterval)
+    new DueWindow(key =>
+      if (awaitingFirstRating(key)) RatingCadence.intervalAwaitingFirstRating(cadence.statsFor(key))
+      else RatingCadence.intervalFor(cadence.statsFor(key)), RatingCadence.BaseInterval)
 }

@@ -111,21 +111,19 @@ object ScrapeHealth {
    *  tick failed to mention keep their slots until a healthy tick.
    *
    *  A caller that KNOWS the listing is short (`listingIsComplete = false`, a
-   *  chunked scrape reduced from some of its date-chunks) says so, and that beats
-   *  any inference: such a listing returns most of the board, so the ratio never
-   *  engages, while silently omitting every film that screens only on a missing
-   *  date — the advance-booking titles whose pruning emptied UK venues in July.
+   *  chunked scrape reduced from some of its date-chunks) says so to [[breadth]],
+   *  and that beats this inference: such a listing returns most of the board, so
+   *  the ratio never engages, while silently omitting every film that screens only
+   *  on a missing date — the advance-booking titles whose pruning emptied UK venues in July.
    *
    *  Below [[MinSlotsForShrinkGuard]] the ratio test is replaced, not dropped: a
    *  small venue is judged on the ABSOLUTE size of the drop instead
    *  ([[MinAbsoluteDropForShrinkGuard]]), so a ±1/±2 swing still passes but a
    *  near-total collapse — CineStars Hood River, 7 slots to 1 — no longer slips
    *  through purely because the venue started small. */
-  def looksPartial(knownSlots: Int, batchSlots: Int, listingIsComplete: Boolean): Boolean =
-    !listingIsComplete || {
-      if (knownSlots >= MinSlotsForShrinkGuard) batchSlots < knownSlots * PruneFloorRatio
-      else knownSlots - batchSlots >= MinAbsoluteDropForShrinkGuard
-    }
+  def looksPartial(knownSlots: Int, batchSlots: Int): Boolean =
+    if (knownSlots >= MinSlotsForShrinkGuard) batchSlots < knownSlots * PruneFloorRatio
+    else knownSlots - batchSlots >= MinAbsoluteDropForShrinkGuard
 
   /** Is this tick from a different upstream listing than the one the venue's stored
    *  corpus came from? Then neither guard applies: both measure the tick against
@@ -197,7 +195,7 @@ object ScrapeHealth {
               maxConsecutiveRejections: Int = MaxConsecutiveDepthRejections,
               depth: Depth = Depth.Healthy): Breadth =
     if (!listingIsComplete) Breadth.Reject(consecutiveRejections + 1)
-    else if (!looksPartial(knownSlots, batchSlots, listingIsComplete = true)) Breadth.Healthy
+    else if (!looksPartial(knownSlots, batchSlots)) Breadth.Healthy
     else {
       val consecutive = consecutiveRejections + 1
       val depthGaveUp = depth match { case _: Depth.AcceptDegraded => true; case _ => false }

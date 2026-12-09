@@ -19,7 +19,7 @@ class MongoResumeTokenStoreUnreachableSpec extends AnyFlatSpec with Matchers wit
     _root_.tools.LogCapture.capture(classOf[MongoResumeTokenStore].getName)(body).map(_.getFormattedMessage)
 
   "save" should "log a synchronous save that failed" in {
-    val logged = warnings(store.save(ChangeStreamId("movies"), new BsonDocument(), synchronously = true))
+    val logged = warnings(store.save(ChangeStreamId("movies"), new BsonDocument(), ResumeTokenSave.Now))
     logged.exists(_.contains("resume token save(movies) failed")) shouldBe true
   }
 

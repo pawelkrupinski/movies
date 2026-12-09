@@ -117,11 +117,11 @@ object RemovalAudit {
     logger.info(s"[scrape-prune] cinema='$cinema' SKIPPED prune (looks partial): " +
       s"batch=$batchFilms known=$knownSlots consecutive=$consecutive reason=$reason")
 
-  /** All of a film's screening slots cleared at once (`whole` = the slot map was
-   *  empty, so every slot went) — INFO; a partial stale-slot trim on a healthy
-   *  write is routine — DEBUG. */
-  def screeningsCleared(source: String, filmId: String, slots: Int, whole: Boolean, reason: String,
+  /** Screening slots removed from a film, `remaining` being how many it still has: all of them cleared
+   *  at once (none remain) — INFO; a partial stale-slot trim on a healthy write is routine — DEBUG. */
+  def screeningsCleared(source: String, filmId: String, slots: Int, remaining: Int, reason: String,
                         what: String = "screenings"): Unit = {
+    val whole = remaining == 0
     val line = s"[$source] $what ${if (whole) "CLEARED" else "trimmed"}: filmId=$filmId slots=$slots reason=$reason"
     if (whole) logger.info(line) else logger.debug(line)
   }

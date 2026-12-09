@@ -25,10 +25,10 @@ import play.api.Logging
 trait ResumeTokenStore {
   /** The saved position: absent when none was saved, FAILED when it could not be read. */
   def load(streamId: ChangeStreamId): tools.ReadOutcome[BsonDocument]
-  /** Save `token` as the stream's position; `synchronously` waits for the write (a clean
+  /** Save `token` as the stream's position; [[ResumeTokenSave.Now]] waits for the write (a clean
    *  shutdown), otherwise it is fire-and-forget. Completes once the write has landed or failed
    *  (a failure is logged here, never handed on): what a [[clear]] must wait for. */
-  def save(streamId: ChangeStreamId, token: BsonDocument, synchronously: Boolean): scala.concurrent.Future[Unit]
+  def save(streamId: ChangeStreamId, token: BsonDocument, mode: ResumeTokenSave): scala.concurrent.Future[Unit]
   /** Forget the stream's position, so the next open starts at "now". */
   def clear(streamId: ChangeStreamId): Unit
 }
@@ -37,7 +37,7 @@ object ResumeTokenStore {
   /** Keeps nothing: every open starts at "now". */
   val Ephemeral: ResumeTokenStore = new ResumeTokenStore {
     def load(streamId: ChangeStreamId): tools.ReadOutcome[BsonDocument] = tools.ReadOutcome.none(s"$streamId resume token (not persisted)")
-    def save(streamId: ChangeStreamId, token: BsonDocument, synchronously: Boolean): scala.concurrent.Future[Unit] =
+    def save(streamId: ChangeStreamId, token: BsonDocument, mode: ResumeTokenSave): scala.concurrent.Future[Unit] =
       scala.concurrent.Future.unit
     def clear(streamId: ChangeStreamId): Unit = ()
   }
@@ -57,12 +57,12 @@ final class MongoResumeTokenStore(database: MongoDatabase) extends ResumeTokenSt
       .flatMap(_.get("token").fold[tools.ReadOutcome[BsonDocument]](tools.ReadOutcome.none(s"$streamId resume token"))(
         token => tools.ReadOutcome.Answered(token.asDocument())))
 
-  def save(streamId: ChangeStreamId, token: BsonDocument, synchronously: Boolean): scala.concurrent.Future[Unit] = {
+  def save(streamId: ChangeStreamId, token: BsonDocument, mode: ResumeTokenSave): scala.concurrent.Future[Unit] = {
     val write = coll.replaceOne(Filters.eq("_id", streamId.value),
       Document("_id" -> streamId.value, "token" -> token), new ReplaceOptions().upsert(true)).toFuture()
       .transform(outcome => { outcome.failed.foreach(failed(s"save($streamId)")); scala.util.Success(()) })(
         using scala.concurrent.ExecutionContext.parasitic)
-    if (synchronously) Try(Await.ready(write, 5.seconds)).failed.foreach(failed(s"save($streamId)"))
+    if (mode == ResumeTokenSave.Now) Try(Await.ready(write, 5.seconds)).failed.foreach(failed(s"save($streamId)"))
     write
   }
 

@@ -79,7 +79,7 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
       val claimed = queue.claim(WorkerId("worker-a"), 1.minute, t0.plusSeconds(60)).get
       queue.complete(claimed.id, WorkerId("worker-a"))
       val second = queue.claim(WorkerId("worker-a"), 1.minute, t0.plusSeconds(60)).get
-      queue.release(second.id, WorkerId("worker-a"), Some("boom"), Some(t0.plusSeconds(600)), refundAttempt = false)
+      queue.release(second.id, WorkerId("worker-a"), Some("boom"), Some(t0.plusSeconds(600)), refundAttempt = services.tasks.AttemptRefund.Keep)
       queue.claim(WorkerId("worker-b"), 1.minute, t0.plusSeconds(60))
       queue.reapExpiredLeases(t0.plusSeconds(3600))
       queue.countByState()
@@ -254,7 +254,7 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
       fingerprints.update((1L to 10L).toSet, Set.empty); fingerprints.update(Set(11L), Set(1L)); fingerprints.all()
       val token = new ChangeStreamResumeToken(ChangeStreamId("movies"), new MongoResumeTokenStore(db), stopwatch = _root_.tools.Stopwatch.System)
       token.advance(new org.bson.BsonDocument("_data", new org.bson.BsonString("826A")), token.generation)
-      token.save(force = true)
+      token.save(services.movies.ResumeTokenSave.Now)
       token.load().answered shouldBe defined
       token.clear()
     })

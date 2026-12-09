@@ -58,7 +58,7 @@ class WorkerCacheMetricsSpec extends AnyFlatSpec with Matchers {
     counted.put("a", "irrelevant")
     counted.cleanUp()
 
-    val exposition = registryWith("task_dedup" -> CacheOccupancy.of(counted, weighted = false))
+    val exposition = registryWith("task_dedup" -> CacheOccupancy.of(counted))
     sample(exposition, "kinowo_worker_cache_max_entries", "task_dedup") shouldBe Some(500.0)
     sample(exposition, "kinowo_worker_cache_entries", "task_dedup")     shouldBe Some(1.0)
     sample(exposition, "kinowo_worker_cache_held_bytes", "task_dedup")  shouldBe None
@@ -73,7 +73,7 @@ class WorkerCacheMetricsSpec extends AnyFlatSpec with Matchers {
     unbounded.put("a", "x"); unbounded.put("b", "y")
     unbounded.cleanUp()
 
-    val exposition = registryWith("movie_corpus" -> CacheOccupancy.of(unbounded, weighted = false))
+    val exposition = registryWith("movie_corpus" -> CacheOccupancy.of(unbounded))
     sample(exposition, "kinowo_worker_cache_entries", "movie_corpus")     shouldBe Some(2.0)
     sample(exposition, "kinowo_worker_cache_max_entries", "movie_corpus") shouldBe None
     sample(exposition, "kinowo_worker_cache_max_bytes", "movie_corpus")   shouldBe None
@@ -85,7 +85,7 @@ class WorkerCacheMetricsSpec extends AnyFlatSpec with Matchers {
     val plain: Cache[String, String] = Caffeine.newBuilder().maximumSize(10L).build()
     plain.getIfPresent("absent")
 
-    val exposition = registryWith("quiet" -> CacheOccupancy.of(plain, weighted = false))
+    val exposition = registryWith("quiet" -> CacheOccupancy.of(plain))
     sample(exposition, "kinowo_worker_cache_hit_ratio", "quiet") shouldBe None
   }
 
@@ -95,7 +95,7 @@ class WorkerCacheMetricsSpec extends AnyFlatSpec with Matchers {
     recording.getIfPresent("a")      // hit
     recording.getIfPresent("absent") // miss
 
-    val exposition = registryWith("recorded" -> CacheOccupancy.of(recording, weighted = false))
+    val exposition = registryWith("recorded" -> CacheOccupancy.of(recording))
     sample(exposition, "kinowo_worker_cache_hit_ratio", "recorded") shouldBe Some(0.5)
   }
 
@@ -105,8 +105,8 @@ class WorkerCacheMetricsSpec extends AnyFlatSpec with Matchers {
     a.put("k", "v"); a.cleanUp(); b.cleanUp()
 
     val exposition = registryWith(
-      "weighed_cache" -> CacheOccupancy.of(a, weighted = false),
-      "task_dedup"   -> CacheOccupancy.of(b, weighted = false))
+      "weighed_cache" -> CacheOccupancy.of(a),
+      "task_dedup"   -> CacheOccupancy.of(b))
     sample(exposition, "kinowo_worker_cache_max_entries", "weighed_cache") shouldBe Some(10.0)
     sample(exposition, "kinowo_worker_cache_max_entries", "task_dedup")   shouldBe Some(20.0)
   }

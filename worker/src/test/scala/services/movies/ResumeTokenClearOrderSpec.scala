@@ -15,12 +15,12 @@ class ResumeTokenClearOrderSpec extends AnyFlatSpec with Matchers {
     val landedAtClear = new java.util.concurrent.atomic.AtomicReference[Option[Boolean]](None)
     val store = new ResumeTokenStore {
       def load(streamId: ChangeStreamId): tools.ReadOutcome[BsonDocument] = tools.ReadOutcome.none(streamId.value)
-      def save(streamId: ChangeStreamId, token: BsonDocument, synchronously: Boolean): scala.concurrent.Future[Unit] = inFlight.future
+      def save(streamId: ChangeStreamId, token: BsonDocument, mode: ResumeTokenSave): scala.concurrent.Future[Unit] = inFlight.future
       def clear(streamId: ChangeStreamId): Unit = landedAtClear.set(Some(inFlight.isCompleted))
     }
     val token = new ChangeStreamResumeToken(ChangeStreamId("movies"), store, stopwatch = new _root_.tools.Stopwatch(() => 0L))
     token.advance(new BsonDocument("_data", new BsonString("82A1")), token.generation)
-    token.save(force = false)
+    token.save(services.movies.ResumeTokenSave.WhenDue)
 
     // The save lands once the clearing thread is waiting for it -- or never, if the clear does not wait.
     val clearing = Thread.currentThread()

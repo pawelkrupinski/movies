@@ -73,7 +73,7 @@ final class CaffeineFilmCardFragments(maxBytes: Long) extends FilmCardFragments 
   def fragment(key: FilmCardFragments.Key)(render: => String): String =
     cache.get(key, _ => render)
 
-  def occupancy: CacheOccupancy = CacheOccupancy.of(cache, weighted = true)
+  def occupancy: CacheOccupancy = CacheOccupancy.ofWeighted(cache)
 
   /** How many cards are held once pending evictions have run — for the specs. */
   def heldEntries: Long = { cache.cleanUp(); cache.estimatedSize() }

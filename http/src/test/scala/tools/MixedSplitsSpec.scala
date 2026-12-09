@@ -11,18 +11,20 @@ import java.util.concurrent.CompletableFuture
 /** The pure decisions the http tools' effectful methods dispatch on. */
 class MixedSplitsSpec extends AnyFlatSpec with Matchers {
 
-  "HttpTransport.curableByNextAddress" should "say yes for a connect failure the next address may cure" in {
+  private val proxyConfig = ProxyConfig("proxy.test", Seq(10001), tools.ProxyUser("u"), tools.ProxyPassword("p"))
+
+  "HttpTransport.cureOf" should "say yes for a connect failure the next address may cure" in {
     val refused = new ConnectException("refused")
-    HttpTransport.curableByNextAddress(refused, viaProxy = false, tried = 1) shouldBe true
+    HttpTransport.cureOf(refused, proxy = None, tried = 1) shouldBe ConnectCure.Curable
     val slow = new HttpConnectTimeoutException("slow")
-    HttpTransport.curableByNextAddress(slow, viaProxy = false, tried = 2) shouldBe true
+    HttpTransport.cureOf(slow, proxy = None, tried = 2) shouldBe ConnectCure.Curable
   }
 
   it should "say no through a proxy, past the most addresses, or for another failure" in {
     val refused = new ConnectException("refused")
-    HttpTransport.curableByNextAddress(refused, viaProxy = true, tried = 1) shouldBe false
-    HttpTransport.curableByNextAddress(refused, viaProxy = false, tried = AddressFailover.MostAddressesTried) shouldBe false
-    HttpTransport.curableByNextAddress(new java.io.IOException("x"), viaProxy = false, tried = 1) shouldBe false
+    HttpTransport.cureOf(refused, proxy = Some(proxyConfig), tried = 1) shouldBe ConnectCure.Incurable
+    HttpTransport.cureOf(refused, proxy = None, tried = AddressFailover.MostAddressesTried) shouldBe ConnectCure.Incurable
+    HttpTransport.cureOf(new java.io.IOException("x"), proxy = None, tried = 1) shouldBe ConnectCure.Incurable
   }
 
   "FutureAwait.join" should "return the result, and rethrow a failure as its cause" in {

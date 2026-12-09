@@ -38,7 +38,7 @@ private[movies] final class WholeRecordUpsert(
    *  changed since (or is gone) — [[services.MongoGuard.replaceIfUnchanged]] over this upsert's `movies` and stamps. */
   def replaceIfUnchanged(id: String, key: String, merged: MovieRecord, asRead: org.bson.BsonDocument, at: java.time.Instant): Boolean =
     services.MongoGuard.replaceIfUnchanged(movies, services.MongoGuard.wholeUnchanged(org.mongodb.scala.bson.BsonString(id), asRead),
-      StoredMovieDto.fromDomain(id, key, merged, stamps.nextAt(at)), MovieRepository.WriteTimeout, insert = false)
+      StoredMovieDto.fromDomain(id, key, merged, stamps.nextAt(at)), MovieRepository.WriteTimeout, absent = services.MongoGuard.AbsentRow.StayDeleted)
 
   /** Write the film `film` as `e` into `movies` and its side collections — see [[MovieRepository.upsert]]. */
   def upsert(film: FilmId, cacheKey: CacheKey, e: MovieRecord): WriteOutcome = {
@@ -61,7 +61,7 @@ private[movies] final class WholeRecordUpsert(
       val slotsWrite  = writeSlots(film, restitch, at)
       // What to write, and whether the stored document already equals it — the decision is
       // `MoviesUpsert`'s, so it is unit-tested apart from the three reads that feed it.
-      val plan        = MoviesUpsert.plan(id, key, e, restitch.data, slotsWrite.contains(WriteOutcome.Written), slotsForStorage, stored, stamps.nextAt(at))
+      val plan        = MoviesUpsert.plan(id, key, e, restitch.data, slotsWrite, slotsForStorage, stored, stamps.nextAt(at))
       val moviesWrite = RepositoryWrite.attempt(MovieRepository.Collection, "upsert", label, writeMetrics, logger) {
         replaceMovies(id, plan).get.fold(
           // The pre-check catches every collision its read could see; this remains as defence for the residual
@@ -104,7 +104,7 @@ private[movies] final class WholeRecordUpsert(
    *  distinction down to the write, and `stored` carries the read itself, so the write can tell an
    *  unchanged film from a changed one without asking again. */
   private def restitchOf(id: FilmId, e: MovieRecord): ScreeningsSplit.ReStitched =
-    screenings.fold(ScreeningsSplit.ReStitched(e.data, Map.empty, complete = true))(ScreeningsSplit.reStitchChecked(_, id, e.data))
+    screenings.fold(ScreeningsSplit.ReStitched(e.data, Map.empty, FilmRowsRead.Seen))(ScreeningsSplit.reStitchChecked(_, id, e.data))
 
   /** Whether another document already holds the key or tmdbId this upsert would give the film.
    *

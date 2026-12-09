@@ -72,7 +72,7 @@ class MongoScrapeArchiveRepository(
       val (id, update) = successUpdate(cinema, city, scrape)
       versionedWrite(cinema, "replaceListing")(
         MongoGuard.updateIfUnchanged(c, MongoGuard.atVersion(new BsonString(id), MongoScrapeArchiveRepository.VersionField, expected),
-          update, 30.seconds, insert = true))
+          update, 30.seconds, absent = MongoGuard.AbsentRow.Create))
     }
 
   private def successUpdate(cinema: Cinema, city: Option[String], scrape: SuccessfulScrape): (String, Bson) = {
@@ -106,7 +106,7 @@ class MongoScrapeArchiveRepository(
         } { (asRead, update) =>
           MongoGuard.updateIfUnchanged(c,
             MongoGuard.unchanged(new BsonString(cinema.displayName), asRead, MongoScrapeArchiveRepository.BarrenGuardFields),
-            update, 30.seconds, insert = true)
+            update, 30.seconds, absent = MongoGuard.AbsentRow.Create)
         }
         written match {
           case tools.GuardedWrite.ChangedUnderYou(attempts) =>

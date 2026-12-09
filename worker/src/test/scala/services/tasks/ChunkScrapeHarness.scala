@@ -127,7 +127,7 @@ class ChunkScrapeHarness private (
         // Mirrors TaskWorker: a deferred chunk waits out the block it named and
         // gets its attempt back, since it never ran.
         case Deferred(err, notBefore) =>
-          queue.release(task.id, WorkerId("w"), err, Some(notBefore.getOrElse(at.plusSeconds(60))), refundAttempt = true)
+          queue.release(task.id, WorkerId("w"), err, Some(notBefore.getOrElse(at.plusSeconds(60))), refundAttempt = AttemptRefund.Refund)
       }
       n += 1
       next = queue.claim(WorkerId("w"), 30.seconds, at)

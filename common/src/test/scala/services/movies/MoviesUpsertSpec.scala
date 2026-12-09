@@ -27,8 +27,8 @@ class MoviesUpsertSpec extends AnyFlatSpec with Matchers {
 
   private val keepSlots: Map[Source, SourceData] => Map[Source, SourceData] = identity
 
-  private def plan(stored: Try[Option[StoredMovieDto]], slotsLanded: Boolean = false) =
-    MoviesUpsert.plan(id, id, record, record.data, slotsLanded, keepSlots, stored, now)
+  private def plan(stored: Try[Option[StoredMovieDto]], slotsWrite: Option[WriteOutcome] = None) =
+    MoviesUpsert.plan(id, id, record, record.data, slotsWrite, keepSlots, stored, now)
 
   "the movies write" should "go ahead when no document is stored" in {
     plan(Success(None)).unchanged shouldBe false
@@ -50,13 +50,13 @@ class MoviesUpsertSpec extends AnyFlatSpec with Matchers {
   }
 
   "the document it writes" should "carry no slots once they have landed in movie_slots" in {
-    plan(Success(None), slotsLanded = true).document shouldBe
+    plan(Success(None), slotsWrite = Some(WriteOutcome.Written)).document shouldBe
       StoredMovieDto.fromDomain(id, id, record.copy(data = Map.empty), now)
   }
 
   it should "carry the slots in the repository's storage shape when they have not landed" in {
     val stripped: Map[Source, SourceData] => Map[Source, SourceData] = ScreeningsSplit.stripShowtimes
-    MoviesUpsert.plan(id, id, record, record.data, slotsLanded = false, stripped, Success(None), now).document shouldBe
+    MoviesUpsert.plan(id, id, record, record.data, slotsWrite = None, stripped, Success(None), now).document shouldBe
       StoredMovieDto.fromDomain(id, id, record.copy(data = stripped(record.data)), now)
     plan(Success(None)).document shouldBe StoredMovieDto.fromDomain(id, id, record, now)
   }

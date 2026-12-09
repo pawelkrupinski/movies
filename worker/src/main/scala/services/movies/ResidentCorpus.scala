@@ -117,7 +117,7 @@ private[movies] final class ResidentCorpus(
    *  watching for is the SHAPE, a count that tracks the corpus rather than climbing
    *  past it. */
   def occupancy: tools.CacheOccupancy =
-    tools.CacheOccupancy.of(positive, weighted = false)
+    tools.CacheOccupancy.of(positive)
 
   // Read from the injected clock, like every other stamp this cache takes — strictly monotonic, so a
   // put in the same instant as the last one still moves it.

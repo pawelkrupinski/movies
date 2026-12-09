@@ -14,7 +14,11 @@ trait MongoWiring { self: Wiring =>
   // (opt back into silent-degrade with MONGODB_OPTIONAL=true) — see
   // `MongoConnection`.
   protected lazy val mongoRequired: MongoRequirement = {
-    MongoRequirement.of(environmentMode == Mode.Test, processConfiguration.mongoOptional)
+    MongoRequirement.of(environmentMode match {
+      case Mode.Test => settings.ApplicationMode.Test
+      case Mode.Dev  => settings.ApplicationMode.Development
+      case Mode.Prod => settings.ApplicationMode.Production
+    }, processConfiguration.mongoOptional)
   }
 
   // ONE MongoClient behind every database view this process opens — this

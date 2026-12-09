@@ -270,6 +270,7 @@ models.FilmId$package	data
 models.FilmRuntime	data
 models.Filmweb	data
 models.FilmwebPages	data
+models.FilmwebPath	data
 models.GdynskieCentrumFilmowe	data
 models.GeneratedRoster	data
 models.GeneratedTable	data
@@ -783,6 +784,7 @@ models.OkfIluzja	data
 models.Olsztyn	data
 models.Opening	data
 models.Opole	data
+models.PageSpan	data
 models.PlaceholderPoster	data
 models.Plock	data
 models.PolishPage	data
@@ -930,6 +932,7 @@ services.DebugMirror	data
 services.DetailCacheChain	data
 services.Drainable	collaborator
 services.FleetDatabase	data
+services.ListingThinness	data
 services.MongoCachingDetailFetch	collaborator
 services.MongoCollections	data
 services.MongoConnection	collaborator
@@ -2132,6 +2135,7 @@ services.movies.DecodeFailureMetrics	collaborator
 services.movies.EnrichmentRetrigger	collaborator
 services.movies.FieldUpdate	data
 services.movies.FilmApplication	data
+services.movies.FilmRowsRead	data
 services.movies.FilmWriteFence	collaborator
 services.movies.InMemoryScrapeGuardLedger	collaborator
 services.movies.InMemoryScreeningsRepository	collaborator
@@ -2178,6 +2182,7 @@ services.movies.RepositoryWriteMetrics	collaborator
 services.movies.ResidentCorpus	collaborator
 services.movies.ResidentRecords	collaborator
 services.movies.ResidentWrites	collaborator
+services.movies.ResumeTokenSave	data
 services.movies.ResumeTokenStore	collaborator
 services.movies.RetiredVenueRows	collaborator
 services.movies.RetriggerKind	collaborator
@@ -2448,6 +2453,7 @@ services.sharecards.ShareCardVersion	data
 services.sharecards.StoredFile	data
 services.sharecards.SupersededInProcess	data
 services.sharecards.VipsPosterShrinker	collaborator
+services.tasks.AttemptRefund	data
 services.tasks.BulkCadenceRecorder	data
 services.tasks.BulkRefreshHandler	collaborator
 services.tasks.BulkRefreshResult	data
@@ -2506,6 +2512,7 @@ services.tasks.OmdbBackfillReaper	collaborator
 services.tasks.ParkedScrapeMetrics	collaborator
 services.tasks.PhaseOffset	collaborator
 services.tasks.PlainCinemaScrape	collaborator
+services.tasks.PoolState	data
 services.tasks.PremiereRatingWatch	collaborator
 services.tasks.ProxyParking	collaborator
 services.tasks.QueueEnrichmentRetrigger	collaborator
@@ -2797,6 +2804,7 @@ tools.CityCardRenderer	data
 tools.ClassArchiveTraining	collaborator
 tools.ClasspathTable	data
 tools.ConcurrentCandidateProbe	collaborator
+tools.ConnectCure	data
 tools.ConstructByType	collaborator
 tools.CountingHttpFetch	collaborator
 tools.CreditSpelling	data
@@ -2815,6 +2823,7 @@ tools.ExecutionBudget	collaborator
 tools.ExternalService	data
 tools.FailoverAddressResolver	collaborator
 tools.FailoverAddressResolverProvider	collaborator
+tools.FailoverMode	data
 tools.FailureRun	data
 tools.FailureText	data
 tools.FallbackHttpFetch	collaborator

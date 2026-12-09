@@ -64,7 +64,7 @@ class PolishPagesSpec extends AnyFlatSpec with Matchers with OptionValues {
   "the generated pages tables" should "load every page with its venues, in order, and every major city" in {
     PolishPages.rows should have size 139
     PolishPages.rows.head shouldBe PolishPages.Row("augustow", "Augustów", "Augustowie", 53.8432, 22.9798,
-      "Podlaskie", multiTown = false, Seq(KinoIskra))
+      "Podlaskie", span = PageSpan.SingleTown, Seq(KinoIskra))
     PolishPages.rows.find(_.slug == "bilgoraj").value.lat shouldBe 50.5411
     PolishPages.rows.find(_.slug == "bilgoraj").value.lon shouldBe 22.722
     PolishPages.rows.find(_.slug == "bochnia").value.cinemas shouldBe Seq(KinoWazka, KinoPlaneta, KinoRegis, KinoKlaps)

@@ -221,12 +221,12 @@ final class MovieChangeApply(
       first
     }
     def isFailing(filmId: FilmId): Boolean = failing.contains(filmId)
-    /** The end of one apply's re-read of `filmId`: once it was `read`, its `acks` run now; else the failure is held with them.
-     *  True when the film's retry chain must start. */
-    def settle(filmId: FilmId, read: Boolean, acks: Seq[() => Unit]): Boolean =
-      if (read) { acks.foreach(_()); false } else fail(filmId, acks)
+    /** The end of one apply's re-read of `filmId`: once it was read, its `acks` run now; if `outcome` failed the failure is
+     *  held with them. True when the film's retry chain must start. */
+    def settle(filmId: FilmId, outcome: tools.ReadOutcome[?], acks: Seq[() => Unit]): Boolean =
+      if (outcome.isFailed) fail(filmId, acks) else { acks.foreach(_()); false }
     /** True when `filmId` is still failing after `attempt` — a film some apply read meanwhile is not, and is not attempted. */
-    def stillFailsAfter(filmId: FilmId, attempt: => Boolean): Boolean = isFailing(filmId) && !attempt
+    def stillFailsAfter(filmId: FilmId, attempt: => tools.ReadOutcome[?]): Boolean = isFailing(filmId) && attempt.isFailed
     /** `filmId`'s current state has been fanned out: the events that waited on it are applied. */
     def applied(filmId: FilmId): Unit =
       failing.remove(filmId).foreach { acks =>
@@ -306,19 +306,18 @@ final class MovieChangeApply(
   private def applyReread(filmId: FilmId, hold: CursorHold)(acks: Seq[() => Unit]): Unit =
     if (hold.settle(filmId, rereadAndDispatch(filmId), acks)) rereadLater(filmId, hold, 1)
 
-  /** Re-read `filmId` once and fan it out, with the fence mark the read was taken under; false when it failed.
+  /** Re-read `filmId` once and fan it out, with the fence mark the read was taken under; the read's outcome.
    *  The apply thread never waits between attempts: the quick retries are scheduled ([[rereadLater]]), so the
    *  events behind a failing film are applied meanwhile. */
-  private def rereadAndDispatch(filmId: FilmId): Boolean = {
+  private def rereadAndDispatch(filmId: FilmId): tools.ReadOutcome[?] = {
     val mark = fence.mark(filmId)
     val outcome = reread(filmId)
-    val read = !outcome.isFailed
-    if (read) {
+    if (!outcome.isFailed) {
       val film = outcome.answered
       film.foreach(f => fanout.dispatchUpsert(MovieChangeApply.Delivery(f, mark)))
       holds.foreach(_.applied(filmId))
     }
-    read
+    outcome
   }
 
   // Schedules the late re-reads; the re-read itself still runs on `changeApply`, in order.
