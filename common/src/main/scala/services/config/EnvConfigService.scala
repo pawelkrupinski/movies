@@ -41,8 +41,10 @@ class EnvConfigService(
 
   private val scheduler: ScheduledExecutorService = threadPools.scheduler("env-config")
 
-  /** Wire the override cache into Env and start the refresh/publish loop. */
+  /** Read the overrides (the boot's read, before any Env read sees them), wire the cache into Env and start the
+   *  refresh/publish loop. */
   def start(): Unit = {
+    overrides.refresh()
     env.installOverrides(overrides.lookup)
     ticks.started("env-config-publish", tickInterval.value, scala.concurrent.duration.Duration.Zero)
     scheduler.scheduleWithFixedDelay(

@@ -47,7 +47,28 @@ class EnvConfigServiceSpec extends AnyFlatSpec with Matchers {
     registry.all().map(_.key).toSet shouldBe Set("KINOWO_MINE")
   }
 
-  "start" should "install the override store into its own Env and no other" in {
+  // Boot order (CLAUDE.md, "No IO at construction"): building the Mongo store reads nothing; start() reads the overrides
+  // before it installs them, so an Env read right after the boot step sees a stored flip.
+  "start" should "read the stored overrides before it installs them, and building the store reads none" in {
+    val reads = new java.util.concurrent.atomic.AtomicInteger
+    val documents = new OverrideDocuments {
+      def readAll(): scala.util.Try[Map[String, String]] = { reads.incrementAndGet(); scala.util.Success(Map("KINOWO_FLIPPED" -> "9")) }
+      def put(key: String, value: String): scala.util.Try[Unit] = scala.util.Success(())
+      def remove(key: String): scala.util.Try[Unit] = scala.util.Success(())
+    }
+    val overrides = new MongoEnvOverrideStore(Seq(documents))
+    reads.get shouldBe 0
+    val env = Env.of("KINOWO_FLIPPED" -> "1")
+    val svc = new EnvConfigService("worker", overrides, new InMemoryEnvRegistryStore, env, tickInterval = settings.ConfigRefreshInterval(scala.concurrent.duration.Duration(1, "hour")),
+      threadPools = tools.ThreadPools.Unmanaged)
+    try {
+      svc.start()
+      env.positiveInt("KINOWO_FLIPPED", 3) shouldBe 9
+      reads.get should be >= 1
+    } finally svc.stop()
+  }
+
+  it should "install the override store into its own Env and no other" in {
     val overrides = new InMemoryEnvOverrideStore
     overrides.set("KINOWO_FLIPPED", "9")
     val mine  = Env.of("KINOWO_FLIPPED" -> "1")
