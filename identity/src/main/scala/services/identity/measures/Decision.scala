@@ -45,6 +45,8 @@ final case class ResolverDecision(members: Seq[ListingKey], film: Option[Int], c
   def withTraceKept: ResolverDecision = copy()(DecisionTrace.kept(this))
 
   lazy val listings: Set[ListingKey] = members.toSet
+  /** The first member: a decision decides at least one listing, and it is the one decisions are filed and ordered by. */
+  def firstMember: ListingKey = members.headOption.getOrElse(throw new IllegalStateException("a resolver decision decides at least one listing"))
   /** The rule the first member whose node accepted the film alone accepted it by ([[DecidedBy]]'s fallback for a listing
    *  whose own node accepted none): the same for every member, so worked out once a decision, not once a listing — asked
    *  per listing it walked the members each time, 3% of a US order row's CPU (JFR, run 41302893834). */
@@ -259,4 +261,10 @@ enum TakeOutcome {
   case Taken(film: String)
   case NoFilm(basis: ResolverDecision.Basis)
   case Pending(awaits: Set[Question])
+
+  /** Is it still waiting on something? */
+  def isPending: Boolean = this match {
+    case Pending(_) => true
+    case _          => false
+  }
 }

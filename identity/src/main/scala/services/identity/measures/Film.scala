@@ -84,11 +84,12 @@ final case class Film(title: String, originalTitle: Option[String] = None, alter
     else ReleaseDating.Undated
   /** Are the film's release dates known, and does TMDB date (`dated`) — or not date — a release in `country`? What
    *  [[releasedIn]] answers, read by the resolver per candidate without the unknown case. */
-  private[identity] def knownReleasedIn(country: String, dated: Boolean): Boolean = releaseCountries.isDefined && {
-    val codes = releaseCountries.get
-    var i = 0
-    while (i + 1 < codes.length && !codes.regionMatches(i, country, 0, 2)) i += 2
-    (i + 1 < codes.length) == dated
+  private[identity] def knownReleasedIn(country: String, dated: Boolean): Boolean = releaseCountries match {
+    case Some(codes) =>
+      var i = 0
+      while (i + 1 < codes.length && !codes.regionMatches(i, country, 0, 2)) i += 2
+      (i + 1 < codes.length) == dated
+    case None => false
   }
   /** Its title, original title and alternative titles, in that order: every derived form below reads these. */
   private[identity] def titles: Seq[String] = Seq(title) ++ originalTitle ++ alternativeTitles
@@ -131,8 +132,9 @@ final case class Film(title: String, originalTitle: Option[String] = None, alter
     titles.flatMap(SearchTitles.candidates(_, None)).map(IdentityMeasures.yearlessTokens).toSet.filter(_.nonEmpty)
   /** The title, original title and alternative titles, in that order, as comparison forms once
    *  per record (`titleRelation`). */
-  private[identity] lazy val forms: Seq[IdentityMeasures.TitleForm] =
-    titles.map(IdentityMeasures.TitleForm(_))
+  private[identity] lazy val forms: Seq[IdentityMeasures.TitleForm] = titleForm +: (originalTitle.toSeq ++ alternativeTitles).map(IdentityMeasures.TitleForm(_))
+  /** The comparison form of the title: the first of [[forms]]. */
+  private[identity] lazy val titleForm: IdentityMeasures.TitleForm = IdentityMeasures.TitleForm(title)
   /** The season its titles name, once per record: every node scoring it asks (`evidenceDenies`). */
   private[identity] lazy val season: Option[Int] = TitleSeason.of(titles)
   /** The credited directors, parsed once per record (`directorRelation`); `None` when not fetched. */

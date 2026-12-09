@@ -91,7 +91,8 @@ final case class MeasuredListing(title: String, rawTitle: Option[String] = None,
   private[identity] lazy val titleInputs: MeasuredListing.TitleInputs = new MeasuredListing.TitleInputs(this)
   /** The title and raw title as comparison forms, and the shapes' keys, once per listing: the
    *  resolver relates every listing to every film of its family's pool (`titleRelation`). */
-  private[identity] lazy val ownForms: Seq[IdentityMeasures.TitleForm] = ownTitles.map(IdentityMeasures.TitleForm(_))
+  private lazy val titleForm: IdentityMeasures.TitleForm = IdentityMeasures.TitleForm(title)
+  private[identity] lazy val ownForms: Seq[IdentityMeasures.TitleForm] = titleForm +: rawTitle.toSeq.map(IdentityMeasures.TitleForm(_))
   /** The own forms' non-empty keys, once per listing: every pool candidate's `titleRelation` asks. */
   private[identity] lazy val ownKeys: Set[String] =
     (ownForms.map(_.key) ++ printless.map(IdentityMeasures.key) ++ versionless.map(IdentityMeasures.key)).filter(_.nonEmpty).toSet
@@ -129,7 +130,7 @@ final case class MeasuredListing(title: String, rawTitle: Option[String] = None,
    *  listing: every pair of a family's nodes asks it. */
   private[identity] lazy val production: Option[RelayStage.Production] = RelayStage.production(this)
   /** The title's words, once per listing: a banner word before the title naming a director is read against every candidate. */
-  private[identity] lazy val titleWords: Seq[String] = ownForms.head.words
+  private[identity] lazy val titleWords: Seq[String] = titleForm.words
   /** The title cut after each of its first words, as the key of what follows and the words before it, once per
    *  listing: what [[IdentityMeasures.bannerNamesItsDirector]] reads against every candidate. */
   private[identity] lazy val bannerCuts: Seq[(String, Seq[String])] =

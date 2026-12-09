@@ -57,8 +57,7 @@ object BannerHouses {
     }
 
   /** The house [[learn]] takes from a banner's ranked contenders, if any. */
-  def chosen(ranked: Seq[Contender]): Option[Contender] = {
-    val best = ranked.head
+  def chosen(ranked: Seq[Contender]): Option[Contender] = ranked.headOption.flatMap { best =>
     val next = ranked.lift(1)
     val spelt  = best.spells && next.forall(_.spelt < best.spelt)
     val billed = best.works >= 2 && next.forall(runnerUp => runnerUp.spelt < best.spelt || runnerUp.works < best.works)

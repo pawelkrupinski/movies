@@ -40,7 +40,7 @@ final case class PinConstraints(pins: Seq[Pin]) {
       keys.foreach(find)
       pin.claim match {
         case PinClaim.IsFilm(id)   => keys.foreach(union(_, Left(id)))
-        case PinClaim.SameFilm     => keys.drop(1).foreach(union(_, keys.head))
+        case PinClaim.SameFilm     => keys.headOption.foreach(first => keys.drop(1).foreach(union(_, first)))
         case PinClaim.NeverFilm(_) => ()
       }
     }
@@ -70,7 +70,7 @@ final case class PinConstraints(pins: Seq[Pin]) {
 
   /** The film the pins say `k` is — when they name exactly one. */
   def filmOf(k: ListingKey): Option[Int] =
-    groupOf.get(k).flatMap(pinnedFilms.get).filter(_.sizeIs == 1).map(_.head)
+    groupOf.get(k).flatMap(pinnedFilms.get).flatMap(_.toSeq match { case Seq(only) => Some(only); case _ => None })
 
   /** The films the pins say `k` never is (its whole group's). */
   def deniedFilms(k: ListingKey): Set[Int] = deniedByGroup.getOrElse(groupOf.getOrElse(k, k), Set.empty)

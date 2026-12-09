@@ -54,9 +54,9 @@ enum Question {
    *  `pageId`) — read back by [[Question.parse]]. None for a model question: its stores name it in the country's
    *  language. */
   def id: Option[String] = this match {
-    case Family(family, question)                 => Some(s"${family.label}|$question")
+    case Family(family, question)                 => Some(Question.familyId(family, question))
     case Find(imdbId)                             => Some(s"find|$imdbId")
-    case Record(tmdbId)                           => Some(s"tmdb|record|$tmdbId")
+    case Record(tmdbId)                           => Some(Question.recordId(tmdbId))
     case Poster(question)                         => Some(PosterAnswers.idOf(question))
     case Catalogue(question)                      => Some(question.questionId)
     case Candidate(_) | FilmRecord(_) | Person(_) | VenuePage(_) => None
@@ -64,6 +64,10 @@ enum Question {
 }
 
 object Question {
+  /** The id a family's question is asked under: `<family>|<question>` ([[Question.id]]). */
+  def familyId(family: VoterFamily, question: String): String = s"${family.label}|$question"
+  /** The id a TMDB record's filing comes as: `tmdb|record|<tmdbId>` ([[Question.id]]). */
+  def recordId(film: Int): String = s"tmdb|record|$film"
 
   /** The agreement question `id` names ([[Question.id]]), or None for an id no agreement question has. */
   def parse(id: String): Option[Question] =

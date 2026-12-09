@@ -248,7 +248,7 @@ private[identity] object TitleShapeMeasures {
    *  own — a numeral ("Rocky V"), a name's ("Malcolm X", "Plan B"), a one-letter title ("Langa M") — and stays outside. */
   private def headsCapitals(title: String, words: Vector[scala.util.matching.Regex.Match], at: Int): Boolean = {
     val word = words(at).matched
-    word.length == 1 && word.head.isUpper && words.lift(at + 1).exists(next => inCapitals(next.matched)) &&
+    word.length == 1 && word.headOption.exists(_.isUpper) && words.lift(at + 1).exists(next => inCapitals(next.matched)) &&
       (at == 0 || inCapitalsRun(words(at - 1)) || title.substring(words(at - 1).end, words(at).start).exists(!_.isWhitespace))
   }
   /** Does a run of `run` words (`inRun`) split the billing: two words or more, not all of them, two in capitals, and a word in
@@ -316,7 +316,7 @@ private[identity] object TitleShapeMeasures {
    *  convergence leg's single-threaded take-up, JFR run 38553692147). A `$` also matches before a final line break, so a
    *  title ending in one is always scanned. */
   private def endsIn(title: String, last: Char => Boolean): Boolean =
-    title.nonEmpty && (last(title.last) || LineBreaks(title.last))
+    title.lastOption.exists(end => last(end) || LineBreaks(end))
   private def endsInScreeningYear(title: String): Boolean = {
     def digit(c: Char) = c >= '0' && c <= '9'
     val n = title.length

@@ -36,9 +36,9 @@ enum Dependency {
    *  receipt's every read on each apply a filing came before (`Memo.unfiled`), and making it afresh each time -- a
    *  search's id, a family question's -- was a quarter of a DE agreement tick's allocation (2026-12-03, 104 MB). */
   lazy val filing: String = this match {
-    case Answer(question) => question.id.get
+    case Answer(Question.Family(family, text)) => Question.familyId(family, text)
     case Asked(question)  => question.id.getOrElse(Dependency.encode(this))
-    case Lookup(_, _, Question.FilmRecord(film)) => Question.Record(film).id.get
+    case Lookup(_, _, Question.FilmRecord(film)) => Question.recordId(film)
     case Lookup(_, _, Question.Candidate(query)) => Dependency.searchId(query)
     case _                                       => Dependency.encode(this)
   }
@@ -125,7 +125,7 @@ object Dependency {
    *  year as `clock`. The form receipts were stored under before they were typed, but a detail page's: by its listing's
    *  key, not its place among the cluster's. */
   def encode(dependency: Dependency): String = dependency match {
-    case Answer(question)    => question.id.get
+    case Answer(Question.Family(family, text)) => Question.familyId(family, text)
     case Attempted(question) => s"$TriedId|${question.id.getOrElse("?")}"
     case Asked(question)     => s"$AskedId|${question.id.getOrElse("?")}"
     case Year                => YearId
@@ -145,16 +145,17 @@ object Dependency {
     case Array(YearId) => Year
     case Array(TriedId, rest*)  => Question.parse(rest.mkString("|")).fold(Unparsed(id))(Attempted(_))
     case Array(AskedId, rest*)  => Question.parse(rest.mkString("|")).fold(Unparsed(id))(Asked(_))
-    case Array(label, kind, argument) if Via.values.exists(_.label == label) =>
-      val via = Via.values.find(_.label == label).get
-      kind match {
-        case "detail"     => ListingKey.parse(argument).fold(Unparsed(id))(key => Lookup(via, Aspect.Answer, Question.VenuePage(key)))
-        case "candidates" => queryOf(argument).fold(Unparsed(id))(query => Lookup(via, Aspect.Answer, Question.Candidate(query)))
-        case _            => (Kinds.get(kind), argument.toIntOption) match {
-          case (Some(aspect), Some(film)) => Lookup(via, aspect, Question.FilmRecord(film))
-          case _                          => Unparsed(id)
-        }
-      }
-    case _ => Question.parse(id).collect { case family: Question.Family => Answer(family) }.getOrElse(Unparsed(id))
+    case Array(label, kind, argument) => Via.values.find(_.label == label).fold(answerOrUnparsed(id))(lookupOf(_, kind, argument, id))
+    case _ => answerOrUnparsed(id)
   }
+  private def lookupOf(via: Via, kind: String, argument: String, id: String): Dependency = kind match {
+    case "detail"     => ListingKey.parse(argument).fold(Unparsed(id))(key => Lookup(via, Aspect.Answer, Question.VenuePage(key)))
+    case "candidates" => queryOf(argument).fold(Unparsed(id))(query => Lookup(via, Aspect.Answer, Question.Candidate(query)))
+    case _            => (Kinds.get(kind), argument.toIntOption) match {
+      case (Some(aspect), Some(film)) => Lookup(via, aspect, Question.FilmRecord(film))
+      case _                          => Unparsed(id)
+    }
+  }
+  private def answerOrUnparsed(id: String): Dependency =
+    Question.parse(id).collect { case family: Question.Family => Answer(family) }.getOrElse(Unparsed(id))
 }

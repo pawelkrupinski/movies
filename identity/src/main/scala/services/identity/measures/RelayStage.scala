@@ -89,8 +89,8 @@ private[identity] object RelayStage {
     val season = l.seasonYear.orElse(l.dating.screeningsSeason).filter(season => l.relayBilled.forall(_.seasons(season)))
     // a work the house's own fragment carries ("Jezioro łabędzie z opéra national de paris") is billed all the same
     lazy val works = l.relay.workIds ++ StageRelays.stageWorksBilled(l.ownTitles, seasonNamed = true)
-    Option.when(houses.nonEmpty && season.nonEmpty && !namesTwoHouses(l) && works.nonEmpty)(
-      Production(houses, works, season.get, billsAnEncore(l), l.ownTitles.exists(title => services.titles.TitleContainment.tokens(title).contains("live"))))
+    season.filter(_ => houses.nonEmpty && !namesTwoHouses(l) && works.nonEmpty).map(
+      Production(houses, works, _, billsAnEncore(l), l.ownTitles.exists(title => services.titles.TitleContainment.tokens(title).contains("live"))))
   }
 
   /** The keys of the production `l` bills ([[Production.keys]]), none when it bills none. */

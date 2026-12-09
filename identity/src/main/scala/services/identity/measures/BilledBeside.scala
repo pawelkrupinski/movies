@@ -65,8 +65,10 @@ private[identity] final class BilledBeside(raw: String, listing: Listing, films:
   private def opens = films.flatMap(_.titles).exists { title =>
     val theirs = TitleContainment.tokens(title)
     val ours   = words.flatten
-    BillingPieces.SegmentBreak.split(title).count(_.trim.nonEmpty) >= 2 && theirs.nonEmpty && ours.sizeIs >= theirs.size &&
-      ours.take(theirs.size - 1) == theirs.init && ours(theirs.size - 1).startsWith(theirs.last)
+    BillingPieces.SegmentBreak.split(title).count(_.trim.nonEmpty) >= 2 && ours.sizeIs >= theirs.size && (theirs match {
+      case initial :+ end => ours.take(initial.size) == initial && ours(initial.size).startsWith(end)
+      case _              => false
+    })
   }
 
   /** Is every film titled only by a screening note's words ("Q & A", "Talk")? */
@@ -78,7 +80,7 @@ private[identity] final class BilledBeside(raw: String, listing: Listing, films:
   // a film titled only by a screening note's words: the billing's note, not a film, beside the billing's other pieces (UK
   // The Garden Cinema's "Köln Tracks: The Legend Of Keith Jarrett’s Köln Concert + Q&A")
   private def noted = run.filter { case (from, to) => titledAsANote && words.indices.exists(k => outside(k, from, to) && words(k).nonEmpty) }
-    .map(_ => s"'${films.head.title}' is a screening note's words, billed beside the billing's own pieces")
+    .flatMap(_ => films.headOption.map(film => s"'${film.title}' is a screening note's words, billed beside the billing's own pieces"))
 
   /** Is the whole billing the films' own wording, whatever is around the run: a silent film's programme, a title re-worded
    *  or opened, a piece crediting the director? */
@@ -88,7 +90,7 @@ private[identity] final class BilledBeside(raw: String, listing: Listing, films:
   private def besideTheRun(run: (Int, Int)): Option[String] = {
     val (from, to) = run
     aroundTheRun(from, to).map(words).find(billsAnotherThing)
-      .map(piece => s"'${piece.mkString(" ")}' is billed beside '${films.head.title}', no word of it the venue's around a film")
+      .flatMap(piece => films.headOption.map(film => s"'${piece.mkString(" ")}' is billed beside '${film.title}', no word of it the venue's around a film"))
   }
 
   /** The pieces around the run that are not the venue's slots: no strand's banner, no banner's slot, nothing a "+" adds

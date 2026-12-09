@@ -173,7 +173,7 @@ private[identity] object SearchMeasures {
   def soleImdbTitled(titled: Map[Int, Set[String]]): Option[(Int, Set[String])] = {
     val sole = titled.toSeq.flatMap { case (film, titles) => titles.filter(_.exists(_.isLetter)).map(_ -> film) }
       .groupMap(_._1)(_._2).collect { case (title, Seq(film)) => film -> title }.toSeq.groupMap(_._1)(_._2)
-    Option.when(sole.sizeIs == 1)(sole.head).map { case (film, titles) => film -> titles.toSet }
+    sole.headOption.filter(_ => sole.sizeIs == 1).map { case (film, titles) => film -> titles.toSet }
   }
 
   /** May the listing take a title IMDb lists `f` under (an AKA TMDB does not carry) as `f`'s own: no year the title

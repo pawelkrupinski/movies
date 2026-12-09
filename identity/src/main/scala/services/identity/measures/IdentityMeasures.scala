@@ -105,7 +105,7 @@ object IdentityMeasures {
   /** The facts this measurement set of `scope` compares: its fact measures missing on neither side. */
   def comparedFacts(scope: String, m: Map[String, Measure]): Map[String, Measure] = {
     val facts = if (scope == ListingListing) ListingFactMeasures else FactMeasures
-    m.filter { case (name, v) => facts(name) && !v.isInstanceOf[Missing] }
+    m.filter { case (name, v) => facts(name) && !v.isMissing }
   }
 
   /** The title relations under which one title carries the other's WHOLE — the same title, a
@@ -256,7 +256,10 @@ object IdentityMeasures {
     slots(1)  = numeralRelation(l, f)
     slots(2)  = ownOriginalTitle(l, f, title)
     // the listing's year against the film's closest release year: its original, a re-release's, an edition's
-    val released = if (f.releases.isEmpty || l.year.isEmpty) f.year else f.closestYear(l.year.get, country)
+    val released = l.year match {
+      case Some(year) if f.releases.nonEmpty => f.closestYear(year, country)
+      case _                                 => f.year
+    }
     slots(3)  = delta(l.year, released)
     slots(4)  = absDelta(l.year, released)
     slots(5)  = filmMinus(f.year, l.titleYear)

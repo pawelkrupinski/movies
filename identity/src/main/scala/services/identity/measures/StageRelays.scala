@@ -74,7 +74,7 @@ object StageRelays {
   }
   private val SentenceStop = java.util.regex.Pattern.compile("""\.\s+""")
   /** A work's name before the translated subtitle a full stop may run it on into: "Cosi fan tutte. Tak czynią wszystkie". */
-  private[identity] def beforeItsSubtitle(title: String): String = SentenceStop.split(title, 2).head
+  private[identity] def beforeItsSubtitle(title: String): String = SentenceStop.split(title, 2).headOption.getOrElse(title)
 
   /** A title read as a HOUSE BILLING A WORK: the work both titles carry as a whole delimited
    *  piece (a title shape of each), and what each title adds to it along one edge — its banner,

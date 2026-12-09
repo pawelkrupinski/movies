@@ -244,7 +244,10 @@ private[identity] object TitleTextMeasures {
   val LeadingArticles: Set[String] = services.titles.TitleText.Articles
   /** A title's words without the article it leads with ([[LeadingArticles]]) — when a word is left beside it. */
   def withoutLeadingArticle(words: Seq[String]): Seq[String] =
-    if (words.sizeIs >= 2 && LeadingArticles(words.head)) words.tail else words
+    words match {
+      case article +: rest if rest.nonEmpty && LeadingArticles(article) => rest
+      case _                                                           => words
+    }
 
   private[identity] def words(s: String): Seq[String] = TitleContainment.tokens(withoutPossessives(s))
 }

@@ -2,16 +2,18 @@ package services.identity.measures
 
 /** A node: the listings sharing one evidence. Named by its smallest listing's sort key. */
 private[identity] final class EvidenceNode(val evidence: Evidence, val listings: Seq[Listing]) {
-  val id: String          = listings.head.sortKey
+  /** Its first listing: a node is made of the listings sharing an evidence, so it holds at least one. */
+  val first: Listing      = listings.headOption.getOrElse(throw new IllegalStateException("an evidence node holds the listings sharing its evidence: at least one"))
+  val id: String          = first.sortKey
   /** Its first listing's key: what the curation's pins are read by. */
-  val key: models.ListingKey = listings.head.key
+  val key: models.ListingKey = first.key
   val weight: Int         = listings.size
-  val venue: String       = listings.head.venue
+  val venue: String       = first.venue
   val venues: Set[String] = listings.map(_.venue).toSet
   /** The title's words, once per node: `namesOnlyItsVenue` reads them against every candidate. */
   lazy val titleWords: Seq[String] = services.titles.TitleContainment.tokens(evidence.title)
   /** The country (ISO-3166-1) of its venue — what [[ReleaseVeto]] asks a namesake's releases of. */
-  lazy val country: Option[String] = EvidenceNode.countryOf(listings.head.cinema)
+  lazy val country: Option[String] = EvidenceNode.countryOf(first.cinema)
   /** Whether what its listings' cast fields list is the film's cast ([[CastEvidence.castIsTheFilms]]), once per node: its
    *  scope's billing, and the corroboration of each cluster holding it, ask it again — every scope a family's rounds
    *  build, every cluster a decision reads — and each asking walked every listing's title through the relay, stage-work,

@@ -80,8 +80,7 @@ class ObservationReads private[identity] (keysOf: java.util.concurrent.Concurren
   /** Drop what `question` read: it is being asked anew. */
   def forget(question: Question): Unit =
     Option(keysOf.remove(question)).foreach(_.keys.foreach { key =>
-      val held = readers.get(key)
-      if (held != null) { held.remove(question); readers.computeIfPresent(key, ObservationReads.DropEmpty) }
+      Option(readers.get(key)).foreach { held => held.remove(question); readers.computeIfPresent(key, ObservationReads.DropEmpty) }
     })
 
   /** New content was filed (under the key the caller pairs it with), now: its position on the change feed. Its content
@@ -166,7 +165,7 @@ object ObservationReads {
     case Every, Searches, Nothing
     def keeps(question: Question): Boolean = this match {
       case Every    => true
-      case Searches => question.isInstanceOf[Question.Candidate]
+      case Searches => question match { case Question.Candidate(_) => true; case _ => false }
       case Nothing  => false
     }
   }

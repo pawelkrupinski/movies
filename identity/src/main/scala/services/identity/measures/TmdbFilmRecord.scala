@@ -19,9 +19,8 @@ object TmdbFilmRecord {
   def parse(answers: Seq[JsValue]): Option[(Film, Option[String])] = {
     val docs = unwrapped(answers)
     val main = docs.filter(d => (d \ "title").isDefined)
-    if (main.isEmpty) None
-    else {
-      val localized = main.find(d => (d \ "credits").isDefined).getOrElse(main.head)
+    main.headOption.flatMap { first =>
+      val localized = main.find(d => (d \ "credits").isDefined).getOrElse(first)
       val crew = docs.flatMap(d => (d \ "crew").asOpt[Seq[JsValue]].orElse((d \ "credits" \ "crew").asOpt[Seq[JsValue]]).getOrElse(Nil))
       val directors = clients.TmdbJson.crewNames(crew, DirectorJobs)
       val hasCrew = docs.exists(d => (d \ "crew").isDefined || (d \ "credits" \ "crew").isDefined)
