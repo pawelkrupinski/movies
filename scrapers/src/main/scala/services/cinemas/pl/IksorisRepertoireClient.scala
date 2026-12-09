@@ -86,7 +86,7 @@ object IksorisRepertoireClient {
         movie     = Movie(
           title          = title,
           runtimeMinutes = group.flatMap(_.runtime).headOption,
-          rawTitle       = Some(group.head.rawTitle).filter(_ != title)
+          rawTitle       = Some(group.first.rawTitle).filter(_ != title)
         ),
         cinema    = cinema,
         posterUrl = group.flatMap(_.poster).headOption,

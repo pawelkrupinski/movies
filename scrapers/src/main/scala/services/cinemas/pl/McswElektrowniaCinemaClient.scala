@@ -74,7 +74,7 @@ class McswElektrowniaCinemaClient(
     // Group by normalised title and merge showtimes across days.
     SlotsToMovies.fold(slots, _.normTitle, s => Showtime(s.dateTime, Some(BookingBase + s.eventPath), format = s.parts.format)) {
       (_, group, showtimes) =>
-        val head = group.head
+        val head = group.first
         CinemaMovie(
           movie     = Movie(head.displayTitle, releaseYear = head.parts.year, countries = head.parts.countries,
             genres = head.parts.genres),

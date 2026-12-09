@@ -49,7 +49,7 @@ object AdmitOneAllFilmsParser {
       button   <- day.select("> div.grid > a.btn-primary[href]").asScala.toSeq
       start    <- ScrapeClock.atClock(date, button.text).toSeq
     } yield AdmitOneSlot(title, card, Showtime(dateTime = start, bookingUrl = Some(button.attr("abs:href")), format = formats(button)))
-    SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => film(title, group.head.card, showtimes, cinema))
+    SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => film(title, group.first.card, showtimes, cinema))
   }
 
   /** A day's heading: the text of its `<div>` (Dome, Station) or of the `<p>` inside it (Penistone). */

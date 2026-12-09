@@ -62,7 +62,7 @@ private[uk] object SavoyFilmBlocks {
     } yield (film, title, Showtime(dateTime = day.atTime(time), bookingUrl = Some(link.attr("abs:href")).filter(_.nonEmpty)))
 
     SlotsToMovies.fold(slots, _._2, _._3) { (title, group, showtimes) =>
-      val film = group.head._1
+      val film = group.first._1
       CinemaMovie(
         movie = Movie(
           title          = title,

@@ -42,7 +42,7 @@ object AdmitOnePanelsParser {
       (panel, day) <- dayPanels(html, url, today)
       slot         <- slotsOf(panel, day)
     } yield slot
-    SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => film(title, group.head.card, showtimes, cinema))
+    SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => film(title, group.first.card, showtimes, cinema))
   }
 
   /** An event's own page (no film cards: the film is the page's): the showtimes of its day panels within the horizon of `today`. */

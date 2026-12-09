@@ -91,7 +91,7 @@ class KinoMarzenieClient(
     val slots = DayChunks.days(key).flatMap(date => parseDay(HttpRead.page(http, eventsUrl(date)), date))
 
     SlotsToMovies.fold(slots, keyOf   = _.title, showtimeOf = _.showtime) { (_, group, showtimes) =>
-      val head = group.head
+      val head = group.first
       CinemaMovie(
         movie     = Movie(title = head.title, genres = head.genres),
         cinema    = cinema,

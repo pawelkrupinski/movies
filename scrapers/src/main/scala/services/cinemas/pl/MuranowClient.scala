@@ -79,7 +79,7 @@ object MuranowClient {
     }
 
     SlotsToMovies.fold(slots, _.slug, s => Showtime(s.dateTime, s.bookingUrl, None, Nil), order = SlotsToMovies.MovieOrder.asGrouped) { (slug, group, showtimes) =>
-      val primary = group.head
+      val primary = group.first
       CinemaMovie(
         movie      = Movie(title = primary.title),
         cinema     = cinema,

@@ -53,7 +53,7 @@ class IluzjonClient(protected val http: HttpFetch, today: => LocalDate
     }(rowSlot)
 
     SlotsToMovies.fold(slots, _.filmId, s => Showtime(s.dateTime, s.booking, s.room, Nil), order = SlotsToMovies.MovieOrder.asGrouped) { (_, group, showtimes) =>
-      val primary = group.head
+      val primary = group.first
       CinemaMovie(
         movie     = Movie(title = primary.title),
         cinema    = cinema,

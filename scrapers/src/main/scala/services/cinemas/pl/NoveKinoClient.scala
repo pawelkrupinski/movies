@@ -51,7 +51,7 @@ class NoveKinoClient(protected val http: HttpFetch, slug: String, override val c
     // "- dubbing"); group by the cleaned title so it's one row, the variant
     // captured as the showtime format.
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking, None, s.format), order = SlotsToMovies.MovieOrder.asGrouped) { (_, group, showtimes) =>
-      val primary = group.head
+      val primary = group.first
       val filmId  = primary.filmId
       CinemaMovie(
         movie     = Movie(

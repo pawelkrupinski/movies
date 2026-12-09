@@ -199,7 +199,7 @@ object SpektrixClient {
     } yield Slot(event, title, Showtime(dateTime = start, bookingUrl = webUrl(event), room = roomOf(instance, venue)))
 
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
-      val event = group.head.event
+      val event = group.first.event
       val (director, year) = directorAndYear(attribute(event, DirectorAttribute), attribute(event, YearAttribute))
       CinemaMovie(
         movie = Movie(

@@ -77,7 +77,7 @@ class RialtoClient(http: HttpFetch
     def eventData(entry: FilmEntry) = eventDataByUrl.get(entry.eventUrl).flatten
     SlotsToMovies.foldBlocks(filmEntries, _.title.toUpperCase(Locale.ROOT), eventData(_).toSeq.flatMap(_.showtimes),
       distinctBy = SlotsToMovies.keepEvery, order = SlotsToMovies.MovieOrder.asGrouped) { (_, group, allShowtimes) =>
-        val primary = group.head
+        val primary = group.first
         val genres  = group.flatMap(eventData).flatMap(_.genres).distinct
         Some(CinemaMovie(
           movie     = Movie(primary.title, primary.runtimeMinutes, primary.releaseYear, countries = primary.countries, genres = genres),

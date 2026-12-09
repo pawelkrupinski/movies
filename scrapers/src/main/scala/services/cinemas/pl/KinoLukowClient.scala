@@ -62,7 +62,7 @@ object KinoLukowClient {
     }
 
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
-      val film = group.head.film
+      val film = group.first.film
       def text(selector: String) = Option(film.selectFirst(selector)).map(_.text.trim).filter(_.nonEmpty)
       CinemaMovie(
         movie = Movie(

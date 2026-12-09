@@ -84,7 +84,7 @@ class KinoIskraClient(
         ),
         cinema    = cinema,
         posterUrl = record.poster,
-        filmUrl   = Some(s"$BaseUrl/zapowiedzi/#${group.head.movieId}"),
+        filmUrl   = Some(s"$BaseUrl/zapowiedzi/#${group.first.movieId}"),
         synopsis  = record.synopsis,
         cast      = record.cast,
         director  = record.director,

@@ -110,7 +110,7 @@ object RegalParser {
     SlotsToMovies.foldBlocks(rows, (row: (String, String, Seq[Showtime])) => row._1, _._3,
       distinctBy = s => (s.dateTime, s.room, s.format), order = SlotsToMovies.MovieOrder.byKey) { (code, group, showtimes) =>
         Some(CinemaMovie(
-          movie     = Movie(title = group.head._2),
+          movie     = Movie(title = group.first._2),
           cinema    = cinema,
           // The film's stable per-chain reference AND the URL its detail is
           // fetched from — see `RegalClient.fetchFilmDetail`. Regal's public

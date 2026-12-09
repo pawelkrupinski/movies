@@ -61,7 +61,7 @@ object IndyShowingsParser {
       start   <- (showing \ "time").asOpt[String].map(Instant.parse).map(LocalDateTime.ofInstant(_, TimeZones.UnitedKingdom)).toSeq
       if ScrapeHorizon.includes(today)(start.toLocalDate)
     } yield Slot((showing \ "movie").get, start, checkout(showing, origin), text(showing \ "screen" \ "name"), formatsOf(showing))
-    SlotsToMovies.fold(slots, slot => (slot.film \ "id").as[String], _.showtime)((_, group, showtimes) => movie(group.head.film, showtimes, origin, cinema))
+    SlotsToMovies.fold(slots, slot => (slot.film \ "id").as[String], _.showtime)((_, group, showtimes) => movie(group.first.film, showtimes, origin, cinema))
   }
 
   private def data(answer: String): JsValue = {

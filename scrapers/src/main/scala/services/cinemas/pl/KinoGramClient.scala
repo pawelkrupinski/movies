@@ -46,8 +46,10 @@ class KinoGramClient(http: HttpFetch) extends CinemaScraper {
     }
   }
 
-  private def movieOf(group: Seq[JsValue]): Option[CinemaMovie] = {
-    val movie = group.head \ "movie"
+  private def movieOf(group: Seq[JsValue]): Option[CinemaMovie] = group.headOption.flatMap(movieOf(_, group))
+
+  private def movieOf(first: JsValue, group: Seq[JsValue]): Option[CinemaMovie] = {
+    val movie = first \ "movie"
     (movie \ "title").asOpt[String].filter(_.nonEmpty).map { rawTitle =>
       // The GraphQL title carries the screening version ("… (Dolby Atmos)");
       // peel it off and surface any recognised badge token on the showtimes.

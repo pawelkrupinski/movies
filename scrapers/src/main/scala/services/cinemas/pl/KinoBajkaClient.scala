@@ -61,7 +61,7 @@ class KinoBajkaClient(http: HttpFetch, override val cinema: Cinema, titles: Titl
     }
 
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking)) { (title, group, showtimes) =>
-      val head = group.head
+      val head = group.first
       CinemaMovie(
         movie     = Movie(title, runtimeMinutes = head.runtime),
         cinema    = cinema,

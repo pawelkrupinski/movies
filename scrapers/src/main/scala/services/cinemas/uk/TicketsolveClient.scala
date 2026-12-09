@@ -155,7 +155,7 @@ object TicketsolveClient {
       format     = if (isSubtitled(category, event)) List("SUB") else Nil))
 
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
-      val show        = group.head.show
+      val show        = group.first.show
       val name        = child(show, "name")
       val description = child(show, "description").map(Description.read(_, name.getOrElse(title)))
       val credit      = description.flatMap(_.credit)

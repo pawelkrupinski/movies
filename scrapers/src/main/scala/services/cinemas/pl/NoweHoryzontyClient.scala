@@ -85,8 +85,7 @@ class NoweHoryzontyClient(protected val http: HttpFetch, today: => LocalDate
     })
 
   private def moviesFrom(slots: Seq[RawSlot]): Seq[CinemaMovie] =
-    slots.groupBy(_.filmId).toSeq.flatMap { case (filmId, group) =>
-      val primary    = group.head
+    slots.groupBy(_.filmId).toSeq.flatMap { case (filmId, group @ (primary +: _)) =>
       val showtimes  = group.distinctBy(_.eventId).sortBy(_.dateTime)
                          .map(s => Showtime(s.dateTime, Some(s.bookingUrl), None, Nil))
       if (showtimes.isEmpty) None
@@ -101,6 +100,7 @@ class NoweHoryzontyClient(protected val http: HttpFetch, today: => LocalDate
         filmUrl   = Some(s"$BaseUrl/op.s?id=$filmId"),
         showtimes = showtimes
       ))
+      case (_, _) => None // groupBy makes no empty group
     }
 
   /** Deferred per-film detail fetch — the EnrichDetails task calls this with the

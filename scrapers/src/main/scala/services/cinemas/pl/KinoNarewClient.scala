@@ -61,7 +61,7 @@ object KinoNarewClient {
     val slots = blocks.flatMap(parseFilm)
 
     SlotsToMovies.fold(slots, _.movie.title, s => Showtime(s.dateTime, None, format = s.format)) { (_, group, showtimes) =>
-      CinemaMovie(movie = group.head.movie, cinema = cinema, synopsis = group.head.synopsis, showtimes = showtimes)
+      CinemaMovie(movie = group.first.movie, cinema = cinema, synopsis = group.first.synopsis, showtimes = showtimes)
     }
   }
 

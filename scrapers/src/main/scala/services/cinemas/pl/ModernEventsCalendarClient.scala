@@ -160,7 +160,7 @@ object ModernEventsCalendarClient {
       CinemaMovie(
         movie     = Movie(title),
         cinema    = cinema,
-        filmUrl   = Some(group.head.eventUrl),
+        filmUrl   = Some(group.first.eventUrl),
         showtimes = showtimes
       )
     }

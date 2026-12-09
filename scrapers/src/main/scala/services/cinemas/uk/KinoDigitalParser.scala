@@ -50,7 +50,7 @@ object KinoDigitalParser {
       id      <- text(session \ "FilmId").toSeq
       film    <- catalogue.get(id).toSeq
     } yield Slot(film, start, (session \ "Id").asOpt[Long].map(id => s"$Checkout$id?siteToken=$token"), formatOf(session), (session \ "ScreenId").asOpt[Int].map(id => s"Screen $id"))
-    SlotsToMovies.fold(slots, slot => text(slot.film \ "Id").getOrElse(""), _.showtime)((_, group, showtimes) => movie(group.head.film, showtimes, cinema))
+    SlotsToMovies.fold(slots, slot => text(slot.film \ "Id").getOrElse(""), _.showtime)((_, group, showtimes) => movie(group.first.film, showtimes, cinema))
   }
 
   private def onSale(session: JsValue): Boolean =

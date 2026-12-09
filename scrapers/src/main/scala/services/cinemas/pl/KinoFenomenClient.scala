@@ -47,7 +47,7 @@ class KinoFenomenClient(
     val slots = document.select("div.iframe_all").asScala.toSeq.flatMap(parseSlot)
 
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
-      val head = group.head
+      val head = group.first
       CinemaMovie(
         movie     = Movie(title, releaseYear = head.year),
         cinema    = cinema,

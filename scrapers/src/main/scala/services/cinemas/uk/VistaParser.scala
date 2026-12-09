@@ -61,7 +61,7 @@ class VistaParser(val chain: VistaChain) {
     arrayAt(root \ "showtimes").filter(st => (st \ "siteId").asOpt[String].contains(siteId))
       .flatMap(showtimeRow(_, related)).toSeq
       .groupBy(_.filmId).toSeq.sortBy(_._1)
-      .map { case (_, group) => cinemaMovie(group, related, cinema) }
+      .flatMap { case (_, group) => group.headOption.map(cinemaMovie(_, group, related, cinema)) }
   }
 
   /** One `showtimes[]` entry, kept when it names a known film with a title and a
@@ -102,10 +102,8 @@ class VistaParser(val chain: VistaChain) {
     (threeD ++ attrs).distinct
   }
 
-  /** One film's rows (never empty — `groupBy` makes no empty group) → its
-   *  [[CinemaMovie]]. */
-  private def cinemaMovie(group: Seq[RawShowtime], related: RelatedData, cinema: Cinema): CinemaMovie = {
-    val head = group.head
+  /** One film's rows (`head` the first of `group`) → its [[CinemaMovie]]. */
+  private def cinemaMovie(head: RawShowtime, group: Seq[RawShowtime], related: RelatedData, cinema: Cinema): CinemaMovie = {
     val film = head.film
     CinemaMovie(
       movie       = Movie(

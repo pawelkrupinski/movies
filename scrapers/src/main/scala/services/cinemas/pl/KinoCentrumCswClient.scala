@@ -44,7 +44,7 @@ class KinoCentrumCswClient(
       CinemaMovie(
         movie     = Movie(title),
         cinema    = cinema,
-        filmUrl   = Some(s"$BaseUrl${group.head.href}"),
+        filmUrl   = Some(s"$BaseUrl${group.first.href}"),
         showtimes = showtimes
       )
     }

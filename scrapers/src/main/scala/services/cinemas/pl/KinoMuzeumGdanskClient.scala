@@ -115,7 +115,7 @@ object KinoMuzeumGdanskClient {
    *  and sorted. Shares the listing metadata captured off the first slot. */
   private[cinemas] def group(slots: Seq[RawSlot], cinema: Cinema): Seq[CinemaMovie] =
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking)) { (title, rows, showtimes) =>
-      val primary = rows.head
+      val primary = rows.first
       CinemaMovie(
         movie     = Movie(
           title          = title,

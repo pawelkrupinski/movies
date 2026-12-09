@@ -105,7 +105,7 @@ object IksorisBookingClient {
     val slots    = programmeSlots(document) ++ tableSlots(document) ++ termsListSlots(document)
 
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
-      val head = group.head
+      val head = group.first
       CinemaMovie(
         movie     = Movie(title, runtimeMinutes = head.runtime, releaseYear = group.flatMap(_.year).headOption,
                           countries = head.countries, genres = head.genres),

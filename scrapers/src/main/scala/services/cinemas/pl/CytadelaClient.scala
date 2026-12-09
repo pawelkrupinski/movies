@@ -50,7 +50,7 @@ class CytadelaClient(http: HttpFetch
     }
 
     SlotsToMovies.fold(slots, _.slug, s => Showtime(s.dateTime, s.booking, None, s.version), order = SlotsToMovies.MovieOrder.asGrouped) { (slug, group, showtimes) =>
-      val primary = group.head
+      val primary = group.first
       CinemaMovie(
         movie     = Movie(title = primary.title, runtimeMinutes = primary.runtime, releaseYear = primary.year, genres = primary.genres),
         cinema    = cinema,

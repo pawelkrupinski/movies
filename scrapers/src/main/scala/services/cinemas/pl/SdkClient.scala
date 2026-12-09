@@ -46,7 +46,7 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
       Showtime(item.dateTime, page.flatMap(booking), page.flatMap(room), Nil)
     }
     SlotsToMovies.fold(items, _.title, showtimeOf, order = SlotsToMovies.MovieOrder.asGrouped) { (title, group, showtimes) =>
-      val primary = group.head
+      val primary = group.first
       val d       = details.getOrElse(primary.detailUrl, None)
       CinemaMovie(
         movie     = Movie(title = title, runtimeMinutes = d.flatMap(metaLi(_, "czas trwania").flatMap(intIn)),

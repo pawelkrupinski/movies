@@ -115,7 +115,7 @@ object IksorisCalendarClient {
     val slots = days.flatten.flatMap(showing)
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking, None, s.format)) { (title, group, showtimes) =>
       CinemaMovie(
-        movie     = Movie(title, rawTitle = Some(group.head.rawTitle).filter(_ != title)),
+        movie     = Movie(title, rawTitle = Some(group.first.rawTitle).filter(_ != title)),
         cinema    = cinema,
         synopsis  = group.flatMap(_.synopsis).headOption,
         showtimes = showtimes

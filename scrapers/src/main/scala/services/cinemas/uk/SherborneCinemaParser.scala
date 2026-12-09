@@ -60,8 +60,8 @@ object SherborneCinemaParser {
     }
   }
 
-  private def movie(title: String, group: Seq[Slot], info: Option[Info], showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
-    val first = group.head
+  private def movie(title: String, group: SlotsToMovies.SlotGroup[Slot], info: Option[Info], showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
+    val first = group.first
     CinemaMovie(
       movie      = Movie(title = title, runtimeMinutes = group.flatMap(_.runtime).headOption, rawTitle = Some(first.rawTitle).filter(_ != title)),
       cinema     = cinema,

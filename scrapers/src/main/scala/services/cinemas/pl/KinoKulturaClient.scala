@@ -44,7 +44,7 @@ class KinoKulturaClient(http: HttpFetch) extends CinemaScraper {
 
     SlotsToMovies.fold(slots, _.filmId, s => Showtime(s.dateTime, Some(s.booking), s.room, Nil),
       distinctBy = s => (s.dateTime, s.room), order = SlotsToMovies.MovieOrder.asGrouped) { (_, group, showtimes) =>
-      val primary = group.head
+      val primary = group.first
       CinemaMovie(
         movie     = Movie(title = primary.title, runtimeMinutes = None, releaseYear = None),
         cinema    = cinema,

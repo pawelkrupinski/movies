@@ -31,7 +31,7 @@ object FraserCentreParser {
     val rows  = Jsoup.parse(html, base + "/").select("div.vc_row").asScala.toSeq.filter(_.selectFirst("h2.vc_custom_heading") != null)
     require(rows.nonEmpty, s"$base/films-live-events has no programme rows: the site changed")
     val slots = rows.flatMap(slotsOf(_, today))
-    SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => filmOf(title, group.head.row, cinema, showtimes))
+    SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => filmOf(title, group.first.row, cinema, showtimes))
   }
 
   /** A row's lines: the heading's title, then its dated lines, prices and running time. */

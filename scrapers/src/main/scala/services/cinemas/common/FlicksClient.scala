@@ -158,7 +158,7 @@ class FlicksClient(
    *  showtimes deduped by (time, booking) and time-ordered. */
   private def moviesFor(slots: Seq[FlicksDayPage.RawFlicksSlot]): Seq[CinemaMovie] =
     SlotsToMovies.fold(slots, _.slug, s => Showtime(s.dateTime, s.booking, None, s.format), order = SlotsToMovies.MovieOrder.asGrouped) { (_, group, showtimes) =>
-        val head = group.head
+        val head = group.first
         CinemaMovie(
           movie       = Movie(title = head.title, runtimeMinutes = head.runtimeMinutes, genres = head.genres),
           cinema      = cinema,

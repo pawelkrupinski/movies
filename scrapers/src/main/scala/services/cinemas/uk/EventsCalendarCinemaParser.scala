@@ -53,7 +53,7 @@ object EventsCalendarCinemaParser {
       .getOrElse(throw new IllegalStateException("no 'events' in the Events Calendar answer — the plugin changed")))
     val listed = events.flatMap(screenings(_, today))
     SlotsToMovies.fold(listed, _.title, _.showtime) { (title, group, showtimes) =>
-      val first = group.head
+      val first = group.first
       CinemaMovie(
         movie     = Movie(title = title, runtimeMinutes = first.runtime, releaseYear = first.year, genres = first.facts("Genre").flatMap(ScraperParse.listItems)),
         cinema    = cinema,

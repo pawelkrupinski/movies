@@ -47,7 +47,7 @@ object AdmitOneScheduleParser {
       link  <- row.select("a[href]").asScala.toSeq
       start <- ScrapeClock.atClock(day, link.text).toSeq
     } yield AdmitOneSlot(title, card, Showtime(dateTime = start, bookingUrl = Some(link.attr("abs:href")), format = formats(link)))
-    SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => film(title, group.head.card, showtimes, cinema))
+    SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => film(title, group.first.card, showtimes, cinema))
   }
 
   /** A row's day from its heading, or `None` for one that is no date (or whose weekday and day disagree). */

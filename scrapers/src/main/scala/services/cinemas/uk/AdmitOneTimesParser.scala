@@ -40,7 +40,7 @@ object AdmitOneTimesParser {
       cell  <- row.select("td:not(.noPerfHolder)").asScala.toSeq
       start <- ScrapeClock.atClock(day, cell.text).toSeq
     } yield AdmitOneSlot(title, card, Showtime(dateTime = start, bookingUrl = Option(cell.selectFirst("a[href]")).map(_.attr("abs:href"))))
-    SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => film(title, group.head.card, showtimes, cinema))
+    SlotsToMovies.fold(slots, _.title, _.showtime)((title, group, showtimes) => film(title, group.first.card, showtimes, cinema))
   }
 
   private def film(title: String, card: Element, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie =

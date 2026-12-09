@@ -65,7 +65,7 @@ object KinoBielskClient {
 
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, None)) { (title, group, showtimes) =>
       CinemaMovie(
-        movie     = Movie(title, releaseYear = group.head.year),
+        movie     = Movie(title, releaseYear = group.first.year),
         cinema    = cinema,
         showtimes = showtimes
       )

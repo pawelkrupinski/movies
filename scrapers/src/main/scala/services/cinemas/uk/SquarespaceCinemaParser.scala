@@ -64,8 +64,8 @@ object SquarespaceCinemaParser {
   private def booking(event: JsObject, origin: String): Option[String] =
     jsonText(event \ "body").flatMap(Shop.findFirstIn).orElse(jsonText(event \ "fullUrl").map(path => if (path.startsWith("http")) path else origin + path))
 
-  private def movie(title: String, group: Seq[Slot], origin: String, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
-    val event = group.head.event
+  private def movie(title: String, group: SlotsToMovies.SlotGroup[Slot], origin: String, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {
+    val event = group.first.event
     CinemaMovie(
       movie     = Movie(title = title, genres = tags(event).flatMap(Genres.get).distinct, rawTitle = jsonText(event \ "title").map(_.plain).filter(_ != title)),
       cinema    = cinema,

@@ -53,7 +53,7 @@ object GlitterfishGuideParser {
     } yield Slot(film, start, bookingOf(session, film, origin), formatsOf(group, session), text(session \ "BOID"))
     val once = slots.distinctBy(slot => (text(slot.film \ "Url"), slot.boid, slot.dateTime, slot.booking))
     SlotsToMovies.fold(once, slot => text(slot.film \ "Title").getOrElse(""), _.showtime)((title, group, showtimes) =>
-      movie(title, group.head.film, showtimes, origin, cinema)).filter(_.movie.title.nonEmpty)
+      movie(title, group.first.film, showtimes, origin, cinema)).filter(_.movie.title.nonEmpty)
   }
 
   private def data(script: String): JsValue = {

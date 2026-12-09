@@ -83,7 +83,7 @@ object KinoOrzelClient {
 
     SlotsToMovies.fold(slots, _.filmId, s => Showtime(s.dateTime, Some(s.booking))) { (_, group, showtimes) =>
       CinemaMovie(
-        movie     = Movie(group.head.title),
+        movie     = Movie(group.first.title),
         cinema    = cinema,
         posterUrl = group.flatMap(_.poster).headOption,
         showtimes = showtimes

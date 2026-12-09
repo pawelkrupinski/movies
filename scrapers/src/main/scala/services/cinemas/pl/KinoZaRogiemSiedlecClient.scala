@@ -54,7 +54,7 @@ class KinoZaRogiemSiedlecClient(
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val slots = fetchPages(http).flatMap(parsePage(_, today))
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.bookingUrl)) { (title, group, showtimes) =>
-      val head = group.head
+      val head = group.first
       CinemaMovie(
         movie     = Movie(title),
         cinema    = cinema,

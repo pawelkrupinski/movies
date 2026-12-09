@@ -87,8 +87,8 @@ object ChunkedCinemaScraper {
                       sameShowtime: Showtime => Any = s => (s.dateTime, s.bookingUrl, s.room, s.format)): Seq[CinemaMovie] =
     movies.groupBy(m => m.filmUrl.getOrElse(m.movie.title)).toSeq
       .sortBy(_._1)
-      .map { case (_, group) =>
-        group.head.copy(showtimes = group.flatMap(_.showtimes).distinctBy(sameShowtime).sortBy(_.dateTime))
+      .flatMap { case (_, group) =>
+        group.headOption.map(_.copy(showtimes = group.flatMap(_.showtimes).distinctBy(sameShowtime).sortBy(_.dateTime)))
       }
 }
 

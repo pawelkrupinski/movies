@@ -70,7 +70,7 @@ object KinoZaciszeClient {
       .flatMap(parseDay)
 
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking)) { (_, group, showtimes) =>
-      val head = group.head
+      val head = group.first
       CinemaMovie(
         movie     = Movie(title = head.title, releaseYear = head.year),
         cinema    = cinema,

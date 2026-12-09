@@ -88,7 +88,7 @@ object KinoStylowyClient {
   private[pl] def parse(pages: Seq[(LocalDate, Document)], cinema: Cinema): Seq[CinemaMovie] = {
     val slots = pages.flatMap { case (day, page) => page.select("#startRepertuar div.card").asScala.toSeq.flatMap(filmCard(_, day)) }
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
-      val head = group.head
+      val head = group.first
       CinemaMovie(
         movie      = Movie(title, genres = head.genres),
         cinema     = cinema,

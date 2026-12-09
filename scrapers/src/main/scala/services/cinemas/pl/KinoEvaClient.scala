@@ -60,7 +60,7 @@ object KinoEvaClient {
     }((table, date) => table.select("td.c1").asScala.toSeq.flatMap(slotOf(_, date)))
 
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, None)) { (title, group, showtimes) =>
-      val head = group.head
+      val head = group.first
       CinemaMovie(
         movie     = Movie(
           title          = title,

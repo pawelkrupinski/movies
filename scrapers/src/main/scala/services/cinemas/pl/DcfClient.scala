@@ -62,7 +62,7 @@ class DcfClient(protected val http: HttpFetch
     // (first seen) supplies the poster and the detail page to enrich from.
     SlotsToMovies.foldBlocks(blocks, b => DcfClient.normalizeTitle(b.title),
       _.slots.map(s => Showtime(s.dateTime, s.bookingUrl, s.room, Nil)), order = SlotsToMovies.MovieOrder.asGrouped) { (title, group, showtimes) =>
-      val primary = group.head
+      val primary = group.first
       Some(CinemaMovie(
         movie     = Movie(title),
         cinema    = cinema,

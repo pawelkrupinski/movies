@@ -144,7 +144,7 @@ object CinemaPlusClient {
 
   def toMovies(slots: Seq[Slot], cinema: Cinema): Seq[CinemaMovie] =
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
-      val card = group.head.card
+      val card = group.first.card
       CinemaMovie(
         movie     = Movie(title = title),
         cinema    = cinema,

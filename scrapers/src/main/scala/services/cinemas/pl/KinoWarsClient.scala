@@ -125,7 +125,7 @@ object KinoWarsClient {
       keyOf      = _._1.title,
       showtimeOf = { case (post, dateTime) => Showtime(dateTime, post.booking, None, post.format) }
     ) { (title, group, showtimes) =>
-      val post = group.head._1
+      val post = group.first._1
       CinemaMovie(
         movie = Movie(
           title          = title,
