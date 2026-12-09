@@ -50,7 +50,7 @@ object IdentityAnswerBson {
       RecordValues.number(int(d, "year")), RecordValues.number(int(d, "runtime")), field(d, "directors").map(BsonFields.stringsOf(_)),
       field(d, "countries").flatMap(codes => RecordValues.countriesOf(BsonFields.stringsOf(codes))),
       field(d, "popularity").map(_.asNumber.doubleValue), int(d, "imdbNumber").getOrElse(0),
-      string(d, "released").flatMap(day => scala.util.Try(java.time.LocalDate.parse(day)).toOption), string(d, "releaseCountries"),
+      string(d, "released").flatMap(day => tools.TimeValue.of(java.time.LocalDate.parse(day))), string(d, "releaseCountries"),
       field(d, "alternativeRuntimes").fold(Seq.empty[Int])(BsonFields.intsOf),
       string(d, "releases"), int(d, "taglineKey").getOrElse(0), string(d, "certificates"), string(d, "originalLanguage").flatMap(RecordValues.language),
       int(d, "genreBits").getOrElse(0),

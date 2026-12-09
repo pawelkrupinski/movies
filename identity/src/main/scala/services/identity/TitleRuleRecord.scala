@@ -4,8 +4,7 @@ import models.Country
 import play.api.libs.json.{JsArray, JsObject, JsString, Json}
 import services.titles.TitleNormalizer
 import services.titles.rules.{RuleScope, TitleRule, TitleRuleSet, TitleRuleTable}
-
-import scala.util.Try
+import tools.JsonText
 
 /**
  * The title rules a country's model decided its families under, as its store keeps them beside the rules version
@@ -28,7 +27,7 @@ object TitleRuleRecord {
   /** `like` -- the same country's facts and code -- under the rules `record` names; `None` for a record this code cannot
    *  read, which a restore takes as rules it cannot compare. */
   def normalizer(record: String, like: TitleNormalizer): Option[TitleNormalizer] =
-    Try(Json.parse(record).as[Seq[JsObject]].map(decode)).toOption
+    JsonText.parsed(record).flatMap(_.asOpt[Seq[JsObject]]).flatMap(decodedAll)
       .map(rules => new TitleNormalizer(TitleRuleSet(rules, placeholders = Map.empty), facts = like.facts, country = like.country))
 
   /** The relay rows of the title-rule table, which `services.titles.RelayBanner` reads in every country alike, outside
@@ -45,14 +44,39 @@ object TitleRuleRecord {
     rule.cinemaId.map("cinema" -> JsString(_)) ++ rule.tag.map("tag" -> JsString(_)) ++
     rule.countries.map(countries => "countries" -> JsArray(countries.toSeq.map(_.code).sorted.map(JsString(_)))))
 
-  private def decode(js: JsObject): TitleRule = {
-    def text(field: String) = (js \ field).as[String]
-    def flag(field: String) = (js \ field).as[Boolean]
-    TitleRule(
-      id = text("id"), scope = RuleScope.byName(text("scope")).get, cinemaId = (js \ "cinema").asOpt[String], pattern = text("pattern"),
-      replacement = text("replacement"), applyAll = flag("all"), order = (js \ "rank").as[Int], enabled = flag("enabled"),
-      tag = (js \ "tag").asOpt[String],
-      countries = (js \ "countries").asOpt[Seq[String]].map(_.map(code => Country.all.find(_.code == code).get).toSet),
-      writesProperName = flag("properName"))
+  /** Every rule of a record, or none when one of them does not read. */
+  private def decodedAll(rules: Seq[JsObject]): Option[Seq[TitleRule]] = {
+    val decoded = rules.flatMap(decode)
+    Option.when(decoded.size == rules.size)(decoded)
   }
+
+  /** A rule as [[encode]] wrote it; none for a field missing or of another type, a scope or a country this code does
+   *  not know. */
+  private def decode(js: JsObject): Option[TitleRule] = {
+    def text(field: String) = (js \ field).asOpt[String]
+    def flag(field: String) = (js \ field).asOpt[Boolean]
+    for {
+      id          <- text("id")
+      scope       <- text("scope").flatMap(RuleScope.byName)
+      pattern     <- text("pattern")
+      replacement <- text("replacement")
+      applyAll    <- flag("all")
+      order       <- (js \ "rank").asOpt[Int]
+      enabled     <- flag("enabled")
+      properName  <- flag("properName")
+      countries   <- countriesOf(js)
+    } yield TitleRule(id = id, scope = scope, cinemaId = (js \ "cinema").asOpt[String], pattern = pattern,
+      replacement = replacement, applyAll = applyAll, order = order, enabled = enabled, tag = (js \ "tag").asOpt[String],
+      countries = countries, writesProperName = properName)
+  }
+
+  /** A rule's countries: `Some(None)` when it names none (every country), none when it names one this code does not
+   *  know. */
+  private def countriesOf(js: JsObject): Option[Option[Set[Country]]] =
+    (js \ "countries").asOpt[Seq[String]] match {
+      case None        => Some(None)
+      case Some(codes) =>
+        val known = codes.flatMap(code => Country.all.find(_.code == code))
+        Option.when(known.size == codes.size)(Some(known.toSet))
+    }
 }

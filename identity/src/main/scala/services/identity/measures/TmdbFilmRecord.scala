@@ -1,8 +1,7 @@
 package services.identity.measures
 
-import scala.util.Try
 
-import play.api.libs.json.{JsValue, Json}
+import play.api.libs.json.JsValue
 import services.identity.vocabulary.{FilmCast, ProseWords}
 import services.titles.billing.DecorationWords
 
@@ -89,7 +88,7 @@ object TmdbFilmRecord {
 
   /** The answers, a body a recorder wrapped as `{"text": …}` unwrapped. */
   private def unwrapped(answers: Seq[JsValue]): Seq[JsValue] =
-    answers.map(js => (js \ "text").asOpt[String].flatMap(t => Try(Json.parse(t)).toOption).getOrElse(js))
+    answers.map(js => (js \ "text").asOpt[String].flatMap(tools.JsonText.parsed).getOrElse(js))
 
   /** TMDB's `original_language` of the film, off the first answer stating one, shared ([[RecordValues.language]]). */
   def originalLanguage(answers: Seq[JsValue]): Option[String] =
