@@ -122,31 +122,32 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
     SignInFlow.stateCountry("")                                     shouldBe empty
   }
 
+  /** The google callback of a sign-in flow begun for `flow`, arriving at `origin` on the `pod` deployment, its flow cookie attached. */
+  private def callbackAt(origin: String, pod: Country, flow: Country) = {
+    val state = SignInFlow.newState(flow)
+    podFor(pod).web.callback("google")(
+      arrivingAt(origin, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+  }
+
   // ── Finish here, or hand on ──────────────────────────────────────────────
 
   "A callback for a country on this origin" should "be finished here, not relayed" in {
-    val state  = SignInFlow.newState(Country.UnitedKingdom)
     // The apex deployment IS Poland's process; the UK flow's cookie reached it
     // because the two share the showtimes.cc origin.
-    val result = podFor(Country.Poland).web.callback("google")(
-      arrivingAt(Apex, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = callbackAt(Apex, pod = Country.Poland, flow = Country.UnitedKingdom)
 
     status(result) shouldBe SEE_OTHER
     session(result).get("userId").value shouldBe "alice@example.com"
   }
 
   it should "drop the visitor back on the country they signed in from, not on this one" in {
-    val state  = SignInFlow.newState(Country.UnitedKingdom)
-    val result = podFor(Country.Poland).web.callback("google")(
-      arrivingAt(Apex, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = callbackAt(Apex, pod = Country.Poland, flow = Country.UnitedKingdom)
 
     landingAfter(result) shouldBe "https://showtimes.cc/uk/"
   }
 
   it should "stay on a relative landing when the flow is this deployment's own" in {
-    val state  = SignInFlow.newState(Country.Poland)
-    val result = podFor(Country.Poland).web.callback("google")(
-      arrivingAt(PlOrigin, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = callbackAt(PlOrigin, pod = Country.Poland, flow = Country.Poland)
 
     // Its own country, so the landing is this deployment's — reached, like every
     // sign-in now, by way of the other domain.
@@ -182,9 +183,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   }
 
   it should "be finished normally once it arrives there" in {
-    val state  = SignInFlow.newState(Country.Poland)
-    val result = podFor(Country.Poland).web.callback("google")(
-      arrivingAt(PlOrigin, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = callbackAt(PlOrigin, pod = Country.Poland, flow = Country.Poland)
 
     session(result).get("userId").value shouldBe "alice@example.com"
   }
@@ -192,9 +191,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   // One hop, never two: the relay target is the origin that serves the flow's
   // country, so the check that sent it there passes on arrival.
   it should "not relay again from the deployment it was handed to" in {
-    val state = SignInFlow.newState(Country.Poland)
-    val landed = podFor(Country.Poland).web.callback("google")(
-      arrivingAt(PlOrigin, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val landed = callbackAt(PlOrigin, pod = Country.Poland, flow = Country.Poland)
 
     redirectLocation(landed).value should not include "/auth/google/callback"
   }
@@ -282,9 +279,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   }
 
   "A finished sign-in" should "route home through the other domain, so both end up signed in" in {
-    val state  = SignInFlow.newState(Country.Poland)
-    val result = podFor(Country.Poland).web.callback("google")(
-      arrivingAt(PlOrigin, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = callbackAt(PlOrigin, pod = Country.Poland, flow = Country.Poland)
 
     status(result) shouldBe SEE_OTHER
     val location = redirectLocation(result).value
@@ -298,9 +293,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   }
 
   it should "still sign the visitor in HERE, whatever happens to the pairing leg" in {
-    val state  = SignInFlow.newState(Country.Poland)
-    val result = podFor(Country.Poland).web.callback("google")(
-      arrivingAt(PlOrigin, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = callbackAt(PlOrigin, pod = Country.Poland, flow = Country.Poland)
 
     session(result).get("userId").value shouldBe "alice@example.com"
   }
@@ -473,18 +466,14 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   // stayed signed out. Reported as "logging in only carries from .net to .cc".
 
   "A sign-in finishing at the apex" should "pair the OTHER domain, not the one it is already on" in {
-    val state  = SignInFlow.newState(Country.UnitedKingdom)
     // The apex deployment IS Poland's process, serving showtimes.cc.
-    val result = podFor(Country.Poland).web.callback("google")(
-      arrivingAt(Apex, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = callbackAt(Apex, pod = Country.Poland, flow = Country.UnitedKingdom)
 
     redirectLocation(result).value should startWith (s"$PlOrigin/auth/sso/finish?")
   }
 
   it should "hand the visitor back to the country they signed in on" in {
-    val state  = SignInFlow.newState(Country.UnitedKingdom)
-    val result = podFor(Country.Poland).web.callback("google")(
-      arrivingAt(Apex, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = callbackAt(Apex, pod = Country.Poland, flow = Country.UnitedKingdom)
 
     landingAfter(result) shouldBe s"$UkBase/"
   }
@@ -545,9 +534,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   }
 
   "A finished sign-in" should "not be a response anything may keep" in {
-    val state  = SignInFlow.newState(Country.Poland)
-    val result = podFor(Country.Poland).web.callback("google")(
-      arrivingAt(PlOrigin, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = callbackAt(PlOrigin, pod = Country.Poland, flow = Country.Poland)
 
     header("Cache-Control", result).value should include ("no-store")
   }
