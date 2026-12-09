@@ -480,7 +480,7 @@ changes, beside the production measure, its own thread, no added wall time there
 `package`/`import` lines blanked; `quality.TestClones` over every module's `src/test`, `src/it` and `src/page` Scala and the testkit and itkit
 sources) holds the test code's clone groups to `test/resources/test-duplication-baseline.tsv` (`test-copies <path>|<path>...`, a group inside
 one file one path; frozen at 828 groups / 1947 copies, only falling, NO trailer admits a rise): a new group, or one gaining a copy, is
-extracted (a shared spec base, testkit, an existing fake or builder, "Extract repeated patterns at two uses") or kept as a dated, specific
+extracted (a shared spec base, testkit, an existing fake or builder, "Extract repeated patterns at two uses"; a group that loses a file counts under its old row while that row's budget covers it) or kept as a dated, specific
 `test-copies` row of `scala-mixed-exceptions.tsv` under `Design: <why>`. Test method length is reported (`scripts/quality-report`), never held.
 **The JS/TS quality ratchet** (the owner, 2026-11-21; pre-push `jsquality`, ~2-3 s) holds the production JS/TS
 (`web/src/main/assets/js/`, `infra/version-dashboard/src/`: `scripts/js-quality/ratchet-areas.tsv`) to
