@@ -33,6 +33,10 @@ import scala.jdk.CollectionConverters.*
  */
 class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest.concurrent.Eventually {
 
+  /** A resume token held in memory only, its saves timed on a stopwatch that never moves. */
+  private def ephemeralToken() =
+    new ChangeStreamResumeToken(ChangeStreamId("movies"), ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L))
+
   // Every `eventually` here waits on the apply thread. ScalaTest's default patience is 150 ms, which a
   // loaded machine's scheduler outlasts (load ~200, 2026-10-12: failed, then passed on a rerun).
   override implicit val patienceConfig: PatienceConfig =
@@ -117,7 +121,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     changeStreamMetrics: ChangeStreamMetrics         = ChangeStreamMetrics.noop,
     clock:               Clock                       = _root_.tools.SpecClock.Pinned,
     decodeFailures:      services.movies.DecodeFailureMetrics = services.movies.DecodeFailureMetrics.noop,
-    resumeToken:         ChangeStreamResumeToken     = new ChangeStreamResumeToken(ChangeStreamId("movies"), ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L)),
+    resumeToken:         ChangeStreamResumeToken     = ephemeralToken(),
     rereadRetryMillis:   Long                        = 20L,
     fence:               FilmWriteFence              = new FilmWriteFence(),
     debounce:            Option[MovieChangeStream.Debounce] = None,
@@ -213,7 +217,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   it should "skip a post-image it cannot decode, counting it, and keep applying the events after it" in {
     val source    = new HandFedSource
     val counted   = new java.util.concurrent.ConcurrentLinkedQueue[String]
-    val token     = new ChangeStreamResumeToken(ChangeStreamId("movies"), ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L))
+    val token     = ephemeralToken()
     val under     = stream(source, resumeToken = token, decodeFailures = collection => { counted.add(collection); () })
     val delivered = new CountDownLatch(1)
     val handle    = under.watch(r => if (r.id.value == "good|2024") delivered.countDown(), _ => ())
@@ -543,7 +547,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   it should "keep its resume position before an event still held, even once a later event is applied" in {
     val source = new HandFedSource
     val slots  = new InMemorySlotsRepository()
-    val token  = new ChangeStreamResumeToken(ChangeStreamId("movies"), ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L))
+    val token  = ephemeralToken()
     val hour   = scala.concurrent.duration.Duration(1, "hour")
     val quiet  = new java.util.concurrent.ConcurrentLinkedQueue[String]
     val under  = stream(source, slots = Some(slots), resumeToken = token,
@@ -771,7 +775,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   // moves before the listeners do is persisted by a shutdown that cuts the fan-out short.
   it should "not move the resume position while the event's fan-out is still running" in {
     val source   = new HandFedSource
-    val token    = new ChangeStreamResumeToken(ChangeStreamId("movies"), ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L))
+    val token    = ephemeralToken()
     val under    = stream(source, resumeToken = token)
     val entered  = new CountDownLatch(1)
     val release  = new CountDownLatch(1)
@@ -793,7 +797,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   // the failure; advanced, it is lost for good.
   it should "hold the resume position once an event's re-read fails, even past later applied events" in {
     val source    = new HandFedSource
-    val token     = new ChangeStreamResumeToken(ChangeStreamId("movies"), ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L))
+    val token     = ephemeralToken()
     val delivered = new java.util.concurrent.LinkedBlockingQueue[String]()
     val under     = stream(source, resumeToken = token,
       rereadChecked = Some(id => if (id == "broken|2024") (None, false) else (Some(recordOf(id)), true)))
@@ -819,7 +823,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   // later, until a read answers, and only the POSITION stays held.
   it should "re-read a film whose re-read failed again later, and apply it once a read answers" in {
     val source    = new HandFedSource
-    val token     = new ChangeStreamResumeToken(ChangeStreamId("movies"), ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L))
+    val token     = ephemeralToken()
     val delivered = new java.util.concurrent.LinkedBlockingQueue[String]()
     val failures  = new AtomicInteger(0)
     val under     = stream(source, resumeToken = token, rereadChecked = Some { id =>
@@ -843,7 +847,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   // the process, and the next deploy replayed days of events, or found them out of the oplog.
   it should "release the held position once every film whose re-read failed has been applied" in {
     val source    = new HandFedSource
-    val token     = new ChangeStreamResumeToken(ChangeStreamId("movies"), ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L))
+    val token     = ephemeralToken()
     val delivered = new java.util.concurrent.LinkedBlockingQueue[String]()
     val failures  = new AtomicInteger(0)
     val under     = stream(source, resumeToken = token, rereadChecked = Some { id =>
@@ -952,7 +956,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   // a position whose event the dying JVM never finished. Close waits for the in-flight apply.
   it should "let an in-flight apply finish before close() returns" in {
     val source   = new HandFedSource
-    val token    = new ChangeStreamResumeToken(ChangeStreamId("movies"), ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L))
+    val token    = ephemeralToken()
     val under    = stream(source, resumeToken = token)
     val entered  = new CountDownLatch(1)
     val finished = new AtomicBoolean(false)
@@ -967,7 +971,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
 
   it should "not re-arm a token that an invalid-token error cleared while its event was still queued" in {
     val source = new HandFedSource
-    val token  = new ChangeStreamResumeToken(ChangeStreamId("movies"), ResumeTokenStore.Ephemeral, stopwatch = new _root_.tools.Stopwatch(() => 0L))
+    val token  = ephemeralToken()
     val gate   = new CountDownLatch(1)
     val under  = stream(source, resumeToken = token, reread = id => { gate.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS); Some(recordOf(id)) })
     val applied = new CountDownLatch(1)
