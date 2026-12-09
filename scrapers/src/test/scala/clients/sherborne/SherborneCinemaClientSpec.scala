@@ -1,9 +1,8 @@
 package clients.sherborne
 
 import java.time.{Instant, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.AskedHttpFetch
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -20,10 +19,8 @@ import scala.jdk.CollectionConverters.*
 class SherborneCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private val origin = "https://www.sherbornecinema.co.uk"
-  private val asked  = new ConcurrentLinkedQueue[String]
-  private val http   = new FakeHttpFetch("sherborne") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("sherborne")
+  private val asked = http.asked
   private val films: Seq[CinemaMovie] = new SherborneCinemaClient(http, origin, UkRoster("SherborneCinemaGloucester"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
 
   private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value

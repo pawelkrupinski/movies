@@ -1,9 +1,8 @@
 package clients.holyhead
 
 import java.time.{Instant, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.AskedHttpFetch
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -22,10 +21,8 @@ class HolyheadCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValu
 
   private val at    = Instant.parse("2026-12-05T09:00:00Z")
   private val site  = "https://www.holyheadcinema.co.uk"
-  private val asked = new ConcurrentLinkedQueue[String]
-  private val http  = new FakeHttpFetch("holyhead-cinema") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("holyhead-cinema")
+  private val asked = http.asked
   private val films: Seq[CinemaMovie] = new HolyheadCinemaClient(http, site, UkRoster("EmpireCinemaHolyhead"), () => at).fetch()
   private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 

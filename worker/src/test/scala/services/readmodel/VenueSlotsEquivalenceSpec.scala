@@ -4,7 +4,7 @@ package services.readmodel
 import models._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.{CaffeineMovieCache, FilmWriteFence, InMemoryMovieRepository, InMemoryScreeningsRepository, VenueSlots}
+import services.movies.{FilmWriteFence, InMemoryMovieRepository, InMemoryScreeningsRepository, VenueSlots, HydratedMovieCache}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.time.LocalDateTime
@@ -111,8 +111,8 @@ class VenueSlotsEquivalenceSpec extends AnyFlatSpec with Matchers {
     (0 until 200).foreach { round =>
       val rng = new Random(10000 + round)
       // Showtimes in their own collection, as in production: what the cache strips its slots for.
-      def cache() = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer,
-        screenings = Some(new InMemoryScreeningsRepository())), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+      def cache() = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer,
+        screenings = Some(new InMemoryScreeningsRepository())))
       val (whole, venue) = (cache(), cache())
       var record = film(rng)
       whole.mirroring.applyUpsert(stored(record), FilmWriteFence.Unfenced); venue.mirroring.applyUpsert(stored(record), FilmWriteFence.Unfenced)

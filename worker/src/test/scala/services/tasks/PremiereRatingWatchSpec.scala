@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cadence.InMemoryRatingCadenceStore
 import services.freshness.FreshnessKind
-import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, ListingSeed}
+import services.movies.{InMemoryMovieRepository, ListingSeed, HydratedMovieCache}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.time.{Clock, Instant, LocalDate, ZoneOffset}
@@ -25,8 +25,7 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
 
   private def watch(clock: Clock, releases: Map[Int, LocalDate] = Map(TmdbId -> Release),
                     country: Country = Country.default): PremiereRatingWatch = {
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer),
-      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
     // IMDb already rated it (a festival screening); Filmweb, RT and Metacritic have nothing.
     ListingSeed.row(cache, "Jak żyć, żeby nie zwariować")(_.copy(tmdbId = Some(TmdbId), imdbId = Some("tt1"), imdbRating = Some(6.8)))
     new PremiereRatingWatch(cache, ids => releases.view.filterKeys(ids.toSet).toMap, country, clock)
@@ -46,8 +45,7 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
     val entered = new java.util.concurrent.CountDownLatch(1)
     val opened  = new java.util.concurrent.CountDownLatch(1)
     val reads   = new java.util.concurrent.atomic.AtomicInteger(0)
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer),
-      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
     ListingSeed.row(cache, "Jak żyć, żeby nie zwariować")(_.copy(tmdbId = Some(TmdbId), imdbId = Some("tt1"), imdbRating = Some(6.8)))
     val w = new PremiereRatingWatch(cache, ids => {
       if (reads.incrementAndGet() > 1) { entered.countDown(); opened.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) }
@@ -65,8 +63,7 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
   it should "keep the last set when a rebuild fails, trying again only a full period later" in {
     val clock = new _root_.tools.MutableClock(Instant.parse("2026-10-22T09:00:00Z"))
     val reads = new java.util.concurrent.atomic.AtomicInteger(0)
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer),
-      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
     ListingSeed.row(cache, "Jak żyć, żeby nie zwariować")(_.copy(tmdbId = Some(TmdbId), imdbId = Some("tt1"), imdbRating = Some(6.8)))
     val w = new PremiereRatingWatch(cache, ids => {
       if (reads.incrementAndGet() > 1) throw new java.io.IOException("mongo down")

@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import modules.moviestore.{MongoMovies, MovieStoreSources}
-import services.movies.{CaffeineMovieCache, CountingScreeningsRepository, CountingSlotsRepository, MongoMovieRepository, MongoScreeningsRepository, MongoSlotsRepository, ProjectedPatchCheck}
+import services.movies.{CountingScreeningsRepository, CountingSlotsRepository, MongoMovieRepository, MongoScreeningsRepository, MongoSlotsRepository, ProjectedPatchCheck, HydratedMovieCache}
 
 /** [[ProjectedPatchCheck]] over Mongo: a projected film's patch lands every screening, slot row and field a whole write
  *  would, without reading the film back. Requires MONGODB_URI; skips otherwise. */
@@ -30,7 +30,7 @@ class ProjectedPatchIntegrationSpec extends AnyFlatSpec with Matchers with tools
               normalizer = titleNormalizer,
               stopwatch = _root_.tools.Stopwatch.System))
           opened += repository
-          ProjectedPatchCheck.World(new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated(),
+          ProjectedPatchCheck.World(HydratedMovieCache.over(repository),
             repository, screenings, slots)
         }
         try check(() => world()) shouldBe Right(())

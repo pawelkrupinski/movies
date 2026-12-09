@@ -1,17 +1,16 @@
 package scripts
 
+import services.movies.HydratedMovieCache
 import models.StoredMovieRecord
 
 
 
 import clients.HttpTmdbClient
 import services.enrichment.{FilmwebClient, FilmwebRatings, RatingColumns, RatingSiteFilms, SiteRatings}
-import services.movies.CaffeineMovieCache
 import tools.{DaemonExecutors, RealHttpFetch}
 
 import java.util.concurrent.atomic.AtomicInteger
 import scala.concurrent.ExecutionContextExecutorService
-import services.movies.SingleCountryNormalizer.titleNormalizer
 import tools.SpecClock.given
 
 /**
@@ -48,7 +47,7 @@ object FilmwebUrlAudit {
       println("MONGODB_URI not set — nothing to audit.")
       sys.exit(1)
     }
-    val cache   = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache   = HydratedMovieCache.over(repository)
     val tmdb    = new HttpTmdbClient(new RealHttpFetch, apiKey = configuration.tmdbApiKey)
     val filmweb = new FilmwebClient(new RealHttpFetch)
     val ratings = new SiteRatings(cache, new FilmwebRatings(new RatingSiteFilms(tmdb, cache.normalizer), filmweb, cache.normalizer),

@@ -4,7 +4,7 @@ import clients.tools.ScriptedByUrlHttpFetch
 import models.MovieRecord
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.{CaffeineMovieCache, InMemoryMovieRepository}
+import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, HydratedMovieCache}
 import tools.GetOnlyHttpFetch
 
 import java.net.URLDecoder
@@ -94,7 +94,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
 
   it should "make NO write when OMDb cannot supply the imdbId" in {
     val repository = new InMemoryMovieRepository(Seq(("Film", Some(2024), MovieRecord(tmdbId = Some(603)))), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache = HydratedMovieCache.over(repository)
     repository.upserts.clear()
     // ?t= returns no match → nothing to write.
     val omdb = new OMDbClient(
@@ -160,7 +160,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
       ("B", None, MovieRecord(imdbId = Some("tt0002"))),                                   // has its id → skip
       ("C", None, MovieRecord(imdbId = Some("tt0003"), rottenTomatoesUrl = Some(RtUrl)))   // fully identified → skip
     ), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache = HydratedMovieCache.over(repository)
     ImdbSourcesOf.backfill(cache, omdbStub, clock = _root_.tools.SpecClock.Pinned).refreshAll()
 
     cache.get(cache.keyOf("A", None)).get.imdbId            shouldBe Some("tt0133093") // recovered
@@ -180,7 +180,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
       ("C", None, MovieRecord(tmdbId = Some(603))),                                  // imdbId missing
       ("D", None, MovieRecord(imdbId = Some("tt9")))               // has its id
     ), normalizer = titleNormalizer)
-    val cache    = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache    = HydratedMovieCache.over(repository)
     val attempts = new CountingOmdbAttemptStore
     ImdbSourcesOf.backfill(cache, omdbStub, attempts, clock = _root_.tools.SpecClock.Pinned).refreshAll()
 
@@ -194,7 +194,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
       ("B", None, MovieRecord(tmdbId = Some(2))),
       ("C", None, MovieRecord(tmdbId = Some(3)))
     ), normalizer = titleNormalizer)
-    val cache    = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache    = HydratedMovieCache.over(repository)
     val attempts = new InMemoryOmdbAttemptStore
     val sweepClock = new tools.MutableClock(Instant.parse("2026-12-02T10:00:00Z")).movingEachReadBy(java.time.Duration.ofMinutes(7))
     val noMatch = new OMDbClient(
@@ -272,7 +272,7 @@ class OmdbBackfillSpec extends AnyFlatSpec with Matchers {
   "a sweep the OMDb budget runs out on" should "stop asking, fail nothing, back nothing off, and leave the rest for later" in {
     val repository = new InMemoryMovieRepository(
       (1 to 5).map(i => (s"F$i", None, MovieRecord(tmdbId = Some(600 + i)))), normalizer = titleNormalizer)
-    val cache    = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache    = HydratedMovieCache.over(repository)
     val attempts = new InMemoryOmdbAttemptStore
     val asked    = new java.util.concurrent.atomic.AtomicInteger(0)
     // Two permits for a sweep at this hour: 0.6 of a 1000/day budget is 600 a day, and the pinned clock is at 00:00 UTC,

@@ -5,14 +5,14 @@ import models.{MovieRecord, Source, SourceData, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import services.movies.{CaffeineMovieCache, InMemoryMovieRepository}
+import services.movies.{InMemoryMovieRepository, HydratedMovieCache}
 
 /** The title ladder MC and RT probe a film under — pure, so pinned on its own
  *  rather than through the two clients' slug fixtures. */
 class RatingSiteTitlesSpec extends AnyFlatSpec with Matchers {
 
   private def keyFor(title: String, year: Option[Int]) =
-    new CaffeineMovieCache(new InMemoryMovieRepository(Seq.empty, normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated().keyOf(title, year)
+    HydratedMovieCache.over(new InMemoryMovieRepository(Seq.empty, normalizer = titleNormalizer)).keyOf(title, year)
 
   private def withOriginal(title: String) =
     MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some(title))))

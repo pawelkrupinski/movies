@@ -1,9 +1,8 @@
 package clients.fraser
 
 import java.time.{Instant, LocalDate, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{AskedHttpFetch, FakeHttpFetch}
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -20,10 +19,8 @@ import scala.jdk.CollectionConverters.*
 class FraserCentreSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private val base = "https://www.thefrasercentre.com"
-  private val asked = new ConcurrentLinkedQueue[String]
-  private val http  = new FakeHttpFetch("fraser-centre") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("fraser-centre")
+  private val asked = http.asked
   private def client(now: String) = new FraserCentreClient(http, base, UkRoster("TheFraserCentreTranent"), () => Instant.parse(now))
   private val films: Seq[CinemaMovie] = client("2026-12-01T10:00:00Z").fetch()
   private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value

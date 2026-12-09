@@ -1,9 +1,8 @@
 package clients.hailsham
 
 import java.time.{Instant, LocalDate, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{AskedHttpFetch, FakeHttpFetch}
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -23,10 +22,8 @@ class HailshamPavilionSpec extends AnyFlatSpec with Matchers with OptionValues {
   private val at   = Instant.parse("2026-12-06T10:00:00Z")
   private val base = "https://hailshampavilion.co.uk"
 
-  private val asked = new ConcurrentLinkedQueue[String]
-  private val http  = new FakeHttpFetch("hailsham-pavilion") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("hailsham-pavilion")
+  private val asked = http.asked
   private def client(now: Instant = at) = new HailshamPavilionClient(http, base, UkRoster("PavilionHailsham"), () => now)
   private val films: Seq[CinemaMovie] = client().fetch()
   private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value

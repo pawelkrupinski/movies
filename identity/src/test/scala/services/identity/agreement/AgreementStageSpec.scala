@@ -107,12 +107,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val families = Map(VoterFamily.Imdb -> new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt46658626" -> SourceRecord(tour, Map("imdb" -> "tt46658626"))))) ++
       Seq(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes).map(family => family -> new HeldFamilyAnswers(family, Map.empty))
     var answered = false
-    val tmdb = new services.identity.IdentityLookups {
-      def hasDetail(listing: services.identity.measures.Listing): Boolean = false
-      def detail(listing: services.identity.measures.Listing) = Answer.Known(None)
-      def candidates(query: services.identity.vocabulary.CandidateQuery) = if (answered) Answer.Known(Nil) else Answer.Unknown
-      def film(tmdbId: Int) = Answer.Known(None)
-    }
+    val tmdb = new services.identity.TmdbOnlyLookups(searches = _ => if (answered) Answer.Known(Nil) else Answer.Unknown, films = _ => Answer.Known(None))
     val listings = Seq(KinoMuza, models.Multikino, models.KinoPalacowe).map(venue => listing(venue, "SEVENTEEN World Tour 'NEW_'"))
     val model = ModelResolution.of(ResolverDecision(listings.map(_.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)())
     val stored = new InMemoryAgreementVerdicts
@@ -139,12 +134,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
       Seq(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes).map(family => family -> new HeldFamilyAnswers(family, Map.empty))
     var answered, attempted, givenUp = false
     var searched = 0
-    val tmdb = new services.identity.IdentityLookups {
-      def hasDetail(listing: services.identity.measures.Listing): Boolean = false
-      def detail(listing: services.identity.measures.Listing) = Answer.Known(None)
-      def candidates(query: services.identity.vocabulary.CandidateQuery) = { searched += 1; if (answered) Answer.Known(Nil) else Answer.Unknown }
-      def film(tmdbId: Int) = Answer.Known(None)
-    }
+    val tmdb = new services.identity.TmdbOnlyLookups(searches = _ => { searched += 1; if (answered) Answer.Known(Nil) else Answer.Unknown }, films = _ => Answer.Known(None))
     val listings = Seq(KinoMuza, models.Multikino, models.KinoPalacowe).map(venue => listing(venue, "SEVENTEEN World Tour 'NEW_'"))
     val model    = ModelResolution.of(ResolverDecision(listings.map(_.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)())
     val stored   = new InMemoryAgreementVerdicts
@@ -452,12 +442,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     // IMDb and Wikidata take "Klondike"; the model weighed TMDB's 913760 best, below every rule's cut (no lean, no IMDb id)
     val two = agreeing().view.filterKeys(Set(VoterFamily.Imdb, VoterFamily.Wiki)).toMap ++ Map(
       VoterFamily.Filmweb -> new HeldFamilyAnswers(VoterFamily.Filmweb, Map.empty), VoterFamily.RottenTomatoes -> new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map.empty))
-    val tmdb = new services.identity.IdentityLookups {
-      def hasDetail(listing: services.identity.measures.Listing): Boolean = false
-      def detail(listing: services.identity.measures.Listing) = Answer.Known(None)
-      def candidates(query: services.identity.vocabulary.CandidateQuery) = Answer.Known(Nil)
-      def film(tmdbId: Int) = Answer.Known(Option.when(tmdbId == 913760)(klondike))
-    }
+    val tmdb = new services.identity.TmdbOnlyLookups(searches = _ => Answer.Known(Nil), films = tmdbId => Answer.Known(Option.when(tmdbId == 913760)(klondike)))
     def decided(candidate: Option[ResolverDecision.Leaning]) = {
       val model = resolution.copy(decisions = resolution.decisions.updated(0,
         ResolverDecision(Seq(bare.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil, candidate = candidate)()))
@@ -477,12 +462,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     // vote's record as unknown
     val two = agreeing().view.filterKeys(Set(VoterFamily.Imdb, VoterFamily.Wiki)).toMap ++ Map(
       VoterFamily.Filmweb -> new HeldFamilyAnswers(VoterFamily.Filmweb, Map.empty), VoterFamily.RottenTomatoes -> new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map.empty))
-    val tmdb = new services.identity.IdentityLookups {
-      def hasDetail(listing: services.identity.measures.Listing): Boolean = false
-      def detail(listing: services.identity.measures.Listing) = Answer.Known(None)
-      def candidates(query: services.identity.vocabulary.CandidateQuery) = Answer.Known(Nil)
-      def film(tmdbId: Int) = Answer.Known(Option.when(tmdbId == 913760)(klondike))
-    }
+    val tmdb = new services.identity.TmdbOnlyLookups(searches = _ => Answer.Known(Nil), films = tmdbId => Answer.Known(Option.when(tmdbId == 913760)(klondike)))
     val model = resolution.copy(decisions = resolution.decisions.updated(0,
       ResolverDecision(Seq(bare.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil, candidate = Some(ResolverDecision.Leaning(913760, 0)))()))
     val taken = AgreementStageFixture(two, NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(913760)),
@@ -503,12 +483,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val two = agreeing().view.filterKeys(Set(VoterFamily.Imdb, VoterFamily.Wiki)).toMap ++ Map(
       VoterFamily.Filmweb -> new HeldFamilyAnswers(VoterFamily.Filmweb, Map.empty), VoterFamily.RottenTomatoes -> new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map.empty))
     var filed = false
-    val tmdb = new services.identity.IdentityLookups {
-      def hasDetail(listing: services.identity.measures.Listing): Boolean = false
-      def detail(listing: services.identity.measures.Listing) = Answer.Known(None)
-      def candidates(query: services.identity.vocabulary.CandidateQuery) = Answer.Known(Nil)
-      def film(tmdbId: Int) = if (!filed) Answer.Unknown else Answer.Known(Option.when(tmdbId == 913760)(klondike))
-    }
+    val tmdb = new services.identity.TmdbOnlyLookups(searches = _ => Answer.Known(Nil), films = tmdbId => if (!filed) Answer.Unknown else Answer.Known(Option.when(tmdbId == 913760)(klondike)))
     val model = resolution.copy(decisions = resolution.decisions.updated(0,
       ResolverDecision(Seq(bare.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil, candidate = Some(ResolverDecision.Leaning(913760, 0)))()))
     def stageOver(stored: AgreementVerdicts) = AgreementStageFixture(two, NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(913760)),
@@ -574,12 +549,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
       VoterFamily.Metacritic     -> new HeldFamilyAnswers(VoterFamily.Metacritic, Map("klondike" -> SourceRecord(klondike, Map("metacritic" -> "klondike") ++ linked))),
       VoterFamily.RottenTomatoes -> new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map("klondike_2022" -> SourceRecord(klondike, Map("rt" -> "klondike_2022") ++ linked))),
       VoterFamily.Imdb           -> new HeldFamilyAnswers(VoterFamily.Imdb, Map.empty))
-    val tmdb = new services.identity.IdentityLookups {
-      def hasDetail(listing: services.identity.measures.Listing): Boolean = false
-      def detail(listing: services.identity.measures.Listing) = Answer.Known(None)
-      def candidates(query: services.identity.vocabulary.CandidateQuery) = Answer.Known(Nil)
-      def film(tmdbId: Int) = Answer.Known(Option.when(tmdbId == 913760)(klondike))
-    }
+    val tmdb = new services.identity.TmdbOnlyLookups(searches = _ => Answer.Known(Nil), films = tmdbId => Answer.Known(Option.when(tmdbId == 913760)(klondike)))
     val model = resolution.copy(decisions = resolution.decisions.updated(0, ResolverDecision(Seq(billed.key), None, 0.7,
       ResolverDecision.Basis.BelowThreshold, Nil, candidate = vote)()))
     val verdicts = new InMemoryAgreementVerdicts

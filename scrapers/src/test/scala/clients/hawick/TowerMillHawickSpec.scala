@@ -1,9 +1,8 @@
 package clients.hawick
 
 import java.time.{Instant, LocalDate, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.AskedHttpFetch
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -21,10 +20,8 @@ class TowerMillHawickSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private val base     = "https://liveborders.digitickets.co.uk"
   private val category = "/category/62476?branches.branchID=3567"
-  private val asked    = new ConcurrentLinkedQueue[String]
-  private val http     = new FakeHttpFetch("tower-mill-hawick") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("tower-mill-hawick")
+  private val asked = http.asked
   private val cinema = UkRoster("TowerMillHeartOfHawick")
   private def client(now: String) = new DigiticketsCinemaClient(http, base, category, cinema, () => Instant.parse(now))
   private val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()

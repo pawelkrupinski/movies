@@ -48,7 +48,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   "a card write" should "be metered by the parts of the card that moved" in {
     val (_, repository, rm) = fixture()
     val m = new RecordingReadModelProjectionMetrics()
-    val metered = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val metered = projectorOver(repository, rm, m)
     def withSynopsis(rating: Option[Double], blurb: String) =
       MovieRecord(imdbRating = rating, tmdbId = Some(1), data = Map[Source, SourceData](
         Multikino -> SourceData(title = Some("Foo"), synopsis = Some(blurb), showtimes = Seq(at("2026-06-12T20:00"))),
@@ -133,8 +133,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   }
 
   "reconcile" should "skip held-back rows while still projecting ready ones" in {
-    val (projector, repository, rm) = fixture()
-    val sweeper = ReadModelSweeper(projector.projection)
+    val Swept(repository, rm, _, projector, sweeper) = sweptOver()
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))   // ready (tmdbId)
     repository.upsert("Bar", Some(2024), unresolved(Seq(at("2026-06-12T20:00"))).copy(
       data = Map[Source, SourceData](Multikino ->
@@ -149,8 +148,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   // decode of the whole corpus. A second full read on top of the resident copy is the
   // transient that exhausted the worker's 320m heap on the reconcile tick.
   "reconcile" should "prune off id-only projections, never a full findAllMovies/findAllScreenings" in {
-    val (projector, repository, rm) = fixture()
-    val sweeper = ReadModelSweeper(projector.projection)
+    val Swept(repository, rm, _, projector, sweeper) = sweptOver()
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     sweeper.reconcile()                       // projects Foo
     repository.delete("Foo", Some(2024))         // source gone → next reconcile prunes
@@ -181,7 +179,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   "reconcile" should "NOT prune live read-model rows when the source scan failed mid-way (incomplete)" in {
     val repository = new IncompleteScanRepository(Seq(("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))))
     val rm         = new InMemoryReadModelRepository()
-    val projector  = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector  = projectorOver(repository, rm)
     val sweeper = ReadModelSweeper(projector.projection)
 
     sweeper.reconcile() shouldBe true                    // clean scan → Foo is projected
@@ -201,7 +199,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   "pruneOrphans" should "not complete its tick when the source scan was incomplete and the prune skipped" in {
     val repository = new IncompleteScanRepository(Seq(("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))))
     val rm         = new InMemoryReadModelRepository()
-    val sweeper    = ReadModelSweeper(ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock).projection)
+    val sweeper    = ReadModelSweeper(projectorOver(repository, rm).projection)
     val ticks      = new _root_.tools.RecordingTickRecorder
     def tick(): Unit = _root_.tools.ScheduledTick.recorded("read-model-prune", scala.concurrent.duration.FiniteDuration(30, "minutes"),
       play.api.Logger(getClass), ticks)(sweeper.pruneOrphans())
@@ -238,7 +236,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
       }
     }
     val repository = new IncompleteScanRepository(Seq(("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))))
-    (ReadModelSweeper(ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock).projection), rm)
+    (ReadModelSweeper(projectorOver(repository, rm).projection), rm)
   }
 
   it should "report a prune that failed, so a caller asserting on the read model reconciles again" in {
@@ -251,7 +249,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
         if (refuseDeletes.getAndDecrement() > 0) throw new java.util.concurrent.TimeoutException("Future timed out after [10 seconds]")
         else super.deleteMovie(id)
     }
-    val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector = projectorOver(repository, rm)
     val sweeper = ReadModelSweeper(projector.projection)
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     sweeper.reconcile() shouldBe true
@@ -316,9 +314,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   // ratings) and recompute only the cheap screenings half; a genuine metadata change
   // (rating / synopsis / a NEW cinema→city) must RECOMPUTE and rewrite the movie document.
   "a showtime-only change at an existing cinema" should "REUSE cached metadata, not recompute it" in {
-    val repository = new InMemoryMovieRepository(normalizer = titleNormalizer); val rm = new InMemoryReadModelRepository()
-    val m = new RecordingReadModelProjectionMetrics()
-    val projector = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val Swept(repository, rm, m, projector, _) = sweptOver()
 
     projector.onMovieUpsert(stored(record(Some(8.0), Seq(at("2026-06-12T20:00")))))
     m.metadataRecomputed shouldBe 1   // first projection → recomputed + cached
@@ -335,9 +331,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   }
 
   "a rating change" should "RECOMPUTE metadata and rewrite the movie document" in {
-    val repository = new InMemoryMovieRepository(normalizer = titleNormalizer); val rm = new InMemoryReadModelRepository()
-    val m = new RecordingReadModelProjectionMetrics()
-    val projector = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val Swept(repository, rm, m, projector, _) = sweptOver()
     val shows = Seq(at("2026-06-12T20:00"))
 
     projector.onMovieUpsert(stored(record(Some(8.0), shows)))
@@ -351,9 +345,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   }
 
   "a synopsis change at a cinema" should "RECOMPUTE metadata (a showtimes-stripped hash still sees it)" in {
-    val repository = new InMemoryMovieRepository(normalizer = titleNormalizer); val rm = new InMemoryReadModelRepository()
-    val m = new RecordingReadModelProjectionMetrics()
-    val projector = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val Swept(repository, rm, m, projector, _) = sweptOver()
     val shows = Seq(at("2026-06-12T20:00"))
     def withSynopsis(s: String) = MovieRecord(tmdbId = Some(1),
       data = Map[Source, SourceData](Multikino -> slot(shows).copy(synopsis = Some(s))))
@@ -366,9 +358,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   }
 
   "a film gaining a cinema in a NEW city" should "RECOMPUTE metadata (new city → new synopsisByCity)" in {
-    val repository = new InMemoryMovieRepository(normalizer = titleNormalizer); val rm = new InMemoryReadModelRepository()
-    val m = new RecordingReadModelProjectionMetrics()
-    val projector = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val Swept(repository, rm, m, projector, _) = sweptOver()
     val shows = Seq(at("2026-06-12T20:00"))
     def wroclawSlot = SourceData(title = Some("Foo"), releaseYear = Some(2024),
       filmUrl = Some("https://mk/foo-wro"), showtimes = shows)
@@ -394,11 +384,11 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer); val rm = new InMemoryReadModelRepository()
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     val streamed = new RecordingReadModelProjectionMetrics()
-    ReadModelProjector(repository, rm, rm, streamed, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock).onMovieUpsert(repository.findAll().head)
+    projectorOver(repository, rm, streamed).onMovieUpsert(repository.findAll().head)
     streamed.metadataProjections.toSeq shouldBe Seq(ReadModelProjectionMetrics.ProjectTrigger.Stream -> false)
 
     val m       = new RecordingReadModelProjectionMetrics()
-    val checker = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val checker = projectorOver(repository, rm, m)
     val checkerBoot = new ReadModelBoot(checker, ReadModelProjectorFixtures.scheduler())
     val checkerSweeper = ReadModelSweeper(checker.projection)
     checkerBoot.start(checkerSweeper)
@@ -422,9 +412,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     .groupMap(_._1)(_._2).toSeq.sortBy(_._1).take(3).flatMap(_._2.take(2))
 
   "a showtime change at one venue of several" should "rebuild only that venue's screenings row" in {
-    val repository = new InMemoryMovieRepository(normalizer = titleNormalizer); val rm = new InMemoryReadModelRepository()
-    val m = new RecordingReadModelProjectionMetrics()
-    val projector = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val Swept(repository, rm, m, projector, _) = sweptOver()
     def row(extra: Seq[Showtime]) = stored(MovieRecord(tmdbId = Some(1), data = venues.take(3).zipWithIndex.map { (cinema, i) =>
       (cinema: Source) -> venueSlot("Foo", Seq(at("2026-06-12T20:00")) ++ (if (i == 1) extra else Nil)) }.toMap))
 
@@ -444,9 +432,9 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     // not the slots it was built from — so nothing may be skipped on that say-so.
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer); val rm = new InMemoryReadModelRepository()
     val record = MovieRecord(tmdbId = Some(1), data = venues.take(3).map(c => (c: Source) -> venueSlot("Foo", Seq(at("2026-06-12T20:00")))).toMap)
-    ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock).onMovieUpsert(stored(record))
+    projectorOver(repository, rm).onMovieUpsert(stored(record))
     val m = new RecordingReadModelProjectionMetrics()
-    val restarted = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val restarted = projectorOver(repository, rm, m)
     val restartedBoot = new ReadModelBoot(restarted, ReadModelProjectorFixtures.scheduler())
     val restartedSweeper = ReadModelSweeper(restarted.projection)
     restartedBoot.start(restartedSweeper)
@@ -469,8 +457,8 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
         tools.ReadOutcome.Answered(super.findAllScreenings().map(s => ScreeningRef(s._id, s.filmId)))
     }
     val record = MovieRecord(tmdbId = Some(1), data = venues.take(3).map(c => (c: Source) -> venueSlot("Foo", Seq(at("2026-06-12T20:00")))).toMap)
-    ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock).onMovieUpsert(stored(record))
-    val restarted = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    projectorOver(repository, rm).onMovieUpsert(stored(record))
+    val restarted = projectorOver(repository, rm)
     val restartedBoot = new ReadModelBoot(restarted, ReadModelProjectorFixtures.scheduler())
     val restartedSweeper = ReadModelSweeper(restarted.projection)
     restartedBoot.prepare(restartedSweeper)
@@ -487,9 +475,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   "re-projecting a wide release" should "rebuild only the venues that moved, whatever the film's width" in {
     val wide = Cinema.all.distinct.filter(c => City.forCinema(c).isDefined)
     def rebuiltPerStep(venueCount: Int): Seq[(Int, Int)] = {
-      val repository = new InMemoryMovieRepository(normalizer = titleNormalizer); val rm = new InMemoryReadModelRepository()
-      val m = new RecordingReadModelProjectionMetrics()
-      val projector = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+      val Swept(repository, rm, m, projector, _) = sweptOver()
       val cinemas = wide.take(venueCount)
       def row(rating: Double, moved: Boolean) = stored(MovieRecord(imdbRating = Some(rating), tmdbId = Some(1),
         data = cinemas.zipWithIndex.map { (cinema, i) =>
@@ -522,7 +508,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     (1 to 40).foreach { seed =>
       val random = new scala.util.Random(seed)
       val repository = new InMemoryMovieRepository(normalizer = titleNormalizer); val rm = new InMemoryReadModelRepository()
-      val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+      val projector = projectorOver(repository, rm)
       val sweeper = ReadModelSweeper(projector.projection)
       var data   = venues.take(4).map(c => (c: Source) -> venueSlot("Foo", times.take(1))).toMap
       var rating = Some(7.0)
@@ -631,7 +617,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     def foo(venues: (Source, String)*) = MovieRecord(tmdbId = Some(1), data = venues.map { case (cinema, showtime) =>
       cinema -> SourceData(title = Some("Foo"), showtimes = Seq(at(showtime))) }.toMap)
     repository.upsert("Foo", Some(2024), foo(Multikino -> "2026-06-12T20:00"))
-    val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector = projectorOver(repository, rm)
     val projectorBoot = new ReadModelBoot(projector, new CapturingScheduler)
     val sweeper = ReadModelSweeper(projector.projection)
     projectorBoot.prepare(sweeper)
@@ -660,8 +646,8 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     }
     val rm = new InMemoryReadModelRepository()
     repository.upsert("Foo", Some(2024), foo(Multikino -> "2026-06-12T20:00"))
-    ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock).onMovieUpsert(repository.findAll().head) // the last process's card
-    val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    projectorOver(repository, rm).onMovieUpsert(repository.findAll().head) // the last process's card
+    val projector = projectorOver(repository, rm)
     val projectorBoot = new ReadModelBoot(projector, new CapturingScheduler)
     val sweeper = ReadModelSweeper(projector.projection)
     projectorBoot.prepare(sweeper)
@@ -688,9 +674,9 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     }
     val rm = new InMemoryReadModelRepository()
     repository.upsert("Foo", Some(2024), record)
-    ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock).onMovieUpsert(repository.findAll().head) // the last process's card
+    projectorOver(repository, rm).onMovieUpsert(repository.findAll().head) // the last process's card
     rm.findAllScreenings() should not be empty
-    val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector = projectorOver(repository, rm)
     val projectorBoot = new ReadModelBoot(projector, new CapturingScheduler)
     val sweeper = ReadModelSweeper(projector.projection)
     projectorBoot.prepare(sweeper)
@@ -713,13 +699,13 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     }
     val rm = new InMemoryReadModelRepository()
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
-    ReadModelSweeper(ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock).projection).reconcile()   // Foo carded by the last process
+    ReadModelSweeper(projectorOver(repository, rm).projection).reconcile()   // Foo carded by the last process
     repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
     val before = rm.movieUpserts.size
     scans.set(0)
 
     val study  = new BootCorpusStudy(titleNormalizer, tools.SpecClock.Pinned)
-    val booted = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val booted = projectorOver(repository, rm)
     val bootedBoot = new ReadModelBoot(booted, ReadModelProjectorFixtures.scheduler(), bootStudy = Some(study))
     val bootedSweeper = ReadModelSweeper(booted.projection)
     study.bootPage(repository.findAll())
@@ -742,7 +728,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val rm = new InMemoryReadModelRepository()
     repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
     val study  = new BootCorpusStudy(titleNormalizer, tools.SpecClock.Pinned)
-    val booted = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val booted = projectorOver(repository, rm)
     val bootedBoot = new ReadModelBoot(booted, ReadModelProjectorFixtures.scheduler(), bootStudy = Some(study))
     val bootedSweeper = ReadModelSweeper(booted.projection)
     study.bootReadEnded(services.movies.BootReadEnd.GaveUp)
@@ -790,7 +776,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val rm = new InMemoryReadModelRepository()
     val m  = new RecordingReadModelProjectionMetrics()
-    val projector = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector = projectorOver(repository, rm, m)
     val projectorBoot = new ReadModelBoot(projector, ReadModelProjectorFixtures.scheduler())
     val sweeper = ReadModelSweeper(projector.projection)
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
@@ -808,8 +794,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   }
 
   "reconcile" should "prune derived documents whose source film vanished" in {
-    val (projector, repository, rm) = fixture()
-    val sweeper = ReadModelSweeper(projector.projection)
+    val Swept(repository, rm, _, projector, sweeper) = sweptOver()
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     sweeper.reconcile()
     rm.movieUpserts should have size 1
@@ -842,7 +827,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val rm = new InMemoryReadModelRepository() {
       override def findAllMoviesChecked(): tools.ReadOutcome[Seq[ResolvedMovie]] = throw new IllegalStateException("the boot read blows up")
     }
-    val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector = projectorOver(repository, rm)
     val projectorBoot = new ReadModelBoot(projector, ReadModelProjectorFixtures.scheduler())
     val sweeper = ReadModelSweeper(projector.projection)
     noException should be thrownBy projectorBoot.start(sweeper)
@@ -855,7 +840,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   "the projector" should "meter the movie + screening upserts of a first projection" in {
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer); val rm = new InMemoryReadModelRepository()
     val m = new RecordingReadModelProjectionMetrics()
-    ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    projectorOver(repository, rm, m)
       .onMovieUpsert(stored(record(Some(8.0), Seq(at("2026-06-12T20:00")))))
     m.writes((Target.Movie, Op.Upsert))     shouldBe 1
     m.writes((Target.Screening, Op.Upsert)) shouldBe 1
@@ -863,9 +848,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   }
 
   "the project-duration metric" should "record one timed projectAll per ready row projected" in {
-    val repository = new InMemoryMovieRepository(normalizer = titleNormalizer); val rm = new InMemoryReadModelRepository()
-    val m = new RecordingReadModelProjectionMetrics()
-    val projector = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val Swept(repository, rm, m, projector, _) = sweptOver()
     val sweeper = ReadModelSweeper(projector.projection)
 
     // A ready row projected via the change-stream path → one timing recorded.
@@ -891,9 +874,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   // fired it for DE, UK and PL on 2026-09-26 -- were still counted as if a change stream had
   // asked. Only an event may land in the stream's share.
   "the project-calls metric" should "name the trigger of every projection, and count only events as the stream's" in {
-    val repository = new InMemoryMovieRepository(normalizer = titleNormalizer); val rm = new InMemoryReadModelRepository()
-    val m = new RecordingReadModelProjectionMetrics()
-    val projector = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val Swept(repository, rm, m, projector, _) = sweptOver()
     val sweeper = ReadModelSweeper(projector.projection)
 
     projector.onMovieUpsert(stored(record(Some(8.0), Seq(at("2026-06-12T20:00")))))
@@ -914,9 +895,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   "the write-burst metric" should "time the write phase separately, by trigger, and only for a row that reaches it" in {
     // Distinguishes "still computing" from "still writing" from "the event hadn't arrived
     // yet" for a slow multi-city projection — see `recordWriteBurst`'s doc.
-    val repository = new InMemoryMovieRepository(normalizer = titleNormalizer); val rm = new InMemoryReadModelRepository()
-    val m = new RecordingReadModelProjectionMetrics()
-    val projector = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val Swept(repository, rm, m, projector, _) = sweptOver()
     val sweeper = ReadModelSweeper(projector.projection)
     import ReadModelProjectionMetrics.ProjectTrigger
 
@@ -961,9 +940,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   }
 
   "a re-key that prunes the old film in reconcile" should "meter a film prune + its document deletes" in {
-    val repository = new InMemoryMovieRepository(normalizer = titleNormalizer); val rm = new InMemoryReadModelRepository()
-    val m = new RecordingReadModelProjectionMetrics()
-    val projector = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val Swept(repository, rm, m, projector, _) = sweptOver()
     val sweeper = ReadModelSweeper(projector.projection)
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     sweeper.reconcile()                       // projects the film
@@ -983,7 +960,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
         SourceData(title = Some("Foo"), releaseYear = Some(y),
           filmUrl = Some("https://mk/foo"), showtimes = Seq(at("2026-06-12T20:00")))))
 
-    val p1 = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val p1 = projectorOver(repository, rm)
     val p1Sweeper = ReadModelSweeper(p1.projection)
     repository.upsert("Foo", Some(2025), recordYear(2025))
     p1Sweeper.reconcile()
@@ -996,7 +973,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     repository.upsert("Foo", Some(2026), recordYear(2026))
 
     // A fresh projector boots with an empty `lastMovie` and reconciles.
-    val p2 = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val p2 = projectorOver(repository, rm)
     val p2Sweeper = ReadModelSweeper(p2.projection)
     rm.movieDeletes.clear(); rm.screeningDeletes.clear()
     p2Sweeper.reconcile()
@@ -1038,7 +1015,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
 
     // One variant card gone: the row is projected whole, and the missing card comes back.
     val partial = new InMemoryReadModelRepository()
-    val healer  = ReadModelProjector(repository, partial, partial, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val healer  = projectorOver(repository, partial)
     val healerBoot = new ReadModelBoot(healer, ReadModelProjectorFixtures.scheduler())
     val healerSweeper = ReadModelSweeper(healer.projection)
     partial.upsertMovie(rm.movieUpserts.find(_._id == ids.head).get)
@@ -1053,8 +1030,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   // however healthy the row's plain card is — the change stream only re-creates the
   // rows a scrape happens to rewrite.
   "the orphan prune" should "restore a split row's missing variant card and its screenings" in {
-    val (projector, repository, rm) = fixture()
-    val sweeper = ReadModelSweeper(projector.projection)
+    val Swept(repository, rm, _, projector, sweeper) = sweptOver()
     val twoTitles = MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](
       Multikino  -> SourceData(title = Some("Foo"), showtimes = Seq(at("2026-06-12T20:00"))),
       KinoMuranow -> SourceData(title = Some("35 lat po premierze: Foo"), showtimes = Seq(at("2026-06-13T20:00")))))
@@ -1107,7 +1083,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val partial = new InMemoryReadModelRepository()
     rm.findAllMovies().foreach(partial.upsertMovie)
     rm.findAllScreenings().filter(_._id == ids.head).foreach(partial.upsertScreening)   // one venue short
-    val healer = ReadModelProjector(repository, partial, partial, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val healer = projectorOver(repository, partial)
     val healerBoot = new ReadModelBoot(healer, ReadModelProjectorFixtures.scheduler())
     val healerSweeper = ReadModelSweeper(healer.projection)
 
@@ -1257,7 +1233,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     repository.findAll().foreach(previous.onMovieUpsert)
     rm.findAllMovies().filter(_.title == "Foo").foreach(c => rm.deleteMovie(c._id))
     val m      = new RecordingReadModelProjectionMetrics()
-    val booted = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val booted = projectorOver(repository, rm, m)
     val bootedBoot = new ReadModelBoot(booted, new CapturingScheduler)
     val bootedSweeper = ReadModelSweeper(booted.projection)
 
@@ -1310,7 +1286,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     }
     rm.findAllScreenings().filter(_.filmId == cards("Bar")).foreach(row => rm.deleteScreening(row._id))
     val m      = new RecordingReadModelProjectionMetrics()
-    val booted = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val booted = projectorOver(repository, rm, m)
     val bootedBoot = new ReadModelBoot(booted, new CapturingScheduler)
     val bootedSweeper = ReadModelSweeper(booted.projection)
     bootedBoot.start(bootedSweeper)
@@ -1336,7 +1312,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
       repository.upsert(title, Some(2024), MovieRecord(tmdbId = Some(tmdbId), data = Map[Source, SourceData](
         Multikino -> SourceData(title = Some(title), showtimes = Seq(at("2026-06-12T20:00"))))))
     }
-    val booted = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val booted = projectorOver(repository, rm, m)
     val bootedBoot = new ReadModelBoot(booted, ReadModelProjectorFixtures.scheduler())
     val bootedSweeper = ReadModelSweeper(booted.projection)
 
@@ -1360,7 +1336,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
                                                  slots = Some(new InMemorySlotsRepository()), normalizer = titleNormalizer)
     val rm = new InMemoryReadModelRepository()
     val m  = new RecordingReadModelProjectionMetrics()
-    val projector = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector = projectorOver(repository, rm, m)
     val sweeper = ReadModelSweeper(projector.projection)
     def foo(showtime: String) = MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](
       Multikino   -> SourceData(title = Some("Foo"), showtimes = Seq(at(showtime))),
@@ -1397,7 +1373,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
     // The stream's apply thread: what it had queued when the sweep took the lock, run once it is free.
     val queued = scala.collection.mutable.Buffer.empty[StoredMovieRecord]
-    val projector = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector = projectorOver(repository, rm, m)
     val sweeper   = ReadModelSweeper(projector.projection, awaitStreamApplied = _ => queued.foreach(projector.onMovieUpsert))
     repository.findAll().foreach(projector.onMovieUpsert)
     // A scrape lands Foo at a second venue; its event is delivered, and waits behind the sweep.
@@ -1431,7 +1407,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
     // The stream's apply thread: what it had queued when the sweep took the lock, run once it is free.
     val queued = scala.collection.mutable.Buffer.empty[StoredMovieRecord]
-    val projector = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector = projectorOver(repository, rm, m)
     val sweeper   = ReadModelSweeper(projector.projection, awaitStreamApplied = _ => queued.foreach(projector.onMovieUpsert))
     repository.findAll().foreach(projector.onMovieUpsert)
     // Foo gains a showtime; its event is delivered, and waits behind the sweep.
@@ -1488,7 +1464,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val clock      = new tools.MutableClock(java.time.Instant.parse("2026-09-07T10:00:00Z"))
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer, clock = clock)
     val rm         = new InMemoryReadModelRepository()
-    val projector  = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector  = projectorOver(repository, rm)
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     projector.onMovieUpsert(repository.findAll().head)
     rm.findAllScreenings().flatMap(_.showtimes).map(_.dateTime.toString) shouldBe Seq("2026-06-12T20:00")
@@ -1503,7 +1479,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     repository.upsert("Bar", Some(2024), record(Some(6.0), Seq(at("2026-06-14T20:00")), tmdbId = 2))
 
     val m       = new RecordingReadModelProjectionMetrics()
-    val checker = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val checker = projectorOver(repository, rm, m)
     val checkerBoot = new ReadModelBoot(checker, ReadModelProjectorFixtures.scheduler())
     val checkerSweeper = ReadModelSweeper(checker.projection)
     checkerBoot.start(checkerSweeper)          // seeds its memo from the stale read model, exactly as a restart does
@@ -1553,8 +1529,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   // the scheduled prune — with no boot heal in between. The prune must leave every live
   // film with a card, whatever id its old card carried.
   "the orphan prune" should "never leave a live film without a card, even when every card it has is stale" in {
-    val (projector, repository, rm) = fixture()
-    val sweeper = ReadModelSweeper(projector.projection)
+    val Swept(repository, rm, _, projector, sweeper) = sweptOver()
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
     val rows = repository.findAll()
@@ -1581,7 +1556,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val blind = new InMemoryReadModelRepository() {
       override def findAllMovieIdsChecked(): tools.ReadOutcome[Seq[String]] = tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new java.io.IOException("unreadable on purpose")))
     }
-    val projector = ReadModelProjector(repository, blind, blind, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector = projectorOver(repository, blind)
     val projectorBoot = new ReadModelBoot(projector, ReadModelProjectorFixtures.scheduler())
     val sweeper = ReadModelSweeper(projector.projection)
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
@@ -1606,10 +1581,10 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     }
     val m = new RecordingReadModelProjectionMetrics()
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
-    val previous = ReadModelProjector(repository, blind, blind, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val previous = projectorOver(repository, blind)
     previous.onMovieUpsert(repository.findAll().head)
     val before = blind.screeningUpserts.size
-    val projector = ReadModelProjector(repository, blind, blind, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector = projectorOver(repository, blind, m)
     val projectorBoot = new ReadModelBoot(projector, new CapturingScheduler)
     val sweeper = ReadModelSweeper(projector.projection)
 
@@ -1629,7 +1604,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
         if (failOnce) { failOnce = false; throw new RuntimeException("simulated screenings write failure") }
         else super.upsertScreening(s)
     }
-    val projector = ReadModelProjector(repository, flaky, flaky, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector = projectorOver(repository, flaky)
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     val row = repository.findAll().head
 
@@ -1652,7 +1627,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
         else super.deleteMovie(id)
     }
     val m = new RecordingReadModelProjectionMetrics()
-    val projector = ReadModelProjector(repository, flaky, flaky, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector = projectorOver(repository, flaky, m)
     val sweeper = ReadModelSweeper(projector.projection)
     repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
@@ -1675,7 +1650,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
         if (failing.get) throw new RuntimeException("simulated screenings delete failure") else super.deleteScreening(id)
     }
     val flaky = new FailingScreeningDeletes
-    val projector = ReadModelProjector(repository, flaky, flaky, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector = projectorOver(repository, flaky)
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     val row = repository.findAll().head
     projector.onMovieUpsert(row)
@@ -1691,7 +1666,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   "start" should "schedule no pass of its own, leaving the sweeper's to whoever built it" in {
     val fakeScheduler = new CapturingScheduler
     val (_, repository, rm) = fixture()
-    val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector = projectorOver(repository, rm)
     val projectorBoot = new ReadModelBoot(projector, fakeScheduler)
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     projectorBoot.start(ReadModelSweeper(projector.projection))
@@ -1705,7 +1680,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val fakeScheduler = new CapturingScheduler
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val rm = new InMemoryReadModelRepository()
-    val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector = projectorOver(repository, rm)
     val projectorBoot = new ReadModelBoot(projector, fakeScheduler)
     val sweeper   = ReadModelSweeper(projector.projection, derivationPass = Some(new ReadModelDerivationPass()))
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
@@ -1780,7 +1755,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
         batches += screenings.size; screenings.foreach(super.upsertScreening)
       }
     }
-    val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector = projectorOver(repository, rm)
     val sweeper = ReadModelSweeper(projector.projection)
     val showing   = Seq(at("2026-10-02T18:00"))
     repository.upsert("Foo", Some(2024), MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](

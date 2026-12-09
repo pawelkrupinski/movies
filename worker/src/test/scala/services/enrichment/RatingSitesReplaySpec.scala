@@ -1,8 +1,7 @@
 package services.enrichment
 
 
-import clients.HttpTmdbClient
-import clients.tools.{FailingHttpFetch, FixtureFile}
+import clients.tools.FixtureFile
 import models.{Filmweb, Imdb, Multikino, MovieRecord, Source, SourceData, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -40,7 +39,7 @@ class RatingSitesReplaySpec extends AnyFlatSpec with Matchers {
       if (body.contains("broken")) throw new RuntimeException(s"HTTP 503 $url") else pages.post(url, body, contentType)
   }
 
-  private val disabledTmdb = new HttpTmdbClient(FailingHttpFetch.Unexpected, apiKey = None)
+  private val disabledTmdb = SiteRatingsOf.noTmdb
 
   private val nolan  = Map[Source, SourceData](Tmdb -> SourceData(director = Seq("Christopher Nolan")))
   private val holland = Map[Source, SourceData](Tmdb -> SourceData(director = Seq("Agnieszka Holland")))

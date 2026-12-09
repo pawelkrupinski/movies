@@ -14,7 +14,7 @@ import services.cinemas.FakeDetailEnricher
 import services.cinemas.common.FilmDetail
 import services.events.{RecordingEventBus, VenueDetailRead}
 import services.freshness.InMemoryFreshnessStore
-import services.movies.{CaffeineMovieCache, InMemoryMovieRepository}
+import services.movies.{InMemoryMovieRepository, HydratedMovieCache}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.tasks.{DueWindow, Task}
 import services.tasktypes.TaskType
@@ -215,7 +215,7 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
   "The detail enrichment" should "make the page answer through venue_pages, and announce it" in {
     val world    = new World
     val enricher = new FakeDetailEnricher(KinoApollo, Group, Some(Full))
-    val cache    = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache    = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
     val key      = cache.keyOf("Dune", None)
     ProjectedRows.write(cache, key, MovieRecord(data = Map(titleNormalizer.slotKey(KinoApollo, "Dune") -> SourceData(
       title = Some("Dune"), filmUrl = Some(Page),

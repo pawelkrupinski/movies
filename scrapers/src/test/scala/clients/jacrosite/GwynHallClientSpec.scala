@@ -1,9 +1,8 @@
 package clients.jacrosite
 
 import java.time.{Instant, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.AskedHttpFetch
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -23,10 +22,8 @@ class GwynHallClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   private val at    = Instant.parse("2026-12-05T09:00:00Z")
   private val site  = "https://gwynhall.com"
 
-  private val asked = new ConcurrentLinkedQueue[String]
-  private val http = new FakeHttpFetch("gwyn-hall") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("gwyn-hall")
+  private val asked = http.asked
   private val client = new GwynHallClient(http, site, UkRoster("GwynHallNeath"), () => at)
   private val films: Seq[CinemaMovie] = client.fetch()
   private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value

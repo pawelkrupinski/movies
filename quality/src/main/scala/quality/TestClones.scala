@@ -10,7 +10,7 @@ import quality.QualityReport.SourceFile
 /**
  * DUPLICATED BLOCKS across the Scala TEST code (the owner, 2026-12-09: "add ratchets and start fixing the code"): the same CPD
  * measure as the production sources' (`Clones`: 50 tokens or more, `package` / `import` lines blanked) over every test tree,
- * (`QualityReport` writes its rows beside the production ones, on its own thread; `quality/runMain quality.TestClones --root <repository> --rows <out> [--report <markdown out>]` measures them alone). Its rows are held by
+ * (`QualityReport` writes its rows beside the production ones, on its own thread; `quality/runMain quality.TestClones --root <repository> --rows <out> [--report <markdown out>]` measures them alone, every group in its report). Its rows are held by
  * scripts/ci/quality_ratchet.py's `test-duplication` ratchet:
  *
  *   limit       test-copies 0, test-clone-tokens 50
@@ -36,10 +36,10 @@ object TestClones {
       Clones.rows(groups).map { case (files, copies) => s"test-copies\t$files\t$copies" }
 
   /** The summary, and the biggest groups. */
-  def report(groups: Seq[Clones.Group]): Seq[String] =
+  def report(groups: Seq[Clones.Group], shown: Int = ReportedGroups): Seq[String] =
     Seq("", "## Test duplication", "", s"${groups.size} clone groups, ${groups.map(_.copies.size).sum} copies, of ${Clones.MinimumTokens} tokens or more in the test code.", "",
       "| tokens | lines | copies |", "|---|---|---|") ++
-      groups.take(ReportedGroups).map(g => s"| ${g.tokens} | ${g.lines} | ${g.copies.map(c => s"`${c.path}:${c.startLine}-${c.endLine}`").mkString(" ")} |")
+      groups.take(shown).map(g => s"| ${g.tokens} | ${g.lines} | ${g.copies.map(c => s"`${c.path}:${c.startLine}-${c.endLine}`").mkString(" ")} |")
 
   /** The test methods past the production method limit, for information. */
   def longMethodReport(longMethods: Seq[(String, Int)]): Seq[String] =
@@ -54,7 +54,7 @@ object TestClones {
     val sources = testSources(Paths.get(options("--root")))
     val groups  = Clones.of(sources.map(s => s.path -> s.text))
     write(options("--rows"), cloneRows(groups))
-    options.get("--report").foreach(out => write(out, report(groups) ++ longMethodReport(longMethods(sources))))
+    options.get("--report").foreach(out => write(out, report(groups, groups.size) ++ longMethodReport(longMethods(sources))))
     println(s"test clones: ${sources.size} sources, ${groups.size} clone groups, ${groups.map(_.copies.size).sum} copies, " +
       s"${(System.nanoTime - started) / 1000000} ms")
   }

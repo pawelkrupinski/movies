@@ -1,7 +1,7 @@
 package services.enrichment
 
 
-import services.movies.{CaffeineMovieCache, InMemoryMovieRepository}
+import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, HydratedMovieCache}
 import clients.HttpTmdbClient
 import models.{MovieRecord, Source, SourceData, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -57,9 +57,9 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
     val repository  = new InMemoryMovieRepository(Seq(
       ("The Dark Knight", Some(2008), mkEnrichment("tt0468569", mcUrl = Some(Url), metascore = Some(70)))
     ), normalizer = titleNormalizer)
-    val cache  = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache  = HydratedMovieCache.over(repository)
     val mc     = mcStub(Map(Url -> Some(85)))
-    val rates  = SiteRatingsOf.metacritic(cache, new HttpTmdbClient(FailingHttpFetch.Unexpected, apiKey = None), mc)
+    val rates  = SiteRatingsOf.metacritic(cache, SiteRatingsOf.noTmdb, mc)
 
     rates.refreshOneSync(cache.keyOf("The Dark Knight", Some(2008)))
 
@@ -80,12 +80,12 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
     private val repository = new InMemoryMovieRepository(Seq(
       ("Shell Film", Some(2020), mkEnrichment("tt0000001", mcUrl = Some(ShellUrl), metascore = Some(60)))
     ), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache = HydratedMovieCache.over(repository)
     private val mc = new MetacriticClient(new ScriptedByUrlHttpFetch(_ => {
       val page = pages(reads); reads += 1
       page.fold(_ => Shell, scorePage)
     }))
-    private val rates = SiteRatingsOf.metacritic(cache, new HttpTmdbClient(FailingHttpFetch.Unexpected, apiKey = None), mc, clock = clock)
+    private val rates = SiteRatingsOf.metacritic(cache, SiteRatingsOf.noTmdb, mc, clock = clock)
 
     /** One refresh, `afterHours` after the last one. */
     def refreshAfter(afterHours: Long): MovieRecord = {
@@ -138,9 +138,9 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
     val repository  = new InMemoryMovieRepository(Seq(
       ("The Dark Knight", Some(2008), mkEnrichment("tt0468569", mcUrl = Some(Url), metascore = Some(85)))
     ), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache = HydratedMovieCache.over(repository)
     repository.upserts.clear()
-    val rates = SiteRatingsOf.metacritic(cache, new HttpTmdbClient(FailingHttpFetch.Unexpected, apiKey = None), mcStub(Map(Url -> Some(85))))
+    val rates = SiteRatingsOf.metacritic(cache, SiteRatingsOf.noTmdb, mcStub(Map(Url -> Some(85))))
 
     rates.refreshOneSync(cache.keyOf("The Dark Knight", Some(2008)))
 
@@ -151,8 +151,8 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
     val repository  = new InMemoryMovieRepository(Seq(
       ("Indie Film", Some(2025), mkEnrichment("tt9", mcUrl = Some(Url), metascore = Some(70)))
     ), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
-    val rates = SiteRatingsOf.metacritic(cache, new HttpTmdbClient(FailingHttpFetch.Unexpected, apiKey = None), mcStub(Map(Url -> None)))
+    val cache = HydratedMovieCache.over(repository)
+    val rates = SiteRatingsOf.metacritic(cache, SiteRatingsOf.noTmdb, mcStub(Map(Url -> None)))
 
     rates.refreshOneSync(cache.keyOf("Indie Film", Some(2025)))
 
@@ -164,9 +164,9 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
 
   it should "swallow MC fetch failures (network blip, Cloudflare challenge) without throwing" in {
     val repository  = new InMemoryMovieRepository(Seq(("X", None, mkEnrichment("tt9", mcUrl = Some(Url), metascore = Some(70)))), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache = HydratedMovieCache.over(repository)
     val brokenMc = new MetacriticClient(new ScriptedByUrlHttpFetch(_ => throw new RuntimeException("boom")))
-    val rates = SiteRatingsOf.metacritic(cache, new HttpTmdbClient(FailingHttpFetch.Unexpected, apiKey = None), brokenMc)
+    val rates = SiteRatingsOf.metacritic(cache, SiteRatingsOf.noTmdb, brokenMc)
 
     a[RuntimeException] should be thrownBy rates.refreshOneSync(cache.keyOf("X", None))
     cache.get(cache.keyOf("X", None)).flatMap(_.metascore) shouldBe Some(70)
@@ -180,8 +180,8 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
   // page for this film (every probe 404s), and the row is left clean.
   it should "leave the row clean when Metacritic has no page for the film" in {
     val repository  = new InMemoryMovieRepository(Seq(("X", None, mkEnrichment("tt9", mcUrl = None, metascore = None))), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
-    val rates = SiteRatingsOf.metacritic(cache, new HttpTmdbClient(FailingHttpFetch.Unexpected, apiKey = None), new MetacriticClient(new ScriptedByUrlHttpFetch(url => UpstreamNotFound(url))))
+    val cache = HydratedMovieCache.over(repository)
+    val rates = SiteRatingsOf.metacritic(cache, SiteRatingsOf.noTmdb, new MetacriticClient(new ScriptedByUrlHttpFetch(url => UpstreamNotFound(url))))
 
     noException should be thrownBy rates.refreshOneSync(cache.keyOf("X", None))
     cache.get(cache.keyOf("X", None)).flatMap(_.metacriticUrl) shouldBe None
@@ -189,8 +189,8 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "be a no-op when the cache has no entry for the key" in {
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
-    val rates = SiteRatingsOf.metacritic(cache, new HttpTmdbClient(FailingHttpFetch.Unexpected, apiKey = None), new MetacriticClient(new ScriptedByUrlHttpFetch(_ => throw new RuntimeException("should not be called"))))
+    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
+    val rates = SiteRatingsOf.metacritic(cache, SiteRatingsOf.noTmdb, new MetacriticClient(new ScriptedByUrlHttpFetch(_ => throw new RuntimeException("should not be called"))))
 
     noException should be thrownBy rates.refreshOneSync(cache.keyOf("Missing", None))
   }
@@ -206,8 +206,8 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
       ("C", None, mkEnrichment("tt3", mcUrl = Some(url3), metascore = Some(100))),
       ("D", None, mkEnrichment("tt4", mcUrl = None,       metascore = None))   // skipped: no URL
     ), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
-    val rates = SiteRatingsOf.metacritic(cache, new HttpTmdbClient(FailingHttpFetch.Unexpected, apiKey = None), mcStub(Map(
+    val cache = HydratedMovieCache.over(repository)
+    val rates = SiteRatingsOf.metacritic(cache, SiteRatingsOf.noTmdb, mcStub(Map(
       Url  -> Some(85),    // changed
       url2 -> Some(74),    // unchanged
       url3 -> Some(100)    // unchanged
@@ -229,7 +229,7 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
       ("A", None, mkEnrichment("tt1", mcUrl = Some(Url),  metascore = Some(70))),
       ("B", None, mkEnrichment("tt2", mcUrl = Some(url2), metascore = Some(74)))
     ), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache = HydratedMovieCache.over(repository)
     val tmdbDown = new HttpTmdbClient(new FailingHttpFetch(403), apiKey = Some(settings.TmdbApiKey("test-key")))
     val rates = SiteRatingsOf.metacritic(cache, tmdbDown, mcStub(Map(Url -> Some(85), url2 -> Some(60))))
 
@@ -269,7 +269,7 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
         data = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Harry Potter and the Philosopher's Stone")))
       ))
     ), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache = HydratedMovieCache.over(repository)
     // MC stub: 404 for both philosophers slug variants, 200 + JSON-LD for sorcerers.
     val mc = new MetacriticClient(new GetOnlyHttpFetch {
       def get(rawUrl: String): String = {
@@ -304,7 +304,7 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(
       ("Foo", Some(2024), MovieRecord(tmdbId = Some(42)))   // no metacriticUrl → discovery
     ), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
-    val rates = SiteRatingsOf.metacritic(cache, new HttpTmdbClient(FailingHttpFetch.Unexpected, apiKey = None), countingMc(gets))
+    val rates = SiteRatingsOf.metacritic(cache, SiteRatingsOf.noTmdb, countingMc(gets))
 
     rates.refreshOneSync(cache.keyOf("Foo", Some(2024)))
 
@@ -337,7 +337,7 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
   "the MC url cache" should "resolve the slug once across two rows sharing the hints" in {
     val gets = new java.util.concurrent.atomic.AtomicInteger(0)
     val cache = twoStingRows()
-    val rates = SiteRatingsOf.metacritic(cache, new HttpTmdbClient(FailingHttpFetch.Unexpected, apiKey = None), stingMc(gets),
+    val rates = SiteRatingsOf.metacritic(cache, SiteRatingsOf.noTmdb, stingMc(gets),
       new services.resolution.WriteThroughResolutionCache(new services.resolution.InMemoryResolutionStore(normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)))
 
     rates.refreshOneSync(cache.keyOf("The Sting", Some(2024)))
@@ -350,7 +350,7 @@ class MetascoreRatingsSpec extends AnyFlatSpec with Matchers {
   it should "resolve again for each row without the cache (control)" in {
     val gets = new java.util.concurrent.atomic.AtomicInteger(0)
     val cache = twoStingRows()
-    val rates = SiteRatingsOf.metacritic(cache, new HttpTmdbClient(FailingHttpFetch.Unexpected, apiKey = None), stingMc(gets),
+    val rates = SiteRatingsOf.metacritic(cache, SiteRatingsOf.noTmdb, stingMc(gets),
       services.resolution.ResolutionCache.passthrough)
 
     rates.refreshOneSync(cache.keyOf("The Sting", Some(2024)))

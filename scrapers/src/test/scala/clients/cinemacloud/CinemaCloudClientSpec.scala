@@ -3,7 +3,7 @@ package clients.cinemacloud
 import java.time.{Instant, LocalDate, LocalDateTime}
 import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{AskedHttpFetch, FakeHttpFetch}
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -24,10 +24,8 @@ class CinemaCloudClientSpec extends AnyFlatSpec with Matchers with OptionValues 
   private val at       = Instant.parse("2026-12-06T10:00:00Z")
   private val barnes   = "https://www.olympiccinema.com"
   private val station  = "https://www.thecinemainthepowerstation.com"
-  private val asked    = new ConcurrentLinkedQueue[String]
-  private val http     = new FakeHttpFetch("cinemacloud") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("cinemacloud")
+  private val asked = http.asked
   private def client(origin: String, venue: String, now: Instant = at) = new CinemaCloudClient(http, origin, UkRoster(venue), () => now, http)
   private val olympic: Seq[CinemaMovie] = client(barnes, "OlympicCinemaBarnes").fetch()
 

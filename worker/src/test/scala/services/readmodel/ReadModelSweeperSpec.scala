@@ -26,8 +26,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   // covers missed upserts). The remaining scheduled backstop is a cheap id-only prune
   // that removes deleted/re-keyed rows WITHOUT re-projecting anything.
   "pruneOrphans" should "prune a vanished film WITHOUT re-projecting live rows" in {
-    val (projector, repository, rm) = fixture()
-    val sweeper = ReadModelSweeper(projector.projection)
+    val Swept(repository, rm, _, projector, sweeper) = sweptOver()
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     sweeper.reconcile()                     // full sweep: projects Foo
     rm.movieUpserts should have size 1
@@ -53,14 +52,14 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
         val complete = super.foreachRecordWithSlots(f)
         if (written.compareAndSet(false, true)) {
           repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
-          ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+          projectorOver(repository, rm)
             .onMovieUpsert(repository.findAll().find(_.record.tmdbId.contains(2)).get)
         }
         complete
       }
     }
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
-    val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector = projectorOver(repository, rm)
     val sweeper = ReadModelSweeper(projector.projection)
     sweeper.reconcile()
     val cards = rm.findAllMovieIds().toSet
@@ -93,7 +92,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     val paused = new PausedScan
     val rm     = new InMemoryReadModelRepository()
     paused.repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
-    val projector = ReadModelProjector(paused.repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector = projectorOver(paused.repository, rm)
     val sweeper   = ReadModelSweeper(projector.projection, awaitStreamApplied = _ => ())
     val sweeping  = DedicatedThreads.unstarted("prune-sweep", () => { sweeper.pruneOrphans(); () })
     sweeping.start()
@@ -111,7 +110,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     val rm     = new InMemoryReadModelRepository()
     paused.repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     paused.repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
-    val projector = ReadModelProjector(paused.repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector = projectorOver(paused.repository, rm)
     val bar       = paused.repository.findAll().find(_.record.tmdbId.contains(2)).get
     paused.repository.findAll().foreach(projector.onMovieUpsert)
     paused.repository.delete(bar.id)                                     // gone when the sweep reads, its card still served
@@ -140,8 +139,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   // attached, kept us/chicago a card over its corpus for 22 hours (the check's slice 14, 10-01
   // 07:17). A venue the source no longer lists at all is now pruned by the next sweep.
   it should "prune a venue row the source no longer lists, under a card that stays" in {
-    val (projector, repository, rm) = fixture()
-    val sweeper = ReadModelSweeper(projector.projection)
+    val Swept(repository, rm, _, projector, sweeper) = sweptOver()
     def foo(venues: (Source, String)*) = MovieRecord(tmdbId = Some(1), data = venues.map { case (cinema, showtime) =>
       cinema -> SourceData(title = Some("Foo"), showtimes = Seq(at(showtime))) }.toMap)
     repository.upsert("Foo", Some(2024), foo(Multikino -> "2026-06-12T20:00", KinoMuranow -> "2026-06-13T18:00"))
@@ -170,7 +168,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     repository.upsert("Foo", Some(2024), film("Foo", 1, Multikino, KinoMuranow))
     repository.upsert("Bar", Some(2024), film("Bar", 2, Multikino, KinoMuranow))
     val queued = scala.collection.mutable.Buffer.empty[StoredMovieRecord]
-    val projector = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
+    val projector = projectorOver(repository, rm, m)
     val sweeper   = ReadModelSweeper(projector.projection, awaitStreamApplied = _ => queued.foreach(projector.onMovieUpsert))
     repository.findAll().foreach(projector.onMovieUpsert)
     rm.findAllScreenings() should have size 4
@@ -197,11 +195,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   // would blank the served venues of a country. Up to the cap (20 here: 1% of 22 rows is less)
   // every one is pruned; one more, and none is, loudly and metered.
   private def sweepAfterSilentlyDropping(dropped: Int): (InMemoryReadModelRepository, RecordingReadModelProjectionMetrics, Seq[String], Seq[String]) = {
-    val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
-    val rm = new InMemoryReadModelRepository()
-    val m  = new RecordingReadModelProjectionMetrics()
-    val projector = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
-    val sweeper = ReadModelSweeper(projector.projection)
+    val Swept(repository, rm, m, projector, sweeper) = sweptOver()
     val cinemas = Cinema.all.distinct.filter(City.forCinema(_).nonEmpty).take(22)
     cinemas should have size 22
     def foo(screening: Seq[Cinema]) = MovieRecord(tmdbId = Some(1), data = screening.map(c => (c: Source) -> venueSlot("Foo", Seq(at("2026-06-12T20:00")))).toMap)
@@ -243,12 +237,8 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   // now re-projects every row written after the movies cursor's last delivery — bounded to
   // the rows that moved, never the corpus.
   "the prune sweep" should "re-project a row written after the movies cursor's last delivery" in {
-    val clock      = new tools.MutableClock(java.time.Instant.parse("2026-09-07T10:00:00Z"))
-    val repository = new InMemoryMovieRepository(clock = clock, normalizer = titleNormalizer)
-    val rm         = new InMemoryReadModelRepository()
-    val m          = new RecordingReadModelProjectionMetrics()
-    val projector  = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
-    val sweeper = ReadModelSweeper(projector.projection)
+    val clock = movableClock()
+    val Swept(repository, rm, m, _, sweeper) = sweptOver(repositoryOn(clock))
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))   // delivered at t0
     sweeper.reconcile()
     rm.movieUpserts should have size 1
@@ -275,12 +265,8 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   // and re-project the SAME rows every 30 minutes — and on a cursor subscribed after the corpus
   // was written, the whole corpus, every sweep (the convergence legs' fixpoint tick, 2026-09-24).
   it should "catch a silent cursor's missed row up once, then only rows written after that" in {
-    val clock      = new tools.MutableClock(java.time.Instant.parse("2026-09-07T10:00:00Z"))
-    val repository = new InMemoryMovieRepository(clock = clock, normalizer = titleNormalizer)
-    val rm         = new InMemoryReadModelRepository()
-    val m          = new RecordingReadModelProjectionMetrics()
-    val projector  = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
-    val sweeper = ReadModelSweeper(projector.projection)
+    val clock = movableClock()
+    val Swept(repository, rm, m, _, sweeper) = sweptOver(repositoryOn(clock))
     repository.changeStreamLiveness.watching(ChangeStreamLiveness.Movies)   // open, and never delivers:
     // every write below goes past the cursor, as a stalled one lets it
     clock.advanceSeconds(60)
@@ -308,12 +294,8 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   // reading only rows stamped past the floor, skipped it for good. Here the row is stamped five
   // seconds before the first sweep's read began and becomes visible only after that sweep.
   it should "catch up a row stamped before the last catch-up's floor but written after its scan" in {
-    val clock      = new tools.MutableClock(java.time.Instant.parse("2026-09-07T10:00:00Z"))
-    val repository = new InMemoryMovieRepository(clock = clock, normalizer = titleNormalizer)
-    val rm         = new InMemoryReadModelRepository()
-    val m          = new RecordingReadModelProjectionMetrics()
-    val projector  = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
-    val sweeper = ReadModelSweeper(projector.projection)
+    val clock = movableClock()
+    val Swept(repository, rm, m, _, sweeper) = sweptOver(repositoryOn(clock))
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     sweeper.reconcile()
     clock.advanceSeconds(60)
@@ -346,12 +328,8 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   // nothing), but counting it books a delivered write as one the cursor failed to deliver: the
   // catch-up metric and its "not delivering" warning, whose healthy reading is zero.
   it should "not count an overlap row whose delivered event is still waiting to be applied" in {
-    val clock      = new tools.MutableClock(java.time.Instant.parse("2026-09-07T10:00:00Z"))
-    val repository = new InMemoryMovieRepository(clock = clock, normalizer = titleNormalizer)
-    val rm         = new InMemoryReadModelRepository()
-    val m          = new RecordingReadModelProjectionMetrics()
-    val projector  = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
-    val sweeper = ReadModelSweeper(projector.projection)
+    val clock = movableClock()
+    val Swept(repository, rm, m, _, sweeper) = sweptOver(repositoryOn(clock))
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     sweeper.reconcile()
     val liveness = repository.changeStreamLiveness
@@ -372,16 +350,13 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   }
 
   it should "re-read a caught-up row whose projection failed on the next sweep" in {
-    val clock      = new tools.MutableClock(java.time.Instant.parse("2026-09-07T10:00:00Z"))
-    val repository = new InMemoryMovieRepository(clock = clock, normalizer = titleNormalizer)
-    var failing    = true
+    val clock   = movableClock()
+    var failing = true
     val rm = new InMemoryReadModelRepository {
       override def upsertMovie(movie: ResolvedMovie): Unit =
         if (failing) throw new RuntimeException("read model unreachable") else super.upsertMovie(movie)
     }
-    val m         = new RecordingReadModelProjectionMetrics()
-    val projector = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
-    val sweeper = ReadModelSweeper(projector.projection)
+    val Swept(repository, _, _, _, sweeper) = sweptOver(repositoryOn(clock), rm)
     repository.changeStreamLiveness.watching(ChangeStreamLiveness.Movies)
     clock.advanceSeconds(60)
     repository.putEmbeddedOutOfBand("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
@@ -415,10 +390,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   // Only the PRUNE sweep is metered now — the reproject's did_work gate was retired, so
   // reconcile() (the seed/backfill path) records nothing; every sweep row is kind=prune.
   "the reconcile-sweep metric" should "meter only the prune sweep, never the reproject seed" in {
-    val repository = new InMemoryMovieRepository(normalizer = titleNormalizer); val rm = new InMemoryReadModelRepository()
-    val m = new RecordingReadModelProjectionMetrics()
-    val projector = ReadModelProjector(repository, rm, rm, m, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock)
-    val sweeper = ReadModelSweeper(projector.projection)
+    val Swept(repository, rm, m, _, sweeper) = sweptOver()
     repository.upsert("Foo", Some(2024), record(Some(8.0), Seq(at("2026-06-12T20:00"))))
     sweeper.reconcile()                                    // seed Foo — NOT metered
     m.sweeps shouldBe empty

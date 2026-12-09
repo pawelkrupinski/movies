@@ -1,9 +1,8 @@
 package clients.crosshands
 
 import java.time.{Instant, LocalDate, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{AskedHttpFetch, FakeHttpFetch}
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -20,10 +19,8 @@ import scala.jdk.CollectionConverters.*
 class CrossHandsHallSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private val base  = "https://crosshandshallandcinema.co.uk"
-  private val asked = new ConcurrentLinkedQueue[String]
-  private val http  = new FakeHttpFetch("cross-hands-hall") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("cross-hands-hall")
+  private val asked = http.asked
   private val cinema = UkRoster("CrossHandsHallCinema")
   private def client(now: String) = new CrossHandsHallClient(http, base, cinema, () => Instant.parse(now))
   private val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()

@@ -5,7 +5,7 @@ import tools.SpecClock.given
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.freshness.{FreshnessKind, FreshnessStore, InMemoryFreshnessStore}
-import services.movies.{CaffeineMovieCache, InMemoryMovieRepository}
+import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, HydratedMovieCache}
 import services.schedule.{InMemoryScheduledRunStore, NeverClaimScheduledRunStore, ScheduledRunStore}
 
 import java.time.Instant
@@ -16,7 +16,7 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
 
   private val t0 = Instant.parse("2026-06-18T00:00:00Z").toEpochMilli
 
-  private def newCache() = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+  private def newCache() = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
 
   private def seedRow(cache: CaffeineMovieCache, title: String)(edit: MovieRecord => MovieRecord): Unit =
     services.movies.ListingSeed.row(cache, title)(edit)

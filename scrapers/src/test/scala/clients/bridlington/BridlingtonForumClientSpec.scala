@@ -1,9 +1,8 @@
 package clients.bridlington
 
 import java.time.{Instant, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.AskedHttpFetch
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -22,10 +21,8 @@ import scala.jdk.CollectionConverters.*
 class BridlingtonForumClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private val at     = Instant.parse("2026-12-05T09:00:00Z")
-  private val asked  = new ConcurrentLinkedQueue[String]
-  private val http   = new FakeHttpFetch("bridlington-forum") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("bridlington-forum")
+  private val asked = http.asked
   private val films: Seq[CinemaMovie] = new BridlingtonForumClient(http, "https://www.bridforum.com", UkRoster("ForumBridlington"), () => at).fetch()
   private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 

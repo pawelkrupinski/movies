@@ -39,11 +39,35 @@ trait ReadModelProjectorFixtures {
    *  few sweeps never also counts the check re-projecting its row. */
   protected val specClock = clockSkippingSliceOf(FilmId(fid))
 
+  /** A projector writing `rm` from `repository`, on the specs' frozen stopwatch and clock unless a case pins its own. */
+  protected def projectorOver(repository: InMemoryMovieRepository, rm: InMemoryReadModelRepository,
+                              metrics: ReadModelProjectionMetrics = ReadModelProjectionMetrics.noop,
+                              clock: java.time.Clock = specClock): ReadModelProjector =
+    ReadModelProjector(repository, rm, rm, metrics, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = clock)
+
   protected def fixture(): (ReadModelProjector, InMemoryMovieRepository, InMemoryReadModelRepository) = {
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val rm   = new InMemoryReadModelRepository()
-    (ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock), repository, rm)
+    (projectorOver(repository, rm), repository, rm)
   }
+
+  /** What a sweep spec drives: the repository, the read model and its metrics, and the sweeper over their projector. */
+  protected final case class Swept(repository: InMemoryMovieRepository, rm: InMemoryReadModelRepository,
+                                   metrics: RecordingReadModelProjectionMetrics, projector: ReadModelProjector,
+                                   sweeper: ReadModelSweeper)
+
+  /** A sweeper over `repository` (on its own `clock`, when a case moves time) and a fresh or given read model, metered. */
+  protected def sweptOver(repository: InMemoryMovieRepository = new InMemoryMovieRepository(normalizer = titleNormalizer),
+                          rm: InMemoryReadModelRepository = new InMemoryReadModelRepository()): Swept = {
+    val metrics = new RecordingReadModelProjectionMetrics()
+    val projector = projectorOver(repository, rm, metrics)
+    Swept(repository, rm, metrics, projector, ReadModelSweeper(projector.projection))
+  }
+
+  /** A clock the catch-up specs move, and a repository stamping its writes by it. */
+  protected def movableClock(): _root_.tools.MutableClock = new _root_.tools.MutableClock(java.time.Instant.parse("2026-09-07T10:00:00Z"))
+
+  protected def repositoryOn(clock: java.time.Clock): InMemoryMovieRepository = new InMemoryMovieRepository(clock = clock, normalizer = titleNormalizer)
 }
 
 object ReadModelProjectorFixtures {

@@ -78,7 +78,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
   // was invisible to the fold and the settle for hours after a Mongo blip at boot.
   "the cold-retry tick" should "re-read a cache whose boot read failed, until a read completes" in {
     val repository = new FailingReadRepository(base)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache = HydratedMovieCache.over(repository)
     cache.entries should have size 0
 
     cache.mirroring.coldRetryTick()          // still failing: still cold
@@ -90,7 +90,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
 
   it should "complete its tick only for a read that completed" in {
     val repository = new FailingReadRepository(base)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache = HydratedMovieCache.over(repository)
     val ticks = new _root_.tools.RecordingTickRecorder
     def tick(): Unit = _root_.tools.ScheduledTick.recorded("movie-cache-cold-retry", 1.minute, play.api.Logger(getClass), ticks)(
       cache.mirroring.coldRetryTick())
@@ -104,7 +104,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
   it should "cost nothing once a read has completed" in {
     val repository = new FailingReadRepository(base)
     repository.failing.set(false)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache = HydratedMovieCache.over(repository)
     val readsAtBoot = repository.reads.get()
     cache.mirroring.coldRetryTick()
     repository.reads.get() shouldBe readsAtBoot
@@ -168,7 +168,7 @@ class CacheRehydrateUnionSpec extends AnyFlatSpec with Matchers {
       Iterator.continually { System.gc(); collected() }.take(20).find(_ == 0)
       heldAtSecondPage = collected()
     })
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache = HydratedMovieCache.over(repository)
     heldAtSecondPage shouldBe 0
     cache.entries should have size 2
     val first = cache.entries.collectFirst { case (_, record) if record.cinemaData.values.exists(_.title.contains("Film 0")) => record }.get

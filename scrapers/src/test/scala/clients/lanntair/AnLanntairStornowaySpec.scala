@@ -1,9 +1,8 @@
 package clients.lanntair
 
 import java.time.{Instant, LocalDate, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.AskedHttpFetch
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -20,10 +19,8 @@ import scala.jdk.CollectionConverters.*
 class AnLanntairStornowaySpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private val base  = "https://lanntair.com"
-  private val asked = new ConcurrentLinkedQueue[String]
-  private val http  = new FakeHttpFetch("an-lanntair-stornoway") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("an-lanntair-stornoway")
+  private val asked = http.asked
   private def client(now: String) = new AnLanntairStornowayClient(http, base, UkRoster("AnLanntairArtsCentreStornowayIsleOfLewis"), () => Instant.parse(now))
   private val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
   private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value

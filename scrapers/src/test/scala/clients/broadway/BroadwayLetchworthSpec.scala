@@ -1,9 +1,8 @@
 package clients.broadway
 
 import java.time.{Instant, LocalDate, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{AskedHttpFetch, FakeHttpFetch}
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
@@ -20,10 +19,8 @@ import scala.jdk.CollectionConverters.*
 class BroadwayLetchworthSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private val base  = "https://www.broadway-letchworth.com"
-  private val asked = new ConcurrentLinkedQueue[String]
-  private val http  = new FakeHttpFetch("broadway-letchworth") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("broadway-letchworth")
+  private val asked = http.asked
   private def client(now: String) = new BroadwayLetchworthClient(http, base, UkRoster("BroadwayLetchworth"), () => Instant.parse(now))
   private val scraper = client("2026-12-07T10:00:00Z")
   private val films: Seq[CinemaMovie] = scraper.fetch()

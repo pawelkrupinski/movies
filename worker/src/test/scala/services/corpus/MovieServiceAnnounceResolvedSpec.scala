@@ -1,5 +1,6 @@
 package services.corpus
 
+import services.movies.HydratedMovieCache
 import models.CacheKey
 
 import services.movies.*
@@ -44,7 +45,7 @@ class MovieServiceAnnounceResolvedSpec extends AnyFlatSpec with Matchers {
     // gate the EnrichmentReaper uses, so this exercises the actual newcomer kick.
     val enqueuer  = new RatingEnqueuer(queue, freshness, new DueWindow(4.hours), new services.tasks.RatingGiveUps)
     val service = new MovieService(
-      new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated(), bus, deadTmdb, freshness = freshness,
+      HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer)), bus, deadTmdb, freshness = freshness,
       enqueueNewcomerRatings = (key, record) => { enqueuer.enqueueDueFor(key, record, Instant.parse("2026-06-21T00:00:00Z")); () },
       forceRatingRefresh = (key, record) => { enqueuer.enqueueDueFor(key, record, Instant.parse("2026-06-21T00:00:00Z"), force = true); () }, clock = _root_.tools.SpecClock.Pinned)
     (service, seen, freshness, queue)

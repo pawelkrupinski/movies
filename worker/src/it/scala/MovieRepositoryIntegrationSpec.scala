@@ -19,7 +19,7 @@ import org.scalatest.matchers.should.Matchers
 import org.mongodb.scala.{Document, MongoClient, SingleObservableFuture}
 import org.mongodb.scala.model.Filters
 import modules.moviestore.{MongoMovies, MovieStoreSources, MovieStoreTuning}
-import services.movies.{ChangeFeedOptions, MongoMovieChangeFeed, ChangeStreamMetrics, MongoMovieRepository, ResumeTokenStore}
+import services.movies.{ChangeFeedOptions, MongoMovieChangeFeed, ChangeStreamMetrics, MongoMovieRepository, ResumeTokenStore, HydratedMovieCache}
 import tools.Eventually
 import tools.Eventually.awaitStreamLive
 
@@ -652,7 +652,6 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   // (`applyDelete`), so a removed source row leaves the cache the moment the delete lands
   // — no waiting for the 30-min backstop rehydrate. Real stream against a replica set.
   it should "drop a MovieCache row when its source is deleted on the change stream" in {
-    import services.movies.CaffeineMovieCache
     val db     = specDb
     val repo   = MongoMovies.watched(
       MovieStoreSources(
@@ -661,7 +660,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         normalizer = titleNormalizer,
         stopwatch = _root_.tools.Stopwatch.System))
     // The system clock on purpose: the Mongo repositories stamp with it too.
-    val cache  = new CaffeineMovieCache(repo, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache  = HydratedMovieCache.over(repo)
     val title  = "__integration-test-cache-delete__"
     val year   = Some(1910)
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)

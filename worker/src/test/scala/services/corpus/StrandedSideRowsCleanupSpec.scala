@@ -1,5 +1,6 @@
 package services.corpus
 
+import services.movies.HydratedMovieCache
 import services.movies.*
 
 
@@ -203,7 +204,7 @@ class StrandedSideRowsCleanupSpec extends AnyFlatSpec with Matchers {
     val repository = new InMemoryMovieRepository(screenings = Some(screenings), slots = Some(slots), normalizer = titleNormalizer)
     repository.upsert("Gone", Some(2026), MovieRecord(data = Map[Source, SourceData](
       Helios -> SourceData(title = Some("Gone"), releaseYear = Some(2026), showtimes = tomorrow))))
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val cache = HydratedMovieCache.over(repository)
     val id    = cache.idOf(cache.keyOf("Gone", Some(2026))).get
     screenings.findForFilm(id.value) should not be empty
     slots.findForFilm(id.value) should not be empty
