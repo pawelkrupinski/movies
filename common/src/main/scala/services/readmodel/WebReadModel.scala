@@ -36,7 +36,9 @@ class WebReadModel(
     // (or retired, so on no country's page), and reads the slugs THIS country's cities
     // used to answer at (`Country.formerSlugs`) alongside their own. `None` — specs over
     // one country's fixture rows — takes every row and no former slugs.
-    servingCountry:    Option[Country] = None) extends Logging {
+    servingCountry:    Option[Country] = None,
+    // When the model was opened: its change stamps start here ([[WebReadModel.opened]] reads it off `clock`, once).
+    openedAt:          java.time.Instant) extends Logging {
 
   private val formerSlugs: String => Seq[String] = servingCountry.fold((_: String) => Seq.empty[String])(c => c.formerSlugs)
 
@@ -52,7 +54,7 @@ class WebReadModel(
   private val byCity = new ConcurrentHashMap[String, ConcurrentHashMap[String, CityScreening]]()
 
   // The change stamps: model-wide, and each city's conditional-GET validator.
-  private val stamps = new ReadModelStamps(clock, formerSlugs)
+  private val stamps = new ReadModelStamps(clock, formerSlugs, openedAt)
 
   /** Model-wide change stamp — see [[ReadModelStamps.lastModified]]. */
   def lastModified: java.time.Instant = stamps.lastModified
@@ -383,6 +385,11 @@ class WebReadModel(
 }
 
 object WebReadModel {
+  /** A model opened now: its change stamps start at `clock`'s instant, read here once rather than by the constructor
+   *  (CLAUDE.md, "No IO at construction"). */
+  def opened(reader: ReadModelReader, clock: java.time.Clock, servingCountry: Option[Country] = None): WebReadModel =
+    new WebReadModel(reader, clock, servingCountry, clock.instant())
+
   /** What the change streams applied during one reload: row and movie ids, and each screening's
    *  (film, city) placement. */
   private final class Streamed {

@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 /** [[WebReadModel]]'s change stamps: the model-wide `lastModified`, and each city's conditional-GET
  *  validator under it, each moving only when what it covers changes. `formerSlugs` names the slugs
  *  a city used to answer at, whose rows it still serves. */
-private[readmodel] final class ReadModelStamps(clock: java.time.Clock, formerSlugs: String => Seq[String]) {
+private[readmodel] final class ReadModelStamps(clock: java.time.Clock, formerSlugs: String => Seq[String], opened: java.time.Instant) {
   // ATOMIC, NOT @volatile. Advancing a stamp is a read-modify-write, and the two
   // change streams deliver on different threads (the backstop scheduler and
   // /rehydrate touch the model too). @volatile would publish the write but not
@@ -15,7 +15,8 @@ private[readmodel] final class ReadModelStamps(clock: java.time.Clock, formerSlu
   // backwards — after which a later advance can re-issue a value a client
   // already holds, which is a 304 for changed bytes. `advance` is a pure
   // function of its argument, so it is safe to re-apply on a CAS retry.
-  private val _lastModified = new java.util.concurrent.atomic.AtomicReference[java.time.Instant](clock.instant())
+  // Starting at `opened`, the instant the model was opened at -- read by its root, never here (CLAUDE.md, "No IO at construction").
+  private val _lastModified = new java.util.concurrent.atomic.AtomicReference[java.time.Instant](opened)
   /** Model-wide change stamp — moves when ANYTHING in the corpus changes. The
    *  sitemap's `<lastmod>`, the `filmSlugs` memo and `/debug/readmodel` all want
    *  exactly this. A conditional GET does not: see [[lastModifiedFor]]. */

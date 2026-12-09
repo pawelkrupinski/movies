@@ -33,6 +33,15 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
   private def screening(id: String, film: String, city: String) =
     CityScreening(id, film, city, "Cinema " + id, None, Nil)
 
+  // CLAUDE.md, "No IO at construction": the model's change stamps start at the instant it is built with, which its root
+  // reads (`WebReadModel.opened`); the constructor reads no clock.
+  "lastModified" should "start at the open instant the model was built with, read by `opened` off its clock" in {
+    val opened = java.time.Instant.parse("2026-12-09T10:00:00Z")
+    new WebReadModel(new InMemoryReadModelRepository, _root_.tools.SpecClock.Pinned, None, opened).lastModified shouldBe opened
+    WebReadModel.opened(new InMemoryReadModelRepository, _root_.tools.SpecClock.Pinned).lastModified shouldBe
+      _root_.tools.SpecClock.Pinned.instant()
+  }
+
   "allScreenings" should "return every cached screening flattened across all city buckets" in {
     val repository = new InMemoryReadModelRepository
     repository.upsertMovie(movie("belle|2021"))
