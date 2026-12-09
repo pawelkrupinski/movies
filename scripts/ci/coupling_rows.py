@@ -160,20 +160,30 @@ def ceilings(rows: Rows) -> Dict[str, int]:
     return {pkg: caps.get(pkg, d + DISTANCE_SPLIT_TOLERANCE) for pkg, d in of_kind(rows, "distance").items()}
 
 
+def row_kind(line: str) -> str:
+    """A `kind<TAB>key<TAB>value` row's kind, "" for any other line."""
+    parts = line.split("\t")
+    return parts[0] if len(parts) == 3 else ""
+
+
+def ceiling_row(pkg: str, distance: int, caps: List[Dict[str, int]]) -> str:
+    """A frozen distance row's ceiling: the least of each side's and the row + DISTANCE_SPLIT_TOLERANCE."""
+    return f"{DISTANCE_CAP}\t{pkg}\t{min([c[pkg] for c in caps if pkg in c] + [distance + DISTANCE_SPLIT_TOLERANCE])}"
+
+
 def with_ceilings(measured_text: str, sides: List[Rows]) -> str:
     """The baseline `update` writes: the measured rows, each frozen distance row followed by its ceiling -- the least of
     each side's (`sides`: the baselines it replaces) and the row + DISTANCE_SPLIT_TOLERANCE."""
-    measured = parse(measured_text)
+    distances = of_kind(parse(measured_text), "distance")
     caps = [ceilings(side) for side in sides]
     out: List[str] = []
     for line in measured_text.splitlines():
-        parts = line.split("\t")
-        if len(parts) == 3 and parts[0] == DISTANCE_CAP:
-            continue
-        out.append(line)
-        if len(parts) == 3 and parts[0] == "distance":
-            pkg, d = parts[1], of_kind(measured, "distance")[parts[1]]
-            out.append(f"{DISTANCE_CAP}\t{pkg}\t{min([c[pkg] for c in caps if pkg in c] + [d + DISTANCE_SPLIT_TOLERANCE])}")
+        kind = row_kind(line)
+        if kind != DISTANCE_CAP:
+            out.append(line)
+        if kind == "distance":
+            pkg = line.split("\t")[1]
+            out.append(ceiling_row(pkg, distances[pkg], caps))
     return "\n".join(out) + "\n"
 
 
