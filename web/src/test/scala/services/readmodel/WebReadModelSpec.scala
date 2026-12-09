@@ -44,8 +44,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
 
   "allScreenings" should "return every cached screening flattened across all city buckets" in {
     val repository = new InMemoryReadModelRepository
-    repository.upsertMovie(movie("belle|2021"))
-    repository.upsertScreening(screening("s1", "belle|2021", "wroclaw"))
+    seedBelle(repository, "wroclaw")
     repository.upsertScreening(screening("s2", "belle|2021", "krakow"))
     repository.upsertScreening(screening("s3", "belle|2021", "wroclaw"))
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
@@ -169,8 +168,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
       r.upsertMovie(movie("late|2026"))
       r.upsertScreening(screening("late", "late|2026", "wlodawa"))
     }
-    repository.upsertMovie(movie("belle|2021"))
-    repository.upsertScreening(screening("s1", "belle|2021", "wlodawa"))
+    seedBelle(repository, "wlodawa")
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
 
     rm.start()
@@ -182,8 +180,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
 
   it should "drop a screening deleted after the hydrate read and before the watches opened" in {
     val repository = writeDuringHydrate(_.deleteScreening("s1"))
-    repository.upsertMovie(movie("belle|2021"))
-    repository.upsertScreening(screening("s1", "belle|2021", "wlodawa"))
+    seedBelle(repository, "wlodawa")
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
 
     rm.start()
@@ -226,6 +223,12 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
 
   // ── Backstop: cheap drift check, not an unconditional full reload ────────────
 
+  /** The film "belle|2021" and its one screening, "s1", in `city`. */
+  private def seedBelle(repository: InMemoryReadModelRepository, city: String): Unit = {
+    repository.upsertMovie(movie("belle|2021"))
+    repository.upsertScreening(screening("s1", "belle|2021", city))
+  }
+
   private def started(repository: InMemoryReadModelRepository,
                       country: Option[models.Country] = Some(models.Country.UnitedStates)): KeptReadModel = {
     val rm = TestReadModel.kept(repository, driftSettle = ReadModelUpkeep.DriftSettle(Duration.Zero), clock = _root_.tools.SpecClock.Pinned,
@@ -238,8 +241,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
 
   "backstopTick" should "skip the full reload while streams are live and counts match" in {
     val repository = new InMemoryReadModelRepository
-    repository.upsertMovie(movie("belle|2021"))
-    repository.upsertScreening(screening("s1", "belle|2021", "wroclaw"))
+    seedBelle(repository, "wroclaw")
     val rm = started(repository)
 
     rm.backstopTick()
@@ -251,8 +253,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
 
   it should "fall back to a full reload when a change stream has died" in {
     val repository = new InMemoryReadModelRepository
-    repository.upsertMovie(movie("belle|2021"))
-    repository.upsertScreening(screening("s1", "belle|2021", "wroclaw"))
+    seedBelle(repository, "wroclaw")
     val rm = started(repository)
 
     repository.failMovieStream()
@@ -468,8 +469,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val repository = new InMemoryReadModelRepository {
       override def countScreenings(): tools.ReadOutcome[Long] = super.countScreenings().map(_ + 1)
     }
-    repository.upsertMovie(movie("belle|2021"))
-    repository.upsertScreening(screening("s1", "belle|2021", "wroclaw"))
+    seedBelle(repository, "wroclaw")
     val rm = started(repository)
 
     rm.backstopTick()
@@ -486,8 +486,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
       override def countScreenings(): tools.ReadOutcome[Long] =
         super.countScreenings().map(_ + (if (counts.getAndIncrement() == 0) 1 else 0))
     }
-    repository.upsertMovie(movie("belle|2021"))
-    repository.upsertScreening(screening("s1", "belle|2021", "wroclaw"))
+    seedBelle(repository, "wroclaw")
     val rm = started(repository)
 
     rm.backstopTick()
@@ -501,8 +500,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val repository = new InMemoryReadModelRepository {
       override def countScreenings(): tools.ReadOutcome[Long] = { counts.incrementAndGet(); super.countScreenings().map(_ + 1) }
     }
-    repository.upsertMovie(movie("belle|2021"))
-    repository.upsertScreening(screening("s1", "belle|2021", "wroclaw"))
+    seedBelle(repository, "wroclaw")
     val waits = new java.util.concurrent.ConcurrentLinkedQueue[(FiniteDuration, Int)]()
     val rm = TestReadModel.kept(repository, driftSettle = ReadModelUpkeep.DriftSettle(7.seconds), clock = _root_.tools.SpecClock.Pinned,
                               servingCountry = Some(models.Country.UnitedStates),
@@ -592,8 +590,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
       override def findAllScreenings(): Seq[CityScreening] = { buffered.incrementAndGet(); super.findAllScreenings() }
       override def foreachScreening(f: CityScreening => Unit): tools.ScanOutcome = { super.findAllScreenings().foreach(f); tools.ScanOutcome.complete }
     }
-    repository.upsertMovie(movie("belle|2021"))
-    repository.upsertScreening(screening("s1", "belle|2021", "wroclaw"))
+    seedBelle(repository, "wroclaw")
     repository.upsertScreening(screening("s2", "belle|2021", "krakow"))
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
 
@@ -619,8 +616,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
 
   "reload" should "still evict the rows and cities a complete read no longer holds" in {
     val repository = new InMemoryReadModelRepository
-    repository.upsertMovie(movie("belle|2021"))
-    repository.upsertScreening(screening("s1", "belle|2021", "wroclaw"))
+    seedBelle(repository, "wroclaw")
     repository.upsertScreening(screening("s2", "belle|2021", "wroclaw"))
     repository.upsertScreening(screening("s3", "belle|2021", "krakow"))
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
@@ -649,8 +645,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
         read.foreach(f); tools.ScanOutcome.complete
       }
     }
-    repository.upsertMovie(movie("belle|2021"))
-    repository.upsertScreening(screening("s1", "belle|2021", "wroclaw"))
+    seedBelle(repository, "wroclaw")
     repository.upsertScreening(screening("s2", "belle|2021", "wroclaw"))
     val rm = started(repository)
     during.set(() => { repository.upsertScreening(screening("new", "belle|2021", "krakow")); repository.deleteScreening("s2") })
@@ -677,8 +672,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
         if (!screeningsFail.get) super.foreachScreening(f)
         else { super.findAllScreenings().take(1).foreach(f); tools.ScanOutcome.of(whole = false, "screenings fail on purpose") }
     }
-    repository.upsertMovie(movie("belle|2021"))
-    repository.upsertScreening(screening("s1", "belle|2021", "wroclaw"))
+    seedBelle(repository, "wroclaw")
     repository.upsertScreening(screening("s2", "belle|2021", "krakow"))
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
     rm.reload()
@@ -696,8 +690,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
         if (!screeningsFail.get) super.foreachScreening(f)
         else { super.findAllScreenings().take(1).foreach(f); tools.ScanOutcome.of(whole = false, "screenings fail on purpose") }
     }
-    repository.upsertMovie(movie("belle|2021"))
-    repository.upsertScreening(screening("s1", "belle|2021", "wroclaw"))
+    seedBelle(repository, "wroclaw")
     val rm    = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
     val ticks = new _root_.tools.RecordingTickRecorder
     // No stream was opened, so every backstop reloads.
@@ -722,8 +715,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
 
   "coldRetryTick" should "re-read while serving an empty corpus the database does not have" in {
     val repository = new UnreadableReadModelRepository
-    repository.upsertMovie(movie("belle|2021"))
-    repository.upsertScreening(screening("s1", "belle|2021", "wroclaw"))
+    seedBelle(repository, "wroclaw")
 
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
     rm.reload()
@@ -743,8 +735,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
 
   it should "complete its tick only when the read it made completed" in {
     val repository = new UnreadableReadModelRepository
-    repository.upsertMovie(movie("belle|2021"))
-    repository.upsertScreening(screening("s1", "belle|2021", "wroclaw"))
+    seedBelle(repository, "wroclaw")
     val rm    = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
     val ticks = new _root_.tools.RecordingTickRecorder
     def tick(): Unit = _root_.tools.ScheduledTick.recorded("read-model-cold-retry", scala.concurrent.duration.FiniteDuration(30, "seconds"),
@@ -766,8 +757,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
       override def foreachScreening(f: CityScreening => Unit): tools.ScanOutcome =
         if (screeningsFail.get) tools.ScanOutcome.of(whole = false, "screenings fail on purpose") else super.foreachScreening(f)
     }
-    repository.upsertMovie(movie("belle|2021"))
-    repository.upsertScreening(screening("s1", "belle|2021", "wroclaw"))
+    seedBelle(repository, "wroclaw")
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
     rm.reload()
     rm.allMovies().map(_._id) shouldBe Seq("belle|2021")
