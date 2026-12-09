@@ -142,7 +142,7 @@ string-id	web/src/main/scala/services/review/ReviewSource.scala	4
 string-id	web/src/main/scala/services/review/TmdbPosterLookup.scala	4
 string-id	worker/src/main/scala/clients/HttpTmdbClient.scala	17
 string-id	worker/src/main/scala/clients/TmdbClient.scala	19
-string-id	worker/src/main/scala/diagnostics/FilmwebDiff.scala	2
+string-id	worker/src/main/scala/diagnostics/FilmwebDiff.scala	1
 string-id	worker/src/main/scala/diagnostics/FilmwebDiffJson.scala	1
 string-id	worker/src/main/scala/services/agreementasks/AgreementPosters.scala	3
 string-id	worker/src/main/scala/services/corpus/MovieService.scala	3

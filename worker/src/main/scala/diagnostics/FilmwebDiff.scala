@@ -229,8 +229,7 @@ object FilmwebDiff {
       emit(s"… ${cinema.displayName}")
       val fwTry = completeListing(new FilmwebShowtimesClient(run.filmweb, fwIdByCinema(cinema), cinema).fetch())
       run.filmwebPace.fetched(fwTry)
-      val r = resolutionByCinema(cinema)
-      diffFor(cinema, r.filmwebId, r.source, ourResults(cinema), fwTry, run.now, run.windowEnd, run.titles)
+      diffFor(resolutionByCinema(cinema), ourResults(cinema), fwTry, run)
     }
   }
 
@@ -401,42 +400,36 @@ object FilmwebDiff {
       .groupMapReduce(_._1)(_._2)(_ ++ _)
   }
 
-  private def diffFor(
-    cinema:    Cinema,
-    filmwebId: Option[Int],
-    source:    Source,
-    oursTry:   Try[Seq[CinemaMovie]],
-    fwTry:     Try[Seq[CinemaMovie]],
-    now:       LocalDateTime,
-    windowEnd: Option[LocalDate],
-    titles:    services.titles.TitleNormalizer
-  ): CinemaDiff = (oursTry, fwTry) match {
-    case (Failure(e), _) =>
-      CinemaDiff(cinema, filmwebId, source, 0, 0, 0, 0, 0, OUR_FETCH_FAILED,
-        s"  OUR fetch failed: ${message(e)}", Map.empty, Map.empty)
-    case (_, Failure(e)) =>
-      CinemaDiff(cinema, filmwebId, source, 0, 0, 0, 0, 0, FW_FETCH_FAILED,
-        s"  Filmweb fetch failed: ${message(e)}", Map.empty, Map.empty)
-    case (Success(ours), Success(fw)) =>
-      val oursByFilm = withinWindow(ours, now, windowEnd, titles)
-      val fwByFilm   = withinWindow(fw, now, windowEnd, titles)
+  private def diffFor(resolution: Resolution, oursTry: Try[Seq[CinemaMovie]], fwTry: Try[Seq[CinemaMovie]], run: Run): CinemaDiff = {
+    val Resolution(cinema, filmwebId, source) = resolution
+    (oursTry, fwTry) match {
+      case (Failure(e), _) =>
+        CinemaDiff(cinema, filmwebId, source, 0, 0, 0, 0, 0, OUR_FETCH_FAILED,
+          s"  OUR fetch failed: ${message(e)}", Map.empty, Map.empty)
+      case (_, Failure(e)) =>
+        CinemaDiff(cinema, filmwebId, source, 0, 0, 0, 0, 0, FW_FETCH_FAILED,
+          s"  Filmweb fetch failed: ${message(e)}", Map.empty, Map.empty)
+      case (Success(ours), Success(fw)) =>
+        val oursByFilm = withinWindow(ours, run.now, run.windowEnd, run.titles)
+        val fwByFilm   = withinWindow(fw, run.now, run.windowEnd, run.titles)
 
-      val oursTimes = oursByFilm.values.flatten.toSeq
-      val fwTimes   = fwByFilm.values.flatten.toSeq
-      val shared    = multisetIntersect(oursTimes, fwTimes)
-      val oursOnly  = multisetDiff(oursTimes, fwTimes)
-      val fwOnly    = multisetDiff(fwTimes, oursTimes)
+        val oursTimes = oursByFilm.values.flatten.toSeq
+        val fwTimes   = fwByFilm.values.flatten.toSeq
+        val shared    = multisetIntersect(oursTimes, fwTimes)
+        val oursOnly  = multisetDiff(oursTimes, fwTimes)
+        val fwOnly    = multisetDiff(fwTimes, oursTimes)
 
-      val verdict =
-        if (oursOnly.isEmpty && fwOnly.isEmpty) SAME
-        else if (fwOnly.isEmpty) OURS_EXTRA
-        else if (oursOnly.isEmpty) FW_EXTRA
-        else BOTH_DIFFER
+        val verdict =
+          if (oursOnly.isEmpty && fwOnly.isEmpty) SAME
+          else if (fwOnly.isEmpty) OURS_EXTRA
+          else if (oursOnly.isEmpty) FW_EXTRA
+          else BOTH_DIFFER
 
-      CinemaDiff(
-        cinema, filmwebId, source, oursTimes.size, fwTimes.size, shared.size, oursOnly.size, fwOnly.size,
-        verdict, perFilmDetail(oursByFilm, fwByFilm), oursByFilm, fwByFilm
-      )
+        CinemaDiff(
+          cinema, filmwebId, source, oursTimes.size, fwTimes.size, shared.size, oursOnly.size, fwOnly.size,
+          verdict, perFilmDetail(oursByFilm, fwByFilm), oursByFilm, fwByFilm
+        )
+    }
   }
 
   /** Per-film breakdown: matched films with their time deltas, then films only
