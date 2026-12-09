@@ -72,26 +72,30 @@ class ShareCardBackfill(
     topUp()
   }
 
-  /** The projection wrote `movie`'s document: its inputs are now the latest for its card. */
-  def onProjected(movie: ResolvedMovie, screened: Boolean): Unit =
-    if (!screened) onRetired(movie._id)
+  /** The projection wrote `movie`'s document: its inputs are now the latest for its card. The event's instant is read
+   *  once, here, whichever arm it takes. */
+  def onProjected(movie: ResolvedMovie, screened: Boolean): Unit = {
+    val at = clock.instant()
+    if (!screened) retired(movie._id, at)
     else {
-      val film = Tracked(service.inputs(movie), clock.instant())
+      val film = Tracked(service.inputs(movie), at)
       written(s"the projection of ${movie._id}") {
         state.update(_.projected(movie._id, film))
         recheck(movie._id)
         publish()
       }
     }
+  }
 
   /** The film left the screens: no card is expected of it any more. */
-  def onRetired(filmId: String): Unit = {
-    val at = clock.instant()
+  def onRetired(filmId: String): Unit = retired(filmId, clock.instant())
+
+  /** The film left the screens at `at`. */
+  private def retired(filmId: String, at: Instant): Unit =
     written(s"the retirement of $filmId") {
       state.update(_.retired(filmId, at))
       publish()
     }
-  }
 
   /** `event` handed to the writer; a failure is logged there, never lost with the task. */
   private def written(what: String)(event: => Unit): Unit =

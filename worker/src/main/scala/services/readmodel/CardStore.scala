@@ -20,8 +20,6 @@ private[readmodel] final class CardStore(
   import ReadModelProjectionMetrics.{Op, Target}
   import memo.{lastMovie, lastScreenings}
 
-  // clock-reads kept: `write` and `rewrite` are mutually exclusive arms of ShareCardBackfill.onProjected (one runs per event), so each
-  // event reads the clock once; the measure sums the arms because it has no control-flow graph.
   /** Write one published card and its screenings rows where they changed: the documents written. A content check's
    *  `drift` hears what moved. */
   def write(movie: ResolvedMovie, screenings: Seq[PlannedScreening], drift: Option[RowDriftLog]): Int = {
@@ -45,8 +43,6 @@ private[readmodel] final class CardStore(
     if (diff.deleted.nonEmpty)
       services.movies.RemovalAudit.screeningsCleared("read-model.diff", cardId, diff.deleted.size, whole = whole, reason = "reproject-trim")
 
-  // clock-reads kept: `write` and `rewrite` are mutually exclusive arms of ShareCardBackfill.onProjected (one runs per event), so each
-  // event reads the clock once; the measure sums the arms because it has no control-flow graph.
   /** Rewrite a card whose own document moved, its screenings rows left as they stand: whether it was written. */
   def rewrite(movie: ResolvedMovie): Boolean = {
     val hash  = CardHash.of(movie)
