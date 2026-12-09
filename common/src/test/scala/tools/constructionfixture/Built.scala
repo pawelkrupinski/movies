@@ -65,7 +65,7 @@ final class LazyOnly(path: Path) {
 
 /** None: a lambda kept in a field runs when called, not at construction -- in a class, an object, or a class another body builds. */
 final class KeepsReader(path: Path) { val read: () => Long = () => Files.size(path) }
-object KeepsSleeper { val sleep: Long => Unit = millis => Thread.sleep(millis) }
+object KeepsSizer { val size: Path => Long = p => Files.size(p) }
 final class BuildsKeeper(path: Path) { val keeper: KeepsReader = new KeepsReader(path) }
 
 /** None: a method reads, the body does not. */

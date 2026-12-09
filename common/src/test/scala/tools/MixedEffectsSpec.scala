@@ -185,7 +185,7 @@ class MixedEffectsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "leave out a lazy val never forced, a kept lambda, a method, a kept by-name or lambda, an anonymous class, an adapter built, info logging" in {
-    val none = Set("LazyOnly", "KeepsReader", "KeepsSleeper$", "BuildsKeeper", "ReadsOnCall", "Later", "BuildsLater", "MakesAnonymous$", "FileSizes", "BuildsSizes", "Pairing", "BuildsPairing", "PairsAtBirth", "TaskAtBirth", "ReturnsReader")
+    val none = Set("LazyOnly", "KeepsReader", "KeepsSizer$", "BuildsKeeper", "ReadsOnCall", "Later", "BuildsLater", "MakesAnonymous$", "FileSizes", "BuildsSizes", "Pairing", "BuildsPairing", "PairsAtBirth", "TaskAtBirth", "ReturnsReader")
     constructions.map(_.typeName.stripPrefix(built + ".")).filter(t => none(t) || t.contains("$anon")) shouldBe empty
     constructions.filter(_.typeName.endsWith("WarnsAtLoad$")).map(_.line) shouldBe Seq(builtMarked("warn log"))
   }
