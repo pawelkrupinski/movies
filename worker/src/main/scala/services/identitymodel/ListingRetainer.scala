@@ -111,7 +111,7 @@ final class ListingRetainer(retainedStore: RetainedListingStore, heldBefore: () 
     if (resumed.rewrite) persist(retainedStore.replace(resumed.live))
     val kept = ListingRetention.retainedAt(resumed.live, present, now, normalizer, formsOf, retentionWindow)
     kept.foreach(l => retained.add(l.key))
-    if (stored.nonEmpty) logger.info(s"identity model: ${kept.size} kept listing(s) resumed of ${resumed.live.size} departed, ${resumed.aged} past ${retentionWindow.toDays} days")
+    ListingRetainer.resumedLine(stored.size, kept.size, resumed, retentionWindow).foreach(line => logger.info(line))
     kept
   }
 
@@ -130,6 +130,10 @@ final class ListingRetainer(retainedStore: RetainedListingStore, heldBefore: () 
 }
 
 object ListingRetainer {
+  /** The line logged for a take-up's resumption of `stored` departed listings, `kept` of them kept: none when the store held none. */
+  def resumedLine(stored: Int, kept: Int, resumed: Resumption, window: java.time.Duration): Option[String] =
+    Option.when(stored > 0)(s"identity model: $kept kept listing(s) resumed of ${resumed.live.size} departed, ${resumed.aged} past ${window.toDays} days")
+
   /** The line logged for `count` twins deleted. */
   def twinsLine(count: Int, atBoot: Boolean): String =
     s"identity model: $count departed listing(s) deleted as twins of a listing billed again under another key" +

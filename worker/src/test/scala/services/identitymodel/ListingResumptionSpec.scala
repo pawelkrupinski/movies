@@ -28,6 +28,12 @@ class ListingResumptionSpec extends AnyFlatSpec with Matchers {
       ListingRetainer.Resumption(stored, Set.empty, aged = 0, rewrite = false)
   }
 
+  it should "say what it resumed, and nothing when the store held none" in {
+    val resumed = ListingRetainer.Resumption(Seq(Departed(listing(1), daysAgo(2))), Set.empty, aged = 1, rewrite = true)
+    ListingRetainer.resumedLine(2, 1, resumed, window) shouldBe Some("identity model: 1 kept listing(s) resumed of 1 departed, 1 past 7 days")
+    ListingRetainer.resumedLine(0, 0, ListingRetainer.Resumption(Nil, Set.empty, aged = 0, rewrite = false), window) shouldBe None
+  }
+
   it should "rewrite the store when a listing aged past the window or is billed again" in {
     val stored  = Seq(Departed(listing(1), daysAgo(2)), Departed(listing(2), daysAgo(9)), Departed(listing(3), daysAgo(1)))
     val resumed = ListingRetainer.resumption(written = true, stored, present = Seq(listing(3)), now, window)

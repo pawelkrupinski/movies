@@ -183,8 +183,13 @@ final class ModelInputGate(
     val decision = Holding.promotion(held, awaitingUnless(late, held.newest), late, now)
     decision match {
       case waiting: Holding.Waiting => stillHeld(waiting); None
-      case taken: Holding.TakenIn   => pending.remove(held.newest.key); releasedStandIns.updateAndGet(_ ++ taken.standIn); Some(taken.promoted)
+      case taken: Holding.TakenIn   => tookIn(held, taken); Some(taken.promoted)
     }
+  }
+  /** A held listing taken in: held no more, and the stand-in it replaces released. */
+  private def tookIn(held: Held, taken: Holding.TakenIn): Unit = {
+    pending.remove(held.newest.key)
+    val _ = releasedStandIns.updateAndGet(_ ++ taken.standIn)
   }
   /** A held listing still waiting: the questions its answers led to asked ([[Holding.Waiting.led]]) and its hold moved to
    *  them, and its failed questions asked again -- a failed poster holds the listing (QuestionMemory.admits): asked again here
