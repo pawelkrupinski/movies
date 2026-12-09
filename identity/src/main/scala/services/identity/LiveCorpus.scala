@@ -146,7 +146,7 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
         listings(listing.key) = key
         val held = group.held
         held(listing) = listing
-        if (held.head._2.key == listing.key) heads(key) = listing.key -> evidence
+        if (held.headOption.exists(_._2.key == listing.key)) heads(key) = listing.key -> evidence
         touched += key
       }
     }
@@ -208,12 +208,14 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
 
     private def rebuildNodes(): Unit = {
       rebuilt.foreach(key => nodes.remove(key).foreach(old => { noteBefore(old.pieces); films ++= unlink(key, old, lookups); titleKeys += old.titleKey; segments += old.whole }))
-      val built = rebuilt.toSeq.flatMap(key => members.get(key).map(_.held).map { held =>
+      val built = rebuilt.toSeq.flatMap(key => members.get(key).map(_.held).flatMap { held =>
         val listed  = held.values.toSeq
-        val head    = heads.get(key).filter(_._1 == listed.head.key).map(_._2).getOrElse(derive(listed.head, lookups))
-        heads(key)  = listed.head.key -> head
-        val node    = new EvidenceNode(head, listed)
-        (key, node, CandidateQueries.of(node.evidence))
+        listed.headOption.map { first =>
+          val head    = heads.get(key).filter(_._1 == first.key).map(_._2).getOrElse(derive(first, lookups))
+          heads(key)  = first.key -> head
+          val node    = new EvidenceNode(head, listed)
+          (key, node, CandidateQueries.of(node.evidence))
+        }
       })
       // A slice of nodes at a time, its answers read for that slice only and dropped with it: a
       // refresh of the whole corpus (a take-up) never holds every answer at once.

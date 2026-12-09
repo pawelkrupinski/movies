@@ -34,9 +34,10 @@ private[identity] final class ClusterDecisionFacts(scoring: CandidateScoring, fa
   /** Why a cluster takes no film: nothing to weigh (a search still unanswered, or none naming a candidate), its best
    *  candidate denied, or none rated high enough. */
   private def noFilmBasis =
-    if (scored.isEmpty) (if (unknown > 0) ResolverDecision.Basis.NoEvidence else ResolverDecision.Basis.NoCandidate)
-    else if (scored.head.denied) ResolverDecision.Basis.Vetoed
-    else ResolverDecision.Basis.BelowThreshold
+    scored.headOption match {
+      case None       => if (unknown > 0) ResolverDecision.Basis.NoEvidence else ResolverDecision.Basis.NoCandidate
+      case Some(best) => if (best.denied) ResolverDecision.Basis.Vetoed else ResolverDecision.Basis.BelowThreshold
+    }
 
   // the family's fallback-source scope, built only for a cluster no TMDB film was taken for
   private lazy val fallbacks = new FamilyScope(scope.members, scoring, acceptance, () => (), fallback = true)

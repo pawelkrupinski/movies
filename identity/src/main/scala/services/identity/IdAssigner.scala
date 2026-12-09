@@ -15,7 +15,7 @@ object IdAssigner {
   /** A read-only map over a hash table of listings' film ids: a change makes an ordinary map of the same entries. */
   private[identity] final class ListingIds(table: java.util.HashMap[ListingKey, java.lang.Long])
       extends scala.collection.immutable.AbstractMap[ListingKey, Long] {
-    def get(key: ListingKey): Option[Long] = { val id = table.get(key); if (id == null) None else Some(id.longValue) }
+    def get(key: ListingKey): Option[Long] = Option(table.get(key)).map(_.longValue)
     override def contains(key: ListingKey): Boolean = table.containsKey(key)
     def iterator: Iterator[(ListingKey, Long)] = {
       val entries = table.entrySet().iterator()

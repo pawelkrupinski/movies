@@ -28,9 +28,12 @@ final class BatchAnswers private (inner: IdentityLookups, held: ConcurrentHashMa
   private def once[A](question: Question)(ask: => Answer[A]): Answer[A] = {
     val mine  = new BatchAnswers.Asking(Thread.currentThread)
     val prior = held.putIfAbsent(question, mine)
-    if (prior == null) asked(question, mine)(ask)
-    else if ((prior.asker eq Thread.currentThread) && !prior.answer.isDone) ask
-    else BatchAnswers.joined(prior)
+    Option(prior) match {
+      case None => asked(question, mine)(ask)
+      case Some(other) =>
+        if ((other.asker eq Thread.currentThread) && !other.answer.isDone) ask
+        else BatchAnswers.joined(other)
+    }
   }
 
   private def asked[A](question: Question, mine: BatchAnswers.Asking)(ask: => Answer[A]): Answer[A] =
@@ -70,14 +73,14 @@ private object BatchAnswers {
 
   def joined[A](asking: Asking): Answer[A] =
     try asking.answer.join().asInstanceOf[Answer[A]]
-    catch { case e: CompletionException if e.getCause != null => throw e.getCause }
+    catch { case e: CompletionException => throw Option(e.getCause).getOrElse(e) }
 
   /** The questions one fetch claimed: the ones no reader of the batch held or was asking, now its to answer. */
   final class Claims(held: ConcurrentHashMap[Question, Asking], thread: Thread) {
     private val mine = scala.collection.mutable.LinkedHashMap.empty[Question, Asking]
     def apply(question: Question): Boolean = {
       val asking = new Asking(thread)
-      val claimed = held.putIfAbsent(question, asking) == null
+      val claimed = Option(held.putIfAbsent(question, asking)).isEmpty
       if (claimed) mine(question) = asking
       claimed
     }

@@ -20,7 +20,7 @@ private[identity] final class ScopeDrafting(index: ProjectionIndex, scope: Proje
   import within.{previousOf, stored}
   private val previousFilms = within.listingsOf.map { case (id, ls) => IdSeeding.Film(id, ls) }
   private val clusters      = within.clusters.map(c => c.members -> c.film)
-  private val numbered      = previousFilms.map(f => covered.counterOf(f.id).get -> f.listings)
+  private val numbered      = previousFilms.map(f => covered.counterOf(f.id).getOrElse(throw new IllegalStateException(s"the counters covering the previous films number every one of them: ${f.id}")) -> f.listings)
 
   // 2. Ids by overlap.
   private val assigned = IdAssigner.assign(numbered, clusters.map(_._1), covered.nextCounter)

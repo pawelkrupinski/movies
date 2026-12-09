@@ -46,7 +46,7 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
   private def overruleBySources(node: EvidenceNode, id: CatalogueId, film: Int): Option[FeedLink] = {
     val listing = node.evidence.measured
     // whose claim the link is: the node's present listings' -- a kept one sharing its evidence is no claim of the link's
-    val own     = SourceReliability.claimOf(node.listings.find(Authority.of(_) != Authority.Provenance.Kept).getOrElse(node.listings.head))
+    val own     = SourceReliability.claimOf(node.listings.find(Authority.of(_) != Authority.Provenance.Kept).getOrElse(node.first))
     val overruling = overrulingRelation(listing, film)
     if (pool.candidates.exists(candidate => candidate.tmdbId == film && overrulingSources(listing, own, candidate) > 0)) None
     else {
@@ -90,7 +90,7 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
     if (!older) None
     else backed.filter(candidate => current(candidate) && IdentityMeasures.Rivalling(pool.titleRelation(listing, candidate).value))
       .map(candidate => candidate.tmdbId -> backing.corroborating(backingGroups(listing, candidate), candidate.film, node.venue,
-        SourceReliability.claimOf(node.listings.head), Authority.Act.Overrule))
+        SourceReliability.claimOf(node.first), Authority.Act.Overrule))
       .filter { case (_, venues) => venues >= FeedLink.ReleaseVenues && venues > node.venues.size } match {
       case Seq(rival) => Some(rival)
       case _          => None

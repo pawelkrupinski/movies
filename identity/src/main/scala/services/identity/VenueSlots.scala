@@ -238,8 +238,10 @@ object VenueSlots {
   /** The rows `cinema` publishes under `key`, as one: the [[first]], carrying every row's showtimes — so a venue printing
    *  one listing twice loses none. */
   private[identity] def merged(cinema: Cinema, rows: Seq[CinemaMovie], normalizer: TitleNormalizer): CinemaMovie =
-    if (rows.sizeIs == 1) rows.head
-    else first(cinema, rows, normalizer).copy(showtimes = MovieRecordMerge.dedupShowtimes(rows.flatMap(_.showtimes)))
+    rows match {
+      case Seq(only) => only
+      case _         => first(cinema, rows, normalizer).copy(showtimes = MovieRecordMerge.dedupShowtimes(rows.flatMap(_.showtimes)))
+    }
 
   /** Of the rows `cinema` publishes under one key, the one standing for them: the smallest by the listings' total order,
    *  then by the rest of the row ([[ProjectedListing.rowDigest]]) — two rows the listings tie, a poster or a synopsis
@@ -252,9 +254,11 @@ object VenueSlots {
   private[identity] def readAsListed(cinema: Cinema, listed: Seq[ProjectedListing], venue: VenueRows, normalizer: TitleNormalizer): Boolean =
     listed.forall { l =>
       venue.byKey.get(l.listing.key).exists { rows =>
-        val one = if (rows.sizeIs == 1) rows.head else first(cinema, rows, normalizer)
-        ProjectedListing.rowDigest(one) == l.row &&
-          (if (rows.sizeIs == 1) rows.head.showtimes.## else rows.map(_.showtimes.##).sorted.##) == l.showtimes
+        val (one, showtimes) = rows match {
+          case Seq(only) => (only, only.showtimes.##)
+          case _         => (first(cinema, rows, normalizer), rows.map(_.showtimes.##).sorted.##)
+        }
+        ProjectedListing.rowDigest(one) == l.row && showtimes == l.showtimes
       }
     }
 
@@ -284,17 +288,21 @@ object VenueSlots {
    *  Horyzonty's "Lalka" at `op.s?id=22790` and `id=23157`, 25 such titles in PL on 2026-10-06) reads one film from each
    *  and keeps its one slot: the exception moves no other key. */
   private[identity] def filmPages(cinema: Cinema, rows: Seq[CinemaMovie], normalizer: TitleNormalizer, venue: VenueRows): Set[String] = {
-    def twoFilms(a: SourceData, b: SourceData) =
-      a.releaseYear.zip(b.releaseYear).exists { case (x, y) => (x - y).abs > YearWindow.ProductionToRelease } ||
-        ListingConstraints.venueCreditsApart(a.director, b.director, normalizer).isDefined
     rows.groupBy(cm => ScrapeListing.slotKey(cinema, cm.movie.title, normalizer)).valuesIterator.flatMap { ofTitle =>
       val paged = ofTitle.flatMap(VenueRows.page).distinct
       if (paged.sizeIs < 2) Nil
       else {
-        val reads = paged.flatMap(venue.pages.get)
-        if (reads.combinations(2).exists(pair => twoFilms(pair.head, pair.last))) paged else Nil
+        if (anyTwoFilms(paged.flatMap(venue.pages.get), normalizer)) paged else Nil
       }
     }.toSet
+  }
+
+  /** Do two of `reads` name two films: years a production-to-release gap apart, or credits naming no one in common? */
+  private def anyTwoFilms(reads: Seq[SourceData], normalizer: TitleNormalizer): Boolean = reads.combinations(2).exists {
+    case Seq(a, b) =>
+      a.releaseYear.zip(b.releaseYear).exists { case (x, y) => (x - y).abs > YearWindow.ProductionToRelease } ||
+        ListingConstraints.venueCreditsApart(a.director, b.director, normalizer).isDefined
+    case _ => false
   }
 
   /** The slot a listing under `title` lands in: the venue's one slot for the title, or — for a page [[filmPages]] keeps

@@ -79,7 +79,7 @@ class BatchReadsSpec extends AnyFlatSpec with Matchers {
     val reads   = new BatchReads
     val tracked = new TrackedLookups(corpus.lookups, new ObservationReads, reads)
     tracked.film(1)
-    reads.last shouldBe BatchReads.Counts.None
+    reads.lastFinished shouldBe BatchReads.Counts.None
   }
 
   // The batch is the lookups it hands down, not the thread that opened it: a read through them counts whichever thread

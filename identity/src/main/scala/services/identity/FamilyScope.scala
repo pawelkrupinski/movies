@@ -84,7 +84,7 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
   }
 
   /** Whose claim `node`'s facts are, for the sources backing a film ([[SourceReliability.claimOf]]). */
-  private def sourceOf(node: EvidenceNode): String = SourceReliability.claimOf(node.listings.head)
+  private def sourceOf(node: EvidenceNode): String = SourceReliability.claimOf(node.first)
 
   private val memo = mutable.HashMap.empty[String, Seq[Scored]]
   def of(node: EvidenceNode): Seq[Scored] = memo.getOrElseUpdate(node.id, scoreOf(node))

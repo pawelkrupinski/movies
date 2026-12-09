@@ -260,7 +260,7 @@ object FamilyIndex {
       if (threads <= 1 || families.sizeIs < 2) families.map(entryOf)
       else {
         val pool = tools.DaemonExecutors.boundedEC("family-index", threads)
-        try families.map(members => pool.submit(() => entryOf(members))).map(_.get)
+        try families.map(members => pool.submit(() => entryOf(members))).map(_.get())
         finally { val _ = pool.shutdownNow() }
       }
     Built(new FamilyIndex(built.map(_._1)), whole, built.flatMap(_._2), built.flatMap(_._3))
@@ -271,7 +271,7 @@ object FamilyIndex {
   private[identity] def now(listings: Seq[Listing], lookups: IdentityLookups, normalizer: TitleForms, inputs: ResolveInputs, whole: Built): Now = {
     val all        = listings.sorted.distinctBy(_.key)
     val byKey      = all.map(l => l.key -> l).toMap
-    Now(IdentityResolver.contextOf(all, lookups, normalizer, inputs), lookups, byKey.get, inputs.pins, blockKeyHolders(whole.index))
+    Now(IdentityResolver.contextOf(all, lookups, normalizer, inputs), lookups, byKey.get(_), inputs.pins, blockKeyHolders(whole.index))
   }
 
   /** Each block key's listings, by the families of `index` carrying it. */

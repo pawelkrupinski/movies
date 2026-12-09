@@ -33,7 +33,7 @@ private[identity] final class CopiedTitleDenial(pool: FamilyPool, links: FeedLin
     links.copyingLink(node).map { case (feed, linked) => (feed, Some(linked)) }
       .orElse(Option.when(FeedLink.linkedFilm(node.listings).isEmpty && node.listings.forall(SourceReliability.copiesOriginalTitle) &&
         links.evidenceOf(node).measured.originalSharesNothingBilled && !links.evidenceOf(node).measured.originalTranslatesBilled)(
-        SourceReliability.claimOf(node.listings.head) -> None))
+        SourceReliability.claimOf(node.first) -> None))
 
   private def copiedTitleDenial(listing: MeasuredListing, candidate: Candidate, feed: String, linked: Option[Int]): Option[Denial] =
     // a SHORT ([[ShortFilms.isShort]]) beside a TMDB-keyed feed's link to another film is the copy's pull whatever the

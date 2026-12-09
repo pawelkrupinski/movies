@@ -141,7 +141,7 @@ object PopulationMonotonicity {
     def flips: Seq[(FamilyFlips, Flip)] = flipped.flatMap(f => f.flips.map(f -> _))
     def listingsFlipped: Int = flipped.map(_.flips.map(_.key).distinct.size).sum
     def bareFlipped: Int     = flipped.map(f => f.flips.map(_.key).distinct.count(f.bare)).sum
-    def byShape: Map[String, Int] = flips.map(_._2).groupBy(_.key).values.map(_.head.shape).groupMapReduce(identity)(_ => 1)(_ + _)
+    def byShape: Map[String, Int] = flips.map(_._2).groupBy(_.key).values.flatMap(_.headOption.map(_.shape)).groupMapReduce(identity)(_ => 1)(_ + _)
     /** The contested bare listings taking a film now: what stage 5 would move to none. */
     def contestedTaking: Int = contested.count(_._2.exists(_ != TakeFlips.NoFilm))
     def line(country: String): String =
@@ -187,6 +187,7 @@ object PopulationMonotonicity {
     private var apart        = 0
     private var wholeCounted = false
     private val keys  = members.map(_.key).toSet
+    private val lead  = members.headOption.getOrElse(throw new IllegalStateException("a walked family holds two listings or more"))
 
     private def resolve(prefix: Seq[Listing]): Map[ListingKey, Option[String]] = {
       val r = subsets.resolve(keys, prefix)
@@ -200,9 +201,9 @@ object PopulationMonotonicity {
     }
 
     def walked(nodeOf: Map[ListingKey, EvidenceNode], count: Int, steps: Int): (Option[FamilyFlips], Int) = {
-      val seed  = MurmurHash3.stringHash(members.head.sortKey).toLong
+      val seed  = MurmurHash3.stringHash(lead.sortKey).toLong
       val found = flips(members, resolve, seed, count, steps)
-      (Option.when(found.nonEmpty)(FamilyFlips(members.head.rawTitle, members.size, found,
+      (Option.when(found.nonEmpty)(FamilyFlips(lead.rawTitle, members.size, found,
         keys.filter(key => nodeOf.get(key).exists(!_.evidence.measured.publishesAFact)))), apart)
     }
   }

@@ -23,7 +23,7 @@ private[identity] final class ResolverRun(stages: ResolveStages, mutation: Mutat
   def resolution: Resolution = {
     val runs      = nodes.groupBy(node => familyOf(node.id)).toSeq.sortBy(_._1).map { case (family, members0) => new FamilyRun(family, members0.sortBy(_.id)) }
     val perFamily = runs.map(_.decided)
-    val decided = perFamily.flatMap(_._2).sortBy(_.members.head)(using ListingKey.ordering)
+    val decided = perFamily.flatMap(_._2).sortBy(_.firstMember)(using ListingKey.ordering)
     Resolution(
       decisions      = decided,
       nodes          = nodes.size,

@@ -162,7 +162,8 @@ object IdentityCalibration {
   /** A number's bin, inclusive at both ends; an open end is `None`. */
   final case class Bin(atLeast: Option[Double], atMost: Option[Double], weight: Double, positives: Int, negatives: Int) {
     // Read without a closure over `x` per bound: every numeric measure of every scored pair asks.
-    def contains(x: Double): Boolean = (atLeast.isEmpty || x >= atLeast.get) && (atMost.isEmpty || x <= atMost.get)
+    def contains(x: Double): Boolean = (atLeast match { case Some(low) => x >= low; case None => true }) &&
+      (atMost match { case Some(high) => x <= high; case None => true })
   }
 
   /** One signal's weights. `neutral` names missing sides deliberately weighted 0 (with why). */
@@ -215,8 +216,8 @@ object IdentityCalibration {
 
     def apply(x: Double): Double =
       if (xs.isEmpty) 1.0 / (1.0 + math.exp(-x))
-      else if (x <= xs.head) ps.head
-      else if (x >= xs.last) ps.last
+      else if (x <= xs(0)) ps(0)
+      else if (x >= xs(xs.length - 1)) ps(ps.length - 1)
       else {
         val found = java.util.Arrays.binarySearch(xs, x)
         val i = if (found >= 0) found else -found - 1 // the first knot >= x

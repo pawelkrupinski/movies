@@ -217,7 +217,7 @@ private[identity] object CorpusContext {
     val byFacts     = nodes.groupBy(titleOf).toSeq.flatMap { case (_, keyed) =>
       val sorted = keyed.sortBy(_.id)
       val found  = sorted.flatMap(node => searchFound(node.evidence.measured, answers))
-      titlesByFacts(sorted.map(_.evidence.measured), found, recorded.get) }
+      titlesByFacts(sorted.map(_.evidence.measured), found, recorded.get(_)) }
     val venueTitles = (byOriginal.toSeq.flatMap { case (id, titles) => titles.map(id -> _) } ++ byFacts)
       .groupMap(_._1)(_._2).map { case (id, titles) => id -> titles.distinct.sorted }
     val candidates  = recorded.map { case (id, candidate) =>

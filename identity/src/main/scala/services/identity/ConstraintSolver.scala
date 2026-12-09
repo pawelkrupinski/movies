@@ -98,7 +98,7 @@ object ConstraintSolver {
     }
     sortedNodes.indices.groupBy(partition.find).values.toSeq
       .map(_.map(sortedNodes).sorted)
-      .sortBy(_.head)
+      .sortBy(_.headOption)
   }
 
   /** The must-links as `(tier, smaller rank, larger rank)`, a node's link to itself dropped. */

@@ -27,7 +27,7 @@ final class TrackedLookups(inner: IdentityLookups, reads: ObservationReads,
   override def film(tmdbId: Int): Answer[Option[Film]]              = oneByOne(inner.film(tmdbId))
   /** What the last batch or take-up read, as [[BatchReads]] counts it: the asks that reached `inner` -- a batch's
    *  `BatchAnswers` asks each question once, so a repeat or a second version is one it read outside the batch. */
-  def lastBatchReads: BatchReads.Counts = batchReads.last
+  def lastBatchReads: BatchReads.Counts = batchReads.lastFinished
   /** `body` as one batch, handed these lookups as the batch reads them: every read through them counted to it. */
   override def inBatch[A](body: IdentityLookups => A): A = batchReads.inBatch(reading => body(new Counted(reading)))
   override def released(asked: Iterable[CandidateQuery], records: Iterable[Int], pages: Iterable[models.ListingKey]): Unit = {

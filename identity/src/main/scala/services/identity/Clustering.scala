@@ -27,9 +27,9 @@ private[identity] final class Clustering(stages: ResolveStages, mutation: Mutati
   private val acceptedAll: Map[String, Int] = ownFilms.filterNot { case (id, _) => contested(id) } ++ families.pinnedFilm
   // Round A's edges over EVERY pair of nodes sharing a block key, then the family check: an
   // edge between two families means the scoping would silently drop it, so the resolve stops.
-  private val roundAEdges = edges.of(nodes, acceptedAll.get)
+  private val roundAEdges = edges.of(nodes, acceptedAll.get(_))
   private val crossings = FamilyClosure.crossings(familyOf, roundAEdges.map(edge => FamilyClosure.Edge(edge.a, edge.b, edge.must, edge.reason)))
-  if (crossings.nonEmpty) throw new FamilyCrossing(crossings.size, s"${crossings.size} edge(s) cross a family, e.g. ${crossings.head}")
+  crossings.headOption.foreach(first => throw new FamilyCrossing(crossings.size, s"${crossings.size} edge(s) cross a family, e.g. $first"))
   private val roundAByFamily = roundAEdges.groupBy(edge => familyOf(edge.a))
 
   /** The films `members` took alone -- their own matches, but those a catalogue id contests, and their pins' films. */
@@ -38,7 +38,7 @@ private[identity] final class Clustering(stages: ResolveStages, mutation: Mutati
   /** Round A of `family`: its edges over the films its nodes took alone (`accepted`), and the clusters they make. */
   def roundA(family: Int, members: Seq[EvidenceNode], accepted: Map[String, Int]): Round = {
     val familyEdges = roundAByFamily.getOrElse(family, Nil)
-    Round(familyEdges, solve(members, familyEdges, accepted.get))
+    Round(familyEdges, solve(members, familyEdges, accepted.get(_)))
   }
 
   /** The final round of `members`: their edges over the films they took or voted (`filmOf`), and the clusters they make

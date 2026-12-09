@@ -77,7 +77,8 @@ private[identity] object BilledPiece {
                               answered: CandidateQuery => Seq[Hit]) {
     import services.titles.TitleContainment.tokens
 
-    private val listing = listings.head.copy(rawTitle = evidence.rawTitle, title = evidence.title, originalTitle = evidence.originalTitle)
+    private val listing = listings.headOption.map(_.copy(rawTitle = evidence.rawTitle, title = evidence.title, originalTitle = evidence.originalTitle))
+      .getOrElse(throw new IllegalStateException("a billed piece is read over the listings of a node or family: at least one"))
 
     // a staged show ([[ListingShape.ShowWords]]) dates itself by its season, which its work's film of the next year stays a
     // year off: only its film's exact year is a fact of the film's (UK "CBeebies Panto 2026: Treasure Island", Hyde Park
@@ -155,7 +156,7 @@ private[identity] object BilledPiece {
       piece.exists(word => dated(word) || venueNamed(word)) || acronym(piece) || tags.contains(piece) || banners.contains(piece) || titles(piece)
 
     // one word of consonants alone: a programme's initials ("Kopnięci w czasie|Fks", a seniors' film club)
-    private def acronym(piece: Seq[String]) = piece.sizeIs == 1 && !piece.head.exists(c => "aeiouy".contains(c) || c.isDigit)
+    private def acronym(piece: Seq[String]) = piece match { case Seq(word) => !word.exists(c => "aeiouy".contains(c) || c.isDigit); case _ => false }
     private def dated(word: String) = word.length == 4 && word.forall(_.isDigit) && film.year.exists(_ < word.toInt)
     // another title of the film itself: its search's first film, or one IMDb lists under it in some language (DE
     // "Épines du Sahel - Die Dornen der Sahelzone", the German release title TMDB's record does not carry)

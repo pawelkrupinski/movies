@@ -62,7 +62,7 @@ object StoredFilmSlots {
       val year = listing.year.orElse(EmbeddedYear.ofAll(Seq(listing.rawTitle, listing.cleanTitle), latestYear))
       val fits = several.filter { case (_, sd) =>
         val slotYear = ScrapeListing.yearOf(sd, latestYear)
-        (year.isEmpty || slotYear.isEmpty || math.abs(year.get - slotYear.get) <= YearWindow.ProductionToRelease) &&
+        ((year, slotYear) match { case (Some(stated), Some(slotted)) => math.abs(stated - slotted) <= YearWindow.ProductionToRelease; case _ => true }) &&
           ListingConstraints.venueCreditsApart(listing.directors, sd.director, normalizer).isEmpty
       }
       (if (fits.nonEmpty) fits else several).map(_._1).minOption

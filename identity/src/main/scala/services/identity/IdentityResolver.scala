@@ -191,7 +191,7 @@ object IdentityResolver {
     val resolution = run(stages, Mutation.None)
     import stages.{families, generation}
     // Each decision is one family's: filed by its first member's, not filtered out of every decision per family.
-    val decisionsOf = resolution.decisions.groupBy(decision => resolution.familyOf(decision.members.head))
+    val decisionsOf = resolution.decisions.groupBy(decision => resolution.familyOf(decision.firstMember))
     generation.nodes.groupBy(node => families.familyOf(node.id)).toSeq.sortBy(_._1).map { case (family, members) =>
       val keys  = members.flatMap(_.listings.map(_.key)).toSet
       val pool  = families.scopes(family).pool

@@ -36,7 +36,7 @@ object IdSeeding {
   def review(films: Seq[Film], clusters: Seq[Set[ListingKey]], ids: FilmIdCounters = FilmIdCounters.empty): Review = {
     val present  = films.filter(_.listings.nonEmpty).distinctBy(_.id)
     val counters = ids.covering(present)
-    val number   = present.map(f => f.id -> counters.counterOf(f.id).get).toMap
+    val number   = present.map(f => f.id -> counters.counterOf(f.id).getOrElse(throw new IllegalStateException(s"the counters covering the films number every one of them: ${f.id}"))).toMap
     val ranked   = present.sortBy(f => number(f.id))
     val byNumber = ranked.map(f => number(f.id) -> f).toMap
     val assigned = IdAssigner.assign(ranked.map(f => number(f.id) -> f.listings), clusters, counters.nextCounter)

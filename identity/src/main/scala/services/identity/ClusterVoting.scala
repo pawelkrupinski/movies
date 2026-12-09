@@ -59,7 +59,7 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
     // alone, re-voted it with Magic Lantern's and Riverside's withdrawn takes in their pool)
     !keptByASibling(cluster, film) && stating.nonEmpty && withdrawn.nonEmpty && (withdrawn.size == stating.size || {
       val rest = cluster.filterNot(withdrawn.contains)
-      !acceptance.pooled(families.scopeOf(rest.head).pooled(rest)).exists(_._1.candidate.tmdbId == film)
+      rest.headOption.exists(lead => !acceptance.pooled(families.scopeOf(lead).pooled(rest)).exists(_._1.candidate.tmdbId == film))
     })
   }
 

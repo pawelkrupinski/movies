@@ -30,11 +30,11 @@ final class BatchReads(trackedQuestions: Int = BatchReads.TrackedQuestions) {
   private val closed = new java.util.concurrent.atomic.AtomicReference[Counts](Counts.None)
 
   /** The counts of the last batch that finished. */
-  def last: Counts = closed.get()
+  def lastFinished: Counts = closed.get()
 
   /** `body` as one batch, handed the batch's [[Reading]]: only what is read through it, and through the resolves it
    *  opens ([[Reading.inResolve]]), is counted -- so another reader of the same lookups (a projection, the agreement
-   *  stage) never reads as one of the batch's. Its counts are [[last]] once it ends. */
+   *  stage) never reads as one of the batch's. Its counts are [[lastFinished]] once it ends. */
   def inBatch[A](body: Reading => A): A = if (trackedQuestions <= 0) body(Reading.Uncounted) else {
     val batch = new Open(trackedQuestions)
     try body(new Reading(Some(batch), None)) finally closed.set(batch.counts)

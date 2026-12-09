@@ -33,7 +33,7 @@ object ListingExplanation {
     lazy val resolution = IdentityResolver.run(stages, IdentityResolver.Mutation.None)
     // One explanation per node holding a wanted listing: a node's listings share everything told.
     stages.generation.nodes.filter(_.listings.exists(listing => wanted(listing.key))).map { node =>
-      val listing  = node.listings.find(listing => wanted(listing.key)).get.key
+      val listing  = node.listings.find(listing => wanted(listing.key)).map(_.key).getOrElse(throw new IllegalStateException("a node was kept because one of its listings is wanted"))
       val context  = stages.generation.context
       val keyed    = TitleLinks.keyed(node, normalizer, pins, context.wholeTitle, context.bannerSegment)
       val titled   = keyed.keys

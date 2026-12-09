@@ -27,7 +27,7 @@ private[identity] final class CandidateRounds(source: AnswerSource, pins: PinCon
     ordered.map(listing => listing -> corpus.flatMap(_.evidenceOf(listing)).getOrElse(
         Evidence.of(listing, pages.page(listing).flatten.flatMap(_.answered.flatten), decorations)))
       .groupBy { case (listing, evidence) => CandidateGeneration.nodeKey(listing, evidence, pins) }.values.toSeq
-      .map(group => new EvidenceNode(group.head._2, group.map(_._1).sorted))
+      .collect { case group @ ((_, evidence) +: _) => new EvidenceNode(evidence, group.map(_._1).sorted) }
       .sortBy(_.id)
 
   /** Round 3's questions: the film every answered search names, each once, sorted. */

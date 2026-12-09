@@ -32,8 +32,8 @@ private[identity] final class ResolverDecisions(scoring: CandidateScoring, famil
       joinLines(edges, ids) ++ apart.take(4) ++ bestRejected(read) ++ Option.when(read.unknown > 0)(s"${read.unknown} lookup(s) unanswerable") ++
       Option.when(read.awaited.nonEmpty)(s"${read.awaited.size} record(s) awaited: ${read.awaited.take(5).mkString(", ")}") ++
       read.fallback.map(taken => s"falls back to ${taken.source} ${taken.id} at ${ResolverDecision.percent(taken.probability)}") ++
-      read.leaning.map(lean => s"leans to ${lean.film} (tt${lean.imdbNumber})")) :+
-      s"node ${cluster.head.key}"
+      read.leaning.map(lean => s"leans to ${lean.film} (tt${lean.imdbNumber})") ++
+      cluster.headOption.map(first => s"node ${first.key}"))
   }
 
   private def overruledLines(read: ClusterDecisionFacts): Seq[String] =

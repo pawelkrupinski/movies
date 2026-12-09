@@ -28,7 +28,7 @@ private[identity] final class ListingScoring(pool: FamilyPool, scoring: Candidat
   private val scoredPool = titledBy.fold(pool.candidates) { case (id, titles) => pool.candidates.map(candidate =>
     if (candidate.tmdbId == id) candidate.copy(film = IdentityMeasures.withVenueTitles(candidate.film, titles.toSeq.sorted)) else candidate) }
   private val relationOf = titledBy.fold(related) { case (id, _) =>
-    related.updated(id, pool.relate(listing, scoredPool.find(_.tmdbId == id).get.film)) }
+    related.updated(id, pool.relate(listing, scoredPool.find(_.tmdbId == id).map(_.film).getOrElse(throw new IllegalStateException(s"the pool scored the film it titles by venue: $id")))) }
   private val relation   = relationOf.view.mapValues(_.value).toMap
   private def ownReach(id: Int) = ranks.contains(id) || walked(id) || shared(id)
   private val reachable = scoredPool.filter(candidate => ownReach(candidate.tmdbId) ||

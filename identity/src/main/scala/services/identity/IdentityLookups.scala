@@ -106,7 +106,7 @@ object IdentityLookups {
       import scala.jdk.CollectionConverters._
       val tasks = questions.map(question => (() => ask(question)): java.util.concurrent.Callable[A])
       questions.zip(threads.invokeAll(tasks.asJava).asScala).map { case (question, future) =>
-        question -> (try future.get() catch { case e: java.util.concurrent.ExecutionException if e.getCause != null => throw e.getCause })
+        question -> (try future.get() catch { case e: java.util.concurrent.ExecutionException => throw Option(e.getCause).getOrElse(e) })
       }.toMap
     }
 

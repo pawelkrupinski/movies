@@ -189,7 +189,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
   def holdsOpen(question: Question): Boolean = corpus.holdsOpen(question)
 
   /** Every decision, in the whole resolve's order. */
-  def decisions: Seq[ResolverDecision] = families.values.flatMap(_.resolved.decisions).toSeq.sortBy(_.members.head)(using ListingKey.ordering)
+  def decisions: Seq[ResolverDecision] = families.values.flatMap(_.resolved.decisions).toSeq.sortBy(_.firstMember)(using ListingKey.ordering)
   /** Each listing's family. */
   def familyOf: Map[ListingKey, Int] = byKey.collect { case (key, k) if k.family >= 0 => key -> k.family }.toMap
   /** What the family holding `key` read of the corpus's learned context ([[staleOf]] wakes it when that moves), with the
@@ -328,7 +328,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
     }
     clock.slices(settled.foreach(family => remember(family.copy(decisions = family.decisions.map(_.withTraceKept)),
       context.slice(family.reads).digest)))
-    val added   = settled.flatMap(family => familyOf(family.listings.head).flatMap(families.get).map { kept =>
+    val added   = settled.flatMap(family => family.listings.headOption.flatMap(first => familyOf(first)).flatMap(families.get).map { kept =>
       StoredFamily(kept.storeId, kept.resolved, kept.digest, titlesOf.get(family.listings),
         Some(TitleRuleChange.membersDigest(family.listings.toSeq.flatMap(heldListing))))
     })

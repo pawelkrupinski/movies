@@ -130,7 +130,7 @@ final class LiveProjectionIndex(normalizer: TitleNormalizer) {
     val moved = repoint(republished.iterator ++ reslot.iterator, latestYear)
 
     // 4. Clusters: of the decisions as they are served, a waiting take of no film held on the film the store shows (3.)
-    val regrouped = recluster(entries.heldOverPrevious(resolved, unsettled, storedById.get), republished)
+    val regrouped = recluster(entries.heldOverPrevious(resolved, unsettled, storedById.get(_)), republished)
     val changed = ProjectionScope.Changes((republished ++ moved ++ regrouped ++ afterWrites).toSet, films.toSet, freed.toSet)
     afterWrites.clear()
     changed

@@ -37,8 +37,9 @@ object BlankHolds {
     decisions.flatMap(d => if (d.film.isDefined || d.fallback.isDefined || !unsettled(d)) Seq(d) else splitByShown(d, shown))
 
   private def splitByShown(d: ResolverDecision, shown: ListingKey => Option[Shown]): Seq[ResolverDecision] =
-    d.members.groupBy(shown).toSeq.sortBy(_._2.head)(using ListingKey.ordering).map {
-      case (None, members)       => if (members.size == d.members.size) d else d.copy(members = members)(d.trace)
-      case (Some(film), members) => d.copy(members = members, film = film.film, fallback = film.fallback)(d.trace)
+    d.members.groupBy(shown).toSeq.collect { case (film, members @ (first +: _)) => (first, film, members) }
+      .sortBy(_._1)(using ListingKey.ordering).map {
+      case (_, None, members)       => if (members.size == d.members.size) d else d.copy(members = members)(d.trace)
+      case (_, Some(film), members) => d.copy(members = members, film = film.film, fallback = film.fallback)(d.trace)
     }
 }
