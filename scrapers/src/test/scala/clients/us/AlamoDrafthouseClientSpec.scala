@@ -22,7 +22,7 @@ import java.time.{LocalDate, LocalDateTime}
  * Recorded by `clients.tools.RecordUsChains`. `today` is pinned to the capture
  * date because the client's far-date sanity bound is relative to it.
  */
-class AlamoDrafthouseClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class AlamoDrafthouseClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val Today    = LocalDate.of(2026, 8, 30)
   private val Lakeline = UsRoster.byDisplayName("Alamo Drafthouse Lakeline")
@@ -30,9 +30,8 @@ class AlamoDrafthouseClientSpec extends AnyFlatSpec with Matchers with OptionVal
   private def clientOn(fixtures: HttpFetch, venueSlug: String = "lakeline") =
     new AlamoDrafthouseClient(fixtures, fixtures, venueSlug, Lakeline, today = Today)
 
-  private val films: Seq[CinemaMovie] = clientOn(new FakeHttpFetch("alamo-drafthouse")).fetch()
+  protected val films: Seq[CinemaMovie] = clientOn(new FakeHttpFetch("alamo-drafthouse")).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "fetch" should "join the venue's sessions against its presentations into one row per film" in {
     films.size shouldBe 48

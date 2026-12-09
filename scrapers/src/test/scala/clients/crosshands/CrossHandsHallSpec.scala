@@ -16,15 +16,14 @@ import scala.jdk.CollectionConverters.*
  * The Cross Hands Hall & Cinema, moved off the retired flicks.co.uk onto its own Squarespace films shop, replayed from a REAL capture
  * of `/store/films?format=json` (2026-12-07; the site-wide settings that no parser reads are removed). NEVER hits the network.
  */
-class CrossHandsHallSpec extends AnyFlatSpec with Matchers with OptionValues {
+class CrossHandsHallSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://crosshandshallandcinema.co.uk"
   private val http  = new AskedHttpFetch("cross-hands-hall")
   private val asked = http.asked
   private val cinema = UkRoster("CrossHandsHallCinema")
   private def client(now: String) = new CrossHandsHallClient(http, base, cinema, () => Instant.parse(now))
-  private val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
 
   "The Cross Hands films shop" should "be one request, however many films and days" in {
     asked.asScala.toSeq shouldBe Seq(s"$base/store/films?format=json")

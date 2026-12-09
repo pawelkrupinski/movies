@@ -16,14 +16,13 @@ import scala.jdk.CollectionConverters.*
  * The Fraser Centre, Tranent, moved off the retired flicks.co.uk onto its own "Films & Live Events" page, replayed from a REAL capture
  * (2026-12-06) with its scripts, styles, headers and comments removed. NEVER hits the network.
  */
-class FraserCentreSpec extends AnyFlatSpec with Matchers with OptionValues {
+class FraserCentreSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base = "https://www.thefrasercentre.com"
   private val http  = new AskedHttpFetch("fraser-centre")
   private val asked = http.asked
   private def client(now: String) = new FraserCentreClient(http, base, UkRoster("TheFraserCentreTranent"), () => Instant.parse(now))
-  private val films: Seq[CinemaMovie] = client("2026-12-01T10:00:00Z").fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = client("2026-12-01T10:00:00Z").fetch()
 
   "The Fraser Centre's page" should "be one request, however many films and days" in {
     asked.asScala.toSeq shouldBe Seq(s"$base/films-live-events/")

@@ -17,15 +17,14 @@ import scala.jdk.CollectionConverters.*
  * event-cinema listings and the page of every film or event they link (scripts, styles, comments, srcsets and the head and
  * footer removed; a film page cut to its details and showtimes; nothing else altered). NEVER hits the network.
  */
-class LewesDepotClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class LewesDepotClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val at   = Instant.parse("2026-12-05T09:00:00Z")
   private val site = "https://lewesdepot.org"
 
   private val http  = new AskedHttpFetch("lewes-depot")
   private val asked = http.asked
-  private val films: Seq[CinemaMovie] = new LewesDepotClient(http, site, UkRoster("DepotLewes"), () => at).fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = new LewesDepotClient(http, site, UkRoster("DepotLewes"), () => at).fetch()
 
   "the Depot" should "read its four listings and each film or event page they link once, never a request for a day" in {
     val requests = asked.asScala.toSeq.map(_.stripPrefix(site))

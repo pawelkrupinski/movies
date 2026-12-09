@@ -18,13 +18,12 @@ import scala.jdk.CollectionConverters.*
  * those five, and the box office's `start` page cut to those films' blocks and the Bowling block, itself cut to two days.
  * NEVER hits the network.
  */
-class BridlingtonForumClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class BridlingtonForumClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val at     = Instant.parse("2026-12-05T09:00:00Z")
   private val http  = new AskedHttpFetch("bridlington-forum")
   private val asked = http.asked
-  private val films: Seq[CinemaMovie] = new BridlingtonForumClient(http, "https://www.bridforum.com", UkRoster("ForumBridlington"), () => at).fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = new BridlingtonForumClient(http, "https://www.bridforum.com", UkRoster("ForumBridlington"), () => at).fetch()
 
   "the Forum Bridlington" should "read its cinema page, the box office's start page once and the page of each film on sale, never a request for a day" in {
     val requests = asked.asScala.toSeq

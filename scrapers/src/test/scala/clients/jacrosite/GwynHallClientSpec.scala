@@ -17,7 +17,7 @@ import scala.jdk.CollectionConverters.*
  * and event-cinema events from that day on (untouched), and the post-meta and trailer of two event pages (Hexed, The Graduate;
  * the rest of each page removed). NEVER hits the network.
  */
-class GwynHallClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class GwynHallClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val at    = Instant.parse("2026-12-05T09:00:00Z")
   private val site  = "https://gwynhall.com"
@@ -25,8 +25,7 @@ class GwynHallClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   private val http  = new AskedHttpFetch("gwyn-hall")
   private val asked = http.asked
   private val client = new GwynHallClient(http, site, UkRoster("GwynHallNeath"), () => at)
-  private val films: Seq[CinemaMovie] = client.fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = client.fetch()
 
   "Gwyn Hall" should "be one request for the whole programme, never one for a film or a day" in {
     asked.asScala.toSeq shouldBe Seq(s"$site/wp-json/bigwave-events/v1/events?what=cinema,event-cinema&date_from=2026-12-05&limit=-1")

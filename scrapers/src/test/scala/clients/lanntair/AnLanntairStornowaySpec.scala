@@ -16,14 +16,13 @@ import scala.jdk.CollectionConverters.*
  * An Lanntair, Stornoway, moved off the retired flicks.co.uk onto its own site, replayed from REAL captures (2026-12-07: the On Screen
  * category page and each event it links) with scripts, styles and comments removed. NEVER hits the network.
  */
-class AnLanntairStornowaySpec extends AnyFlatSpec with Matchers with OptionValues {
+class AnLanntairStornowaySpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://lanntair.com"
   private val http  = new AskedHttpFetch("an-lanntair-stornoway")
   private val asked = http.asked
   private def client(now: String) = new AnLanntairStornowayClient(http, base, UkRoster("AnLanntairArtsCentreStornowayIsleOfLewis"), () => Instant.parse(now))
-  private val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
 
   "An Lanntair's scrape" should "be the category page and one request for each event it links, never one for a day" in {
     val requests = asked.asScala.toSeq

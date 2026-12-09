@@ -28,12 +28,12 @@ import java.time.{LocalDate, LocalDateTime}
  * hashes, same schedule shape, verified live), so covering one brand covers
  * both — only `baseUrl` differs.
  */
-class GatsbyBoxOfficeClientSpec extends AnyFlatSpec with Matchers with OptionValues with LoneElement {
+class GatsbyBoxOfficeClientSpec extends AnyFlatSpec with Matchers with OptionValues with LoneElement with _root_.clients.tools.FilmsByTitle {
 
   private val Today   = LocalDate.of(2026, 7, 27)
   private val Bluewater = "X06JR"
 
-  private val films: Seq[CinemaMovie] =
+  protected val films: Seq[CinemaMovie] =
     new GatsbyBoxOfficeClient(
       new FakeHttpFetch("showcase"),
       GatsbyBoxOfficeClient.ShowcaseBaseUrl,
@@ -42,7 +42,6 @@ class GatsbyBoxOfficeClientSpec extends AnyFlatSpec with Matchers with OptionVal
       today = Today
     ).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "a details response naming none of the films asked" should "be asked once more, not taken as films without credits" in {
     // Landmark, 2026-09-29: three venues' whole `movies?ids=` batches came back 200 but unparseable,

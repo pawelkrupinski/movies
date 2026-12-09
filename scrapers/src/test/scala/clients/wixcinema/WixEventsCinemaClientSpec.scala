@@ -16,14 +16,13 @@ import scala.jdk.CollectionConverters.*
  * Replays the REAL events data of Empire Cinema Sandwich's Wix home page (2026-12-04): its `wix-warmup-data` events, each
  * without its registration and calendar settings, and the page's nine TicketSource links. NEVER hits the network.
  */
-class WixEventsCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class WixEventsCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val origin = "https://www.empiresandwich.co.uk"
   private val http  = new AskedHttpFetch("wixcinema")
   private val asked = http.asked
-  private val films: Seq[CinemaMovie] = new WixEventsCinemaClient(http, origin, UkRoster("EmpireCinemaSandwich"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
+  protected val films: Seq[CinemaMovie] = new WixEventsCinemaClient(http, origin, UkRoster("EmpireCinemaSandwich"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "Empire Cinema Sandwich" should "read the whole programme off one request" in {
     asked.asScala.toSeq shouldBe Seq(origin)

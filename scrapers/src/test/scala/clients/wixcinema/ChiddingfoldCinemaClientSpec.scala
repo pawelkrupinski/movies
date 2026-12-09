@@ -17,14 +17,13 @@ import scala.jdk.CollectionConverters.*
  * "What's On" cards, and the two films' Wix event pages cut to their `wix-warmup-data` event (without registration and calendar
  * settings). NEVER hits the network.
  */
-class ChiddingfoldCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class ChiddingfoldCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val origin = "https://www.chiddingfoldcinema.com"
   private val http  = new AskedHttpFetch("wixcinema")
   private val asked = http.asked
-  private val films: Seq[CinemaMovie] = new ChiddingfoldCinemaClient(http, origin, UkRoster("ChiddingfoldVillageHallCinema"), () => Instant.parse("2026-12-06T10:00:00Z")).fetch()
+  protected val films: Seq[CinemaMovie] = new ChiddingfoldCinemaClient(http, origin, UkRoster("ChiddingfoldVillageHallCinema"), () => Instant.parse("2026-12-06T10:00:00Z")).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "Chiddingfold Village Hall Cinema" should "read the home page once and each film's event page once" in {
     asked.asScala.toSeq shouldBe Seq(origin, s"$origin/events/pressure", s"$origin/events/truth-treason")

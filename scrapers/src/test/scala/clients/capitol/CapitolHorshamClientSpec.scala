@@ -17,14 +17,13 @@ import scala.jdk.CollectionConverters.*
  * 71 events (five screenings or stage shows beside a stage show), and five event pages with their scripts, styles and
  * comments removed. NEVER hits the network.
  */
-class CapitolHorshamClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class CapitolHorshamClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val origin = "https://www.thecapitolhorsham.com"
   private val http  = new AskedHttpFetch("capitol")
   private val asked = http.asked
-  private val films: Seq[CinemaMovie] = new CapitolHorshamClient(http, origin, UkRoster("CapitolHorsham"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
+  protected val films: Seq[CinemaMovie] = new CapitolHorshamClient(http, origin, UkRoster("CapitolHorsham"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "The Capitol Horsham" should "ask the API once and each screening's page once, never a stage show's, never a day" in {
     asked.asScala.toSeq.head should startWith (s"$origin/wp-json/wp/v2/events")

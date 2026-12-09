@@ -16,14 +16,13 @@ import scala.jdk.CollectionConverters.*
  * Replays REAL captured answers of Leigh Film Factory's own site (2026-12-04): the box office's two pages trimmed to five of
  * their 18 films, one of them sold out with no day on sale, and the pages of four of them, scripts, styles and comments removed. NEVER hits the network.
  */
-class LeighFilmFactoryClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class LeighFilmFactoryClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val origin = "https://www.leighfilmfactory.com"
   private val http  = new AskedHttpFetch("leigh")
   private val asked = http.asked
-  private val films: Seq[CinemaMovie] = new LeighFilmFactoryClient(http, origin, UkRoster("LeighFilmFactory"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
+  protected val films: Seq[CinemaMovie] = new LeighFilmFactoryClient(http, origin, UkRoster("LeighFilmFactory"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "Leigh Film Factory" should "ask each box office page once and each film's page once, never a day" in {
     asked.asScala.toSeq.take(2) shouldBe Seq(s"$origin/bo.php?cat=all", s"$origin/bo.php?page=2")

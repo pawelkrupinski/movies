@@ -16,14 +16,13 @@ import scala.jdk.CollectionConverters.*
  * Replays a REAL captured home page of The Fullarton's own site (2026-12-04), trimmed to six of its 22 event cards, scripts and
  * styles removed. NEVER hits the network.
  */
-class FullartonClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class FullartonClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val origin = "https://thefullarton.co.uk"
   private val http  = new AskedHttpFetch("fullarton")
   private val asked = http.asked
-  private val films: Seq[CinemaMovie] = new FullartonClient(http, origin, UkRoster("TheFullartonCastleDouglas"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
+  protected val films: Seq[CinemaMovie] = new FullartonClient(http, origin, UkRoster("TheFullartonCastleDouglas"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "The Fullarton" should "read the whole programme off one request, however many films or days" in {
     asked.asScala.toSeq shouldBe Seq(origin)

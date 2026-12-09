@@ -16,15 +16,14 @@ import scala.jdk.CollectionConverters.*
  * The Avenue, Belfast, moved off the retired flicks.co.uk onto its own cinema page, replayed from a REAL capture (2026-12-07) with its
  * scripts, styles and comments removed, and Focker-In-Law's own page for the director and genres. NEVER hits the network.
  */
-class AvenueBelfastSpec extends AnyFlatSpec with Matchers with OptionValues {
+class AvenueBelfastSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://www.theavenuecinema.com"
   private val http  = new AskedHttpFetch("avenue-belfast")
   private val asked = http.asked
   private def client(now: String) = new AvenueBelfastClient(http, base, UkRoster("TheAvenueCinemaBelfast"), () => Instant.parse(now))
   private val scraper = client("2026-12-07T10:00:00Z")
-  private val films: Seq[CinemaMovie] = scraper.fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = scraper.fetch()
 
   "The Avenue's cinema page" should "be one request, however many films and days" in {
     asked.asScala.toSeq shouldBe Seq(s"$base/cinemas/belfast")

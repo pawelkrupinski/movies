@@ -17,14 +17,13 @@ import scala.jdk.CollectionConverters.*
  * events pages and the page of each film they link, each cut to its `main` and its JSON-LD (scripts, styles, head and footer
  * removed, nothing else altered). NEVER hits the network.
  */
-class HolyheadCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class HolyheadCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val at    = Instant.parse("2026-12-05T09:00:00Z")
   private val site  = "https://www.holyheadcinema.co.uk"
   private val http  = new AskedHttpFetch("holyhead-cinema")
   private val asked = http.asked
-  private val films: Seq[CinemaMovie] = new HolyheadCinemaClient(http, site, UkRoster("EmpireCinemaHolyhead"), () => at).fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = new HolyheadCinemaClient(http, site, UkRoster("EmpireCinemaHolyhead"), () => at).fetch()
 
   "the Empire Holyhead" should "read its three listing pages and the page of each film they link, once each" in {
     val requests = asked.asScala.toSeq.map(_.stripPrefix(site))

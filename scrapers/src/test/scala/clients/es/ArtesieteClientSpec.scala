@@ -16,15 +16,14 @@ import java.time.{LocalDate, LocalDateTime}
  * `:fullsessionsinfo` prop the parser reads (the page's other props carry the
  * chain's back-office credentials and are never checked in).
  */
-class ArtesieteClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class ArtesieteClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val LaTorre: Cinema =
     SpanishRoster.theaterIdByCinema.collectFirst { case (c, RecordArtesiete.TheaterId) => c }.value
 
-  private val films: Seq[CinemaMovie] =
+  protected val films: Seq[CinemaMovie] =
     new ArtesieteClient(new FakeHttpFetch("artesiete", strict = true), RecordArtesiete.Page, LaTorre).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "fetch" should "turn the page's sessions into one row per film, every row on the venue" in {
     films should have size 19

@@ -16,15 +16,14 @@ import scala.jdk.CollectionConverters.*
  * Broadway Cinema & Theatre, Letchworth, moved off the retired flicks.co.uk onto its own site, replayed from a REAL capture (2026-12-07,
  * the what's-on page and every day its date list names, then one film's page) with scripts, styles and comments removed. NEVER hits the network.
  */
-class BroadwayLetchworthSpec extends AnyFlatSpec with Matchers with OptionValues {
+class BroadwayLetchworthSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://www.broadway-letchworth.com"
   private val http  = new AskedHttpFetch("broadway-letchworth")
   private val asked = http.asked
   private def client(now: String) = new BroadwayLetchworthClient(http, base, UkRoster("BroadwayLetchworth"), () => Instant.parse(now))
   private val scraper = client("2026-12-07T10:00:00Z")
-  private val films: Seq[CinemaMovie] = scraper.fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = scraper.fetch()
 
   "Broadway's scrape" should "ask the what's-on page and one page for each other day of its date list, never a blind walk" in {
     val days = asked.asScala.toSeq

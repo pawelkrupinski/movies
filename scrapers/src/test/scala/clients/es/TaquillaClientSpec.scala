@@ -17,7 +17,7 @@ import java.time.{LocalDate, LocalDateTime}
  * (`/json2/search/events?t10d=<day>`), each cut to the fields the parser reads.
  * `today` is pinned to the capture date, the day window's start.
  */
-class TaquillaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class TaquillaClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val Today = LocalDate.of(2026, 10, 12)
   private val Ingenio: Cinema =
@@ -26,9 +26,8 @@ class TaquillaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   private def client(today: LocalDate = Today) =
     new TaquillaClient(new FakeHttpFetch("taquilla", strict = true), RecordTaquilla.Venue, Ingenio, today = today)
 
-  private val films: Seq[CinemaMovie] = client().fetch()
+  protected val films: Seq[CinemaMovie] = client().fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "planChunks" should "be every day the venue's calendar sells, advance sales months out included" in {
     val days = client().planChunks()

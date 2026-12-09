@@ -16,14 +16,13 @@ import scala.jdk.CollectionConverters.*
  * The Village Picture House, Cuddington, moved off the retired flicks.co.uk onto the village's own cinema page, replayed from a REAL
  * capture (2026-12-07) with its scripts, styles and comments removed. NEVER hits the network.
  */
-class VillagePictureHouseCuddingtonSpec extends AnyFlatSpec with Matchers with OptionValues {
+class VillagePictureHouseCuddingtonSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://cuddingtonvillage.com"
   private val http  = new AskedHttpFetch("village-picture-house-cuddington")
   private val asked = http.asked
   private def client(now: String) = new VillagePictureHouseCuddingtonClient(http, base, UkRoster("VillagePictureHouseCuddington"), () => Instant.parse(now))
-  private val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
 
   "The Village Picture House's page" should "be one request, however many films" in {
     asked.asScala.toSeq shouldBe Seq(s"$base/cinema")

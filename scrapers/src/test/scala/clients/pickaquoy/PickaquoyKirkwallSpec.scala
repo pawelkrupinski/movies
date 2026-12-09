@@ -16,15 +16,14 @@ import scala.jdk.CollectionConverters.*
  * The Phoenix Cinema, Kirkwall, moved off the retired flicks.co.uk onto the Pickaquoy Centre's own What's on page, replayed from a REAL
  * capture (2026-12-07) with its scripts and styles removed, and one film's page (The Royal Ballet: The Nutcracker). NEVER hits the network.
  */
-class PickaquoyKirkwallSpec extends AnyFlatSpec with Matchers with OptionValues {
+class PickaquoyKirkwallSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://www.pickaquoy.co.uk"
   private val http  = new AskedHttpFetch("pickaquoy-kirkwall")
   private val asked = http.asked
   private def client(now: String) = new PickaquoyKirkwallClient(http, base, UkRoster("PhoenixKirkwallOkneyIslands"), () => Instant.parse(now))
   private val scraper = client("2026-12-07T10:00:00Z")
-  private val films: Seq[CinemaMovie] = scraper.fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = scraper.fetch()
 
   "The Pickaquoy What's on page" should "be one request, however many films and days" in {
     asked.asScala.toSeq shouldBe Seq(s"$base/cinema/whats-on")

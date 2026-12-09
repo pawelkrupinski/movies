@@ -17,7 +17,7 @@ import scala.jdk.CollectionConverters.*
  * (`tickettailor.com/events/gscimax`), replayed from REAL captures (2026-12-06): the organiser's list, each of its eight events' page
  * and `/select-date` page, with their scripts, styles and comments removed. NEVER hits the network.
  */
-class ImaxGlasgowSpec extends AnyFlatSpec with Matchers with OptionValues {
+class ImaxGlasgowSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val at   = Instant.parse("2026-12-06T10:00:00Z")
   private val base = "https://www.tickettailor.com/events/gscimax"
@@ -25,8 +25,7 @@ class ImaxGlasgowSpec extends AnyFlatSpec with Matchers with OptionValues {
   private val http  = new AskedHttpFetch("ticket-tailor")
   private val asked = http.asked
   private def client(now: Instant = at) = new TicketTailorClient(http, base, UkRoster("IMAXAtGlasgowScienceCentre"), () => now)
-  private val films: Seq[CinemaMovie] = client().fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = client().fetch()
 
   "The IMAX's Ticket Tailor page" should "be the list once, then each event's days and page once, never a request for a day" in {
     val requests = asked.asScala.toSeq

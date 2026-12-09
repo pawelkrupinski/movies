@@ -20,7 +20,7 @@ import java.time.{LocalDate, LocalDateTime}
  * which blanks only the inlined base64 poster JPEGs. `today` is pinned to the
  * capture date because the client's far-date bound is relative to it.
  */
-class OcineClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class OcineClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val Today = LocalDate.of(2026, 9, 25)
   private val Girona: Cinema =
@@ -28,9 +28,8 @@ class OcineClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private def clientOn(fixtures: HttpFetch) = new OcineClient(fixtures, "tickets.ocinegirona.es", Girona, today = Today)
 
-  private val films: Seq[CinemaMovie] = clientOn(new FakeHttpFetch("ocine")).fetch()
+  protected val films: Seq[CinemaMovie] = clientOn(new FakeHttpFetch("ocine")).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "fetch" should "turn every film with a screening on sale into one row" in {
     // 28 films on the cartelera; the 6 announced releases with nothing on sale

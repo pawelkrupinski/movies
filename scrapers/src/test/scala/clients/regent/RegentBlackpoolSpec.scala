@@ -16,14 +16,13 @@ import scala.jdk.CollectionConverters.*
  * The Regent, Blackpool, moved off the retired flicks.co.uk onto its own cinema page, replayed from a REAL capture (2026-12-06) with
  * its scripts, styles, headers and comments removed. NEVER hits the network.
  */
-class RegentBlackpoolSpec extends AnyFlatSpec with Matchers with OptionValues {
+class RegentBlackpoolSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://theregentblackpool.co.uk"
   private val http  = new AskedHttpFetch("regent-blackpool")
   private val asked = http.asked
   private def client(now: String) = new RegentBlackpoolClient(http, base, UkRoster("RegentBlackpool"), () => Instant.parse(now))
-  private val films: Seq[CinemaMovie] = client("2026-12-06T10:00:00Z").fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = client("2026-12-06T10:00:00Z").fetch()
 
   "The Regent's cinema page" should "be one request" in {
     asked.asScala.toSeq shouldBe Seq(s"$base/cinema")

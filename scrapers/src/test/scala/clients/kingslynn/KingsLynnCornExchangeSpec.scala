@@ -17,15 +17,14 @@ import scala.jdk.CollectionConverters.*
  * what's-on list's two pages (cut to the eight cards read here, the second keeping its end marker) and those eight event pages with
  * their styles and scripts removed. NEVER hits the network.
  */
-class KingsLynnCornExchangeSpec extends AnyFlatSpec with Matchers with OptionValues {
+class KingsLynnCornExchangeSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://kingslynncornexchange.co.uk"
   private val http  = new AskedHttpFetch("kings-lynn-corn-exchange", postRecord = (url, body, contentType) => Some(s"POST $url $body $contentType"))
   private val asked = http.asked
   private val cinema = UkRoster("CornExchangeCinemaKingSLynn")
   private def client(now: String) = new KingsLynnCornExchangeClient(http, base, cinema, () => Instant.parse(now))
-  private val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
 
   "The Corn Exchange's site" should "be the list's pages until the one that ends it, then one page an event, never a request a day" in {
     val form = "application/x-www-form-urlencoded"

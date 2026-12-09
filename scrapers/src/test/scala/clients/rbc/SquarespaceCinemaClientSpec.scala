@@ -17,14 +17,13 @@ import scala.jdk.CollectionConverters.*
  * trimmed to ten of its 35 upcoming events and, of each, the fields the reader uses (the page blocks cut to the one script that names
  * the TicketSource shop). NEVER hits the network.
  */
-class SquarespaceCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class SquarespaceCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val origin = "https://rbcfilmtheatre.co.uk"
   private val http  = new AskedHttpFetch("rbc")
   private val asked = http.asked
-  private val films: Seq[CinemaMovie] = new SquarespaceCinemaClient(http, origin, "/all-listings", UkRoster("RobertBurnsCentreFilmTheatre"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
+  protected val films: Seq[CinemaMovie] = new SquarespaceCinemaClient(http, origin, "/all-listings", UkRoster("RobertBurnsCentreFilmTheatre"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "The Robert Burns Centre" should "read the whole programme off one request" in {
     asked.asScala.toSeq shouldBe Seq(s"$origin/all-listings?format=json")

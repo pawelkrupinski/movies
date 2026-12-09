@@ -18,7 +18,7 @@ import scala.jdk.CollectionConverters.*
  * of the app's event search (2026-12-07; the answer's six Beau Cinema screenings, the Frossard Theatre's Elf and three theatre shows
  * of its 49 records). NEVER hits the network.
  */
-class BeauSejourGuernseySpec extends AnyFlatSpec with Matchers with OptionValues {
+class BeauSejourGuernseySpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://sogscuba.gov.gg/stellar3"
   private val asked = new ConcurrentLinkedQueue[String]
@@ -27,8 +27,7 @@ class BeauSejourGuernseySpec extends AnyFlatSpec with Matchers with OptionValues
   }
   private val cinema = UkRoster("BeauSejourLeisureCentreGuernsey")
   private def client(now: String) = new Stellar3CinemaClient(http, base, "Beau Cinema", cinema, () => Instant.parse(now))
-  private val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
 
   "The Beau Sejour box office" should "be one event search, never a request a film or a day" in {
     asked.asScala.toSeq shouldBe Seq(s"POST $base/stellar3_cruds/crudS3Api.php")

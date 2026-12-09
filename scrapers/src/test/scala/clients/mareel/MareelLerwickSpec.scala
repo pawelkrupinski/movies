@@ -17,15 +17,14 @@ import scala.jdk.CollectionConverters.*
  * Film category's page, the Film folder's list answer (cut to the films captured here and three of the box office's other folders) and
  * five film pages (Ebenezer, Elf, The Cat in the Hat, La Bola Negra, Fjord) with their styles and scripts removed. NEVER hits the network.
  */
-class MareelLerwickSpec extends AnyFlatSpec with Matchers with OptionValues {
+class MareelLerwickSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://tickets.shetlandarts.org"
   private val http  = new AskedHttpFetch("mareel-lerwick", postRecord = (url, body, _) => Some(s"POST $url $body"))
   private val asked = http.asked
   private val cinema = UkRoster("MareelLerwickShetlandIslands")
   private def client(now: String) = new MonadBoxOfficeClient(http, base, "/sales/categories/film", cinema, () => Instant.parse(now))
-  private val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
 
   "The Mareel box office" should "be the category page, one list call and one page a film, never a request a day" in {
     asked.asScala.toSeq.sorted shouldBe Seq(

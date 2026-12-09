@@ -16,7 +16,7 @@ import scala.jdk.CollectionConverters.*
  * Tower Mill, Heart of Hawick, moved off the retired flicks.co.uk onto Live Borders' own Digitickets portal, replayed from REAL captures
  * (2026-12-07): the Films category's page and the nine event pages it links, with their styles and scripts removed. NEVER hits the network.
  */
-class TowerMillHawickSpec extends AnyFlatSpec with Matchers with OptionValues {
+class TowerMillHawickSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base     = "https://liveborders.digitickets.co.uk"
   private val category = "/category/62476?branches.branchID=3567"
@@ -24,8 +24,7 @@ class TowerMillHawickSpec extends AnyFlatSpec with Matchers with OptionValues {
   private val asked = http.asked
   private val cinema = UkRoster("TowerMillHeartOfHawick")
   private def client(now: String) = new DigiticketsCinemaClient(http, base, category, cinema, () => Instant.parse(now))
-  private val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
 
   "The Live Borders portal" should "be the category's page and one page an event, under the branch it was asked for" in {
     asked.asScala.toSeq.sorted shouldBe (Seq(s"$base$category") ++ Seq(83996, 83998, 84005, 84006, 84020, 84022, 84023, 84026, 84708).map(id => s"$base/event-tickets/$id?catID=62476&branches.branchID=3567")).sorted

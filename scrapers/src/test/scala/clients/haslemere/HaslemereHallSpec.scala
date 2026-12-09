@@ -17,15 +17,14 @@ import scala.jdk.CollectionConverters.*
  * the Cinema genre's page, its list answer and the six film pages (two with one screening, four with several), with their styles and
  * scripts removed. NEVER hits the network.
  */
-class HaslemereHallSpec extends AnyFlatSpec with Matchers with OptionValues {
+class HaslemereHallSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://www.haslemerehall.co.uk"
   private val http  = new AskedHttpFetch("haslemere-hall", postRecord = (url, body, _) => Some(s"POST $url $body"))
   private val asked = http.asked
   private val cinema = UkRoster("HaslemereHallCinema")
   private def client(now: String) = new MonadBoxOfficeClient(http, base, "/sales/genres/cinema", cinema, () => Instant.parse(now))
-  private val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
 
   "The Haslemere Hall box office" should "be the category page, one list call and one page a film, never a request a day" in {
     asked.asScala.toSeq.sorted shouldBe Seq(

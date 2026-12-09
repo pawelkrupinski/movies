@@ -16,14 +16,13 @@ import scala.jdk.CollectionConverters.*
  * Replays REAL captured answers of the Sherborne Cinema's own site (2026-12-04): the programme trimmed to three of its 27 days,
  * and the film-info page with its scripts, styles and comments removed. NEVER hits the network.
  */
-class SherborneCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class SherborneCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val origin = "https://www.sherbornecinema.co.uk"
   private val http  = new AskedHttpFetch("sherborne")
   private val asked = http.asked
-  private val films: Seq[CinemaMovie] = new SherborneCinemaClient(http, origin, UkRoster("SherborneCinemaGloucester"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
+  protected val films: Seq[CinemaMovie] = new SherborneCinemaClient(http, origin, UkRoster("SherborneCinemaGloucester"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "The Sherborne Cinema" should "ask the programme and the film-info page once each, however many days and films" in {
     asked.asScala.toSeq shouldBe Seq(s"$origin/programme", s"$origin/film-info")

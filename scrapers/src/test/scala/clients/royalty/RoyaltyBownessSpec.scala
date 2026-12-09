@@ -16,14 +16,13 @@ import scala.jdk.CollectionConverters.*
  * The Royalty, Bowness-on-Windermere, moved off the retired flicks.co.uk onto its own films page, replayed from a REAL capture
  * (2026-12-07) with its scripts, styles and comments removed. NEVER hits the network.
  */
-class RoyaltyBownessSpec extends AnyFlatSpec with Matchers with OptionValues {
+class RoyaltyBownessSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://www.theroyaltybowness.co.uk"
   private val http  = new AskedHttpFetch("royalty-bowness")
   private val asked = http.asked
   private def client(now: String) = new RoyaltyBownessClient(http, base, UkRoster("RoyaltyBownessOnWindemere"), () => Instant.parse(now))
-  private val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
 
   "The Royalty's films page" should "be one request, however many films and days" in {
     asked.asScala.toSeq shouldBe Seq(s"$base/films/")

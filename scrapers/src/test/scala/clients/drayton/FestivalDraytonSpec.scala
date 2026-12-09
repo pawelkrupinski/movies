@@ -16,14 +16,13 @@ import scala.jdk.CollectionConverters.*
  * The Festival Drayton Centre moved off the retired flicks.co.uk onto its own site, replayed from REAL captures (2026-12-07: the cinema page
  * and each film it links) with scripts, styles and comments removed. NEVER hits the network.
  */
-class FestivalDraytonSpec extends AnyFlatSpec with Matchers with OptionValues {
+class FestivalDraytonSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://www.festivaldraytoncentre.com"
   private val http  = new AskedHttpFetch("festival-drayton")
   private val asked = http.asked
   private def client(now: String) = new FestivalDraytonClient(http, base, UkRoster("FestivalDraytonCentre"), () => Instant.parse(now))
-  private val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
 
   "The Festival Drayton Centre's scrape" should "be the cinema page and one request for each film it links, never one for a day" in {
     val requests = asked.asScala.toSeq

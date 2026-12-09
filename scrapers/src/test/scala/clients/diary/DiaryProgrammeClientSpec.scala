@@ -16,14 +16,13 @@ import scala.jdk.CollectionConverters.*
  * Replays REAL captured answers of the Star and Shadow Cinema's own site (2026-12-04): the film programme trimmed to six of its
  * 29 events, and those six event pages with their scripts, styles and comments removed. NEVER hits the network.
  */
-class DiaryProgrammeClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class DiaryProgrammeClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val origin = "https://starandshadow.org.uk"
   private val http  = new AskedHttpFetch("diary")
   private val asked = http.asked
-  private val films: Seq[CinemaMovie] = new DiaryProgrammeClient(http, origin, UkRoster("StarAndShadowCinemaNewcastle"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
+  protected val films: Seq[CinemaMovie] = new DiaryProgrammeClient(http, origin, UkRoster("StarAndShadowCinemaNewcastle"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "The Star and Shadow" should "ask the film programme once and each event's page once, never a day" in {
     asked.asScala.toSeq.head shouldBe s"$origin/programme/view/film/"
