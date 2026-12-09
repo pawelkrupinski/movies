@@ -68,6 +68,14 @@ def own_changes(changes: Sequence[Mapping[str, Any]], cwd: str, resolve: Callabl
     return [c for c in changes if isinstance(c.get("worktree"), str) and inside(here, resolve(c["worktree"]))]
 
 
+def open_change_verdict(change: Mapping[str, Any], now: float) -> Verdict:
+    """The verdict for one open change of this worktree: block, unless it is past the bound."""
+    when = submitted_at(change)
+    if when is not None and now - when > MAX_CHANGE_SECONDS:
+        return Verdict(False, f"change {change.get('id')} is over 3 h old: allowing the stop")
+    return Verdict(True, f"your change {change.get('id')} is still {change.get('state')}. " + ADVICE.format(id=change.get("id")))
+
+
 def decide(state: Optional[Mapping[str, Any]], cwd: str, now: float,
            resolve: Callable[[str], str] = lambda path: path) -> Verdict:
     """Block only a change in `cwd`'s worktree that is open, recent and tracked by a live agentctl."""
@@ -78,12 +86,8 @@ def decide(state: Optional[Mapping[str, Any]], cwd: str, now: float,
     changes = state.get("changes")
     mine = own_changes(changes if isinstance(changes, list) else [], cwd, resolve)
     for change in mine:
-        when = submitted_at(change)
-        age = 0.0 if when is None else now - when
         if change.get("state") in BLOCKING_STATES:
-            if age > MAX_CHANGE_SECONDS:
-                return Verdict(False, f"change {change.get('id')} is over 3 h old: allowing the stop")
-            return Verdict(True, f"your change {change.get('id')} is still {change.get('state')}. " + ADVICE.format(id=change.get("id")))
+            return open_change_verdict(change, now)
     waiting = [c for c in mine if c.get("state") == "waiting"]
     if waiting:
         return Verdict(False, f"change {waiting[0].get('id')} waits on a red main and lands by itself: allowing the stop")
