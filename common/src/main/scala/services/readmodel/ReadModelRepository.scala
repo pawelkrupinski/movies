@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.{CityScreening, ResolvedMovie}
+import models.{CardId, CityScreening, ResolvedMovie}
 
 /**
  * A live change-stream subscription. `live` reports whether the stream is still
@@ -26,7 +26,7 @@ final case class StreamCheckpoint(value: Long)
  * so [[ReadModelReader.findAllScreeningRefs]] projects them server-side instead of
  * decoding the whole `web_screenings` corpus (6k+ documents) onto the heap.
  */
-final case class ScreeningRef(_id: String, filmId: String) {
+final case class ScreeningRef(_id: String, filmId: CardId) {
   /** The city the row is filed under, read back off its `_id` — `<card>|<city>|<cinema>`, the card
    *  being the film id or `<film>~<variant>` (`ReadModelProjection.screeningId`). A film id may
    *  itself hold a `|` (a legacy `title|year` id), so the city is found AFTER the film id, never by
@@ -39,17 +39,17 @@ final case class ScreeningRef(_id: String, filmId: String) {
 
   /** (card, city, venue) off `<card>|<city>|<venue>`. */
   private def parts: Option[(String, String, String)] =
-    Option.when(_id.startsWith(filmId))(_id.substring(filmId.length)).flatMap { rest =>
+    Option.when(_id.startsWith(filmId.value))(_id.substring(filmId.value.length)).flatMap { rest =>
       val afterCard = rest.indexOf('|')
       val end       = if (afterCard < 0) -1 else rest.indexOf('|', afterCard + 1)
       Option.when(end > afterCard + 1)(
-        (filmId + rest.substring(0, afterCard), rest.substring(afterCard + 1, end), rest.substring(end + 1)))
+        (filmId.value + rest.substring(0, afterCard), rest.substring(afterCard + 1, end), rest.substring(end + 1)))
     }
 }
 
 /** What the share-card janitor needs of one `web_movies` document: the card it points at — so it
  *  can tell which films' files are still referenced without decoding the whole film. */
-final case class ShareCardRef(filmId: String, shareCard: Option[String])
+final case class ShareCardRef(filmId: CardId, shareCard: Option[String])
 
 /** One card as the read model holds it: its `web_movies` document (None when there is none) and
  *  every `web_screenings` row filed under its id. */
@@ -115,7 +115,7 @@ trait ReadModelReader {
    *  payload. Default derives from [[findAllMovies]] (fine for the in-memory
    *  store); the Mongo store projects `{_id}` so the worker's 30-min reconcile
    *  never decodes the whole `web_movies` collection just to diff ids. */
-  def findAllMovieIdsChecked(): tools.ReadOutcome[Seq[String]] = tools.ReadOutcome.Answered(findAllMovies().map(_._id))
+  def findAllMovieIdsChecked(): tools.ReadOutcome[Seq[CardId]] = tools.ReadOutcome.Answered(findAllMovies().map(_._id))
 
   /** The (`_id`, `filmId`) of every read-model screening — the prune deletes a
    *  screening whose `filmId` is no longer live and reads no other field. Default
@@ -137,7 +137,7 @@ trait ReadModelReader {
    *  "no such card" (that is an answer: a card with no movie and no rows). The default
    *  derives from the whole-collection reads (fine for the in-memory store); the Mongo reader
    *  makes two reads by `_id`. */
-  def findCard(id: String): tools.ReadOutcome[StoredCard] =
+  def findCard(id: CardId): tools.ReadOutcome[StoredCard] =
     tools.ReadOutcome.Answered(StoredCard(findAllMovies().find(_._id == id), findAllScreenings().filter(_.filmId == id)))
 
   /** The server-side document counts — the backstop's drift check — failed when the count could
@@ -149,7 +149,7 @@ trait ReadModelReader {
    *  store could not be asked, which is not "start now": a watch's cursor opens asynchronously, so
    *  "now" is whenever the store answers again — past any write made before then. */
   def streamCheckpoint(): tools.ReadOutcome[StreamCheckpoint]
-  def watchMovies(onUpsert: ResolvedMovie => Unit, onDelete: String => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription]
+  def watchMovies(onUpsert: ResolvedMovie => Unit, onDelete: CardId => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription]
   /** Delivers each row as the web serves it ([[ServedScreening]]): its only consumer is the web's model. */
   def watchScreenings(onUpsert: CityScreening => Unit, onDelete: String => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription]
   def close(): Unit
@@ -168,7 +168,7 @@ trait ReadModelReader {
 trait ReadModelWriter {
   def enabled: Boolean
   def upsertMovie(m: ResolvedMovie): Unit
-  def deleteMovie(id: String): Unit
+  def deleteMovie(id: CardId): Unit
   def upsertScreening(s: CityScreening): Unit
   /** Each of `screenings` upserted — in one write where the store can make it one: a card's
    *  screenings are written together (a wide US release has one per city), and a round trip

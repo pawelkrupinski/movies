@@ -8,7 +8,7 @@ import tools.SpecTimeouts
 
 import services.movies.ListedShowtimes
 
-import models.{CityScreening, MovieRecord, ResolvedMovie, ResolvedRatings, Showtime, SourceData}
+import models.{CardId, CityScreening, MovieRecord, ResolvedMovie, ResolvedRatings, Showtime, SourceData}
 import org.mongodb.scala.{Document, MongoDatabase, SingleObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -76,14 +76,14 @@ class ChangeStreamMalformedDocumentIntegrationSpec extends AnyFlatSpec with Matc
       n => { slots.upsertSlot(FilmId(s"film$n"), "Cinema", SourceData(title = Some(s"Valid $n")), _root_.tools.SpecClock.PinnedInstant); s"film$n" }
     }(Document("_id" -> "__malformed__"))
 
-  private def film(id: String) = ResolvedMovie(_id = id, title = id, originalTitle = None, posterUrl = None,
+  private def film(id: String) = ResolvedMovie(_id = CardId(id), title = id, originalTitle = None, posterUrl = None,
     fallbackPosterUrls = Nil, runtimeMinutes = None, releaseYear = None, genres = Nil, countries = Nil, directors = Nil,
     cast = Nil, synopsis = None, trailerUrls = Nil, ratings = ResolvedRatings(None, None, None, "", None, "", None, ""),
     weightedRating = 0.0)
 
   "the web_movies change stream" should "deliver a valid film after a document it cannot decode" in
     survives(MongoReadModelRepository.MoviesCollection) { (db, failures) => seen =>
-      new MongoReadModelRepository(Some(db), decodeFailures = failures, stopwatch = _root_.tools.Stopwatch.System).watchMovies(m => seen(m._id), _ => (), None).get
+      new MongoReadModelRepository(Some(db), decodeFailures = failures, stopwatch = _root_.tools.Stopwatch.System).watchMovies(m => seen(m._id.value), _ => (), None).get
     } { db =>
       val readModel = new MongoReadModelRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
       n => { readModel.upsertMovie(film(s"film$n")); s"film$n" }
@@ -95,7 +95,7 @@ class ChangeStreamMalformedDocumentIntegrationSpec extends AnyFlatSpec with Matc
     } { db =>
       val readModel = new MongoReadModelRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
       n => {
-        readModel.upsertScreening(CityScreening(_id = s"screening$n", filmId = "film", city = "poznan", cinema = "Cinema",
+        readModel.upsertScreening(CityScreening(_id = s"screening$n", filmId = CardId("film"), city = "poznan", cinema = "Cinema",
           filmUrl = None, showtimes = Nil))
         s"screening$n"
       }

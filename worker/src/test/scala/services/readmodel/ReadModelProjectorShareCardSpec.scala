@@ -17,18 +17,18 @@ class ReadModelProjectorShareCardSpec extends AnyFlatSpec with Matchers {
 
   /** The ledger as the projection sees it: which cards exist is set by the spec. */
   private final class ScriptedLedger extends ShareCardLedger {
-    var cards     = Map.empty[String, String]
-    val requested = scala.collection.mutable.Buffer.empty[(String, Instant)]
-    val projected = scala.collection.mutable.Buffer.empty[String]
-    val landed    = scala.collection.mutable.Buffer.empty[String]
+    var cards     = Map.empty[CardId, String]
+    val requested = scala.collection.mutable.Buffer.empty[(CardId, Instant)]
+    val projected = scala.collection.mutable.Buffer.empty[CardId]
+    val landed    = scala.collection.mutable.Buffer.empty[CardId]
     def current(movie: ResolvedMovie): Option[String]      = cards.get(movie._id)
     def readyToPublish(movie: ResolvedMovie): Boolean      = cards.contains(movie._id)
     def requestFirstCard(movie: ResolvedMovie, until: Instant): Unit = requested += (movie._id -> until)
-    def onPendingCardLanded(filmId: String): Unit          = landed += filmId
+    def onPendingCardLanded(filmId: CardId): Unit          = landed += filmId
     def onProjected(movie: ResolvedMovie): Unit = projected += movie._id
     def onUnscreened(movie: ResolvedMovie): Unit = projected += movie._id
-    val retired = scala.collection.mutable.Buffer.empty[String]
-    def onRetired(filmId: String): Unit                    = retired += filmId
+    val retired = scala.collection.mutable.Buffer.empty[CardId]
+    def onRetired(filmId: CardId): Unit                    = retired += filmId
   }
 
   private def slot(screened: Boolean) = SourceData(title = Some("Foo"), releaseYear = Some(2024), filmUrl = Some("https://mk/foo"),
@@ -41,13 +41,13 @@ class ReadModelProjectorShareCardSpec extends AnyFlatSpec with Matchers {
     val ledger     = new ScriptedLedger
     val readModel  = new InMemoryReadModelRepository()
     val projector  = ReadModelProjector(repository, readModel, readModel, shareCardGate = new ShareCardGate(ledger, settings.ShareCardFirstHold(2.minutes)), stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = clock)
-    def upsert(rating: Double, screened: Boolean = true): String = {
+    def upsert(rating: Double, screened: Boolean = true): CardId = {
       repository.upsert("Foo", Some(2024), record(rating, screened))
       val row = repository.findAll().head
       projector.onMovieUpsert(row)
       ReadModelProjection.filmId(row)
     }
-    def published(id: String): Option[ResolvedMovie] = readModel.findAllMovies().find(_._id == id)
+    def published(id: CardId): Option[ResolvedMovie] = readModel.findAllMovies().find(_._id == id)
   }
 
   "A new film" should "not be published before its share card exists" in new Setup {

@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import tools.{ScratchDirectories, TempDirectories}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -38,7 +40,7 @@ class PosterColourSpaceSpec extends AnyFlatSpec with Matchers with ScratchDirect
     }
     val series = new ShareCardMetrics.Series(Seq("pl"), new io.prometheus.metrics.model.registry.PrometheusRegistry)
     val store = tempStore(tempDirectory)
-    val loaded = new ShareCardPosters(store, download, shrinker, series.forCountry("pl"), _root_.tools.SpecStopwatch.Frozen).load("f1", Seq(broken, good))
+    val loaded = new ShareCardPosters(store, download, shrinker, series.forCountry("pl"), _root_.tools.SpecStopwatch.Frozen).load(CardId("f1"), Seq(broken, good))
     loaded.map(_._1) shouldBe Some(good)
     series.posterFetchCount("pl", PosterFailure.EncodeError) shouldBe 1
   }

@@ -1,5 +1,6 @@
 package integration
 
+import models.CardId
 import models.StoredMovieRecord
 
 import services.movies.SingleCountryNormalizer.titleNormalizer
@@ -43,7 +44,7 @@ class UnreadyRoundTripProjectionIntegrationSpec extends AnyFlatSpec with Matcher
         tmdbAttempt = Some(TmdbAttempt("fingerprint", at)),
         data = Map[Source, SourceData](KinoMuranow -> SourceData(title = Some(title), showtimes = Seq(Showtime(when, None)))))
       def served: Boolean =
-        readModel.findAllMovieIdsChecked().required.contains(id) && readModel.findAllScreenings().exists(_.filmId == id)
+        readModel.findAllMovieIdsChecked().required.contains(CardId(id)) && readModel.findAllScreenings().exists(_.filmId == CardId(id))
 
       val projecting = repository.watchUpserts(projector.onMovieUpsert)
       projecting should not be empty

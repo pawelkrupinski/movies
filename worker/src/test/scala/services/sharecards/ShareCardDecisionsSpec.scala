@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.OptionValues
 import org.scalatest.matchers.should.Matchers
@@ -14,7 +16,7 @@ import services.tasktypes.TaskType
 
 /** The pure decisions of the share-card package, each away from the effects it used to be mixed with. */
 class ShareCardDecisionsSpec extends AnyFlatSpec with Matchers with OptionValues {
-  private def inputs(id: String = "a") = ShareCardInputs(id, "pl", id, None, Nil, Seq("p"), None, None, None, None, None, None, "h")
+  private def inputs(id: String = "a") = ShareCardInputs(CardId(id), "pl", id, None, Nil, Seq("p"), None, None, None, None, None, None, "h")
 
   "A render's plan" should "keep a card that exists, retry the poster of a posterless one only in the retry mode" in {
     import RenderMode.*
@@ -95,12 +97,12 @@ class ShareCardDecisionsSpec extends AnyFlatSpec with Matchers with OptionValues
   }
 
   "The live films" should "be complete only when both reads answered, tokens those on screen" in {
-    val refs = Seq(ShareCardRef("a", Some("v")), ShareCardRef("b", None))
+    val refs = Seq(ShareCardRef(CardId("a"), Some("v")), ShareCardRef(CardId("b"), None))
     val films = LiveShareCards.films(Some(refs), Some(LiveShareCards.withCards(refs)))
-    films.screened shouldBe Set("a")
+    films.screened shouldBe Set(CardId("a"))
     films.complete shouldBe true
-    films.tokens shouldBe Set(ShareCardFile.token("a"))
+    films.tokens shouldBe Set(ShareCardFile.token(CardId("a")))
     LiveShareCards.films(Some(refs), None).complete shouldBe false
-    LiveShareCards.films(None, Some(Set("a"))) shouldBe LiveShareCards.Films(Seq.empty, Set("a"), complete = false, tokens = Set.empty)
+    LiveShareCards.films(None, Some(Set(CardId("a")))) shouldBe LiveShareCards.Films(Seq.empty, Set(CardId("a")), complete = false, tokens = Set.empty)
   }
 }

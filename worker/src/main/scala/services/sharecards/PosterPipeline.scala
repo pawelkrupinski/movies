@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import java.awt.image.BufferedImage
 import java.io.{ByteArrayOutputStream, InputStream}
 import java.net.URI
@@ -399,7 +401,7 @@ class ShareCardPosters(store: ShareCardStore, download: PosterDownload, shrinker
 
   /** The first usable candidate — its URL, which the card's version hashes, and its slot image — or
    *  None when none can be had. `attempt` marks the [[PosterAttempt.Retry]] of a card drawn without its poster. */
-  def load(filmId: String, candidates: Seq[String], attempt: PosterAttempt = PosterAttempt.First): Option[(String, BufferedImage)] = {
+  def load(filmId: CardId, candidates: Seq[String], attempt: PosterAttempt = PosterAttempt.First): Option[(String, BufferedImage)] = {
     val hit    = cached(filmId, candidates)
     val loaded = hit.orElse(candidates.iterator.flatMap(url => fetchAndCache(filmId, url).map(url -> _)).nextOption())
     metrics.posterCache(hit)
@@ -407,7 +409,7 @@ class ShareCardPosters(store: ShareCardStore, download: PosterDownload, shrinker
     loaded
   }
 
-  private def cached(filmId: String, candidates: Seq[String]): Option[(String, BufferedImage)] = {
+  private def cached(filmId: CardId, candidates: Seq[String]): Option[(String, BufferedImage)] = {
     val path = store.posterPath(filmId)
     ShareCardPosters.cachedUrl(store.version(path), candidates)
       .flatMap(url => tools.FileRead.of(ImageIO.read(path.toFile)).map(url -> _))
@@ -416,7 +418,7 @@ class ShareCardPosters(store: ShareCardStore, download: PosterDownload, shrinker
   /** `url`'s poster — the first of its renditions that downloads, shrinks AND encodes — cached, or
    *  None. Any failure on the way, a thrown one included, only moves on to the next rendition (and
    *  the caller to the next candidate): one bad poster must never fail the render. */
-  private def fetchAndCache(filmId: String, url: String): Option[BufferedImage] = {
+  private def fetchAndCache(filmId: CardId, url: String): Option[BufferedImage] = {
     val attempts = PosterRendition.candidates(url).iterator.map { rendition =>
       download.fetch(rendition).flatMap { file =>
         try shrinker.coverSlot(file).map(image => image -> PosterPipeline.encodePoster(image))
@@ -439,7 +441,7 @@ class ShareCardPosters(store: ShareCardStore, download: PosterDownload, shrinker
   /** Keep the poster for the next render. Only a cache: a write it cannot make (the directory refusing
    *  a new file, which a card already on disk is still overwritten past, or an IO failure) leaves this
    *  render its poster and the next one a fetch. */
-  private def cache(filmId: String, url: String, bytes: Array[Byte]): Unit =
+  private def cache(filmId: CardId, url: String, bytes: Array[Byte]): Unit =
     try store.writeAtomically(store.posterPath(filmId), bytes, ShareCardPosters.key(url))
     catch {
       case refused: NoRoomForShareCard => logger.debug(s"share card: poster for $filmId not cached: ${refused.getMessage}")
@@ -447,7 +449,7 @@ class ShareCardPosters(store: ShareCardStore, download: PosterDownload, shrinker
     }
 
   /** The film, the host and why — what `poster_fetch_total{reason}` counts but cannot name. */
-  private def logFailure(filmId: String, url: String, reason: String): Unit = {
+  private def logFailure(filmId: CardId, url: String, reason: String): Unit = {
     val host = tools.UrlHost.of(url).getOrElse("?")
     val line = s"share card: poster for $filmId from $host failed: $reason"
     if (failureLog.admit().isDefined) logger.info(line) else logger.debug(line)

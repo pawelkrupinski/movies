@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import java.time.Clock
 
 import scala.concurrent.duration.*
@@ -35,7 +37,7 @@ class ShareCardJanitor(
   metrics:     ShareCardMetrics,
   clock:       Clock,
   // Re-project a film whose card the prune retired while its document still pointed at it.
-  refresh:     String => Unit,
+  refresh:     CardId => Unit,
   grace:       FiniteDuration = ShareCardJanitor.Grace,
   // The country's city slugs: a city card is current while its city is in the catalog, and retired
   // (whichever pass finds it) once the city is not.
@@ -69,7 +71,7 @@ class ShareCardJanitor(
   // One film whose re-projection fails (its row unreadable for a moment) is logged and left for
   // the next prune; thrown on, it ended the loop, and every film after it kept pointing at a card
   // this run had just deleted, with the budget pass and the metrics skipped.
-  private def refreshEach(filmId: String): Unit =
+  private def refreshEach(filmId: CardId): Unit =
     try refresh(filmId)
     catch { case scala.util.control.NonFatal(e) => logger.error(s"share cards: re-projecting $filmId after retiring its card failed: $e", e) }
 
@@ -99,7 +101,7 @@ object ShareCardJanitor {
   val Grace: FiniteDuration = 1.hour
 
   /** The films off the screens whose document still points at a card the prune just deleted. */
-  def dangling(live: LiveShareCards.Films, cardDeleted: String => Boolean): Seq[String] =
+  def dangling(live: LiveShareCards.Films, cardDeleted: CardId => Boolean): Seq[CardId] =
     live.refs.filter(ref => ref.shareCard.nonEmpty && !live.screened(ref.filmId) && cardDeleted(ref.filmId)).map(_.filmId)
 
   final case class Report(deleted: Map[String, Int], bytes: Long, currentBytes: Long, complete: Boolean)

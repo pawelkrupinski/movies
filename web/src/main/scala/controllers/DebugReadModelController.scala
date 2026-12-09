@@ -1,5 +1,7 @@
 package controllers
 
+import models.CardId
+
 import play.api.Mode
 import play.api.mvc.*
 
@@ -31,7 +33,7 @@ class DebugReadModelController(cc: ControllerComponents, environment: Mode,
   /** ONE read-model film's screening docs, every field of every showtime. */
   def debugReadModelScreenings(id: String): Action[AnyContent] = Action { request =>
     DevMode.gate(environment) {
-      DebugReadModelController.screeningsReply(id, readModels(readModels.resolve(request)).screeningsOf(id))
+      DebugReadModelController.screeningsReply(id, readModels(readModels.resolve(request)).screeningsOf(CardId(id)))
     }
   }
 }

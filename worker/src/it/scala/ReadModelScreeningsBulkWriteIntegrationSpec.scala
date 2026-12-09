@@ -21,7 +21,7 @@ class ReadModelScreeningsBulkWriteIntegrationSpec extends AnyFlatSpec with Match
     val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "readmodel-bulk-screenings"))
     val rm = new MongoReadModelRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
     def screening(i: Int, cinema: String) =
-      CityScreening(_id = s"film|venue-$i", filmId = "film", city = "poznan", cinema = cinema, filmUrl = None, showtimes = Nil)
+      CityScreening(_id = s"film|venue-$i", filmId = models.CardId("film"), city = "poznan", cinema = cinema, filmUrl = None, showtimes = Nil)
     try {
       rm.upsertScreenings((1 to 3).map(screening(_, "Before")))
       commands.clear()

@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.{FilmId, StoredMovieRecord}
+import models.{CardId, FilmId, StoredMovieRecord}
 import services.evidence.LatestTitleYear
 import services.movies.{MovieChangeFeed, MovieRepositoryReader}
 
@@ -46,17 +46,17 @@ trait SweptProjection {
   def projectCards(partition: ReadModelProjection.Partition)(using LatestTitleYear): Int
   /** Re-project a row some of whose cards or venues are missing: whether it repaired one, or
    *  [[HealOutcome.NotProjected]] when nothing was projected. */
-  def heal(id: FilmId, metadataHash: Int, absentCards: Seq[String], absentVenues: Seq[String])(using LatestTitleYear): HealOutcome
+  def heal(id: FilmId, metadataHash: Int, absentCards: Seq[CardId], absentVenues: Seq[String])(using LatestTitleYear): HealOutcome
   /** The venues a heal found to be phantoms of this row, while its metadata is what it was. */
-  def phantomsOf(rowId: String, metadataHash: Int): Set[String]
+  def phantomsOf(rowId: FilmId, metadataHash: Int): Set[String]
   /** The card ids a row projects to, remembered when the projector has none for it yet. */
-  def noteRowCards(rowId: String, cards: Set[String]): Unit
+  def noteRowCards(rowId: FilmId, cards: Set[CardId]): Unit
   /** The card ids a row projects to, remembered over whatever the projector had. */
-  def recordRowCards(rowId: String, cards: Set[String]): Unit
+  def recordRowCards(rowId: FilmId, cards: Set[CardId]): Unit
   /** Forget every source row but the live ones — after a COMPLETE scan only. */
-  def retainRows(live: String => Boolean): Unit
+  def retainRows(live: FilmId => Boolean): Unit
   /** Remove a card and its remembered screenings from the read model; `audit` names the path. */
-  def removeCard(filmId: String, audit: String): Unit
+  def removeCard(filmId: CardId, audit: String): Unit
   /** Delete a screenings row a sweep found orphaned, and forget it. */
   def removeScreening(ref: ScreeningRef): Unit
 }
@@ -65,13 +65,13 @@ object SweptProjection {
   /** What the projector tells the sweeper over it, under its lock: the rows the change stream applied
    *  or deleted, and the content check's rewrites. */
   private[readmodel] trait Listener {
-    def noteApplied(rowId: String): Unit
+    def noteApplied(rowId: FilmId): Unit
     def noteDrift(row: RowDrift): Unit
   }
   private[readmodel] object Listener {
     /** No sweeper over the projector: nothing to tell. */
     val none: Listener = new Listener {
-      def noteApplied(rowId: String): Unit = ()
+      def noteApplied(rowId: FilmId): Unit = ()
       def noteDrift(row: RowDrift): Unit   = ()
     }
   }

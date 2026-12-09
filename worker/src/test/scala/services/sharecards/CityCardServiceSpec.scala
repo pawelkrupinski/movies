@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import tools.{ScratchDirectories, TempDirectories}
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import models.{City, Country}
@@ -214,14 +216,14 @@ object CityCardServiceSpec {
     def task(city: City): Task = Task("t", TaskType.RenderCityCard, CityCardService.dedupKey(city), Map(CityCardService.CityKey -> city.slug), 0)
 
     def showAt(filmId: String, city: String, cinema: String): Unit =
-      readModel.upsertScreening(screening(filmId, city).copy(_id = s"$filmId|$city|$cinema", cinema = cinema))
+      readModel.upsertScreening(screening(models.CardId(filmId), city).copy(_id = s"$filmId|$city|$cinema", cinema = cinema))
 
     /** A poster in the film cards' poster cache, as the film card's render leaves it. */
     def cachePoster(filmId: String, colour: Color): Unit = {
       val image = new BufferedImage(420, 630, BufferedImage.TYPE_INT_RGB)
       val g = image.createGraphics(); g.setColor(colour); g.fillRect(0, 0, 420, 630); g.dispose()
       val out = new ByteArrayOutputStream(); ImageIO.write(image, "jpg", out)
-      store.writeAtomically(store.posterPath(filmId), out.toByteArray, s"poster-$filmId")
+      store.writeAtomically(store.posterPath(CardId(filmId)), out.toByteArray, s"poster-$filmId")
     }
 
     /** The keys a reaper tick leaves waiting, taken off the queue. */

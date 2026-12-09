@@ -1,7 +1,7 @@
 package integration
 
 import com.mongodb.event.{CommandListener, CommandStartedEvent, CommandSucceededEvent}
-import models.{CityScreening, ResolvedMovie, ResolvedRatings, Showtime}
+import models.{CardId, CityScreening, ResolvedMovie, ResolvedRatings, Showtime}
 import org.bson.{BsonArray, BsonDocument}
 import org.mongodb.scala.{MongoDatabase, SingleObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -61,8 +61,8 @@ class WebReadModelServedFieldsIntegrationSpec extends AnyFlatSpec with Matchers 
   }
 
   private val ratings = ResolvedRatings(None, None, None, "", None, "", None, "")
-  private val film    = ResolvedMovie("dune|2021", "Dune", None, None, Nil, None, None, Nil, Nil, Nil, Nil, None, Nil, ratings, 0.0)
-  private def row(cinema: String) = CityScreening(s"dune|2021|wroclaw|$cinema", "dune|2021", "wroclaw", cinema, None,
+  private val film    = ResolvedMovie(CardId("dune|2021"), "Dune", None, None, Nil, None, None, Nil, Nil, Nil, Nil, None, Nil, ratings, 0.0)
+  private def row(cinema: String) = CityScreening(s"dune|2021|wroclaw|$cinema", CardId("dune|2021"), "wroclaw", cinema, None,
     Seq(Showtime(java.time.LocalDateTime.parse("2031-06-12T18:00"), bookingUrl = Some(s"https://book/$cinema/1"))),
     listingKeys = Seq(s"""{"venue":"$cinema","title":"Dune: Part One | klasyka"}"""))
 

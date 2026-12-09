@@ -1,5 +1,7 @@
 package services.tasks
 
+import models.CardId
+
 import services.tasktypes.TaskType
 
 import io.prometheus.metrics.model.registry.PrometheusRegistry
@@ -23,8 +25,8 @@ class RecheckedAuditSpec extends AnyFlatSpec with Matchers with org.scalatest.Lo
   private class Rig(sampleSize: Int = 10) {
     val queue    = new InMemoryTaskQueue
     val series   = new RecheckedAudit.Series(RecheckedAudit.Names.ReadModelContent, "spec", Seq("pl"), new PrometheusRegistry())
-    var broken   = Set.empty[String]
-    var unknown  = Set.empty[String]
+    var broken   = Set.empty[CardId]
+    var unknown  = Set.empty[CardId]
     val audit    = new RecheckedAudit("spec", TaskType.AuditReadModelContent, queue, series.forCountry("pl"),
       Clock.fixed(now, ZoneOffset.UTC), settings.ReadModelAuditSample(sampleSize), random = new Random(7))(id =>
       if (unknown(id)) None else Some(if (broken(id)) Seq(s"$id is wrong") else Nil))
@@ -35,8 +37,8 @@ class RecheckedAuditSpec extends AnyFlatSpec with Matchers with org.scalatest.Lo
   }
 
   "a sample" should "count what it judged, and queue what differed for a re-check fifteen minutes later" in new Rig {
-    broken = Set("b", "d")
-    audit.sample(Seq("a", "b", "c", "d")).toSet shouldBe Set("b", "d")
+    broken = Set(CardId("b"), CardId("d"))
+    audit.sample(Seq(CardId("a"), CardId("b"), CardId("c"), CardId("d"))).toSet shouldBe Set(CardId("b"), CardId("d"))
     counts shouldBe (4.0, 2.0, 0.0)                     // suspects are not violations yet
     claimable(now.plusSeconds(14 * 60)) shouldBe empty   // held back until the re-check is due
     val recheck = claimable(now.plusSeconds(15 * 60)).loneElement
@@ -45,21 +47,21 @@ class RecheckedAuditSpec extends AnyFlatSpec with Matchers with org.scalatest.Lo
   }
 
   it should "judge no more than its sample size" in new Rig(sampleSize = 3) {
-    audit.sample((1 to 100).map(_.toString))
+    audit.sample((1 to 100).map(i => CardId(i.toString)))
     counts._1 shouldBe 3.0
   }
 
   it should "neither pass nor fail an id it cannot judge, and queue nothing when all is well" in new Rig {
-    unknown = Set("a")
-    audit.sample(Seq("a", "b")) shouldBe empty
+    unknown = Set(CardId("a"))
+    audit.sample(Seq(CardId("a"), CardId("b"))) shouldBe empty
     counts shouldBe (1.0, 0.0, 0.0)
     claimable(now.plusSeconds(3600)) shouldBe empty
   }
 
   "a re-check" should "confirm only what still differs — a write that was in flight has landed by then" in new Rig {
-    broken = Set("b", "d")
-    audit.sample(Seq("a", "b", "c", "d"))
-    broken = Set("d")                                    // b's projection landed meanwhile
+    broken = Set(CardId("b"), CardId("d"))
+    audit.sample(Seq(CardId("a"), CardId("b"), CardId("c"), CardId("d")))
+    broken = Set(CardId("d"))                                    // b's projection landed meanwhile
     audit.handle(claimable(now.plusSeconds(15 * 60)).loneElement, () => fail("a re-check reads no ids"))
     counts shouldBe (4.0, 2.0, 1.0)
   }
@@ -68,10 +70,10 @@ class RecheckedAuditSpec extends AnyFlatSpec with Matchers with org.scalatest.Lo
   // still waits was DEDUPED — its suspects were never re-checked, and a violation found only
   // then was never confirmed. They join the waiting re-check instead.
   it should "re-check a later sample's suspects too when an earlier re-check is still waiting" in new Rig {
-    broken = Set("b")
-    audit.sample(Seq("a", "b"))
-    broken = Set("b", "x")
-    audit.sample(Seq("x", "y"))
+    broken = Set(CardId("b"))
+    audit.sample(Seq(CardId("a"), CardId("b")))
+    broken = Set(CardId("b"), CardId("x"))
+    audit.sample(Seq(CardId("x"), CardId("y")))
     counts shouldBe (4.0, 2.0, 0.0)
     audit.handle(claimable(now.plusSeconds(15 * 60)).loneElement, () => fail("a re-check reads no ids"))
       .shouldBe(HandlerOutcome.Done)
@@ -79,11 +81,11 @@ class RecheckedAuditSpec extends AnyFlatSpec with Matchers with org.scalatest.Lo
   }
 
   "the handler" should "sample what the id read returns, and sample nothing when that read did not complete" in new Rig {
-    broken = Set("a")
+    broken = Set(CardId("a"))
     val task = Task("t1", TaskType.AuditReadModelContent, "spec-audit", Map.empty, attempts = 1)
     audit.handle(task, () => None) shouldBe HandlerOutcome.Skipped
     counts shouldBe (0.0, 0.0, 0.0)
-    audit.handle(task, () => Some(Seq("a", "b"))) shouldBe HandlerOutcome.Done
+    audit.handle(task, () => Some(Seq(CardId("a"), CardId("b")))) shouldBe HandlerOutcome.Done
     counts shouldBe (2.0, 1.0, 0.0)
   }
 
@@ -91,6 +93,6 @@ class RecheckedAuditSpec extends AnyFlatSpec with Matchers with org.scalatest.Lo
     RecheckedAudit.queuedNote(EnqueueResult.Duplicate, joined = true) shouldBe "joined the waiting re-check"
     RecheckedAudit.queuedNote(EnqueueResult.Duplicate, joined = false) shouldBe "NOT queued: the re-check is running"
     RecheckedAudit.queuedNote(EnqueueResult.Added, joined = false) shouldBe "Added"
-    RecheckedAudit.suspectsOf(Seq("a" -> Nil, "b" -> Seq("title differs"))) shouldBe Seq("b")
+    RecheckedAudit.suspectsOf(Seq(CardId("a") -> Nil, CardId("b") -> Seq("title differs"))) shouldBe Seq(CardId("b"))
   }
 }

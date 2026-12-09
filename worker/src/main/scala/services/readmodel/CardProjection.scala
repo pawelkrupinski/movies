@@ -63,7 +63,7 @@ private[readmodel] final class CardProjection(
     // each other's entry on every alternating change: neither ever read its own hash back,
     // every projection recomputed, and the miss rate never decayed. Keying per row makes each
     // row's entry its own.
-    val rowKey = stored.id.value
+    val rowKey = stored.id
     // The gate's version is part of the key: a new gate must not reuse cards gated by the old one.
     val hash   = (ReadModelProjection.metadataHash(stored), ratingGate.version).##
     val venues = partition.venuesAll

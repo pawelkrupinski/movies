@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import services.tasks.WorkerId
 
 import tools.TempDirectories
@@ -64,12 +66,12 @@ object ShareCardTestKit {
 
   def film(id: String = "f0123456789abcd", poster: String = "https://cdn.example/poster-a.jpg",
            ratings: ResolvedRatings = ratings, title: String = "Diuna"): ResolvedMovie =
-    ResolvedMovie(_id = id, title = title, originalTitle = None, posterUrl = Some(poster), fallbackPosterUrls = Nil,
+    ResolvedMovie(_id = CardId(id), title = title, originalTitle = None, posterUrl = Some(poster), fallbackPosterUrls = Nil,
       runtimeMinutes = Some(155), releaseYear = Some(2021), genres = Seq("Sci-Fi"), countries = Nil,
       directors = Seq("Denis Villeneuve"), cast = Nil, synopsis = Some("Paul Atryda."), trailerUrls = Nil,
       ratings = ratings, weightedRating = 8.0)
 
-  def screening(filmId: String, city: String = "poznan"): CityScreening =
+  def screening(filmId: CardId, city: String = "poznan"): CityScreening =
     CityScreening(_id = s"$filmId|$city|Kino Muza", filmId = filmId, city = city, cinema = "Kino Muza", filmUrl = None,
       showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 2, 18, 0), None)))
 

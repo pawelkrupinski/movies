@@ -33,7 +33,7 @@ class ReadModelConvergenceSpec extends AnyFlatSpec with Matchers {
     def row(title: String): StoredMovieRecord = repository.findAll().find(_.title == title).get
 
     /** What the reconcile would produce: every card and screening of every ready row. */
-    def expected(): (Set[String], Set[String]) = {
+    def expected(): (Set[CardId], Set[String]) = {
       val rows = repository.findAll().filter(_.record.readyToProject)
       (rows.flatMap(ReadModelProjection.filmIds(_, titleNormalizer)).toSet,
        rows.flatMap(ReadModelProjection.screeningsAll(_, titleNormalizer).flatten.map(_._id)).toSet)

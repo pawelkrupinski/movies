@@ -1,5 +1,6 @@
 package integration
 
+import models.CardId
 import services.tasks.WorkerId
 
 import tools.ScratchDirectories
@@ -52,7 +53,7 @@ class ShareCardsAcrossWorkersIntegrationSpec extends AnyFlatSpec with Matchers w
           service.request(service.inputs(newer), askedAt = T0.plusSeconds(1))
         }
 
-        val card     = store.cardPath(id)
+        val card     = store.cardPath(CardId(id))
         val renders  = new CountDownLatch(services.size * 2)
         val samples  = new AtomicInteger()
         val torn     = new AtomicInteger()

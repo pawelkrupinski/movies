@@ -1,5 +1,6 @@
 package integration
 
+import models.CardId
 import models.FilmId
 
 import models.StoredMovieRecord
@@ -52,7 +53,7 @@ class SlotsWatchProjectionIntegrationSpec extends AnyFlatSpec with Matchers with
       val when       = LocalDateTime.now().plusDays(3).withHour(20).withMinute(0).withSecond(0).withNano(0)
 
       def venueRows(venue: Source): Seq[String] =
-        readModel.findAllScreenings().filter(s => s.filmId == id && s.cinema == venue.displayName).map(_._id)
+        readModel.findAllScreenings().filter(s => s.filmId == CardId(id) && s.cinema == venue.displayName).map(_._id)
 
       // The projector on the repository's shared cursor — the production subscription
       // (`ReadModelProjector.start` does exactly this) without its scheduled sweeps. The second
@@ -114,7 +115,7 @@ class SlotsWatchProjectionIntegrationSpec extends AnyFlatSpec with Matchers with
           KinoMuranow -> SourceData(title = Some(fixpointTitle), showtimes = Seq(Showtime(FarFuture, None))),
           KinoLuna    -> SourceData(title = Some(fixpointTitle), showtimes = Nil))))
         withClue("the film never reached the read model, so there is no second pass to measure: ") {
-          Eventually.poll()(readModel.findAllScreenings().exists(_.filmId == id)) shouldBe true
+          Eventually.poll()(readModel.findAllScreenings().exists(_.filmId == CardId(id))) shouldBe true
         }
         // The film's three writes reach the projector on three cursors, asynchronously. Let the
         // last of them land before counting, or a late first-pass projection reads as churn.
@@ -152,7 +153,7 @@ class SlotsWatchProjectionIntegrationSpec extends AnyFlatSpec with Matchers with
         repository.upsert(bootTitle, year, MovieRecord(tmdbId = Some(BootTmdb), data = Map[Source, SourceData](
           KinoMuranow -> SourceData(title = Some(bootTitle), showtimes = Seq(Showtime(when, None))))))
         withClue("a film the cache's cursor delivered after the projector's boot reads never reached the read model: ") {
-          Eventually.poll()(readModel.findAllScreenings().exists(s => s.filmId == id && s.cinema == KinoMuranow.displayName)) shouldBe true
+          Eventually.poll()(readModel.findAllScreenings().exists(s => s.filmId == CardId(id) && s.cinema == KinoMuranow.displayName)) shouldBe true
         }
       } finally { cache.foreach(_.close()); boot.stop() }
     }

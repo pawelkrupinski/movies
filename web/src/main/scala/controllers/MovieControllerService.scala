@@ -106,7 +106,7 @@ class MovieControllerService(
     citiesShowing(schedule.resolved._id, city, city.country, nowIn(city))
 
   /** [[citiesShowing]] of `filmId` at `excluding`'s wall clock `now`, among `country`'s cities. */
-  def citiesShowing(filmId: String, excluding: City, country: Country, now: LocalDateTime): Seq[City] = {
+  def citiesShowing(filmId: CardId, excluding: City, country: Country, now: LocalDateTime): Seq[City] = {
     val film    = Set(filmId)
     // `now` is `excluding`'s wall clock; each sibling city judges on its own (the US spans six zones).
     val instant = now.atZone(excluding.zoneId)
@@ -137,7 +137,7 @@ class MovieControllerService(
    *  same join over the same rows, minus every film the caller did not ask for. A
    *  request for one film used to build the whole city's list and pick its own out
    *  of it: 2,000 joins for one card, ~4 ms a request on a 2,000-card city. */
-  private[controllers] def schedulesFor(city: City, filmIds: Set[String]): Seq[FilmSchedule] =
+  private[controllers] def schedulesFor(city: City, filmIds: Set[CardId]): Seq[FilmSchedule] =
     schedulesFor(city, readModel.screeningsOfFilms(city.slug, filmIds), nowIn(city))
 
   private def schedulesFor(city: City, cityScreenings: Seq[CityScreening], now: LocalDateTime): Seq[FilmSchedule] = {
@@ -148,7 +148,7 @@ class MovieControllerService(
     val asOf   = now.toLocalDate
     // Grouped in a pre-sized mutable map rather than `groupBy`, whose persistent HashMap
     // copied nodes on every insert: ~1.7 MB a New York render, for 2,600 rows.
-    val byFilm = new java.util.HashMap[String, Vector[CityScreening]](cityScreenings.size * 2)
+    val byFilm = new java.util.HashMap[CardId, Vector[CityScreening]](cityScreenings.size * 2)
     cityScreenings.foreach(sc => byFilm.merge(sc.filmId, Vector(sc), _ ++ _))
     val films = ArrayBuffer.empty[(LocalDateTime, FilmSchedule)]
     byFilm.forEach((filmId, screenings) => scheduleOf(city, filmId, screenings, asOf, cutoff).foreach(films += _))
@@ -175,7 +175,7 @@ class MovieControllerService(
   /** One film's schedule in `city` with its earliest upcoming showtime: the one built
    *  before when it [[Built.stillHolds]], else built afresh. `None` while its
    *  `ResolvedMovie` has not landed, or once nothing of it is upcoming here. */
-  private def scheduleOf(city: City, filmId: String, screenings: Vector[CityScreening], asOf: LocalDate,
+  private def scheduleOf(city: City, filmId: CardId, screenings: Vector[CityScreening], asOf: LocalDate,
                          cutoff: StartedShowtimeCut): Option[(LocalDateTime, FilmSchedule)] =
     readModel.movie(filmId).flatMap { resolved =>
       val key   = (city.slug, filmId)
@@ -185,7 +185,7 @@ class MovieControllerService(
         .orElse(buildSchedule(city, key, screenings, resolved, asOf, cutoff))
     }
 
-  private def buildSchedule(city: City, key: (String, String), screenings: Vector[CityScreening], resolved: ResolvedMovie,
+  private def buildSchedule(city: City, key: (String, CardId), screenings: Vector[CityScreening], resolved: ResolvedMovie,
                             asOf: LocalDate, cutoff: StartedShowtimeCut): Option[(LocalDateTime, FilmSchedule)] = {
     val byDate = MovieControllerService.showingsByDate(screenings, cutoff)
     // A film with no future showing in this city drops out of its list view (its
@@ -241,9 +241,9 @@ class MovieControllerService(
     }
   }
 
-  private val built: com.github.benmanes.caffeine.cache.Cache[(String, String), Built] =
+  private val built: com.github.benmanes.caffeine.cache.Cache[(String, CardId), Built] =
     tools.BoundedCache.ofSize(MovieControllerService.BuiltSchedules)
-      .build[(String, String), Built]()
+      .build[(String, CardId), Built]()
 
   /** Assemble a [[FilmSchedule]] from a resolved movie + its (possibly empty)
    *  showings. Shared by the live `toSchedules` join and the deep-link
@@ -319,16 +319,16 @@ object MovieControllerService {
     val byTime = aEarliest.compareTo(bEarliest)
     if (byTime != 0) return byTime < 0
     val byTitle = a.title.compareTo(b.title)
-    if (byTitle != 0) byTitle < 0 else a._id.compareTo(b._id) < 0
+    if (byTitle != 0) byTitle < 0 else a._id.value.compareTo(b._id.value) < 0
   }
 
   /** A film's upcoming showtimes in a city, as far as [[servedFilms]] reads them: the earliest, and whether one is on its day. */
   private final class Upcoming { var earliest: LocalDateTime = LocalDateTime.MAX; var onDay: Boolean = false }
-  private val NewUpcoming: java.util.function.Function[String, Upcoming] = _ => new Upcoming
+  private val NewUpcoming: java.util.function.Function[CardId, Upcoming] = _ => new Upcoming
 
   /** Each film's [[Upcoming]] among `screenings`: [[upcomingPerCinema]]'s showtimes (a known venue's, after its cut), folded. */
-  private def upcomingByFilm(screenings: Seq[CityScreening], cutoff: StartedShowtimeCut, day: LocalDate): java.util.HashMap[String, Upcoming] = {
-    val byFilm = new java.util.HashMap[String, Upcoming](screenings.size * 2)
+  private def upcomingByFilm(screenings: Seq[CityScreening], cutoff: StartedShowtimeCut, day: LocalDate): java.util.HashMap[CardId, Upcoming] = {
+    val byFilm = new java.util.HashMap[CardId, Upcoming](screenings.size * 2)
     // The day as two instants, not a LocalDate made per showtime to compare with it.
     val (dayStart, dayEnd) = (day.atStartOfDay, day.plusDays(1).atStartOfDay)
     screenings.foreach(sc => cinemaByName(sc.cinema).foreach { cinema =>
@@ -341,7 +341,7 @@ object MovieControllerService {
     byFilm
   }
 
-  private def noteUpcoming(byFilm: java.util.HashMap[String, Upcoming], filmId: String, at: LocalDateTime, onDay: Boolean): Unit = {
+  private def noteUpcoming(byFilm: java.util.HashMap[CardId, Upcoming], filmId: CardId, at: LocalDateTime, onDay: Boolean): Unit = {
     val seen = byFilm.computeIfAbsent(filmId, NewUpcoming)
     if (at.isBefore(seen.earliest)) seen.earliest = at
     seen.onDay = seen.onDay || onDay

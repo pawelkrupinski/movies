@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.ResolvedMovie
+import models.{CardId, ResolvedMovie}
 
 /**
  * What the read-model projection asks of the share-card store — the seam between the pure
@@ -33,7 +33,7 @@ trait ShareCardLedger {
 
   /** A card published by an expired hold (`shareCardPending`) has its share card now — the
    *  preview scrapers that cached the fallback should be asked to look again. */
-  def onPendingCardLanded(filmId: String): Unit
+  def onPendingCardLanded(filmId: CardId): Unit
 
   /** The document of a card on screen was written with new content. */
   def onProjected(movie: ResolvedMovie): Unit
@@ -43,7 +43,7 @@ trait ShareCardLedger {
 
   /** A card left the read model (its row was deleted, merged away, or lost its readiness): its
    *  share-card files have nothing left to serve. */
-  def onRetired(filmId: String): Unit
+  def onRetired(filmId: CardId): Unit
 }
 
 object ShareCardLedger {
@@ -53,9 +53,9 @@ object ShareCardLedger {
     def current(movie: ResolvedMovie): Option[String]        = None
     def readyToPublish(movie: ResolvedMovie): Boolean        = true
     def requestFirstCard(movie: ResolvedMovie, until: java.time.Instant): Unit = ()
-    def onPendingCardLanded(filmId: String): Unit            = ()
+    def onPendingCardLanded(filmId: CardId): Unit            = ()
     def onProjected(movie: ResolvedMovie): Unit = ()
     def onUnscreened(movie: ResolvedMovie): Unit = ()
-    def onRetired(filmId: String): Unit                      = ()
+    def onRetired(filmId: CardId): Unit                      = ()
   }
 }

@@ -1,5 +1,6 @@
 package integration
 
+import models.CardId
 import models.FilmId
 
 import models.StoredMovieRecord
@@ -82,13 +83,13 @@ class BackfillReadModelStitchIntegrationSpec extends AnyFlatSpec with Matchers w
     val reader = scripts.BackfillReadModel.corpusReader(db)
 
     scripts.BackfillReadModel.run(reader, readModel)
-    val afterFirst = readModel.findAllScreenings().filter(_.filmId == id).map(_._id).toSet
+    val afterFirst = readModel.findAllScreenings().filter(_.filmId == CardId(id)).map(_._id).toSet
     withClue("a stitched run must project this film's screening at all: ")(afterFirst should not be empty)
 
     // The run that wiped prod was the SECOND kind of run: one over a corpus whose
     // screenings the read model already holds. It must converge, not delete.
     scripts.BackfillReadModel.run(reader, readModel)
 
-    readModel.findAllScreenings().filter(_.filmId == id).map(_._id).toSet shouldBe afterFirst
+    readModel.findAllScreenings().filter(_.filmId == CardId(id)).map(_._id).toSet shouldBe afterFirst
   }
 }

@@ -1,5 +1,7 @@
 package services.readmodel
 
+import models.CardId
+
 import models.{CityScreening, ResolvedMovie, ResolvedRatings}
 import org.bson.codecs.{Codec, DecoderContext, EncoderContext}
 import org.bson.{BsonDocument, BsonDocumentReader, BsonDocumentWriter}
@@ -30,7 +32,7 @@ class ReadModelCodecsPropertySpec extends IdentityPropertySpec {
     filmUrl     <- Gen.option(genUrl)
     showtimes   <- Gen.listOf(genShowtime)
     listingKeys <- Gen.listOf(genText)
-  } yield CityScreening(id, filmId, city, cinema, filmUrl, showtimes, listingKeys)
+  } yield CityScreening(id, CardId(filmId), city, cinema, filmUrl, showtimes, listingKeys)
 
   private val genRatings: Gen[ResolvedRatings] = for {
     imdb       <- Gen.option(Gen.choose(0.0, 10.0))
@@ -63,7 +65,7 @@ class ReadModelCodecsPropertySpec extends IdentityPropertySpec {
     age       <- Gen.option(genText)
     card      <- Gen.option(genUrl)
     pending   <- Gen.oneOf(true, false)
-  } yield ResolvedMovie(id, title, original, poster, fallbacks, runtime, year, genres, countries, directors, cast,
+  } yield ResolvedMovie(CardId(id), title, original, poster, fallbacks, runtime, year, genres, countries, directors, cast,
     synopsis, trailers, ratings, weighted, byCity, age, card, pending)
 
   "a web_screenings row" should "read back as the row written, every booking URL as it was spelled" in {

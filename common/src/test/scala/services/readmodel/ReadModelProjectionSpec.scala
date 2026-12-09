@@ -145,7 +145,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
   private val (movie, screenings) = ReadModelProjection.project(stored, titleNormalizer)
 
   "resolve" should "materialise merged metadata and carry no source data" in {
-    movie._id shouldBe s"${titleNormalizer.sanitize("Skazani na Shawshank")}|1994"
+    movie._id.value shouldBe s"${titleNormalizer.sanitize("Skazani na Shawshank")}|1994"
     movie.title shouldBe "Skazani na Shawshank"
     movie.originalTitle shouldBe Some("The Shawshank Redemption")
     movie.synopsis shouldBe Some("Chronicle of life in a state penitentiary.")
@@ -301,11 +301,11 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
       Tmdb      -> SourceData(title = Some("Kumotry"), releaseYear = Some(2026))))
     val stored  = StoredMovieDto.fromStorage("f0123456789abcdef", Some("kumotry|2025"), record, titleNormalizer)
     val (m, ss) = ReadModelProjection.project(stored, titleNormalizer)
-    m._id shouldBe "f0123456789abcdef"
+    m._id.value shouldBe "f0123456789abcdef"
     m.releaseYear shouldBe Some(2026)
     ss.map(_.filmId).distinct shouldBe Seq("f0123456789abcdef")
     // A row created before ids existed carries its old key as its id — still opaque here.
-    ReadModelProjection.filmId(StoredMovieDto.fromStorage("kumotry|2025", record, titleNormalizer)) shouldBe "kumotry|2025"
+    ReadModelProjection.filmId(StoredMovieDto.fromStorage("kumotry|2025", record, titleNormalizer)).value shouldBe "kumotry|2025"
   }
 
   // One film, one stored record (one tmdbId), screened under two different shown
@@ -485,7 +485,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
     val stored = StoredMovieRecord.synthesised("Minions & Monster", Some(2026),
       MovieRecord(data = Map[models.Source, models.SourceData](
         models.Multikino -> models.SourceData(title = Some("Minions & Monster"), releaseYear = Some(2026)))), services.movies.SingleCountryNormalizer.titleNormalizer)
-    ReadModelProjection.filmId(stored) shouldBe stored.id.value
+    ReadModelProjection.filmId(stored).value shouldBe stored.id.value
   }
 
   it should "fold a VARIANT's suffix with the country whose rules are passed, not a global" in {

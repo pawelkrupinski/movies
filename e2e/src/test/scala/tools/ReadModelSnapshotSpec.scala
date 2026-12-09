@@ -1,5 +1,7 @@
 package tools
 
+import models.CardId
+
 import models.{CityScreening, ResolvedMovie, ResolvedRatings}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -8,14 +10,14 @@ import org.scalatest.matchers.should.Matchers
  *  ids, which follow the scrape's arrival order (see `FilmId`). */
 class ReadModelSnapshotSpec extends AnyFlatSpec with Matchers {
   private def card(id: String, title: String, year: Int): ResolvedMovie =
-    ResolvedMovie(_id = id, title = title, originalTitle = None, posterUrl = None, fallbackPosterUrls = Nil,
+    ResolvedMovie(_id = CardId(id), title = title, originalTitle = None, posterUrl = None, fallbackPosterUrls = Nil,
       runtimeMinutes = None, releaseYear = Some(year), genres = Nil, countries = Nil, directors = Nil, cast = Nil,
       synopsis = None, trailerUrls = Nil, weightedRating = 0.0,
       ratings = ResolvedRatings(imdb = None, imdbUrl = None, metascore = None, metacriticUrl = "", rottenTomatoes = None,
         rottenTomatoesUrl = "", filmweb = None, filmwebUrl = ""))
 
   private def screening(filmId: String, city: String): CityScreening =
-    CityScreening(_id = s"$filmId|$city|Kino", filmId = filmId, city = city, cinema = "Kino", filmUrl = None, showtimes = Nil)
+    CityScreening(_id = s"$filmId|$city|Kino", filmId = CardId(filmId), city = city, cinema = "Kino", filmUrl = None, showtimes = Nil)
 
   "orderIndependent" should "make two captures that differ only in the ids they minted compare equal" in {
     val first  = ReadModelSnapshot.Snapshot(

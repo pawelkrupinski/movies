@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.ResolvedMovie
+import models.{CardId, ResolvedMovie}
 
 /**
  * The read model's cards and their screenings rows as this process writes them. Every card written, rewritten or
@@ -39,7 +39,7 @@ private[readmodel] final class CardStore(
   // A card kept but some of its screening slots trimmed — routine reprojection
   // churn (DEBUG), but it's how a film can drop out of "served tomorrow" without
   // its whole card being deleted, so the audit covers it too.
-  private def auditTrimmed(cardId: String, diff: ScreeningDiff, remaining: Int): Unit =
+  private def auditTrimmed(cardId: CardId, diff: ScreeningDiff, remaining: Int): Unit =
     if (diff.deleted.nonEmpty)
       services.movies.RemovalAudit.screeningsCleared("read-model.diff", cardId, diff.deleted.size, remaining = remaining, reason = "reproject-trim")
 
@@ -52,10 +52,10 @@ private[readmodel] final class CardStore(
   }
 
   /** Rebuild the screenings rows of one venue-only apply, by card ([[VenuePlans]]). */
-  def writeVenues(card: String, venues: Seq[ReadModelProjection.VenueScreening]): Unit = screeningRows.applyVenues(card, venues)
+  def writeVenues(card: CardId, venues: Seq[ReadModelProjection.VenueScreening]): Unit = screeningRows.applyVenues(card, venues)
 
   /** Remove a card and the screenings this process remembers for it; `audit` names the path on the removal-audit line. */
-  def remove(cardId: String, audit: String): Unit = {
+  def remove(cardId: CardId, audit: String): Unit = {
     val screeningIds = lastScreenings.ids(cardId)
     writer.deleteMovie(cardId)
     // The card is gone from here on, so its share-card files go and the memo forgets it even if a
@@ -84,7 +84,7 @@ private[readmodel] final class CardStore(
   }
 
   /** Forget a card as written, so its next projection writes it whatever the memo held. */
-  def forget(cardId: String): Unit = {
+  def forget(cardId: CardId): Unit = {
     lastMovie.remove(cardId)
     shareCardGate.forget(cardId)
     lastScreenings.forgetCard(cardId)

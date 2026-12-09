@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import java.nio.file.Paths
 import java.time.Instant
 
@@ -25,8 +27,8 @@ class ShareCardEvictionSpec extends AnyFlatSpec with Matchers {
 
   "The films left pointing at a deleted card" should "be those off the screens whose card file went" in {
     val live = LiveShareCards.Films(
-      refs = Seq(ShareCardRef("on", Some("x")), ShareCardRef("off", Some("y")), ShareCardRef("offKept", Some("z")), ShareCardRef("offNone", None)),
-      screened = Set("on"), complete = true, tokens = Set.empty)
+      refs = Seq(ShareCardRef(CardId("on"), Some("x")), ShareCardRef(CardId("off"), Some("y")), ShareCardRef(CardId("offKept"), Some("z")), ShareCardRef(CardId("offNone"), None)),
+      screened = Set(CardId("on")), complete = true, tokens = Set.empty)
     ShareCardJanitor.dangling(live, Set("on", "off", "offNone")) shouldBe Seq("off")
   }
 }

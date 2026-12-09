@@ -24,7 +24,7 @@ class BackfillReadModelSpec extends AnyFlatSpec with Matchers {
       )
     )
 
-  private def filmId(title: String, year: Int): String =
+  private def filmId(title: String, year: Int): CardId =
     ReadModelProjection.filmId(StoredMovieRecord.synthesised(title, Some(year), record(title, year), services.movies.SingleCountryNormalizer.titleNormalizer))
 
   // Seed the read model with a film that no longer exists in `movies` — the

@@ -35,7 +35,7 @@ object ReadModelProjection {
    *  a retitle now re-projects the same documents with a new title. (The resolved-year
    *  trick that collapsed a not-yet-settled `kumotry|2025` + `kumotry|2026` pair onto
    *  one card is not needed any more — a row that concludes its year keeps its id.) */
-  def filmId(stored: StoredMovieRecord): String = stored.id.value
+  def filmId(stored: StoredMovieRecord): CardId = CardId.of(stored.id)
 
   /** A cheap content hash over EXACTLY the inputs the projected METADATA depends on —
    *  everything the row carries EXCEPT `SourceData.showtimes`. The metadata half of a
@@ -142,11 +142,11 @@ object ReadModelProjection {
    *  under `fid`. Shared by [[screenings]] (all of a row's cinema slots) and the
    *  per-variant split (only the slots that reported one display title). Within a
    *  variant a venue has at most one slot, so no two screenings collide on `_id`. */
-  private def screeningsFor(showings: Seq[(Cinema, SourceData)], fid: String): Seq[CityScreening] =
+  private def screeningsFor(showings: Seq[(Cinema, SourceData)], fid: CardId): Seq[CityScreening] =
     venuesFor(showings, fid).map(_.screening)
 
   /** A venue row's id: its card's, the city's slug and the venue's display name. */
-  private[readmodel] def screeningId(card: String, city: City, cinema: Cinema): String =
+  private[readmodel] def screeningId(card: CardId, city: City, cinema: Cinema): String =
     s"$card|${city.slug}|${cinema.displayName}"
 
   /** The venues [[screeningsFor]] builds a row for, each with its inputs gathered but the
@@ -166,7 +166,7 @@ object ReadModelProjection {
    *  the heal (its id exists). Unioning is the only answer that cannot lose a showtime and
    *  does not depend on which slot came first; a venue with one slot, the overwhelming
    *  case, is untouched by it. */
-  private def venuesFor(showings: Seq[(Cinema, SourceData)], fid: String): Seq[VenueScreening] =
+  private def venuesFor(showings: Seq[(Cinema, SourceData)], fid: CardId): Seq[VenueScreening] =
     showings.flatMap { case (cinema, slot) =>
       if (slot.showtimes.isEmpty) None
       else City.forCinema(cinema).map(city => (screeningId(fid, city, cinema), city, cinema, slot))
@@ -179,7 +179,7 @@ object ReadModelProjection {
 
   /** The row one venue holding `slot` would build under card `fid` — None when the slot has no
    *  showtimes or the cinema maps to no city. The single-venue form of [[venuesFor]]. */
-  private[readmodel] def venueOf(cinema: Cinema, slot: SourceData, fid: String): Option[VenueScreening] =
+  private[readmodel] def venueOf(cinema: Cinema, slot: SourceData, fid: CardId): Option[VenueScreening] =
     venuesFor(Seq(cinema -> slot), fid).headOption
 
   object VenueScreening {
@@ -198,7 +198,7 @@ object ReadModelProjection {
    *  the slots' own order. The row is a pure function of those, so two venues with equal
    *  [[inputHash]]es build equal rows (bar a 32-bit collision, which leaves one row stale
    *  until its venue changes again — the tolerance the projector's hash diff already has). */
-  final class VenueScreening private[readmodel] (val _id: String, fid: String, city: City, cinema: Cinema, slots: Seq[SourceData]) {
+  final class VenueScreening private[readmodel] (val _id: String, fid: CardId, city: City, cinema: Cinema, slots: Seq[SourceData]) {
     /** Over the fields the row reads, spelled out: `SourceData`'s own hash deliberately
      *  leaves its showtimes out (identity is showtime-agnostic), so hashing the slots whole
      *  would call a showtime change "unchanged" — exactly the change this must see. */
@@ -242,7 +242,7 @@ object ReadModelProjection {
   /** One display-title variant of a SPLIT row: the slot keys that reported the title,
    *  the record scoped to them, the title the card shows and the card's id — each
    *  derived once, by [[partition]], for every question later asked of the variant. */
-  private[readmodel] final case class Variant(sources: Set[Source], scoped: MovieRecord, title: String, filmId: String)
+  private[readmodel] final case class Variant(sources: Set[Source], scoped: MovieRecord, title: String, filmId: CardId)
 
   /** A row's display-title partition, with every question the read model asks of a
    *  row answered from ONE derivation of its variants.
@@ -263,12 +263,12 @@ object ReadModelProjection {
                                             private[readmodel] val anchorKey: String,
                                             /** The card each display-title group's venues are filed under, by
                                              *  [[partition]]'s group key. */
-                                            private[readmodel] val cardByGroup: Map[String, String]) {
+                                            private[readmodel] val cardByGroup: Map[String, CardId]) {
 
     /** Every read-model film id the row projects to — one per display-title variant.
      *  The read-model reconcile uses this to know which `web_movies` ids are still
      *  live for a row, so a split-off variant card isn't pruned as an orphan. */
-    def filmIds: Seq[String] =
+    def filmIds: Seq[CardId] =
       if (split.isEmpty) Seq(filmId(stored)) else split.map(_.filmId)
 
     /** Every `web_screenings` id the row's cinema slots could project to, one per
@@ -279,7 +279,7 @@ object ReadModelProjection {
      *  Cinema Kent, 2026-09-07). A slot that turns out to carry no showtimes projects
      *  nothing, so over-asking costs one idempotent re-projection, never a wrong row. */
     def screeningIds: Seq[String] = {
-      def idsFor(showings: Seq[(Cinema, SourceData)], fid: String): Seq[String] =
+      def idsFor(showings: Seq[(Cinema, SourceData)], fid: CardId): Seq[String] =
         showings.flatMap { case (cinema, _) => City.forCinema(cinema).map(screeningId(fid, _, cinema)) }
       if (split.isEmpty) idsFor(stored.record.cinemaShowings, filmId(stored))
       else split.flatMap(variant => idsFor(variant.scoped.cinemaShowings, variant.filmId))
@@ -346,9 +346,9 @@ object ReadModelProjection {
    *  variant is the film id plus its sanitized variant title. `~` is not a character
    *  `sanitize` emits, nor one any read-model id composition uses (`|` joins city and
    *  cinema onto a screening id). */
-  private def cardId(stored: StoredMovieRecord, anchorKey: String, title: String, normalizer: TitleNormalizer): String = {
+  private def cardId(stored: StoredMovieRecord, anchorKey: String, title: String, normalizer: TitleNormalizer): CardId = {
     val variant = normalizer.sanitize(title)
-    if (variant == anchorKey) filmId(stored) else s"${filmId(stored)}~$variant"
+    if (variant == anchorKey) filmId(stored) else CardId(s"${filmId(stored)}~$variant")
   }
 
   /** The row's cards when it shows two or more, else Nil. Two groups can SHOW the same title, and so name the same
@@ -381,7 +381,7 @@ object ReadModelProjection {
 
   /** Single-question forms of the [[Partition]] methods, for a caller that asks a row
    *  one thing. A caller asking two or more derives the partition once instead. */
-  def filmIds(stored: StoredMovieRecord, normalizer: TitleNormalizer)(using LatestTitleYear): Seq[String] =
+  def filmIds(stored: StoredMovieRecord, normalizer: TitleNormalizer)(using LatestTitleYear): Seq[CardId] =
     partition(stored, normalizer).filmIds
   def screeningIds(stored: StoredMovieRecord, normalizer: TitleNormalizer)(using LatestTitleYear): Seq[String] =
     partition(stored, normalizer).screeningIds

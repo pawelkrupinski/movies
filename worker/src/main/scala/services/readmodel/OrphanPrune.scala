@@ -1,5 +1,7 @@
 package services.readmodel
 
+import models.{CardId, FilmId}
+
 import play.api.Logging
 
 /** THE PRUNE of a [[ReadModelSweeper]] sweep whose source scan was COMPLETE: every card no live row projects to,
@@ -10,7 +12,7 @@ import play.api.Logging
  *  Built by the sweeper over the projection it sweeps, and logging under the sweeper's `logger`: a prune reads as
  *  its sweep's, which it is. Each delete holds the projection on its own; a row the change stream applied since the
  *  sweep began (`stirred`) is left to the stream -- the sweep judged it off a scan the stream has overtaken. */
-private[readmodel] final class OrphanPrune(projection: SweptProjection, stirred: String => Boolean,
+private[readmodel] final class OrphanPrune(projection: SweptProjection, stirred: FilmId => Boolean,
                                            override protected val logger: play.api.Logger)
     extends ContinuingSteps with Logging {
   import ReadModelProjectionMetrics.PruneReason
@@ -48,14 +50,14 @@ private[readmodel] final class OrphanPrune(projection: SweptProjection, stirred:
   }
 
   /** Delete one orphan card, guarded like every prune write -- unless the stream applied its row since the sweep began. */
-  private def pruneCard(id: String, kind: String, tally: SweepTally): Unit =
-    tally.pruneFailed |= continuing(s"read-model $kind: pruning card $id failed")(unlessStirred(id.takeWhile(_ != '~'))(deleteFilm(id, tally))).isEmpty
+  private def pruneCard(id: CardId, kind: String, tally: SweepTally): Unit =
+    tally.pruneFailed |= continuing(s"read-model $kind: pruning card $id failed")(unlessStirred(id.film)(deleteFilm(id, tally))).isEmpty
 
   /** Delete one orphan screenings row, guarded like every prune write -- unless the stream applied its row since the
    *  sweep began. Whether it was deleted. */
   private def pruneScreening(ref: ScreeningRef, kind: String, tally: SweepTally): Boolean =
     continuing(s"read-model $kind: pruning screening ${ref._id} failed") {
-      unlessStirred(ref.filmId.takeWhile(_ != '~')) {
+      unlessStirred(ref.filmId.film) {
         projection.removeScreening(ref)
         tally.prunedScreenings += 1
       }
@@ -89,17 +91,17 @@ private[readmodel] final class OrphanPrune(projection: SweptProjection, stirred:
   }
 
   /** `delete`, holding the projection, unless the stream applied `rowId` since the sweep began: whether it ran. */
-  private def unlessStirred(rowId: String)(delete: => Unit): Boolean =
+  private def unlessStirred(rowId: FilmId)(delete: => Unit): Boolean =
     projection.exclusively(!stirred(rowId) && { delete; true })
 
   /** The memo's rows a complete sweep keeps: those it saw live, and those the stream applied since it began. */
-  private def kept(tally: SweepTally): String => Boolean = row => tally.liveRowKeys(row) || stirred(row)
+  private def kept(tally: SweepTally): FilmId => Boolean = row => tally.liveRowKeys(row) || stirred(row)
 
   // Only the card prune calls this — a film whose source row vanished or was re-keyed
   // (its filmId changed) is dropped wholesale. `recordFilmPruned` is the link-break
   // signal; the document deletes are also counted as reprojection writes.
-  private def deleteFilm(filmId: String, tally: SweepTally): Unit = {
-    val reason = if (tally.liveRowKeys(filmId.takeWhile(_ != '~'))) PruneReason.VariantGone else PruneReason.RowGone
+  private def deleteFilm(filmId: CardId, tally: SweepTally): Unit = {
+    val reason = if (tally.liveRowKeys(filmId.film)) PruneReason.VariantGone else PruneReason.RowGone
     projection.removeCard(filmId, audit = "reconcile-prune")
     metrics.recordFilmPruned(reason, 1)
     tally.prunedFilms += 1

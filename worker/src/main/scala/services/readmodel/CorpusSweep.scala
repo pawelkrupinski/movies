@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.{FilmId, StoredMovieRecord}
+import models.{CardId, FilmId, StoredMovieRecord}
 import play.api.Logging
 import services.evidence.LatestTitleYear
 
@@ -70,10 +70,10 @@ private[readmodel] final class CorpusSweep(
    *  meanwhile is what the sweep's verdict hears (`stirred`), and the prune leaves those rows to the stream: it judged
    *  them off a scan the stream has since overtaken. The full reconcile -- a one-shot seed, never scheduled -- still
    *  takes the projection for its whole pass. */
-  def sweep(mode: SweepMode)(using LatestTitleYear): (Seq[String], Boolean, Seq[ScreeningRef]) =
+  def sweep(mode: SweepMode)(using LatestTitleYear): (Seq[FilmId], Boolean, Seq[ScreeningRef]) =
     if (mode == SweepMode.Reproject) projection.exclusively(pass(mode)) else pass(mode)
 
-  private def pass(mode: SweepMode)(using LatestTitleYear): (Seq[String], Boolean, Seq[ScreeningRef]) = {
+  private def pass(mode: SweepMode)(using LatestTitleYear): (Seq[FilmId], Boolean, Seq[ScreeningRef]) = {
     // Log-only label. The reconcile-sweep metric now tracks ONLY the prune (the live,
     // scheduled backstop); the reproject path survives as a test/backfill seed and is
     // no longer metered — the reproject retirement gate it fed has been removed.
@@ -126,7 +126,7 @@ private[readmodel] final class CorpusSweep(
    *  or stops short, which the keyset scan reports as EMPTY — heals no venue this tick: "no rows" is
    *  not "could not read them". */
   private def readSweepBaseline(mode: SweepMode, kind: String): SweepBaseline = {
-    val cards = if (mode == SweepMode.Reproject) Some(Seq.empty[String]) else projection.reader.findAllMovieIdsChecked().answered
+    val cards = if (mode == SweepMode.Reproject) Some(Seq.empty[CardId]) else projection.reader.findAllMovieIdsChecked().answered
     if (mode == SweepMode.Prune && cards.isEmpty) logger.warn(s"read-model $kind: the card ids could not be read — no row is healed this tick.")
     SweepBaseline(cards, if (mode == SweepMode.Reproject) None else projection.reader.findAllScreeningRefsChecked().answered)
   }
@@ -139,7 +139,7 @@ private[readmodel] final class CorpusSweep(
       val partition = projection.partition(row)
       val ids = partition.filmIds
       tally.liveIds ++= ids
-      tally.liveRowKeys += row.id.value
+      tally.liveRowKeys += row.id
       tally.liveRowIds  += row.id
       // The slots-only view lists every venue the row has a slot at, spent or not, so a venue
       // outside it is one the row has left — never a phantom.
@@ -148,7 +148,7 @@ private[readmodel] final class CorpusSweep(
         ids.foreach(card => byCard.getOrElse(card, Nil).foreach(ref => if (!listed(ref._id)) tally.unlisted += ref))
       }
       projection.exclusively {
-        projection.noteRowCards(row.id.value, ids.toSet)
+        projection.noteRowCards(row.id, ids.toSet)
         if (mode == SweepMode.Reproject)
           continuing(s"read-model $kind: a row failed to project")(tally.reprojected += projection.project(partition, ProjectTrigger.Reproject))
             .getOrElse { tally.projectionFailed = true }
@@ -157,16 +157,16 @@ private[readmodel] final class CorpusSweep(
     }
 
   /** On the projection's writer. Heal a row one of whose cards or venues the baseline lacks. */
-  private def healIfMissing(row: StoredMovieRecord, partition: ReadModelProjection.Partition, ids: Seq[String], kind: String,
+  private def healIfMissing(row: StoredMovieRecord, partition: ReadModelProjection.Partition, ids: Seq[CardId], kind: String,
                             baseline: SweepBaseline, tally: SweepTally)(using LatestTitleYear): Unit = {
     val metadataHash = ReadModelProjection.metadataHash(row)
     val absentCards  = ids.filterNot(baseline.cardIds)
     val absentVenues =
       baseline.screeningIds.fold(Seq.empty[String])(has => partition.screeningIds.filterNot(has))
-        .filterNot(projection.phantomsOf(row.id.value, metadataHash))   // looked already; nothing to write
+        .filterNot(projection.phantomsOf(row.id, metadataHash))   // looked already; nothing to write
     if (absentCards.nonEmpty || absentVenues.nonEmpty)
       continuing(s"read-model $kind: a row missing a projection failed to project") {
-        if (projection.heal(row.id, metadataHash, absentCards, absentVenues) == HealOutcome.Repaired) tally.healed += row.id.value
+        if (projection.heal(row.id, metadataHash, absentCards, absentVenues) == HealOutcome.Repaired) tally.healed += row.id
       }
   }
 
@@ -231,7 +231,7 @@ private[readmodel] object CorpusSweep {
   /** A pass over `projection` with its orphan prune and catch-up, every part logging under the sweeper's `logger`;
    *  `stirred`, asked holding the projection, says whether the stream applied a row since the running sweep began. */
   def apply(projection: SweptProjection, derivationPass: Option[ReadModelDerivationPass], pruneSeconds: Long,
-            stirred: String => Boolean, logger: play.api.Logger): CorpusSweep =
+            stirred: FilmId => Boolean, logger: play.api.Logger): CorpusSweep =
     new CorpusSweep(projection, derivationPass, pruneSeconds, new OrphanPrune(projection, stirred, logger),
       new SweepCatchUp(projection, logger), logger)
 }

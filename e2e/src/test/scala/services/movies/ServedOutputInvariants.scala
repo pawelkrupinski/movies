@@ -7,7 +7,7 @@ import services.titles.FormatTags
 import services.titles.TitleNormalizer
 
 import controllers.{FilmSchedule, MovieControllerService}
-import models.{City, Country, MovieRecord, Tmdb}
+import models.{CardId, City, Country, MovieRecord, Tmdb}
 import models.CountryNames
 import services.readmodel.ReadModelProjection
 
@@ -53,7 +53,7 @@ object ServedOutputInvariants {
 
   /** Every city's served cards at `now`, each joined to the stored record it was projected from. */
   def cardsOf(wiring: tools.TestWiring, country: Country, normalizer: TitleNormalizer, now: LocalDateTime)(using LatestTitleYear): Seq[ServedCard] = {
-    val byCard: Map[String, (String, MovieRecord, Int)] = wiring.movieRepository.findAll().flatMap { stored =>
+    val byCard: Map[CardId, (String, MovieRecord, Int)] = wiring.movieRepository.findAll().flatMap { stored =>
       val ids = ReadModelProjection.filmIds(stored, normalizer)
       ids.map(_ -> (stored.id.value, stored.record, ids.size))
     }.toMap

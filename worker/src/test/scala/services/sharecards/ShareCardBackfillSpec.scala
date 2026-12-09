@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import _root_.tools.DedicatedThreads
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -209,7 +211,7 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
 
   "A finished render" should "re-project its film, or end a first card's hold when no card could be made" in {
     val rig = new Rig
-    val refreshed, released = collection.mutable.Buffer.empty[String]
+    val refreshed, released = collection.mutable.Buffer.empty[CardId]
     val followUp = new ShareCardFollowUp(rig.store, rig.service.superseded, refreshed += _, released += _)
     val made   = rig.service.inputs(film())
     val failed = rig.service.inputs(film(id = "fnoposter", poster = "https://gone.example/p.jpg"))
@@ -217,6 +219,6 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     followUp.onTaskFinished(TaskFinished(TaskType.RenderShareCard, "k", made.toPayload))
     followUp.onTaskFinished(TaskFinished(TaskType.RenderShareCard, "k", failed.toPayload + (ShareCardService.FirstKey -> "true")))
     refreshed.toSeq shouldBe Seq(made.filmId)
-    released.toSeq shouldBe Seq("fnoposter")
+    released.toSeq shouldBe Seq(CardId("fnoposter"))
   }
 }

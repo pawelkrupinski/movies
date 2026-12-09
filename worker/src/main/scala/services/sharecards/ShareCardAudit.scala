@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import services.readmodel.ReadModelReader
 
 /**
@@ -16,12 +18,12 @@ import services.readmodel.ReadModelReader
 object ShareCardAudit {
 
   /** What is wrong with `shareCard` as film `filmId`'s pointer into `store`, or Nil. */
-  def problems(filmId: String, shareCard: String, store: ShareCardStore): Seq[String] =
+  def problems(filmId: CardId, shareCard: String, store: ShareCardStore): Seq[String] =
     problemsOf(filmId, shareCard, store.version(store.root.resolve(ShareCardFile.fileOf(shareCard))))
 
   /** What is wrong with `shareCard` as the film's document points at it, given the version of the file it names on
    *  disk (`None`: there is none). */
-  def problemsOf(filmId: String, shareCard: String, onDisk: Option[String]): Seq[String] = {
+  def problemsOf(filmId: CardId, shareCard: String, onDisk: Option[String]): Seq[String] = {
     val named = shareCard.split("\\?v=", 2).lift(1)
     val owner = Option.when(ShareCardFile.fileOf(shareCard) != ShareCardFile.name(filmId))(s"$shareCard names another film's file")
     val disk  = onDisk match {
@@ -34,10 +36,10 @@ object ShareCardAudit {
 
   /** The audit's check of one film: None when its document could not be read, is gone, or names
    *  no card (a film with no card yet is the coverage gauge's business, not this invariant's). */
-  def check(filmId: String, reader: ReadModelReader, store: ShareCardStore): Option[Seq[String]] =
+  def check(filmId: CardId, reader: ReadModelReader, store: ShareCardStore): Option[Seq[String]] =
     reader.findCard(filmId).answered.flatMap(_.movie).flatMap(_.shareCard).map(problems(filmId, _, store))
 
   /** The films whose document names a card, or None when `web_movies` could not be read whole. */
-  def ids(reader: ReadModelReader): Option[Seq[String]] =
+  def ids(reader: ReadModelReader): Option[Seq[CardId]] =
     reader.findAllShareCardRefsChecked().answered.map(_.filter(_.shareCard.nonEmpty).map(_.filmId))
 }

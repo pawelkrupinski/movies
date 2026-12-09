@@ -1,5 +1,7 @@
 package services.readmodel
 
+import models.CardId
+
 import java.util.concurrent.atomic.AtomicBoolean
 import tools.ChangeStreamLiveness
 
@@ -116,11 +118,11 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = specClock, ratingGate = gate)
     seedFoo(repository)
     projector.onMovieUpsert(repository.findAll().head)
-    rm.findCard(fid).required.movie.flatMap(_.ratings.imdb) shouldBe Some(8.0)
+    rm.findCard(CardId(fid)).required.movie.flatMap(_.ratings.imdb) shouldBe Some(8.0)
 
     withhold = true
     projector.onMovieUpsert(repository.findAll().head)
-    rm.findCard(fid).required.movie.map(_.ratings.imdb) shouldBe Some(None)
+    rm.findCard(CardId(fid)).required.movie.map(_.ratings.imdb) shouldBe Some(None)
   }
 
   "the first projection of a row" should "write the movie document before its screenings" in {
@@ -272,7 +274,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val refuseDeletes = new java.util.concurrent.atomic.AtomicInteger(0)
     val rm = new InMemoryReadModelRepository {
-      override def deleteMovie(id: String): Unit =
+      override def deleteMovie(id: CardId): Unit =
         if (refuseDeletes.getAndDecrement() > 0) throw new java.util.concurrent.TimeoutException("Future timed out after [10 seconds]")
         else super.deleteMovie(id)
     }
@@ -791,7 +793,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     sweeper.pruneOrphans()                            // nothing missing → no heal to meter
     m.heals.toSeq shouldBe Seq(ReadModelProjectionMetrics.HealTrigger.Boot -> 2)
 
-    rm.deleteMovie("bar|2024")                          // a card the stream lost
+    rm.deleteMovie(CardId("bar|2024"))                          // a card the stream lost
     sweeper.pruneOrphans()
     m.heals.last shouldBe (ReadModelProjectionMetrics.HealTrigger.Sweep -> 1)
     projectorBoot.stop()
@@ -1035,7 +1037,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     repository.upsert("Foo", Some(2024), twoTitles)
     val row     = repository.findAll().head
     val ids     = ReadModelProjection.filmIds(row, titleNormalizer)
-    val variant = ids.find(_.contains("~")).get
+    val variant = ids.find(_.value.contains("~")).get
     projector.onMovieUpsert(row)
     rm.findAllMovieIds().toSet shouldBe ids.toSet
     rm.deleteMovie(variant)
@@ -1344,7 +1346,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     // A scrape lands Foo at a second venue; its event is delivered, and waits behind the sweep.
     repository.upsert("Foo", Some(2024), fooAcross(Multikino -> "2026-06-12T20:00", KinoMuranow -> "2026-06-13T18:00"))
     queued ++= repository.findAll().filter(_.id.value == fid)
-    rm.deleteMovie("bar|2024")                           // and a card the stream really did lose
+    rm.deleteMovie(CardId("bar|2024"))                           // and a card the stream really did lose
 
     val lines = tools.LogCapture.thisThread(classOf[ReadModelSweeper].getName)(sweeper.pruneOrphans())
       .map(_.getFormattedMessage).filter(_.contains("missing a card"))
@@ -1379,9 +1381,9 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val lines = tools.LogCapture.thisThread(classOf[ReadModelSweeper].getName)((1 to 48).foreach(_ => sweeper.pruneOrphans()))
       .map(_.getFormattedMessage).filter(_.contains("had drifted from its source"))
 
-    rm.findAllScreenings().filter(_.filmId.startsWith("foo")).flatMap(_.showtimes).map(_.dateTime.toString).sorted shouldBe
+    rm.findAllScreenings().filter(_.filmId.value.startsWith("foo")).flatMap(_.showtimes).map(_.dateTime.toString).sorted shouldBe
       Seq("2026-06-12T20:00", "2026-06-14T18:00")
-    rm.findAllScreenings().filter(_.filmId.startsWith("bar")).flatMap(_.showtimes).map(_.dateTime.toString) shouldBe Seq("2026-06-15T20:00")
+    rm.findAllScreenings().filter(_.filmId.value.startsWith("bar")).flatMap(_.showtimes).map(_.dateTime.toString) shouldBe Seq("2026-06-15T20:00")
     withClue("only the row the stream never applied drifted: ") {
       m.drift.toMap shouldBe Map(ReadModelProjectionMetrics.DriftCause.ScreeningUpsert -> 1)
     }
@@ -1441,15 +1443,15 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val checkerSweeper = sweeperOf(checker)
     checkerBoot.start(checkerSweeper)          // seeds its memo from the stale read model, exactly as a restart does
     withClue("the boot heal must not see this: every card and venue id is present, only the CONTENT is wrong: ") {
-      rm.findAllScreenings().filter(_.filmId.startsWith("foo")).flatMap(_.showtimes).map(_.dateTime.toString) shouldBe Seq("2026-06-12T20:00")
+      rm.findAllScreenings().filter(_.filmId.value.startsWith("foo")).flatMap(_.showtimes).map(_.dateTime.toString) shouldBe Seq("2026-06-12T20:00")
     }
 
     (1 to 48).foreach(_ => checkerSweeper.pruneOrphans())   // one slice per sweep; 48 covers the corpus
 
     withClue("the drifted screenings must be rewritten from the source: ") {
-      rm.findAllScreenings().filter(_.filmId.startsWith("foo")).flatMap(_.showtimes).map(_.dateTime.toString) shouldBe Seq("2026-07-20T18:00")
+      rm.findAllScreenings().filter(_.filmId.value.startsWith("foo")).flatMap(_.showtimes).map(_.dateTime.toString) shouldBe Seq("2026-07-20T18:00")
     }
-    rm.findAllMovies().find(_._id.startsWith("foo")).flatMap(_.ratings.imdb) shouldBe Some(9.9)
+    rm.findAllMovies().find(_._id.value.startsWith("foo")).flatMap(_.ratings.imdb) shouldBe Some(9.9)
     withClue("each rewrite is counted by what drifted — the stale rating on the card, the stale showtimes on the venue: ") {
       m.drift.keySet should contain allOf (ReadModelProjectionMetrics.CardPart.Ratings, ReadModelProjectionMetrics.DriftCause.ScreeningUpsert)
     }
@@ -1478,7 +1480,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
       clock.advance(java.time.Duration.ofMinutes(30))
     }
 
-    rm.findAllMovies().find(_._id.startsWith("foo")).flatMap(_.ratings.imdb) shouldBe Some(9.9)
+    rm.findAllMovies().find(_._id.value.startsWith("foo")).flatMap(_.ratings.imdb) shouldBe Some(9.9)
   }
 
   // The 2026-09-07 ReadModelFilmPruneBurst, replayed: live rows whose cards sit under ids
@@ -1493,15 +1495,15 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     rows.foreach { row =>
       val (card, screenings) = ReadModelProjection.project(row, titleNormalizer)
       val old = s"${row.id.value}-old"
-      rm.upsertMovie(card.copy(_id = old))
-      screenings.foreach(s => rm.upsertScreening(s.copy(_id = s"$old|${s.city}|${s.cinema}", filmId = old)))
+      rm.upsertMovie(card.copy(_id = CardId(old)))
+      screenings.foreach(s => rm.upsertScreening(s.copy(_id = s"$old|${s.city}|${s.cinema}", filmId = CardId(old))))
     }
-    rm.findAllMovieIds().toSet shouldBe rows.map(r => s"${r.id.value}-old").toSet
+    rm.findAllMovieIds().toSet shouldBe rows.map(r => CardId(s"${r.id.value}-old")).toSet
 
     sweeper.pruneOrphans()                       // straight to the prune: no start(), no boot heal
 
     rm.findAllMovieIds().toSet shouldBe rows.flatMap(ReadModelProjection.filmIds(_, titleNormalizer)).toSet
-    rm.findAllScreenings().map(_.filmId).toSet shouldBe rows.map(_.id.value).toSet
+    rm.findAllScreenings().map(_.filmId).toSet shouldBe rows.map(r => CardId.of(r.id)).toSet
   }
 
   "a card read that did not complete" should "heal nothing and prune nothing" in {
@@ -1510,7 +1512,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     // a prune would delete every card. Both stand down.
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val blind = new InMemoryReadModelRepository() {
-      override def findAllMovieIdsChecked(): tools.ReadOutcome[Seq[String]] = tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new java.io.IOException("unreadable on purpose")))
+      override def findAllMovieIdsChecked(): tools.ReadOutcome[Seq[CardId]] = tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new java.io.IOException("unreadable on purpose")))
     }
     val projector = projectorOver(repository, blind)
     val projectorBoot = new ReadModelBoot(projector, ReadModelProjectorFixtures.scheduler())
@@ -1578,8 +1580,8 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   "a card delete that throws in the prune" should "not stop the rest of the sweep" in {
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val flaky = new InMemoryReadModelRepository() {
-      override def deleteMovie(id: String): Unit =
-        if (id == "bar|2024") throw new RuntimeException("simulated read-model delete failure")
+      override def deleteMovie(id: CardId): Unit =
+        if (id == CardId("bar|2024")) throw new RuntimeException("simulated read-model delete failure")
         else super.deleteMovie(id)
     }
     val m = new RecordingReadModelProjectionMetrics()

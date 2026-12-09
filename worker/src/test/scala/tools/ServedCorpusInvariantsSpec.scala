@@ -1,5 +1,7 @@
 package tools
 
+import models.CardId
+
 import tools.SpecClock.given
 
 import models._
@@ -27,13 +29,13 @@ class ServedCorpusInvariantsSpec extends AnyFlatSpec with Matchers {
     }.toMap), FilmId(id))
 
   private def card(id: String): ResolvedMovie = ResolvedMovie(
-    _id = id, title = id, originalTitle = None, posterUrl = None, fallbackPosterUrls = Nil, runtimeMinutes = None,
+    _id = CardId(id), title = id, originalTitle = None, posterUrl = None, fallbackPosterUrls = Nil, runtimeMinutes = None,
     releaseYear = Some(2026), genres = Nil, countries = Nil, directors = Nil, cast = Nil, synopsis = None,
     trailerUrls = Nil, ratings = ResolvedRatings(imdb = None, imdbUrl = None, metascore = None, metacriticUrl = "",
       rottenTomatoes = None, rottenTomatoesUrl = "", filmweb = None, filmwebUrl = ""), weightedRating = 0.0)
 
   private def screening(filmId: String, cinema: Cinema, at: LocalDateTime*): CityScreening =
-    CityScreening(s"$filmId|poznan|${cinema.displayName}", filmId, "poznan", cinema.displayName, None,
+    CityScreening(s"$filmId|poznan|${cinema.displayName}", CardId(filmId), "poznan", cinema.displayName, None,
       at.map(Showtime(_, bookingUrl = None)))
 
   // Two films at one multiplex, both at 19:00 — the shape a set of (cinema, start) pairs cannot tell apart.

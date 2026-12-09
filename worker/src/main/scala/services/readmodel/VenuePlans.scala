@@ -1,19 +1,21 @@
 package services.readmodel
 
+import models.CardId
+
 import services.movies.ChangeStreamMetrics.VenueDecline as Why
 
 /** How [[ReadModelProjector.onVenueSlots]] plans a venue-only apply: the venues it rebuilds, by card, or the first
  *  reason it cannot vouch that they are all a whole-film projection would change. */
 private[readmodel] object VenuePlans {
   /** Why the plan declines, or the venues it rebuilds, by card. */
-  type Plan = Either[String, Map[String, Seq[ReadModelProjection.VenueScreening]]]
+  type Plan = Either[String, Map[CardId, Seq[ReadModelProjection.VenueScreening]]]
 
   /** The venues [[ReadModelProjector.onVenueSlots]] rebuilds, by card -- or the first reason it cannot vouch that they
    *  are all a whole-film projection would change (see there). `groups` is the row's as last projected, None when this
    *  process has not projected it; `held` and `published` say of a card whether the share-card gate holds it and
    *  whether the read model serves it. */
   def plan(groups: Option[RowGroups], venues: services.movies.VenueSlots, sanitize: String => String,
-           served: (String, String) => Boolean, held: String => Boolean, published: String => Boolean): Plan =
+           served: (CardId, String) => Boolean, held: CardId => Boolean, published: CardId => Boolean): Plan =
     scala.util.boundary {
       val known   = groups.getOrElse(refuse(Why.ProjectorRowUnprojected))
       val cards   = known.cardByGroup.values.toSeq.distinct
@@ -30,10 +32,10 @@ private[readmodel] object VenuePlans {
 
   /** One venue's rebuilt screening per card it shows — refused unless each is a screening the card already serves
    *  (`served(card, id)`) under the same id, from one slot. */
-  private def ofCinema(groups: RowGroups, cards: Seq[String], cinema: models.Cinema,
+  private def ofCinema(groups: RowGroups, cards: Seq[CardId], cinema: models.Cinema,
                slots: Seq[(models.CinemaShowing, models.SourceData)], sanitize: String => String,
-               served: (String, String) => Boolean)
-              (using scala.util.boundary.Label[Plan]): Seq[(String, ReadModelProjection.VenueScreening)] = {
+               served: (CardId, String) => Boolean)
+              (using scala.util.boundary.Label[Plan]): Seq[(CardId, ReadModelProjection.VenueScreening)] = {
     val byCard = slots.map { case (_, slot) =>
       groups.cardByGroup.getOrElse(slot.title.map(sanitize).getOrElse(groups.anchor), refuse(Why.ProjectorTitleGroup)) -> slot
     }.groupMap(_._1)(_._2)

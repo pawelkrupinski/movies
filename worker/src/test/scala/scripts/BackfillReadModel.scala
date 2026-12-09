@@ -1,5 +1,7 @@
 package scripts
 
+import models.CardId
+
 import services.evidence.LatestTitleYear
 
 import services.MongoConnection
@@ -69,7 +71,7 @@ object BackfillReadModel {
     val filmsWithProjectedScreenings = projected.collect { case (movie, s) if s.nonEmpty => movie._id }.toSet
     // A film present in the corpus but projecting NO screenings is the read-failure
     // signature — the one case a prune must not act on.
-    def readLooksTruncatedFor(filmId: String): Boolean =
+    def readLooksTruncatedFor(filmId: CardId): Boolean =
       expectedMovieIds.contains(filmId) && !filmsWithProjectedScreenings.contains(filmId)
 
     val staleMovies =

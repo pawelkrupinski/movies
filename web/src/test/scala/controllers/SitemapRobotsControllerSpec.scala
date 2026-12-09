@@ -1,5 +1,7 @@
 package controllers
 
+import models.CardId
+
 import models.{CityScreening, Multikino, MultikinoPasazGrunwaldzki, ResolvedMovie, ResolvedRatings}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -157,9 +159,9 @@ class SitemapRobotsControllerSpec extends AnyFlatSpec with Matchers {
 
   private def ratings = ResolvedRatings(None, None, None, "", None, "", None, "")
   private def resolvedMovie(id: String, title: String) =
-    ResolvedMovie(id, title, None, None, Nil, None, Some(2026), Nil, Nil, Nil, Nil, None, Nil, ratings, 0.0)
+    ResolvedMovie(CardId(id), title, None, None, Nil, None, Some(2026), Nil, Nil, Nil, Nil, None, Nil, ratings, 0.0)
   private def cityScreening(id: String, filmId: String, city: String, cinema: models.Cinema) =
-    CityScreening(id, filmId, city, cinema.displayName, None, Seq(models.Showtime(TestCityControllers.now.plusDays(1), None)))
+    CityScreening(id, CardId(filmId), city, cinema.displayName, None, Seq(models.Showtime(TestCityControllers.now.plusDays(1), None)))
 
   private class StubReadModel(repository: InMemoryReadModelRepository, stamps: Map[String, Instant])
       extends WebReadModel(repository, clock = _root_.tools.SpecClock.Pinned, openedAt = _root_.tools.SpecClock.Pinned.instant()) {
@@ -223,7 +225,7 @@ class SitemapRobotsControllerSpec extends AnyFlatSpec with Matchers {
       val id = s"film-$i|2026"
       repository.upsertMovie(resolvedMovie(id, s"Film $i"))
       repository.upsertScreening(
-        CityScreening(s"s-$i", id, "poznan", Multikino.displayName, None, Seq(models.Showtime(now, None))))
+        CityScreening(s"s-$i", CardId(id), "poznan", Multikino.displayName, None, Seq(models.Showtime(now, None))))
     }
     val readModel = WebReadModel.opened(repository, clock = _root_.tools.SpecClock.Pinned)
     readModel.reload()

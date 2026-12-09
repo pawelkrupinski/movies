@@ -126,9 +126,9 @@ class RemovalAuditSpec extends AnyFlatSpec with Matchers {
   }
 
   "RemovalAudit.screeningsCleared" should "log INFO for a whole-film clear and DEBUG for a partial trim" in {
-    capture(RemovalAudit.screeningsCleared("screenings.replaceFilm", "odyseja|2026", 4, remaining = 0, "stale-slot-prune"))
+    capture(RemovalAudit.screeningsCleared("screenings.replaceFilm", FilmId("odyseja|2026"), 4, remaining = 0, "stale-slot-prune"))
       .map(_.getLevel) shouldBe Seq(Level.INFO)
-    capture(RemovalAudit.screeningsCleared("screenings.replaceFilm", "odyseja|2026", 1, remaining = 3, "stale-slot-prune"))
+    capture(RemovalAudit.screeningsCleared("screenings.replaceFilm", FilmId("odyseja|2026"), 1, remaining = 3, "stale-slot-prune"))
       .map(_.getLevel) shouldBe Seq(Level.DEBUG)
   }
 

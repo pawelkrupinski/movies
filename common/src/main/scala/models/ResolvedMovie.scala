@@ -17,7 +17,7 @@ package models
  * straight back to it.
  */
 case class ResolvedMovie(
-  _id:                String,
+  _id:                CardId,
   title:              String,
   // Genuinely-distinct original (production-language) title — already filtered
   // for the case where it merely repeats the display title — so clients render
@@ -81,7 +81,7 @@ case class ResolvedMovie(
   provisional:        Boolean             = false
 ) {
   /** Readable alias for the Mongo `_id`. */
-  def id: String = _id
+  def id: CardId = _id
 
   /** The synopsis to show for `city`: its per-city override when one was
    *  projected (a cinema there wrote a better blurb than the TMDB/IMDb

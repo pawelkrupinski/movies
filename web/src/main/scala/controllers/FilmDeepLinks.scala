@@ -3,7 +3,7 @@ package controllers
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
-import models.{City, ResolvedMovie}
+import models.{CardId, City, ResolvedMovie}
 import services.readmodel.WebReadModel
 
 /** A film page's address resolved to its film's schedule in a city ([[FilmPageController]]): by title (`?title=`,
@@ -62,7 +62,7 @@ final class FilmDeepLinks(readModel: WebReadModel, schedules: MovieControllerSer
         // The one fallback that is a fault, not traffic: the address names a film with
         // nothing here while a namesake under another id plays in this city — a re-key
         // or an identity split left the link on the dead row.
-        def namesakeHere(id: String): Option[FilmSchedule] =
+        def namesakeHere(id: CardId): Option[FilmSchedule] =
           schedules.toSchedules(city).filter(s => s.resolved._id != id && reslugged(s.movie.title)).minByOption(_.movie.title)
         readModelFallback(
           city,
@@ -117,7 +117,7 @@ object FilmDeepLinks {
   /** What serving a film with no live schedule says: a `fault` (ERROR) when a namesake plays in the city, else traffic (INFO). */
   final case class FallbackNote(fault: Boolean, message: String)
 
-  def fallbackNote(city: City, reference: String, filmId: String, namesakeId: Option[String]): FallbackNote =
+  def fallbackNote(city: City, reference: String, filmId: CardId, namesakeId: Option[CardId]): FallbackNote =
     namesakeId.fold(FallbackNote(fault = false,
       s"film deep-link to a film with no live ${city.slug} schedule (ended run), served without showtimes: $reference filmId=$filmId"))(live =>
       FallbackNote(fault = true,

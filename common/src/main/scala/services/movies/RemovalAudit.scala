@@ -1,6 +1,6 @@
 package services.movies
 
-import models.FilmId
+import models.{CardId, FilmId}
 
 import play.api.Logger
 
@@ -86,8 +86,8 @@ object RemovalAudit {
 
   /** A read-model card (`web_movies` doc + its `web_screenings`) removed — the
    *  point at which a film actually leaves the served site. */
-  def cardRemoved(filmId: String, screenings: Int, reason: String): Unit =
-    logger.info(s"[read-model] card removed: filmId=$filmId screenings=$screenings reason=$reason")
+  def cardRemoved(card: models.CardId, screenings: Int, reason: String): Unit =
+    logger.info(s"[read-model] card removed: filmId=$card screenings=$screenings reason=$reason")
 
   /** The unscreened cleanup DECLINED to delete rows its in-memory view called
    *  unscreened, because the durable slot store refused to corroborate: it
@@ -119,7 +119,7 @@ object RemovalAudit {
 
   /** Screening slots removed from a film, `remaining` being how many it still has: all of them cleared
    *  at once (none remain) — INFO; a partial stale-slot trim on a healthy write is routine — DEBUG. */
-  def screeningsCleared(source: String, filmId: String, slots: Int, remaining: Int, reason: String,
+  def screeningsCleared(source: String, filmId: FilmId | CardId, slots: Int, remaining: Int, reason: String,
                         what: String = "screenings"): Unit = {
     val whole = remaining == 0
     val line = s"[$source] $what ${if (whole) "CLEARED" else "trimmed"}: filmId=$filmId slots=$slots reason=$reason"

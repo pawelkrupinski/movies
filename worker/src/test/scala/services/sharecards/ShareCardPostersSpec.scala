@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import tools.ScratchDirectories
 import tools.SpecTimeouts
 
@@ -20,31 +22,31 @@ class ShareCardPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
 
   "The poster cache" should "fetch a film's poster once, cache it slot-sized, and serve the next render from disk" in {
     val rig = new Rig
-    rig.posters.load(film1, Seq(url)).map { case (chosen, i) => (chosen, i.getWidth, i.getHeight) } shouldBe Some((url, 420, 630))
+    rig.posters.load(CardId(film1), Seq(url)).map { case (chosen, i) => (chosen, i.getWidth, i.getHeight) } shouldBe Some((url, 420, 630))
     rig.download.total shouldBe 1
-    val cached = rig.store.posterPath(film1)
+    val cached = rig.store.posterPath(CardId(film1))
     rig.store.version(cached) shouldBe Some(ShareCardPosters.key(url))
     val slot = ImageIO.read(cached.toFile)
     (slot.getWidth, slot.getHeight) shouldBe ((420, 630))
 
-    rig.posters.load(film1, Seq(url)) shouldBe defined
+    rig.posters.load(CardId(film1), Seq(url)) shouldBe defined
     rig.download.total shouldBe 1                                  // no fetch for a cached poster
   }
 
   it should "overwrite the film's one poster when its poster changes" in {
     val rig = new Rig
-    rig.posters.load(film1, Seq(url))
-    rig.posters.load(film1, Seq("https://cdn.example/new.jpg")).map(_._1) shouldBe Some("https://cdn.example/new.jpg")
+    rig.posters.load(CardId(film1), Seq(url))
+    rig.posters.load(CardId(film1), Seq("https://cdn.example/new.jpg")).map(_._1) shouldBe Some("https://cdn.example/new.jpg")
     rig.download.total shouldBe 2
-    rig.store.version(rig.store.posterPath(film1)) shouldBe Some(ShareCardPosters.key("https://cdn.example/new.jpg"))
+    rig.store.version(rig.store.posterPath(CardId(film1))) shouldBe Some(ShareCardPosters.key("https://cdn.example/new.jpg"))
     Files.list(rig.store.root.resolve(ShareCardStore.PosterDir)).count() shouldBe 1
   }
 
   it should "use a cached fallback rather than refetch a primary that keeps failing" in {
     val primary = "https://multikino.example/403.jpg"
     val rig = new Rig(download = new CountingDownload(failing = Set(primary)))
-    rig.posters.load(film1, Seq(primary, url)).map(_._1) shouldBe Some(url)
-    rig.posters.load(film1, Seq(primary, url)).map(_._1) shouldBe Some(url)
+    rig.posters.load(CardId(film1), Seq(primary, url)).map(_._1) shouldBe Some(url)
+    rig.posters.load(CardId(film1), Seq(primary, url)).map(_._1) shouldBe Some(url)
     rig.download.calls.get(primary).get shouldBe 1
     rig.download.calls.get(url).get shouldBe 1
   }
@@ -56,8 +58,8 @@ class ShareCardPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     full.measured(2, settings.ShareCardStorageBudget(1))
     val store = new ShareCardStore(tempDirectory("share-cards-"), full)
     val rig   = new Rig(store = store)
-    rig.posters.load(film1, Seq(url)).map(_._1) shouldBe Some(url)
-    Files.exists(store.posterPath(film1)) shouldBe false
+    rig.posters.load(CardId(film1), Seq(url)).map(_._1) shouldBe Some(url)
+    Files.exists(store.posterPath(CardId(film1))) shouldBe false
   }
 
   "A film's poster load" should "count once per film: a failing primary whose fallback works is no failure" in {
@@ -66,15 +68,15 @@ class ShareCardPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     val download = new CountingDownload(failing = Set(primary, "https://gone.example/a.jpg", "https://gone.example/b.jpg"))
     val posters  = new ShareCardPosters(tempStore(tempDirectory), download, newJavaShrinker(), series.forCountry("pl"), _root_.tools.SpecStopwatch.Frozen)
 
-    posters.load(film1, Seq(primary, url)) shouldBe defined
-    posters.load("fother", Seq("https://gone.example/a.jpg", "https://gone.example/b.jpg")) shouldBe None
+    posters.load(CardId(film1), Seq(primary, url)) shouldBe defined
+    posters.load(CardId("fother"), Seq("https://gone.example/a.jpg", "https://gone.example/b.jpg")) shouldBe None
     (series.posterLoadCount("pl", ok = true, attempt = PosterAttempt.First), series.posterLoadCount("pl", ok = false, attempt = PosterAttempt.First)) shouldBe ((1.0, 1.0))
     PosterFailure.all.map(series.posterFetchCount("pl", _)).sum shouldBe 3.0   // the per-URL detail stays
   }
 
   "A failed poster's log line" should "be rate-limited per poster cache, not across every cache in the process" in {
     val gone = "https://gone.example/a.jpg"
-    def failOnce(): Unit = new Rig(download = new CountingDownload(failing = Set(gone))).posters.load(film1, Seq(gone))
+    def failOnce(): Unit = new Rig(download = new CountingDownload(failing = Set(gone))).posters.load(CardId(film1), Seq(gone))
     val events = tools.LogCapture.thisThread(classOf[ShareCardPosters].getName, Some(ch.qos.logback.classic.Level.DEBUG)) {
       failOnce(); failOnce()
     }

@@ -1,5 +1,7 @@
 package services.readmodel
 
+import models.CardId
+
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicBoolean
 import tools.{DedicatedThreads, SpecTimeouts}
@@ -29,9 +31,9 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
 
   private def ratings = ResolvedRatings(None, None, None, "", None, "", None, "")
   private def movie(id: String) =
-    ResolvedMovie(id, id, None, None, Nil, None, None, Nil, Nil, Nil, Nil, None, Nil, ratings, 0.0)
+    ResolvedMovie(CardId(id), id, None, None, Nil, None, None, Nil, Nil, Nil, Nil, None, Nil, ratings, 0.0)
   private def screening(id: String, film: String, city: String) =
-    CityScreening(id, film, city, "Cinema " + id, None, Nil)
+    CityScreening(id, CardId(film), city, "Cinema " + id, None, Nil)
 
   // CLAUDE.md, "No IO at construction": the model's change stamps start at the instant it is built with, which its root
   // reads (`WebReadModel.opened`); the constructor reads no clock.
@@ -126,8 +128,8 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     repository.upsertMovie(movie("dune|2021"))
     val ukVenue = models.Country.UnitedKingdom.bySlug("aberdeen").cinemas.head.displayName
     val usVenue = models.Country.UnitedStates.bySlug("aberdeen").cinemas.head.displayName
-    repository.upsertScreening(CityScreening("uk", "dune|2021", "aberdeen", ukVenue, None, Nil))
-    repository.upsertScreening(CityScreening("us", "dune|2021", "aberdeen", usVenue, None, Nil))
+    repository.upsertScreening(CityScreening("uk", CardId("dune|2021"), "aberdeen", ukVenue, None, Nil))
+    repository.upsertScreening(CityScreening("us", CardId("dune|2021"), "aberdeen", usVenue, None, Nil))
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned, servingCountry = Some(models.Country.UnitedStates))
     rm.reload()
     rm.screeningsForCity("aberdeen").map(_._id) shouldBe Seq("us")
@@ -138,8 +140,8 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     // venue must appear ONCE, and with the row projected under the live slug.
     val repository = new InMemoryReadModelRepository
     repository.upsertMovie(movie("dune|2021"))
-    repository.upsertScreening(CityScreening("old", "dune|2021", "san-francisco-bay-area", "Roxie", None, Nil))
-    repository.upsertScreening(CityScreening("new", "dune|2021", "san-francisco", "Roxie", None, Nil))
+    repository.upsertScreening(CityScreening("old", CardId("dune|2021"), "san-francisco-bay-area", "Roxie", None, Nil))
+    repository.upsertScreening(CityScreening("new", CardId("dune|2021"), "san-francisco", "Roxie", None, Nil))
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
     rm.reload()
 
@@ -154,9 +156,9 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
   "A venue that moved to another page" should "be served from its new page, and not from the one it left" in {
     val repository = new InMemoryReadModelRepository
     repository.upsertMovie(movie("dune|2021"))
-    repository.upsertScreening(CityScreening("tur", "dune|2021", "konin", models.KinoTur.displayName, None, Nil))
-    repository.upsertScreening(CityScreening("halszka", "dune|2021", "poznan", models.KinoHalszka.displayName, None, Nil))
-    repository.upsertScreening(CityScreening("muza", "dune|2021", "poznan", models.KinoMuza.displayName, None, Nil))
+    repository.upsertScreening(CityScreening("tur", CardId("dune|2021"), "konin", models.KinoTur.displayName, None, Nil))
+    repository.upsertScreening(CityScreening("halszka", CardId("dune|2021"), "poznan", models.KinoHalszka.displayName, None, Nil))
+    repository.upsertScreening(CityScreening("muza", CardId("dune|2021"), "poznan", models.KinoMuza.displayName, None, Nil))
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned)
     rm.reload()
 
@@ -210,7 +212,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     rm.start()
 
     rm.screeningsForCity("wlodawa").map(_._id) should contain theSameElementsAs Seq("s1", "late")
-    rm.movie("late|2026") shouldBe defined
+    rm.movie(CardId("late|2026")) shouldBe defined
     rm.stop()
   }
 
@@ -253,7 +255,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     rm.reload()
     second.get.join(_root_.tools.SpecTimeouts.Io.toMillis)
 
-    rm.movie("late|2026") shouldBe defined
+    rm.movie(CardId("late|2026")) shouldBe defined
     rm.stop()
   }
 
@@ -313,8 +315,8 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     rm.coldRetryTick()
     repository.upsertMovie(movie("after|2026"))    // written once it is back
 
-    rm.movie("during|2026") shouldBe defined
-    rm.movie("after|2026") shouldBe defined
+    rm.movie(CardId("during|2026")) shouldBe defined
+    rm.movie(CardId("after|2026")) shouldBe defined
     repository.movieWatchesOpened.get() shouldBe 2
     repository.screeningWatchesOpened.get() shouldBe 1   // the live one is left alone
     rm.stop()
@@ -334,11 +336,11 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     repository.failMovieStream()
     repository.upsertMovie(movie("during|2026"))
     rm.coldRetryTick()                 // reopened, but its read failed
-    rm.movie("during|2026") shouldBe None
+    rm.movie(CardId("during|2026")) shouldBe None
     repository.healReads()
     rm.coldRetryTick()
 
-    rm.movie("during|2026") shouldBe defined
+    rm.movie(CardId("during|2026")) shouldBe defined
     rm.stop()
   }
 
@@ -347,7 +349,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
   // THEN, not from the subscribe. This store holds every movie watch's cursor until `openCursors`.
   private class LateCursorRepository extends UnreadableReadModelRepository {
     private val pending = new java.util.concurrent.ConcurrentLinkedQueue[() => Unit]()
-    override def watchMovies(onUpsert: ResolvedMovie => Unit, onDelete: String => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] = {
+    override def watchMovies(onUpsert: ResolvedMovie => Unit, onDelete: CardId => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] = {
       val opened = new java.util.concurrent.atomic.AtomicReference[Option[StreamSubscription]](None)
       pending.add(() => opened.set(super.watchMovies(onUpsert, onDelete, from)))
       // Live from the subscribe, as the Mongo store's watch reports itself until its cursor errors.
@@ -377,17 +379,17 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     rm.coldRetryTick()                              // a reopen into the outage
     repository.healReads()
     (1 to 3).foreach(_ => rm.coldRetryTick())       // past the reopen backoff: reopened and caught up
-    rm.movie("during|2026") shouldBe defined
+    rm.movie(CardId("during|2026")) shouldBe defined
     repository.upsertMovie(movie("after|2026"))
     repository.openCursors()                        // the driver gets round to the aggregate only now
 
-    rm.movie("after|2026") shouldBe defined
+    rm.movie(CardId("after|2026")) shouldBe defined
     rm.stop()
   }
 
   it should "back off reopening a stream that keeps dying, rather than reload every tick" in {
     val repository = new InMemoryReadModelRepository {
-      override def watchMovies(onUpsert: ResolvedMovie => Unit, onDelete: String => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] = {
+      override def watchMovies(onUpsert: ResolvedMovie => Unit, onDelete: CardId => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] = {
         val opened = super.watchMovies(onUpsert, onDelete, from)
         failMovieStream()   // Mongo still down: the stream dies as soon as it opens
         opened
@@ -413,7 +415,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
         checkpointsTried.incrementAndGet()
         super.streamCheckpoint()
       }
-      override def watchMovies(onUpsert: ResolvedMovie => Unit, onDelete: String => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] = {
+      override def watchMovies(onUpsert: ResolvedMovie => Unit, onDelete: CardId => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] = {
         val opened = super.watchMovies(onUpsert, onDelete, from)
         if (dying.get) failMovieStream()   // a flapping Mongo: the stream dies as soon as it opens
         opened
@@ -851,7 +853,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
   // move every city, which is what the "slug corpus" cases below pin.
 
   private def titled(id: String, title: String, year: Option[Int]) =
-    ResolvedMovie(id, title, None, None, Nil, None, year, Nil, Nil, Nil, Nil, None, Nil, ratings, 0.0)
+    ResolvedMovie(CardId(id), title, None, None, Nil, None, year, Nil, Nil, Nil, Nil, None, Nil, ratings, 0.0)
 
   private def twoCityModel(): (InMemoryReadModelRepository, KeptReadModel) = {
     val repository = new InMemoryReadModelRepository
@@ -866,7 +868,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val (repository, rm) = twoCityModel()
     val londonBefore = rm.lastModifiedFor("london")
 
-    repository.upsertScreening(CityScreening("s-waw-2", "belle|2021", "warszawa", "Muranow", None, Nil))
+    repository.upsertScreening(CityScreening("s-waw-2", CardId("belle|2021"), "warszawa", "Muranow", None, Nil))
 
     rm.lastModifiedFor("warszawa") should be > londonBefore
     rm.lastModifiedFor("london") shouldBe londonBefore
@@ -981,7 +983,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val (repository, rm) = twoCityModel()
     val londonBefore = rm.lastModifiedFor("london")
 
-    repository.deleteMovie("belle|2021")
+    repository.deleteMovie(CardId("belle|2021"))
 
     rm.lastModifiedFor("london") should be > londonBefore
     rm.stop()
@@ -1026,7 +1028,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     // the stamp is monotonic by construction rather than by luck.
     val (repository, rm) = twoCityModel()
     val stamps = (1 to 50).map { n =>
-      repository.upsertScreening(CityScreening(s"s-waw-$n", "belle|2021", "warszawa", s"Kino $n", None, Nil))
+      repository.upsertScreening(CityScreening(s"s-waw-$n", CardId("belle|2021"), "warszawa", s"Kino $n", None, Nil))
       rm.lastModifiedFor("warszawa")
     }
     stamps shouldBe stamps.sorted
@@ -1063,7 +1065,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val before = rm.lastModifiedFor("warszawa")
 
     // Same _id, different content — a real showtime edit.
-    repository.upsertScreening(CityScreening("s-waw", "belle|2021", "warszawa", "Muranow",
+    repository.upsertScreening(CityScreening("s-waw", CardId("belle|2021"), "warszawa", "Muranow",
       Some("https://example.test/belle"), Nil))
 
     rm.lastModifiedFor("warszawa") should be > before
@@ -1232,7 +1234,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val first = rm.filmSlugs
 
     // A showtime edit: no film entered, left, or changed title/year.
-    repository.upsertScreening(CityScreening("s-waw-2", "belle|2021", "warszawa", "Atlantic", None, Nil))
+    repository.upsertScreening(CityScreening("s-waw-2", CardId("belle|2021"), "warszawa", "Atlantic", None, Nil))
 
     rm.filmSlugs should be theSameInstanceAs first
     rm.stop()
@@ -1287,7 +1289,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val londonBefore = rm.lastModifiedFor("london")
     val modelWide    = rm.lastModified
 
-    repository.deleteMovie("never-held|1999")
+    repository.deleteMovie(CardId("never-held|1999"))
 
     rm.lastModifiedFor("london") shouldBe londonBefore
     rm.lastModified              shouldBe modelWide
@@ -1298,7 +1300,7 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
     val (repository, rm) = twoCityModel()
     val londonBefore = rm.lastModifiedFor("london")
 
-    repository.deleteMovie("belle|2021")
+    repository.deleteMovie(CardId("belle|2021"))
 
     rm.lastModifiedFor("london") should be > londonBefore
     rm.stop()
@@ -1307,18 +1309,18 @@ class WebReadModelSpec extends AnyFlatSpec with Matchers {
   "screeningsOfFilms" should "answer exactly the city's rows of those films, former-slug fill included" in {
     val repository = new InMemoryReadModelRepository
     Seq("dune|2021", "alien|1979").foreach(id => repository.upsertMovie(movie(id)))
-    repository.upsertScreening(CityScreening("old", "dune|2021", "san-francisco-bay-area", "Roxie", None, Nil))
-    repository.upsertScreening(CityScreening("new", "dune|2021", "san-francisco", "Roxie", None, Nil))
-    repository.upsertScreening(CityScreening("fill", "dune|2021", "san-francisco-bay-area", "Castro", None, Nil))
-    repository.upsertScreening(CityScreening("other", "alien|1979", "san-francisco", "Roxie", None, Nil))
-    repository.upsertScreening(CityScreening("other-old", "alien|1979", "san-francisco-bay-area", "Castro", None, Nil))
+    repository.upsertScreening(CityScreening("old", CardId("dune|2021"), "san-francisco-bay-area", "Roxie", None, Nil))
+    repository.upsertScreening(CityScreening("new", CardId("dune|2021"), "san-francisco", "Roxie", None, Nil))
+    repository.upsertScreening(CityScreening("fill", CardId("dune|2021"), "san-francisco-bay-area", "Castro", None, Nil))
+    repository.upsertScreening(CityScreening("other", CardId("alien|1979"), "san-francisco", "Roxie", None, Nil))
+    repository.upsertScreening(CityScreening("other-old", CardId("alien|1979"), "san-francisco-bay-area", "Castro", None, Nil))
     val rm = TestReadModel.kept(repository, clock = _root_.tools.SpecClock.Pinned, servingCountry = Some(models.Country.UnitedStates))
     rm.reload()
 
-    for (films <- Seq(Set("dune|2021"), Set("alien|1979"), Set("dune|2021", "alien|1979"), Set("nope")))
+    for (films <- Seq(Set("dune|2021"), Set("alien|1979"), Set("dune|2021", "alien|1979"), Set("nope")).map(_.map(CardId(_))))
       rm.screeningsOfFilms("san-francisco", films).map(_._id) should contain theSameElementsAs
         rm.screeningsForCity("san-francisco").filter(s => films(s.filmId)).map(_._id)
-    rm.screeningsOfFilms("san-francisco", Set("dune|2021")).map(_._id) should contain theSameElementsAs Seq("new", "fill")
+    rm.screeningsOfFilms("san-francisco", Set(CardId("dune|2021"))).map(_._id) should contain theSameElementsAs Seq("new", "fill")
   }
 
   // Reloads take turns (one streamed-during-reload slot): a second one waits for the first's whole corpus read, and the two

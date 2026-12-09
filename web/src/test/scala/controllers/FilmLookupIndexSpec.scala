@@ -1,5 +1,7 @@
 package controllers
 
+import models.CardId
+
 import models._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -25,7 +27,7 @@ class FilmLookupIndexSpec extends AnyFlatSpec with Matchers {
     val allMoviesCalls = new AtomicInteger(0)
     val movieCalls     = new AtomicInteger(0)
     override def allMovies(): Seq[ResolvedMovie] = { allMoviesCalls.incrementAndGet(); super.allMovies() }
-    override def movie(id: String): Option[ResolvedMovie] = { movieCalls.incrementAndGet(); super.movie(id) }
+    override def movie(id: CardId): Option[ResolvedMovie] = { movieCalls.incrementAndGet(); super.movie(id) }
   }
 
   private def showing(at: LocalDateTime) = Seq(Showtime(at, None, None, Nil))

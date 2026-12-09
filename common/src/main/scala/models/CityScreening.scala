@@ -24,7 +24,7 @@ package models
  */
 case class CityScreening(
   _id:       String,
-  filmId:    String,
+  filmId:    CardId,
   // City.slug — the indexed query key ("show every screening in this city").
   city:      String,
   // Cinema.displayName — stable identity of the venue.

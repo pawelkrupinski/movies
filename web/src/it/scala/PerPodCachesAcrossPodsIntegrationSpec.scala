@@ -1,7 +1,7 @@
 package integration
 
 import tools.SpecTimeouts
-import models.{CityScreening, ResolvedMovie, ResolvedRatings, Showtime}
+import models.{CardId, CityScreening, ResolvedMovie, ResolvedRatings, Showtime}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.Helpers._
@@ -58,7 +58,7 @@ class PerPodCachesAcrossPodsIntegrationSpec extends AnyFlatSpec with Matchers wi
     }
 
   private val ratings = ResolvedRatings(None, None, None, "", None, "", None, "")
-  private val film    = ResolvedMovie("f-two-pods", "Diuna", None, None, Nil, None, Some(2021), Nil, Nil, Nil, Nil, None, Nil, ratings, 0.0)
+  private val film    = ResolvedMovie(CardId("f-two-pods"), "Diuna", None, None, Nil, None, Some(2021), Nil, Nil, Nil, Nil, None, Nil, ratings, 0.0)
   private def screening(hour: Int) =
     CityScreening(s"${film._id}|poznan|Kino Muza", film._id, "poznan", "Kino Muza", None,
       Seq(Showtime(LocalDateTime.of(2026, 6, 2, hour, 0), None)))

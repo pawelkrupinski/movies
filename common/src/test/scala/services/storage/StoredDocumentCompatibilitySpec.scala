@@ -1,5 +1,7 @@
 package services.storage
 
+import models.CardId
+
 import models.FilmId
 
 import models.{CityScreening, MovieRecord, ResolvedMovie, ResolvedRatings, Showtime, Source, SourceData, Tmdb}
@@ -124,7 +126,7 @@ class StoredDocumentCompatibilitySpec extends AnyFlatSpec with Matchers {
 
   "a `web_movies` document" should "decode with any field absent" in {
     val movie = ResolvedMovie(
-      _id = "film|2026", title = "Film", originalTitle = Some("Film"), posterUrl = Some("https://p"),
+      _id = CardId("film|2026"), title = "Film", originalTitle = Some("Film"), posterUrl = Some("https://p"),
       fallbackPosterUrls = Seq("https://p2"), runtimeMinutes = Some(100), releaseYear = Some(2026),
       genres = Seq("Dramat"), countries = Seq("USA"), directors = Seq("D"), cast = Seq("A"),
       synopsis = Some("s"), synopsisByCity = Map("poznan" -> "s"), trailerUrls = Seq("https://t"),
@@ -147,7 +149,7 @@ class StoredDocumentCompatibilitySpec extends AnyFlatSpec with Matchers {
   }
 
   "a `web_screenings` document" should "decode with any field absent" in {
-    val screening = CityScreening("film|2026|poznan|Multikino", "film|2026", "poznan", "Multikino",
+    val screening = CityScreening("film|2026|poznan|Multikino", CardId("film|2026"), "poznan", "Multikino",
       filmUrl = Some("https://f"), showtimes = Seq(showtime))
     check("CityScreening", ReadModelCodecs.registry.get(classOf[CityScreening]), screening,
       // PAID OFF alongside `ResolvedMovie` — see above. A row lacking `filmId`/`city` is

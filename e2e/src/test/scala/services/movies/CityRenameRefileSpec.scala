@@ -1,12 +1,14 @@
 package services.movies
 
+import models.CardId
+
 import models.CityScreening
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 class CityRenameRefileSpec extends AnyFlatSpec with Matchers {
   private def row(film: String, city: String, cinema: String, url: Option[String] = None) =
-    CityScreening(s"$film|$city|$cinema", film, city, cinema, url, Seq.empty)
+    CityScreening(s"$film|$city|$cinema", CardId(film), city, cinema, url, Seq.empty)
 
   /** The convergence suite's original row-by-row application: per rename in order, each row of the
    *  city deleted and its refiled copy upserted. */

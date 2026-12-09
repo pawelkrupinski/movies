@@ -1,5 +1,7 @@
 package services.readmodel
 
+import models.CardId
+
 import models.{CityScreening, ResolvedMovie, ResolvedRatings}
 import org.mongodb.scala.MongoClient
 import org.scalatest.flatspec.AnyFlatSpec
@@ -24,7 +26,7 @@ class MongoReadModelRepositoryWriteFailureSpec extends AnyFlatSpec with Matchers
     Some(MongoClient("mongodb://127.0.0.1:1/?serverSelectionTimeoutMS=200").getDatabase("test")), stopwatch = new _root_.tools.Stopwatch(() => 0L))
 
   private val movie = ResolvedMovie(
-    _id = "a|1", title = "T", originalTitle = None, posterUrl = None, fallbackPosterUrls = Seq.empty,
+    _id = CardId("a|1"), title = "T", originalTitle = None, posterUrl = None, fallbackPosterUrls = Seq.empty,
     runtimeMinutes = None, releaseYear = None, genres = Seq.empty, countries = Seq.empty,
     directors = Seq.empty, cast = Seq.empty, synopsis = None, trailerUrls = Seq.empty,
     ratings = ResolvedRatings(None, None, None, "https://mc", None, "https://rt", None, "https://fw"),
@@ -32,9 +34,9 @@ class MongoReadModelRepositoryWriteFailureSpec extends AnyFlatSpec with Matchers
 
   "a read-model write that fails" should "throw to its caller, for every write" in {
     an[Exception] should be thrownBy repository.upsertMovie(movie)
-    an[Exception] should be thrownBy repository.deleteMovie("a|1")
+    an[Exception] should be thrownBy repository.deleteMovie(CardId("a|1"))
     an[Exception] should be thrownBy repository.deleteScreening("a|1#poznan#x")
     an[Exception] should be thrownBy repository.upsertScreening(
-      CityScreening(_id = "a|1#poznan#x", filmId = "a|1", city = "poznan", cinema = "x", filmUrl = None, showtimes = Seq.empty))
+      CityScreening(_id = "a|1#poznan#x", filmId = CardId("a|1"), city = "poznan", cinema = "x", filmUrl = None, showtimes = Seq.empty))
   }
 }

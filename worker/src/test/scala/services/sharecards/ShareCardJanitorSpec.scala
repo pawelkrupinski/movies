@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.readmodel.InMemoryReadModelRepository
@@ -20,24 +22,24 @@ class ShareCardJanitorSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "retire every file of a film gone from the corpus or off the screens, and re-project one still pointing at its card" in new Setup {
-    readModel.upsertMovie(film(id = "fgone2").copy(shareCard = Some(ShareCardFile.url("fgone2", "0" * 16))))   // no screenings
+    readModel.upsertMovie(film(id = "fgone2").copy(shareCard = Some(ShareCardFile.url(CardId("fgone2"), "0" * 16))))   // no screenings
     putFilm("fgone1", old); putFilm("fgone2", old)
-    val refreshed = collection.mutable.Buffer.empty[String]
+    val refreshed = collection.mutable.Buffer.empty[CardId]
     janitor(refresh = refreshed += _).prune().deleted shouldBe Map("retired" -> 6)
     filmFiles("fgone1") shouldBe 0
     filmFiles("fgone2") shouldBe 0
-    refreshed shouldBe Seq("fgone2")
+    refreshed shouldBe Seq(CardId("fgone2"))
   }
 
   it should "re-project every film still pointing at a retired card when one re-projection fails" in new Setup {
     Seq("fgone1", "fgone2").foreach { id =>
-      readModel.upsertMovie(film(id = id).copy(shareCard = Some(ShareCardFile.url(id, "0" * 16))))
+      readModel.upsertMovie(film(id = id).copy(shareCard = Some(ShareCardFile.url(CardId(id), "0" * 16))))
       putFilm(id, old)
     }
-    val refreshed = collection.mutable.Buffer.empty[String]
+    val refreshed = collection.mutable.Buffer.empty[CardId]
     val report = janitor(refresh = id => { refreshed += id; if (refreshed.size == 1) throw new java.io.IOException("row unreadable") }).prune()
     report.deleted shouldBe Map("retired" -> 6)
-    refreshed.toSet shouldBe Set("fgone1", "fgone2")
+    refreshed.toSet shouldBe Set(CardId("fgone1"), CardId("fgone2"))
   }
 
   it should "leave any file younger than the grace period alone, referenced or not" in new Setup {
@@ -89,12 +91,12 @@ class ShareCardJanitorSpec extends AnyFlatSpec with Matchers {
     withCard("flive")
     putFilm("flive", old, size = 400)
     new ShareCardJanitor(capped, new LiveShareCards(readModel), settings.ShareCardStorageBudget(500), metrics, clock, _ => ()).enforceBudget()
-    a[NoRoomForShareCard] should be thrownBy capped.writeAtomically(capped.cardPath("fnew"), ShareCardTestKit.posterJpeg, "v")
-    Files.exists(capped.cardPath("fnew")) shouldBe false
-    capped.writeAtomically(capped.cardPath("flive"), ShareCardTestKit.posterJpeg, "v") // an overwrite adds nothing
+    a[NoRoomForShareCard] should be thrownBy capped.writeAtomically(capped.cardPath(CardId("fnew")), ShareCardTestKit.posterJpeg, "v")
+    Files.exists(capped.cardPath(CardId("fnew"))) shouldBe false
+    capped.writeAtomically(capped.cardPath(CardId("flive")), ShareCardTestKit.posterJpeg, "v") // an overwrite adds nothing
     new ShareCardJanitor(capped, new LiveShareCards(readModel), settings.ShareCardStorageBudget(1L << 30), metrics, clock, _ => ()).enforceBudget()
-    capped.writeAtomically(capped.cardPath("fnew"), ShareCardTestKit.posterJpeg, "v")
-    Files.exists(capped.cardPath("fnew")) shouldBe true
+    capped.writeAtomically(capped.cardPath(CardId("fnew")), ShareCardTestKit.posterJpeg, "v")
+    Files.exists(capped.cardPath(CardId("fnew"))) shouldBe true
   }
 
   "A city card" should "never be pruned or evicted while its city is in the catalog, however old" in new Setup {
@@ -135,7 +137,7 @@ object ShareCardJanitorSpec {
     val old: Instant   = T0.minusSeconds(2 * 3600)
     val young: Instant = T0.minusSeconds(600)
 
-    def janitor(budget: Long = 1L << 30, refresh: String => Unit = _ => (), cities: Set[String] = Set.empty) =
+    def janitor(budget: Long = 1L << 30, refresh: CardId => Unit = _ => (), cities: Set[String] = Set.empty) =
       new ShareCardJanitor(store, new LiveShareCards(readModel), settings.ShareCardStorageBudget(budget), metrics, clock, refresh, cities = cities)
 
     def cityCard(slug: String): String = s"city-$slug.jpg"
@@ -147,13 +149,13 @@ object ShareCardJanitorSpec {
     }
     /** A film's card, base and poster. */
     def putFilm(filmId: String, modified: Instant, size: Int = 10): Unit =
-      Seq(store.cardPath(filmId), store.basePath(filmId), store.posterPath(filmId)).foreach { p =>
+      Seq(store.cardPath(CardId(filmId)), store.basePath(CardId(filmId)), store.posterPath(CardId(filmId))).foreach { p =>
         Files.write(p, new Array[Byte](size)); Files.setLastModifiedTime(p, FileTime.from(modified))
       }
     def filmFiles(filmId: String): Int =
-      Seq(store.cardPath(filmId), store.basePath(filmId), store.posterPath(filmId)).count(Files.exists(_))
+      Seq(store.cardPath(CardId(filmId)), store.basePath(CardId(filmId)), store.posterPath(CardId(filmId))).count(Files.exists(_))
     def withCard(filmId: String): Unit =
-      readModel.upsertMovie(film(id = filmId).copy(shareCard = Some(ShareCardFile.url(filmId, "0" * 16))))
-    def onScreen(filmId: String): Unit = { withCard(filmId); readModel.upsertScreening(screening(filmId)) }
+      readModel.upsertMovie(film(id = filmId).copy(shareCard = Some(ShareCardFile.url(CardId(filmId), "0" * 16))))
+    def onScreen(filmId: String): Unit = { withCard(filmId); readModel.upsertScreening(screening(CardId(filmId))) }
   }
 }

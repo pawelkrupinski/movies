@@ -11,7 +11,7 @@ import scala.util.{Failure, Success, Try}
 import com.mongodb.WriteConcern
 import com.mongodb.client.model.ReplaceOptions
 import com.mongodb.client.model.changestream.{ChangeStreamDocument, FullDocument, OperationType}
-import models.{CityScreening, ResolvedMovie}
+import models.{CardId, CityScreening, ResolvedMovie}
 import org.bson.codecs.{Codec, DecoderContext}
 import org.bson.{BsonDocumentReader, BsonTimestamp}
 import org.mongodb.scala.bson.BsonDocument
@@ -189,32 +189,32 @@ class MongoReadModelRepository(
     case None => tools.ReadOutcome.Answered(Seq.empty)
   }
 
-  override def findAllMovieIdsChecked(): tools.ReadOutcome[Seq[String]] =
-    pagedIdsChecked(movies, "ReadModelRepository.findAllMovieIds", Projections.include("_id"))(_.getString("_id").getValue)
+  override def findAllMovieIdsChecked(): tools.ReadOutcome[Seq[CardId]] =
+    pagedIdsChecked(movies, "ReadModelRepository.findAllMovieIds", Projections.include("_id"))(d => CardId(d.getString("_id").getValue))
 
   override def findAllScreeningRefsChecked(): tools.ReadOutcome[Seq[ScreeningRef]] = {
     // A film's rows share its one id string: the prune sweep holds every ref for the length of a corpus scan, long
     // enough to be promoted, and worker-us's ~99k rows name ~2.1k films (heap dump 2026-10-05).
-    val films = new java.util.concurrent.ConcurrentHashMap[String, String]()
+    val films = new java.util.concurrent.ConcurrentHashMap[CardId, CardId]()
     pagedIdsChecked(screenings, "ReadModelRepository.findAllScreeningRefs", Projections.include("_id", "filmId")) { d =>
-      val film = d.getString("filmId").getValue
+      val film = CardId(d.getString("filmId").getValue)
       ScreeningRef(d.getString("_id").getValue, Option(films.putIfAbsent(film, film)).getOrElse(film))
     }
   }
 
   override def findAllShareCardRefsChecked(): tools.ReadOutcome[Seq[ShareCardRef]] =
     pagedIdsChecked(movies, "ReadModelRepository.findAllShareCardRefs", Projections.include("_id", "shareCard"))(d =>
-      ShareCardRef(d.getString("_id").getValue, Option(d.get("shareCard")).map(_.asString.getValue)))
+      ShareCardRef(CardId(d.getString("_id").getValue), Option(d.get("shareCard")).map(_.asString.getValue)))
 
   // Two reads by `_id`, so no secondary index is owed (see the note above the collection handles):
   // a screening's `_id` is `<card>|<city>|<cinema>`, so every row of one card sits in the `_id`
   // range [`<card>|`, `<card>}`) — `}` is the character after `|` — and a variant card's rows
   // (`<card>~<variant>|…`) sort after that range, never inside it. Decoded strictly: a document
   // that cannot be decoded fails the read rather than reading as absent.
-  override def findCard(id: String): tools.ReadOutcome[StoredCard] = (movies, screenings) match {
+  override def findCard(id: CardId): tools.ReadOutcome[StoredCard] = (movies, screenings) match {
     case (Some(movieColl), Some(screeningColl)) =>
       val outcome = for {
-        movie <- tools.MongoRead(findCardMovieTimeout)(movieColl.find(Filters.eq("_id", id)).batchSize(tools.MongoReplies.Default).toFuture())
+        movie <- tools.MongoRead(findCardMovieTimeout)(movieColl.find(Filters.eq("_id", id.value)).batchSize(tools.MongoReplies.Default).toFuture())
         rows  <- tools.MongoRead(findCardScreeningsTimeout)(
           screeningColl.find(Filters.and(Filters.gte("_id", s"$id|"), Filters.lt("_id", s"$id}"))).batchSize(tools.MongoReplies.Default).toFuture())
       } yield StoredCard(movie.headOption, rows.filter(_.filmId == id))
@@ -249,7 +249,7 @@ class MongoReadModelRepository(
   // ── Writes ──────────────────────────────────────────────────────────────────
 
   def upsertMovie(m: ResolvedMovie): Unit =
-    replace(movies, m._id, m, "upsertMovie")
+    replace(movies, m._id.value, m, "upsertMovie")
 
   def upsertScreening(s: CityScreening): Unit =
     replace(screenings, s._id, s, "upsertScreening")
@@ -262,7 +262,7 @@ class MongoReadModelRepository(
         c.bulkWrite(batch.map(s => ReplaceOneModel(Filters.eq("_id", s._id), s, new ReplaceOptions().upsert(true)))).toFuture()))
     }
 
-  def deleteMovie(id: String): Unit     = removeById(movies, id, "deleteMovie")
+  def deleteMovie(id: CardId): Unit     = removeById(movies, id.value, "deleteMovie")
   def deleteScreening(id: String): Unit = removeById(screenings, id, "deleteScreening")
 
   private def replace[T](coll: Option[MongoCollection[T]], id: String, document: T, op: String): Unit =
@@ -303,8 +303,8 @@ class MongoReadModelRepository(
       }
     }
 
-  def watchMovies(onUpsert: ResolvedMovie => Unit, onDelete: String => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] =
-    movies.map(watch(_, onUpsert, onDelete, MongoReadModelRepository.MoviesCollection, from, pipeline = Nil))
+  def watchMovies(onUpsert: ResolvedMovie => Unit, onDelete: CardId => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] =
+    movies.map(watch(_, onUpsert, id => onDelete(CardId(id)), MongoReadModelRepository.MoviesCollection, from, pipeline = Nil))
 
   def watchScreenings(onUpsert: CityScreening => Unit, onDelete: String => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] =
     screenings.map(watch(_, onUpsert, onDelete, MongoReadModelRepository.ScreeningsCollection, from,

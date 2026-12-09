@@ -1,5 +1,7 @@
 package services.tasks
 
+import models.CardId
+
 import java.time.Clock
 
 import scala.concurrent.duration.*
@@ -39,12 +41,12 @@ final class RecheckedAudit(
   sampleSize:   AuditSample,
   recheckAfter: RecheckedAudit.RecheckDelay = RecheckedAudit.RecheckDelay(RecheckedAudit.RecheckAfter),
   random:       Random         = new Random()
-)(check: String => Option[Seq[String]]) extends Logging {
+)(check: CardId => Option[Seq[String]]) extends Logging {
   import RecheckedAudit.*
 
   /** The recurring run: sample `ids`, and queue a re-check of whatever violated. Returns the ids
    *  queued for the re-check. */
-  def sample(ids: Seq[String]): Seq[String] = {
+  def sample(ids: Seq[CardId]): Seq[CardId] = {
     // Twice the sample drawn at most, so a run over ids that mostly cannot be judged still ends.
     val judged   = random.shuffle(ids).iterator.take(sampleSize.value * 2).flatMap(id => check(id).map(id -> _)).take(sampleSize.value).toSeq
     val suspects = suspectsOf(judged)
@@ -57,7 +59,7 @@ final class RecheckedAudit(
   /** Queue `suspects` (of `judged` sampled) for the re-check `recheckAfter` from now. Each sample's suspects go under a
    *  field of their own, so a re-check still WAITING (one dedup key per audit) takes them on beside its own instead of
    *  the enqueue deduping them away unchecked. */
-  private def queueRecheck(suspects: Seq[String], judged: Int): Unit = {
+  private def queueRecheck(suspects: Seq[CardId], judged: Int): Unit = {
     val dedupKey = s"$name-recheck"
     val fields   = Map(s"$IdsKey.${new java.util.UUID(random.nextLong(), random.nextLong())}" -> suspects.mkString(Separator))
     val now      = clock.instant()
@@ -69,7 +71,7 @@ final class RecheckedAudit(
 
   /** The re-check: every id that still violates is CONFIRMED — counted, and logged with what
    *  differs. Returns the confirmed ids with their problems. */
-  def recheck(ids: Seq[String]): Seq[(String, Seq[String])] = {
+  def recheck(ids: Seq[CardId]): Seq[(CardId, Seq[String])] = {
     val confirmed = ids.flatMap(id => check(id).filter(_.nonEmpty).map(id -> _))
     metrics.confirmed(confirmed.size)
     confirmed.take(LoggedIds).foreach { case (id, problems) =>
@@ -81,11 +83,11 @@ final class RecheckedAudit(
 
   /** Run whichever of the two a task asks for: a re-check when it carries ids, else a sample of
    *  what `ids` returns (None when those could not be read completely — nothing is sampled). */
-  def handle(task: Task, ids: () => Option[Seq[String]]): HandlerOutcome =
+  def handle(task: Task, ids: () => Option[Seq[CardId]]): HandlerOutcome =
     carriedIds(task.payload).fold(sampleRun(ids)) { carried => recheck(carried); HandlerOutcome.Done }
 
   /** A sample task: sample what `ids` reads, or skip the run when that read was incomplete. */
-  private def sampleRun(ids: () => Option[Seq[String]]): HandlerOutcome = ids() match {
+  private def sampleRun(ids: () => Option[Seq[CardId]]): HandlerOutcome = ids() match {
     case Some(all) => sample(all); HandlerOutcome.Done
     case None =>
       logger.warn(s"$name audit: the id read did not complete — nothing sampled this run.")
@@ -99,7 +101,7 @@ object RecheckedAudit {
   final case class RecheckDelay(value: FiniteDuration) extends AnyVal
 
   /** The sampled ids whose invariant did not hold. */
-  private[tasks] def suspectsOf(judged: Seq[(String, Seq[String])]): Seq[String] =
+  private[tasks] def suspectsOf(judged: Seq[(CardId, Seq[String])]): Seq[CardId] =
     judged.collect { case (id, problems) if problems.nonEmpty => id }
 
   /** What became of a re-check's enqueue, for the log: `joined` when a duplicate's waiting task took the suspects on. */
@@ -110,9 +112,9 @@ object RecheckedAudit {
   }
 
   /** The ids a re-check task carries — every sample's that joined it — or None for a sample task. */
-  private def carriedIds(payload: Map[String, String]): Option[Seq[String]] = {
+  private def carriedIds(payload: Map[String, String]): Option[Seq[CardId]] = {
     val fields = payload.collect { case (k, v) if k == IdsKey || k.startsWith(s"$IdsKey.") => v }
-    Option.when(fields.nonEmpty)(fields.iterator.flatMap(_.split(Separator)).filter(_.nonEmpty).toSeq.distinct)
+    Option.when(fields.nonEmpty)(fields.iterator.flatMap(_.split(Separator)).filter(_.nonEmpty).map(CardId(_)).toSeq.distinct)
   }
 
   /** Longer than any in-flight gap it has to see past: the change stream applies a write in
@@ -177,6 +179,6 @@ object RecheckedAudit {
 
 /** Runs one [[RecheckedAudit]]'s task: a sample over what `ids` reads, or the re-check a sample
  *  queued. */
-final class RecheckedAuditHandler(val taskType: TaskType, audit: RecheckedAudit, ids: () => Option[Seq[String]]) extends TaskHandler {
+final class RecheckedAuditHandler(val taskType: TaskType, audit: RecheckedAudit, ids: () => Option[Seq[CardId]]) extends TaskHandler {
   def handle(task: Task): HandlerOutcome = audit.handle(task, ids)
 }

@@ -4,7 +4,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 import scala.jdk.CollectionConverters.*
 
-import models.{City, CityScreening, Country, ResolvedMovie}
+import models.{CardId, City, CityScreening, Country, ResolvedMovie}
 import play.api.Logging
 import tools.TickRun
 
@@ -47,7 +47,7 @@ class WebReadModel(
   private def foreign(cinema: String): Boolean =
     servingCountry.exists(country => City.forCinemaNamed(cinema).exists(_.country != country))
 
-  private val movies = new ConcurrentHashMap[String, ResolvedMovie]()
+  private val movies = new ConcurrentHashMap[CardId, ResolvedMovie]()
   // citySlug -> (screeningId -> CityScreening). The per-city bucket is the
   // per-request read key (`/:city/api/repertoire`), so it's pre-indexed rather
   // than scanned on every request.
@@ -82,11 +82,11 @@ class WebReadModel(
       .filter(slug => previous.synopsisByCity.get(slug) != current.synopsisByCity.get(slug))
       .toSeq
 
-  private def citiesScreening(filmId: String): Seq[String] = filmCities.of(filmId)
+  private def citiesScreening(filmId: CardId): Seq[String] = filmCities.of(filmId)
 
   // ── Read surface (controllers) ──────────────────────────────────────────────
 
-  def movie(id: String): Option[ResolvedMovie] = Option(movies.get(id))
+  def movie(id: CardId): Option[ResolvedMovie] = Option(movies.get(id))
   def allMovies(): Seq[ResolvedMovie]           = movies.values.asScala.toSeq
 
   /** An index that is a pure function of the films' [[slugKey]]s,
@@ -129,7 +129,7 @@ class WebReadModel(
    *  of its country (`citiesShowing`), and copying each city's rows to find one film's
    *  was most of what the page allocated. Exact, because the former-slug fill below
    *  only ever compares rows of the same film. */
-  def screeningsOfFilms(citySlug: String, filmIds: Set[String]): Seq[CityScreening] =
+  def screeningsOfFilms(citySlug: String, filmIds: Set[CardId]): Seq[CityScreening] =
     cityRows(citySlug, row => filmIds(row.filmId))
 
   private def cityRows(citySlug: String, keep: CityScreening => Boolean): Seq[CityScreening] = {
@@ -160,7 +160,7 @@ class WebReadModel(
   // ── Change-stream appliers ──────────────────────────────────────────────────
 
   private[readmodel] def applyMovieUpsert(m: ResolvedMovie): Unit = {
-    streamed(m._id)
+    streamedDuringReload.get.foreach(_.movies.add(m._id))
     val previous = Option(movies.put(m._id, m))
     // A REWRITE THAT CHANGED NOTHING INVALIDATES NOTHING. The stream carries
     // document WRITES, not content changes: a re-key or a venue re-projection
@@ -186,11 +186,11 @@ class WebReadModel(
       if (differsOnlyInSynopsisByCity(p, m)) citiesWithChangedSynopsis(p, m) else citiesScreening(m._id)
     }
 
-  private[readmodel] def applyMovieDelete(id: String): Unit = {
+  private[readmodel] def applyMovieDelete(id: CardId): Unit = {
     // Only a film we actually held frees a slug for a namesake in another city.
     // Deletes on this collection are mostly RE-KEYS, so one naming an id this
     // model never saw is ordinary traffic — and it re-addresses nothing.
-    streamed(id)
+    streamedDuringReload.get.foreach(_.movies.add(id))
     if (Option(movies.remove(id)).isDefined) stamps.touchEveryCity()
   }
 
@@ -215,7 +215,7 @@ class WebReadModel(
 
   private[readmodel] def applyScreeningUpsert(projected: CityScreening): Unit = {
     val s        = onCurrentPage(projected)
-    streamed(s._id)
+    streamedDuringReload.get.foreach(_.rows.add(s._id))
     streamedDuringReload.get.foreach(_.placements.add((s.filmId, s.city)))
     val bucket   = byCity.computeIfAbsent(s.city, _ => new ConcurrentHashMap[String, CityScreening]())
     val previous = bucket.put(s._id, s)
@@ -229,7 +229,7 @@ class WebReadModel(
     // The delete event carries only the id; it's globally unique, so drop it
     // from whichever city bucket holds it -- and bump only the cities that
     // actually held it.
-    streamed(id)
+    streamedDuringReload.get.foreach(_.rows.add(id))
     stamps.touchRemoved(evictFromBuckets(id))
   }
 
@@ -269,7 +269,6 @@ class WebReadModel(
   // neither overwrites nor evicts it. Each applier records it BEFORE it writes, and the reload
   // decides on each atomically with its own write of it.
   private val streamedDuringReload = new java.util.concurrent.atomic.AtomicReference[Option[WebReadModel.Streamed]](None)
-  private def streamed(id: String): Unit = streamedDuringReload.get.foreach(_.ids.add(id))
 
   /** One reload: the movie documents read and written over the live ones, then the screenings streamed over them, then
    *  the verdict on what was read. Returns the movie-document count. */
@@ -295,7 +294,7 @@ class WebReadModel(
   /** Write every movie document `moviesRead` holds over the live ones — but none the streams applied meanwhile —
    *  and, on a complete read, evict the ones it no longer holds: whether that read was complete. */
   private def applyMovies(moviesRead: Option[Seq[ResolvedMovie]], during: WebReadModel.Streamed): Boolean = {
-    val applied = during.ids
+    val applied = during.movies
     val ms      = moviesRead.getOrElse(Seq.empty)
     ms.foreach(m => movies.compute(m._id, (id, held) => if (applied.contains(id)) held else m))
     moviesRead.foreach { _ =>
@@ -317,9 +316,9 @@ class WebReadModel(
   /** One streamed screenings read: each row written over the live ones as it arrives (none a stream applied meanwhile),
    *  what it saw kept per city, and, once the scan is over, the rows it did not see evicted if it was complete. */
   private final class ScreeningSweep(during: WebReadModel.Streamed) {
-    private val applied        = during.ids
+    private val applied        = during.rows
     private val seenByCity     = new java.util.HashMap[String, java.util.HashSet[String]]()
-    private val nextFilmCities = new java.util.HashMap[String, java.util.Set[String]]()
+    private val nextFilmCities = new java.util.HashMap[CardId, java.util.Set[String]]()
 
     def accept(projected: CityScreening): Unit = {
       val s = onCurrentPage(projected)
@@ -388,10 +387,11 @@ object WebReadModel {
   def opened(reader: ReadModelReader, clock: java.time.Clock, servingCountry: Option[Country] = None): WebReadModel =
     new WebReadModel(reader, clock, servingCountry, clock.instant())
 
-  /** What the change streams applied during one reload: row and movie ids, and each screening's
-   *  (film, city) placement. */
+  /** What the change streams applied during one reload: the movie documents' and the screening rows' ids, and each
+   *  screening's (card, city) placement. */
   private final class Streamed {
-    val ids        = ConcurrentHashMap.newKeySet[String]()
-    val placements = ConcurrentHashMap.newKeySet[(String, String)]()
+    val movies     = ConcurrentHashMap.newKeySet[CardId]()
+    val rows       = ConcurrentHashMap.newKeySet[String]()
+    val placements = ConcurrentHashMap.newKeySet[(CardId, String)]()
   }
 }

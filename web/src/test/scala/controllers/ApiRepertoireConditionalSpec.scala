@@ -1,5 +1,7 @@
 package controllers
 
+import models.CardId
+
 import models.{Helios, MovieRecord, Source, SourceData, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.OptionValues._
@@ -427,7 +429,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
   // benefit actually lands.
 
   private def resolved(id: String, title: String) =
-    models.ResolvedMovie(id, title, None, None, Nil, None, Some(2021), Nil, Nil, Nil, Nil, None, Nil,
+    models.ResolvedMovie(CardId(id), title, None, None, Nil, None, Some(2021), Nil, Nil, Nil, Nil, None, Nil,
       models.ResolvedRatings(None, None, None, "", None, "", None, ""), 0.0)
 
   /** Two Polish cities screening the same film, wired straight to the store so
@@ -435,8 +437,8 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
   private def twoCities(): (MovieApiController, services.readmodel.InMemoryReadModelRepository, services.readmodel.KeptReadModel) = {
     val store = new services.readmodel.InMemoryReadModelRepository
     store.upsertMovie(resolved("belle|2021", "Belle"))
-    store.upsertScreening(models.CityScreening("s-waw", "belle|2021", "warszawa", "Muranow", None, Nil))
-    store.upsertScreening(models.CityScreening("s-poz", "belle|2021", "poznan", "Malta", None, Nil))
+    store.upsertScreening(models.CityScreening("s-waw", CardId("belle|2021"), "warszawa", "Muranow", None, Nil))
+    store.upsertScreening(models.CityScreening("s-poz", CardId("belle|2021"), "poznan", "Malta", None, Nil))
     val readModel = services.readmodel.TestReadModel.kept(store, clock = _root_.tools.SpecClock.Pinned)
     readModel.start()
     (TestCityControllers.build(Seq.empty, readModel = Some(readModel.model)).api, store, readModel)
@@ -452,7 +454,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
     // The ETag carries the stamp at full precision, so a model-wide stamp would
     // move Warsaw's ETag even inside one second: a 304 here can only mean the
     // validator is scoped to the city.
-    store.upsertScreening(models.CityScreening("s-poz-2", "belle|2021", "poznan", "Palacowe", None, Nil))
+    store.upsertScreening(models.CityScreening("s-poz-2", CardId("belle|2021"), "poznan", "Palacowe", None, Nil))
 
     val revalidated = ctrl.apiRepertoire("warszawa")(FakeRequest().withHeaders(IF_NONE_MATCH -> warsawEtag))
     status(revalidated) shouldBe NOT_MODIFIED
@@ -465,7 +467,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
 
     // No second need pass: the ETag carries the stamp at full precision (only
     // `Last-Modified` is second-grained, and If-None-Match decides alone).
-    store.upsertScreening(models.CityScreening("s-waw-2", "belle|2021", "warszawa", "Atlantic", None, Nil))
+    store.upsertScreening(models.CityScreening("s-waw-2", CardId("belle|2021"), "warszawa", "Atlantic", None, Nil))
 
     val revalidated = ctrl.apiRepertoire("warszawa")(FakeRequest().withHeaders(IF_NONE_MATCH -> warsawEtag))
     status(revalidated) shouldBe OK

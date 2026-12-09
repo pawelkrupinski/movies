@@ -5,7 +5,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 import scala.concurrent.duration.*
 
-import models.{Country, ResolvedMovie}
+import models.{CardId, Country, ResolvedMovie}
 import play.api.Logging
 import services.readmodel.ShareCardLedger
 import services.tasks.{EnqueueResult, TaskProducer}
@@ -40,10 +40,10 @@ class ShareCardService(
   def inputs(movie: ResolvedMovie): ShareCardInputs = ShareCardInputs.of(movie, country)
 
   // What each card last rendered was drawn from, so the next render can name the parts that moved.
-  private val fingerprints = new ConcurrentHashMap[String, ShareCardFingerprint]()
+  private val fingerprints = new ConcurrentHashMap[CardId, ShareCardFingerprint]()
 
   /** The version of the film's card on disk, whatever it was drawn from. */
-  def onDisk(filmId: String): Option[String] = store.version(store.cardPath(filmId))
+  def onDisk(filmId: CardId): Option[String] = store.version(store.cardPath(filmId))
 
   /** The card's version when it is current for exactly these inputs. */
   def existing(next: ShareCardInputs): Option[String] = onDisk(next.filmId).filter(next.acceptableVersions.contains)
@@ -66,7 +66,7 @@ class ShareCardService(
     enqueueRender(inputs(movie), Seq(ShareCardReason.NewFilm), RenderMode.FirstCard)
     // One task per hold, keyed by its end, so a hold renewed after a restart gets its own.
     queue.enqueue(TaskType.ReleaseShareCardHold, s"share-card-hold|${movie._id}|${until.toEpochMilli}",
-      Map("filmId" -> movie._id), submittedAt = clock.instant(), notBefore = Some(until))
+      Map("filmId" -> movie._id.value), submittedAt = clock.instant(), notBefore = Some(until))
     ()
   }
 
@@ -87,7 +87,7 @@ class ShareCardService(
   // replaced must not land, or — finishing after the newer one — it puts the older picture under
   // the URL `web_movies` names for the newer version, which a preview cache keeps for a year. Kept
   // per process: the worker is one replica, and after a restart nothing is superseded until asked.
-  private val latestAsk = new ConcurrentHashMap[String, ShareCardService.Ask]()
+  private val latestAsk = new ConcurrentHashMap[CardId, ShareCardService.Ask]()
   private def ask(next: ShareCardInputs, at: Instant): Unit = {
     latestAsk.merge(next.filmId, ShareCardService.Ask(renderKey(next), at), (had, now) => if (now.at.isBefore(had.at)) had else now)
     ()
@@ -113,11 +113,11 @@ class ShareCardService(
       ShareCardMetrics.Outcome.Superseded
     }
 
-  def onPendingCardLanded(filmId: String): Unit = rescrape(filmId)
+  def onPendingCardLanded(filmId: CardId): Unit = rescrape(filmId)
 
   /** The film left the read model: its card, base and poster go now (a file written within the
    *  grace period stays — another replica may be publishing the film again; the daily prune gets it). */
-  def onRetired(filmId: String): Unit = {
+  def onRetired(filmId: CardId): Unit = {
     val gone = store.deleteFilm(filmId, olderThan = clock.instant().minusMillis(ShareCardJanitor.Grace.toMillis))
     gone.foreach(metrics.pruned(_, ShareCardMetrics.PruneReason.Retired))
     fingerprints.remove(filmId)
@@ -128,7 +128,7 @@ class ShareCardService(
   /** Ask Facebook to fetch the film's pages again — no sooner than [[RescrapeDelay]] from now, by
    *  when the card the pages name is on `web_movies`. Into the fleet's queue, never onto the task
    *  queue: the requests are paced there ([[FacebookRescrapeDrain]]), off the render threads. */
-  private def rescrape(filmId: String): Unit =
+  private def rescrape(filmId: CardId): Unit =
     rescrapes.request(filmId, clock.instant().plusMillis(RescrapeDelay.toMillis))
 
   /** True when the card `now` differs from the card `before` in more than its rating badges.
@@ -144,7 +144,7 @@ class ShareCardService(
 
   /** True for a film first published by the gate less than [[RecentWindow]] ago — the films people
    *  are sharing, whose previews are worth refreshing when the card changes. */
-  private def recent(filmId: String): Boolean =
+  private def recent(filmId: CardId): Boolean =
     store.published(store.cardPath(filmId)).exists(_.isAfter(clock.instant().minusMillis(RecentWindow.toMillis)))
 
   /** Why `next` needs a render: `poster` when the poster its card was drawn from is no longer a

@@ -320,15 +320,15 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
     val rm         = derivedByOldCode(repository)
     val pending    = rm.findAllMovies().head._id
     rm.upsertMovie(rm.findAllMovies().find(_._id == pending).get.copy(shareCardPending = true))
-    val landed     = scala.collection.mutable.Buffer.empty[String]
+    val landed     = scala.collection.mutable.Buffer.empty[CardId]
     val ledger     = new ShareCardLedger {
       def current(movie: ResolvedMovie): Option[String]          = Option.when(movie._id == pending)("/cards/landed.png")
       def readyToPublish(movie: ResolvedMovie): Boolean          = true
       def requestFirstCard(movie: ResolvedMovie, until: java.time.Instant): Unit = ()
-      def onPendingCardLanded(filmId: String): Unit              = landed += filmId
+      def onPendingCardLanded(filmId: CardId): Unit              = landed += filmId
       def onProjected(movie: ResolvedMovie): Unit = ()
       def onUnscreened(movie: ResolvedMovie): Unit = ()
-      def onRetired(filmId: String): Unit                        = ()
+      def onRetired(filmId: CardId): Unit                        = ()
     }
     val marker    = new InMemoryReadModelDerivationMarker(Some("an-older-derivation"))
     val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned, shareCardGate = new ShareCardGate(ledger, settings.ShareCardFirstHold(ShareCardGate.DefaultFirstCardHold)))

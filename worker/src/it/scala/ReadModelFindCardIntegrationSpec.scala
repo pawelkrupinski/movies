@@ -25,7 +25,7 @@ class ReadModelFindCardIntegrationSpec extends AnyFlatSpec with Matchers with to
       val rowsByCard = snapshot.screenings.groupBy(_.filmId)
       snapshot.movies.size should be > 100
       withClue("the corpus must hold a display-title variant card, whose rows sort right after its anchor's: ") {
-        snapshot.movies.exists(_._id.contains("~")) shouldBe true
+        snapshot.movies.exists(_._id.value.contains("~")) shouldBe true
       }
 
       val wrong = snapshot.movies.flatMap { movie =>
@@ -44,7 +44,7 @@ class ReadModelFindCardIntegrationSpec extends AnyFlatSpec with Matchers with to
         }
       }
       wrong shouldBe empty
-      rm.findCard("__no-such-card__") shouldBe tools.ReadOutcome.Answered(StoredCard(None, Nil))
+      rm.findCard(models.CardId("__no-such-card__")) shouldBe tools.ReadOutcome.Answered(StoredCard(None, Nil))
       rm.close()
     }
   }
@@ -57,7 +57,7 @@ class ReadModelFindCardIntegrationSpec extends AnyFlatSpec with Matchers with to
     try {
       val rm = new MongoReadModelRepository(Some(silent.getDatabase(tools.RunScopedDatabaseName.fresh("kinowo_it_findcard_timeout"))), stopwatch = _root_.tools.Stopwatch.System,
         findCardMovieTimeout = scala.concurrent.duration.Duration.fromNanos(1))
-      val outcome = rm.findCard("__no-such-card__")
+      val outcome = rm.findCard(models.CardId("__no-such-card__"))
       withClue(outcome.explain + ": ") { outcome.isFailed shouldBe true }
     } finally silent.close()
   }

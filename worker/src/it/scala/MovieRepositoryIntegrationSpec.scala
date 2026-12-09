@@ -1,5 +1,6 @@
 package integration
 
+import models.CardId
 import tools.ChangeStreamLiveness
 
 import models.{FilmId, StoredMovieRecord}
@@ -1846,7 +1847,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val year   = Some(1907)
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)
     var expectedScrIds = Set.empty[String]
-    var expectedMovIds = Set.empty[String]
+    var expectedMovIds = Set.empty[CardId]
     try {
       // A split film: showtimes go to screenings, movies is stripped. KinoMuranow maps
       // to a city (warszawa) so projection yields a CityScreening; tmdbId makes it

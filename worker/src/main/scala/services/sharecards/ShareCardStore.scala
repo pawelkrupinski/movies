@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import java.io.IOException
 import java.lang.management.ManagementFactory
 import java.nio.channels.FileChannel
@@ -64,9 +66,9 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
     Files.isDirectory(root) && Files.isWritable(root) && Files.isWritable(posters) && Files.isWritable(bases)
   }.exists(identity)
 
-  def cardPath(filmId: String): Path   = root.resolve(ShareCardFile.name(filmId))
-  def basePath(filmId: String): Path   = bases.resolve(ShareCardFile.name(filmId))
-  def posterPath(filmId: String): Path = posters.resolve(ShareCardFile.name(filmId))
+  def cardPath(filmId: CardId): Path   = root.resolve(ShareCardFile.name(filmId))
+  def basePath(filmId: CardId): Path   = bases.resolve(ShareCardFile.name(filmId))
+  def posterPath(filmId: CardId): Path = posters.resolve(ShareCardFile.name(filmId))
   /** A city's card, `city-<slug>.jpg` beside the film cards ([[models.City.shareImage]]). */
   def cityCardPath(city: models.City): Path = root.resolve(city.shareImage)
 
@@ -207,7 +209,7 @@ class ShareCardStore(val root: Path, val room: ShareCardRoom = ShareCardRoom.Unl
   /** Delete the film's card, base and poster — each only if it was last written before `olderThan`
    *  (a younger one may be another replica's render of a film that is coming back). Returns the kinds
    *  deleted. */
-  def deleteFilm(filmId: String, olderThan: Instant): Seq[String] =
+  def deleteFilm(filmId: CardId, olderThan: Instant): Seq[String] =
     Seq(cardPath(filmId) -> Kind.Card, basePath(filmId) -> Kind.Base, posterPath(filmId) -> Kind.Poster).collect {
       case (path, kind) if written(path).exists(_.isBefore(olderThan)) && deletePath(path) => kind
     }

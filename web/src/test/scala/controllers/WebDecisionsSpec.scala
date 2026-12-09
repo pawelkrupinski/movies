@@ -1,5 +1,7 @@
 package controllers
 
+import models.CardId
+
 import scala.concurrent.Future
 import scala.util.{Failure, Success}
 
@@ -82,10 +84,10 @@ class WebDecisionsSpec extends AnyFlatSpec with Matchers {
 
   "a deep-link fallback's note" should "warn, naming the namesake, when one plays in the city, and only inform for an ended run" in {
     val city = models.City.all.head
-    val ended = FilmDeepLinks.fallbackNote(city, "slug='x'", "f1", None)
+    val ended = FilmDeepLinks.fallbackNote(city, "slug='x'", CardId("f1"), None)
     ended.fault shouldBe false
     ended.message shouldBe s"film deep-link to a film with no live ${city.slug} schedule (ended run), served without showtimes: slug='x' filmId=f1"
-    val split = FilmDeepLinks.fallbackNote(city, "slug='x'", "f1", Some("f2"))
+    val split = FilmDeepLinks.fallbackNote(city, "slug='x'", CardId("f1"), Some(CardId("f2")))
     split.fault shouldBe true
     split.message should (include("namesake=f2") and include("filmId=f1") and include("slug='x'"))
   }

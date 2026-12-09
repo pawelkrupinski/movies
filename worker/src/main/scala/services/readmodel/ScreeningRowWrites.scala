@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.CityScreening
+import models.{CardId, CityScreening}
 
 /**
  * The screenings half of the [[ReadModelProjector]]'s writes: which of a card's venue rows to build — only those whose
@@ -18,7 +18,7 @@ private[readmodel] final class ScreeningRowWrites(writer: ReadModelWriter, metri
    *  what turns a showtime change at one venue of a wide release from thousands of rows
    *  built into one. A memo that cannot vouch — seeded from the read model at boot, or
    *  dropped by a heal — has no input hash, so every such venue is rebuilt. */
-  def plan(filmId: String, venues: Seq[ReadModelProjection.VenueScreening]): Seq[PlannedScreening] = {
+  def plan(filmId: CardId, venues: Seq[ReadModelProjection.VenueScreening]): Seq[PlannedScreening] = {
     val planned  = venues.map { venue =>
       val input = venue.inputHash
       val built = if (lastScreenings.get(filmId, venue._id).exists(_.input.contains(input))) None else Some(venue.screening)
@@ -31,7 +31,7 @@ private[readmodel] final class ScreeningRowWrites(writer: ReadModelWriter, metri
 
   /** Write the planned rows of one card where they changed, and delete the rows it no longer has: the diff written
    *  (its caller audits the rows deleted). */
-  def diff(filmId: String, next: Seq[PlannedScreening]): ScreeningDiff = {
+  def diff(filmId: CardId, next: Seq[PlannedScreening]): ScreeningDiff = {
     val changes = ScreeningRowWrites.changesOf(lastScreenings.of(filmId), next)
     writer.upsertScreenings(changes.upserts)
     changes.deletes.foreach(writer.deleteScreening)
@@ -45,7 +45,7 @@ private[readmodel] final class ScreeningRowWrites(writer: ReadModelWriter, metri
    *  card is carried as written — the whole-film projection would plan it unbuilt from the same
    *  inputs (and a row whose stored content drifted is the content check's, as it is under any
    *  venue apply). Every venue of `changed` has a row already (the venue plan declines one appearing). */
-  def applyVenues(card: String, changed: Seq[ReadModelProjection.VenueScreening]): Unit = {
+  def applyVenues(card: CardId, changed: Seq[ReadModelProjection.VenueScreening]): Unit = {
     val applied = ScreeningRowWrites.venuesApplied(venue => lastScreenings.get(card, venue._id), changed)
     applied.upserts.foreach(writer.upsertScreening)
     if (applied.upserts.nonEmpty) metrics.recordWrite(Target.Screening, Op.Upsert, applied.upserts.size)

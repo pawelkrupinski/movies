@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import tools.ScratchDirectories
 import tools.SpecTimeouts
 
@@ -64,7 +66,7 @@ class ShareCardConcurrencySpec extends AnyFlatSpec with Matchers with ScratchDir
       }
     }
     def stripeOf(store: ShareCardStore) =
-      Math.floorMod(store.lockFor(store.cardPath("film")).toString.hashCode, ShareCardStore.LockStripes)
+      Math.floorMod(store.lockFor(store.cardPath(CardId("film"))).toString.hashCode, ShareCardStore.LockStripes)
     // A second directory whose lock file lands on the SAME stripe index, so only stripes shared
     // across stores could make it wait.
     val second = Iterator.continually(new ShareCardStore(tempDirectory("share-cards-b-")))
@@ -72,9 +74,9 @@ class ShareCardConcurrencySpec extends AnyFlatSpec with Matchers with ScratchDir
 
     val pool = Executors.newFixedThreadPool(2)
     try {
-      val holding = pool.submit[Unit](() => first.writeAtomically(first.cardPath("film"), posterJpeg, "v1", asked = Some(T0)))
+      val holding = pool.submit[Unit](() => first.writeAtomically(first.cardPath(CardId("film")), posterJpeg, "v1", asked = Some(T0)))
       entered.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
-      val other = pool.submit[Unit](() => second.writeAtomically(second.cardPath("film"), posterJpeg, "v1", asked = Some(T0)))
+      val other = pool.submit[Unit](() => second.writeAtomically(second.cardPath(CardId("film")), posterJpeg, "v1", asked = Some(T0)))
       noException should be thrownBy other.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
       release.countDown()
       holding.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)

@@ -1,5 +1,6 @@
 package integration
 
+import models.CardId
 import models.StoredMovieRecord
 
 import tools.SpecPool
@@ -107,7 +108,7 @@ final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: setti
     val slugs     = FilmSlugs(projected)
     records.map { r =>
       Film(r.key(normalizer), r.title, r.year, r.record.tmdbId, r.record.imdbId,
-        r.record.cinemaData.keySet.map(_.displayName).toSeq.sorted, slugs.slugFor(r.id.value))
+        r.record.cinemaData.keySet.map(_.displayName).toSeq.sorted, slugs.slugFor(CardId.of(r.id)))
     }.sortBy(f => (f.key, f.title))
   }
 

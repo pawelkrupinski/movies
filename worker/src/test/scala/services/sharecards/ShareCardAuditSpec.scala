@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import tools.ScratchDirectories
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -22,10 +24,10 @@ class ShareCardAuditSpec extends AnyFlatSpec with Matchers with org.scalatest.Lo
     val store     = tempStore(tempDirectory)
     val readModel = new InMemoryReadModelRepository
     def card(filmId: String, version: String): Unit =
-      store.writeAtomically(store.cardPath(filmId), posterJpeg, version)
+      store.writeAtomically(store.cardPath(CardId(filmId)), posterJpeg, version)
     def pointAt(filmId: String, version: String): Unit =
-      readModel.upsertMovie(film(id = filmId).copy(shareCard = Some(ShareCardFile.url(filmId, version))))
-    def check(filmId: String): Option[Seq[String]] = ShareCardAudit.check(filmId, readModel, store)
+      readModel.upsertMovie(film(id = filmId).copy(shareCard = Some(ShareCardFile.url(CardId(filmId), version))))
+    def check(filmId: String): Option[Seq[String]] = ShareCardAudit.check(CardId(filmId), readModel, store)
   }
 
   "a pointer at the film's own card, at the version on disk" should "hold" in new Setup {
@@ -45,7 +47,7 @@ class ShareCardAuditSpec extends AnyFlatSpec with Matchers with org.scalatest.Lo
 
   "a pointer at another film's file" should "be a violation even when that file exists" in new Setup {
     card("fb", v1)
-    readModel.upsertMovie(film(id = "fa").copy(shareCard = Some(ShareCardFile.url("fb", v1))))
+    readModel.upsertMovie(film(id = "fa").copy(shareCard = Some(ShareCardFile.url(CardId("fb"), v1))))
     check("fa").get.loneElement should include ("another film's file")
   }
 
@@ -69,15 +71,15 @@ class ShareCardAuditSpec extends AnyFlatSpec with Matchers with org.scalatest.Lo
   // Without that call the document is left naming a deleted file, and this audit is what says so.
   private class Retired extends Setup {
     card("fgone", v1); pointAt("fgone", v1)                                  // a film off the screens
-    Files.setLastModifiedTime(store.cardPath("fgone"), FileTime.from(T0.minusSeconds(2 * 3600)))
-    def prune(refresh: String => Unit): Unit =
+    Files.setLastModifiedTime(store.cardPath(CardId("fgone")), FileTime.from(T0.minusSeconds(2 * 3600)))
+    def prune(refresh: CardId => Unit): Unit =
       new ShareCardJanitor(store, new LiveShareCards(readModel), settings.ShareCardStorageBudget(1L << 30), ShareCardMetrics.noop, clockAt(T0), refresh).prune()
   }
 
   "a card the daily prune retired" should "leave no document pointing at it" in new Retired {
     val service = new Rig(store).service
     prune(filmId => readModel.findAllMovies().find(_._id == filmId).foreach(doc => readModel.upsertMovie(doc.copy(shareCard = service.current(doc)))))
-    Files.exists(store.cardPath("fgone")) shouldBe false
+    Files.exists(store.cardPath(CardId("fgone"))) shouldBe false
     check("fgone") shouldBe None                                             // it names no card any more
   }
 

@@ -1,5 +1,6 @@
 package services.contracts
 
+import models.CardId
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -35,7 +36,7 @@ class FacebookRescrapeStoreContractSpec extends AnyFlatSpec with Matchers with B
   private val implementations = Implementations.of(classOf[FacebookRescrapeStore], classOf[MongoFacebookRescrapeStore], classOf[InMemoryFacebookRescrapeStore])
 
   private def page(url: String, at: Instant = t0, country: String = "us") = RescrapeEntry(country, RescrapeTarget.Page(url), at)
-  private def film(id: String, at: Instant = t0, country: String = "us") = RescrapeEntry(country, RescrapeTarget.FilmPages(country, id), at)
+  private def film(id: String, at: Instant = t0, country: String = "us") = RescrapeEntry(country, RescrapeTarget.FilmPages(country, CardId(id)), at)
 
   "the FacebookRescrapeStore implementations" should "include the in-memory store and the Mongo store" in {
     implementations.map(_.getSimpleName) should contain allOf ("InMemoryFacebookRescrapeStore", "MongoFacebookRescrapeStore")
@@ -100,7 +101,7 @@ class FacebookRescrapeStoreContractSpec extends AnyFlatSpec with Matchers with B
       store.add(Seq(film("f", t0.plusSeconds(110)))) shouldBe 0
       store.add(Seq(film("f", t0.plusSeconds(30)))) shouldBe 0
       store.claim("us", RescrapeKind.Film, t0.plusSeconds(109), 1.minute) shouldBe None
-      store.claim("us", RescrapeKind.Film, t0.plusSeconds(110), 1.minute).map(_.target) shouldBe Some(RescrapeTarget.FilmPages("us", "f"))
+      store.claim("us", RescrapeKind.Film, t0.plusSeconds(110), 1.minute).map(_.target) shouldBe Some(RescrapeTarget.FilmPages("us", CardId("f")))
     }
 
     it should s"[$name] hand out the country's oldest due entry of the kind, leased" in {
@@ -111,7 +112,7 @@ class FacebookRescrapeStoreContractSpec extends AnyFlatSpec with Matchers with B
       claimed.map(_.target) shouldBe Some(RescrapeTarget.Page("early"))
       claimed.map(_.attempts) shouldBe Some(1)
       store.claim("us", RescrapeKind.Page, t0, 5.minutes) shouldBe None                 // "late" not due, "early" leased
-      store.claim("us", RescrapeKind.Film, t0, 5.minutes).map(_.target) shouldBe Some(RescrapeTarget.FilmPages("us", "f"))
+      store.claim("us", RescrapeKind.Film, t0, 5.minutes).map(_.target) shouldBe Some(RescrapeTarget.FilmPages("us", CardId("f")))
       store.claim("us", RescrapeKind.Page, t0.plusSeconds(301), 5.minutes).map(_.target) shouldBe Some(RescrapeTarget.Page("early"))
     }
 

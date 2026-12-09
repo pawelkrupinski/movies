@@ -1,6 +1,7 @@
 package services
 
 import _root_.integration.MongoMovieStores
+import models.CardId
 import services.movies.ChangeStreamId
 
 import services.tasks.WorkerId
@@ -94,7 +95,7 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
       awaitIndexes(db, services.facebook.MongoFacebookSlots.Collection, 2)
       val t0 = Far
       store.add((1 to 30).map(i => RescrapeEntry("pl", RescrapeTarget.Page(s"https://kinowo.net/f/$i"), t0.plusSeconds(i.toLong * (if (i % 2 == 0) 1 else 1000)))))
-      store.add(Seq(RescrapeEntry("us", RescrapeTarget.FilmPages("us", "film-1"), t0)))
+      store.add(Seq(RescrapeEntry("us", RescrapeTarget.FilmPages("us", CardId("film-1")), t0)))
       store.hasDue("pl", RescrapeKind.Page, t0.plusSeconds(100)) shouldBe true
       val claimed = store.claim("pl", RescrapeKind.Page, t0.plusSeconds(100), 5.minutes).get
       store.complete(claimed)

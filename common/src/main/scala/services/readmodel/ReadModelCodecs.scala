@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.{CityScreening, ResolvedMovie, ResolvedRatings}
+import models.{CardId, CityScreening, ResolvedMovie, ResolvedRatings}
 import org.bson.codecs.configuration.CodecRegistries.{fromCodecs, fromProviders, fromRegistries}
 import org.bson.codecs.configuration.CodecRegistry
 import org.mongodb.scala.MongoClient.DEFAULT_CODEC_REGISTRY
@@ -36,7 +36,7 @@ object ReadModelCodecs extends PersistedCodecs {
   private val emptyRatings = ResolvedRatings(None, None, None, "", None, "", None, "")
 
   private val emptyMovie = ResolvedMovie(
-    _id = "", title = "", originalTitle = None, posterUrl = None, fallbackPosterUrls = Seq.empty,
+    _id = CardId(""), title = "", originalTitle = None, posterUrl = None, fallbackPosterUrls = Seq.empty,
     runtimeMinutes = None, releaseYear = None, genres = Seq.empty, countries = Seq.empty,
     directors = Seq.empty, cast = Seq.empty, synopsis = None, trailerUrls = Seq.empty,
     ratings = emptyRatings, weightedRating = 0.0)

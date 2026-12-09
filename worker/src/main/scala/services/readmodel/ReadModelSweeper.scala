@@ -151,7 +151,7 @@ object ReadModelSweeper {
 
   /** The healed row ids for a log line — every heal is otherwise a count nobody can trace
    *  back to the retirement that caused it — capped so a mass heal stays one line. */
-  private[readmodel] def idsForLog(ids: collection.Seq[String]): String =
+  private[readmodel] def idsForLog(ids: collection.Seq[?]): String =
     ids.take(LoggedIdsPerLine).mkString(", ") +
       (if (ids.sizeIs > LoggedIdsPerLine) s" (+${ids.size - LoggedIdsPerLine} more)" else "")
 }

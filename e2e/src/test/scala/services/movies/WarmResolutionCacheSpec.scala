@@ -1,5 +1,7 @@
 package services.movies
 
+import models.CardId
+
 import models.{FilmId, StoredMovieRecord}
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -73,8 +75,8 @@ class WarmResolutionCacheSpec extends AnyFlatSpec with Matchers with StopsItsWir
   private def readModel(w: FixtureTestWiring) = {
     val keyOf = w.movieRepository.findAll().map(r => r.id.value -> r.key(w.movieRepository.normalizer)).toMap
     w.readModelRepository.findAllMovies().map { m =>
-      val (film, variant) = m._id.span(_ != '~')
-      m.copy(_id = keyOf.getOrElse(film, film) + variant)
+      val (film, variant) = m._id.value.span(_ != '~')
+      m.copy(_id = CardId(keyOf.getOrElse(film, film) + variant))
     }.sortBy(_._id)
   }
 
