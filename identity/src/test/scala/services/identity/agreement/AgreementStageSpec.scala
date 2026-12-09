@@ -16,19 +16,19 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
   /** The stage over `families` and `venuePages` on the pinned clock, the resolver's calibration and this spec's normalizer. */
   private def stageFixture(families: Map[VoterFamily, FamilyAnswers], venuePages: services.identity.IdentityLookups, stored: AgreementVerdicts,
                       tmdbOf: String => Answer[Option[Int]],
-                      ask: Set[Question] => Unit = _ => (),
-                      metrics: AgreementStage.Metrics = AgreementStage.Metrics.Silent,
-                      changes: AnswerChanges = AnswerChanges.Unknown,
-                      tmdb: Option[services.identity.IdentityLookups] = None,
-                      identities: Seq[VoterFamily] = Nil,
-                      rules: services.identity.agreement.UnifiedRules = services.identity.agreement.UnifiedRules.resolver,
-                      backfillPerApply: Int = AgreementStage.BackfillPerApply,
-                      askNow: AgreementStage.AskNow = AgreementStage.AskNow.Never,
-                      attempted: Question => Boolean = _ => false,
+                      attemptsMarked: Option[() => Long] = None,
                       givenUp: Question => Boolean = _ => true,
-                      attemptsMarked: Option[() => Long] = None): AgreementStage =
+                      attempted: Question => Boolean = _ => false,
+                      askNow: AgreementStage.AskNow = AgreementStage.AskNow.Never,
+                      backfillPerApply: Int = AgreementStage.BackfillPerApply,
+                      rules: services.identity.agreement.UnifiedRules = services.identity.agreement.UnifiedRules.resolver,
+                      identities: Seq[VoterFamily] = Nil,
+                      tmdb: Option[services.identity.IdentityLookups] = None,
+                      changes: AnswerChanges = AnswerChanges.Unknown,
+                      metrics: AgreementStage.Metrics = AgreementStage.Metrics.Silent,
+                      ask: Set[Question] => Unit = _ => ()): AgreementStage =
     AgreementStageFixture(families, venuePages, normalizer, IdentityCalibration.resolver, tmdbOf = tmdbOf, stored,
-      clock = _root_.tools.SpecClock.Pinned, ask = ask, metrics = metrics, changes = changes, tmdb = tmdb, identities = identities, rules = rules, backfillPerApply = backfillPerApply, askNow = askNow, attempted = attempted, givenUp = givenUp, attemptsMarked = attemptsMarked)
+      clock = _root_.tools.SpecClock.Pinned, attemptsMarked = attemptsMarked, givenUp = givenUp, attempted = attempted, askNow = askNow, backfillPerApply = backfillPerApply, rules = rules, identities = identities, tmdb = tmdb, changes = changes, metrics = metrics, ask = ask)
 
   private val normalizer = SingleCountryNormalizer.titleNormalizer
   import FilmTable.listing

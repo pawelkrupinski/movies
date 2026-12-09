@@ -58,7 +58,7 @@ import os
 import subprocess
 import sys
 from dataclasses import dataclass
-from typing import Dict, List, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # baseline_ratchet.py and trailers.py beside it, under `python3 -I` too
 import baseline_ratchet  # noqa: E402
@@ -232,11 +232,35 @@ def excepted(table_text: str) -> Set[Tuple[str, str]]:
     return {(c[0], c[1]) for c in cells if len(c) > 1 and c[0] in EXCEPTED_KINDS}
 
 
+def folded_into_ancestors(measured: Rows, baseline: Optional[Rows], kind: str = "test-copies") -> Rows:
+    """THE SHRUNK GROUPS (the owner's test clone ratchet, 2026-12-09): a clone group keyed by its file set that LOSES a file (one
+    spec fixed, the others still copy) is measured under a smaller file set the baseline has no row for, which would read as a
+    new group. A measured `kind` row with no baseline row is counted under the smallest baseline row whose file set holds
+    its files, while that row's budget (its baseline value less what already counts under it) covers it: the fix lowers the
+    old row, the update records the fall under the old key, and a group with no such ancestor, or one past the budget, stays
+    a new row, refused."""
+    if not baseline:
+        return measured
+    base = {key: value for (k, key), value in baseline.items() if k == kind}
+    folded = dict(measured)
+    new = sorted((key for (k, key) in measured if k == kind and key not in base), key=lambda key: (-len(key.split("|")), key))
+    for key in new:
+        files = set(key.split("|"))
+        ancestors = sorted((a for a in base if files < set(a.split("|"))), key=lambda a: (len(a.split("|")), a))
+        for ancestor in ancestors:
+            if base[ancestor] - folded.get((kind, ancestor), 0.0) >= folded[(kind, key)]:
+                folded[(kind, ancestor)] = folded.get((kind, ancestor), 0.0) + folded.pop((kind, key))
+                break
+    return folded
+
+
 def chosen(names: List[str], measured: Rows, exceptions: Set[Tuple[str, str]]) -> List[Tuple[Ratchet, Rows]]:
     """Each chosen ratchet (every one when none is named) with the measured rows it holds, without the keys its exceptions
-    table holds (the mixed ratchet's and the duplication one's)."""
-    return [(r, {key: value for key, value in measured.items() if key not in exceptions})
+    table holds (the mixed ratchet's and the duplication one's), the test duplication's shrunk groups folded into their
+    baseline ancestors."""
+    held = [(r, {key: value for key, value in measured.items() if key not in exceptions})
             for r in (RATCHETS[name] for name in (names or sorted(RATCHETS)))]
+    return [(r, folded_into_ancestors(rows, baseline_ratchet.baseline_rows(r.spec)) if r.name == "test-duplication" else rows) for r, rows in held]
 
 
 def _check_chosen(ratchets: List[Tuple[Ratchet, Rows]], ranges: List[str]) -> int:

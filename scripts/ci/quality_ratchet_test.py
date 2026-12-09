@@ -61,6 +61,7 @@ limit\ttest-copies\t0
 limit\ttest-clone-tokens\t50
 test-copies\ta/src/test/scala/ASpec.scala|a/src/test/scala/BSpec.scala\t2
 test-copies\ta/src/test/scala/ASpec.scala\t2
+test-copies\ta/src/test/scala/XSpec.scala|a/src/test/scala/YSpec.scala|a/src/test/scala/ZSpec.scala\t3
 """
 
 
@@ -318,6 +319,18 @@ class QualityRatchetTest(ScratchRepositoryCase):
         self.commit({"test/resources/scala-mixed-exceptions.tsv":
                      "test-copies\ta/src/test/scala/CSpec.scala|a/src/test/scala/DSpec.scala\t2026-12-09\twhy\t2\n"}, "keep one")
         self.assert_passes(grown)
+
+    def test_a_test_clone_group_that_loses_a_file_is_a_fall_of_its_old_row_not_a_new_group(self):
+        """Fixing one spec of a three-file clone group leaves a two-file group no baseline row names: it counts under the old row
+        while that row's budget covers it (a fall, recorded under the old key), and a new group past the budget or with no
+        such ancestor is refused."""
+        old = "a/src/test/scala/XSpec.scala|a/src/test/scala/YSpec.scala|a/src/test/scala/ZSpec.scala"
+        shrunk = rows("test-copies\ta/src/test/scala/XSpec.scala|a/src/test/scala/YSpec.scala\t2", drop=(f"test-copies\t{old}",))
+        self.assert_only_unrecorded(shrunk, f"test-copies {old} 3 -> 2")
+        past = rows("test-copies\ta/src/test/scala/XSpec.scala|a/src/test/scala/YSpec.scala\t4", drop=(f"test-copies\t{old}",))
+        self.assert_fails(past, "TEST-DUPLICATION GREW")
+        unrelated = rows("test-copies\ta/src/test/scala/XSpec.scala|a/src/test/scala/QSpec.scala\t2", drop=(f"test-copies\t{old}",))
+        self.assert_fails(unrelated, "TEST-DUPLICATION GREW")
 
     def test_a_new_construction_io_fails_and_its_row_lands_only_under_design(self):
         """CLAUDE.md, "No IO at construction" (2026-12-09): a type newly reaching IO while built is refused, a frozen one may
