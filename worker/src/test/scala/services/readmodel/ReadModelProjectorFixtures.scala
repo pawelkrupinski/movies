@@ -26,6 +26,11 @@ trait ReadModelProjectorFixtures {
   protected def record(rating: Option[Double], showtimes: Seq[Showtime], tmdbId: Int = 1): MovieRecord =
     MovieRecord(imdbRating = rating, tmdbId = Some(tmdbId), data = Map[Source, SourceData](Multikino -> slot(showtimes)))
 
+  /** Foo (tmdbId 1) as each venue screens it, one showtime at the time given. */
+  protected def fooAcross(venues: (Source, String)*): MovieRecord =
+    MovieRecord(tmdbId = Some(1), data = venues.map { case (cinema, showtime) =>
+      cinema -> SourceData(title = Some("Foo"), showtimes = Seq(at(showtime))) }.toMap)
+
   /** A clock at which the rolling content check's next sweeps start on the slice AFTER `row`'s.
    *  The slice a sweep checks is numbered by the clock, so a spec counting projections across a
    *  few sweeps otherwise also counts the content check re-projecting its row — in the one or two

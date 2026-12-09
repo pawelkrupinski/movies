@@ -140,12 +140,10 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
   // 07:17). A venue the source no longer lists at all is now pruned by the next sweep.
   it should "prune a venue row the source no longer lists, under a card that stays" in {
     val Swept(repository, rm, _, projector, sweeper) = sweptOver()
-    def foo(venues: (Source, String)*) = MovieRecord(tmdbId = Some(1), data = venues.map { case (cinema, showtime) =>
-      cinema -> SourceData(title = Some("Foo"), showtimes = Seq(at(showtime))) }.toMap)
-    repository.upsert("Foo", Some(2024), foo(Multikino -> "2026-06-12T20:00", KinoMuranow -> "2026-06-13T18:00"))
+    repository.upsert("Foo", Some(2024), fooAcross(Multikino -> "2026-06-12T20:00", KinoMuranow -> "2026-06-13T18:00"))
     projector.onMovieUpsert(repository.findAll().head)
     rm.findAllScreenings() should have size 2
-    repository.upsert("Foo", Some(2024), foo(Multikino -> "2026-06-12T20:00"))   // a removal the stream never delivered
+    repository.upsert("Foo", Some(2024), fooAcross(Multikino -> "2026-06-12T20:00"))   // a removal the stream never delivered
 
     sweeper.pruneOrphans()
 

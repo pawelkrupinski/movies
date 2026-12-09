@@ -400,6 +400,11 @@ class InMemoryMovieRepository(
 object InMemoryMovieRepository {
   private val logger = play.api.Logger(classOf[InMemoryMovieRepository])
 
+  /** The repository with production's storage split wired: showtimes and the per-cinema slots in their own in-memory collections. */
+  def withSideRows(normalizer: services.titles.TitleNormalizer, clock: java.time.Clock = tools.SpecClock.Pinned): InMemoryMovieRepository =
+    new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository()), slots = Some(new InMemorySlotsRepository()),
+      normalizer = normalizer, clock = clock)
+
   /** See `readMemo`. The stored row and the slot map are compared by REFERENCE: `put`
    *  stores a fresh row on every write and the in-memory slot store replaces a film's map
    *  whenever a slot changes, while `SourceData`'s own equality ignores showtimes, so `==`

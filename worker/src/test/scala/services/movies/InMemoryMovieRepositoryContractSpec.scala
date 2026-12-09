@@ -148,8 +148,7 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
   // of unresolved rows — which puts back exactly what each row held — read as 283 writes and
   // 282 re-projections per sweep that production never makes.
   it should "announce nothing when an upsert changes nothing, as Mongo writes nothing" in {
-    val repository = new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository()),
-                                                 slots = Some(new InMemorySlotsRepository()), normalizer = SingleCountryNormalizer.titleNormalizer)
+    val repository = InMemoryMovieRepository.withSideRows(normalizer = SingleCountryNormalizer.titleNormalizer)
     repository.upsert(title, year, record(screened))
     val deliveries = new java.util.concurrent.atomic.AtomicInteger(0)
     repository.watchChanges(_ => { deliveries.incrementAndGet(); () }, _ => { deliveries.incrementAndGet(); () })
@@ -163,8 +162,7 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
   }
 
   it should "still announce a write that changed only the film's side rows" in {
-    val repository = new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository()),
-                                                 slots = Some(new InMemorySlotsRepository()), normalizer = SingleCountryNormalizer.titleNormalizer)
+    val repository = InMemoryMovieRepository.withSideRows(normalizer = SingleCountryNormalizer.titleNormalizer)
     repository.upsert(title, year, record(screened))
     val deliveries = new java.util.concurrent.atomic.AtomicInteger(0)
     repository.watchChanges(_ => { deliveries.incrementAndGet(); () }, _ => ())
@@ -205,8 +203,7 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
   // stored row OR side rows moved is derived afresh, even when the side rows were written
   // straight to their own store rather than through this repository.
   "InMemoryMovieRepository.findAll" should "hand back the row it already derived for a film nothing touched" in {
-    val repo = new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository()),
-      slots = Some(new InMemorySlotsRepository()), normalizer = SingleCountryNormalizer.titleNormalizer)
+    val repo = InMemoryMovieRepository.withSideRows(normalizer = SingleCountryNormalizer.titleNormalizer)
     repo.upsert(title, year, record(screened))
     val first = repo.findAll().loneElement
     repo.findAll().loneElement should be theSameInstanceAs first

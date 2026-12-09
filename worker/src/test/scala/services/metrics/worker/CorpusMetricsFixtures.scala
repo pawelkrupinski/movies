@@ -69,8 +69,7 @@ object CorpusMetricsFixtures {
   /** A store split as production's is — showtimes in `screenings`, slots in `movie_slots` — so a cache over it holds
    *  every film LEAN, as the worker's does. */
   def splitRepository(): InMemoryMovieRepository =
-    new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository()), slots = Some(new InMemorySlotsRepository()),
-      normalizer = SingleCountryNormalizer.titleNormalizer)
+    InMemoryMovieRepository.withSideRows(normalizer = SingleCountryNormalizer.titleNormalizer)
 
   /** The worker's cache over `repository`, hydrated from it. */
   def cacheOver(repository: MovieRepository & MovieChangeFeed): CaffeineMovieCache =

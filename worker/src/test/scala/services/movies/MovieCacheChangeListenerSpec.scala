@@ -21,8 +21,7 @@ class MovieCacheChangeListenerSpec extends AnyFlatSpec with Matchers {
   private val film = MovieRecord(data = Map(slot(Multikino, 0, 2), slot(Helios, 3)))
 
   private final class World {
-    val repository = new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository()), slots = Some(new InMemorySlotsRepository()),
-      normalizer = normalizer)
+    val repository = InMemoryMovieRepository.withSideRows(normalizer = normalizer)
     val cache   = new CaffeineMovieCache(repository, normalizer = normalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     val changed = scala.collection.mutable.ListBuffer.empty[FilmId]
     cache.onChanged(changed += _)
