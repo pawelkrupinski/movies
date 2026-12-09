@@ -3,7 +3,7 @@ package controllers
 import java.time.Instant
 
 import play.api.mvc.{Result, Results}
-import services.review.{LabelRow, ReviewAnswers, ReviewCard, ReviewCluster, ReviewPage}
+import services.review.{ReviewAnswers, ReviewCard, ReviewCluster, ReviewPage}
 
 /**
  * A review page of cards (`review.scala.html`): the clusters selected, the answered ones hidden unless asked for,
@@ -12,13 +12,11 @@ import services.review.{LabelRow, ReviewAnswers, ReviewCard, ReviewCluster, Revi
  */
 final class ReviewCardsPage(answers: ReviewAnswers, reads: ReviewReads, notices: Seq[String]) {
 
-  def render(page: ReviewPage, country: Option[String], selected: Seq[(ReviewCluster, Option[Instant])], limit: Int,
-             showAnswered: AnsweredCards, errors: Seq[String], controls: ReviewView.Controls, labelsRead: (Seq[LabelRow], Option[String]),
-             // what the page adds to each card: the queue's rank, the Agent-judged tab's take
-             dress: ReviewCard => ReviewCard): Result = {
+  def render(page: ReviewPage, country: Option[String], selected: ReviewQueues.Selected, limit: Int, showAnswered: AnsweredCards): Result = {
+    val ReviewQueues.Selected(clusters, errors, controls, labelsRead, dress) = selected
     val index          = new ReviewAnswers.Index(answers.current())
     val (labels, labelsError) = labelsRead
-    val choice         = ReviewCardsPage.choose(selected, index.answerFor(_).isDefined, showAnswered, limit)
+    val choice         = ReviewCardsPage.choose(clusters, index.answerFor(_).isDefined, showAnswered, limit)
     val cards          = reads.cards(choice.shown, labels, index).map(dress)
     val view           = ReviewCardsPage.view(page, country, choice, cards, showAnswered, limit, controls, errors ++ labelsError ++ notices)
     Results.Ok(views.html.review(view)).withHeaders("Content-Security-Policy" -> controllers.CspFilter.WithGoogleFonts)

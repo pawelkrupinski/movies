@@ -16,8 +16,7 @@ class ReviewQueueController(cc: ControllerComponents, environment: Mode, queues:
   private def devOnly(result: => Result): Result = DevMode.gate(environment)(result)
 
   private def render(page: ReviewPage, country: Option[String], selected: ReviewQueues.Selected, limit: Int, answered: Boolean): Result =
-    pages.render(page, country, selected.clusters, limit, if (answered) AnsweredCards.Shown else AnsweredCards.Hidden, selected.errors, selected.controls, selected.labelsRead,
-      selected.dress)
+    pages.render(page, country, selected, limit, if (answered) AnsweredCards.Shown else AnsweredCards.Hidden)
 
   def queue(country: Option[String], limit: Int, answered: Boolean): Action[AnyContent] = Action {
     devOnly(render(ReviewPage.Queue, country, queues.queue(country), limit, answered))

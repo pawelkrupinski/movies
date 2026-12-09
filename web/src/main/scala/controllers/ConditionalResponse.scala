@@ -96,7 +96,7 @@ class ConditionalResponse(responseCache: EncodedResponseCache,
       // Cloudflare adds the missing token on the way out, so the edge looked
       // correct and the origin was not -- and nothing else in front of us would.
       validators.notModified(lastMod)
-    else if (bodyCache == BodyCache.Shared && acceptsGzip(request)) serveCachedGzip(request, contentType, city, instant, lastMod, validators)(body)
+    else if (bodyCache == BodyCache.Shared && acceptsGzip(request)) serveCachedGzip(request, contentType, staleFloor(city, instant), lastMod, validators)(body)
     else if (acceptsGzip(request))
       // An uncached response (a filter variant mints no blob) to a client that takes
       // gzip: gzipped straight from the walk that writes it. Sent plain, the GzipFilter
@@ -186,10 +186,12 @@ class ConditionalResponse(responseCache: EncodedResponseCache,
   // Served stale across a content change until the re-render lands, but never
   // across the city's midnight: a copy rendered before it names the old
   // midnight as its reload time, and would reload straight back into itself.
-  private def serveCachedGzip(request: RequestHeader, contentType: String, city: Option[City], instant: Instant,
+  private def staleFloor(city: Option[City], instant: Instant): Instant =
+    city.fold(Instant.MIN)(c => ConditionalResponse.dayStart(c.zoneId, instant))
+
+  private def serveCachedGzip(request: RequestHeader, contentType: String, staleFloor: Instant,
                               lastMod: Instant, validators: ResponseValidators)(body: => ResponseBody): Result = {
-    val staleFloor = city.fold(Instant.MIN)(c => ConditionalResponse.dayStart(c.zoneId, instant))
-    val served     = responseCache.gzippedBody(validators.bodyKey, lastMod, staleFloor)(body)
+    val served = responseCache.gzippedBody(validators.bodyKey, lastMod, staleFloor)(body)
     // A client revalidating the very copy being served stale holds it already.
     if (served.version != lastMod && validators.clientHolds(request, served.version)) validators.notModified(served.version)
     else gzipped(served.bytes, contentType, validators.at(served.version))

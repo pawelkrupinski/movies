@@ -34,14 +34,19 @@ object Catalog {
   private def text(value: String): Option[JsValue] = Some(JsString(value))
   private def texts(values: Seq[String]): Option[JsValue] = Option.when(values.nonEmpty)(JsArray(values.map(JsString(_))))
 
-  /** One city's row — see the fields' reasons in [[json]]. */
-  private[models] def cityRow(slug: String, pageSlug: String, name: String, lat: Double, lon: Double, country: String,
+  /** One city's facts as the catalog's row carries them — see the fields' reasons in [[json]]. */
+  private[models] final case class CityRow(slug: String, pageSlug: String, name: String, lat: Double, lon: Double, country: String,
       region: Option[String], subregion: Option[String], aliases: Seq[String], timezone: Option[String],
-      formerSlugs: Seq[String], otherSlugs: Seq[String]): JsObject =
+      formerSlugs: Seq[String], otherSlugs: Seq[String])
+
+  /** One city's row. */
+  private[models] def cityRow(city: CityRow): JsObject = {
+    import city.*
     row("slug" -> text(slug), "pageSlug" -> text(pageSlug), "name" -> text(name), "lat" -> Some(JsNumber(lat)),
       "lon" -> Some(JsNumber(lon)), "country" -> text(country), "region" -> region.flatMap(text),
       "subregion" -> subregion.flatMap(text), "aliases" -> texts(aliases), "timezone" -> timezone.flatMap(text),
       "formerSlugs" -> texts(formerSlugs), "otherSlugs" -> texts(otherSlugs))
+  }
 
   /**
    * Canonical, deterministic JSON body: `{"countries":[…],"cities":[…]}`. Order
@@ -223,9 +228,9 @@ object Catalog {
       // ([[InstalledBuildSlugs]]); `pageSlug` is the city's own slug on its own
       // country, what current builds key on with `country`. TEMPORARY: once those
       // builds are gone, `slug` goes back to being `pageSlug`.
-      cityRow(InstalledBuildSlugs.of(c, city), city.slug, city.labels.nominative, city.lat, city.lon, c.code,
+      cityRow(CityRow(InstalledBuildSlugs.of(c, city), city.slug, city.labels.nominative, city.lat, city.lon, c.code,
         regions.get(city.slug), subregions.get(city.slug), aliases.getOrElse(city.slug, Nil),
-        Option.when(zone != countryZone)(zone), formerSlugsOf(c, city.slug), otherSlugsOf(c, city.slug, aliasesByPage))
+        Option.when(zone != countryZone)(zone), formerSlugsOf(c, city.slug), otherSlugsOf(c, city.slug, aliasesByPage)))
     }
   }
 

@@ -287,7 +287,7 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
   // catalog they could not parse, the build none the wiser.
   "A city row" should "carry a name with a quote or a backslash in it as that name" in {
     val name = "The \"Odeon\" \\ Luxe"
-    val row  = Catalog.cityRow("a", "a", name, 51.5, -0.12, "uk", Some("Eng\"land"), None, Seq("x\"y"), None, Nil, Nil)
+    val row  = Catalog.cityRow(Catalog.CityRow("a", "a", name, 51.5, -0.12, "uk", Some("Eng\"land"), None, Seq("x\"y"), None, Nil, Nil))
     val read = Json.parse(Json.stringify(row))
     ((read \ "name").as[String], (read \ "region").as[String], (read \ "aliases").as[Seq[String]]) shouldBe
       ((name, "Eng\"land", Seq("x\"y")))
