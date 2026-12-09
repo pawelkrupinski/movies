@@ -379,6 +379,12 @@ class LandPrecheckTest(cli_harness.ToolCase):
         self.assertEqual(0, self.precheck(LIST_COUNT="12", PRECHECK_SCRIPTTESTS_MAX="12").code)
         self.assertEqual(2, len(self.log_lines("run-script-tests")[1:]), "twelve is within a cap of twelve")
 
+    def test_the_self_tests_run_after_the_sbt_steps_so_a_governor_wait_never_holds_a_refusal_back(self) -> None:
+        self.script_change()
+        done = self.precheck()
+        steps = re.findall(r"^precheck (\w+) ", done.stdout, re.M)
+        self.assertEqual(["rebase", "rules", "gates", "compile", "ratchets", "lints", "scripttests", "tree"], steps)
+
     def test_a_self_test_run_past_its_bound_is_unchecked(self) -> None:
         self.script_change()
         self.write("repo/scripts/run-script-tests", RUN_SCRIPT_TESTS + "sleep 30\n")

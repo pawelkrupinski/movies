@@ -21,11 +21,6 @@ Eight steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a 
           the 83 `check (rest)` runs that failed in three days and the 129 changes NOT LANDED in a week, a fifth were one of
           these (pyquality 22 changes, a stale docs/tools.md, nosync, dashboards, jsquality ...), each found only after the
           queue, 10-40 min later, though the precheck passed; `--gates-only` runs just this step (scripts/lane-handback-check)
-  scripttests  `scripts/run-script-tests --changed <merge base>` when a changed path lies under scripts/, .github/scripts/,
-          .github/actions/ or a mobile scripts/ (precheck_refusals.SCRIPT_ROOTS): only the self-tests the change selects, in
-          run-script-tests' own governed pool, natively (the floor-bash and Docker legs stay the hook's); a failure names its
-          table rows first (2026-12-09: scripttests was 10 landing reds since 12-04); a change
-          selecting more than PRECHECK_SCRIPTTESTS_MAX (30) tests is left to the landing check, SKIP naming the count
   compile the test configs of the modules the pushed paths touch and of their dependents (the hook's `--compile-plan`), in
           one scripts/sbt-warm call, before the steps that read what it built: a test or main compile error is found
           here, not by the landing check's `sbt` step, and the cold compile of the production code is paid once, here,
@@ -43,6 +38,13 @@ Eight steps, each printed `precheck <step> PASS|FAIL|UNCHECKED|SKIP (<n> s)`, a 
   lints   the lint specs the hook's registry (scripts/hooks/lint-registry.tsv) selects for the pushed paths, in one
           scripts/sbt-warm call (seconds on a warm checkout; a cold one compiles first), admitted by the governor as a
           landing check's JVM (KINOWO_GOV_CLASS=check, scripts/jvm-gate)
+  scripttests  `scripts/run-script-tests --changed <merge base>` when a changed path lies under scripts/, .github/scripts/,
+          .github/actions/ or a mobile scripts/ (precheck_refusals.SCRIPT_ROOTS): only the self-tests the change selects, in
+          run-script-tests' own governed pool, natively (the floor-bash and Docker legs stay the hook's); a failure names its
+          table rows first (2026-12-09: scripttests was 10 landing reds since 12-04); a change selecting more than
+          PRECHECK_SCRIPTTESTS_MAX (30) tests is left to the landing check, SKIP naming the count. Run after the sbt steps:
+          run-script-tests waits for the governor's own 8-core ticket, and a starved laptop spent the whole 300 s bound on it
+          (2026-12-09) before the lints, which have no such wait, could refuse
   tree    last, after whichever steps ran: no tracked file differs, by name or content, from the start of the run -- a check
           never modifies the tree it checks (a lint spec rewriting a generated file FAILs here naming it, instead of leaving a
           tree `agentctl land` refuses); UNCHECKED when git cannot say
@@ -370,16 +372,19 @@ class Precheck:
         # A change the rebase or the commit rules refuse comes back now, in seconds: the lints wait on sbt (and on a
         # JVM slot first), so a missing trailer came back 308 s after queueing (2026-11-17). Fix it and land again.
         if self.failed:
-            return self.skip_refused(("gates", "scripttests", "compile", "ratchets", "lints"))
+            return self.skip_refused(("gates", "compile", "ratchets", "lints", "scripttests"))
         names = self.changed_names(base_sha, head_sha)  # read once: every step below selects by these paths
         self.gates(base_sha, head_sha)
-        self.script_tests(merge_base, names)
         self.compile(names)
         if " compile" in self.failed:
             # the ratchets and the lints would meet the same compile error, minutes of sbt later
-            return self.skip_refused(("ratchets", "lints"))
-        self.ratchets(base_sha, head_sha, names)
-        self.lints(names)
+            self.skip_refused(("ratchets", "lints"))
+        else:
+            self.ratchets(base_sha, head_sha, names)
+            self.lints(names)
+        # last: run-script-tests asks the governor for its own ticket (8 cores), and a starved laptop made the first run
+        # wait its whole 300 s bound before the sbt steps (2026-12-09), which have no such wait; their refusals come first
+        self.script_tests(merge_base, names)
 
 
 def precheck(argv: Sequence[str], environ: Mapping[str, str]) -> int:
