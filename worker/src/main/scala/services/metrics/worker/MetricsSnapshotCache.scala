@@ -31,7 +31,8 @@ import play.api.Logging
  * so a test drives it without Mongo or a real HttpServer.
  */
 class MetricsSnapshotCache(
-  render:     () => String,
+  // The exposition as of the instant a refresh read once, for the stamp and the samples alike.
+  render:     java.time.Instant => String,
   // The fewest milliseconds between two renders, however often the endpoint is read.
   minRefresh: FiniteDuration           = 10.seconds,
   scheduler:  ScheduledExecutorService,
@@ -45,8 +46,9 @@ class MetricsSnapshotCache(
   /** Re-render and cache the exposition; keep the last good bytes on failure so a
    *  transient Mongo blip is a stale sample, not an empty scrape. */
   private[metrics] def refresh(): Unit = {
-    renderedAt.set(clock.millis())
-    try latest.set(render().getBytes("UTF-8"))
+    val now = clock.instant()
+    renderedAt.set(now.toEpochMilli)
+    try latest.set(render(now).getBytes("UTF-8"))
     catch {
       case NonFatal(e) =>
         logger.warn(s"/metrics snapshot refresh failed (serving last good): ${e.getMessage}")

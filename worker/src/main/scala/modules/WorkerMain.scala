@@ -372,12 +372,12 @@ object WorkerMain extends Logging {
     // One render over the SHARED registry covers every country (each wiring supplies
     // its own country-tagged queue sample) plus the process-level JVM/native series.
     val clock    = wirings.head.clock
-    val snapshot = new services.metrics.worker.MetricsSnapshotCache(render = () =>
+    val snapshot = new services.metrics.worker.MetricsSnapshotCache(render = now =>
       workerMetrics.taskSeries.scrape(
         wirings.map(w => services.tasks.WorkerTaskMetrics.CountryQueueSample.read(
           w.country.code, w.taskQueue.monitor(MetricsActiveLimit),
           w.movieRepository.changeStreamLiveness)),
-        clock.instant()), clock = clock, scheduler = tools.DaemonExecutors.scheduler("worker-metrics-refresh"))
+        now), clock = clock, scheduler = tools.DaemonExecutors.scheduler("worker-metrics-refresh"))
     snapshot.start()
     server.createContext("/metrics", exchange => {
       val body = snapshot.serve()
