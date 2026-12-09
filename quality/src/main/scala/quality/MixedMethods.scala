@@ -19,7 +19,7 @@ package quality
  * stopwatch) measures a duration and is no such read; two reads on one line count once (a line's shortest path to IO is its site).
  * The unit is the CALL CHAIN ([[clockReads]]): the reads a method makes itself and through every method it calls, a read
  * reached twice counted once, one row at the chain's root. A read reached through a frame holding no read of its own is that
- * method's read, not a second one named by the call. A TASK handed to a scheduler or executor (`Site.task`) is a unit of its own: the call arming
+ * method's read, not a second one named by the call. A TASK handed to a scheduler or executor (`Site.task`; a `Runnable` or `Callable`, or a run handed to a `MixedEffects.TaskArmers` member) is a unit of its own: the call arming
  * it reaches none of its reads, and its own reads are a chain keyed `<method>#task`. A site records only the shortest path through its call (one
  * implementation of a virtual call, not every override), so a chain's reads can be undercounted, never over.
  *

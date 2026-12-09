@@ -91,6 +91,13 @@ object Handed {
     java.util.concurrent.CompletableFuture.supplyAsync(() => clock.instant()) // site: async
 }
 
+/** A run handed to a `tools.PeriodicLoop` is a task of the scheduler it arms, though it is a function value, not a Runnable. */
+object Looped {
+  def armed(clock: Clock, scheduler: java.util.concurrent.ScheduledExecutorService): Unit =
+    tools.PeriodicLoop.repeating("looped", () => { clock.instant(); tools.TickRun.Completed }, scala.concurrent.duration.Duration(1, "s"), // site: looped
+      scala.concurrent.duration.Duration(1, "s"), tools.TickRecorder.Unrecorded, play.api.Logger("looped"), scheduler).start()
+}
+
 /** Arming a task reaches the task's reads, which run later and are a unit of work of their own. */
 object Arming {
   def arm(pool: java.util.concurrent.Executor, clock: Clock): Unit = Handed.executed(pool, clock) // site: arming

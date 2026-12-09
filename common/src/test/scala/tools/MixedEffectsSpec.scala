@@ -83,6 +83,12 @@ class MixedEffectsSpec extends AnyFlatSpec with Matchers {
     task("port") shouldBe Some("")
   }
 
+  "a run handed to a PeriodicLoop" should "be a task of its own like a Runnable, though a function value; a by-name argument of another method is not" in {
+    val task = (what: String) => sites.find(_.line == marked(what)).map(_.task)
+    task("looped") shouldBe Some("body")
+    task("method argument") shouldBe Some("")
+  }
+
   "a lazy val" should "be read as an effect only when it runs a lambda, never when it only builds one for a production class" in {
     sites.filter(s => s.method.contains("useBuilt") || s.method.contains("useMixed")) shouldBe empty
     sites.find(_.line == marked("trait lazy built")).map(_.method) should not be empty

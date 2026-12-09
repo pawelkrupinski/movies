@@ -53,6 +53,11 @@ object MixedEffects {
     "java.util.concurrent.ExecutorService#invoke", "java.util.concurrent.ScheduledExecutorService#schedule",
     "java.util.concurrent.CompletableFuture#supplyAsync", "java.util.concurrent.CompletableFuture#runAsync", "scala.concurrent.Future$#apply")
 
+  /** The project's own schedulers that run a function value on a scheduler they arm (`tools.PeriodicLoop`'s two constructors, whose
+   *  `run: () => TickRun` is no `Runnable` in the class file): a lambda handed to one is a task, a unit of work of its own, as the
+   *  `Runnable` a scheduler is handed is. Listed once and by name, never by the lambda's shape. */
+  val TaskArmers: Set[String] = Set("tools.PeriodicLoop$#repeating", "tools.PeriodicLoop$#rereading")
+
   private def any(prefixes: Seq[String])(call: String): Boolean = prefixes.exists(p => call == p || call.startsWith(p))
   def isIo(call: String): Boolean = !any(LogCalls)(call) && !any(HandOvers)(call) && (any(IoCalls)(call) || isDriverIo(call))
 
@@ -140,9 +145,10 @@ object MixedEffects {
     val methods: Map[String, Map[String, Seq[ClassReferences.Method]]] =
       classes.map { case (n, c) => n -> c.shape.methods.groupBy(_.name) }
     private def parents(c: ClassReferences.Compiled): Seq[String] = (c.shape.superName +: c.shape.interfaces).filter(classes.contains)
-    /** Every task's body (`owner#name`): a lambda built as a `Runnable` or `Callable`, the `run` or `call` of a class implementing one. */
+    /** Every task's body (`owner#name`): a lambda built as a `Runnable` or `Callable` or handed to a [[TaskArmers]] member, the `run` or
+     *  `call` of a class implementing one. */
     val taskBodies: Set[String] = classes.flatMap { case (owner, c) =>
-      c.shape.methods.flatMap(_.tasks).map(t => s"$owner#$t") ++
+      c.shape.methods.flatMap(m => m.tasks ++ m.handedTo.collect { case (lambda, callee) if TaskArmers(callee) => lambda }).map(t => s"$owner#$t") ++
         c.shape.interfaces.collect { case "java.lang.Runnable" => s"$owner#run"; case "java.util.concurrent.Callable" => s"$owner#call" }
     }.toSet
     val supertypes: Map[String, Seq[String]] = classes.map { case (n, c) => n -> parents(c) }
