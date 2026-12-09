@@ -8954,6 +8954,7 @@ services.cinemas.de.ArsenalBerlinClient$Screening
 services.cinemas.de.ArsenalBerlinClient$Screening$
 services.cinemas.de.GermanFeed
 services.cinemas.de.GermanFeed$
+services.cinemas.de.GermanFeed$$anon$1
 services.cinemas.de.GermanFeed$ArsenalBerlin$
 services.cinemas.de.GermanFeed$Cineamo
 services.cinemas.de.GermanFeed$Cineamo$
