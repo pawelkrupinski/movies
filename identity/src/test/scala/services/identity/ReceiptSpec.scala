@@ -61,7 +61,7 @@ class ReceiptSpec extends AnyFlatSpec with Matchers {
     index.file(filed)
     index.get("k").map(_.reads) shouldBe Some(filed.reads)
     index.get("k").get.reads shouldBe a[Receipt]
-    index.byListings(42L, correction = false).get.reads shouldBe a[Receipt]
+    index.byListings(42L, VerdictIndex.Verdicts.Takes).get.reads shouldBe a[Receipt]
   }
 
   it should "hold the dependency a twin was read as once, when loaded with the verdicts stored" in {

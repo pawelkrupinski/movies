@@ -40,7 +40,7 @@ private[identity] final class ClusterDecisionFacts(scoring: CandidateScoring, fa
     }
 
   // the family's fallback-source scope, built only for a cluster no TMDB film was taken for
-  private lazy val fallbacks = new FamilyScope(scope.members, scoring, acceptance, () => (), fallback = true)
+  private lazy val fallbacks = new FamilyScope(scope.members, scoring, acceptance, () => (), poolOf = FamilyScope.PoolOf.Fallback)
   // the records of the films its family's pools weigh -- TMDB's and the fallback's -- not filed yet: each is weighed on its
   // hits meanwhile, its record's facts unknown (FamilyScope, step 6), so the take is provisional until they are filed, and
   // a fallback rests on its IMDb record. Told only: no take moves by it. US "Parkway Drive: Home" x123 (drift 3991) held no film while its

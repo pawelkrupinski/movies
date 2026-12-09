@@ -12,9 +12,9 @@ import services.titles.TitleForms
  *  a node matching a film another family's listings match joins that family, and its pool. Each
  *  round scores every family ([[FamilyScope]]) and takes what each node accepts ALONE
  *  ([[Acceptance.aloneNamed]]), unless a title-linked sibling denies it ([[withoutSiblingDenials]]).
- *  `narrow` is the teeth tests' `Mutation.NarrowFamilies`: families by sanitised title only, never grown. */
+ *  `blocking` is `TitleOnly` for the teeth tests' `Mutation.NarrowFamilies`: families by sanitised title only, never grown. */
 private[identity] final class Families(scoring: CandidateScoring, acceptance: Acceptance, links: TitleLinks,
-                                       normalizer: TitleForms, narrow: Boolean) {
+                                       normalizer: TitleForms, blocking: Families.Blocking) {
   import scoring.{evidenceDenies, houses}
   import scoring.generation.{candidateOf, nodeById, nodes}
 
@@ -26,7 +26,7 @@ private[identity] final class Families(scoring: CandidateScoring, acceptance: Ac
 
   private def familiesOf(ids: Map[String, Set[Int]]): Map[String, Int] =
     FamilyClosure.families(nodes.map(node => node.id -> (
-      if (narrow) Set("t:" + normalizer.sanitize(node.evidence.cleanTitle)) else keysOf(node, ids))).toMap)
+      if (blocking == Families.Blocking.TitleOnly) Set("t:" + normalizer.sanitize(node.evidence.cleanTitle)) else keysOf(node, ids))).toMap)
 
   /** A node's ALONE acceptance, withdrawn when a title-linked sibling that accepted nothing itself
    *  DENIES the film: a bare "Samson i Dalila" beside the same venue family's "…: live in hd
@@ -100,7 +100,7 @@ private[identity] final class Families(scoring: CandidateScoring, acceptance: Ac
           // the title link last: a sibling taken alone almost never may withdraw, and a family can hold thousands of them
           if (!taken.forall(withdrawal.namedCloser) || !links.titleLinked(node, sibling) || readsAsReusedIn(scope, sibling)) None
           else scope.of(sibling).find(other => other.candidate.tmdbId == best.candidate.tmdbId && other.denied &&
-            withdrawal.withdraws(sibling, other, taken.isDefined)).map(other => sibling -> other)
+            withdrawal.withdraws(sibling, other, Families.Taking.of(taken))).map(other => sibling -> other)
         }
         .nextOption()
     }
@@ -113,8 +113,8 @@ private[identity] final class Families(scoring: CandidateScoring, acceptance: Ac
     /** The provenance table's withdrawal rows (Authority.withdraws): the sibling's provenance may, and the node's own
      *  statement does not answer the denial; then a weak denial (the cut alone, or a sibling's own take) only by a fact
      *  the node did not publish. */
-    def withdraws(sibling: EvidenceNode, denial: Scored, byTaken: Boolean): Boolean =
-      Authority.withdraws(sibling, denial, best) && (!(denial.deniedByCutOnly || byTaken) || comparedUnpublished(denial))
+    def withdraws(sibling: EvidenceNode, denial: Scored, taking: Families.Taking): Boolean =
+      Authority.withdraws(sibling, denial, best) && (!(denial.deniedByCutOnly || taking == Families.Taking.Taken) || comparedUnpublished(denial))
     // the node's take read by another title, corroborated by no other venue nor linked by its own feed: only then may a
     // sibling taken alone withdraw it
     private lazy val readOtherwise = !best.category("title").contains("exact") && best.number("venues.corroborating").forall(_ <= 0) &&
@@ -150,7 +150,7 @@ private[identity] final class Families(scoring: CandidateScoring, acceptance: Ac
     }.toMap
     val grown = nodes.map(node => node.id -> (matchedIds.getOrElse(node.id, Set.empty[Int]) ++ bestOf.get(node.id).map(_._1.candidate.tmdbId) ++
       pinnedFilm.get(node.id))).toMap
-    if (grown == matchedIds || narrow) Round(grown, familyOf, scopes, bestOf)
+    if (grown == matchedIds || blocking == Families.Blocking.TitleOnly) Round(grown, familyOf, scopes, bestOf)
     else {
       // the films taken merged no families: the next round would score the very same scopes (kept by their members)
       // to the very same takes, so this one is already stable (6,004 of the five captures' 6,005 resolves end here)
@@ -194,4 +194,14 @@ private[identity] final class Families(scoring: CandidateScoring, acceptance: Ac
           node.country), node.country)
       }
     })(_.denied)
+}
+
+private[identity] object Families {
+  /** What blocks nodes into families: their links and matched films, or (a mutation of the teeth tests) the sanitised title alone. */
+  enum Blocking { case ByLinks, TitleOnly }
+  /** Whether a sibling was taken alone by a film. */
+  enum Taking { case Taken, Untaken }
+  object Taking {
+    def of(taken: Option[?]): Taking = if (taken.isDefined) Taken else Untaken
+  }
 }

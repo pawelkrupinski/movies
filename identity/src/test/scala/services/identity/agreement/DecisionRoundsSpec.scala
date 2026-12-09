@@ -179,7 +179,7 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
       case HeldAnswers.Attempted(_)                   => false
       case CorrectionKeySource.Candidates(`cluster`)  => ClusterCandidates.CandidateFilms(42L, Seq(1001, 1002), None, Map.empty)
       case HeldLookups.Record(Dependency.Via.Tmdb, _) => Answer.Known(None)
-    }(held => PosterReading.distancesOver(held, hasTmdb = true, Seq(listing), also = None)(held(CorrectionKeySource.Candidates(cluster)).films))
+    }(held => PosterReading.distancesOver(held, AgreementEvidence.Tmdb.Present, Seq(listing), also = None)(held(CorrectionKeySource.Candidates(cluster)).films))
     read shouldBe posterKeys(venue, PosterKeys.Venue(url)) ++ Seq(CorrectionKeySource.Candidates(cluster)) ++ records ++
       posterKeys(film(1001), PosterKeys.Film(1001)) ++ posterKeys(film(1002), PosterKeys.Film(1002))
     asked shouldBe empty
@@ -216,7 +216,7 @@ class DecisionRoundsSpec extends AnyFlatSpec with Matchers {
     val distances: Answer[Seq[Map[Int, Option[Int]]]] = Answer.Known(Seq(Map(1001 -> Some(2), 1002 -> Some(40))))
     val (voted, read) = rounds[HeldAnswers.Key[?], Option[services.identity.measures.ResolverDecision]] {
       case `record` => Answer.Known(Some(lalka))
-    }(new PosterVoteTake(hasTmdb = true).voted(decision, distances, _))
+    }(new PosterVoteTake(AgreementEvidence.Tmdb.Present).voted(decision, distances, _))
     read shouldBe Seq(record)
     voted.map(v => (v.film, v.explanation.last)) shouldBe
       Some((Some(1001), "the venue's poster matches 'Lalka' (2026) (2 bits), no other candidate's within " + services.identity.measures.PosterEvidence.VoteBits))

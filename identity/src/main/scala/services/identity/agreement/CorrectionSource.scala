@@ -29,7 +29,7 @@ private[agreement] final class CorrectionSource(evidence: AgreementEvidence, can
   /** A model take's correction the stage meets in this SHAPE (`digest`, [[StoredCorrection.digestOf]]) for the first
    *  time since it started — none held of that shape under any key, none asked inline — past its first pass: what the
    *  stage asks the families of inline ([[InlineAsker]]), as it does a new cluster's. */
-  def newShape: Boolean = inline.mayAsk(digest, verdicts.byListings(digest, correction = true).isDefined)
+  def newShape: Boolean = inline.mayAsk(digest, verdicts.byListings(digest, VerdictIndex.Verdicts.Corrections))
 
   /** A take of a newly met shape — a listing joined it, a scrape reshaped it: the families its correction waits on
    *  asked now, inline, as a new cluster's are, so its first take reads their answers — else it was served as the model

@@ -127,7 +127,7 @@ fanout	services.identity.FamilyAnatomy	12
 fanout	services.identity.FamilyIndex	16
 fanout	services.identity.FamilyScope	13
 fanout	services.identity.FeedLinkOverrule	13
-fanout	services.identity.IdentityResolver	15
+fanout	services.identity.IdentityResolver	14
 fanout	services.identity.IncrementalResolver	17
 fanout	services.identity.ListingCannotLinks	11
 fanout	services.identity.ListingExplanation	11

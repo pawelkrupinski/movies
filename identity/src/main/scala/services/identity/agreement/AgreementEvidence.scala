@@ -61,6 +61,7 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
 
   /** Is there a TMDB to read at all? A harness without one reads no poster and no candidate. */
   def hasTmdb: Boolean = sources.tmdbLookups.isDefined
+  def tmdb: AgreementEvidence.Tmdb = if (hasTmdb) AgreementEvidence.Tmdb.Present else AgreementEvidence.Tmdb.Absent
 
   /** TMDB's lookups as the apply under way reads them, its [[answers]]' ([[lookedIn]]). */
   def looked: Option[IdentityLookups] = lookedIn(answers)
@@ -216,6 +217,9 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
 }
 
 private[agreement] object AgreementEvidence {
+  /** Whether the stage reads a TMDB. */
+  enum Tmdb { case Present, Absent }
+
   /** `evidence`'s keys as `now` holds them ([[over]]). */
   private final class SnapshotKeys(evidence: AgreementEvidence, now: AgreementSnapshot) extends KeySource {
     def answers: AgreementSnapshot                = now

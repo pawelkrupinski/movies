@@ -92,10 +92,10 @@ class VenueSlotMemo(environment: Long = 0L) {
   private def fingerprint(key: VenueSlotMemo.Key, lean: Seq[(Source, SourceData)]): Long = VenueSlotMemo.fingerprint(environment, key, lean)
 
   /** Close a projection, and say how many slots it took from the memo and built. A projection of the whole corpus keeps
-   *  only the slots it used; one of a scope (`retainUnseen`) also keeps every other film's, which it did not look at,
+   *  only the slots it used; one of a `scope` short of the whole corpus also keeps every other film's, which it did not look at,
    *  dropping only the slots of a venue's listings it built anew from other rows. */
-  def endTick(retainUnseen: Boolean = false): (Int, Int) = {
-    if (retainUnseen) {
+  def endTick(scope: ProjectionScope = ProjectionScope.Whole): (Int, Int) = {
+    if (!scope.whole) {
       val moved = scala.collection.mutable.HashSet.empty[Long]
       seenNow.foreach { case (listings, key) => seenBefore.get(listings).filter(_ != key).foreach(moved += _.id) }
       previous = previous.merged(current, moved)

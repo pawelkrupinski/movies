@@ -95,10 +95,8 @@ object ProjectionScoping {
     /** The scope to draft: the whole corpus when it reconciles with a scope to measure, else what the changes reach (the whole corpus when none). */
     def draftScope(reconciliation: IdentityProjectionMetrics.Reconciliation): ProjectionScope =
       moved.filterNot(_ => reconciliation == IdentityProjectionMetrics.Reconciliation.Measured).getOrElse(ProjectionScope.Whole)
-    /** The film keys the changes freed. */
-    def freed: Set[String] = changes.fold(Set.empty[String])(_.keys)
-    /** The listings the changes name. */
-    def listings: Set[ListingKey] = changes.fold(Set.empty[ListingKey])(_.listings)
+    /** The changes the scope was closed over (none: the whole corpus is projected): the film keys they freed and the listings they name. */
+    def changed: ProjectionScope.Changes = changes.getOrElse(ProjectionScope.Changes.none)
     /** The stored films another writer moved. */
     def movedElsewhere: Set[String] = changes.fold(Set.empty[String])(_.films)
   }

@@ -25,7 +25,7 @@ class ClusterKeysSpec extends AnyFlatSpec with Matchers {
   private def applied(keys: ClusterKeys, first: Boolean, decisions: ResolverDecision*): (Seq[String], Seq[(String, String)]) = {
     val assigned = new java.util.IdentityHashMap[ResolverDecision, String]()
     val merged   = mutable.ArrayBuffer.empty[(String, String)]
-    keys.assign(ModelResolution.of(decisions*), first, assigned, merged)
+    keys.assign(ModelResolution.of(decisions*), if (first) AgreementStage.Apply.First else AgreementStage.Apply.Later, assigned, merged)
     keys.publish(assigned)
     (decisions.map(assigned.get), merged.toSeq)
   }

@@ -33,7 +33,7 @@ final class ProjectionDrafter(normalizer: TitleNormalizer, slotSources: VenueSlo
   /** Close the slot memo's tick (recording its fingerprints on a periodic projection) and note what it reused and
    *  built: the reused and built counts, and the misses by cause. */
   private def slotReport(mode: IdentityProjection.Mode, scope: ProjectionScope, phases: ProjectionPhases): ((Int, Int), (Int, Int, Int)) = {
-    val slotCounts = slotMemo.endTick(retainUnseen = !scope.whole)
+    val slotCounts = slotMemo.endTick(scope)
     if (mode.periodic) phases("fingerprints")(fingerprints.record(slotMemo))
     val misses = slotMemo.lastMisses()
     ProjectionDrafter.slotNotes(slotCounts, misses, scope).foreach(phases.note)

@@ -162,7 +162,7 @@ object IdentityDraftBench {
       // As the projection's details fetch: a film new to its record gets TMDB's details, once.
       val draft = undetailed.copy(drafts = undetailed.drafts.map(d => d.needsDetails.fold(d)(film =>
         d.copy(record = d.record.copy(data = d.record.data + (models.Tmdb -> models.SourceData(title = Some(s"Film $film"))))))))
-      val counts = memo.endTick(retainUnseen = !scope.whole)
+      val counts = memo.endTick(scope)
       val ((plan, changed), restS, restMB) = timed {
         val plan = FilmKeys.finish(draft, normalizer, stored.contains)
         // As ProjectionWrite: only the films that differ from the stored (lean) records are completed.

@@ -20,7 +20,7 @@ private[agreement] final class CorrectionReading(evidence: AgreementEvidence, li
    *  receipt: a function of what `held` holds ([[CorrectionRecords]]). */
   def correctionOf(held: HeldAnswers, model: Int, digested: AgreementEvidence.Cluster, families: Seq[VoterFamily]): CorrectionKeys.Read = {
     val receipt = mutable.Map.empty[Dependency, Long]
-    val records = new CorrectionRecords(held, evidence.hasTmdb, receipt)
+    val records = new CorrectionRecords(held, evidence.tmdb, receipt)
     val reads   = mutable.Map.empty[Dependency, Long]
     val asked   = mutable.Set.empty[Question]
     // a search or a record TMDB has not answered yet decides nothing: the correction is read again, not kept as final —

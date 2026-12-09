@@ -48,18 +48,18 @@ final class TrackedLookups(inner: IdentityLookups, reads: ObservationReads,
    *  forwarded uncounted. */
   private final class Counted(reading: BatchReads.Reading) extends ForwardingIdentityLookups(TrackedLookups.this) {
     override def detail(listing: Listing): Answer[Option[DetailFacts]] =
-      counted(Question.VenuePage(listing.key), TrackedLookups.this.detail(listing), served = false)
+      counted(Question.VenuePage(listing.key), TrackedLookups.this.detail(listing), BatchReads.Served.Singly)
     override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
-      counted(Question.Candidate(query), TrackedLookups.this.candidates(query), served = false)
+      counted(Question.Candidate(query), TrackedLookups.this.candidates(query), BatchReads.Served.Singly)
     override def film(tmdbId: Int): Answer[Option[Film]] =
-      counted(Question.FilmRecord(tmdbId), TrackedLookups.this.film(tmdbId), served = false)
+      counted(Question.FilmRecord(tmdbId), TrackedLookups.this.film(tmdbId), BatchReads.Served.Singly)
     override def inResolve[A](body: IdentityLookups => A): A = body(new Counted(reading.inResolve))
     override def fetch(questions: AnswerSource.Questions): AnswerSnapshot = {
       val read = TrackedLookups.this.fetch(questions)
       reading.served(questions, read)
       read
     }
-    private def counted[A](question: => Question, answer: Answer[A], served: Boolean): Answer[A] = {
+    private def counted[A](question: => Question, answer: Answer[A], served: BatchReads.Served): Answer[A] = {
       reading.read(question, answer, served)
       answer
     }

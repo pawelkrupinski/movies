@@ -214,10 +214,10 @@ final class AgreementStage private[agreement] (
    *  TMDB's reads begun afresh, and the full validation's turn taken ([[validating]]). */
   private def opened(resolution: Resolution, version: Long, startedAt: Long): AgreementPass = {
     val pass = new AgreementPass(version, correctionsPerApply, backfillPerApply, startedAt)
-    clusterKeys.assign(resolution, first = loadedAt.isEmpty, pass.keys, pass.merged)
-    val first = loadedAt.isEmpty
-    if (first) loadedAt = Some(version)
-    pipeline.opened(version, first)
+    val apply = AgreementStage.Apply.of(loadedAt)
+    clusterKeys.assign(resolution, apply, pass.keys, pass.merged)
+    if (apply == AgreementStage.Apply.First) loadedAt = Some(version)
+    pipeline.opened(version, apply)
     tmdbReads.begin()
     validating(pass)
     pass
@@ -289,6 +289,12 @@ final class AgreementStage private[agreement] (
 }
 
 object AgreementStage {
+  /** Which apply of the stage's life: its `First` (the boot's, which meets every cluster) or a later one. */
+  enum Apply { case First, Later }
+  object Apply {
+    def of(loadedAt: Option[?]): Apply = if (loadedAt.isEmpty) First else Later
+  }
+
   /** What asks an apply to read again since the last one, though the model hand over the same decisions: a re-read
    *  (`reread`: listings published again, or a caller that cannot tell), an attempt marked (`attempted`), a take the last
    *  apply's budget left unread (`unread`). */

@@ -24,7 +24,7 @@ package services.identity
  *   4. Left alone means joined to neither side, not split from its own kind: ambiguous nodes that are no side of
  *      their ambiguity (hold no film, are cannot-linked to no component they reach) join EACH OTHER by their
  *      must-links, while every node of both components is such a node — the bare spellings of one title form one
- *      component that still takes neither side. Only where asked (`ambiguousTogether`: the resolve's FINAL partition,
+ *      component that still takes neither side. Only where asked (`Together`: the resolve's FINAL partition,
  *      over the films the clusters voted): the partition a family VOTES over leaves each ambiguous node alone, so each
  *      votes on its own evidence and the grouping moves no take — a group voting on its pooled evidence took a film or
  *      none by how many of its spellings had arrived (UK "Romeo and Juliet" relays, PopulationMonotonicitySpec). PL "André Rieu. Pada śnieg!" (2026-11-12): three venues took the
@@ -45,11 +45,14 @@ object ConstraintSolver {
 
   private[identity] enum Presentation { case Canonical, AsGiven }
 
+  /** Whether the bare spellings an ambiguity left alone are grouped (rule 4) or each left apart. */
+  enum Ambiguous { case Apart, Together }
+
   /** Components as sorted node lists, themselves sorted by their smallest node. `films`: the film
    *  each node already holds, if any — no component ever holds two. */
-  def solve[K](nodes: Seq[K], constraints: Seq[Constraint[K]], films: Map[K, Int] = Map.empty[K, Int], ambiguousTogether: Boolean = false)
+  def solve[K](nodes: Seq[K], constraints: Seq[Constraint[K]], films: Map[K, Int] = Map.empty[K, Int], ambiguous: Ambiguous = Ambiguous.Apart)
               (implicit ord: Ordering[K]): Seq[Seq[K]] =
-    solveAs(nodes, constraints, Presentation.Canonical, films, ambiguousTogether)
+    solveAs(nodes, constraints, Presentation.Canonical, films, ambiguous)
 
   /** Whether roots `ra` and `rb` may not join: a cannot-link between them, or two films. Read without an option per
    *  call — the solver asks it of every candidate union, and `get(..).exists` built a `Some` each time. */
@@ -82,7 +85,7 @@ object ConstraintSolver {
   }
 
   private[identity] def solveAs[K](nodes: Seq[K], constraints: Seq[Constraint[K]], presentation: Presentation,
-                                   films: Map[K, Int] = Map.empty[K, Int], ambiguousTogether: Boolean = false)
+                                   films: Map[K, Int] = Map.empty[K, Int], ambiguous: Ambiguous = Ambiguous.Apart)
                                   (implicit ord: Ordering[K]): Seq[Seq[K]] = {
     val canonical   = presentation == Presentation.Canonical
     val sortedNodes = if (canonical) nodes.distinct.sorted else nodes.distinct
@@ -93,7 +96,7 @@ object ConstraintSolver {
     val must = mustLinks(constraints, index)
     if (!canonical) must.foreach { case (_, a, b) => partition.join(a, b) }
     else {
-      val tiers = new TieredJoins(partition, ambiguousTogether)
+      val tiers = new TieredJoins(partition, ambiguous)
       must.distinct.sorted.groupBy(_._1).toSeq.sortBy(_._1).foreach { case (_, tierEdges) => tiers.joinTier(tierEdges.sorted) }
     }
     sortedNodes.indices.groupBy(partition.find).values.toSeq
@@ -142,14 +145,14 @@ object ConstraintSolver {
 
   /** Rules 2 to 4 over the tiers, strongest first: each tier's must-links joined but an ambiguous node's, the ambiguity
    *  kept through the weaker tiers -- a node a stronger tier found ambiguous is not settled by weaker evidence. */
-  private final class TieredJoins(partition: Partition, ambiguousTogether: Boolean) {
+  private final class TieredJoins(partition: Partition, bare: Ambiguous) {
     private val ambiguous = scala.collection.mutable.Set.empty[Int]
     private val sides     = scala.collection.mutable.Set.empty[Int]
 
     def joinTier(edges: Seq[(Int, Int, Int)]): Unit = {
       markAmbiguous(edges)
       edges.foreach { case (_, a, b) => if (!ambiguous(a) && !ambiguous(b)) partition.join(a, b) }
-      if (ambiguousTogether) joinBare(edges)
+      if (bare == Ambiguous.Together) joinBare(edges)
     }
 
     /** Rule 3, judged against the components as they stand at the START of the tier. */

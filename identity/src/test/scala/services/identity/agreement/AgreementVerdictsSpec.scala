@@ -25,7 +25,7 @@ class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest
     index.load()
     reads shouldBe 1
     index.get("k") shouldBe Some(verdict)
-    index.byListings(42L, correction = false) shouldBe Some(verdict)
+    index.byListings(42L, services.identity.agreement.VerdictIndex.Verdicts.Takes) shouldBe Some(verdict)
     index.size shouldBe 1
     reads shouldBe 1
   }

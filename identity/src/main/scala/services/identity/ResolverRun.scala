@@ -10,7 +10,7 @@ import IdentityResolver.Mutation
  *  [[Clustering]]'s round A, [[ClusterVoting]]'s votes for the clusters no member took a film alone in, Clustering's final
  *  round over those films, and [[Deciding]]'s decisions of the final clusters. `pieces`: whether a member billing its
  *  cluster's film as one piece beside another thing is decided apart ([[Deciding]]). */
-private[identity] final class ResolverRun(stages: ResolveStages, mutation: Mutation, pieces: Boolean) {
+private[identity] final class ResolverRun(stages: ResolveStages, mutation: Mutation, pieces: Deciding.Pieces) {
   import stages.{families, generation}
   import generation.{candidateOf, issued, nodes}
   import families.{familyOf, scopes}
@@ -59,4 +59,12 @@ private[identity] final class ResolverRun(stages: ResolveStages, mutation: Mutat
 
     def decided: (Seq[ResolverEdge], Seq[ResolverDecision], Int) = (finalRound.edges, decisions.all, finalRound.violations)
   }
+}
+
+private[identity] object ResolverRun {
+  /** The resolve of `stages` whose members billing their cluster's film as one piece beside another thing are decided apart, as no film. */
+  def decidingPiecesApart(stages: ResolveStages, mutation: IdentityResolver.Mutation): Resolution =
+    new ResolverRun(stages, mutation, Deciding.Pieces.Apart).resolution
+  /** The resolve of `stages` that keeps such a member with its cluster: a family's verdict, not the model's own takes ([[IdentityResolver.resolveScored]]). */
+  def keepingPieces(stages: ResolveStages): Resolution = new ResolverRun(stages, IdentityResolver.Mutation.None, Deciding.Pieces.Kept).resolution
 }

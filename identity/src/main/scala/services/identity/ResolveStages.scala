@@ -27,5 +27,5 @@ private[identity] final class ResolveStages(listings: Iterable[Listing], lookups
   val acceptance = new Acceptance(calibration, ablation)
   val scoring    = new CandidateScoring(generation, calibration, acceptance.weights, pins)
   val links      = new TitleLinks(normalizer, pins, generation.context.wholeTitle, generation.context.bannerSegment)
-  val families   = new Families(scoring, acceptance, links, normalizer, narrow = mutation == Mutation.NarrowFamilies)
+  val families   = new Families(scoring, acceptance, links, normalizer, if (mutation == Mutation.NarrowFamilies) Families.Blocking.TitleOnly else Families.Blocking.ByLinks)
 }

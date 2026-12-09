@@ -1,7 +1,6 @@
 package services.identity
 
 import models.FilmId
-import models.ListingKey
 import services.titles.TitleNormalizer
 
 /** One run of [[IdentityProjectionPlan.draftOf]]: the drafts of the films `scope` names over `index`, worked out in its
@@ -10,7 +9,7 @@ import services.titles.TitleNormalizer
  *  The mutable state a run reads and writes — the memo of venue slots, the films' shapes — is written in that order. */
 private[identity] final class ScopeDrafting(index: ProjectionIndex, scope: ProjectionScope, normalizer: TitleNormalizer,
                                                  slotSource: VenueSlotSource, memo: VenueSlotMemo,
-                                                 shapes: FilmShapes, changed: Set[ListingKey]) {
+                                                 shapes: FilmShapes, changed: Set[models.ListingKey]) {
   import index.covered
   import FilmPlans.Planned
 

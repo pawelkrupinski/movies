@@ -92,9 +92,9 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
     val cs = sameTitle ++ Seq(Constraint("C", "M", must = true, 2, "same-title"), Constraint("C", "M", must = false, 0, "denies-film")) ++
       Seq("K1", "C", "M").map(Constraint("D", _, must = true, 4, "title-segment"))
     val films = Map("M" -> 1707785)
-    ConstraintSolver.solve(Seq("C", "D", "K1", "K2", "K3", "M"), cs, films, ambiguousTogether = true) shouldBe
+    ConstraintSolver.solve(Seq("C", "D", "K1", "K2", "K3", "M"), cs, films, ConstraintSolver.Ambiguous.Together) shouldBe
       Seq(Seq("C"), Seq("D", "K1", "K2", "K3"), Seq("M"))
-    ConstraintSolver.solve(Seq("M", "K3", "K2", "K1", "D", "C"), cs.reverse, films, ambiguousTogether = true) shouldBe
+    ConstraintSolver.solve(Seq("M", "K3", "K2", "K1", "D", "C"), cs.reverse, films, ConstraintSolver.Ambiguous.Together) shouldBe
       Seq(Seq("C"), Seq("D", "K1", "K2", "K3"), Seq("M"))
     // The partition a family votes over leaves each alone: each votes on its own evidence.
     ConstraintSolver.solve(Seq("C", "D", "K1", "K2", "K3", "M"), cs, films) shouldBe Seq("C", "D", "K1", "K2", "K3", "M").map(Seq(_))
@@ -105,7 +105,7 @@ class ConstraintSolverSpec extends AnyFlatSpec with Matchers {
     val cs = Seq(Constraint("A", "E", must = true, 2, "same-title"), Constraint("A", "B", must = true, 3, "same-search-form"),
       Constraint("A", "X", must = true, 3, "same-search-form"), Constraint("A", "Y", must = true, 3, "same-search-form"),
       Constraint("B", "X", must = true, 3, "same-search-form"), Constraint("B", "Y", must = true, 3, "same-search-form"))
-    ConstraintSolver.solve(Seq("A", "B", "E", "X", "Y"), cs, Map("X" -> 1, "Y" -> 2), ambiguousTogether = true) shouldBe
+    ConstraintSolver.solve(Seq("A", "B", "E", "X", "Y"), cs, Map("X" -> 1, "Y" -> 2), ConstraintSolver.Ambiguous.Together) shouldBe
       Seq(Seq("A", "E"), Seq("B"), Seq("X"), Seq("Y"))
   }
 

@@ -20,7 +20,7 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
 
   private val venueText  = new VenueText(evidence, candidates)
   private val agreed      = new AgreedTake(venueText, identities)
-  private val posterVotes = new PosterVoteTake(evidence.hasTmdb)
+  private val posterVotes = new PosterVoteTake(evidence.tmdb)
   private val broadcasts  = new BroadcastTake(evidence, candidates)
   private val fills       = new FillTake(evidence, rules, venueText)
   private val catalogues  = new CatalogueTake(evidence, candidates)

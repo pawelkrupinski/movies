@@ -102,13 +102,17 @@ private[agreement] object AgreementCandidates {
   /** The TMDB films the `listings`' own title searches find by `search` ([[titleQueries]]) — the candidates a
    *  poster may name against a model take, read off the answers the model already holds without scoring them again: a
    *  resolver pass per take cost a cold projection 10 GB of allocation over the five corpora (2026-10-06). None while
-   *  one of the searches has no answer — or, `answeredOnly`, the films the answered ones find (the synopsis evidence's
-   *  namesakes, [[VenueText.synopsisAgainst]]) — and whether one had none. */
-  def titledFilms(search: CandidateQuery => Answer[Seq[services.identity.vocabulary.Hit]], listings: Seq[Listing], answeredOnly: Boolean): Titled = {
+   *  one of the searches has no answer, and whether one had none. */
+  def titledFilms(search: CandidateQuery => Answer[Seq[services.identity.vocabulary.Hit]], listings: Seq[Listing]): Titled = {
+    val titled = answeredTitledFilms(search, listings)
+    if (titled.blind) Titled(Nil, titled.blind) else titled
+  }
+
+  /** [[titledFilms]], the films the answered searches find even where another has no answer (the synopsis evidence's
+   *  namesakes, [[VenueText.synopsisAgainst]]). */
+  def answeredTitledFilms(search: CandidateQuery => Answer[Seq[services.identity.vocabulary.Hit]], listings: Seq[Listing]): Titled = {
     val found = titleQueries(listings).map(search)
-    val blind = found.contains(Answer.Unknown)
-    if (blind && !answeredOnly) Titled(Nil, blind)
-    else Titled(found.flatMap(_.answered.getOrElse(Nil)).map(_.tmdbId).filterNot(FallbackIds.isFallback).distinct.sorted, blind)
+    Titled(found.flatMap(_.answered.getOrElse(Nil)).map(_.tmdbId).filterNot(FallbackIds.isFallback).distinct.sorted, found.contains(Answer.Unknown))
   }
   /** The searches of the `listings`' own titles, as billed ([[services.identity.measures.IdentityMeasures.searchQueries]]):
    *  TMDB's and IMDb's titled lists of each. */

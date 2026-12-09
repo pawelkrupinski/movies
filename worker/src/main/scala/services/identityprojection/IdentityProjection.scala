@@ -310,8 +310,8 @@ final class IdentityProjection(
     val scoped      = scoping(run.venues, run.byVenue, held, resolution.decisions, run.stored, counters,
       ProjectionScoping.Build.of(run.previous, counters), phases, at, unsettledSinceBoot)
     val reconciliation = if (run.mode.reconciles(progress.get.scopedSinceWhole, scopedBetweenWhole)) scoped.reconciled else IdentityProjectionMetrics.Reconciliation.NotReconciling
-    val drafted     = drafter.drafted(scoped.draftScope(reconciliation), scoped.freed,
-      scoped.listings, scoped.index, run.mode, phases, at)
+    val drafted     = drafter.drafted(scoped.draftScope(reconciliation), scoped.changed.keys, scoped.changed.listings,
+      scoped.index, run.mode, phases, at)
     IdentityProjection.Planned(resolution, at, scoped, reconciliation, drafted)
   }
 
@@ -358,7 +358,7 @@ final class IdentityProjection(
     val after = IdentityProjection.AfterWrite.of(scope, run.mode, p.reconciliation, p.scoped.moved, tick.declined)
     if (after.handsSuspects) handSuspects(p.resolution, run.read)
     metrics.reconciled(after.reconciled)
-    after.drift.foreach(drift(_, p.scoped.freed, p.scoped.index, tick, run.stored))
+    after.drift.foreach(drift(_, p.scoped.changed.keys, p.scoped.index, tick, run.stored))
     // The index holds what was written: a film written counts as moved next time only if another writer moves it. After a
     // declined write the next projection builds it afresh, so it is moved here only to read the change list off it. Told
     // before the commit: whether the stored films hold this process's own takes is what the LAST projection left.

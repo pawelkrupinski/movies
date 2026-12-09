@@ -33,14 +33,14 @@ final class PosterReading(val held: HeldAnswers) {
 
   /** The nearest each of the cluster's candidates (`candidates`, read only where a venue poster is shown) and `also`, the
    *  film the families agree on, comes to each of its venue posters (those `showing` show) -- none where no listing shows
-   *  one, or there is no TMDB (`hasTmdb`); `Unknown`, each poster not hashed yet noted in `asked`, while one is not. Read
+   *  one, or there is no TMDB (`tmdb`); `Unknown`, each poster not hashed yet noted in `asked`, while one is not. Read
    *  over the posters held, each round of them held at once ([[hold]]). A candidate numbering another edition than a
    *  listing showing a poster is not compared ([[PosterEvidence.editionsApart]]), its record read by `records`, given the
    *  candidates first: what reads them holds them a round at once. */
-  def distances(hasTmdb: Boolean, records: Seq[Int] => Int => Option[services.identity.measures.Film])(
+  def distances(tmdb: AgreementEvidence.Tmdb, records: Seq[Int] => Int => Option[services.identity.measures.Film])(
       showing: Seq[Listing], also: Option[Int], asked: mutable.Set[Question], candidates: => Seq[Int]): Answer[Seq[Map[Int, Option[Int]]]] = {
     val urls = PosterEvidence.urlsShown(showing)
-    if (urls.isEmpty || !hasTmdb) Answer.Known(Nil)
+    if (urls.isEmpty || tmdb == AgreementEvidence.Tmdb.Absent) Answer.Known(Nil)
     else {
       hold(urls.map(PosterQuestion.Venue(_)))
       val venue = urls.map(url => url -> read(PosterQuestion.Venue(url), this.venue(url), None, asked))
@@ -80,13 +80,13 @@ object PosterReading {
    *  and TMDB's records of the candidates ([[HeldLookups.Record]], all held a round at once, read as held: a take notes
    *  no receipt of them) -- a function of `held`, with the posters it asks. What a take's distances and the model input
    *  gate's posters are decided over ([[TakePosters]]). */
-  private[agreement] def distancesOver(held: HeldAnswers, hasTmdb: Boolean, showing: Seq[Listing], also: Option[Int])(
+  private[agreement] def distancesOver(held: HeldAnswers, tmdb: AgreementEvidence.Tmdb, showing: Seq[Listing], also: Option[Int])(
       candidates: => Seq[Int]): (Answer[Seq[Map[Int, Option[Int]]]], Set[Question]) = {
     val asking = mutable.Set.empty[Question]
     val records: Seq[Int] => Int => Option[services.identity.measures.Film] = films => {
       held.hold(films.map(HeldLookups.Record(Dependency.Via.Tmdb, _)))
       film => held(HeldLookups.Record(Dependency.Via.Tmdb, film)).answered.flatten
     }
-    (new PosterReading(held).distances(hasTmdb, records)(showing, also, asking, candidates), asking.toSet)
+    (new PosterReading(held).distances(tmdb, records)(showing, also, asking, candidates), asking.toSet)
   }
 }

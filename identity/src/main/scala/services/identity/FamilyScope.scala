@@ -19,11 +19,11 @@ import services.identity.vocabulary.{CatalogueId, Denial}
  *  flicks.co.uk "Rose (2023)" now serves "Rose Parade 2023", its search's one hit, provisionally until the parade's record
  *  denies it, and the pending tally (IdentityDrift) counts how often such a take differs from the final one. */
 private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scoring: CandidateScoring, acceptance: Acceptance,
-                                          counted: () => Unit, related: () => Unit = () => (), fallback: Boolean = false) {
+                                          counted: () => Unit, related: () => Unit = () => (), poolOf: FamilyScope.PoolOf = FamilyScope.PoolOf.Reached) {
   import scoring.generation.{candidateById, candidateOf, fallbackOf, sharedOf}
 
   val pool: Seq[Candidate] =
-    if (fallback) members.flatMap(member => fallbackOf(member.id)).distinct.sorted.flatMap(candidateOf)
+    if (poolOf == FamilyScope.PoolOf.Fallback) members.flatMap(member => fallbackOf(member.id)).distinct.sorted.flatMap(candidateOf)
     else members.flatMap(member => scoring.generation.reached(member)).distinct.sorted.map(candidateById)
 
   /** The pool as the members' titles relate to it: its records' qualifiers among them ([[FamilyPool.qualifiers]]). */
@@ -179,6 +179,9 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
 }
 
 private[identity] object FamilyScope {
+  /** The pool a scope reads: the TMDB films its members reached, or their fallback-source films. */
+  enum PoolOf { case Reached, Fallback }
+
   /** The value of the greatest summed weight, the smallest on a tie. */
   private def modal[A: Ordering](values: Seq[(A, Int)]): Option[A] =
     values.groupMapReduce(_._1)(_._2)(_ + _).toSeq.sortBy { case (value, weight) => (-weight, value) }.headOption.map(_._1)

@@ -132,7 +132,7 @@ object IdentityResolver {
   def resolveScored(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms,
                     calibration: IdentityCalibration = IdentityCalibration.resolver): Scored = {
     val stages = new ResolveStages(listings, lookups, normalizer, calibration, Mutation.None, PinConstraints.None, TitleDecorations.resolver)
-    new Scored(run(stages, Mutation.None, pieces = false), stages)
+    new Scored(ResolverRun.keepingPieces(stages), stages)
   }
 
   /** The corpus-wide facts a resolve of `listings` reads ([[CorpusContext]]): what one family,
@@ -210,8 +210,7 @@ object IdentityResolver {
                                       inputs: ResolveInputs, corpus: CorpusContext): Seq[RegionFamily] =
     resolveRegion(listings, lookups, normalizer, inputs.calibration, inputs.pins, inputs.decorations, corpus)
 
-  /** `pieces`: whether a member billing its cluster's film as one piece beside another thing is decided apart, as no film
-   *  ([[billedAsPiece]]) — the model's own takes; not a family's verdict ([[resolveScored]]). */
-  private[identity] def run(stages: ResolveStages, mutation: Mutation, pieces: Boolean = true): Resolution =
-    new ResolverRun(stages, mutation, pieces).resolution
+  /** The model's own takes: a member billing its cluster's film as one piece beside another thing is decided apart, as no
+   *  film ([[billedAsPiece]]). */
+  private[identity] def run(stages: ResolveStages, mutation: Mutation): Resolution = ResolverRun.decidingPiecesApart(stages, mutation)
 }

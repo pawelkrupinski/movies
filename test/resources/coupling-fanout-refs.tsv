@@ -159,7 +159,6 @@ services.identity.IdentityResolver	services.identity.FamilyScope
 services.identity.IdentityResolver	services.identity.IdentityCalibration
 services.identity.IdentityResolver	services.identity.IdentityLookups
 services.identity.IdentityResolver	services.identity.ResolveStages
-services.identity.IdentityResolver	services.identity.ResolverRun
 services.identity.IdentityResolver	services.identity.measures.Film
 services.identity.IdentityResolver	services.identity.measures.Listing
 services.identity.IdentityResolver	services.identity.measures.ResolverDecision

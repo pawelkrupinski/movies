@@ -20,8 +20,8 @@ private[agreement] final class InlineAsker(askNow: AgreementStage.AskNow, refetc
 
   /** May the SHAPE `digest` be asked inline: an inline ask is wired, the first pass is over, no verdict of that shape is
    *  `held` and no inline ask has met it yet? */
-  def mayAsk(digest: Long, held: Boolean): Boolean =
-    (askNow ne AgreementStage.AskNow.Never) && !firstPass && !held && !asked(digest)
+  def mayAsk(digest: Long, held: Option[StoredVerdict]): Boolean =
+    (askNow ne AgreementStage.AskNow.Never) && !firstPass && held.isEmpty && !asked(digest)
 
   /** One decision's inline ask as its orchestrator makes it, a round a key ([[InlineAsker.Asked]]): `begin` told what
    *  its first round asks as it is made, the rounds timed from then. */

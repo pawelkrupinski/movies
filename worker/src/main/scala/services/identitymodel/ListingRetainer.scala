@@ -180,17 +180,17 @@ object ListingRetainer {
     def inMemory: Settings = Settings()
   }
 
-  /** What a take-up resumes of the departed listings `stored` (as the store holds them, `written`, else the history's last
-   *  held, dated [[ListingRetention.Unknown]]) against `present` (the listings billed now) at `now`: the `live` ones --
-   *  not billed, within `window`, and not billed again under another key (those are `twins`, deleted) -- how many have
-   *  `aged` past the window, and whether the store is to be rewritten with the live ones (never written, any undated,
-   *  any aged, billed or a twin). */
   /** What a take-up read of the departed-listings store: its rows, or nothing (never written). */
   enum StoreRead { case Written, NeverWritten }
   object StoreRead {
     def of(read: Option[?]): StoreRead = if (read.isDefined) Written else NeverWritten
   }
 
+  /** What a take-up resumes of the departed listings `stored` (as the store holds them, `written`, else the history's last
+   *  held, dated [[ListingRetention.Unknown]]) against `present` (the listings billed now) at `now`: the `live` ones --
+   *  not billed, within `window`, and not billed again under another key (those are `twins`, deleted) -- how many have
+   *  `aged` past the window, and whether the store is to be rewritten with the live ones (never written, any undated,
+   *  any aged, billed or a twin). */
   final case class Resumption(live: Seq[ListingRetention.Departed], twins: Set[models.ListingKey], aged: Int, rewrite: Boolean)
 
   def resumption(store: StoreRead, stored: Seq[ListingRetention.Departed], present: Seq[Listing], now: Long,

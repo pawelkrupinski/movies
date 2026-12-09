@@ -4,9 +4,9 @@ import services.identity.measures.{DecisionTrace, EvidenceNode, ResolverDecision
 /** The DECIDING stage of a resolve ([[IdentityResolver]]): each final cluster of a family decided ([[ResolverDecisions]])
  *  -- its film, or, where some of its members bill several works, bill its film as one piece beside another thing
  *  ([[NoFilmMembers]]) or take it uncorroborated ([[Corroboration]]), the rest's film and each such group's none.
- *  `pieces`: whether a member billing its cluster's film as one piece beside another thing is decided apart, as no film
+ *  `pieces`: whether (`Apart`) a member billing its cluster's film as one piece beside another thing is decided apart, as no film
  *  -- the model's own takes; not a family's verdict ([[IdentityResolver.resolveScored]]). */
-private[identity] final class Deciding(stages: ResolveStages, voting: ClusterVoting, pieces: Boolean) {
+private[identity] final class Deciding(stages: ResolveStages, voting: ClusterVoting, pieces: Deciding.Pieces) {
   import stages.{acceptance, families, generation, scoring}
   import Deciding.Clustered
 
@@ -55,7 +55,7 @@ private[identity] final class Deciding(stages: ResolveStages, voting: ClusterVot
 
     /** The members of `unbilled` billing `film` as one piece beside another thing, or beside their screening, with why. */
     private def billedAsPieces(unbilled: Seq[EvidenceNode], film: Option[Int], pinned: Boolean): Map[EvidenceNode, String] =
-      film.filterNot(_ => pinned || !pieces).fold(Map.empty[EvidenceNode, String])(apart.billedAsPieces(unbilled, _))
+      film.filterNot(_ => pinned || pieces == Deciding.Pieces.Kept).fold(Map.empty[EvidenceNode, String])(apart.billedAsPieces(unbilled, _))
 
     // a cluster of bills or pieces alone takes no film its vote reaches either
     private def none(nodes: Seq[EvidenceNode], why: Seq[String], veto: String): ResolverDecision = {
@@ -83,6 +83,9 @@ private[identity] final class Deciding(stages: ResolveStages, voting: ClusterVot
 }
 
 private[identity] object Deciding {
+  /** Whether a member billing its cluster's film as one piece beside another thing is decided `Apart`, as no film, or `Kept` with its cluster. */
+  enum Pieces { case Apart, Kept }
+
   /** A family as clustering and voting left it: its members and scope, the films they took alone (`accepted`) or voted
    *  (`votes`) -- `filmOf` either --, and its final round of clusters. */
   final case class Clustered(members: Seq[EvidenceNode], scope: FamilyScope, accepted: Map[String, Int],

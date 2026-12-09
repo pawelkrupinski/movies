@@ -46,11 +46,11 @@ private[identity] final class Clustering(stages: ResolveStages, mutation: Mutati
    *  leaves each alone, so each voted on its own evidence. */
   def finalRound(members: Seq[EvidenceNode], filmOf: String => Option[Int]): Round = {
     val familyEdges = edges.of(members, filmOf)
-    Round(familyEdges, solve(members, familyEdges, filmOf, ambiguousTogether = true))
+    Round(familyEdges, solve(members, familyEdges, filmOf, ConstraintSolver.Ambiguous.Together))
   }
 
   private def solve(members: Seq[EvidenceNode], edges: Seq[ResolverEdge], filmOf: String => Option[Int],
-                    ambiguousTogether: Boolean = false): Seq[Seq[EvidenceNode]] = {
+                    ambiguous: ConstraintSolver.Ambiguous = ConstraintSolver.Ambiguous.Apart): Seq[Seq[EvidenceNode]] = {
     val constraints = edges.map(edge => ConstraintSolver.Constraint(edge.a, edge.b, edge.must, edge.tier, edge.reason))
     val presentation = if (mutation == Mutation.FirstWins) ConstraintSolver.Presentation.AsGiven else ConstraintSolver.Presentation.Canonical
     val presented = if (mutation == Mutation.FirstWins) {
@@ -62,7 +62,7 @@ private[identity] final class Clustering(stages: ResolveStages, mutation: Mutati
       constraints.sortBy(constraint => (math.min(position(constraint.a), position(constraint.b)), math.max(position(constraint.a), position(constraint.b))))
     } else constraints
     ConstraintSolver.solveAs(presented.map(_.id), orderedConstraints, presentation, members.flatMap(node => filmOf(node.id).map(node.id -> _)).toMap,
-      ambiguousTogether)
+      ambiguous)
       .map(_.map(nodeById))
   }
 }

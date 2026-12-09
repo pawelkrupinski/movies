@@ -157,7 +157,7 @@ class DependencyIndexSpec extends AnyFlatSpec with Matchers {
         boot(memo.keys.toSeq.sorted.map(key => key -> memo.get(key).get))
       }
       memo.newPass()
-      index.primed(first)
+      index.primed(if (first) services.identity.agreement.AgreementStage.Apply.First else services.identity.agreement.AgreementStage.Apply.Later)
       first = false
       val document = values.keys.toSeq.sorted.apply(random.nextInt(values.size))
       if (random.nextBoolean()) values(document) += 1 + random.nextInt(2)
