@@ -61,8 +61,18 @@ class RefusalDetailTest(unittest.TestCase):
 
     def test_script_test_rows_come_first(self) -> None:
         text = "running 3\nPASS      1s  scripts/a-test.sh\nFAIL      3s  scripts/x-test.sh\nPOLLUTE  5s  scripts/y_test.py\n── FAIL x\n"
-        lines = r.script_test_detail(text).splitlines()
+        lines = r.script_test_detail("FAIL", text).splitlines()
         self.assertEqual(["FAIL      3s  scripts/x-test.sh", "POLLUTE  5s  scripts/y_test.py"], lines[:2])
+
+
+    def test_a_run_not_failed_keeps_its_text_whole(self) -> None:
+        self.assertEqual("PASS 1s x\n", r.script_test_detail("UNCHECKED", "PASS 1s x\n"))
+
+    def test_a_wide_selection_says_how_many_and_a_failed_list_or_a_narrow_one_says_nothing(self) -> None:
+        listing = "".join(f"scripts/t{i}-test.sh\t-\t\n" for i in range(31))
+        self.assertEqual("31 self-tests selected, past 30: left to the landing check", r.wide_selection(0, listing, 30))
+        self.assertEqual("", r.wide_selection(0, listing, 31))
+        self.assertEqual("", r.wide_selection(1, listing, 30))
 
 
 class ScriptRootsTest(unittest.TestCase):

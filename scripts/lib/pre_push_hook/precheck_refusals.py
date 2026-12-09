@@ -136,8 +136,18 @@ def refusal_detail(text: str) -> str:
     return "\n".join(kept[:DETAIL_LINES]) + "\n"
 
 
-def script_test_detail(text: str) -> str:
-    """A refused self-test run: the table's failing rows first (`FAIL 3s scripts/x-test.sh`), then the rest of the output."""
+def wide_selection(code: int, listing: str, cap: int) -> str:
+    """Why a change's self-tests are left to the landing check: the count of the `--list` answer past `cap`; "" when
+    they run (a list that failed says nothing about the count, the run then reports its own failure)."""
+    count = selected_tests(listing)
+    return f"{count} self-tests selected, past {cap}: left to the landing check" if code == 0 and count > cap else ""
+
+
+def script_test_detail(verdict: str, text: str) -> str:
+    """A self-test run's detail: only a FAIL is read for its table's failing rows (`FAIL 3s scripts/x-test.sh`) first,
+    then the rest of the output; a bound's end keeps the run's text."""
+    if verdict != "FAIL":
+        return text
     lines = plain(text).splitlines()
     rows = [line.strip() for line in lines if SCRIPT_TEST_ROW.match(line)]
     rest = [line for line in lines if not SCRIPT_TEST_ROW.match(line) and not CHATTER.search(line.strip())]

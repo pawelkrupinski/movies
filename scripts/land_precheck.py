@@ -71,7 +71,7 @@ from processes import machine  # noqa: E402
 from cli import tool_cli  # noqa: E402
 import tool_git  # noqa: E402
 import tool_process  # noqa: E402
-from pre_push_hook.precheck_refusals import refusal_detail, script_test_detail, selected_tests, touches_script_roots  # noqa: E402
+from pre_push_hook.precheck_refusals import refusal_detail, script_test_detail, touches_script_roots, wide_selection  # noqa: E402
 
 TOOL = "land-precheck"
 PURPOSE = "The fast precheck: before `agentctl land` queues a change, the cheap reasons the landing check would reject it, here"
@@ -281,13 +281,12 @@ class Precheck:
             return self.report("scripttests", "SKIP", since)
         changed = ["scripts/run-script-tests", "--changed", merge_base]
         code, listing = self.logged("scripttests-list", [*changed, "--list"], self.env, 60)
-        cap = int(self.bound("PRECHECK_SCRIPTTESTS_MAX", "30"))
-        if code == 0 and selected_tests(listing) > cap:
-            return self.report("scripttests", "SKIP", since,
-                               f"{selected_tests(listing)} self-tests selected, past {cap}: left to the landing check")
+        wide = wide_selection(code, listing, int(self.bound("PRECHECK_SCRIPTTESTS_MAX", "30")))
+        if wide:
+            return self.report("scripttests", "SKIP", since, wide)
         code, text = self.logged("scripttests", changed, self.env, self.bound("PRECHECK_SCRIPTTESTS_SECONDS", "300"))
         verdict = hook_verdict(code)
-        self.report("scripttests", verdict, since, script_test_detail(text) if verdict == "FAIL" else text)
+        self.report("scripttests", verdict, since, script_test_detail(verdict, text))
 
     def with_gitops(self) -> Dict[str, str]:
         """The environment the lints run in. The specs reading the GitOps manifests (`@gitops` rows) run only over
