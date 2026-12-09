@@ -44,6 +44,15 @@ final class FilmTable(films: Seq[FilmTable.F], normalizer: TitleNormalizer, tmdb
 }
 
 object FilmTable {
+
+  /** `table`, but every listing has a detail page crediting what `credits` holds for it, read afresh at each ask. */
+  def withCredits(table: FilmTable, credits: => Map[ListingKey, Seq[String]]): IdentityLookups = new IdentityLookups {
+    def hasDetail(l: Listing): Boolean = true
+    def detail(l: Listing): Answer[Option[DetailFacts]] = Answer.Known(credits.get(l.key).map(ds => DetailFacts(None, ds, None, None)))
+    def candidates(q: CandidateQuery): Answer[Seq[Hit]] = table.candidates(q)
+    def film(id: Int): Answer[Option[Film]] = table.film(id)
+  }
+
   /** `searched`: TMDB's search returns the film (a record its index misses is reached only by the
    *  IMDb id IMDb lists under its title). `directorAliases`: the other names TMDB's person search finds its
    *  director by — a Latin spelling of one its credits write in another script. `imdbTitles`: the titles IMDb lists it
