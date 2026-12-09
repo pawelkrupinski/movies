@@ -31,7 +31,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
   }
 
   private def worker(q: TaskQueue, hs: Seq[TaskHandler]) =
-    TaskWorkers(q, hs, processingTimeout = services.tasks.TaskWorker.ProcessingTimeout(5.minutes), poolSize = settings.WorkerPoolSize(4), clock = specClock, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking, stopwatch = tools.SpecStopwatch.Frozen)
+    TaskWorkers(q, hs, processingTimeout = services.tasks.TaskWorker.ProcessingTimeout(5.minutes), poolSize = settings.WorkerPoolSize(4), clock = specClock)
 
   "claimAndRun" should "claim a waiting task, run its handler, and remove it on Done" in {
     val q = new InMemoryTaskQueue
@@ -164,7 +164,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
         HandlerOutcome.Done
       }
     }
-    val w = TaskWorkers(q, Seq(fetching), poolSize = settings.WorkerPoolSize(1), clock = specClock, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking, stopwatch = tools.SpecStopwatch.Frozen)
+    val w = TaskWorkers(q, Seq(fetching), poolSize = settings.WorkerPoolSize(1), clock = specClock)
     w.start()
     running.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
     w.stop()
@@ -186,7 +186,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
         HandlerOutcome.Done
       }
     }
-    val w = TaskWorkers(q, Seq(stubborn), poolSize = settings.WorkerPoolSize(1), stopGrace = 50.millis, clock = specClock, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking, stopwatch = tools.SpecStopwatch.Frozen)
+    val w = TaskWorkers(q, Seq(stubborn), poolSize = settings.WorkerPoolSize(1), stopGrace = 50.millis, clock = specClock)
     w.start()
     running.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
     w.stop()
@@ -229,7 +229,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
       def onStarted(task: Task): Unit = ()
       def onFinished(task: Task, outcome: String, handleMillis: Long): Unit = outcomes += outcome
     }
-    val w = TaskWorkers(q, Seq(handler), maxAttempts = services.tasks.TaskWorker.MaxAttempts(3), observer = observer, clock = specClock, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking, stopwatch = tools.SpecStopwatch.Frozen)
+    val w = TaskWorkers(q, Seq(handler), maxAttempts = services.tasks.TaskWorker.MaxAttempts(3), observer = observer, clock = specClock)
     val result = w.claimAndRun(WorkerId("w0"))
     (q, outcomes.toSeq, result)
   }
@@ -246,7 +246,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
       val handler = new TaskHandler { val taskType = ImdbRating; def handle(task: Task) = answer(task) }
       TaskWorkers(q, Seq(handler), maxAttempts = services.tasks.TaskWorker.MaxAttempts(3),
         onCompleted = chained += _.dedupKey, onDropped = dropped += _.dedupKey,
-        clock = specClock, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking, stopwatch = tools.SpecStopwatch.Frozen)
+        clock = specClock)
         .claimAndRun(WorkerId("w0"))
       (dropped.toSeq, chained.toSeq)
     }
@@ -273,7 +273,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
       val q = new InMemoryTaskQueue
       q.enqueue(ImdbRating, "imdb|x", submittedAt = t0)
       (1 until attemptsBefore).foreach { _ => val t = q.claim(WorkerId("w9"), 1.minute, t0).get; q.release(t.id, WorkerId("w9")) }
-      val w = TaskWorkers(q, Seq(handler), maxAttempts = services.tasks.TaskWorker.MaxAttempts(3), clock = specClock, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking, stopwatch = tools.SpecStopwatch.Frozen)
+      val w = TaskWorkers(q, Seq(handler), maxAttempts = services.tasks.TaskWorker.MaxAttempts(3), clock = specClock)
       val _ = w.claimAndRun(WorkerId("w0"))
     }.map(_.getLevel)
     levelsOf(1) shouldBe Seq(ch.qos.logback.classic.Level.WARN)
@@ -293,7 +293,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     val q = new InMemoryTaskQueue
     q.enqueue(ImdbRating, "imdb|x", submittedAt = t0)
     val t = q.claim(WorkerId("w9"), 1.minute, t0).get; q.release(t.id, WorkerId("w9"))   // attempts = 1, cap is 3
-    val w = TaskWorkers(q, Seq(new RecordingHandler(ImdbRating, HandlerOutcome.Reschedule(Some("later")))), maxAttempts = services.tasks.TaskWorker.MaxAttempts(3), clock = specClock, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking, stopwatch = tools.SpecStopwatch.Frozen)
+    val w = TaskWorkers(q, Seq(new RecordingHandler(ImdbRating, HandlerOutcome.Reschedule(Some("later")))), maxAttempts = services.tasks.TaskWorker.MaxAttempts(3), clock = specClock)
     w.claimAndRun(WorkerId("w0")) shouldBe PollResult.Returned                  // attempt 2 of 3 — still retried
     q.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
   }
@@ -321,7 +321,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
       def onFinished(task: Task, outcome: String, handleMillis: Long): Unit = outcomes += outcome
     }
     val throwing = new TaskHandler { val taskType = ResolveImdbId; def handle(task: Task) = throw e }
-    val result = TaskWorkers(q, Seq(throwing), maxAttempts = services.tasks.TaskWorker.MaxAttempts(12), observer = observer, clock = specClock, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking, stopwatch = tools.SpecStopwatch.Frozen).claimAndRun(WorkerId("w0"))
+    val result = TaskWorkers(q, Seq(throwing), maxAttempts = services.tasks.TaskWorker.MaxAttempts(12), observer = observer, clock = specClock).claimAndRun(WorkerId("w0"))
     (q, outcomes.toSeq, result)
   }
 
@@ -545,7 +545,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     // idleBackstop a full minute: the ONLY way this task runs inside the
     // assertion window is the watchWaiting doorbell ringing the parked worker.
     val w = TaskWorkers(q, Seq(h), processingTimeout = services.tasks.TaskWorker.ProcessingTimeout(5.minutes),
-      retryBackoff = services.tasks.TaskWorker.RetryBackoff(1.second), idleBackstop = services.tasks.TaskWorker.IdleBackstop(1.minute), poolSize = settings.WorkerPoolSize(1), clock = specClock, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking, stopwatch = tools.SpecStopwatch.Frozen)
+      retryBackoff = services.tasks.TaskWorker.RetryBackoff(1.second), idleBackstop = services.tasks.TaskWorker.IdleBackstop(1.minute), poolSize = settings.WorkerPoolSize(1), clock = specClock)
     w.start()
     try {
       // The lone worker found nothing and is parking: it read the doorbell's generation BEFORE that
@@ -610,7 +610,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     }
     val w = TaskWorkers(q, Seq(h), processingTimeout = services.tasks.TaskWorker.ProcessingTimeout(5.minutes),
       retryBackoff = services.tasks.TaskWorker.RetryBackoff(1.second), idleBackstop = services.tasks.TaskWorker.IdleBackstop(10.minutes),
-      poolSize = settings.WorkerPoolSize(1), clock = clock, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking, stopwatch = tools.SpecStopwatch.Frozen)
+      poolSize = settings.WorkerPoolSize(1), clock = clock)
     w.start()
     try {
       eventually(timeout(SpecTimeouts.Settle), interval(Span(5, Millis)))(emptyClaims.get should be >= 1)
@@ -640,7 +640,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
       val q = new InMemoryTaskQueue
       q.enqueue(ScrapeCinema, "scrape|x", submittedAt = t0)
       val obs = new RecordingObserver
-      TaskWorkers(q, handlers, processingTimeout = services.tasks.TaskWorker.ProcessingTimeout(5.minutes), poolSize = settings.WorkerPoolSize(4), observer = obs, clock = specClock, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking, stopwatch = tools.SpecStopwatch.Frozen).claimAndRun(WorkerId("w0"))
+      TaskWorkers(q, handlers, processingTimeout = services.tasks.TaskWorker.ProcessingTimeout(5.minutes), poolSize = settings.WorkerPoolSize(4), observer = obs, clock = specClock).claimAndRun(WorkerId("w0"))
       (obs.started, obs.finished)
     }
     val throwing = new TaskHandler { val taskType = ScrapeCinema; def handle(task: Task): HandlerOutcome = throw new RuntimeException("boom") }

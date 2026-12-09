@@ -25,9 +25,9 @@ object TaskWorkers {
     stopGrace:         FiniteDuration = TaskWorker.StopGrace,
     clock:             Clock,
     ticks:             TickRecorder = TickRecorder.Unrecorded,
-    threadPools:       ThreadPools,
-    sleep:             FiniteDuration => Unit,
-    stopwatch:         tools.Stopwatch
+    threadPools:       ThreadPools = _root_.tools.ThreadPools.Unmanaged,
+    sleep:             FiniteDuration => Unit = _root_.tools.Sleep.Blocking,
+    stopwatch:         tools.Stopwatch = _root_.tools.SpecStopwatch.Frozen
   ): TaskWorker = {
     val settlement = new TaskSettlement(queue, observer, maxAttempts, onCompleted, onDropped, clock)
     new TaskWorker(queue, new TaskDispatch(handlers, settlement, stopwatch),
