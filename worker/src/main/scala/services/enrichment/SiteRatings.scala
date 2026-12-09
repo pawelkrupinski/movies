@@ -301,6 +301,16 @@ object SiteRatings {
     def pageTaken(key: CacheKey, row: MovieRecord)(using services.evidence.LatestTitleYear): Unit = ()
   }
 
+  /** A [[Site]] whose search starts from TMDB's record of the film ([[RatingSiteFilms.search]]): `findWithTmdb` probes the site under
+   *  the titles it gives, `findWithoutTmdb` searches the cinemas' own titles for a film it has no record of. */
+  trait TmdbSearchedSite[A] extends Site[A] {
+    protected def films: RatingSiteFilms
+    protected def findWithTmdb(film: RatingSiteFilms.Film, titles: RatingSiteTitles): Option[Found[A]]
+    protected def findWithoutTmdb(film: RatingSiteFilms.Film): Option[Found[A]]
+
+    final def find(key: CacheKey, row: MovieRecord)(using services.evidence.LatestTitleYear): Option[Found[A]] =
+      films.search(key, row)(findWithTmdb)(findWithoutTmdb)
+  }
 
   /** What a search found. */
   enum Found[+A] {

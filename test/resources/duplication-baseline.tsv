@@ -11,4 +11,3 @@
 limit	copies	0
 limit	clone-tokens	50
 copies	scrapers/src/main/scala/services/cinemas/uk/LewesDepotClient.scala|scrapers/src/main/scala/services/cinemas/uk/TaposProgrammeClient.scala	2
-copies	worker/src/main/scala/services/enrichment/MetascoreRatings.scala|worker/src/main/scala/services/enrichment/RottenTomatoesRatings.scala	2
