@@ -80,10 +80,10 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
     val reaper = reaperOver(cache, queue, fresh)
     reaper.tick(t0).added shouldBe 4
     // Simulate the four handlers refreshing: stamp each enqueued task's key fresh.
-    Iterator.continually(queue.claim("w", 1.minute, Instant.ofEpochMilli(t0)))
+    Iterator.continually(queue.claim(WorkerId("w"), 1.minute, Instant.ofEpochMilli(t0)))
       .takeWhile(_.isDefined).flatten.foreach { task =>
         fresh.markFresh(task.dedupKey, FreshnessKind.ImdbRating, Instant.ofEpochMilli(t0))
-        queue.complete(task.id, "w")
+        queue.complete(task.id, WorkerId("w"))
       }
     // The SAME film is re-listed under its Polish title — a cross-language fold /
     // title-rule merge: same tmdbId, NEW cache key. Rating freshness is keyed on the

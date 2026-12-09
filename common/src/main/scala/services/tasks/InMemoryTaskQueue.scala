@@ -28,7 +28,7 @@ class InMemoryTaskQueue extends LeasedTaskQueue {
     state:          String,
     submittedAt:    Instant,
     attempts:       Int,
-    workerId:       Option[String],
+    workerId:       Option[WorkerId],
     leaseExpiresAt: Option[Instant],
     nextEligibleAt: Option[Instant] = None,
     enqueuedAt:     Option[Instant] = None,

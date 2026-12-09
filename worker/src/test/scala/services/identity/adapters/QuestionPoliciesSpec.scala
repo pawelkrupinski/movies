@@ -1,6 +1,8 @@
 package services.identity
 package adapters
 
+import services.tasks.WorkerId
+
 import services.identity.vocabulary.{PosterQuestion, VoterFamily}
 
 import services.agreementasks.{AgreementQuestions, CatalogueAnswerStore}
@@ -114,7 +116,7 @@ class QuestionPoliciesSpec extends AnyFlatSpec with Matchers {
     val queue = new services.tasks.InMemoryTaskQueue
     val clock = tools.SpecClock.Pinned
     AgreementQuestions.enqueue(queue, open, new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL"), clock.instant())
-    val tasks = Iterator.continually(queue.claim("w", 1.minute, clock.instant())).takeWhile(_.isDefined).flatten.toSeq
+    val tasks = Iterator.continually(queue.claim(WorkerId("w"), 1.minute, clock.instant())).takeWhile(_.isDefined).flatten.toSeq
     def asking(id: String) = (TaskType.AskQuestion, s"agreement|$id", Map("questions" -> id))
     tasks.map(task => (task.taskType, task.dedupKey, task.payload)).toSet shouldBe Set(
       asking("imdb|title|Lalka"), asking("filmweb|showing|kino-muranow"), asking("find|tt0063208"), asking("tmdb|record|7"),

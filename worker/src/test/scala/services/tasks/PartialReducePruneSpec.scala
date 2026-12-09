@@ -63,12 +63,12 @@ class PartialReducePruneSpec extends AnyFlatSpec with Matchers {
   /** Run every claimable task once and complete it, WITHOUT firing the coordinator —
    *  so a run whose chunk failed cannot complete on its own. */
   private def runEachOnce(h: ChunkScrapeHarness, at: Instant): Unit = {
-    var next = h.queue.claim("w", 30.seconds, at)
+    var next = h.queue.claim(WorkerId("w"), 30.seconds, at)
     while (next.isDefined) {
       val t = next.get
       h.handlerFor(t).handle(t)
-      h.queue.complete(t.id, "w")
-      next = h.queue.claim("w", 30.seconds, at)
+      h.queue.complete(t.id, WorkerId("w"))
+      next = h.queue.claim(WorkerId("w"), 30.seconds, at)
     }
   }
 

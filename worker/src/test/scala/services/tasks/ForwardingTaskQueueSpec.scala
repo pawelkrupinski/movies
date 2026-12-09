@@ -22,12 +22,12 @@ class ForwardingTaskQueueSpec extends AnyFlatSpec with Matchers {
     q.enqueue(ScrapeCinema, "scrape|x", submittedAt = t0, notBefore = Some(t0.plusSeconds(600))) shouldBe EnqueueResult.Added
     q.waitingCount(ScrapeCinema) shouldBe 1
     q.amendWaiting("scrape|x", Map("k" -> "v")) shouldBe true
-    q.claim("w1", 1.minute, t0) shouldBe None // held until notBefore
+    q.claim(WorkerId("w1"), 1.minute, t0) shouldBe None // held until notBefore
     // A decorator once inherited TaskQueue's `raise = false` default instead of forwarding it.
     q.raise("scrape|x", t0) shouldBe true
-    val task = q.claim("w1", 1.minute, t0).getOrElse(fail("raised task not claimable"))
+    val task = q.claim(WorkerId("w1"), 1.minute, t0).getOrElse(fail("raised task not claimable"))
     task.dedupKey shouldBe "scrape|x"
-    q.complete(task.id, "w1")
+    q.complete(task.id, WorkerId("w1"))
     inner.waitingCount(ScrapeCinema) shouldBe 0
     q.countByState() shouldBe inner.countByState()
     q.monitor(10) shouldBe inner.monitor(10)

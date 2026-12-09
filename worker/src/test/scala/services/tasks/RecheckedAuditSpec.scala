@@ -31,7 +31,7 @@ class RecheckedAuditSpec extends AnyFlatSpec with Matchers with org.scalatest.Lo
     def counts: (Double, Double, Double) = series.counts("pl")
     /** Every queued task, claimed at `at`. */
     def claimable(at: Instant): Seq[Task] =
-      Iterator.continually(queue.claim("spec", 1.minute, at)).takeWhile(_.isDefined).flatten.toSeq
+      Iterator.continually(queue.claim(WorkerId("spec"), 1.minute, at)).takeWhile(_.isDefined).flatten.toSeq
   }
 
   "a sample" should "count what it judged, and queue what differed for a re-check fifteen minutes later" in new Rig {

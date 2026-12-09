@@ -1,5 +1,7 @@
 package services.sharecards
 
+import services.tasks.WorkerId
+
 import tools.ScratchDirectories
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -132,7 +134,7 @@ class ShareCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     rig.service.current(movie)
     Seq(8.0, 8.3).foreach(imdb => rig.service.onProjected(movie.copy(ratings = movie.ratings.copy(imdb = Some(imdb))), screened = true))
     // Both claimable now: nothing is held back for a day.
-    val now = Iterator.continually(rig.queue.claim("spec", 1.minute, T0)).takeWhile(_.isDefined).flatten.toSeq
+    val now = Iterator.continually(rig.queue.claim(WorkerId("spec"), 1.minute, T0)).takeWhile(_.isDefined).flatten.toSeq
     now.map(t => ShareCardInputs.fromPayload(t.payload).flatMap(_.imdb)) shouldBe Seq(Some(8.0), Some(8.3))
     now.map(_.payload("reasons")).distinct shouldBe Seq(ShareCardReason.Ratings)
   }

@@ -15,7 +15,7 @@ final case class TaskRowMatch(
   state:              Option[String]  = None,
   // In one of these states (none given: any) -- an index-served condition, unlike reading every state and dropping some.
   states:             Seq[String]     = Nil,
-  workerId:           Option[String]  = None,
+  workerId:           Option[WorkerId] = None,
   // Only types this build has a decoder for: a row of any other is, on a rollback, a newer image's.
   knownTypesOnly:     Boolean         = false,
   // Not held back by a backoff window still after this instant (a row with none is eligible).
@@ -25,7 +25,7 @@ final case class TaskRowMatch(
 )
 
 /** Who holds a worked-on task, and until when. */
-final case class TaskLease(workerId: String, expiresAt: Instant)
+final case class TaskLease(workerId: WorkerId, expiresAt: Instant)
 
 /** How a lease rule rewrites the rows it matched: the new state, the lease (`None` clears it),
  *  the backoff window (`None` leaves it, `Some(None)` clears it), what to add to `attempts`, and
@@ -90,7 +90,7 @@ final class TaskLeases(rows: TaskRows) extends Logging {
 
   /** [[TaskConsumer.claim]]: the oldest waiting task of a known type no backoff holds back, leased
    *  to `workerId` and charged an attempt. A failed claim is logged and claims nothing. */
-  def claim(workerId: String, lease: FiniteDuration, now: Instant): Option[Task] = {
+  def claim(workerId: WorkerId, lease: FiniteDuration, now: Instant): Option[Task] = {
     val leased = TaskRowChange(TaskState.WorkedOn, Some(TaskLease(workerId, now.plusMillis(lease.toMillis))), attemptsBy = 1)
     Try(rows.claimOldest(claimable(now), leased)).recover { case exception =>
       logger.warn(s"TaskQueue.claim failed: ${exception.getMessage}")
@@ -99,7 +99,7 @@ final class TaskLeases(rows: TaskRows) extends Logging {
   }
 
   /** [[TaskConsumer.complete]]: the task is removed, while `workerId` still holds it. */
-  def complete(id: String, workerId: String): Unit =
+  def complete(id: String, workerId: WorkerId): Unit =
     Try(rows.deleteOne(heldBy(id, workerId)))
       .recover { case exception => logger.error(s"TaskQueue.complete($id) failed: ${exception.getMessage}") }
       .get
@@ -108,7 +108,7 @@ final class TaskLeases(rows: TaskRows) extends Logging {
    *  one), the claim's attempt given back on `refundAttempt`, while `workerId` still holds it. The
    *  refund cannot go negative: `claim` charged at least one before the handler ran, and the
    *  ownership guard no-ops a release of a task since reaped and reclaimed. */
-  def release(id: String, workerId: String, error: Option[String], notBefore: Option[Instant], refundAttempt: Boolean): Unit =
+  def release(id: String, workerId: WorkerId, error: Option[String], notBefore: Option[Instant], refundAttempt: Boolean): Unit =
     Try(rows.updateOne(heldBy(id, workerId), TaskRowChange.released(error, notBefore, refundAttempt)))
       .recover { case exception => logger.warn(s"TaskQueue.release($id) failed: ${exception.getMessage}") }
       .get
@@ -128,7 +128,7 @@ object TaskLeases {
   private def claimable(now: Instant) =
     TaskRowMatch(state = Some(TaskState.Waiting), knownTypesOnly = true, eligibleAt = Some(now))
 
-  private def heldBy(id: String, workerId: String) =
+  private def heldBy(id: String, workerId: WorkerId) =
     TaskRowMatch(id = Some(id), state = Some(TaskState.WorkedOn), workerId = Some(workerId))
 }
 
@@ -146,11 +146,11 @@ abstract class LeasedTaskQueue extends TaskQueue {
 
   private lazy val leases = new TaskLeases(taskRows)
 
-  override def claim(workerId: String, lease: FiniteDuration, now: Instant): Option[Task] = leases.claim(workerId, lease, now)
+  override def claim(workerId: WorkerId, lease: FiniteDuration, now: Instant): Option[Task] = leases.claim(workerId, lease, now)
 
-  override def complete(id: String, workerId: String): Unit = leases.complete(id, workerId)
+  override def complete(id: String, workerId: WorkerId): Unit = leases.complete(id, workerId)
 
-  override def release(id: String, workerId: String, error: Option[String], notBefore: Option[Instant], refundAttempt: Boolean): Unit =
+  override def release(id: String, workerId: WorkerId, error: Option[String], notBefore: Option[Instant], refundAttempt: Boolean): Unit =
     leases.release(id, workerId, error, notBefore, refundAttempt)
 
   override def reapExpiredLeases(now: Instant): Int = leases.reap(now)

@@ -57,12 +57,12 @@ class ProxyParkingSpec extends AnyFlatSpec with Matchers {
     def round(): Seq[Cinema] = {
       reaper.tick(clock.instant())
       val ran = Seq.newBuilder[Cinema]
-      var next = queue.claim("w", 1.minute, clock.instant())
+      var next = queue.claim(WorkerId("w"), 1.minute, clock.instant())
       while (next.isDefined) {
         handler.handle(next.get)
-        queue.complete(next.get.id, "w")
+        queue.complete(next.get.id, WorkerId("w"))
         ran += scrapers.find(s => ScrapeFreshnessPolicy.scrapeKey(s.cinema) == next.get.dedupKey).get.cinema
-        next = queue.claim("w", 1.minute, clock.instant())
+        next = queue.claim(WorkerId("w"), 1.minute, clock.instant())
       }
       ran.result()
     }

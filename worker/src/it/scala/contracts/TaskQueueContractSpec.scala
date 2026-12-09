@@ -1,5 +1,7 @@
 package services.contracts
 
+import services.tasks.WorkerId
+
 import services.tasks.MeteredTaskQueue
 import services.tasks.{TaskPipelineBinder, WorkerTaskMetrics}
 import org.scalatest.BeforeAndAfterAll
@@ -68,7 +70,7 @@ class TaskQueueContractSpec extends AnyFlatSpec with Matchers with BeforeAndAfte
       val queue = fresh(cls)
       queue.enqueue(TaskType.ResolveImdbId, "film|2026", Map("title" -> "Film"), t0)
       queue.amendWaiting("film|2026", Map("retryMiss" -> "true")) shouldBe true
-      queue.claim("worker", 1.minute, t0).map(_.payload) shouldBe Some(Map("title" -> "Film", "retryMiss" -> "true"))
+      queue.claim(WorkerId("worker"), 1.minute, t0).map(_.payload) shouldBe Some(Map("title" -> "Film", "retryMiss" -> "true"))
     }
 
     it should s"[$name] report amended when the waiting task already carries the fields" in {
@@ -80,11 +82,11 @@ class TaskQueueContractSpec extends AnyFlatSpec with Matchers with BeforeAndAfte
     it should s"[$name] leave a claimed task's payload alone" in {
       val queue = fresh(cls)
       queue.enqueue(TaskType.ResolveImdbId, "film|2026", Map("title" -> "Film"), t0)
-      val claimed = queue.claim("worker", 1.minute, t0)
+      val claimed = queue.claim(WorkerId("worker"), 1.minute, t0)
       claimed.map(_.dedupKey) shouldBe Some("film|2026")
       queue.amendWaiting("film|2026", Map("force" -> "true")) shouldBe false
-      queue.release(claimed.get.id, "worker")
-      queue.claim("worker", 1.minute, t0).map(_.payload) shouldBe Some(Map("title" -> "Film"))
+      queue.release(claimed.get.id, WorkerId("worker"))
+      queue.claim(WorkerId("worker"), 1.minute, t0).map(_.payload) shouldBe Some(Map("title" -> "Film"))
     }
 
     it should s"[$name] report nothing amended under a key with no task" in {
@@ -118,8 +120,8 @@ class TaskQueueContractSpec extends AnyFlatSpec with Matchers with BeforeAndAfte
     it should s"[$name] free a key once its task completes" in {
       val queue = fresh(cls)
       queue.enqueue(TaskType.ResolveImdbId, "film|2026", Map.empty, t0)
-      val task = queue.claim("worker", 1.minute, t0).get
-      queue.complete(task.id, "worker")
+      val task = queue.claim(WorkerId("worker"), 1.minute, t0).get
+      queue.complete(task.id, WorkerId("worker"))
       queue.enqueue(TaskType.ResolveImdbId, "film|2026", Map.empty, t0) shouldBe EnqueueResult.Added
     }
 
@@ -129,37 +131,37 @@ class TaskQueueContractSpec extends AnyFlatSpec with Matchers with BeforeAndAfte
       val queue = fresh(cls)
       queue.enqueue(TaskType.ResolveImdbId, "newer|2026", Map.empty, t0.plusSeconds(10))
       queue.enqueue(TaskType.ResolveImdbId, "older|2026", Map.empty, t0)
-      val first = queue.claim("w1", 1.minute, t0.plusSeconds(20)).get
+      val first = queue.claim(WorkerId("w1"), 1.minute, t0.plusSeconds(20)).get
       (first.dedupKey, first.attempts) shouldBe ("older|2026", 1)
-      queue.claim("w2", 1.minute, t0.plusSeconds(20)).map(_.dedupKey) shouldBe Some("newer|2026")
-      queue.claim("w3", 1.minute, t0.plusSeconds(20)) shouldBe None
+      queue.claim(WorkerId("w2"), 1.minute, t0.plusSeconds(20)).map(_.dedupKey) shouldBe Some("newer|2026")
+      queue.claim(WorkerId("w3"), 1.minute, t0.plusSeconds(20)) shouldBe None
     }
 
     it should s"[$name] hold a released task back until its notBefore, and give a refunded attempt back" in {
       val queue = fresh(cls)
       queue.enqueue(TaskType.ResolveImdbId, "film|2026", Map.empty, t0)
-      val task = queue.claim("w1", 1.minute, t0).get
-      queue.release(task.id, "w1", Some("circuit open"), notBefore = Some(t0.plusSeconds(60)), refundAttempt = true)
-      queue.claim("w1", 1.minute, t0.plusSeconds(59)) shouldBe None
-      val again = queue.claim("w1", 1.minute, t0.plusSeconds(60)).get
+      val task = queue.claim(WorkerId("w1"), 1.minute, t0).get
+      queue.release(task.id, WorkerId("w1"), Some("circuit open"), notBefore = Some(t0.plusSeconds(60)), refundAttempt = true)
+      queue.claim(WorkerId("w1"), 1.minute, t0.plusSeconds(59)) shouldBe None
+      val again = queue.claim(WorkerId("w1"), 1.minute, t0.plusSeconds(60)).get
       again.attempts shouldBe 1
-      queue.release(again.id, "w1", Some("failed"))
+      queue.release(again.id, WorkerId("w1"), Some("failed"))
       queue.monitor().active.map(row => (row.attempts, row.lastError, row.nextEligibleAt)) shouldBe Seq((1, Some("failed"), None))
-      queue.claim("w1", 1.minute, t0.plusSeconds(60)).map(_.attempts) shouldBe Some(2)
+      queue.claim(WorkerId("w1"), 1.minute, t0.plusSeconds(60)).map(_.attempts) shouldBe Some(2)
     }
 
     it should s"[$name] reap only a lease that ended before now, and ignore a reaped worker's late calls" in {
       val queue = fresh(cls)
       queue.enqueue(TaskType.ResolveImdbId, "film|2026", Map.empty, t0)
-      val first = queue.claim("w1", 1.minute, t0).get
+      val first = queue.claim(WorkerId("w1"), 1.minute, t0).get
       queue.reapExpiredLeases(t0.plusSeconds(60)) shouldBe 0   // the lease's own last instant is still held
       queue.reapExpiredLeases(t0.plusSeconds(61)) shouldBe 1
-      val reclaimed = queue.claim("w2", 1.minute, t0.plusSeconds(61)).get
+      val reclaimed = queue.claim(WorkerId("w2"), 1.minute, t0.plusSeconds(61)).get
       reclaimed.id shouldBe first.id
-      queue.release(first.id, "w1")
-      queue.complete(first.id, "w1")
+      queue.release(first.id, WorkerId("w1"))
+      queue.complete(first.id, WorkerId("w1"))
       queue.countByState() shouldBe Map(services.tasks.TaskState.WorkedOn -> 1L)
-      queue.complete(reclaimed.id, "w2")
+      queue.complete(reclaimed.id, WorkerId("w2"))
       queue.countByState() shouldBe empty
     }
 
@@ -170,7 +172,7 @@ class TaskQueueContractSpec extends AnyFlatSpec with Matchers with BeforeAndAfte
       queue.enqueue(TaskType.ResolveImdbId, "c|2026", Map.empty, t0.plusSeconds(20))
       queue.enqueue(TaskType.ScrapeCinema, "b|2026", Map.empty, t0.plusSeconds(10))
       queue.enqueue(TaskType.ResolveImdbId, "a|2026", Map.empty, t0)
-      queue.claim("w1", 1.minute, t0.plusSeconds(30)).map(_.dedupKey) shouldBe Some("a|2026")
+      queue.claim(WorkerId("w1"), 1.minute, t0.plusSeconds(30)).map(_.dedupKey) shouldBe Some("a|2026")
       queue.countByState() shouldBe Map(services.tasks.TaskState.Waiting -> 2L, services.tasks.TaskState.WorkedOn -> 1L)
       def listed(limit: Int) = queue.monitor(limit).active.map(row => (row.dedupKey, row.taskType, row.state, row.workerId))
       listed(2) shouldBe Seq(("a|2026", "ResolveImdbId", services.tasks.TaskState.WorkedOn, Some("w1")),

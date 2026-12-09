@@ -37,9 +37,6 @@ string-id	common/src/main/scala/services/readmodel/ReadModelRepository.scala	2
 string-id	common/src/main/scala/services/readmodel/ReadModelStamps.scala	2
 string-id	common/src/main/scala/services/readmodel/WebReadModel.scala	7
 string-id	common/src/main/scala/services/resolution/Verdict.scala	2
-string-id	common/src/main/scala/services/tasks/InMemoryTaskQueue.scala	1
-string-id	common/src/main/scala/services/tasks/TaskLeases.scala	6
-string-id	common/src/main/scala/services/tasks/TaskQueue.scala	4
 string-id	common/src/main/scala/services/titles/TitleNormalizer.scala	1
 string-id	common/src/main/scala/services/titles/rules/TitleRule.scala	1
 string-id	common/src/main/scala/services/titles/rules/TitleRuleSet.scala	2
@@ -221,7 +218,5 @@ string-id	worker/src/main/scala/services/tasks/PremiereRatingWatch.scala	1
 string-id	worker/src/main/scala/services/tasks/RatingRunCensus.scala	1
 string-id	worker/src/main/scala/services/tasks/RatingTasks.scala	2
 string-id	worker/src/main/scala/services/tasks/RetriggerEnqueuer.scala	2
-string-id	worker/src/main/scala/services/tasks/TaskDispatch.scala	2
-string-id	worker/src/main/scala/services/tasks/TaskSettlement.scala	5
-string-id	worker/src/main/scala/services/tasks/TaskWorker.scala	4
+string-id	worker/src/main/scala/services/tasks/TaskWorker.scala	1
 string-id	worker/src/main/scala/services/tmdb/TmdbStore.scala	4

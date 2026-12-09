@@ -1,6 +1,8 @@
 package services.identity
 package adapters
 
+import services.tasks.WorkerId
+
 import services.agreementasks.{AgreementQuestionMetrics, AgreementQuestions, CatalogueAnswerStore, FamilySource, FilmwebFamily}
 import services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, QuestionMemory, QuestionPolicies}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -56,7 +58,7 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
     AgreementQuestions.enqueue(queue, klondike, newMemory(), clock.instant())
     queue.enqueue(TaskType.ScrapeCinema, "scrape|Kino Muza", submittedAt = clock.instant())
     AgreementQuestions.enqueue(queue, klondike, newMemory(), clock.instant(), claimAhead = scala.concurrent.duration.Duration.Zero)
-    queue.claim("w1", scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(1)).map(_.taskType) shouldBe Some(TaskType.AskQuestion)
+    queue.claim(WorkerId("w1"), scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(1)).map(_.taskType) shouldBe Some(TaskType.AskQuestion)
   }
 
   it should "raise only a duplicate, and only for an ask claimed ahead of the agreement's own" in {
@@ -71,8 +73,8 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
     val queue = new InMemoryTaskQueue
     AgreementQuestions.enqueue(queue, Set(Question.Family(VoterFamily.Imdb, "title|Klondike")), newMemory(), clock.instant())
     queue.enqueue(TaskType.ScrapeCinema, "scrape|Kino Muza", submittedAt = clock.instant().plusSeconds(60))
-    queue.claim("w1", scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(61)).map(_.taskType) shouldBe Some(TaskType.ScrapeCinema)
-    queue.claim("w1", scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(61)).map(_.taskType) shouldBe Some(TaskType.AskQuestion)
+    queue.claim(WorkerId("w1"), scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(61)).map(_.taskType) shouldBe Some(TaskType.ScrapeCinema)
+    queue.claim(WorkerId("w1"), scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(61)).map(_.taskType) shouldBe Some(TaskType.AskQuestion)
   }
 
   "a family question" should "file the family's answer and ask for a projection, then skip it while it is fresh" in {
@@ -240,7 +242,7 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
     AgreementQuestions.enqueue(queue, Set(Question.Record(1703624)), newMemory(), clock.instant(), metrics)
     AgreementQuestions.enqueue(queue, Set(Question.Record(1703624)), newMemory(), clock.instant(), metrics)
     queue.monitor().counts.values.sum shouldBe 1
-    val task = queue.claim("w1", scala.concurrent.duration.Duration(1, "minute"), clock.instant()).get
+    val task = queue.claim(WorkerId("w1"), scala.concurrent.duration.Duration(1, "minute"), clock.instant()).get
     val reread = scala.collection.mutable.Buffer.empty[Int]; val projections = new AtomicInteger
     AgreementAskers.over(world(), clock)(reread = film => { reread += film; () }, filed = () => { projections.incrementAndGet(); () }, metrics = metrics)
       .handle(task) shouldBe HandlerOutcome.Done

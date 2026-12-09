@@ -1,6 +1,8 @@
 package services.identity
 package adapters
 
+import services.tasks.WorkerId
+
 import services.agreementasks.AgreementQuestions
 import services.tmdb.{InMemoryTmdbDocuments, OutstandingQuestions, QuestionMemory}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -40,7 +42,7 @@ class OutstandingQuestionsSpec extends AnyFlatSpec with Matchers {
     val memory = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     var queue  = new services.tasks.InMemoryTaskQueue
     val reaper = new OutstandingQuestions(() => Set(lost), memory, (questions, now) => AgreementQuestions.enqueue(queue, questions, memory, now), clock)
-    def queued() = Iterator.continually(queue.claim("w", scala.concurrent.duration.Duration(1, "minute"), clock.instant())).takeWhile(_.isDefined)
+    def queued() = Iterator.continually(queue.claim(WorkerId("w"), scala.concurrent.duration.Duration(1, "minute"), clock.instant())).takeWhile(_.isDefined)
       .flatten.toSeq.flatMap(AgreementQuestions.questionsOf)
     AgreementQuestions.enqueue(queue, Set(lost), memory, clock.instant())
     reaper.reask()

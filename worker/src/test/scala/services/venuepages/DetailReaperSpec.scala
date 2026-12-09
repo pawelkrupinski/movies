@@ -1,5 +1,7 @@
 package services.venuepages
 
+import services.tasks.WorkerId
+
 import services.movies.ProjectedRows
 
 import models.CacheKey
@@ -309,9 +311,9 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
     r.tick().added shouldBe 1
     // Run the task the way the worker does, so the queue is clear for the next tick
     // and only the freshness stamp can hold the film back.
-    val task = queue.claim("worker", 1.minute, specClock.instant()).getOrElse(fail("nothing queued"))
+    val task = queue.claim(WorkerId("worker"), 1.minute, specClock.instant()).getOrElse(fail("nothing queued"))
     h.handle(task) shouldBe HandlerOutcome.Done
-    queue.complete(task.id, "worker")
+    queue.complete(task.id, WorkerId("worker"))
 
     r.tick().added shouldBe 0
     gone.calls shouldBe 1

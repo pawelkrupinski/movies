@@ -98,14 +98,15 @@ class TaskWorker(
 ) extends Stoppable with Logging {
   import TaskWorker._
 
-  private val baseId: String = {
+  // The process's own worker id, `<host>-<pid>`; each pool thread works as one of its threads (`WorkerId.thread`).
+  private val baseId: WorkerId = {
     val host = Try(InetAddress.getLocalHost.getHostName).getOrElse("unknown")
-    s"$host-${ProcessHandle.current().pid()}"
+    WorkerId(s"$host-${ProcessHandle.current().pid()}")
   }
 
   private val running:  AtomicBoolean          = new AtomicBoolean(false)
   // The task each worker holds while its handler runs: what `stop()` hands back if the handler outlives the grace.
-  private val inFlight = new java.util.concurrent.ConcurrentHashMap[String, Task]()
+  private val inFlight = new java.util.concurrent.ConcurrentHashMap[WorkerId, Task]()
   // Set by `stop()` alone: a worker driven without `start()` (a test's `claimAndRun`) is not stopping.
   private val stopping = new AtomicBoolean(false)
   // Written by `start()`, read by `stop()` on another thread.
@@ -126,7 +127,7 @@ class TaskWorker(
     leases.start(() => doorbell.ring())
     val pool = threadPools.scheduler("task-worker", poolSize.value)
     workers.set(Some(pool))
-    (0 until poolSize.value).foreach(i => pool.execute(() => runLoop(s"$baseId-$i")))
+    (0 until poolSize.value).foreach(i => pool.execute(() => runLoop(baseId.thread(i))))
     logger.info(s"TaskWorker started (${poolSize.value} worker(s) $baseId-0..${poolSize.value - 1}, ${dispatch.handlerCount} handler(s), push=${watchHandle.get.isDefined}, idle-backstop ${idleBackstop.value.toSeconds}s, reap ${leases.interval.value.toSeconds}s).")
   }
 
@@ -141,7 +142,7 @@ class TaskWorker(
    *  The generation is snapshotted *before* the claim, so a ring landing in the
    *  gap between a failed claim and the park advances the counter past the
    *  snapshot and the park returns at once — the lost-wakeup window is closed. */
-  private def runLoop(workerId: String): Unit =
+  private def runLoop(workerId: WorkerId): Unit =
     while (looping) tick(workerId)
 
   /** Running, and the loops' pool not shut (see [[tick]]). */
@@ -165,7 +166,7 @@ class TaskWorker(
    *
    *  Any other failure is the queue's (a claim, or a settle's write after the handler ran — that task then
    *  waits out its lease): logged, and the worker parks as if idle until a ring or the backstop. */
-  private[tasks] def tick(workerId: String): Unit =
+  private[tasks] def tick(workerId: WorkerId): Unit =
     try {
       val since = doorbell.generation
       Try(claimAndRun(workerId)).recover { case NonFatal(e) =>
@@ -188,7 +189,7 @@ class TaskWorker(
   /** Claim a single waiting task for `workerId` and run its handler to
    *  completion — one task, then return. Package-private so tests can drive a
    *  worker deterministically without spinning up threads. */
-  private[tasks] def claimAndRun(workerId: String): PollResult =
+  private[tasks] def claimAndRun(workerId: WorkerId): PollResult =
     queue.claim(workerId, processingTimeout.value, clock.instant()) match {
       case None       => PollResult.Idle
       case Some(task) =>

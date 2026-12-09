@@ -1,5 +1,7 @@
 package tools
 
+import services.tasks.WorkerId
+
 import java.util.concurrent.atomic.AtomicReference
 import services.venuepages.EnrichDetailsHandler
 import clients.{HttpTmdbClient, TmdbClient}
@@ -395,7 +397,7 @@ trait TestWiring extends WorkerWiring {
     // return as if the queue were drained, and its task stay leased on the frozen clock for ever.
     val failure   = new java.util.concurrent.atomic.AtomicReference[Throwable]()
     val claimants = (0 until drainClaimants).map { i =>
-      val workerId = s"$workerPrefix-$i"
+      val workerId = WorkerId(s"$workerPrefix-$i")
       DedicatedThreads.future(
           AnyThrowable.captured(Iterator.continually(taskQueue.claim(workerId, 5.minutes, clock.instant().plus(TestWiring.DrainHorizon)))
             .takeWhile(_ => failure.get == null).takeWhile(_.isDefined).flatten

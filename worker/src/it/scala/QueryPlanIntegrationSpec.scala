@@ -1,5 +1,7 @@
 package services
 
+import services.tasks.WorkerId
+
 import models.FilmId
 
 import services.tmdb.{MongoTmdbDocuments, TmdbKind, TmdbStore}
@@ -72,11 +74,11 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
       awaitIndexes(db, "tasks", 4)
       val t0    = Far
       (1 to 20).foreach(i => queue.enqueue(TaskType.ScrapeCinema, s"scrape|venue-$i", Map.empty, t0.plusSeconds(i.toLong), None, Duration.Zero))
-      val claimed = queue.claim("worker-a", 1.minute, t0.plusSeconds(60)).get
-      queue.complete(claimed.id, "worker-a")
-      val second = queue.claim("worker-a", 1.minute, t0.plusSeconds(60)).get
-      queue.release(second.id, "worker-a", Some("boom"), Some(t0.plusSeconds(600)), refundAttempt = false)
-      queue.claim("worker-b", 1.minute, t0.plusSeconds(60))
+      val claimed = queue.claim(WorkerId("worker-a"), 1.minute, t0.plusSeconds(60)).get
+      queue.complete(claimed.id, WorkerId("worker-a"))
+      val second = queue.claim(WorkerId("worker-a"), 1.minute, t0.plusSeconds(60)).get
+      queue.release(second.id, WorkerId("worker-a"), Some("boom"), Some(t0.plusSeconds(600)), refundAttempt = false)
+      queue.claim(WorkerId("worker-b"), 1.minute, t0.plusSeconds(60))
       queue.reapExpiredLeases(t0.plusSeconds(3600))
       queue.countByState()
       queue.waitingCount(TaskType.ScrapeCinema)

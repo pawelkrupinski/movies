@@ -48,7 +48,7 @@ class TaskRetryPropertiesSpec extends AnyFlatSpec with Matchers {
     while (ticks < maxClaims && queue.countByState().nonEmpty) {
       ticks += 1
       clock.advance(Duration.ofMillis(TaskWorker.MaxBackoff.toMillis + 1000))
-      if (worker.claimAndRun("w0") != PollResult.Idle) claims += 1
+      if (worker.claimAndRun(WorkerId("w0")) != PollResult.Idle) claims += 1
     }
     (queue, claims)
   }
@@ -113,8 +113,8 @@ class TaskRetryPropertiesSpec extends AnyFlatSpec with Matchers {
       val clock = new MutableClock(t0)
       val queue = new InMemoryTaskQueue
       queue.enqueue(TaskType.ResolveImdbId, "resolve-imdbid|x|2026", submittedAt = t0)
-      (1 to priorAttempts).foreach { _ => val t = queue.claim("w9", 1.minute, clock.instant()).get; queue.release(t.id, "w9") }
-      TaskWorkers(queue, Seq(new CountingHandler(_ => outcome(clock.instant()))), clock = clock, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking, stopwatch = tools.SpecStopwatch.Frozen).claimAndRun("w0")
+      (1 to priorAttempts).foreach { _ => val t = queue.claim(WorkerId("w9"), 1.minute, clock.instant()).get; queue.release(t.id, WorkerId("w9")) }
+      TaskWorkers(queue, Seq(new CountingHandler(_ => outcome(clock.instant()))), clock = clock, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking, stopwatch = tools.SpecStopwatch.Frozen).claimAndRun(WorkerId("w0"))
       val parkedUntil = queue.monitor().active.flatMap(_.nextEligibleAt)
       withClue(s"$name after $priorAttempts attempt(s): ") {
         parkedUntil should not be empty

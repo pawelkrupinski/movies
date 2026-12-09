@@ -115,22 +115,22 @@ class ChunkScrapeHarness private (
   def drain(at: Instant): Int = {
     import HandlerOutcome._
     var n = 0
-    var next = queue.claim("w", 30.seconds, at)
+    var next = queue.claim(WorkerId("w"), 30.seconds, at)
     while (next.isDefined && n < 500) {
       val task = next.get
       handlerFor(task).handle(task) match {
         case Done | Skipped =>
-          queue.complete(task.id, "w")
+          queue.complete(task.id, WorkerId("w"))
           if (task.taskType == TaskType.ScrapeChunk)
             coord.onTaskFinished(TaskFinished(task.taskType, task.dedupKey, task.payload))
-        case Reschedule(err) => queue.release(task.id, "w", err, Some(at.plusSeconds(60)))
+        case Reschedule(err) => queue.release(task.id, WorkerId("w"), err, Some(at.plusSeconds(60)))
         // Mirrors TaskWorker: a deferred chunk waits out the block it named and
         // gets its attempt back, since it never ran.
         case Deferred(err, notBefore) =>
-          queue.release(task.id, "w", err, Some(notBefore.getOrElse(at.plusSeconds(60))), refundAttempt = true)
+          queue.release(task.id, WorkerId("w"), err, Some(notBefore.getOrElse(at.plusSeconds(60))), refundAttempt = true)
       }
       n += 1
-      next = queue.claim("w", 30.seconds, at)
+      next = queue.claim(WorkerId("w"), 30.seconds, at)
     }
     n
   }

@@ -1,5 +1,7 @@
 package services.sharecards
 
+import services.tasks.WorkerId
+
 import tools.TempDirectories
 import models.{CityScreening, Country, ResolvedMovie, ResolvedRatings, Showtime}
 import services.readmodel.InMemoryReadModelRepository
@@ -75,8 +77,8 @@ object ShareCardTestKit {
    *  instant so a `notBefore` never hides one. */
   def drain(queue: InMemoryTaskQueue): Seq[services.tasks.Task] = {
     import scala.concurrent.duration.*
-    Iterator.continually(queue.claim("spec", 1.minute, T0.plusSeconds(365L * 86400)))
-      .takeWhile(_.isDefined).flatten.map { task => queue.complete(task.id, "spec"); task }.toSeq
+    Iterator.continually(queue.claim(WorkerId("spec"), 1.minute, T0.plusSeconds(365L * 86400)))
+      .takeWhile(_.isDefined).flatten.map { task => queue.complete(task.id, WorkerId("spec")); task }.toSeq
   }
 
   class Rig(val store: ShareCardStore = tempStore(), val clock: Clock = clockAt(T0),

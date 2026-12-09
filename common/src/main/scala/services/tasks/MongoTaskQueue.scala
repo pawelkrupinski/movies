@@ -27,7 +27,7 @@ import services.tasktypes.TaskType
  *     submittedAt: ISODate,          // claim order: enqueue time, earlier by `claimAhead`
  *     enqueuedAt: ISODate,           // the real enqueue time (absent on pre-2026-09-29 rows)
  *     attempts: Int,
- *     workerId: String?, leaseExpiresAt: ISODate? }
+ *     workerId: WorkerId?, leaseExpiresAt: ISODate? }
  * }}}
  *
  * Idempotent enqueue and atomic claim are expressed declaratively through
@@ -270,7 +270,7 @@ object MongoTaskQueue {
     state          = document.getString("state"),
     submittedAt    = Instant.ofEpochMilli(document.getDate("submittedAt").getTime),
     attempts       = document.getInteger("attempts", 0),
-    workerId       = Option(document.getString("workerId")),
+    workerId       = Option(document.getString("workerId")).map(WorkerId(_)),
     leaseExpiresAt = Option(document.getDate("leaseExpiresAt")).map(d => Instant.ofEpochMilli(d.getTime)),
     lastError      = Option(document.getString("lastError")),
     nextEligibleAt = Option(document.getDate("nextEligibleAt")).map(d => Instant.ofEpochMilli(d.getTime)),
@@ -293,7 +293,7 @@ object MongoTaskQueue {
       matching.id.map(Filters.eq("_id", _)).toSeq ++
       matching.state.map(Filters.eq("state", _)) ++
       Option.when(matching.states.nonEmpty)(Filters.in("state", matching.states*)) ++
-      matching.workerId.map(Filters.eq("workerId", _)) ++
+      matching.workerId.map(w => Filters.eq("workerId", w.value)) ++
       Option.when(matching.knownTypesOnly)(Filters.in("taskType", KnownTypeNames*)) ++
       matching.eligibleAt.map(now => Filters.or(Filters.exists("nextEligibleAt", false), Filters.lte("nextEligibleAt", at(now)))) ++
       matching.leaseExpiredBefore.map(now => Filters.lt("leaseExpiresAt", at(now))))*)
@@ -303,7 +303,7 @@ object MongoTaskQueue {
   private[tasks] def update(change: TaskRowChange): org.mongodb.scala.bson.conversions.Bson = {
     def at(instant: Instant) = new java.util.Date(instant.toEpochMilli)
     val lease = change.lease.fold(Seq(Updates.unset("workerId"), Updates.unset("leaseExpiresAt")))(held =>
-      Seq(Updates.set("workerId", held.workerId), Updates.set("leaseExpiresAt", at(held.expiresAt))))
+      Seq(Updates.set("workerId", held.workerId.value), Updates.set("leaseExpiresAt", at(held.expiresAt))))
     Updates.combine((
       Seq(Updates.set("state", change.state)) ++ lease ++
       change.nextEligibleAt.map(_.fold(Updates.unset("nextEligibleAt"))(t => Updates.set("nextEligibleAt", at(t)))) ++

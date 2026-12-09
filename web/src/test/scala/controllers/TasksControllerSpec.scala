@@ -1,5 +1,7 @@
 package controllers
 
+import services.tasks.WorkerId
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsArray, JsObject, Json}
@@ -49,7 +51,7 @@ class TasksControllerSpec extends AnyFlatSpec with Matchers {
     val q = new InMemoryTaskQueue
     q.enqueue(ScrapeCinema, "scrape|kino-x", submittedAt = t0)
     q.enqueue(ImdbRating, "imdb|film-y", Map("docId" -> "film-y"), submittedAt = t0.plusSeconds(10))
-    val claimed = q.claim("worker-1", 1.minute, t0).get // scrape|kino-x → worked_on
+    val claimed = q.claim(WorkerId("worker-1"), 1.minute, t0).get // scrape|kino-x → worked_on
 
     val json = dataJson(q)
 

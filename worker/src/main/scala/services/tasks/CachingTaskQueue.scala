@@ -68,13 +68,13 @@ class CachingTaskQueue(
       }
     }
 
-  override def claim(workerId: String, lease: FiniteDuration, now: Instant): Option[Task] = {
+  override def claim(workerId: WorkerId, lease: FiniteDuration, now: Instant): Option[Task] = {
     val task = delegate.claim(workerId, lease, now)
     task.foreach(t => idToKey.put(t.id, t.dedupKey))
     task
   }
 
-  override def complete(id: String, workerId: String): Unit = {
+  override def complete(id: String, workerId: WorkerId): Unit = {
     delegate.complete(id, workerId)
     // Finished — allow an immediate re-enqueue by dropping the active-key entry.
     Option(idToKey.getIfPresent(id)).foreach { key => idToKey.invalidate(id); active.invalidate(key) }

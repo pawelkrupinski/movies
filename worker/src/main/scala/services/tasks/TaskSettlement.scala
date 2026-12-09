@@ -33,15 +33,15 @@ final class TaskSettlement(
 
   /** Settle `task`, which `workerId` ran to `handled` (its outcome and how long it took; none when no handler is wired
    *  here, [[TaskSettlement.noHandler]]); `stopping` when the pool is shutting down. The clock is read once, for either. */
-  def settle(task: Task, workerId: String, handled: Option[Stopwatch.Timed[Try[HandlerOutcome]]], stopping: Boolean): PollResult =
+  def settle(task: Task, workerId: WorkerId, handled: Option[Stopwatch.Timed[Try[HandlerOutcome]]], stopping: Boolean): PollResult =
     carryOut(task, workerId, TaskSettlement.decided(task, handled.map(_.value), stopping, maxAttempts, clock.instant()), handled.fold(0L)(_.millis))
 
   /** A task its worker stopped holding: back to waiting, claimable at once, the attempt `claim` charged given back. */
-  def handBack(task: Task, workerId: String, handleMillis: Long): PollResult =
+  def handBack(task: Task, workerId: WorkerId, handleMillis: Long): PollResult =
     carryOut(task, workerId, TaskSettlement.HandedBack, handleMillis)
 
   /** Carry `settled` out on the queue, then tell the observer. */
-  private def carryOut(task: Task, workerId: String, settled: TaskSettlement.Settled, handleMillis: Long): PollResult = {
+  private def carryOut(task: Task, workerId: WorkerId, settled: TaskSettlement.Settled, handleMillis: Long): PollResult = {
     settled.warnings.foreach(logger.warn(_))
     settled.errors.foreach(logger.error(_))
     val result = settled match {
@@ -53,13 +53,13 @@ final class TaskSettlement(
   }
 
   /** Off the queue; a success fires the chain hook, a drop the drop hook (a buggy one must not fail the completed task). */
-  private def completed(task: Task, workerId: String, completion: TaskSettlement.Settled.Complete): PollResult = {
+  private def completed(task: Task, workerId: WorkerId, completion: TaskSettlement.Settled.Complete): PollResult = {
     queue.complete(task.id, workerId)
     if (completion.chained) Try(onCompleted(task)) else Try(onDropped(task))
     PollResult.Completed
   }
 
-  private def released(task: Task, workerId: String, release: TaskSettlement.Settled.Release): PollResult = {
+  private def released(task: Task, workerId: WorkerId, release: TaskSettlement.Settled.Release): PollResult = {
     queue.release(task.id, workerId, release.error, release.notBefore, release.refundAttempt)
     PollResult.Returned
   }
