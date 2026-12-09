@@ -9,7 +9,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
  *  default country's normalizer, the side collections only where a case wires them. */
 object MongoMovieStores {
 
-  def sources(db: MongoDatabase, clock: java.time.Clock = java.time.Clock.systemUTC(),
+  def sources(db: MongoDatabase, clock: java.time.Clock,
               screenings: Option[ScreeningsRepository] = None, slots: Option[SlotsRepository] = None): MovieStoreSources =
     MovieStoreSources(Some(db), clock, stopwatch = _root_.tools.Stopwatch.System, normalizer = titleNormalizer, screenings = screenings, slots = slots)
 
