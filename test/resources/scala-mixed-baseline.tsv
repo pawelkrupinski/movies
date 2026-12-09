@@ -45,7 +45,6 @@ mixed	worker/src/main/scala/services/enrichment/OmdbBackoff.scala:OmdbBackoff.at
 mixed	worker/src/main/scala/services/enrichment/OmdbBudget.scala:KeyedOmdbBudget.take	3
 mixed	worker/src/main/scala/services/identityprojection/IdentityProjection.scala:IdentityProjection.resolveAndProject	3
 mixed	worker/src/main/scala/services/metrics/worker/MetricsSnapshotCache.scala:MetricsSnapshotCache.serve	3
-mixed	worker/src/main/scala/services/movies/CorpusStreamApplies.scala:CorpusStreamApplies.applyVenueSlots	3
 mixed	worker/src/main/scala/services/readmodel/ReadModelBootHeal.scala:ReadModelBootHeal.findMissingAtBoot	3
 mixed	worker/src/main/scala/services/readmodel/ReadModelBootSeed.scala:ReadModelBootSeed.learnFromCorpus	3
 mixed	worker/src/main/scala/services/readmodel/ReadModelDerivationPass.scala:ReadModelDerivationPass.advance	6

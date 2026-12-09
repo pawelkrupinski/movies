@@ -45,9 +45,9 @@ private[movies] final class CorpusStreamApplies(corpus: MirroredCorpus, logger: 
    *  over the whole film instead. Fenced like [[applyUpsert]]. */
   private[services] def applyVenueSlots(venues: VenueSlots, mark: Long): VenueVerdict = {
     val resident = corpusIndex.keyOf(venues.filmId).flatMap(key => get(key).map(key -> _))
-    CorpusStreamApplies.declinedVenueSlots(resident.map(_._2), venues) match {
-      case Some(why) => VenueVerdict.Declined(why)
-      case None      => resident.foreach(storeFenced(_, _, venues, mark)); VenueVerdict.Applied
+    CorpusStreamApplies.venueSlotsPlan(resident, venues) match {
+      case CorpusStreamApplies.VenueSlotsPlan.Declined(why)        => VenueVerdict.Declined(why)
+      case CorpusStreamApplies.VenueSlotsPlan.Store(key, residentRow) => storeFenced(key, residentRow, venues, mark); VenueVerdict.Applied
     }
   }
 
@@ -102,15 +102,21 @@ private[movies] object CorpusStreamApplies {
       store    = !(held.exists(_ eq cached) && idHeldUnderKey),
       announce = !held.exists(LeanRecords.equal(_, cached)))
 
-  /** Why a venue-slots change cannot be applied to the `resident` row (None: it can): the film is not resident, or a
-   *  venue holds other slots than the resident ones (a slot came or went). The venues' slots replace the resident ones
-   *  whole, read as a whole-film read reads them, so the row stored is that read's exactly when the venues hold the
-   *  same slots it does. */
-  def declinedVenueSlots(resident: Option[MovieRecord], venues: VenueSlots): Option[String] =
+  /** What a venue-slots change does to the `resident` row (its key and row, when the film is resident). */
+  enum VenueSlotsPlan {
+    /** Declined, `why` said: the film is not resident, or a venue holds other slots than the resident ones (a slot came or went). */
+    case Declined(why: String)
+    /** The venues' slots stored over the resident row under its key. */
+    case Store(key: CacheKey, resident: MovieRecord)
+  }
+
+  /** The venues' slots replace the resident ones whole, read as a whole-film read reads them, so the row stored is that
+   *  read's exactly when the venues hold the same slots it does; anything else is declined. */
+  def venueSlotsPlan(resident: Option[(CacheKey, MovieRecord)], venues: VenueSlots): VenueSlotsPlan =
     resident match {
-      case None                                  => Some(Why.CacheNotResident)
-      case Some(row) if !holdsSameSlots(row, venues) => Some(Why.CacheSlotsDiffer)
-      case Some(_)                               => None
+      case None                                         => VenueSlotsPlan.Declined(Why.CacheNotResident)
+      case Some((_, row)) if !holdsSameSlots(row, venues) => VenueSlotsPlan.Declined(Why.CacheSlotsDiffer)
+      case Some((key, row))                             => VenueSlotsPlan.Store(key, row)
     }
 
   private def holdsSameSlots(resident: MovieRecord, venues: VenueSlots): Boolean =

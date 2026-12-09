@@ -2,7 +2,7 @@ package services.movies
 
 import java.time.Instant
 
-import models.{CinemaShowing, FilmId, KinoEtiuda, MovieRecord, SourceData, StoredMovieRecord}
+import models.{CacheKey, CinemaShowing, FilmId, KinoEtiuda, MovieRecord, SourceData, StoredMovieRecord}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.{AbsentReason, ReadFailure, ReadOutcome}
@@ -67,19 +67,24 @@ class WorkerSmallDecisionsSpec extends AnyFlatSpec with Matchers {
       CorpusStreamApplies.UpsertChange(store = true, announce = false)
   }
 
-  "CorpusStreamApplies.declinedVenueSlots" should "decline a film that is not resident" in {
+  private val residentKey = CacheKey("film", None, identity)
+
+  "CorpusStreamApplies.venueSlotsPlan" should "decline a film that is not resident" in {
     val venues = VenueSlots(FilmId("1"), Map.empty)
-    CorpusStreamApplies.declinedVenueSlots(None, venues) shouldBe Some(ChangeStreamMetrics.VenueDecline.CacheNotResident)
+    CorpusStreamApplies.venueSlotsPlan(None, venues) shouldBe
+      CorpusStreamApplies.VenueSlotsPlan.Declined(ChangeStreamMetrics.VenueDecline.CacheNotResident)
   }
 
   it should "decline a venue whose slots differ from the resident ones" in {
     val venues = VenueSlots(FilmId("1"), Map(KinoEtiuda -> Seq(CinemaShowing(KinoEtiuda, "b") -> SourceData())))
-    CorpusStreamApplies.declinedVenueSlots(Some(record), venues) shouldBe Some(ChangeStreamMetrics.VenueDecline.CacheSlotsDiffer)
+    CorpusStreamApplies.venueSlotsPlan(Some(residentKey -> record), venues) shouldBe
+      CorpusStreamApplies.VenueSlotsPlan.Declined(ChangeStreamMetrics.VenueDecline.CacheSlotsDiffer)
   }
 
-  it should "accept venues holding the resident slots" in {
+  it should "store over the resident row, under its key, venues holding its slots" in {
     val venues = VenueSlots(FilmId("1"), Map(KinoEtiuda -> Seq(CinemaShowing(KinoEtiuda, "a") -> SourceData())))
-    CorpusStreamApplies.declinedVenueSlots(Some(record), venues) shouldBe None
+    CorpusStreamApplies.venueSlotsPlan(Some(residentKey -> record), venues) shouldBe
+      CorpusStreamApplies.VenueSlotsPlan.Store(residentKey, record)
   }
 
   // --- RetiredVenueRows.plan ---
