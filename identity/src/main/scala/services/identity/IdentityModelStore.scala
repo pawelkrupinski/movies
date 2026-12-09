@@ -206,26 +206,26 @@ object MongoIdentityModelStore {
 
   /** The family the reader is at, read field by field. */
   private[identity] def read(reader: org.bson.BsonReader): StoredFamily = {
-    var id: String                              = null
-    var listings: Set[ListingKey]               = null
-    var decisions: Seq[ResolverDecision]        = null
-    var blockKeys: Set[String]                  = null
-    var queries: Set[CandidateQuery]            = null
-    var films: Set[Int]                         = null
-    var reads: CorpusContext.Reads              = null
-    var nodes: Vector[(ListingKey, String)]     = null
-    var digest: java.lang.Long                  = null
+    var id: Option[String]                          = None
+    var listings: Option[Set[ListingKey]]           = None
+    var decisions: Option[Seq[ResolverDecision]]    = None
+    var blockKeys: Option[Set[String]]              = None
+    var queries: Option[Set[CandidateQuery]]        = None
+    var films: Option[Set[Int]]                     = None
+    var reads: Option[CorpusContext.Reads]          = None
+    var nodes: Option[Vector[(ListingKey, String)]] = None
+    var digest: Option[Long]                        = None
     val titles                                  = new TitleFields
     BsonFields.document(reader) {
-      case "_id"       => id = reader.readString()
-      case "listings"  => listings = { val all = Set.newBuilder[ListingKey]; BsonFields.bucketed(reader)(all += ListingKeyBson.read(reader)); all.result() }
-      case "decisions" => decisions = { val all = Vector.newBuilder[ResolverDecision]; BsonFields.array(reader)(all += ResolverDecisionBson.read(reader)); all.result() }
-      case "blockKeys" => blockKeys = BsonFields.stringSet(reader)
-      case "queries"   => queries = readQueries(reader)
-      case "films"     => films = BsonFields.intSet(reader)
-      case "reads"     => reads = readReads(reader)
-      case "nodes"     => nodes = readNodes(reader)
-      case "digest"    => digest = reader.readInt64()
+      case "_id"       => id = Some(reader.readString())
+      case "listings"  => listings = Some { val all = Set.newBuilder[ListingKey]; BsonFields.bucketed(reader)(all += ListingKeyBson.read(reader)); all.result() }
+      case "decisions" => decisions = Some { val all = Vector.newBuilder[ResolverDecision]; BsonFields.array(reader)(all += ResolverDecisionBson.read(reader)); all.result() }
+      case "blockKeys" => blockKeys = Some(BsonFields.stringSet(reader))
+      case "queries"   => queries = Some(readQueries(reader))
+      case "films"     => films = Some(BsonFields.intSet(reader))
+      case "reads"     => reads = Some(readReads(reader))
+      case "nodes"     => nodes = Some(readNodes(reader))
+      case "digest"    => digest = Some(reader.readInt64())
       case _           => titles.read(reader)
     }
     val held = BsonFields.required(listings, "listings")
@@ -233,23 +233,23 @@ object MongoIdentityModelStore {
       held, BsonFields.required(decisions, "decisions"), BsonFields.required(blockKeys, "blockKeys"),
       BsonFields.required(queries, "queries"), BsonFields.required(films, "films"), BsonFields.required(reads, "reads"),
       sharedNodes(held, BsonFields.required(nodes, "nodes"))),
-      BsonFields.required(digest, "digest").longValue,
+      BsonFields.required(digest, "digest"),
       titles.inputs, titles.members)
   }
 
   /** A family's fields of a title-rule change ([[StoredFamily.titles]], [[StoredFamily.members]]), absent from a family
    *  stored before they were kept; every other field it does not know is skipped. */
   private final class TitleFields {
-    private var keys, searches: Set[String] = null
+    private var keys, searches: Option[Set[String]] = None
     var members: Option[Long] = None
     /** The field the reader is at, its name read already. */
     def read(reader: org.bson.BsonReader): Unit = reader.getCurrentName match {
-      case "titleKeys"     => keys = readTitles(reader)
-      case "titleSearches" => searches = readTitles(reader)
+      case "titleKeys"     => keys = Some(readTitles(reader))
+      case "titleSearches" => searches = Some(readTitles(reader))
       case "members"       => members = Some(reader.readInt64())
       case _               => reader.skipValue()
     }
-    def inputs: Option[TitleFormInputs] = for (k <- Option(keys); s <- Option(searches)) yield TitleFormInputs(k, s)
+    def inputs: Option[TitleFormInputs] = for (k <- keys; s <- searches) yield TitleFormInputs(k, s)
   }
 
   /** One instance of each listing key and each node text per family: the `nodes` pairs repeat the `listings` keys
@@ -265,11 +265,11 @@ object MongoIdentityModelStore {
   private def readNodes(reader: org.bson.BsonReader): Vector[(ListingKey, String)] = {
     val all = Vector.newBuilder[(ListingKey, String)]
     BsonFields.bucketed(reader) {
-      var key: ListingKey = null
-      var node: String    = null
+      var key: Option[ListingKey] = None
+      var node: Option[String]    = None
       BsonFields.document(reader) {
-        case "listing" => key = ListingKeyBson.read(reader)
-        case "node"    => node = reader.readString()
+        case "listing" => key = Some(ListingKeyBson.read(reader))
+        case "node"    => node = Some(reader.readString())
         case _         => reader.skipValue()
       }
       all += BsonFields.required(key, "listing") -> BsonFields.required(node, "node")
@@ -281,16 +281,16 @@ object MongoIdentityModelStore {
     BsonFields.stringSet(reader).flatMap(CandidateQuery.fromSortKey)
 
   private def readReads(reader: org.bson.BsonReader): CorpusContext.Reads = {
-    var titles, groups, segments, banners: Set[String] = null
-    var films: Set[Int]                                = null
-    var queries: Set[CandidateQuery]                   = null
+    var titles, groups, segments, banners: Option[Set[String]] = None
+    var films: Option[Set[Int]]                                = None
+    var queries: Option[Set[CandidateQuery]]                   = None
     BsonFields.document(reader) {
-      case "titles"   => titles = BsonFields.stringSet(reader)
-      case "groups"   => groups = BsonFields.stringSet(reader)
-      case "segments" => segments = BsonFields.stringSet(reader)
-      case "banners"  => banners = BsonFields.stringSet(reader)
-      case "films"    => films = BsonFields.intSet(reader)
-      case "queries"  => queries = readQueries(reader)
+      case "titles"   => titles = Some(BsonFields.stringSet(reader))
+      case "groups"   => groups = Some(BsonFields.stringSet(reader))
+      case "segments" => segments = Some(BsonFields.stringSet(reader))
+      case "banners"  => banners = Some(BsonFields.stringSet(reader))
+      case "films"    => films = Some(BsonFields.intSet(reader))
+      case "queries"  => queries = Some(readQueries(reader))
       case _          => reader.skipValue()
     }
     CorpusContext.Reads(BsonFields.required(titles, "titles"), BsonFields.required(groups, "groups"),

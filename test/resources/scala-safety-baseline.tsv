@@ -109,7 +109,6 @@ partial-call	identity/src/main/scala/services/identity/IdSeeding.scala	1
 partial-call	identity/src/main/scala/services/identity/IdentityCalibration.scala	14
 partial-call	identity/src/main/scala/services/identity/IdentityListingIntake.scala	3
 partial-call	identity/src/main/scala/services/identity/IdentityLookups.scala	1
-partial-call	identity/src/main/scala/services/identity/IdentityModelStore.scala	15
 partial-call	identity/src/main/scala/services/identity/IdentityResolver.scala	1
 partial-call	identity/src/main/scala/services/identity/IncrementalResolver.scala	10
 partial-call	identity/src/main/scala/services/identity/ListingEntries.scala	20
@@ -119,7 +118,6 @@ partial-call	identity/src/main/scala/services/identity/LiveCorpus.scala	4
 partial-call	identity/src/main/scala/services/identity/LiveProjectionIndex.scala	6
 partial-call	identity/src/main/scala/services/identity/MongoPinStore.scala	2
 partial-call	identity/src/main/scala/services/identity/PopulationMonotonicity.scala	3
-partial-call	identity/src/main/scala/services/identity/ResolverDecisionBson.scala	8
 partial-call	identity/src/main/scala/services/identity/ResolverDecisions.scala	1
 partial-call	identity/src/main/scala/services/identity/ResolverRun.scala	1
 partial-call	identity/src/main/scala/services/identity/ScopeDrafting.scala	1
@@ -168,10 +166,8 @@ partial-call	identity/src/main/scala/services/identity/measures/TitleShapeMeasur
 partial-call	identity/src/main/scala/services/identity/measures/TitleTextMeasures.scala	2
 partial-call	identity/src/main/scala/services/identity/measures/TmdbFilmRecord.scala	1
 partial-call	identity/src/main/scala/services/identity/staging/ChangeFeed.scala	2
-partial-call	identity/src/main/scala/services/identity/vocabulary/BsonFields.scala	1
 partial-call	identity/src/main/scala/services/identity/vocabulary/ContentHash.scala	1
 partial-call	identity/src/main/scala/services/identity/vocabulary/Dependency.scala	4
-partial-call	identity/src/main/scala/services/identity/vocabulary/ListingKeyBson.scala	3
 partial-call	identity/src/main/scala/services/identity/vocabulary/ListingValuePool.scala	1
 partial-call	identity/src/main/scala/services/identity/vocabulary/Memo.scala	2
 partial-call	identity/src/main/scala/services/identity/vocabulary/ObservationReads.scala	4

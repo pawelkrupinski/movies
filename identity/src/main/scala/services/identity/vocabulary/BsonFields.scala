@@ -53,8 +53,8 @@ private[services] object BsonFields {
     if (reader.getCurrentBsonType == kind) Some(read) else { reader.skipValue(); None }
 
   /** `value`, which a document must hold: absent, it is no document of this kind. */
-  def required[A <: AnyRef](value: A, name: String): A =
-    if (value == null) throw new BsonInvalidOperationException(s"no '$name' field") else value
+  def required[A](value: Option[A], name: String): A =
+    value.getOrElse(throw new BsonInvalidOperationException(s"no '$name' field"))
 
   // ── a field of a document already in hand ──────────────────────────────────────────
 

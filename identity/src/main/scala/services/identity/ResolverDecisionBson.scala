@@ -63,8 +63,8 @@ object ResolverDecisionBson {
     else {
       val sorted = decision.members.sorted(using models.ListingKey.ordering)
       val d = new BsonDocument("nodes", BsonArray.fromIterable(sorted.zipWithIndex.flatMap { case (key, at) =>
-        kept.nodes.get(key).map(node => new BsonDocument("at", BsonInt32(at)).append("accepted", BsonString(node.accepted.get))
-          .append("candidate", node.candidate.fold[BsonValue](BsonNull())(BsonInt32(_))))
+        kept.nodes.get(key).flatMap(node => node.accepted.map(accepted => new BsonDocument("at", BsonInt32(at)).append("accepted", BsonString(accepted))
+          .append("candidate", node.candidate.fold[BsonValue](BsonNull())(BsonInt32(_)))))
       }))
       kept.pooled.foreach(rule => d.append("pooled", BsonString(rule)))
       d
@@ -92,11 +92,11 @@ object ResolverDecisionBson {
 
   /** A decision's fields as [[read]] meets them, then the decision they make. */
   private final class DecisionFields {
-    var members: Seq[models.ListingKey]                      = null
+    var members: Option[Seq[models.ListingKey]]              = None
     var film: Option[Int]                                    = None
-    var confidence: java.lang.Double                         = null
-    var basis: String                                        = null
-    var explanation, contradictions: Seq[String]             = null
+    var confidence: Option[Double]                           = None
+    var basis: Option[String]                                = None
+    var explanation, contradictions: Option[Seq[String]]     = None
     var fallback: Option[ResolverDecision.Fallback]          = None
     var leaning, candidate: Option[ResolverDecision.Leaning] = None
     var unanswered                                           = 0
@@ -106,7 +106,7 @@ object ResolverDecisionBson {
     var filmTitled                                           = Set.empty[models.ListingKey]
 
     def decision: ResolverDecision =
-      ResolverDecision(BsonFields.required(members, "members"), film, BsonFields.required(confidence, "confidence").doubleValue,
+      ResolverDecision(BsonFields.required(members, "members"), film, BsonFields.required(confidence, "confidence"),
         ResolverDecision.Basis.valueOf(BsonFields.required(basis, "basis")), BsonFields.required(explanation, "explanation"),
         BsonFields.required(contradictions, "contradictions"), fallback, leaning, unanswered, agreed, candidate, awaits, filmTitled)(
         trace.fold(DecisionTrace.Empty)(keptTrace(_, BsonFields.required(members, "members"))))
@@ -116,12 +116,12 @@ object ResolverDecisionBson {
   private val FieldReaders: Map[String, (DecisionFields, org.bson.BsonReader) => Unit] = {
     import org.bson.BsonType
     Map(
-      "members"        -> ((f, reader) => f.members = readMembers(reader)),
+      "members"        -> ((f, reader) => f.members = Some(readMembers(reader))),
       "film"           -> ((f, reader) => f.film = BsonFields.when(reader, BsonType.INT32)(reader.readInt32())),
-      "confidence"     -> ((f, reader) => f.confidence = BsonFields.number(reader, "confidence")),
-      "basis"          -> ((f, reader) => f.basis = reader.readString()),
-      "explanation"    -> ((f, reader) => f.explanation = BsonFields.strings(reader)),
-      "contradictions" -> ((f, reader) => f.contradictions = BsonFields.strings(reader)),
+      "confidence"     -> ((f, reader) => f.confidence = Some(BsonFields.number(reader, "confidence"))),
+      "basis"          -> ((f, reader) => f.basis = Some(reader.readString())),
+      "explanation"    -> ((f, reader) => f.explanation = Some(BsonFields.strings(reader))),
+      "contradictions" -> ((f, reader) => f.contradictions = Some(BsonFields.strings(reader))),
       "fallback"       -> ((f, reader) => f.fallback = BsonFields.when(reader, BsonType.DOCUMENT)(readFallback(reader))),
       "leaning"        -> ((f, reader) => f.leaning = BsonFields.when(reader, BsonType.DOCUMENT)(readLeaning(reader))),
       "candidate"      -> ((f, reader) => f.candidate = BsonFields.when(reader, BsonType.DOCUMENT)(readLeaning(reader))),
@@ -151,29 +151,29 @@ object ResolverDecisionBson {
     all.result()
   }
   private def readFallback(reader: org.bson.BsonReader): ResolverDecision.Fallback = {
-    var source, id: String           = null
-    var probability: java.lang.Double = null
+    var source, id: Option[String]   = None
+    var probability: Option[Double]  = None
     var title: Option[String]        = None
     var year: Option[Int]            = None
     BsonFields.document(reader) {
-      case "source"      => source = reader.readString()
-      case "id"          => id = reader.readString()
-      case "probability" => probability = BsonFields.number(reader, "probability")
+      case "source"      => source = Some(reader.readString())
+      case "id"          => id = Some(reader.readString())
+      case "probability" => probability = Some(BsonFields.number(reader, "probability"))
       case "title"       => title = BsonFields.when(reader, org.bson.BsonType.STRING)(reader.readString())
       case "year"        => year = BsonFields.when(reader, org.bson.BsonType.INT32)(reader.readInt32())
       case _             => reader.skipValue()
     }
     ResolverDecision.Fallback(BsonFields.required(source, "source"), BsonFields.required(id, "id"),
-      BsonFields.required(probability, "probability").doubleValue, title, year)
+      BsonFields.required(probability, "probability"), title, year)
   }
 
   private def readLeaning(reader: org.bson.BsonReader): ResolverDecision.Leaning = {
-    var film, imdbNumber: java.lang.Integer = null
+    var film, imdbNumber: Option[Int] = None
     BsonFields.document(reader) {
-      case "film"       => film = reader.readInt32()
-      case "imdbNumber" => imdbNumber = reader.readInt32()
+      case "film"       => film = Some(reader.readInt32())
+      case "imdbNumber" => imdbNumber = Some(reader.readInt32())
       case _            => reader.skipValue()
     }
-    ResolverDecision.Leaning(BsonFields.required(film, "film").intValue, BsonFields.required(imdbNumber, "imdbNumber").intValue)
+    ResolverDecision.Leaning(BsonFields.required(film, "film"), BsonFields.required(imdbNumber, "imdbNumber"))
   }
 }
