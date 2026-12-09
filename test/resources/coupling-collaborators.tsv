@@ -1649,7 +1649,7 @@ services.identity.BatchReads	collaborator
 services.identity.BilledPiece	collaborator
 services.identity.BillingDenials	collaborator
 services.identity.BillingReversals	collaborator
-services.identity.BlankHolds	data
+services.identity.BlankHolds	collaborator
 services.identity.CandidateGeneration	collaborator
 services.identity.CandidateQueries	data
 services.identity.CandidateRounds	collaborator
@@ -1811,7 +1811,7 @@ services.identity.agreement.BroadcastTake	collaborator
 services.identity.agreement.Catalogue	collaborator
 services.identity.agreement.CatalogueBlind	collaborator
 services.identity.agreement.CatalogueKeys	data
-services.identity.agreement.CatalogueSplits	data
+services.identity.agreement.CatalogueSplits	collaborator
 services.identity.agreement.CatalogueTake	collaborator
 services.identity.agreement.ClusterCandidates	collaborator
 services.identity.agreement.ClusterKeys	collaborator

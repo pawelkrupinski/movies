@@ -97,10 +97,10 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("base/src/main/scala/tools/TimeValue.scala", "of",
       "def of[A](read: => A): Option[A] = try Some(read) catch { case _: DateTimeException => None }") ->
       "a total read, not a swallow: only java.time's own refusal (not a date) is none; any other throw is a bug and propagates",
-    ("http/src/main/scala/tools/JsonText.scala", "parsed",
+    ("common/src/main/scala/tools/JsonText.scala", "parsed",
       "def parsed(text: String): Option[JsValue] = try Some(Json.parse(text)) catch { case _: JsonProcessingException => None }") ->
       "a total read, not a swallow: only the parser's own refusal (not JSON) is none, which each caller acts on; any other throw propagates",
-    ("http/src/main/scala/tools/JsonText.scala", "parsed",
+    ("common/src/main/scala/tools/JsonText.scala", "parsed",
       "def parsed(bytes: Array[Byte]): Option[JsValue] = try Some(Json.parse(bytes)) catch { case _: JsonProcessingException => None }") ->
       "a total read, not a swallow: only the parser's own refusal (not JSON) is none, which each caller acts on; any other throw propagates",
     ("base/src/main/scala/tools/UrlHost.scala", "parsed",

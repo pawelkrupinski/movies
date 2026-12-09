@@ -1,7 +1,8 @@
 package services.identity.measures
 
 
-import play.api.libs.json.JsValue
+import com.fasterxml.jackson.core.JsonProcessingException
+import play.api.libs.json.{JsValue, Json}
 import services.identity.vocabulary.{FilmCast, ProseWords}
 import services.titles.billing.DecorationWords
 
@@ -85,9 +86,11 @@ object TmdbFilmRecord {
    *  ([[ProseWords.hashes]]), never the text. */
   val OverviewWords = "overview_words"
 
-  /** The answers, a body a recorder wrapped as `{"text": …}` unwrapped. */
+  /** The answers, a body a recorder wrapped as `{"text": …}` unwrapped; a text that is not JSON (only the parser's own
+   *  refusal, as tools.JsonText reads it -- named here, a tenth type would make this record a data bag) stays wrapped. */
   private def unwrapped(answers: Seq[JsValue]): Seq[JsValue] =
-    answers.map(js => (js \ "text").asOpt[String].flatMap(tools.JsonText.parsed).getOrElse(js))
+    answers.map(js => (js \ "text").asOpt[String].flatMap(text =>
+      try Some(Json.parse(text)) catch { case _: JsonProcessingException => None }).getOrElse(js))
 
   /** TMDB's `original_language` of the film, off the first answer stating one, shared ([[RecordValues.language]]). */
   def originalLanguage(answers: Seq[JsValue]): Option[String] =

@@ -27,7 +27,8 @@ object TitleRuleRecord {
   /** `like` -- the same country's facts and code -- under the rules `record` names; `None` for a record this code cannot
    *  read, which a restore takes as rules it cannot compare. */
   def normalizer(record: String, like: TitleNormalizer): Option[TitleNormalizer] =
-    JsonText.parsed(record).flatMap(_.asOpt[Seq[JsObject]]).flatMap(decodedAll)
+    JsonText.parsed(record).flatMap(_.asOpt[Seq[JsObject]])
+      .flatMap(rows => Some(rows.flatMap(decode)).filter(_.size == rows.size))   // every rule read, or none
       .map(rules => new TitleNormalizer(TitleRuleSet(rules, placeholders = Map.empty), facts = like.facts, country = like.country))
 
   /** The relay rows of the title-rule table, which `services.titles.RelayBanner` reads in every country alike, outside
@@ -44,17 +45,13 @@ object TitleRuleRecord {
     rule.cinemaId.map("cinema" -> JsString(_)) ++ rule.tag.map("tag" -> JsString(_)) ++
     rule.countries.map(countries => "countries" -> JsArray(countries.toSeq.map(_.code).sorted.map(JsString(_)))))
 
-  /** Every rule of a record, or none when one of them does not read. */
-  private def decodedAll(rules: Seq[JsObject]): Option[Seq[TitleRule]] = {
-    val decoded = rules.flatMap(decode)
-    Option.when(decoded.size == rules.size)(decoded)
-  }
-
   /** A rule as [[encode]] wrote it; none for a field missing or of another type, a scope or a country this code does
-   *  not know. */
+   *  not know (a rule naming no countries holds in every country). */
   private def decode(js: JsObject): Option[TitleRule] = {
     def text(field: String) = (js \ field).asOpt[String]
     def flag(field: String) = (js \ field).asOpt[Boolean]
+    val codes = (js \ "countries").asOpt[Seq[String]]
+    val known = codes.map(_.flatMap(code => Country.all.find(_.code == code)))
     for {
       id          <- text("id")
       scope       <- text("scope").flatMap(RuleScope.byName)
@@ -64,19 +61,9 @@ object TitleRuleRecord {
       order       <- (js \ "rank").asOpt[Int]
       enabled     <- flag("enabled")
       properName  <- flag("properName")
-      countries   <- countriesOf(js)
+      if codes.map(_.size) == known.map(_.size)
     } yield TitleRule(id = id, scope = scope, cinemaId = (js \ "cinema").asOpt[String], pattern = pattern,
       replacement = replacement, applyAll = applyAll, order = order, enabled = enabled, tag = (js \ "tag").asOpt[String],
-      countries = countries, writesProperName = properName)
+      countries = known.map(_.toSet), writesProperName = properName)
   }
-
-  /** A rule's countries: `Some(None)` when it names none (every country), none when it names one this code does not
-   *  know. */
-  private def countriesOf(js: JsObject): Option[Option[Set[Country]]] =
-    (js \ "countries").asOpt[Seq[String]] match {
-      case None        => Some(None)
-      case Some(codes) =>
-        val known = codes.flatMap(code => Country.all.find(_.code == code))
-        Option.when(known.size == codes.size)(Some(known.toSet))
-    }
 }
