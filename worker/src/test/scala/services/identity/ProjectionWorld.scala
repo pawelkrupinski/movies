@@ -127,4 +127,10 @@ private[identity] object ProjectionWorld {
     val listings = read()
     Some(IdentityProjection.Resolved(IdentityResolver.resolve(listings, NoFilmLookups, normalizer, ResolveInputs.of(new InMemoryPinStore().all())), listings.map(_.key).toSet))
   }
+
+  /** Every cluster matched to a film numbered from 500 by its place, on its own match. */
+  val numbered: (() => Seq[Listing]) => Option[IdentityProjection.Resolved] = read => unmatched(read).map { r =>
+    r.copy(resolution = r.resolution.copy(decisions = r.resolution.decisions.zipWithIndex.map { case (d, i) =>
+      services.identity.measures.ResolverDecision(d.members, Some(500 + i), 0.9, services.identity.measures.ResolverDecision.Basis.OwnMatch, Nil)() }))
+  }
 }

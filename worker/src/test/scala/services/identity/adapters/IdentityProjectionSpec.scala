@@ -462,11 +462,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
    *  id. A film is announced once its TMDB answer is whole, and only then. */
   "A film whose TMDB details failed" should "be announced once they arrive, not while it lacks them" in {
     var tmdbDown = true
-    val matched: (() => Seq[Listing]) => Option[IdentityProjection.Resolved] = read => ProjectionWorld.unmatched(read).map { r =>
-      val decisions = r.resolution.decisions.zipWithIndex.map { case (d, i) =>
-        ResolverDecision(d.members, Some(500 + i), 0.9, ResolverDecision.Basis.OwnMatch, Nil)() }
-      r.copy(resolution = r.resolution.copy(decisions = decisions))
-    }
+    val matched = ProjectionWorld.numbered
     val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), programme.keys.toSeq, clock, matched,
       details = (record, _) => Option.unless(tmdbDown)(record.copy(
         data = record.data + (models.Tmdb -> models.SourceData(title = Some("Original"))))))
@@ -488,10 +484,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
    *  miss stood until the next day's pass, while a whole resolve, the director there from the start, took the page. A
    *  projection's write re-asks what its change feeds, as a merge does; one that changes nothing asks nothing. */
   "A projected film a cinema's director reaches" should "re-ask Filmweb, whose search reads it, and nothing when nothing changed" in {
-    val matched: (() => Seq[Listing]) => Option[IdentityProjection.Resolved] = read => ProjectionWorld.unmatched(read).map { r =>
-      r.copy(resolution = r.resolution.copy(decisions = r.resolution.decisions.zipWithIndex.map { case (d, i) =>
-        ResolverDecision(d.members, Some(500 + i), 0.9, ResolverDecision.Basis.OwnMatch, Nil)() }))
-    }
+    val matched = ProjectionWorld.numbered
     val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), programme.keys.toSeq, clock, matched)
     w.scrape(programme)
     w.projection.tick()
@@ -511,10 +504,7 @@ class IdentityProjectionSpec extends AnyFlatSpec with Matchers {
    *  IMDb-id search was never asked again, while the next day's pass, the year there from the start, found tt0099685. A
    *  re-keyed film re-asks what its change feeds, its year and title among them, as a film rewritten in place does. */
   "A projected film whose year reaches it later" should "re-ask its IMDb-id search under the key the year gives it" in {
-    val matched: (() => Seq[Listing]) => Option[IdentityProjection.Resolved] = read => ProjectionWorld.unmatched(read).map { r =>
-      r.copy(resolution = r.resolution.copy(decisions = r.resolution.decisions.zipWithIndex.map { case (d, i) =>
-        ResolverDecision(d.members, Some(500 + i), 0.9, ResolverDecision.Basis.OwnMatch, Nil)() }))
-    }
+    val matched = ProjectionWorld.numbered
     val w = new ProjectionWorld(new InMemoryMovieRepository(normalizer = normalizer), Seq(KinoApollo), clock, matched)
     w.scrape(Map(KinoApollo -> Seq(film(KinoApollo, "Lalka", None, 4))))
     w.projection.tick()
