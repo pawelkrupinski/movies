@@ -7,7 +7,8 @@ import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-/** The measures' negative fixtures, second half: the `mixed`, `clock-reads` and `repeat-reads` rows measured over
+/** The measures' negative fixtures, second half: the `mixed`, `clock-reads` and `repeat-reads` rows and the safety rows
+ *  (`swallowed-error`, `partial-call`, `boolean-parameter`, `parameters`: quality.Safety) measured over
  *  common's tools.measurefixture source (FalsePositives.scala) and its effect sites (test/resources/measure-fixtures/
  *  effect-sites.tsv, which common's MeasureFixturesSpec holds to the class files). Every method marked
  *  `// must count: <kind>` is a row of that kind, every one marked `// must not count: <kind>` is none: one pair a false
@@ -21,7 +22,8 @@ class MeasureFixturesSpec extends AnyFlatSpec with Matchers {
   private def lines(relative: String): Seq[String] = Files.readAllLines(repository(relative)).asScala.toSeq
 
   private lazy val source = lines(path).mkString("\n")
-  private lazy val measured = QualityReport.measure(Seq(QualityReport.SourceFile(path, source)))
+  private lazy val measurement = QualityReport.measureAll(Seq(QualityReport.SourceFile(path, source)))
+  private lazy val measured = measurement.methods
   private lazy val sites = MixedMethods.sites(lines("test/resources/measure-fixtures/effect-sites.tsv").filterNot(_.startsWith("#")))
   private lazy val threshold = MixedMethods.threshold(lines("test/resources/design-rules.tsv"))
 
@@ -29,7 +31,13 @@ class MeasureFixturesSpec extends AnyFlatSpec with Matchers {
   private lazy val counted: Map[String, Set[String]] = Map(
     "mixed" -> MixedMethods.of(measured, sites, threshold).map(_.key).toSet,
     "clock-reads" -> MixedMethods.clockReads(measured, sites).map(_._1).toSet,
-    "repeat-reads" -> MixedMethods.repeatReads(measured, sites, MixedMethods.rereadLines(path, source)).map(_._1).toSet)
+    "repeat-reads" -> MixedMethods.repeatReads(measured, sites, MixedMethods.rereadLines(path, source)).map(_._1).toSet) ++
+    SafetyRows.counted(measurement).groupBy(_.kind).map { case (kind, rows) => kind -> rows.flatMap(methodsOf).toSet }
+
+  /** The methods a safety row's instances lie in: its own key, or (a source's partial calls) each marked method spanning one. */
+  private def methodsOf(row: SafetyRows.Counted): Seq[String] =
+    if (row.key != row.path) Seq(row.key)
+    else row.found.flatMap(f => measured(path).find(m => m.method.startLine <= f.line && f.line <= m.method.endLine).map(_.key))
 
   /** A marker ends a def line (`def f(...): T = { // must count: mixed`); one in a comment's text is none. */
   private val Marker = "^\\s+def .*// must (not )?count: (\\S+)$".r
@@ -45,11 +53,11 @@ class MeasureFixturesSpec extends AnyFlatSpec with Matchers {
 
   "the fixture" should "hold a pair, a shape that must count and one that must not, for every kind" in {
     markers.groupBy(_._2).map { case (kind, ms) => kind -> ms.map(_._3).toSet } shouldBe
-      Map("mixed" -> Set(true, false), "clock-reads" -> Set(true, false), "repeat-reads" -> Set(true, false))
+      Seq("mixed", "clock-reads", "repeat-reads", "swallowed-error", "partial-call", "boolean-parameter", "parameters").map(_ -> Set(true, false)).toMap
   }
 
   "every marked method" should "count exactly as its marker says" in {
-    val wrong = markers.collect { case (key, kind, must) if counted(kind)(key) != must =>
+    val wrong = markers.collect { case (key, kind, must) if counted.getOrElse(kind, Set.empty)(key) != must =>
       s"$key ${if (must) "must count" else "must not count"} as $kind"
     }
     wrong shouldBe empty

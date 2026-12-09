@@ -13,6 +13,10 @@
 #                (its counted decisions; quality.MixedMethods over `sbt effectSites`: CLAUDE.md, "Side effects
 #                live at the leaves"), and clock-reads: a method reading the wall clock twice (CLAUDE.md, "Read once"),
 #                and repeat-reads: a call chain fetching one source twice
+#   safety       swallowed-error / boolean-parameter / parameters of test/resources/scala-safety-baseline.tsv  (none: only falls)
+#                a method, partial-call a source (quality.Safety: CLAUDE.md, "Errors are seen, calls are total,
+#                signatures are small"); no trailer admits a rise -- a new instance is fixed, or kept as a dated
+#                exception row (scala-mixed-exceptions.tsv, `Design: <why>`)
 #
 # THE SCALA MIXED EXCEPTIONS (test/resources/scala-mixed-exceptions.tsv; the owner, 2026-12-09): a `mixed` method, a
 # `clock-reads` or `repeat-reads` call chain or a `copies` clone group kept on purpose, with its dated why and limit. Its key is the table's, not the baseline's: the
@@ -55,7 +59,8 @@ from baseline_ratchet import Rows  # noqa: E402
 
 UPDATE_COMMAND = "scripts/quality-report --update"
 MIXED_EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"
-EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "copies")
+SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")
+EXCEPTED_KINDS = ("mixed", "clock-reads", "repeat-reads", "copies") + SAFETY_KINDS
 
 
 def integer(text: str) -> float:
@@ -75,6 +80,7 @@ class Ratchet:
     kinds: Tuple[str, ...]
     header: str
     hint: str
+    unadmitted: Tuple[str, ...] = ()  # kinds no trailer admits a rise of: the baseline only falls
 
     @property
     def spec(self) -> baseline_ratchet.Spec:
@@ -82,7 +88,7 @@ class Ratchet:
         return baseline_ratchet.Spec(
             title=self.name.upper(), tool=self.name, baseline=self.baseline, header=self.header,
             hint=f"{self.hint}\n{RENAME_NOTE}", update_command=UPDATE_COMMAND, held_rows="rows past a limit",
-            trailers={self.trailer: self.kinds}, held=lambda _: True, number=integer)
+            trailers={self.trailer: self.kinds}, held=lambda _: True, number=integer, unadmitted=self.unadmitted)
 
 
 RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
@@ -127,6 +133,22 @@ RATCHETS: Dict[str, Ratchet] = {r.name: r for r in (
             "Split it -- compute, then commit: a pure decision returning a value, a thin orchestrator doing read, decide,"
             " write (docs/design/compute-then-commit.md) -- or record it: scripts/quality-report --update, committed with"
             " a `Design: <why>` trailer."),
+    Ratchet("safety", "test/resources/scala-safety-baseline.tsv", "Design", SAFETY_KINDS,
+            """# THE SCALA SAFETY BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
+# What the four safety rules found in the production Scala on 2026-12-09 (quality.Safety; CLAUDE.md, "Errors are seen,
+# calls are total, signatures are small"), frozen to be fixed:
+#   swallowed-error    <path>:<Owner.method>, the errors it swallows (a catch-all arm or recover that neither logs, counts,
+#                      rethrows nor carries the error; a `Try(...).toOption` / `.getOrElse`)
+#   partial-call       <path>, the source's `Option.get`, `.head`, `.last`, `.tail`, `.reduce`, `asInstanceOf`,
+#                      `isInstanceOf` and `null`
+#   boolean-parameter  <path>:<Owner.method> (a constructor `<Owner.Class>.this`), its Boolean parameters switching behaviour
+#   parameters         <path>:<Owner.method|.this>, its explicit parameters past the limit 6
+# A row may only fall (--update records it, no trailer); NO trailer adds or raises one: a new instance is fixed, or kept as a
+# dated, specific row of scala-mixed-exceptions.tsv (a wire codec's null, ...), added under `Design: <why>`.""",
+            "Fix it: make the error seen (log it at its level, count it, or return an outcome carrying it), make the call"
+            " total (a match, a fold, `headOption`, `Option(...)`), turn the flag into an enum or two methods, group the"
+            " parameters into the value they make -- or keep it as a dated row of scala-mixed-exceptions.tsv (`Design: <why>`).",
+            unadmitted=SAFETY_KINDS),
     Ratchet("length", "test/resources/length-baseline.tsv", "Length", ("method-lines", "file-lines"),
             """# THE LENGTH BASELINE (scripts/quality-report --update writes it; scripts/ci/quality_ratchet.py holds every push to it).
 # Every production method and source (*/src/main of a deployed module) past its length limit, frozen at its length:

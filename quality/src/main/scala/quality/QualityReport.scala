@@ -32,6 +32,8 @@ import scala.jdk.CollectionConverters.*
  *   repeat-reads a call chain reading one source (an adapter's read entry point) on two source lines or more
  *               (MixedMethods.repeatReads), how many reads repeat; limit 1 -- `// reread: <why>` marks a deliberate one
  *
+ *   swallowed-error / partial-call / boolean-parameter / parameters  the safety rows (SafetyRows, Safety)
+ *
  *   quality.QualityReport --root <repository> --rows <out> [--files <out>] [--report <markdown out>]
  *                         [--effects <effect sites> [--mixed <ranked out>] [--explain <out>]]
  *
@@ -66,22 +68,25 @@ object QualityReport {
     val tables  = dataTables(sources, DataTables.declared(root))
     // CPD is one thread and the measure's longest part: it runs beside the (parallel) parse
     val cpd = Executors.newSingleThreadExecutor()
-    val (measured, groups) =
+    val (measurement, groups) =
       try {
         val clones = cpd.submit(() => Clones.of(sources.map(s => s.path -> s.text)))
-        (measure(sources), clones.get)
+        (measureAll(sources), clones.get())
       } finally cpd.shutdown()
+    val measured = measurement.methods
     val mixed = options.get("--effects").map(effects => mixedOf(root, measured, effects))
     val clockReads = options.get("--effects").map(effects => MixedMethods.clockReadChains(measured, effectSites(effects)))
     val rereads = sources.flatMap(s => MixedMethods.rereadLines(s.path, s.text)).toSet
     val repeatReads = options.get("--effects").map(effects => MixedMethods.repeatReadChains(measured, effectSites(effects), rereads))
     write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups) ++ mixed.toSeq.flatMap { case (ms, _) => MixedMethods.rows(ms) } ++
-      clockReads.toSeq.flatMap(c => MixedMethods.clockReadRows(c.map(_.row))) ++ repeatReads.toSeq.flatMap(r => MixedMethods.repeatReadRows(r.map(_.row))))
+      clockReads.toSeq.flatMap(c => MixedMethods.clockReadRows(c.map(_.row))) ++ repeatReads.toSeq.flatMap(r => MixedMethods.repeatReadRows(r.map(_.row))) ++
+      SafetyRows.rows(measurement))
     options.get("--files").foreach(write(_, fileLines(sources, measured)))
     options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++
       mixed.toSeq.flatMap { case (ms, limit) => MixedMethods.report(ms, limit) }))
     for (out <- options.get("--mixed"); (ms, _) <- mixed) write(out, MixedMethods.ranked(ms))
-    for (out <- options.get("--explain"); (ms, _) <- mixed; c <- clockReads; r <- repeatReads) write(out, MixedMethods.explained(ms, c, r))
+    val mixedExplained = for ((ms, _) <- mixed; c <- clockReads; r <- repeatReads) yield MixedMethods.explained(ms, c, r)
+    options.get("--explain").foreach(write(_, mixedExplained.toSeq.flatten ++ SafetyRows.explained(measurement)))
     println(s"quality: ${sources.size} sources, ${measured.values.map(_.size).sum} methods, ${groups.size} clone groups, " +
       s"${(System.nanoTime - started) / 1000000} ms")
   }
@@ -108,14 +113,32 @@ object QualityReport {
       }.map(p => SourceFile(root.relativize(p).toString, new String(Files.readAllBytes(p), StandardCharsets.UTF_8)))
     }.sortBy(_.path)
 
+  /** What one parse of every source measures: each source's methods (keyed), constructors (keyed `<Owner.Class>.this`)
+   *  and partial calls. */
+  final case class Measurement(methods: Map[String, Seq[Measured]], constructors: Map[String, Seq[(String, Safety.Constructor)]],
+                               partialCalls: Map[String, Seq[Safety.Finding]])
+
   /** Each source's methods, keyed; a source scalameta cannot parse fails the measure, naming it (a source left out
    *  would be a hole in the ratchet). */
-  def measure(sources: Seq[SourceFile]): Map[String, Seq[Measured]] = {
-    val parsed = sources.par(s => s.path -> MethodMeasures.of(s.path, s.text))
+  def measure(sources: Seq[SourceFile]): Map[String, Seq[Measured]] = measureAll(sources).methods
+
+  /** Every source parsed once, and measured; a source scalameta cannot parse fails the measure, naming it. */
+  def measureAll(sources: Seq[SourceFile]): Measurement = {
+    val parsed = sources.par(s => s.path -> MethodMeasures.parse(s.path, s.text).map { tree =>
+      (keyed(s.path, MethodMeasures.methods(tree)), keyedConstructors(s.path, Safety.constructors(tree)), Safety.partialCalls(tree))
+    })
     val errors = parsed.collect { case (_, Left(error)) => error }
     if (errors.nonEmpty) throw new IllegalStateException(s"quality: cannot parse ${errors.size} source(s):\n${errors.mkString("\n")}")
-    parsed.collect { case (path, Right(methods)) => path -> keyed(path, methods) }.toMap
+    val measured = parsed.collect { case (path, Right(each)) => path -> each }
+    Measurement(measured.map { case (path, each) => path -> each._1 }.toMap, measured.map { case (path, each) => path -> each._2 }.toMap,
+      measured.map { case (path, each) => path -> each._3 }.toMap)
   }
+
+  /** `<path>:<Owner.Class>.this`, a class's second constructor `#2`, ... in source order. */
+  def keyedConstructors(path: String, constructors: Seq[Safety.Constructor]): Seq[(String, Safety.Constructor)] =
+    constructors.groupBy(_.owner).toSeq.flatMap { case (owner, all) =>
+      all.sortBy(_.line).zipWithIndex.map { case (c, i) => s"$path:$owner.this${if (i == 0) "" else s"#${i + 1}"}" -> c }
+    }.sortBy(_._2.line)
 
   /** Each declared data table's verdict, read from its source; a key naming no production source is not found. */
   def dataTables(sources: Seq[SourceFile], declared: Set[String]): Seq[DataTables.Verdict] = {

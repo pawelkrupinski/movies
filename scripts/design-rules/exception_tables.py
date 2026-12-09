@@ -29,7 +29,7 @@ TABLES: Tuple[exemptions.Table, ...] = (
 ESCAPE_TRAILERS: Tuple[str, ...] = ("Design", "Coupling", "Complexity", "Length", "Duplication", "Typing", "Naming")
 WATCHED: Dict[str, Tuple[str, ...]] = {
     "Design": (design_check.BASELINE, "test/resources/design-rules.tsv", "test/resources/scala-mixed-baseline.tsv",
-               "test/resources/synchronized-baseline.tsv"),
+               "test/resources/scala-safety-baseline.tsv", "test/resources/synchronized-baseline.tsv"),
     "Coupling": ("test/resources/coupling-baseline.tsv",),
     "Complexity": ("test/resources/complexity-baseline.tsv", "test/resources/js-quality-baseline.tsv",
                    "test/resources/py-quality-baseline.tsv"),

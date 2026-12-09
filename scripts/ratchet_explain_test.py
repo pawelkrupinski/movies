@@ -84,6 +84,14 @@ class Reading(unittest.TestCase):
         self.assertEqual(["repeat-reads w/R.scala:R.load: 3 reads in its call chain", "  a.Repo#find (2):"], lines[:2])
         self.assertEqual("  a.Other#get (1):", lines[4])
 
+    def test_a_safety_row_lists_each_instance_it_counts(self) -> None:
+        found = ("partial-call\tcommon/a/Codec.scala\tfinding\tcommon/a/Codec.scala:12\t.get\n"
+                 "partial-call\tcommon/a/Codec.scala\tfinding\tcommon/a/Codec.scala:30\tnull\n")
+        code, lines = explained("partial-call", "Codec.scala", {"explain.tsv": found}, "limit\tpartial-call\t0\npartial-call\tcommon/a/Codec.scala\t2\n")
+        self.assertEqual(0, code)
+        self.assertEqual(["partial-call common/a/Codec.scala: 2 counted", "    common/a/Codec.scala:12  .get",
+                          "    common/a/Codec.scala:30  null", "limit: 0", "baseline: 2 (frozen)", "exception: none"], lines)
+
     def test_a_key_that_is_no_row_names_the_candidates_and_exits_1(self) -> None:
         code, lines = explained("mixed", "Sweep", {"explain.tsv": EXPLAIN + f"mixed\t{KEY}2\tdecision\tx:1\tif\n"})
         self.assertEqual(1, code)

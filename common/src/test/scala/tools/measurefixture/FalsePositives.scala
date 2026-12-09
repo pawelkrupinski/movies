@@ -90,3 +90,17 @@ final class Stamping(journal: Journal, stamps: Stamps, clock: Clock) {
     clock.instant()
   }
 }
+
+/** 2026-12-09, the safety measures (quality.Safety): a narrow catch is a policy, a catch-all dropping the error is a swallow;
+ *  a map's `get` handed on as a function is a lookup, an Option's `.get` a partial call; a `using` Boolean is context, an
+ *  explicit one a switch; six parameters are the limit, seven past it. */
+object Safe {
+  def narrow(text: String): Option[Int] = try Some(text.toInt) catch { case _: NumberFormatException => None } // must not count: swallowed-error
+  def dropped(text: String): Option[Int] = scala.util.Try(text.toInt).toOption // must count: swallowed-error
+  def lookedUp(byId: Map[Int, String], ids: Seq[Int]): Seq[String] = ids.flatMap(byId.get) // must not count: partial-call
+  def forced(value: Option[String]): String = value.get // must count: partial-call
+  def contextual(n: Int)(using strict: Boolean): Int = if (strict) n else 0 // must not count: boolean-parameter
+  def switched(n: Int, strict: Boolean): Int = if (strict) n else 0 // must count: boolean-parameter
+  def six(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int): Int = a + b + c + d + e + f // must not count: parameters
+  def seven(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int): Int = a + b + c + d + e + f + g // must count: parameters
+}

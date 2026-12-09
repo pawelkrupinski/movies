@@ -22,6 +22,7 @@ COMPLEXITY = "test/resources/complexity-baseline.tsv"
 LENGTH = "test/resources/length-baseline.tsv"
 DUPLICATION = "test/resources/duplication-baseline.tsv"
 MIXED = "test/resources/scala-mixed-baseline.tsv"
+SAFETY = "test/resources/scala-safety-baseline.tsv"
 
 ROWS = """# a comment
 limit\tcognitive\t15
@@ -43,6 +44,12 @@ limit\tclock-reads\t1
 clock-reads\ta/src/main/scala/A.scala:A.f\t2
 limit\trepeat-reads\t1
 repeat-reads\ta/src/main/scala/A.scala:A.f\t2
+limit\tswallowed-error\t0
+swallowed-error\ta/src/main/scala/A.scala:A.f\t2
+limit\tpartial-call\t0
+partial-call\ta/src/main/scala/A.scala\t3
+limit\tboolean-parameter\t0
+limit\tparameters\t6
 """
 
 
@@ -54,7 +61,7 @@ def rows(*extra: str, drop: tuple = ()) -> str:
 class QualityRatchetTest(ScratchRepositoryCase):
     def setUp(self):
         super().setUp()
-        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS}, "base")
+        self.base = self.commit({COMPLEXITY: ROWS, LENGTH: ROWS, DUPLICATION: ROWS, MIXED: ROWS, SAFETY: ROWS}, "base")
 
     def run_tool(self, command, current, *extra, tool=None):
         path = os.path.join(self.dir.name, "current.tsv")
@@ -316,6 +323,19 @@ class QualityRatchetTest(ScratchRepositoryCase):
         mixed = rows("mixed\ta/src/main/scala/B.scala:B.g\t3")
         head = self.commit({MIXED: mixed}, "the claim's compare-and-set\n\nDesign: the adapter's one atomic call")
         self.assert_passes(mixed, rng=f"{self.base}..{head}")
+
+    def test_a_safety_row_added_is_refused_whatever_the_trailer(self):
+        """The safety baseline (2026-12-09) only falls: a new swallowed error or partial call is fixed, or kept as a dated
+        exception row; no trailer, `Design:` included, admits one."""
+        grown = rows("swallowed-error\ta/src/main/scala/B.scala:B.g\t1", "partial-call\ta/src/main/scala/A.scala\t4",
+                     drop=("partial-call\ta/",))
+        head = self.commit({SAFETY: grown}, "swallow one\n\nDesign: no trailer admits it")
+        self.assert_fails(grown, "B.scala:B.g", "partial-call a/src/main/scala/A.scala raised 3 -> 4", rng=f"{self.base}..{head}")
+
+    def test_a_safety_key_the_exceptions_hold_is_theirs(self):
+        table = "partial-call\ta/src/main/scala/B.scala\t2026-12-09\twhy\t2\n"
+        self.commit({"test/resources/scala-mixed-exceptions.tsv": table}, "except a codec")
+        self.assert_passes(rows("partial-call\ta/src/main/scala/B.scala\t2"))
 
     def test_another_ratchets_trailer_does_not_count(self):
         grown = rows("cognitive\ta/src/main/scala/A.scala:A.f\t22", drop=("cognitive\ta/",))

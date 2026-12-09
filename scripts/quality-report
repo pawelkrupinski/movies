@@ -9,11 +9,11 @@
 #                                      then each ratchet's verdict against its baseline (scripts/ci/quality_ratchet.py)
 #   scripts/quality-report --update    the same, then the measured rows written to each baseline
 #                                      (test/resources/{complexity,length,duplication}-baseline.tsv,
-#                                      scala-mixed-baseline.tsv): every fall recorded; a rise must be committed with its
+#                                      scala-mixed-baseline.tsv, scala-safety-baseline.tsv): every fall recorded; a rise must be committed with its
 #                                      trailer (`Complexity: <why>`, `Length: <why>`, `Duplication: <why>`, `Design: <why>`)
 #   scripts/quality-report --out DIR   keep rows.tsv, report.md, effects.tsv, mixed-ranked.tsv (every mixed method,
-#                                      by module, most complex first) and explain.tsv (why each mixed, clock-reads and
-#                                      repeat-reads row counts: scripts/ratchet-explain) in DIR (default: a temporary directory)
+#                                      by module, most complex first) and explain.tsv (why each mixed, clock-reads,
+#                                      repeat-reads and safety row counts: scripts/ratchet-explain) in DIR (default: a temporary directory)
 #
 # The pre-push hook's `quality` step runs the same measure and ratchet over the pushed range.
 set -euo pipefail

@@ -302,6 +302,24 @@ must know by heart. Ratcheted (`scripts/design-rules/optional_booleans.py`; Scal
 falling; a new one needs `Design: <why>` naming the wire case, and a codec or DTO file whose whole job is the wire shape takes
 a dated row of `design-exemptions.tsv`. `scripts/ratchet-diff` shows them as `design optional-boolean`.
 
+**Errors are seen, calls are total, signatures are small** (the owner, 2026-12-09: "add ratchets and start fixing the
+code"; "keep going until all is fixed or exempted"; production Scala, `quality.Safety`). Four rules, each counted by the
+pre-push `sbt` quality step into `test/resources/scala-safety-baseline.tsv`, which only falls -- no trailer adds or raises a
+row: a new instance is fixed, or kept as a dated, specific row of `scala-mixed-exceptions.tsv` (a wire codec, or a case where
+the alternative is genuinely worse) under `Design: <why>`. (1) **No swallowed errors** (`swallowed-error`, per method): a
+catch-all arm (`case _`, `case NonFatal(_)`, `case e: Throwable`) of a `catch` or `.recover` must log at its level ("Log
+levels" below), count, rethrow, or return a value carrying the error; `Try(...).toOption` / `.getOrElse` drop it by
+construction -- use a total parse (`toIntOption`) or keep the `Try`/`Either`. (2) **No partial or unsafe calls**
+(`partial-call`, per source): `Option.get`, `.head` / `.last` / `.tail` / `.reduce`, `asInstanceOf`, `isInstanceOf`, a
+`null` literal -- match or fold, `headOption`, `Option(javaValue)`, a typed match ("callers never need isInstanceOf").
+(3) **No boolean parameters** (`boolean-parameter`, per def or constructor): a `Boolean` of a public or protected def or a
+class constructor (a case class field its own class never reads is data) becomes an enum or two methods, as "No optional
+booleans" says. (4) **At most 6 parameters** (`parameters`, per def or constructor, `using` clauses aside): group the ones
+that travel together into the value the domain already names. Good: `Try(text.toInt).toEither.left.map(Unparsable(text, _))`,
+`rows.headOption.fold(Empty)(Ranked(_))`, `def refresh(mode: RefreshMode)`. Bad: `Try(text.toInt).toOption`, `rows.head`,
+`def refresh(force: Boolean)`, a constructor of nine loose strings. `scripts/ratchet-explain <kind> <key>` lists each
+instance a row counts; a false positive gets its pair in the measures' negative fixtures first.
+
 **Extract repeated patterns at two uses, not three.** A multi-line shape written a second time — a fake repository
 inside every spec, a regex + `replaceAll` chain in two parsers, a "load fixture and feed through this client" helper,
 a worker-pool scaffold, a `NFD → strip diacritics → ł→l → lowercase` chain, a JSON-LD-block idiom — gets extracted

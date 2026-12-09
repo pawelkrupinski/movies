@@ -2,11 +2,14 @@
 # Purpose: The Scala exceptions' check (scala-mixed-exceptions.tsv): a mixed method, clock-read or repeat-read call chain or clone group kept on purpose, with its dated why and limit
 """THE SCALA MIXED EXCEPTIONS (test/resources/scala-mixed-exceptions.tsv; the owner, 2026-12-09: no frozen `mixed` or
 `clock-reads` row -- each method or call chain is fixed or a reviewed exception; 2026-12-09, extended to `repeat-reads` and
-clone groups): a `mixed` method (CLAUDE.md, "Side effects live at the leaves"), a `clock-reads` or `repeat-reads` call chain
+clone groups, and to the four safety kinds -- `swallowed-error`, `partial-call` (keyed by its source), `boolean-parameter`,
+`parameters`: "keep going until all is fixed or exempted"): a `mixed` method (CLAUDE.md, "Side effects live at the leaves"), a `clock-reads` or `repeat-reads` call chain
 (CLAUDE.md, "Read once") or a clone group (`copies`, CLAUDE.md, "Code quality ratchets") of the Scala measure kept on purpose:
 
   <mixed|clock-reads|repeat-reads><TAB><path>:<Owner.method><TAB><added YYYY-MM-DD><TAB><role>: <what it does, and why it stays><TAB><limit>
   copies<TAB><path>|<path>..<TAB><added YYYY-MM-DD><TAB><role>: <why the clone stays><TAB><limit: the group's copies>
+  <swallowed-error|boolean-parameter|parameters><TAB><path>:<Owner.method><TAB>...   (the safety kinds, quality.Safety)
+  partial-call<TAB><path><TAB><added YYYY-MM-DD><TAB><role>: <why the source keeps them><TAB><limit: its partial calls>
 
 A clone group's key is its sorted file set, the key of its duplication-baseline.tsv row; a group gaining a copy is a rise.
 
@@ -31,14 +34,18 @@ import exemptions  # noqa: E402
 from seams import tool_files  # noqa: E402
 
 EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"  # as scripts/ci/quality_ratchet.py's MIXED_EXCEPTIONS, which leaves these keys to it
-KINDS = ("mixed", "clock-reads", "repeat-reads", "copies")                           # its EXCEPTED_KINDS
+SAFETY_KINDS = ("swallowed-error", "partial-call", "boolean-parameter", "parameters")
+KINDS = ("mixed", "clock-reads", "repeat-reads", "copies") + SAFETY_KINDS  # its EXCEPTED_KINDS
 TABLE = exemptions.Table(EXCEPTIONS, trailers={"Design": KINDS}, only_kinds=KINDS,
                          standing="Mixed methods, read call chains and clone groups kept as exceptions")
-FORM = "<mixed|clock-reads|repeat-reads><TAB><path>:<Owner.method> | copies<TAB><path>|<path>..<TAB>added<TAB><role>: <why><TAB><limit>"
+FORM = ("<mixed|clock-reads|repeat-reads|swallowed-error|boolean-parameter|parameters><TAB><path>:<Owner.method> | partial-call<TAB><path>"
+        " | copies<TAB><path>|<path>..<TAB>added<TAB><role>: <why><TAB><limit>")
 
 
 def well_formed(cols: Sequence[str]) -> bool:
-    """A `copies` key is its sorted file set (two or more paths); any other kind's a `<path>:<Owner.method>`."""
+    """A `copies` key is its sorted file set (two or more paths), a `partial-call` key a source; any other kind's a `<path>:<Owner.method>`."""
+    if cols[0] == "partial-call":
+        return cols[1].endswith(".scala") and ":" not in cols[1]
     if cols[0] != "copies":
         return ":" in cols[1]
     paths = cols[1].split("|")

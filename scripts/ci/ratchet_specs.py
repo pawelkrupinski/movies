@@ -45,7 +45,7 @@ class Family:
 def _quality() -> List[Family]:
     return [Family("quality", r.baseline, r.kinds, r.spec, prefixed=False, scala=True,
                    zero_limit=("copies",) if "copies" in r.kinds else ())
-            for r in (quality_ratchet.RATCHETS[name] for name in ("complexity", "length", "duplication", "mixed"))]
+            for r in (quality_ratchet.RATCHETS[name] for name in ("complexity", "length", "duplication", "mixed", "safety"))]
 
 
 def _frozen(kinds: Tuple[str, ...]) -> Tuple[str, ...]:

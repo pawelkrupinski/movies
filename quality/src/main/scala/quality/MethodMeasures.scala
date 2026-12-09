@@ -36,7 +36,8 @@ object MethodMeasures {
 
   /** One method: where it is (`owner` its enclosing classes and objects, dotted), and what it measures. */
   final case class Method(owner: String, name: String, startLine: Int, endLine: Int, cognitive: Int, cyclomatic: Int, innerDefs: Int,
-                          dispatch: Seq[ThinDispatch.Head] = Nil, decisions: Seq[Decision] = Nil) {
+                          dispatch: Seq[ThinDispatch.Head] = Nil, decisions: Seq[Decision] = Nil,
+                          swallowed: Seq[Safety.Finding] = Nil, signature: Safety.Signature = Safety.Signature.Empty) {
     def qualifiedName: String = if (owner.isEmpty) name else s"$owner.$name"
     def lines: Int = endLine - startLine + 1
   }
@@ -46,9 +47,12 @@ object MethodMeasures {
   final case class Decision(line: Int, what: String)
 
   /** A source's methods, or why it could not be parsed. */
-  def of(path: String, text: String): Either[String, Seq[Method]] =
+  def of(path: String, text: String): Either[String, Seq[Method]] = parse(path, text).map(methods)
+
+  /** A source's tree, or why it could not be parsed. */
+  def parse(path: String, text: String): Either[String, Source] =
     Parse.parseSource(Input.VirtualFile(path, text), dialects.Scala3) match {
-      case Parsed.Success(source) => Right(methods(source))
+      case Parsed.Success(source) => Right(source)
       case error: Parsed.Error    => Left(s"$path:${error.pos.startLine + 1}: ${error.message}")
     }
 
@@ -87,7 +91,11 @@ object MethodMeasures {
     val score = new Score
     score.walk(body, 0)
     Method(owners.reverse.mkString("."), name, definition.pos.startLine + 1, definition.pos.endLine + 1,
-      score.cognitive, 1 + score.decisions.size, score.innerDefs, ThinDispatch.of(parameters(definition), body), score.decisions.toSeq)
+      score.cognitive, 1 + score.decisions.size, score.innerDefs, ThinDispatch.of(parameters(definition), body), score.decisions.toSeq,
+      Safety.swallowed(body), definition match {
+        case d: Defn.Def => Safety.signatureOf(d)
+        case _           => Safety.Signature.Empty
+      })
   }
 
   private def parameters(definition: Tree): Set[String] = definition match {
