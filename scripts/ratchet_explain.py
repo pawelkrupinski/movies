@@ -233,31 +233,50 @@ def explain(r: Request, files: Dict[str, str], baseline: str, exceptions: str) -
 FILES = {"quality": ("explain.tsv",), "coupling": ("fanouts.tsv", "datauses.tsv", "edges.tsv", "collaborators.tsv")}
 
 
-def measured(r: Request, files: Files, runner: tool_process.Runner, env: Dict[str, str], out: str) -> Optional[Dict[str, str]]:
-    """The measure's files by name: read from --from, else from `out` after the measure ran there; None (said) when it failed."""
-    if not r.source:
-        tool = MEASURES[r.measure][0]
-        done = runner.capture(tool_process.Command([os.path.join(ROOT, "scripts", tool), "--out", out], env, cwd=ROOT))
-        if done.code not in (0, 1):  # 1: the ratchet's verdict, the files are written
-            sys.stderr.write(done.stdout[-2000:] + done.stderr[-2000:])
-            print(f"{TOOL}: scripts/{tool} failed ({done.code})", file=sys.stderr)
-            return None
-    where = r.source or out
-    missing = [n for n in FILES[r.measure] if not files.is_file(os.path.join(where, n))]
-    if missing:
-        print(f"{TOOL}: {where} holds no {', '.join(missing)} (an older measure's --out?)", file=sys.stderr)
-        return None
-    return {n: files.read_text(os.path.join(where, n)) for n in FILES[r.measure]}
+MISSING = "\0missing"  # what a measure's file not there reads as
+
+
+def commands(r: Request, out: str, env: Dict[str, str]) -> List[tool_process.Command]:
+    """The measure to run into `out`: none when --from names an earlier --out."""
+    tool = os.path.join(ROOT, "scripts", MEASURES[r.measure][0])
+    return [] if r.source else [tool_process.Command([tool, "--out", out], env, cwd=ROOT)]
+
+
+def where_of(r: Request, out: str) -> str:
+    return r.source or out
+
+
+def problem(r: Request, captured: Sequence[tool_process.Captured], read: Dict[str, str], where: str) -> str:
+    """Why the measure's files cannot be explained ("" when they can): the measure failed (1 is the ratchet's verdict,
+    its files written), or a file is missing (an older measure's --out)."""
+    failed = [c for c in captured if c.code not in (0, 1)]
+    if failed:
+        tail = failed[0].stdout[-2000:] + failed[0].stderr[-2000:]
+        return f"{tail}{TOOL}: scripts/{MEASURES[r.measure][0]} failed ({failed[0].code})\n"
+    missing = [n for n, text in read.items() if text == MISSING]
+    return f"{TOOL}: {where} holds no {', '.join(missing)} (an older measure's --out?)\n" if missing else ""
+
+
+def outcome(r: Request, captured: Sequence[tool_process.Captured], read: Dict[str, str], where: str,
+            baseline: str, exceptions: str) -> Tuple[int, str, str]:
+    """The exit code, stdout and stderr of an explanation over what the measure left."""
+    said = problem(r, captured, read, where)
+    if said:
+        return 2, "", said
+    code, lines = explain(r, read, baseline, exceptions)
+    return code, "\n".join(lines) + "\n", ""
 
 
 def run(r: Request, files: Files, runner: tool_process.Runner, env: Dict[str, str]) -> int:
+    """Read (the measure run in a scratch directory, or --from), decide (outcome), write."""
     with files.scratch(f"{TOOL}-") as out:
-        read = measured(r, files, runner, env, out)
-    if read is None:
-        return 2
+        captured = [runner.capture(c) for c in commands(r, out, env)]
+        read = {n: files.read_text_or(os.path.join(where_of(r, out), n), MISSING) for n in FILES[r.measure]}
+        where = where_of(r, out)
     _, baseline, exceptions = MEASURES[r.measure]
-    code, lines = explain(r, read, files.read_text_or(baseline, ""), files.read_text_or(exceptions, ""))
-    print("\n".join(lines))
+    code, said, err = outcome(r, captured, read, where, files.read_text_or(baseline, ""), files.read_text_or(exceptions, ""))
+    sys.stdout.write(said)
+    sys.stderr.write(err)
     return code
 
 
