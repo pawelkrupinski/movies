@@ -4,8 +4,6 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
 import java.time.Instant
 
-import scala.jdk.CollectionConverters.*
-
 /** One row of `test/resources/fixtures/identity-judgements.tsv` (its columns: `scripts/ci/identity_judgements.py`): a
  *  listing (country, the venue or `*` for every venue billing the raw title, the raw title) judged right or wrong for
  *  `film`, `note` its evidence; the state, scope, film title, reason and date ride along as the file holds them. */
@@ -44,11 +42,11 @@ object LabelsTsv {
     }
 
   def read(path: Path): Seq[LabelRow] =
-    if (Files.exists(path)) parse(Files.readAllLines(path, StandardCharsets.UTF_8).asScala.toSeq) else Nil
+    parse(ReviewFiles.lines(path))
 
   /** The rows, after the comment lines the file opens with. */
   def write(path: Path, rows: Seq[LabelRow]): Unit = {
-    val preamble = if (Files.exists(path)) Files.readAllLines(path, StandardCharsets.UTF_8).asScala.toSeq.takeWhile(_.startsWith("#")) else Nil
+    val preamble = ReviewFiles.lines(path).takeWhile(_.startsWith("#"))
     Files.write(path, (preamble ++ (Header +: rows.map(_.line))).mkString("", "\n", "\n").getBytes(StandardCharsets.UTF_8)): Unit
   }
 
@@ -58,7 +56,7 @@ object LabelsTsv {
   def usedPath(path: Path): Path = path.resolveSibling(s"${path.getFileName}.used-until")
 
   def usedUntil(path: Path): Option[Instant] =
-    Option.when(Files.exists(usedPath(path)))(Instant.parse(Files.readString(usedPath(path), StandardCharsets.UTF_8).trim))
+    ReviewFiles.text(usedPath(path)).map(text => Instant.parse(text.trim))
 
   def markUsed(path: Path, until: Instant): Unit =
     Files.writeString(usedPath(path), s"$until\n", StandardCharsets.UTF_8): Unit

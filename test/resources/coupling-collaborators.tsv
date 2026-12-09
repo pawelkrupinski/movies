@@ -2295,6 +2295,7 @@ services.review.ReviewCluster	collaborator
 services.review.ReviewClusterId	data
 services.review.ReviewCollections	collaborator
 services.review.ReviewDigest	collaborator
+services.review.ReviewFiles	collaborator
 services.review.ReviewImport	data
 services.review.ReviewLabelsCli	collaborator
 services.review.ReviewMember	data

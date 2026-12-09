@@ -1,9 +1,7 @@
 package controllers
 
-import java.nio.file.Files
-
 import models.Country
-import services.review.{DigestItem, LabelRow, ReviewAnswers, ReviewDigest}
+import services.review.{DigestItem, LabelRow, ReviewAnswers, ReviewDigest, ReviewFiles}
 
 /** What the Agent-judged tab shows ([[AgentJudgedController]]): the takes awaiting the user's word
  *  ([[ReviewDigest.pending]]) of the country and kind asked for, their films named, in the agent's least sure first
@@ -18,8 +16,7 @@ final class AgentJudgedTakes(answers: ReviewAnswers, labels: ReviewLabels, cards
     val (candidates, candidatesError) =
       ReviewLabels.readReported(candidatesPath, Seq.empty[DigestItem])(ReviewDigest.readCandidates(candidatesPath))
     val cardsPath = ReviewDigest.judgeCardsPath(labels.path)
-    val (judgeCards, cardsError) =
-      if (!Files.exists(cardsPath)) ("", None) else ReviewLabels.readReported(cardsPath, "")(Files.readString(cardsPath))
+    val (judgeCards, cardsError) = ReviewLabels.readReported(cardsPath, "")(ReviewFiles.text(cardsPath).getOrElse(""))
     val wanted    = country.filterNot(_ == "all").flatMap(Country.byCode).map(_.code)
     val awaiting  = ReviewDigest.pending(labelsRead._1, candidates).filter(i => wanted.forall(_ == i.country))
     // what the counts count: the takes no answer stands for yet (one the labels file has not taken still hides its card),

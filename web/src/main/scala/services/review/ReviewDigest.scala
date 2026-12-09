@@ -1,9 +1,6 @@
 package services.review
 
-import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, Path}
-
-import scala.jdk.CollectionConverters.*
+import java.nio.file.Path
 
 import play.api.libs.json.{JsObject, Json}
 
@@ -96,9 +93,7 @@ object ReviewDigest {
       AlternativeTitle.findFirstIn(evidence).isDefined)
   }
 
-  def readCandidates(path: Path): Seq[DigestItem] =
-    if (!Files.exists(path)) Nil
-    else parseCandidates(Files.readAllLines(path, StandardCharsets.UTF_8).asScala.toSeq)
+  def readCandidates(path: Path): Seq[DigestItem] = parseCandidates(ReviewFiles.lines(path))
 
   /** The candidates of the file's `lines`: blank, comment and header lines skipped, the rest seven tab-separated fields. */
   def parseCandidates(lines: Seq[String]): Seq[DigestItem] =
