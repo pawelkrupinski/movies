@@ -169,17 +169,19 @@ class UptimeMonitor(
     notifyListeners(service, bucket)
   }
 
-  def averageMs1h(service: String): Option[Long] = averageMs(service, Some(60 * 60 * 1000L))
+  def averageMs1h(service: String, now: java.time.Instant): Option[Long] =
+    averageMs(service, Some(bucketTimestamp(now.toEpochMilli - 60 * 60 * 1000L)))
 
   def averageMsTotal(service: String): Option[Long] = averageMs(service, None)
 
-  private def averageMs(service: String, windowMs: Option[Long]): Option[Long] = {
+  /** The mean of the timed calls in the buckets from `sinceBucket` on (all of them when None). */
+  private def averageMs(service: String, sinceBucket: Option[Long]): Option[Long] = {
     val buckets = bucketStore.get(service)
     if (buckets == null) None
     else {
-      val relevant = windowMs match {
-        case Some(w) => buckets.tailMap(bucketTimestamp(clock.millis() - w)).values()
-        case None    => buckets.values()
+      val relevant = sinceBucket match {
+        case Some(since) => buckets.tailMap(since).values()
+        case None        => buckets.values()
       }
       var sum = 0L
       var cnt = 0L

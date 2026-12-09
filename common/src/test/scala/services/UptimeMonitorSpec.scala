@@ -75,16 +75,24 @@ class UptimeMonitorSpec extends AnyFlatSpec with Matchers {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     monitor.recordSuccess("TMDB", 100L)
     monitor.recordSuccess("TMDB", 300L)
-    monitor.averageMs1h("TMDB")    shouldBe Some(200L)
+    monitor.averageMs1h("TMDB", specClock.instant()) shouldBe Some(200L)
     monitor.averageMsTotal("TMDB") shouldBe Some(200L)
+  }
+
+  it should "window the 1h average on the caller's instant, not on a clock read of its own" in {
+    val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
+    monitor.recordSuccess("TMDB", 100L)
+    monitor.averageMs1h("TMDB", specClock.instant().plusSeconds(30 * 60)) shouldBe Some(100L)
+    monitor.averageMs1h("TMDB", specClock.instant().plusSeconds(2 * 60 * 60)) shouldBe None
+    monitor.averageMsTotal("TMDB") shouldBe Some(100L)
   }
 
   it should "be None when no call has been timed" in {
     val monitor = new UptimeMonitor(clock = specClock, sleep = _ => ())
     monitor.recordSuccess("TMDB")            // untimed
-    monitor.averageMs1h("TMDB")    shouldBe None
+    monitor.averageMs1h("TMDB", specClock.instant()) shouldBe None
     monitor.averageMsTotal("TMDB") shouldBe None
-    monitor.averageMs1h("never-seen") shouldBe None
+    monitor.averageMs1h("never-seen", specClock.instant()) shouldBe None
   }
 
   it should "not let untimed successes drag the average toward zero" in {

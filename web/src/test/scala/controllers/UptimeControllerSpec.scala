@@ -382,6 +382,20 @@ class UptimeControllerSpec extends AnyFlatSpec with Matchers with BeforeAndAfter
     status(controller.index(adminSession)) shouldBe OK
   }
 
+  it should "read the clock once per render, for the bars' slots and the 1h averages alike" in {
+    val clock   = _root_.tools.MutableClock(java.time.Instant.parse("2026-06-01T10:00:00Z")).movingEachReadBy(java.time.Duration.ofMinutes(20))
+    val monitor = new UptimeMonitor(clock = clock, sleep = _ => ())
+    monitor.recordSuccess("TMDB", 100L)
+    val page = new UptimeController(Helpers.stubControllerComponents(), TestAdminAction(), monitor,
+      new UptimeBars(monitor, models.Country.Poland.zone, clock), new UptimeTriage(models.Country.Poland),
+      new UptimePage(fallbackStore, closures, models.Country.Poland))
+    val before = clock.readCount
+
+    status(page.index(adminSession)) shouldBe OK
+
+    clock.readCount - before shouldBe 1
+  }
+
   // ── Gone upstream ───────────────────────────────────────────────────────────
   // Both aggregators keep advertising venues whose pages are dead: 2 of the US
   // roster's flicks.us pages and 21 of Germany's filmstarts.de ones 404 forever,

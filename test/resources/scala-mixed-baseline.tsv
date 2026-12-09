@@ -84,7 +84,6 @@ clock-reads	common/src/main/scala/services/movies/MoviesChangeCursor.scala:Movie
 clock-reads	web/src/main/scala/controllers/ImageEventController.scala:ImageEventController.imgEvent	2
 clock-reads	web/src/main/scala/controllers/OauthSignInController.scala:OauthSignInController.callback	3
 clock-reads	web/src/main/scala/controllers/SsoController.scala:SsoController.handOffTo	2
-clock-reads	web/src/main/scala/controllers/UptimeController.scala:UptimeController.index	2
 clock-reads	worker/src/main/scala/services/metrics/worker/MetricsSnapshotCache.scala:MetricsSnapshotCache.start	2
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.start	2
 clock-reads	worker/src/main/scala/services/readmodel/CardStore.scala:CardStore.rewrite	2
