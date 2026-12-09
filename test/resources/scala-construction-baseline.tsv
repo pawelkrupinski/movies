@@ -12,7 +12,6 @@ limit	construction-io	0
 construction-io	identity/src/main/scala/services/identity/CandidateGeneration.scala:CandidateGeneration	1
 construction-io	identity/src/main/scala/services/identity/PopulationMonotonicity.scala:PopulationMonotonicity.Subsets	1
 construction-io	identity/src/main/scala/services/identity/ResolveStages.scala:ResolveStages	1
-construction-io	identity/src/main/scala/services/identity/TakeReversals.scala:TakeReversals	1
 construction-io	identity/src/main/scala/services/identity/agreement/AgreementPipeline.scala:AgreementPipeline	1
 construction-io	identity/src/main/scala/services/identity/agreement/VerdictIndex.scala:VerdictIndex	1
 construction-io	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache	2

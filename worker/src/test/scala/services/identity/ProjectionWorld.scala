@@ -99,7 +99,7 @@ private[identity] final class ProjectionWorld(
     takeReports = new services.identityprojection.ProjectionTakeReports(metrics, (_, _) => (),
       new TakeChangeLines(Country.Poland, settings.CommitSha("0e41a4812")),
       new services.tmdb.TakeHistory(history, _ => Nil, "0e41a4812"),
-      new TakeReversals(clock, seed = services.tmdb.TakeHistory.reversalsHeld(history, clock.millis())), logger),
+      { val now = clock.millis(); new TakeReversals(seed = TakeReversals.Seed(services.tmdb.TakeHistory.reversalsHeld(history, now), now)) }, logger),
     metrics = metrics, clock = clock,
     scopedBetweenWhole = scopedBetweenWhole,
     unsettledSinceBoot = unsettledSinceBoot,

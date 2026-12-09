@@ -83,7 +83,7 @@ trait IdentityProjectionWiring { self: WorkerWiring =>
         takeLines   = new services.identity.TakeChangeLines(country, configuration.commit,
           listing => titleNormalizer.firedRules(listing.cinema, listing.rawTitle), takeReads),
         takeHistory = new services.tmdb.TakeHistory(identityHistory, takeReads, configuration.commit.value),
-        reversals   = new services.identity.TakeReversals(clock, seed = identityReversalsHeld()), logger = logger),
+        reversals   = new services.identity.TakeReversals(seed = identityReversalsHeld()), logger = logger),
       metrics     = metrics,
       clock       = clock,
       adopt       = identityListingIntake.adopt,

@@ -19,7 +19,7 @@ class TakeReversalsSpec extends AnyFlatSpec with Matchers {
     k => Some(ResolverDecision(if (members.isEmpty) Seq(k) else members, None, 0.9, basis, Nil)())
   private val model = decided(Basis.OwnMatch)
   private val ties  = "The Ties That Bind Us"
-  private def fresh() = { val clock = new MutableClock(Instant.parse("2026-11-05T10:00:00Z")); (clock, new TakeReversals(clock)) }
+  private def fresh() = { val clock = new MutableClock(Instant.parse("2026-11-05T10:00:00Z")); (clock, new TakeReversals()) }
 
   "take reversals" should "count a listing the next projection moves back to the film it held, an oscillation and a flip" in {
     // UK Chichester, 2026-10-14: the periodic projection's exact-top-hit own match takes the 2008 film (1460982), the
@@ -105,7 +105,7 @@ class TakeReversalsSpec extends AnyFlatSpec with Matchers {
 
   it should "forget the least recently changed listing past its capacity" in {
     val clock     = new MutableClock(Instant.parse("2026-11-05T10:00:00Z"))
-    val reversals = new TakeReversals(clock, maxHeld = 1)
+    val reversals = new TakeReversals(maxHeld = 1)
     reversals.note(Seq(change("A", Some(1), Some(2)), change("B", Some(1), Some(2))), model, clock.millis())
     reversals.note(Seq(change("A", Some(2), Some(1))), model, clock.millis()) shouldBe empty // A forgotten when B was noted
   }
@@ -113,8 +113,8 @@ class TakeReversalsSpec extends AnyFlatSpec with Matchers {
     val clock = new MutableClock(Instant.parse("2026-11-05T10:00:00Z"))
     val at    = clock.millis()
     def held(seconds: Long) = TakeReversals.Held(Some(1), Some(2), Some("model"), deploy = false, Set.empty[ListingKey].hashCode, at - seconds * 1000, 0L)
-    val reversals = new TakeReversals(clock, maxHeld = 2,
-      seed = Seq(key("Old") -> held(25 * 3600), key("A") -> held(300), key("B") -> held(200), key("C") -> held(100)))
+    val reversals = new TakeReversals(maxHeld = 2,
+      seed = TakeReversals.Seed(Seq(key("Old") -> held(25 * 3600), key("A") -> held(300), key("B") -> held(200), key("C") -> held(100)), at))
     // the next projection, the boot's first: neither an oscillation (projections apart unknown), both flips
     reversals.note(Seq("B", "C").map(change(_, Some(2), Some(1))), _ => None, clock.millis())
       .map(r => (r.change.listing.rawTitle, r.oscillation, r.flip)) shouldBe Seq(("B", false, true), ("C", false, true))

@@ -21,7 +21,7 @@ class IdentityProjectionGaugesSpec extends AnyFlatSpec with Matchers {
    *  the projection hands them over ([[TakeReversals]]). */
   private def reversing(rounds: (Seq[TakeChange], ResolverDecision.Basis)*): Seq[Seq[TakeReversals.Reversal]] = {
     val clock     = new tools.MutableClock(java.time.Instant.parse("2026-11-05T10:00:00Z"))
-    val reversals = new TakeReversals(clock)
+    val reversals = new TakeReversals()
     rounds.map { case (changes, basis) =>
       clock.advanceSeconds(6)
       reversals.note(changes, k => Some(ResolverDecision(Seq(k), None, 0.9, basis, Nil)()), clock.millis())
