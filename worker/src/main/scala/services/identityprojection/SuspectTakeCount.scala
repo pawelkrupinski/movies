@@ -49,7 +49,7 @@ final class SuspectTakeCount(venues: IdentityLookups, records: Seq[Int] => Map[I
   /** Count `resolution`'s suspect takes among `listings` (every listing it decided) and report them, on this thread. */
   def apply(resolution: Resolution, listings: Seq[Listing]): Unit = {
     val held   = recordsOf(SuspectTakeCount.agreedFilms(resolution))
-    val corpus = SuspectTakes.corpus(resolution, listings, venues, held.get)
+    val corpus = SuspectTakes.corpus(resolution, listings, venues, held.get(_))
     val year   = LocalDate.ofInstant(clock.instant(), zone).getYear
     val counted = SuspectTakeCount.counted(corpus, year, judgements)
     report(counted.counts)
@@ -108,8 +108,7 @@ object SuspectTakeCount {
   /** The first [[Named]] billings of `found`, the most venues first, one line each: "<billing> → <film> <title> (<year>)
    *  [<n> venue(s)]: <reasons>". */
   def named(found: Seq[(SuspectTakes.Take, String)]): Seq[String] =
-    found.groupBy { case (take, _) => (take.listing.rawTitle, take.film) }.toSeq.map { case ((raw, film), all) =>
-      val take   = all.head._1
+    found.groupBy { case (take, _) => (take.listing.rawTitle, take.film) }.toSeq.collect { case ((raw, film), all @ ((take, _) +: _)) =>
       val venues = all.map(_._1.listing.venue).distinct.size
       (venues, s"$raw → $film ${take.record.title} (${take.record.year.fold("?")(_.toString)}) [$venues venue(s)]: ${all.map(_._2).distinct.mkString("; ")}")
     }.sortBy { case (venues, line) => (-venues, line) }.take(Named).map(_._2)

@@ -23,10 +23,10 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
 
   "a projection's progress" should "build on nothing after a begin, keep what a refusal asks to, and count scoped periodic ones" in {
     val written = ProjectionProgress().committed(whole = true, periodic = true, counters = 7)
-    written shouldBe ProjectionProgress(ownTakes = true, last = Some(ProjectionProgress.Last(7)))
-    written.begun.last shouldBe None
-    written.begun.refused(keep = true, previous = written).last shouldBe written.last
-    written.begun.refused(keep = false, previous = written).last shouldBe None
+    written shouldBe ProjectionProgress(ownTakes = true, lastWrite = Some(ProjectionProgress.Last(7)))
+    written.begun.lastWrite shouldBe None
+    written.begun.refused(keep = true, previous = written).lastWrite shouldBe written.lastWrite
+    written.begun.refused(keep = false, previous = written).lastWrite shouldBe None
     (written.hasBuiltOn, written.begun.hasBuiltOn, written.buildsOn(7), written.buildsOn(8)) shouldBe ((true, false, true, false))
     val scoped = written.committed(whole = false, periodic = true, counters = 8)
     scoped.scopedSinceWhole shouldBe 1

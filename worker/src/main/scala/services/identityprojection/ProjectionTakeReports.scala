@@ -31,7 +31,7 @@ final class ProjectionTakeReports(metrics: IdentityProjectionMetrics, changeFeed
   private def emit(report: ProjectionTakeReports.Report, live: LiveProjectionIndex, at: Long): Unit = {
     metrics.takesChanged(report.changes)
     changeFeed(report.changes, at)
-    metrics.takesReversed(reversals.note(report.takes, report.decisions.get, at))
+    metrics.takesReversed(reversals.note(report.takes, report.decisions.get(_), at))
     report.logged.foreach(log)
     report.summary.foreach(log)
     takeHistory.kept(report.lines, live.listing, at)
