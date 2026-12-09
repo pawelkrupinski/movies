@@ -10,7 +10,7 @@ import scala.concurrent.duration.*
 /** What a run is owed at a deadline, decided over values alone. */
 class ChunkRunDeadlinesDueSpec extends AnyFlatSpec with Matchers {
   private val created = Instant.parse("2026-12-08T10:00:00Z")
-  private val run     = ChunkRun("multikino", "r1", Seq("a", "b"), created)
+  private val run     = ChunkRun("multikino", ChunkRunId("r1"), Seq("a", "b"), created)
   private val limit   = 1.hour
 
   "ChunkRunDeadlines.due" should "be complete once every expected chunk is stored, even past the deadline" in {

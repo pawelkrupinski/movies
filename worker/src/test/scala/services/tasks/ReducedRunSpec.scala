@@ -9,7 +9,7 @@ import java.time.Instant
 /** The pure reduction of a run's stored chunks: what is missing and what read incompletely decide `whole`. */
 class ReducedRunSpec extends AnyFlatSpec with Matchers {
   private val scraper = new FakeChunkedScraper(Map("a" -> Nil, "b" -> Nil))
-  private val run     = ChunkRun("multikino", "r1", Seq("a", "b"), Instant.parse("2026-12-08T10:00:00Z"))
+  private val run     = ChunkRun("multikino", ChunkRunId("r1"), Seq("a", "b"), Instant.parse("2026-12-08T10:00:00Z"))
   private val emptySlice   = CinemaMovieJson.encode(Nil)
 
   "ReducedRun.from" should "be whole when every expected chunk is stored complete" in {

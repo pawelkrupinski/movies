@@ -490,7 +490,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
   /** A store whose writes of `key` throw `times` times, then land. */
   private def failingWrites(key: String, times: Int) = new InMemoryChunkScrapeStore {
     private var left = times
-    override def storeChunk(cinema: String, runId: String, k: String, chunk: StoredChunk, now: Instant): Unit =
+    override def storeChunk(cinema: String, runId: ChunkRunId, k: String, chunk: StoredChunk, now: Instant): Unit =
       if (k == key && left > 0) { left -= 1; throw new RuntimeException("mongo blip") }
       else super.storeChunk(cinema, runId, k, chunk, now)
   }

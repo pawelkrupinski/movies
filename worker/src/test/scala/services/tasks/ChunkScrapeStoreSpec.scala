@@ -35,10 +35,10 @@ class ChunkScrapeStoreSpec extends AnyFlatSpec with Matchers {
     val s = store
     val r = s.startRun("Kino", Seq("a", "b"), now, stale).get
     s.storeChunk("Kino", r, "a", StoredChunk("VA"), now)
-    s.storeChunk("Kino", "ghost", "b", StoredChunk("VB"), now) // not the active run → ignored
+    s.storeChunk("Kino", ChunkRunId("ghost"), "b", StoredChunk("VB"), now) // not the active run → ignored
     s.storedKeys("Kino", r) shouldBe Set("a")
     s.loadChunks("Kino", r)  shouldBe Map("a" -> StoredChunk("VA"))
-    s.storedKeys("Kino", "ghost") shouldBe empty
+    s.storedKeys("Kino", ChunkRunId("ghost")) shouldBe empty
   }
 
   // A stalled attempt whose lease expired can land after its retry: its slice must not replace the retry's.
@@ -56,7 +56,7 @@ class ChunkScrapeStoreSpec extends AnyFlatSpec with Matchers {
     val s = store
     val r = s.startRun("Kino", Seq("a"), now, stale).get
     s.storeChunk("Kino", r, "a", StoredChunk("VA"), now)
-    s.completeRun("Kino", "not-this-run")
+    s.completeRun("Kino", ChunkRunId("not-this-run"))
     s.activeRun("Kino") shouldBe defined
     s.completeRun("Kino", r)
     s.activeRun("Kino") shouldBe None
@@ -68,9 +68,9 @@ class ChunkScrapeStoreSpec extends AnyFlatSpec with Matchers {
     val markerLost  = new RuntimeException("marker write failed")
     val cleanupLost = new RuntimeException("completeRun failed")
     val s = new InMemoryChunkScrapeStore {
-      override def storeChunk(cinema: String, runId: String, key: String, chunk: StoredChunk, at: Instant): Unit =
+      override def storeChunk(cinema: String, runId: ChunkRunId, key: String, chunk: StoredChunk, at: Instant): Unit =
         throw markerLost
-      override def completeRun(cinema: String, runId: String): Unit = throw cleanupLost
+      override def completeRun(cinema: String, runId: ChunkRunId): Unit = throw cleanupLost
     }
     val r = s.startRun("Kino", Seq("a"), now, stale).get
     val raised = the[RuntimeException] thrownBy s.markPlanIncomplete("Kino", r, now)

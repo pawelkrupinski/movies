@@ -87,7 +87,7 @@ class ChunkScrapePlanner(
   }
 
   /** The run `runId` just started: marked when its plan was incomplete, its deadline armed, its chunks fanned out. */
-  private def begun(scraper: ChunkedCinemaScraper, cinema: String, keys: Seq[String], planComplete: Boolean, now: Instant, runId: String): Int = {
+  private def begun(scraper: ChunkedCinemaScraper, cinema: String, keys: Seq[String], planComplete: Boolean, now: Instant, runId: ChunkRunId): Int = {
     if (!planComplete) store.markPlanIncomplete(cinema, runId, now)
     // Armed before the fan-out: a fan-out that throws part way leaves its run to the deadline's partial reduce, as
     // a chunk task the queue could not take does, not started with no timer until the hourly sweep.

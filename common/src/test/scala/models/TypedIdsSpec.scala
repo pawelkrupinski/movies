@@ -16,4 +16,5 @@ class TypedIdsSpec extends AnyFlatSpec with Matchers {
     assertTypeError("""WorkerId("pod-a-3") == "pod-a-3"""")
     assertCompiles("""WorkerId("pod-a-3") == WorkerId("pod-a-3")""")
   }
+
 }

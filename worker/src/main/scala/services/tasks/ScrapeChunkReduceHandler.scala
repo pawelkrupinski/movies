@@ -34,7 +34,7 @@ class ScrapeChunkReduceHandler(
 
   override def handle(task: Task): HandlerOutcome = {
     val cinema = task.payload.getOrElse(ChunkScrapeKeys.CinemaKey, "")
-    val runId  = task.payload.getOrElse(ChunkScrapeKeys.RunIdKey, "")
+    val runId  = ChunkRunId(task.payload.getOrElse(ChunkScrapeKeys.RunIdKey, ""))
     store.activeRun(cinema).filter(_.runId == runId) match {
       case None => Skipped // superseded/already reduced
       case Some(run) => chunkScrapers.get(cinema).fold[HandlerOutcome] { store.completeRun(cinema, runId); Done }(reduce(run, _, clock.instant()))

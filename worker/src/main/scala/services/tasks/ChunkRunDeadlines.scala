@@ -21,7 +21,7 @@ final class ChunkRunDeadlines(
 ) extends Logging {
 
   /** runIds with a deadline pending in this process, so a sweep does not arm a second. */
-  private val armed = ConcurrentHashMap.newKeySet[String]()
+  private val armed = ConcurrentHashMap.newKeySet[ChunkRunId]()
 
   /** Arm `run`'s deadline in this process, unless it already has one here. */
   def arm(run: ChunkRun, now: Instant): Unit =
@@ -38,7 +38,7 @@ final class ChunkRunDeadlines(
     } catch { case _: RejectedExecutionException => armed.remove(run.runId); () } // stopping
 
   /** The run's deadline has passed: reduce it if it is still the cinema's active run. */
-  private def atDeadline(cinema: String, runId: String): Unit =
+  private def atDeadline(cinema: String, runId: ChunkRunId): Unit =
     store.activeRun(cinema).filter(_.runId == runId).foreach(reduceIfDue(_, clock.instant()))
 
   /** Reduce every active run that is complete or past its deadline, and arm the deadline of

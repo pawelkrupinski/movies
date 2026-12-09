@@ -5,7 +5,7 @@ import java.time.Instant
 import scala.concurrent.duration.FiniteDuration
 
 /** One active chunked-scrape run for a cinema (keyed by cinema displayName). */
-case class ChunkRun(cinema: String, runId: String, expectedKeys: Seq[String], createdAt: Instant) {
+case class ChunkRun(cinema: String, runId: ChunkRunId, expectedKeys: Seq[String], createdAt: Instant) {
   def isStale(now: Instant, staleAfter: FiniteDuration): Boolean =
     createdAt.isBefore(now.minusMillis(staleAfter.toMillis))
 }
@@ -62,7 +62,7 @@ trait ChunkScrapeStore {
   /** Start a run for `cinema` over `expectedKeys`, returning its fresh runId —
    *  UNLESS an active, non-stale run already exists (then None: one run at a
    *  time). A stale (abandoned) active run is superseded by the new one. */
-  def startRun(cinema: String, expectedKeys: Seq[String], now: Instant, staleAfter: FiniteDuration): Option[String]
+  def startRun(cinema: String, expectedKeys: Seq[String], now: Instant, staleAfter: FiniteDuration): Option[ChunkRunId]
 
   /** The cinema's current active run, if any. Like every read here, THROWS when the
    *  store cannot be read: "no run" and "no chunks" are answers callers act on. */
@@ -72,26 +72,26 @@ trait ChunkScrapeStore {
    *  cinema's active run, or when a later attempt already stored the key
    *  ([[StoredChunk.replaces]]). THROWS when the write fails: a chunk or marker that
    *  silently never landed would let the run reduce as if it had. */
-  def storeChunk(cinema: String, runId: String, key: String, chunk: StoredChunk, now: Instant): Unit
+  def storeChunk(cinema: String, runId: ChunkRunId, key: String, chunk: StoredChunk, now: Instant): Unit
 
   /** The chunk keys stored so far for the run. */
-  def storedKeys(cinema: String, runId: String): Set[String]
+  def storedKeys(cinema: String, runId: ChunkRunId): Set[String]
 
   /** key -> stored slice for every stored chunk of the run. */
-  def loadChunks(cinema: String, runId: String): Map[String, StoredChunk]
+  def loadChunks(cinema: String, runId: ChunkRunId): Map[String, StoredChunk]
 
   /** Every active run — for the backstop reaper to check completeness/staleness. */
   def activeRuns(): Seq[ChunkRun]
 
   /** Finish the run: drop its chunk slices and clear the active marker. A no-op
    *  unless `runId` is still the cinema's active run. */
-  def completeRun(cinema: String, runId: String): Unit
+  def completeRun(cinema: String, runId: ChunkRunId): Unit
 
   /** Mark run `runId` as planned from an INCOMPLETE walk: a day the plan could not probe may hold films no
    *  chunk will read, so the run must not reduce as the whole listing. A run whose marker never landed
    *  would, so it is completed (abandoned) instead and the failure raised: the venue stays due and the
    *  next scrape plans afresh. */
-  final def markPlanIncomplete(cinema: String, runId: String, now: Instant): Unit =
+  final def markPlanIncomplete(cinema: String, runId: ChunkRunId, now: Instant): Unit =
     try storeChunk(cinema, runId, ChunkScrapeKeys.PlanIncomplete,
       StoredChunk(services.cinemas.common.CinemaMovieJson.encode(Nil), complete = false), now)
     catch {
@@ -114,12 +114,12 @@ class InMemoryChunkScrapeStore extends ChunkScrapeStore {
   private val byCinema = new java.util.concurrent.ConcurrentHashMap[String, State]()
   private val counter  = new java.util.concurrent.atomic.AtomicLong(0L)
 
-  def startRun(cinema: String, expectedKeys: Seq[String], now: Instant, staleAfter: FiniteDuration): Option[String] = {
-    var started = Option.empty[String]
+  def startRun(cinema: String, expectedKeys: Seq[String], now: Instant, staleAfter: FiniteDuration): Option[ChunkRunId] = {
+    var started = Option.empty[ChunkRunId]
     byCinema.compute(cinema, (_, had) =>
       if (had != null && !had.run.isStale(now, staleAfter)) had
       else {
-        val runId = s"$cinema#${counter.incrementAndGet()}"
+        val runId = ChunkRunId(s"$cinema#${counter.incrementAndGet()}")
         started = Some(runId)
         State(MongoChunkScrapeStore.toRun(tools.BsonRoundTrip(MongoChunkScrapeStore.runDoc(cinema, runId, expectedKeys, now))), Map.empty)
       })
@@ -128,7 +128,7 @@ class InMemoryChunkScrapeStore extends ChunkScrapeStore {
 
   def activeRun(cinema: String): Option[ChunkRun] = Option(byCinema.get(cinema)).map(_.run)
 
-  def storeChunk(cinema: String, runId: String, key: String, chunk: StoredChunk, now: Instant): Unit = {
+  def storeChunk(cinema: String, runId: ChunkRunId, key: String, chunk: StoredChunk, now: Instant): Unit = {
     byCinema.computeIfPresent(cinema, (_, st) =>
       if (st.run.runId == runId && st.chunks.get(key).forall(chunk.replaces))
         st.copy(chunks = st.chunks.updated(key,
@@ -137,14 +137,14 @@ class InMemoryChunkScrapeStore extends ChunkScrapeStore {
     ()
   }
 
-  def storedKeys(cinema: String, runId: String): Set[String] = loadChunks(cinema, runId).keySet
+  def storedKeys(cinema: String, runId: ChunkRunId): Set[String] = loadChunks(cinema, runId).keySet
 
-  def loadChunks(cinema: String, runId: String): Map[String, StoredChunk] =
+  def loadChunks(cinema: String, runId: ChunkRunId): Map[String, StoredChunk] =
     Option(byCinema.get(cinema)).filter(_.run.runId == runId).map(_.chunks).getOrElse(Map.empty)
 
   def activeRuns(): Seq[ChunkRun] = { import scala.jdk.CollectionConverters.*; byCinema.values.asScala.map(_.run).toVector }
 
-  def completeRun(cinema: String, runId: String): Unit = {
+  def completeRun(cinema: String, runId: ChunkRunId): Unit = {
     byCinema.computeIfPresent(cinema, (_, st) => if (st.run.runId == runId) null else st)
     ()
   }
