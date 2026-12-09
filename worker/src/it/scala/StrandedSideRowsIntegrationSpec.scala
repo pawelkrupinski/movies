@@ -1,10 +1,10 @@
 package services.movies
 
+import _root_.integration.MongoMovieStores
 import models.{Multikino, MovieRecord, Showtime, Source, SourceData}
-import modules.moviestore.{MongoMovies, MovieStoreSources, MovieStoreTuning}
+import modules.moviestore.{MongoMovies, MovieStoreTuning}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.time.LocalDateTime
 import tools.SpecClock.given
@@ -23,17 +23,11 @@ class StrandedSideRowsIntegrationSpec extends AnyFlatSpec with Matchers with too
 
   "deleteStrandedSideRows" should "remove exactly the rows whose film has no movies document" in
     tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, "stranded-side-rows") { db =>
-      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
-      val slots      = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = MongoMovieStores.screenings(db)
+      val slots      = MongoMovieStores.slots(db)
       // One id per page, so the live-id scan has to page (two films ⇒ three fetches).
       val repository = MongoMovies.repository(
-        MovieStoreSources(
-          Some(db),
-          _root_.tools.SpecClock.Pinned,
-          normalizer = titleNormalizer,
-          screenings = Some(screenings),
-          slots = Some(slots),
-          stopwatch = _root_.tools.Stopwatch.System),
+        MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned, screenings = Some(screenings), slots = Some(slots)),
         tuning = MovieStoreTuning(findAllBatchSize = 1))
       try {
         repository.enabled shouldBe true

@@ -1,5 +1,6 @@
 package services
 
+import _root_.integration.MongoMovieStores
 import services.movies.ChangeStreamId
 
 import services.tasks.WorkerId
@@ -14,8 +15,7 @@ import org.mongodb.scala.{Document, MongoDatabase, ObservableFuture, SingleObser
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import modules.moviestore.{MongoMovies, MovieStoreSources}
-import services.movies.{MongoScreeningsRepository, MongoSlotsRepository}
+import modules.moviestore.MongoMovies
 import services.readmodel.MongoReadModelRepository
 import services.sharecards.{MongoFacebookRescrapeStore, RescrapeEntry, RescrapeKind, RescrapeTarget}
 import services.tasks.{MongoChunkScrapeStore, MongoTaskQueue}
@@ -105,16 +105,10 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
 
   "the film store and its side collections" should "find, write, patch and delete a film by index" in {
     assertIndexed(plansOf("films") { db =>
-      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
-      val slots      = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = MongoMovieStores.screenings(db)
+      val slots      = MongoMovieStores.slots(db)
       val repository = MongoMovies.repository(
-        MovieStoreSources(
-          Some(db),
-          _root_.tools.MongoTtlSpecClock.Pinned,
-          screenings = Some(screenings),
-          slots = Some(slots),
-          normalizer = titleNormalizer,
-          stopwatch = _root_.tools.Stopwatch.System))
+        MongoMovieStores.sources(db, _root_.tools.MongoTtlSpecClock.Pinned, screenings = Some(screenings), slots = Some(slots)))
       val at   = LocalDateTime.of(2099, 3, 1, 18, 0)
       val shop = CinemaShowing(KinoMuranow, "belle")
       def record(title: String, tmdbId: Int, hours: Int*) = MovieRecord(tmdbId = Some(tmdbId), data = Map[Source, SourceData](

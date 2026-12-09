@@ -1,5 +1,6 @@
 package services
 
+import _root_.integration.MongoMovieStores
 import tools.SpecTimeouts
 
 import com.mongodb.event.{CommandListener, CommandStartedEvent, CommandSucceededEvent}
@@ -7,7 +8,7 @@ import models.{Showtime, SourceData}
 import org.mongodb.scala.SingleObservableFuture
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.{ListedShowtimes, MongoScreeningsRepository, MongoSlotsRepository}
+import services.movies.ListedShowtimes
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -46,8 +47,8 @@ class SideRowReplySizeIntegrationSpec extends AnyFlatSpec with Matchers with too
     val client  = tools.ListeningMongo.client(mongoTarget, replies)
     val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "side-row-replies"))
     try {
-      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
-      val slots      = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = MongoMovieStores.screenings(db)
+      val slots      = MongoMovieStores.slots(db)
       val start      = java.time.LocalDateTime.parse("2031-06-12T10:00")
       // As a wide release's rows are: a fortnight of showtimes a venue, each with its booking link (~2 KB a row).
       val listed = (1 to Venues).map { v =>
@@ -75,7 +76,7 @@ class SideRowReplySizeIntegrationSpec extends AnyFlatSpec with Matchers with too
     val client  = tools.ListeningMongo.client(mongoTarget, replies)
     val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "presale-replies"))
     try {
-      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = MongoMovieStores.screenings(db)
       val start      = java.time.LocalDateTime.parse("2031-12-17T10:00")
       // ~55 KB a row, as the widest US presale's venues: 500 showtimes each.
       val listed = (1 to 400).map { v =>
@@ -94,7 +95,7 @@ class SideRowReplySizeIntegrationSpec extends AnyFlatSpec with Matchers with too
 
   "a film's row-size estimate" should "be let go once the film has no rows left" in {
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "rowsize-forget") { db =>
-      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = MongoMovieStores.screenings(db)
       val rows = Map("Venue 1 Cinema\u241ffilm" -> ListedShowtimes(Seq(Showtime(java.time.LocalDateTime.parse("2031-06-12T10:00"), None)), None))
       Seq("deleted", "emptied", "pruned").foreach(film => screenings.replaceFilm(film, rows, _root_.tools.SpecClock.PinnedInstant))
       Seq("deleted", "emptied", "pruned").foreach(film => withClue(film)(screenings.knowsRowsOf(film) shouldBe true))

@@ -3,12 +3,10 @@ package integration
 import java.time.{Duration, Instant, LocalDateTime}
 
 import models.{KinoMuranow, MovieRecord, Multikino, Showtime, Source, SourceData}
-import modules.moviestore.{MongoMovies, MovieStoreSources}
+import modules.moviestore.MongoMovies
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.SingleCountryNormalizer.titleNormalizer
-import services.movies.{MongoScreeningsRepository, MongoSlotsRepository}
 import tools.SpecClock.given
 
 /**
@@ -25,11 +23,10 @@ class WriteStampedOnceIntegrationSpec extends AnyFlatSpec with Matchers with Bef
   override protected def afterAll(): Unit = { isolatedDb.drop(); super.afterAll() }
 
   private val clock      = new tools.MutableClock(Instant.parse("2026-09-07T10:00:00Z")).movingEachReadBy(Duration.ofSeconds(1))
-  private val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
-  private val slots      = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+  private val screenings = MongoMovieStores.screenings(db)
+  private val slots      = MongoMovieStores.slots(db)
   private val repository = MongoMovies.repository(
-    MovieStoreSources(Some(db), clock, screenings = Some(screenings), slots = Some(slots), normalizer = titleNormalizer,
-      stopwatch = _root_.tools.Stopwatch.System))
+    MongoMovieStores.sources(db, clock, screenings = Some(screenings), slots = Some(slots)))
 
   private val title = "__write-stamped-once-sentinel__"
   private val year  = Some(2026)

@@ -1,5 +1,6 @@
 package services
 
+import _root_.integration.MongoMovieStores
 import tools.SpecTimeouts
 
 import com.mongodb.event.{CommandListener, CommandStartedEvent, CommandSucceededEvent}
@@ -7,7 +8,7 @@ import models.Showtime
 import org.mongodb.scala.SingleObservableFuture
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.{ChangeStreamDemand, ListedShowtimes, MongoScreeningsRepository}
+import services.movies.{ChangeStreamDemand, ListedShowtimes}
 
 import java.util.concurrent.atomic.{AtomicInteger, AtomicLong}
 import scala.concurrent.Await
@@ -41,7 +42,7 @@ class ChangeStreamReplySizeIntegrationSpec extends AnyFlatSpec with Matchers wit
     val client = tools.ListeningMongo.client(mongoTarget, new Replies)
     val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "stream-replies"))
     try {
-      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = MongoMovieStores.screenings(db)
       val seen   = new AtomicInteger
       val demand = new ChangeStreamDemand(ChangeStreamDemand.DefaultWindow)
       val handle = screenings.watchApplied((_, applied) => { seen.incrementAndGet(); applied(); demand.applied() }, demand).get

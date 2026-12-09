@@ -52,7 +52,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     // US "SEVENTEEN World Tour 'NEW_'" ×391: IMDb alone holds the 2026 tour film, at venue after venue
     val tour    = Film("Seventeen World Tour (New_)", None, Nil, Some(2026), None, None, None, None)
     val imdb    = Map(VoterFamily.Imdb -> new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt46658626" -> SourceRecord(tour, Map("imdb" -> "tt46658626"))))) ++
-      Seq(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes).map(family => family -> new HeldFamilyAnswers(family, Map.empty))
+      HeldFamilyAnswers.silentIn(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
     def decided(title: String, venues: Seq[models.Cinema], rules: services.identity.agreement.UnifiedRules) = {
       val listings = venues.map(venue => listing(venue, title))
       val model = ModelResolution.of(ResolverDecision(listings.map(_.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)())
@@ -84,7 +84,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
       VoterFamily.Metacritic     -> new HeldFamilyAnswers(VoterFamily.Metacritic, Map("seventeen-world-tour-new" -> record)),
       VoterFamily.RottenTomatoes -> new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map("seventeen_world_tour_new" -> record)),
       VoterFamily.Imdb           -> new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt46658626" -> record))) ++
-      Seq(VoterFamily.Wiki, VoterFamily.Filmweb).map(family => family -> new HeldFamilyAnswers(family, Map.empty))
+      HeldFamilyAnswers.silentIn(VoterFamily.Wiki, VoterFamily.Filmweb)
     val listings = Seq(KinoMuza, models.Multikino, models.KinoPalacowe).map(venue => listing(venue, "SEVENTEEN World Tour 'NEW_'"))
     val model = ModelResolution.of(ResolverDecision(listings.map(_.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)())
     def decided(families: Map[VoterFamily, FamilyAnswers]) =
@@ -105,7 +105,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
   it should "read the fill again once TMDB answers what it could not, never keeping a verdict decided blind" in {
     val tour     = Film("Seventeen World Tour (New_)", None, Nil, Some(2026), None, None, None, None)
     val families = Map(VoterFamily.Imdb -> new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt46658626" -> SourceRecord(tour, Map("imdb" -> "tt46658626"))))) ++
-      Seq(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes).map(family => family -> new HeldFamilyAnswers(family, Map.empty))
+      HeldFamilyAnswers.silentIn(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
     var answered = false
     val tmdb = new services.identity.TmdbOnlyLookups(searches = _ => if (answered) Answer.Known(Nil) else Answer.Unknown, films = _ => Answer.Known(None))
     val listings = Seq(KinoMuza, models.Multikino, models.KinoPalacowe).map(venue => listing(venue, "SEVENTEEN World Tour 'NEW_'"))
@@ -131,7 +131,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
   private final class BlindFill {
     val tour     = Film("Seventeen World Tour (New_)", None, Nil, Some(2026), None, None, None, None)
     val families = Map(VoterFamily.Imdb -> new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt46658626" -> SourceRecord(tour, Map("imdb" -> "tt46658626"))))) ++
-      Seq(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes).map(family => family -> new HeldFamilyAnswers(family, Map.empty))
+      HeldFamilyAnswers.silentIn(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
     var answered, attempted, givenUp = false
     var searched = 0
     val tmdb = new services.identity.TmdbOnlyLookups(searches = _ => { searched += 1; if (answered) Answer.Known(Nil) else Answer.Unknown }, films = _ => Answer.Known(None))
@@ -191,7 +191,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
   it should "decide a kept verdict again when the year turns, as a whole resolve in the new year would" in {
     val tour     = Film("Seventeen World Tour (New_)", None, Nil, Some(2025), None, None, None, None)
     val families = Map(VoterFamily.Imdb -> new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt46658626" -> SourceRecord(tour, Map("imdb" -> "tt46658626"))))) ++
-      Seq(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes).map(family => family -> new HeldFamilyAnswers(family, Map.empty))
+      HeldFamilyAnswers.silentIn(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
     val listings = Seq(KinoMuza, models.Multikino, models.KinoPalacowe).map(venue => listing(venue, "SEVENTEEN World Tour 'NEW_'"))
     val model = ModelResolution.of(ResolverDecision(listings.map(_.key), None, 0.2, ResolverDecision.Basis.BelowThreshold, Nil)())
     var now   = java.time.Instant.parse("2026-12-31T12:00:00Z")
@@ -288,7 +288,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
       def film(tmdbId: Int) = Answer.Known(records.get(tmdbId))
       override def cast(tmdbId: Int) = Answer.Known(castOf(tmdbId))
     }
-    val families = Seq(VoterFamily.Imdb, VoterFamily.Wiki).map(family => family -> new HeldFamilyAnswers(family, Map.empty)).toMap
+    val families = HeldFamilyAnswers.silentIn(VoterFamily.Imdb, VoterFamily.Wiki)
     def decided(one: Listing, lookups: IdentityLookups, rules: services.identity.agreement.UnifiedRules = services.identity.agreement.UnifiedRules.resolver) = {
       val model = ModelResolution.of(ResolverDecision(Seq(one.key), None, 0.3, ResolverDecision.Basis.BelowThreshold, Nil)())
       AgreementStageFixture(families, lookups, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), new InMemoryAgreementVerdicts,
@@ -440,8 +440,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
 
   it should "count the model's own best TMDB candidate as a voter beside two families, by its record's facts" in {
     // IMDb and Wikidata take "Klondike"; the model weighed TMDB's 913760 best, below every rule's cut (no lean, no IMDb id)
-    val two = agreeing().view.filterKeys(Set(VoterFamily.Imdb, VoterFamily.Wiki)).toMap ++ Map(
-      VoterFamily.Filmweb -> new HeldFamilyAnswers(VoterFamily.Filmweb, Map.empty), VoterFamily.RottenTomatoes -> new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map.empty))
+    val two = agreeing().view.filterKeys(Set(VoterFamily.Imdb, VoterFamily.Wiki)).toMap ++ HeldFamilyAnswers.silentIn(VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
     val tmdb = new services.identity.TmdbOnlyLookups(searches = _ => Answer.Known(Nil), films = tmdbId => Answer.Known(Option.when(tmdbId == 913760)(klondike)))
     def decided(candidate: Option[ResolverDecision.Leaning]) = {
       val model = resolution.copy(decisions = resolution.decisions.updated(0,
@@ -460,8 +459,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     // read through the venues' the vote linked to no pick by its facts, and prod kept 26 takes a whole resolve made
     // (2026-10-27: DE "Rental Family" ×9, "Dolly" ×9, PL "Ice Cream Man" ×4, …), each verdict's receipt reading the
     // vote's record as unknown
-    val two = agreeing().view.filterKeys(Set(VoterFamily.Imdb, VoterFamily.Wiki)).toMap ++ Map(
-      VoterFamily.Filmweb -> new HeldFamilyAnswers(VoterFamily.Filmweb, Map.empty), VoterFamily.RottenTomatoes -> new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map.empty))
+    val two = agreeing().view.filterKeys(Set(VoterFamily.Imdb, VoterFamily.Wiki)).toMap ++ HeldFamilyAnswers.silentIn(VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
     val tmdb = new services.identity.TmdbOnlyLookups(searches = _ => Answer.Known(Nil), films = tmdbId => Answer.Known(Option.when(tmdbId == 913760)(klondike)))
     val model = resolution.copy(decisions = resolution.decisions.updated(0,
       ResolverDecision(Seq(bare.key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil, candidate = Some(ResolverDecision.Leaning(913760, 0)))()))
@@ -480,8 +478,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
   // its reads, so the record's filing never reopened it. A verdict is a cache of everything it read: the record filed
   // reopens it, and it comes to what a resolve with the record there from the start comes to
   it should "decide a kept verdict again once the record of the film TMDB leans to is filed, as if it had been there all along" in {
-    val two = agreeing().view.filterKeys(Set(VoterFamily.Imdb, VoterFamily.Wiki)).toMap ++ Map(
-      VoterFamily.Filmweb -> new HeldFamilyAnswers(VoterFamily.Filmweb, Map.empty), VoterFamily.RottenTomatoes -> new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map.empty))
+    val two = agreeing().view.filterKeys(Set(VoterFamily.Imdb, VoterFamily.Wiki)).toMap ++ HeldFamilyAnswers.silentIn(VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
     var filed = false
     val tmdb = new services.identity.TmdbOnlyLookups(searches = _ => Answer.Known(Nil), films = tmdbId => if (!filed) Answer.Unknown else Answer.Known(Option.when(tmdbId == 913760)(klondike)))
     val model = resolution.copy(decisions = resolution.decisions.updated(0,
@@ -504,7 +501,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     // PL "The Taxidermist | Splat!FilmFest": IMDb alone takes it; the venue's page, not its listing, credits Paulo Nascimento, 99 min
     val undated = listing(KinoMuza, "Klondike")
     val alone   = Map(VoterFamily.Imdb -> agreeing()(VoterFamily.Imdb)) ++
-      Seq(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes).map(family => family -> new HeldFamilyAnswers(family, Map.empty))
+      HeldFamilyAnswers.silentIn(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
     def page(facts: Option[services.identity.vocabulary.DetailFacts]) = new services.identity.IdentityLookups {
       def hasDetail(listing: services.identity.measures.Listing): Boolean = facts.isDefined
       def detail(listing: services.identity.measures.Listing) = Answer.Known(facts)
@@ -527,7 +524,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     // year and director it states are that entry's, so they corroborate as a feed's facts do, never as the venue's own
     val flicks  = listing(KinoMuza, "Klondike").copy(page = Some("https://www.flicks.co.uk/movie/klondike/"))
     val alone   = Map(VoterFamily.Imdb -> agreeing()(VoterFamily.Imdb)) ++
-      Seq(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes).map(family => family -> new HeldFamilyAnswers(family, Map.empty))
+      HeldFamilyAnswers.silentIn(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
     val page = new services.identity.IdentityLookups {
       def hasDetail(listing: services.identity.measures.Listing): Boolean = true
       def detail(listing: services.identity.measures.Listing) = Answer.Known(Some(services.identity.vocabulary.DetailFacts(Some(2022), Seq("Maryna Er Gorbach"), Some(100), None)))
@@ -873,7 +870,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val verdicts = new InMemoryAgreementVerdicts
     AgreementStageFixture(agreeing(), NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(913760)), verdicts,
       clock = _root_.tools.SpecClock.Pinned).apply(resolution, listingOf, version = 1)
-    val dissent = agreeing() ++ Seq(VoterFamily.Filmweb, VoterFamily.RottenTomatoes).map(family => family -> new HeldFamilyAnswers(family, Map.empty))
+    val dissent = agreeing() ++ HeldFamilyAnswers.silentIn(VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
     val again = AgreementStageFixture(dissent, NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(913760)), verdicts,
       clock = _root_.tools.SpecClock.Pinned, backfillPerApply = 0)
     again.apply(resolution, listingOf, version = 1)
@@ -886,7 +883,7 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val verdicts = new InMemoryAgreementVerdicts
     AgreementStageFixture(agreeing(), NoVenueDetails, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(Some(913760)), verdicts, clock = _root_.tools.SpecClock.Pinned)
       .apply(resolution, listingOf, version = 1)
-    val dissent = agreeing() ++ Seq(VoterFamily.Filmweb, VoterFamily.RottenTomatoes).map(family => family -> new HeldFamilyAnswers(family, Map.empty))
+    val dissent = agreeing() ++ HeldFamilyAnswers.silentIn(VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
     // Filmweb's and RT's answers refiled after the first apply (version 1 → 2): only a verdict that read them is decided again.
     var filed = false
     val refiled = new AnswerChanges {

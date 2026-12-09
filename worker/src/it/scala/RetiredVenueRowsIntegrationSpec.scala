@@ -1,5 +1,6 @@
 package services.movies
 
+import _root_.integration.MongoMovieStores
 import tools.SpecTimeouts
 
 import models.{CinemaShowing, Country, KinoEtiuda, KinoMiescisko, KinoOOK, KinoStarowka, KinoWawrzyn, Showtime, SourceData}
@@ -27,8 +28,8 @@ class RetiredVenueRowsIntegrationSpec extends AnyFlatSpec with Matchers with too
 
   "RetiredVenueRows.sweep" should "remove exactly the rows of a venue the roster no longer lists" in
     tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, "retired-venue-rows") { db =>
-      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
-      val slots      = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = MongoMovieStores.screenings(db)
+      val slots      = MongoMovieStores.slots(db)
       // The rows are written now, as the real clock's rows are: the sweep's grace period is judged against them.
       val written = java.time.Clock.systemUTC().instant()
       def seed(filmId: String, slotKey: String): Unit = {

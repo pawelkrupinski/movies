@@ -85,7 +85,7 @@ class OneVersionPerApplySpec extends AnyFlatSpec with Matchers {
       def candidates(query: CandidateQuery) = Answer.Unknown
       def film(tmdbId: Int) = Answer.Unknown
     }
-    val families = Seq(VoterFamily.Imdb, VoterFamily.Wiki).map(family => family -> new HeldFamilyAnswers(family, Map.empty)).toMap
+    val families = HeldFamilyAnswers.silentIn(VoterFamily.Imdb, VoterFamily.Wiki)
     val stage = AgreementStageFixture(families, venues, SingleCountryNormalizer.titleNormalizer, IdentityCalibration.resolver,
       tmdbOf = _ => Answer.Known(None), new InMemoryAgreementVerdicts, clock = _root_.tools.SpecClock.Pinned, tmdb = Some(tmdb))
     val model = ModelResolution.of(ResolverDecision(Seq(lalka.key), None, 0.3, ResolverDecision.Basis.BelowThreshold, Nil)())

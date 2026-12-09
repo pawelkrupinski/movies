@@ -10,7 +10,7 @@ import models.{CityScreening, MovieRecord, ResolvedMovie, ResolvedRatings, Showt
 import org.mongodb.scala.{Document, MongoDatabase, SingleObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import modules.moviestore.{MongoMovies, MovieStoreSources, MovieStoreTuning}
+import modules.moviestore.{MongoMovies, MovieStoreTuning}
 import services.movies.{ChangeStreamDemand, MongoScreeningsRepository, MongoSlotsRepository}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.readmodel.MongoReadModelRepository
@@ -49,20 +49,12 @@ class ChangeStreamMalformedDocumentIntegrationSpec extends AnyFlatSpec with Matc
   "the movies change stream" should "deliver a valid write after a movies document it cannot decode" in
     survives("movies") { (db, failures) => seen =>
       val repo = MongoMovies.watched(
-        MovieStoreSources(
-          Some(db),
-          _root_.tools.SpecClock.Pinned,
-          normalizer = titleNormalizer,
-          stopwatch = _root_.tools.Stopwatch.System),
+        MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned),
         tuning = MovieStoreTuning(decodeFailures = failures))
       repo.watchChanges(r => seen(r.id.value), _ => ()).get
     } { db =>
       val repo = MongoMovies.watched(
-        MovieStoreSources(
-          Some(db),
-          _root_.tools.SpecClock.Pinned,
-          normalizer = titleNormalizer,
-          stopwatch = _root_.tools.Stopwatch.System))
+        MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned))
       n => { repo.upsert(s"Valid $n", Some(2026), MovieRecord()); StoredMovieRecord.keyFor(s"Valid $n", Some(2026), titleNormalizer) }
     }(undecodableFilm)
 
@@ -70,7 +62,7 @@ class ChangeStreamMalformedDocumentIntegrationSpec extends AnyFlatSpec with Matc
     survives("screenings") { (db, failures) => seen =>
       new MongoScreeningsRepository(Some(db), decodeFailures = failures, stopwatch = _root_.tools.Stopwatch.System).watchApplied((filmId, applied) => { seen(filmId); applied() }, ChangeStreamDemand.unbounded).get
     } { db =>
-      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = MongoMovieStores.screenings(db)
       n => { screenings.upsertSlot(s"film$n", "Cinema", ListedShowtimes(Seq(Showtime(java.time.LocalDateTime.of(2099, 1, 1, 10, 0), None)), None), _root_.tools.SpecClock.PinnedInstant); s"film$n" }
     }(Document("_id" -> "__malformed__"))
 
@@ -78,7 +70,7 @@ class ChangeStreamMalformedDocumentIntegrationSpec extends AnyFlatSpec with Matc
     survives("movie_slots") { (db, failures) => seen =>
       new MongoSlotsRepository(Some(db), decodeFailures = failures, stopwatch = _root_.tools.Stopwatch.System).watchApplied((filmId, applied) => { seen(filmId); applied() }, ChangeStreamDemand.unbounded).get
     } { db =>
-      val slots = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      val slots = MongoMovieStores.slots(db)
       n => { slots.upsertSlot(s"film$n", "Cinema", SourceData(title = Some(s"Valid $n")), _root_.tools.SpecClock.PinnedInstant); s"film$n" }
     }(Document("_id" -> "__malformed__"))
 

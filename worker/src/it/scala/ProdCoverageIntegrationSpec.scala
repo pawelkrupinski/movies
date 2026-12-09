@@ -11,7 +11,6 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import modules.moviestore.{MongoMovies, MovieStoreSources}
-import services.movies.{MongoScreeningsRepository, MongoSlotsRepository}
 import tools.ProdCoverage
 
 import java.time.{Instant, LocalDateTime, ZoneOffset}
@@ -55,8 +54,8 @@ class ProdCoverageIntegrationSpec extends AnyFlatSpec with Matchers with BeforeA
       clock = java.time.Clock.systemUTC(),
       normalizer = titleNormalizer,
       stopwatch = _root_.tools.Stopwatch.System))
-  private val slots      = new MongoSlotsRepository(Some(database), stopwatch = _root_.tools.Stopwatch.System)
-  private val screenings = new MongoScreeningsRepository(Some(database), stopwatch = _root_.tools.Stopwatch.System)
+  private val slots      = MongoMovieStores.slots(database)
+  private val screenings = MongoMovieStores.screenings(database)
 
   /** Two films, identical in every way that matters except WHERE their cinema slot is
    *  stored: one migrated to `movie_slots`, one still embedded on the row. */

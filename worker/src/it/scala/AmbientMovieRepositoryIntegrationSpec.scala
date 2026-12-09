@@ -1,12 +1,12 @@
 package scripts
 
+import _root_.integration.MongoMovieStores
 import models.FilmId
 
 import models.{Multikino, MovieRecord, Showtime, Source, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import modules.moviestore.{MongoMovies, MovieStoreSources}
-import services.movies.{MongoScreeningsRepository, MongoSlotsRepository}
+import modules.moviestore.MongoMovies
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import tools.SpecClock.given
 
@@ -23,13 +23,7 @@ class AmbientMovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers wi
   "AmbientMovieRepository" should "read a film's title, slots and showtimes as the worker's split store wrote them" in {
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "ambient-movie-repository") { db =>
       val worker = MongoMovies.repository(
-        MovieStoreSources(
-          Some(db),
-          _root_.tools.SpecClock.Pinned,
-          screenings = Some(new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
-          slots = Some(new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
-          normalizer = titleNormalizer,
-          stopwatch = _root_.tools.Stopwatch.System))
+        MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned, screenings = Some(MongoMovieStores.screenings(db)), slots = Some(MongoMovieStores.slots(db))))
       worker.upsert("Anora", Some(2024), MovieRecord(tmdbId = Some(1064213), data = Map[Source, SourceData](
         Multikino -> SourceData(title = Some("Anora"), filmUrl = Some("https://mk/anora"), showtimes = Seq(Showtime(when, None))))))
       val id: FilmId = worker.findAll().head.id

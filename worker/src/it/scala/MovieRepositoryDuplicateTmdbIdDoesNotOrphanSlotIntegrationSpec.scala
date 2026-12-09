@@ -8,8 +8,7 @@ import models.{MovieRecord, SourceData, Tmdb}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import modules.moviestore.{MongoMovies, MovieStoreSources}
-import services.movies.{MongoScreeningsRepository, MongoSlotsRepository}
+import modules.moviestore.MongoMovies
 import tools.SpecClock.given
 
 /**
@@ -37,15 +36,9 @@ class MovieRepositoryDuplicateTmdbIdDoesNotOrphanSlotIntegrationSpec extends Any
     super.afterAll()
   }
 
-  private val slots = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+  private val slots = MongoMovieStores.slots(db)
   private val repository = MongoMovies.repository(
-    MovieStoreSources(
-      Some(db),
-      _root_.tools.SpecClock.Pinned,
-      screenings = Some(new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
-      slots      = Some(slots),
-      normalizer = titleNormalizer,
-      stopwatch = _root_.tools.Stopwatch.System))
+    MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned, screenings = Some(MongoMovieStores.screenings(db)), slots      = Some(slots)))
 
   private val titleA = "__dup-tmdbid-sentinel-a__"
   private val titleB = "__dup-tmdbid-sentinel-b__"

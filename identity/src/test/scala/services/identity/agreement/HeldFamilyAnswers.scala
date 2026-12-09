@@ -23,8 +23,11 @@ final class HeldFamilyAnswers(val family: VoterFamily, records: Map[String, Sour
 
 object HeldFamilyAnswers {
   /** Every family holding nothing: each search finds no film and each record is none. */
-  def silent: Map[VoterFamily, FamilyAnswers] =
-    VoterFamily.values.map(family => family -> new HeldFamilyAnswers(family, Map.empty)).toMap
+  def silent: Map[VoterFamily, FamilyAnswers] = silentIn(VoterFamily.values.toSeq*)
+
+  /** Just `families`, each holding nothing. */
+  def silentIn(families: VoterFamily*): Map[VoterFamily, HeldFamilyAnswers] =
+    families.map(family => family -> new HeldFamilyAnswers(family, Map.empty)).toMap
 }
 
 /** The posters' hashes held: a venue poster or a film not held is not hashed yet; one `unreadable` was given up on (filed

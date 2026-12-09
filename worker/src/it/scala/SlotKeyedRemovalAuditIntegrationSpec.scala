@@ -1,11 +1,12 @@
 package services
 
+import _root_.integration.MongoMovieStores
 import ch.qos.logback.classic.Level
 import models.{Showtime, SourceData}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.{ListedShowtimes, MongoScreeningsRepository, MongoSlotsRepository, RemovalAudit, SlotKeyedRows}
+import services.movies.{ListedShowtimes, RemovalAudit, SlotKeyedRows}
 import _root_.tools.{IsolatedMongoDatabase, LogCapture}
 
 import java.time.LocalDateTime
@@ -29,14 +30,14 @@ class SlotKeyedRemovalAuditIntegrationSpec extends AnyFlatSpec with Matchers wit
   private final case class Store(rows: SlotKeyedRows, writeBoth: String => Unit, keepHelios: String => Unit)
 
   private lazy val screenings = {
-    val store = new MongoScreeningsRepository(Some(isolatedDatabase.database), stopwatch = _root_.tools.Stopwatch.System)
+    val store = MongoMovieStores.screenings(isolatedDatabase.database)
     val row   = ListedShowtimes(Seq(showtime), None)
     Store(store, film => { store.replaceFilm(film, Map("Helios" -> row, "Multikino" -> row), _root_.tools.SpecClock.PinnedInstant); () },
       film => { store.replaceFilm(film, Map("Helios" -> row), _root_.tools.SpecClock.PinnedInstant); () })
   }
 
   private lazy val slots = {
-    val store = new MongoSlotsRepository(Some(isolatedDatabase.database), stopwatch = _root_.tools.Stopwatch.System)
+    val store = MongoMovieStores.slots(isolatedDatabase.database)
     val slot  = SourceData(title = Some("Film"), rawTitle = Some("Film"), showtimes = Seq(showtime))
     Store(store, film => { store.replaceFilm(film, Map("Helios" -> slot, "Multikino" -> slot), _root_.tools.SpecClock.PinnedInstant); () },
       film => { store.replaceFilm(film, Map("Helios" -> slot), _root_.tools.SpecClock.PinnedInstant); () })

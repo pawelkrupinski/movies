@@ -2,9 +2,8 @@ package integration
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.SingleCountryNormalizer.titleNormalizer
-import modules.moviestore.{MongoMovies, MovieStoreSources}
-import services.movies.{CountingScreeningsRepository, CountingSlotsRepository, MongoMovieRepository, MongoScreeningsRepository, MongoSlotsRepository, ProjectedPatchCheck, HydratedMovieCache}
+import modules.moviestore.MongoMovies
+import services.movies.{CountingScreeningsRepository, CountingSlotsRepository, MongoMovieRepository, ProjectedPatchCheck, HydratedMovieCache}
 
 /** [[ProjectedPatchCheck]] over Mongo: a projected film's patch lands every screening, slot row and field a whole write
  *  would, without reading the film back. Requires MONGODB_URI; skips otherwise. */
@@ -19,16 +18,10 @@ class ProjectedPatchIntegrationSpec extends AnyFlatSpec with Matchers with tools
         val opened    = scala.collection.mutable.ListBuffer.empty[MongoMovieRepository]
         def world(): ProjectedPatchCheck.World = {
           val db         = databases.dequeue()
-          val screenings = new CountingScreeningsRepository(new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System))
-          val slots      = new CountingSlotsRepository(new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System))
+          val screenings = new CountingScreeningsRepository(MongoMovieStores.screenings(db))
+          val slots      = new CountingSlotsRepository(MongoMovieStores.slots(db))
           val repository = MongoMovies.watched(
-            MovieStoreSources(
-              Some(db),
-              _root_.tools.SpecClock.Pinned,
-              screenings = Some(screenings),
-              slots = Some(slots),
-              normalizer = titleNormalizer,
-              stopwatch = _root_.tools.Stopwatch.System))
+            MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned, screenings = Some(screenings), slots = Some(slots)))
           opened += repository
           ProjectedPatchCheck.World(HydratedMovieCache.over(repository),
             repository, screenings, slots)

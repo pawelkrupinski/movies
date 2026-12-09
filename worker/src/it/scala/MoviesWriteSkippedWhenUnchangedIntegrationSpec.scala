@@ -13,8 +13,8 @@ import org.mongodb.scala.{Document, Observer, SingleObservableFuture, Subscripti
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import modules.moviestore.{MongoMovies, MovieStoreSources}
-import services.movies.{MongoScreeningsRepository, MongoSlotsRepository, WriteOutcome}
+import modules.moviestore.MongoMovies
+import services.movies.WriteOutcome
 
 import java.util.concurrent.{LinkedBlockingQueue, TimeUnit}
 import scala.concurrent.Await
@@ -58,13 +58,7 @@ class MoviesWriteSkippedWhenUnchangedIntegrationSpec extends AnyFlatSpec with Ma
   }
 
   private val repository = MongoMovies.repository(
-    MovieStoreSources(
-      Some(db),
-      java.time.Clock.systemUTC(),
-      screenings = Some(new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
-      slots      = Some(new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
-      normalizer = titleNormalizer,
-      stopwatch = _root_.tools.Stopwatch.System))
+    MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(MongoMovieStores.screenings(db)), slots      = Some(MongoMovieStores.slots(db))))
 
   private val title = "__movies-write-skip-sentinel__"
   private val year  = Some(2026)

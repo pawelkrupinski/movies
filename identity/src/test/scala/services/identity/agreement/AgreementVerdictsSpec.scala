@@ -102,7 +102,7 @@ class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest
     val normalizer = services.movies.SingleCountryNormalizer.titleNormalizer
     val tour     = Film("Seventeen World Tour (New_)", None, Nil, Some(2026), None, None, None, None)
     val families = Map[VoterFamily, FamilyAnswers](VoterFamily.Imdb -> new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt46658626" -> SourceRecord(tour, Map("imdb" -> "tt46658626"))))) ++
-      Seq(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes).map(family => family -> new HeldFamilyAnswers(family, Map.empty))
+      HeldFamilyAnswers.silentIn(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
     val listings = Seq(models.KinoMuza, models.Multikino, models.KinoPalacowe).map(services.identity.FilmTable.listing(_, "SEVENTEEN World Tour 'NEW_'"))
     val model = services.identity.measures.Resolution(Seq(services.identity.measures.ResolverDecision(listings.map(_.key), None, 0.2,
       services.identity.measures.ResolverDecision.Basis.BelowThreshold, Nil)()), listings.size, listings.map(_.key -> 0).toMap, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)

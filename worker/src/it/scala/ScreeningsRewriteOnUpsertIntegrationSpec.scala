@@ -7,8 +7,8 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 import models.{KinoMuranow, Multikino, MovieRecord, Showtime, Source, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import modules.moviestore.{MongoMovies, MovieStoreSources}
-import services.movies.{CountingScreeningsRepository, CountingSlotsRepository, MongoScreeningsRepository, MongoSlotsRepository}
+import modules.moviestore.MongoMovies
+import services.movies.{CountingScreeningsRepository, CountingSlotsRepository}
 import tools.SpecClock.given
 
 /**
@@ -55,15 +55,9 @@ class ScreeningsRewriteOnUpsertIntegrationSpec extends AnyFlatSpec with Matchers
 
   it should "not rewrite a film's screenings when the upsert leaves its showtimes unchanged" in
     tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, CorpusSuite) { db =>
-    val counting   = new CountingScreeningsRepository(new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System))
+    val counting   = new CountingScreeningsRepository(MongoMovieStores.screenings(db))
     val repository = MongoMovies.watched(
-      MovieStoreSources(
-        Some(db),
-        java.time.Clock.systemUTC(),
-        screenings = Some(counting),
-        slots = Some(new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
-        normalizer = titleNormalizer,
-        stopwatch = _root_.tools.Stopwatch.System))
+      MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(counting), slots = Some(MongoMovieStores.slots(db))))
     val id         = StoredMovieRecord.keyFor(title, year, titleNormalizer)
     val record     = recordShowing(when)
     try {
@@ -107,16 +101,10 @@ class ScreeningsRewriteOnUpsertIntegrationSpec extends AnyFlatSpec with Matchers
   // `foreachRecordWithoutShowtimes` is the wrong tool and this asserts the slots are read.
   it should "prune the read model without reading a single showtime" in
     tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, CorpusSuite) { db =>
-    val counting   = new CountingScreeningsRepository(new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System))
-    val countSlots = new CountingSlotsRepository(new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System))
+    val counting   = new CountingScreeningsRepository(MongoMovieStores.screenings(db))
+    val countSlots = new CountingSlotsRepository(MongoMovieStores.slots(db))
     val repository = MongoMovies.watched(
-      MovieStoreSources(
-        Some(db),
-        java.time.Clock.systemUTC(),
-        screenings = Some(counting),
-        slots = Some(countSlots),
-        normalizer = titleNormalizer,
-        stopwatch = _root_.tools.Stopwatch.System))
+      MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(counting), slots = Some(countSlots)))
     val readModel  = new services.readmodel.MongoReadModelRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
     val projector  = services.readmodel.ReadModelProjector(repository, readModel, readModel, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned)
     val sweeper    = services.readmodel.ReadModelSweeper(projector.projection)

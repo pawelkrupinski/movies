@@ -102,7 +102,7 @@ object SearchRefreshHoldReplaySpec {
     private val record   = Film("Game", None, Nil, Some(2026), Some(100), Some(Seq("Jane Doe")), None, None)
     private val families = Map[VoterFamily, FamilyAnswers](
       VoterFamily.Imdb -> new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt39000001" -> SourceRecord(record, Map("imdb" -> "tt39000001"))))) ++
-      Seq(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes).map(family => family -> new HeldFamilyAnswers(family, Map.empty))
+      HeldFamilyAnswers.silentIn(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes)
     val listings: Seq[Listing] = Seq(KinoMuza, Multikino, KinoPalacowe).map(venue => FilmTable.listing(venue, "Game").copy(poster = Some(venuePoster)))
     private def fresh(): AgreementStage = AgreementStageFixture(families, NoVenueDetails, normalizer, IdentityCalibration.resolver,
       tmdbOf = _ => Answer.Known(Some(Game)), new InMemoryAgreementVerdicts, clock = clock, posters = posters, tmdb = Some(lookups),

@@ -1,7 +1,8 @@
 package services.movies
 
+import _root_.integration.MongoMovieStores
 import java.util.concurrent.atomic.AtomicReference
-import modules.moviestore.{MongoMovies, MovieStoreSources, MovieStoreTuning}
+import modules.moviestore.{MongoMovies, MovieStoreTuning}
 import tools.SpecTimeouts
 
 import models.{CinemaMovie, Movie, Multikino, Showtime}
@@ -10,7 +11,6 @@ import org.mongodb.scala.model.{CreateCollectionOptions, Filters, ValidationOpti
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.time.LocalDateTime
 import scala.concurrent.Await
@@ -55,13 +55,7 @@ class RepositoryWriteFailureIntegrationSpec extends AnyFlatSpec with Matchers wi
   private val screenings = new MongoScreeningsRepository(Some(db), writeMetrics = Recording, stopwatch = _root_.tools.Stopwatch.System)
   private val slots      = new MongoSlotsRepository(Some(db), writeMetrics = Recording, stopwatch = _root_.tools.Stopwatch.System)
   private val repository = MongoMovies.watched(
-    MovieStoreSources(
-      Some(db),
-      java.time.Clock.systemUTC(),
-      normalizer = titleNormalizer,
-      screenings = Some(screenings),
-      slots = Some(slots),
-      stopwatch = _root_.tools.Stopwatch.System),
+    MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(screenings), slots = Some(slots)),
     tuning = MovieStoreTuning(writeMetrics = Recording))
 
   override protected def afterAll(): Unit = {

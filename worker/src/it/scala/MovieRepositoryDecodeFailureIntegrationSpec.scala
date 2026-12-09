@@ -1,14 +1,14 @@
 package services.movies
 
+import _root_.integration.MongoMovieStores
 import models.FilmId
 
-import modules.moviestore.{MongoMovies, MovieStoreSources, MovieStoreTuning}
+import modules.moviestore.{MongoMovies, MovieStoreTuning}
 import tools.SpecTimeouts
 
 import org.mongodb.scala.{Document, SingleObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import scala.concurrent.Await
 import tools.SpecClock.given
@@ -26,11 +26,7 @@ class MovieRepositoryDecodeFailureIntegrationSpec extends AnyFlatSpec with Match
       val counted    = scala.collection.mutable.ListBuffer.empty[String]
       val metrics: DecodeFailureMetrics = (collection: String) => { counted += collection; () }
       val repository = MongoMovies.repository(
-        MovieStoreSources(
-          Some(db),
-          _root_.tools.SpecClock.Pinned,
-          normalizer = titleNormalizer,
-          stopwatch = _root_.tools.Stopwatch.System),
+        MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned),
         tuning = MovieStoreTuning(foreachRecordBatchAttempts = 1, decodeFailures = metrics))
       repository.enabled shouldBe true
       // `sourceData` must be a document; a string cannot be decoded into one.

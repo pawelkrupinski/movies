@@ -1,15 +1,15 @@
 package services.movies
 
+import _root_.integration.MongoMovieStores
 import models.StoredMovieRecord
 
-import modules.moviestore.{MongoMovies, MovieStoreSources}
+import modules.moviestore.MongoMovies
 import tools.SpecTimeouts
 
 import models.{Multikino, MovieRecord, Showtime, Source, SourceData}
 import org.mongodb.scala.{Document, ObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.time.Instant
 import scala.concurrent.Await
@@ -37,16 +37,10 @@ class MovieRepositoryUpdatedSinceIntegrationSpec extends AnyFlatSpec with Matche
 
   "the movies collection" should "index updatedAt and scan the rows written after an instant, stitched" in
     tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, "updated-since") { db =>
-      val screenings = new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
-      val slots      = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = MongoMovieStores.screenings(db)
+      val slots      = MongoMovieStores.slots(db)
       val repository = MongoMovies.watched(
-        MovieStoreSources(
-          Some(db),
-          clock,
-          screenings = Some(screenings),
-          slots = Some(slots),
-          normalizer = titleNormalizer,
-          stopwatch = _root_.tools.Stopwatch.System))
+        MongoMovieStores.sources(db, clock, screenings = Some(screenings), slots = Some(slots)))
       try {
         repository.enabled shouldBe true
         val indexes = Await.result(db.getCollection[Document]("movies").listIndexes().toFuture(), SpecTimeouts.Io)

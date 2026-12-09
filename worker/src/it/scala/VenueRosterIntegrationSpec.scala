@@ -1,5 +1,6 @@
 package services.movies
 
+import _root_.integration.MongoMovieStores
 import models.{CinemaShowing, Country, KinoEtiuda, Showtime, SourceData, UkRoster}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -38,7 +39,7 @@ class VenueRosterIntegrationSpec extends AnyFlatSpec with Matchers with tools.In
   it should "keep a foreign row already on disk as it is, rather than prune or rewrite it" in
     tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, "venue-roster-kept") { db =>
       val stale      = SourceData(title = Some("The Odyssey"))
-      val unscoped   = new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
+      val unscoped   = MongoMovieStores.slots(db)
       val slots      = new MongoSlotsRepository(Some(db), roster = VenueRoster.of(Country.Poland), stopwatch = _root_.tools.Stopwatch.System)
       try {
         unscoped.replaceFilm(film, Map(polish -> SourceData(title = Some("Odyseja")), foreign -> stale), _root_.tools.SpecClock.PinnedInstant)
