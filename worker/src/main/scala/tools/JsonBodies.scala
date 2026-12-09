@@ -18,9 +18,7 @@ open class JsonBodies {
   private val held: Cache[String, JsValue] = BoundedCache.ofSize(JsonBodies.MaxHeld).weakKeys().build[String, JsValue]()
 
   def parse(body: String): JsValue = {
-    val handedOver = held.asMap.remove(body)
-    if (handedOver != null) handedOver
-    else {
+    Option(held.asMap.remove(body)).getOrElse {
       val parsed = Json.parse(body)
       held.put(body, parsed)
       parsed

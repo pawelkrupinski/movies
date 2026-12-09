@@ -243,7 +243,7 @@ class MongoScrapeArchiveRepository(
   /** The digested rows of a scanned page as lean listings: each film with its showtimes' digest. */
   private def leanRows(digested: Seq[StoredScrapeDto]): Seq[LeanListing] =
     digested.flatMap(dto => StoredScrapeDto.toDomain(dto).flatMap(row => row.lastSuccess.map(s =>
-      LeanListing(row.cinema, s.at, s.films.zip(dto.films.getOrElse(Nil)).map { case (film, stored) => film -> stored.showtimesDigest.get }))))
+      LeanListing(row.cinema, s.at, s.films.zip(dto.films.getOrElse(Nil)).flatMap { case (film, stored) => stored.showtimesDigest.map(film -> _) }))))
 
   /** `rows` with the days each film keeps: a stage work's ([[stageTitles]]) the days it screens on, every other
    *  film's its first day — read of the very showtimes the digest was read with: a row re-scraped between the two

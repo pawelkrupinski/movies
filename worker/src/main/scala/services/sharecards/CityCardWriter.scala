@@ -20,7 +20,7 @@ final class CityCardWriter(store: ShareCardStore, films: CityFilms, brand: CityC
     val (outcome, posters) = Try(draw(city, now)).recover { case e: Exception =>
       CityCardWriter.complaint(city, e).foreach(line => logger.warn(line))
       (CityCardWriter.failure(e), 0)
-    }.get
+    }.fold(throw _, identity)
     logger.info(s"city card: ${city.slug} $outcome — $posters posters")
     metrics.cityRender(outcome)
     outcome

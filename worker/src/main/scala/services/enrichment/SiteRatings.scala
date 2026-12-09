@@ -147,11 +147,11 @@ class SiteRatings[A](
       if (row.tmdbId.isDefined) rediscover(key, row, counts, now)
       rescore(key, row, counts)
     }
-    val message = s"tick done in ${startedAt.millis}ms — ${counts.changed.get} ${columns.plural} changed, " +
-                  s"${counts.urlDiscovered.get} URL(s) newly discovered, ${counts.failed.get} failed."
+    val message = s"tick done in ${startedAt.millis}ms — ${counts.changed.get()} ${columns.plural} changed, " +
+                  s"${counts.urlDiscovered.get()} URL(s) newly discovered, ${counts.failed.get()} failed."
     logger.info(s"${site.walkLabel}: $message")
-    BulkRefreshResult.counts(walked = rows.size, changed = counts.changed.get, discovered = counts.urlDiscovered.get,
-      failed = counts.failed.get, message = message)
+    BulkRefreshResult.counts(walked = rows.size, changed = counts.changed.get(), discovered = counts.urlDiscovered.get(),
+      failed = counts.failed.get(), message = message)
   }
 
   /** Step 1: the row's page found afresh and stored. A link counts as discovered whenever found; a page read whole

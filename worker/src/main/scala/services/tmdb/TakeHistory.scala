@@ -49,23 +49,23 @@ object TakeHistory {
     val moved = entries.iterator.filter(_.kind == HistoryEntry.Take).flatMap(e => e.after.map(e -> _))
       .filter { case (_, d) => tmdb(d, "tmdb_before") != tmdb(d, "tmdb_after") }
     moved.toSeq.groupBy(_._1.id).toSeq.flatMap { case (id, changes) =>
-      val (entry, d) = changes.sortBy(_._1.at).last   // stable: of two at one millisecond, the one written last
-      ListingKey.parse(id).map { listing =>
+      // stable: of two at one millisecond, the one written last
+      changes.sortBy(_._1.at).lastOption.flatMap { case (entry, d) => ListingKey.parse(id).map { listing =>
         val stage   = text(d, "stage")
         // the decision's listings as TakeReversals hashes them: none when no decision held the listing (no stage)
         val members = if (stage.isEmpty) Set.empty[ListingKey] else Option(d.get("members")).filter(_.isArray).toSeq
           .flatMap(_.asArray.getValues.asScala).filter(_.isString).flatMap(v => ListingKey.parse(v.asString.getValue)).toSet
         listing -> TakeReversals.Held(tmdb(d, "tmdb_before"), tmdb(d, "tmdb_after"), stage, text(d, "trigger").contains("deploy"),
           members.hashCode, entry.at, 0L)
-      }
+      } }
     }
   }
 
   /** A line's fields as BSON: each a string, a number or a flag; a `None` field left out, as the log line leaves it. */
   def fieldsDoc(fields: Seq[(String, Any)]): BsonDocument = {
     val d = new BsonDocument()
-    def value(v: Any): Option[BsonValue] = v match {
-      case None | null    => None
+    def value(v: Any): Option[BsonValue] = Option(v).flatMap {
+      case None           => None
       case Some(inner)    => value(inner)
       case s: String      => Some(new BsonString(s))
       case i: Int         => Some(new BsonInt32(i))

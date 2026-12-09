@@ -117,7 +117,7 @@ class InMemoryChunkScrapeStore extends ChunkScrapeStore {
   def startRun(cinema: String, expectedKeys: Seq[String], now: Instant, staleAfter: FiniteDuration): Option[ChunkRunId] = {
     var started = Option.empty[ChunkRunId]
     byCinema.compute(cinema, (_, had) =>
-      if (had != null && !had.run.isStale(now, staleAfter)) had
+      if (Option(had).exists(!_.run.isStale(now, staleAfter))) had
       else {
         val runId = ChunkRunId(s"$cinema#${counter.incrementAndGet()}")
         started = Some(runId)

@@ -195,7 +195,7 @@ class MongoResolutionStore(
   /** A failure PROPAGATES: answered as "0 forgotten", an operator's bulk refresh reported itself
    *  dispatched while every stored resolution stayed, to be replayed instead of re-probed. */
   override def removeAll(): Int = coll.fold(0) { c =>
-    val n = Await.result(c.countDocuments().head(), 10.seconds).toInt
+    val n = Await.result(c.countDocuments().toFuture(), 10.seconds).headOption.getOrElse(0L).toInt
     Await.result(c.deleteMany(Filters.empty()).toFuture(), 30.seconds)
     if (n > 0) logger.info(s"Resolution cache: forgot all $n $collectionName entr(ies) for an operator bulk refresh.")
     n

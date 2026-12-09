@@ -94,9 +94,12 @@ class ScrapeTick(
   private def enqueueSpreadOut(batch: Vector[(String, String)], now: Instant): Int = {
     val plan   = planSlices(batch, enqueueSpread.value)
     val spread = new SpreadTick(plan.size, now)
-    val (_, first)  = plan.head // `planSlices` always plans a first group, empty for an empty batch
+    val ((_, first), later) = plan match {
+      case planned +: rest => (planned, rest)
+      case _               => throw new IllegalStateException("planSlices plans a first group, empty for an empty batch")
+    }
     val enqueuedNow = enqueuer.enqueueUpTo(first, first.size, admission.unbounded)
-    plan.tail.foreach { case (offset, group) => scheduleSlice(offset, () => enqueueSlice(offset, group, spread)) }
+    later.foreach { case (offset, group) => scheduleSlice(offset, () => enqueueSlice(offset, group, spread)) }
     spread.ended(enqueuedNow.run)
     ScrapeTick.spreadSummary(enqueuedNow.added, plan).foreach(message => logger.info(message))
     enqueuedNow.added
@@ -106,7 +109,7 @@ class ScrapeTick(
     ScheduledTick.logged(s"ScrapeReaper slice at +${offset.toSeconds}s", logger) {
       val n = Try(enqueuer.enqueueUpTo(group, group.size, admission.unbounded))
       spread.ended(n.fold(_ => TickRun.Incomplete, _.run))
-      n.get.addedNote(count => s"ScrapeReaper enqueued $count stale cinema(s) (spread slice at +${offset.toSeconds}s).").foreach(note => logger.info(note))
+      n.fold(throw _, identity).addedNote(count => s"ScrapeReaper enqueued $count stale cinema(s) (spread slice at +${offset.toSeconds}s).").foreach(note => logger.info(note))
     }
 
   /** Split the tick's due-and-capped batch into `slices` contiguous groups, each

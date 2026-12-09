@@ -171,7 +171,7 @@ class TaskWorker(
       val since = doorbell.generation
       Try(claimAndRun(workerId)).recover { case NonFatal(e) =>
         logger.warn(s"task worker $workerId: the queue failed, parking until the next ring: $e"); PollResult.Idle
-      }.get match {
+      }.fold(throw _, identity) match {
         case PollResult.Completed => ()                              // got work — claim the next immediately
         case PollResult.Returned  => sleepFor(retryBackoff.value.toMillis) // bounded retry; ignore the doorbell
         case PollResult.Idle      => doorbell.awaitSince(since, idleBackstop.value.toMillis)
@@ -356,14 +356,10 @@ private[tasks] final class TaskDoorbell(stopwatch: tools.Stopwatch) {
 
   /** The oldest waiter still parked, woken; false when none is. A waiter that gave up (its backstop ran out) is
    *  passed over: the ring goes to one still waiting. */
-  private def wakeOne(): Boolean = {
-    var woke   = false
-    var waiter = waiters.poll()
-    while (!woke && waiter != null) {
-      woke = waiter.wake()
-      if (!woke) waiter = waiters.poll()
-    }
-    woke
+  @scala.annotation.tailrec
+  private def wakeOne(): Boolean = Option(waiters.poll()) match {
+    case Some(waiter) => waiter.wake() || wakeOne()
+    case None         => false
   }
 
   /** Park until `generation` moves past `since`, or `timeoutMs` elapses

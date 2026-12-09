@@ -151,7 +151,7 @@ final class ScrapeAdmission(
   def rampedCap(now: Instant): Int =
     if (bootRamp.value.toMillis <= 0 || maxEnqueuePerTick.value == Int.MaxValue) maxEnqueuePerTick.value
     else {
-      val anchor  = rampAnchor.updateAndGet(prev => if (prev.isDefined) prev else Some(now)).get
+      val anchor  = rampAnchor.updateAndGet(prev => if (prev.isDefined) prev else Some(now)).getOrElse(now)
       val elapsed = math.max(0L, JDuration.between(anchor, now).toMillis)
       if (elapsed >= bootRamp.value.toMillis) maxEnqueuePerTick.value
       else {

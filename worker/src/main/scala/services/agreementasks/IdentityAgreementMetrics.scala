@@ -196,7 +196,7 @@ object IdentityAgreementMetrics {
 
   /** One moved read per drifted verdict (its first): a verdict whose several reads moved is still one drift. */
   def firstReadPerVerdict(moved: Seq[services.identity.vocabulary.Memo.Moved]): Seq[services.identity.vocabulary.Memo.Moved] =
-    moved.groupBy(_.key).values.map(_.head).toSeq.sortBy(_.key)
+    moved.distinctBy(_.key).sortBy(_.key)
 
   private def logDrift(country: String, moved: services.identity.vocabulary.Memo.Moved): Unit = logger.warn(drift(country, moved))
 

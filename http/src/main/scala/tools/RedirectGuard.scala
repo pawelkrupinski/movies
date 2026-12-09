@@ -4,6 +4,8 @@ import java.io.IOException
 import java.net.http.{HttpRequest, HttpResponse}
 import java.net.URI
 
+import scala.jdk.OptionConverters.*
+
 /**
  * How [[RealHttpFetch]] follows a redirect: the JDK's `Redirect.NORMAL` rules, plus one
  * the JDK has no hook for — a redirect may not move a request onto a local address.
@@ -31,7 +33,7 @@ object RedirectGuard {
    *  [[RefusedRedirectException]] for a hop onto a local address. */
   def next(request: HttpRequest, response: HttpResponse[?], hops: Int, localLiteral: String => Boolean): Option[HttpRequest] = {
     val code     = response.statusCode()
-    val location = Option(response.headers().firstValue("Location").orElse(null)).map(_.trim).filter(_.nonEmpty)
+    val location = response.headers().firstValue("Location").toScala.map(_.trim).filter(_.nonEmpty)
     location.filter(_ => RedirectStatuses(code)).flatMap { raw =>
       val from = request.uri()
       val to   = from.resolve(raw)

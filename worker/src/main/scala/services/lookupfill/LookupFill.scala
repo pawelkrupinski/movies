@@ -220,7 +220,7 @@ final class LookupFill(
       renew(asker, budget, now)
       ledger.roundEnded(budget, now)
       current.set(Some(LookupFill.next(at, configured, budget.paceOverloaded)))
-      val r = LookupFillRound(budget.asked.get, budget.answered.get, budget.failed.get, budget.deferred.get,
+      val r = LookupFillRound(budget.asked.get(), budget.answered.get(), budget.failed.get(), budget.deferred.get(),
         budget.backedOff, at)
       metrics.round(r)
       ticks.completed(LookupFill.Tick, every, now)

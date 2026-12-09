@@ -37,6 +37,9 @@ class ReadModelDerivationPass(
   import ReadModelDerivationPass.{Armed, Pass, Slice, SliceWalk, TickSeconds}
   import SweptProjection.ContentSlices
 
+  // The version this code derives under: the history's last.
+  private val currentVersion = ReadModelDerivation.latestOf(derivationHistory)
+
   // Where the whole-corpus re-projection a derivation change owes stands.
   // Advanced and armed on the sweeper's one scheduler thread; an atomic reference for a spec driving it from its own.
   private val state = new java.util.concurrent.atomic.AtomicReference[Pass](Pass.Unchecked)
@@ -78,7 +81,7 @@ class ReadModelDerivationPass(
 
   private def announce(running: Pass.Running, recorded: Option[DerivationVersion], from: Int): Unit =
     logger.warn(s"read-model derivation pass: the stored read model was derived under " +
-      s"${recorded.getOrElse("no recorded version")}, this worker derives ${derivationHistory.last.version} — re-projecting " +
+      s"${recorded.getOrElse("no recorded version")}, this worker derives ${currentVersion} — re-projecting " +
       s"${if (running.scope == DerivationScope.Cards) "the cards of" else "all"} ${running.walk.rows} row(s), one content slice of " +
       s"$ContentSlices every ${TickSeconds}s" +
       (if (from > 0) s", resuming at slice $from where an earlier pass stopped." else "."))
@@ -93,7 +96,7 @@ class ReadModelDerivationPass(
     state.get() match {
       case running: Pass.Running =>
         val (written, complete) = running.walk.reproject(running.nextSlice, running.scope)
-        val progressRecorded = ReadModelDerivationPass.afterSlice(running, written, complete, derivationHistory.last.version) match {
+        val progressRecorded = ReadModelDerivationPass.afterSlice(running, written, complete, currentVersion) match {
           case Slice.Continue(next, progress) =>
             state.set(next)
             progress.forall(recorded =>
@@ -119,9 +122,9 @@ class ReadModelDerivationPass(
       Pass.Unchecked
     } else
       continuing("read-model derivation pass: recording the derivation failed; the next sweep runs the pass again") {
-        derivationMarker.record(derivationHistory.last.version)
+        derivationMarker.record(currentVersion)
         logger.info(s"read-model derivation pass: re-projected ${done.scope.reprojected}" +
-          s"all ${done.walk.rows} row(s) under ${derivationHistory.last.version}, rewriting ${done.written} document(s); recorded.")
+          s"all ${done.walk.rows} row(s) under ${currentVersion}, rewriting ${done.written} document(s); recorded.")
         Pass.Current
       }.getOrElse(Pass.Unchecked)
 }
@@ -158,7 +161,7 @@ object ReadModelDerivationPass {
    *  the store is current under this code, and a pass resumes only from progress towards this version. */
   private[readmodel] def armed(walk: SliceWalk, recorded: Option[DerivationVersion], progress: Option[DerivationProgress],
                                history: Seq[Derivation]): Armed = {
-    val current = history.last.version
+    val current = ReadModelDerivation.latestOf(history)
     ReadModelDerivation.owedSince(recorded, history) match {
       case None        => Armed.Current(progress.filter(_ != DerivationProgress(current, 0)).map(_ => DerivationProgress(current, 0)))
       case Some(scope) =>

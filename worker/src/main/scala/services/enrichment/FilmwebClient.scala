@@ -319,7 +319,7 @@ class FilmwebClient(http: HttpFetch) {
     referenceSynopsis
       .flatMap(ref => SynopsisSimilarity.confidentTieBreak(ref, tied.map(_.plot.getOrElse(""))))
       .map(tied)
-      .orElse(Option.when(narrowed)(tied.head))
+      .orElse(tied.headOption.filter(_ => narrowed))
 
   private[enrichment] def matchesByTitle(c: Candidate, query: String): Boolean = {
     val normalizedQuery = TitleMatch.fold(query)

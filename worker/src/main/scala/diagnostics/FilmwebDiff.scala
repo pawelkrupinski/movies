@@ -309,7 +309,7 @@ object FilmwebDiff {
   private[diagnostics] def completeListing(fetch: ListingLedger ?=> Seq[CinemaMovie]): Try[Seq[CinemaMovie]] =
     Try(ListingReads.during(fetch)).flatMap { (movies, reads) =>
       if (reads.complete) Success(movies)
-      else Failure(new IllegalStateException(s"${reads.failed.size} listing page(s) failed, first: ${message(reads.failed.head)}"))
+      else Failure(new IllegalStateException(s"${reads.failed.size} listing page(s) failed, first: ${reads.failed.headOption.fold("?")(message)}"))
     }
 
   /** Run every scraper's `fetch()` on a bounded pool, each result `Try`-wrapped
@@ -334,16 +334,17 @@ object FilmwebDiff {
   /** The RESOLUTION section: each cinema → its resolved id and how (override /
    *  fuzzy), then a clear list of cinemas with NO Filmweb id. */
   private def resolutionReport(resolutions: Seq[Resolution]): String = {
-    val (resolved, unresolved) = resolutions.partition(_.resolved)
+    val resolved   = resolutions.flatMap(r => r.filmwebId.map(r -> _))
+    val unresolved = resolutions.filterNot(_.resolved)
     val nameW = resolutions.map(_.cinema.displayName.length).maxOption.getOrElse(20)
     val sb = new StringBuilder
-    resolved.foreach { r =>
+    resolved.foreach { case (r, filmwebId) =>
       val how = r.source match {
         case Override               => "override"
         case Fuzzy(name, score)     => f"fuzzy  ($score%.2f ← “$name”)"
         case _                      => ""
       }
-      sb.append(f"  ${r.cinema.displayName.padTo(nameW, ' ')}  -> ${r.filmwebId.get}%5d  $how%n")
+      sb.append(f"  ${r.cinema.displayName.padTo(nameW, ' ')}  -> $filmwebId%5d  $how%n")
     }
     if (unresolved.nonEmpty) {
       sb.append(s"\n  NO_FILMWEB_ID (${unresolved.size}) — no Filmweb listing / data, excluded from diff:\n")

@@ -107,9 +107,15 @@ object OgCardRenderer {
     ).flatten
   }
 
+  /** `node` as a DOM element: the JPEG metadata tree is built of them, anything else is a changed JDK. */
+  private def element(node: org.w3c.dom.Node): org.w3c.dom.Element = node match {
+    case found: org.w3c.dom.Element => found
+    case other                      => throw new IllegalStateException(s"JPEG metadata: expected a DOM element, found $other")
+  }
+
   private def loadFont(resource: String): Font = {
-    val is = getClass.getResourceAsStream(resource)
-    if (is == null) throw new IllegalStateException(s"Bundled font not found on classpath: $resource")
+    val is = Option(getClass.getResourceAsStream(resource))
+      .getOrElse(throw new IllegalStateException(s"Bundled font not found on classpath: $resource"))
     try Font.createFont(Font.TRUETYPE_FONT, is)
     catch { case e: Exception => throw new IllegalStateException(s"Failed to load bundled font $resource", e) }
     finally is.close()
@@ -324,10 +330,10 @@ object OgCardRenderer {
       if (fullChroma) {
         // Every component at 1×1 sampling: the encoder's default halves chroma both ways (4:2:0).
         val tree = metadata.getAsTree("javax_imageio_jpeg_image_1.0")
-        val sof  = tree.asInstanceOf[org.w3c.dom.Element].getElementsByTagName("sof").item(0).asInstanceOf[org.w3c.dom.Element]
+        val sof  = element(element(tree).getElementsByTagName("sof").item(0))
         val specs = sof.getElementsByTagName("componentSpec")
         for (k <- 0 until specs.getLength) {
-          val spec = specs.item(k).asInstanceOf[org.w3c.dom.Element]
+          val spec = element(specs.item(k))
           spec.setAttribute("HsamplingFactor", "1"); spec.setAttribute("VsamplingFactor", "1")
         }
         metadata.setFromTree("javax_imageio_jpeg_image_1.0", tree)

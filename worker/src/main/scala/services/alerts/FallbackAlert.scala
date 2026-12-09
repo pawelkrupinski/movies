@@ -82,7 +82,7 @@ object FallbackAlert {
      *  it is on it; once RECOVERED clears that, its ENTER -- or, when the 50 kept transitions have pushed that out,
      *  the oldest one kept, which is no earlier than it. */
     def of(state: FallbackState, event: FallbackEvent, primaryIsPeerListing: Boolean): Spell = {
-      val earlier = if (state.history.headOption.contains(event)) state.history.tail else state.history
+      val earlier = if (state.history.headOption.contains(event)) state.history.drop(1) else state.history
       val entered = state.since.orElse(earlier.find(_.event == FallbackEvent.Enter).orElse(earlier.lastOption).map(_.at))
       Spell(entered, earlier, primaryIsPeerListing)
     }

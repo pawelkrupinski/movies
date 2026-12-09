@@ -112,12 +112,12 @@ final class NormalizingHttpFetch(underlying: HttpFetch, normalizer: TmdbNormaliz
   private def filedReply(url: String)(call: => HttpReply): HttpReply = {
     val outcome = Try(call)
     normalizer.filed("GET", url, outcome.map(_.body))
-    outcome.get
+    outcome.fold(throw _, identity)
   }
 
   private def filedPost(url: String, body: String)(call: => HttpReply): HttpReply = {
     val outcome = Try(call)
     normalizer.filedPost(url, body, outcome.map(_.body))
-    outcome.get
+    outcome.fold(throw _, identity)
   }
 }

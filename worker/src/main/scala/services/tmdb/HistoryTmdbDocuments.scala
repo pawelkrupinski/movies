@@ -28,7 +28,7 @@ final class HistoryTmdbDocuments(inner: TmdbDocuments & TmdbDocumentRetention, h
         val alike = kind == TmdbKind.Family && {
           val hash = after.hashCode
           val was  = lastFamily.asMap.put(id, hash)
-          was != null && was.intValue == hash
+          Option(was).exists(_.intValue == hash)
         }
         Option.unless(alike)(HistoryEntry(HistoryEntry.answer(kind), id, at, None, Some(after), build, beforeUnknown = true))
       })

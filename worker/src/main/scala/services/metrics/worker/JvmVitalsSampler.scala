@@ -178,10 +178,10 @@ object JvmVitalsSampler {
   def readNmtSummaryViaMBean(): String = {
     val server = ManagementFactory.getPlatformMBeanServer
     val name   = new ObjectName("com.sun.management:type=DiagnosticCommand")
-    server.invoke(
+    Option(server.invoke(
       name, "vmNativeMemory",
       Array[Object](Array[String]("summary")),
       Array("[Ljava.lang.String;")
-    ).asInstanceOf[String]
+    )).fold("")(_.toString)
   }
 }

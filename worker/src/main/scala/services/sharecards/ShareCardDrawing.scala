@@ -27,7 +27,7 @@ final class ShareCardDrawing(store: ShareCardStore, posters: ShareCardPosters, m
     Try(new CardDrawing(next, existing, first, Commit(askedAt, superseded)).drawn(mode)).recover { case e: CardSuperseded =>
       logger.info(s"share card: ${next.filmId} not written — ${e.getMessage}")
       (ShareCardMetrics.Outcome.Superseded, Option.empty[String])
-    }.get
+    }.fold(throw _, identity)
 
   /** One render's drawing of `next`'s card: on its current base, on a rebuilt base, or without a poster.
    *  Anything thrown while drawing is this card's failure — counted, and the task retried — never an exception

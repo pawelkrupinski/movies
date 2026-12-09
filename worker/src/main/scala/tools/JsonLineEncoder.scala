@@ -6,7 +6,6 @@ import scala.jdk.CollectionConverters.*
 
 import ch.qos.logback.classic.spi.{ILoggingEvent, ThrowableProxyUtil}
 import ch.qos.logback.core.encoder.EncoderBase
-import org.slf4j.event.KeyValuePair
 
 /**
  * The worker's stdout format: ONE JSON object per log line — `level`, `logger`, `thread`, `message`, then the logger
@@ -54,8 +53,9 @@ object JsonLineEncoder {
   private def addedFields(event: ILoggingEvent): Seq[(String, Any)] = {
     val context = Option(event.getLoggerContextVO).flatMap(vo => Option(vo.getPropertyMap)).fold(Seq.empty[(String, String)])(_.asScala.toSeq)
     val mdc     = Option(event.getMDCPropertyMap).fold(Seq.empty[(String, String)])(_.asScala.toSeq)
-    val pairs   = Option(event.getKeyValuePairs).fold(Seq.empty[KeyValuePair])(_.asScala.toSeq.filter(pair => pair.key != null && pair.value != null))
-    (context.filterNot((key, _) => ContextLeftOut(key)) ++ mdc ++ pairs.map(pair => pair.key -> pair.value))
+    val pairs   = Option(event.getKeyValuePairs).fold(Seq.empty[(String, Any)])(_.asScala.toSeq.flatMap(pair =>
+      Option(pair.key).zip(Option(pair.value))))
+    (context.filterNot((key, _) => ContextLeftOut(key)) ++ mdc ++ pairs)
       .filterNot((key, _) => Reserved(key))
   }
 

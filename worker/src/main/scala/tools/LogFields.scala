@@ -46,12 +46,14 @@ object LogFields {
   def warn(logger: org.slf4j.Logger, message: String, fields: Iterable[(String, Any)]): Unit =
     if (logger.isWarnEnabled) withPairs(logger.atWarn(), fields).log(message)
 
+  /** A field's value: none when the field is `None` or `null` (a `Some` is its content). */
+  private def present(value: Any): Option[Any] = value match {
+    case Some(inner) => Option(inner)
+    case other       => Option(other).filter(_ != None)
+  }
+
   private def withPairs(builder: org.slf4j.spi.LoggingEventBuilder, fields: Iterable[(String, Any)]): org.slf4j.spi.LoggingEventBuilder = {
-    fields.foreach {
-      case (_, None | null) => ()
-      case (key, Some(value)) => builder.addKeyValue(key, value.asInstanceOf[AnyRef])
-      case (key, value)       => builder.addKeyValue(key, value.asInstanceOf[AnyRef])
-    }
+    fields.foreach { case (key, value) => present(value).foreach(builder.addKeyValue(key, _)) }
     builder
   }
 }

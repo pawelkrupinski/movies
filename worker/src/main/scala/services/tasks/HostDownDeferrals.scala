@@ -30,8 +30,7 @@ final class HostDownDeferrals(clock: Clock) extends Logging {
   }
 
   private def say(host: String, now: Instant, notBefore: Instant, line: String): Unit = {
-    val said = saidUntil.get(host)
-    if (said == null || !now.isBefore(said)) { saidUntil.put(host, notBefore); logger.info(line) }
+    if (Option(saidUntil.get(host)).forall(said => !now.isBefore(said))) { saidUntil.put(host, notBefore); logger.info(line) }
     else logger.debug(line)
   }
 }

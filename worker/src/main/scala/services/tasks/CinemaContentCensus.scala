@@ -155,7 +155,7 @@ class CinemaContentCensus(
       // A venue not held yet is left to the read: its content stamp is the archive's to say.
       val kept = stamps.computeIfPresent(cinema.displayName, (_, held) =>
         if (held.lastContentAt.exists(_.isAfter(attempt.at))) held else held.copy(noScheduleListed = attempt.noScheduleListed))
-      if (kept != null) moved.add(cinema.displayName)   // noted after the update, never inside its remapping
+      Option(kept).foreach(_ => moved.add(cinema.displayName))   // noted after the update, never inside its remapping
       ()
     }
   }

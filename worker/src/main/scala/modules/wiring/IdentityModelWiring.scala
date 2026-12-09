@@ -60,7 +60,7 @@ trait IdentityModelWiring { self: WorkerWiring =>
     val held = mongoConnection.database.fold(Seq.empty[(models.ListingKey, services.identity.TakeReversals.Held)]) { db =>
       val reader = new services.tmdb.MongoIdentityHistory(db, workerMetrics.ttlIndexMismatches)
       scala.util.Try(services.tmdb.TakeHistory.reversalsHeld(reader, now))
-        .recover { case scala.util.control.NonFatal(e) => logger.warn(s"take reversals: the take history not read, counting from none: $e"); Nil }.get
+        .recover { case scala.util.control.NonFatal(e) => logger.warn(s"take reversals: the take history not read, counting from none: $e"); Nil }.getOrElse(Nil)
     }
     services.identity.TakeReversals.Seed(held, now)
   }

@@ -48,7 +48,7 @@ object AdaptiveParallel {
     private val allowed   = new AtomicInteger(workers)
     private val remaining = new AtomicInteger(items.size)   // items without a final result yet
     private val callCount = new AtomicInteger(0)
-    private val fatal     = new AtomicReference[Throwable](null)
+    private val fatal     = new AtomicReference[Option[Throwable]](None)
 
     def calls: Int        = callCount.get
     def allowedAtEnd: Int = allowed.get
@@ -57,13 +57,13 @@ object AdaptiveParallel {
     def complete(): Seq[(A, Try[B])] = {
       // A scoped pool, as BoundedParallel's: `workers` tasks that all run at once, each ending when the queue is spent.
       BoundedParallel.foreach("adaptive-parallel", 0 until workers, workers)(guarded)
-      Option(fatal.get).foreach(throw _)
+      fatal.get.foreach(throw _)
       items.indices.map(i => items(i) -> Option(results.get(i)).getOrElse(
         Failure(new IllegalStateException("never processed"))))
     }
 
     private def guarded(worker: Int): Unit =
-      AnyThrowable.captured(work(worker)).left.foreach(t => fatal.compareAndSet(null, t): Unit)
+      AnyThrowable.captured(work(worker)).left.foreach(t => fatal.compareAndSet(None, Some(t)): Unit)
 
     // Done is ONE atomic read of "items still owed a result", never the pair
     // "nothing in flight" + "queue empty": between those two reads another worker
@@ -73,7 +73,7 @@ object AdaptiveParallel {
     // item always has a taker.
     @scala.annotation.tailrec
     private def work(worker: Int): Unit =
-      if (remaining.get != 0 && worker < allowed.get && fatal.get == null) {
+      if (remaining.get != 0 && worker < allowed.get && fatal.get.isEmpty) {
         // Another worker may hold the rest; one may still come back: wait for it on the queue itself, a while at a time
         // (the loop's checks run between waits), rather than sleeping a fixed interval and looking again.
         Option(queue.poll(50, java.util.concurrent.TimeUnit.MILLISECONDS)) match {

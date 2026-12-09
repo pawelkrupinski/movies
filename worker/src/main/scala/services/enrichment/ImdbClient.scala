@@ -223,8 +223,10 @@ class ImdbClient(http: HttpFetch) {
     // dated yet still binds, as before.
     val exact =
       if (year.isDefined) ranked.headOption.filter(s => ImdbClient.yearAgrees(s.year, year)).map(_.id)
-      else if (titleMatches.sizeIs == 1 && movies.headOption.contains(titleMatches.head)) titleMatches.headOption.map(_.id)
-      else None
+      else titleMatches match {
+        case Seq(only) if movies.headOption.contains(only) => Some(only.id)
+        case _                                             => None
+      }
     // Foreign-title fallback: when nothing matches the local title, accept
     // IMDb's #1 suggestion only if it is a movie and its year corroborates the one TMDB
     // gave us. That pair of signals (query relevance + exact year) is enough

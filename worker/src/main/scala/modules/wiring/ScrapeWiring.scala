@@ -102,7 +102,7 @@ trait ScrapeWiring { self: WorkerWiring =>
     new tools.RetriedLookup("Filmweb cinema id resolve",
       () => if (!filmwebEnabled) Map.empty
             else new FilmwebCinemaIdResolver(httpFetch).resolveAllOrThrow()
-              .collect { case r if r.resolved => r.cinema -> r.filmwebId.get }.toMap,
+              .flatMap(r => r.filmwebId.map(r.cinema -> _)).toMap,
       fallback = Map.empty, retryAfter = scala.concurrent.duration.FiniteDuration(30L, java.util.concurrent.TimeUnit.MINUTES), clock)
 
   protected def filmwebFallbackFor(cinema: Cinema): Option[CinemaScraper] =

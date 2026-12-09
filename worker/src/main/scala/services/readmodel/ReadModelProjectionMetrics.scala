@@ -199,7 +199,11 @@ object ReadModelProjectionMetrics {
 
   /** The cause label of a write that moved `changed`. */
   def cardWriteCause(changed: Set[String]): String =
-    if (changed.isEmpty) CardWriteCause.New else if (changed.sizeIs == 1) changed.head else CardWriteCause.Multiple
+    changed.toSeq match {
+      case Seq()     => CardWriteCause.New
+      case Seq(only) => only
+      case _         => CardWriteCause.Multiple
+    }
 
   val noop: ReadModelProjectionMetrics = new ReadModelProjectionMetrics {
     def recordWrite(target: String, op: String, count: Int): Unit = ()
