@@ -1,0 +1,92 @@
+package tools.measurefixture
+
+import java.nio.file.{Files, Path}
+import java.time.{Clock, Instant}
+import java.util.concurrent.{Executor, ScheduledExecutorService}
+
+import scala.concurrent.duration.Duration
+
+// THE MEASURES' NEGATIVE FIXTURES (CLAUDE.md, "Code quality ratchets"): one PAIR a false positive a Scala measure once
+// counted -- the shape that must NOT count, and its positive twin that still must. Each method's def line says which:
+// `// must count: <kind>` or `// must not count: <kind>` (`mixed`, `clock-reads`, `repeat-reads`). Held end to end:
+// MeasureFixturesSpec (common) reads these class files' effect sites (project/MixedEffects.scala) and holds them to
+// test/resources/measure-fixtures/effect-sites.tsv; quality's MeasureFixturesSpec runs the rows' measures
+// (quality.MixedMethods) over this source and those sites and holds every marker. A future false positive is fixed by
+// adding its pair here first, failing, then the measure's fix.
+
+/** 8992401419: a one-case unguarded irrefutable partial function destructures; it decides nothing. */
+final class Destructuring(root: Path) {
+  def destructured(pairs: Seq[(String, Int)]): Int = { // must not count: mixed
+    val there = Files.exists(root)
+    pairs.map { case (name, size) => name.length + size }.sum + (if (there) 1 else 0)
+  }
+  def refuted(pairs: Seq[(String, Int)]): Int = { // must count: mixed
+    val there = Files.exists(root)
+    pairs.collect { case (name, 0) => name.length }.sum + (if (there) 1 else 0)
+  }
+}
+
+/** 42b2a75ba6: a method that only ARMS a task reaching IO holds no effect: the task's body is, charged at its lambda. */
+object Arming {
+  def handOver(pool: Executor, clock: Clock): Unit = pool.execute(() => clock.instant())
+  def at(clock: Clock): Instant = clock.instant()
+  def armed(pool: Executor, clock: Clock, counts: Seq[Int]): Int = { // must not count: mixed
+    handOver(pool, clock)
+    if (counts.isEmpty) 0 else if (counts.size > 1) counts.sum else counts.head
+  }
+  def called(clock: Clock, counts: Seq[Int]): Int = { // must count: mixed
+    at(clock)
+    if (counts.isEmpty) 0 else if (counts.size > 1) counts.sum else counts.head
+  }
+}
+
+/** 743a29da7f: a run handed to a `tools.PeriodicLoop` is a task of its own, never part of the chain that arms it; a lambda
+ *  run at once is the method's own. */
+object Ticking {
+  def armed(clock: Clock, scheduler: ScheduledExecutorService): Instant = { // must not count: clock-reads
+    tools.PeriodicLoop.repeating("ticking", () => { clock.instant(); tools.TickRun.Completed }, Duration(1, "s"),
+      Duration(1, "s"), tools.TickRecorder.Unrecorded, play.api.Logger("ticking"), scheduler).start()
+    clock.instant()
+  }
+  def inline(clock: Clock): Instant = { // must count: clock-reads
+    Seq(1).foreach(_ => clock.instant())
+    clock.instant()
+  }
+}
+
+/** 1444b5ead1: a wrapper named like a read (`reading`) that only marks `blocking` is no read: two distinct reads through it
+ *  are no repeat, one read made twice through it still is. */
+final class Waiting(root: Path) {
+  private def reading[T](body: => T): T = scala.concurrent.blocking(body)
+  def distinct(first: Path, second: Path): Boolean = { // must not count: repeat-reads
+    val a = reading(Files.exists(first))
+    val b = reading(Files.isDirectory(second))
+    a && b
+  }
+  // (a field: a parameter captured by two thunks reads as two locals, `path$1` and `path$2`, which tell the reads apart)
+  def repeated(): Boolean = { // must count: repeat-reads
+    val a = reading(Files.exists(root))
+    val b = reading(Files.exists(root))
+    a && b
+  }
+}
+
+/** 657a976252: an adapter's own per-operation stamp (it does other IO too) is no read of its caller's chain; a clock port's is. */
+trait Journal { def append(): Instant }
+final class FileJournal(clock: Clock, path: Path) extends Journal {
+  def append(): Instant = if (Files.exists(path)) clock.instant() else Instant.EPOCH
+}
+trait Stamps { def now(): Instant }
+final class ClockStamps(clock: Clock) extends Stamps {
+  def now(): Instant = clock.instant()
+}
+final class Stamping(journal: Journal, stamps: Stamps, clock: Clock) {
+  def appended(): Instant = { // must not count: clock-reads
+    journal.append()
+    clock.instant()
+  }
+  def stamped(): Instant = { // must count: clock-reads
+    stamps.now()
+    clock.instant()
+  }
+}

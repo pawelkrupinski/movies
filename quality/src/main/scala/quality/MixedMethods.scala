@@ -46,8 +46,10 @@ object MixedMethods {
   final case class Site(path: String, line: Int, method: String, reaches: String, entry: String = "", stamping: Boolean = false,
                              task: String = "", operands: String = "")
 
-  /** A mixed method: its key, where it starts, the decisions it counts and the first effect site it holds. */
-  final case class Mixed(key: String, path: String, line: Int, decisions: Int, site: Site) {
+  /** A mixed method: its key, where it starts, the decisions it counts and the first effect site it holds; for
+   *  [[explained]], every site it holds, its decisions (MethodMeasures) and the dispatch heads whose branches left the count. */
+  final case class Mixed(key: String, path: String, line: Int, decisions: Int, site: Site, held: Seq[Site] = Nil,
+                         all: Seq[MethodMeasures.Decision] = Nil, dispatched: Seq[ThinDispatch.Head] = Nil) {
     def module: String = path.takeWhile(_ != '/')
   }
 
@@ -78,9 +80,11 @@ object MixedMethods {
     holder.groupBy(_._2.key).toSeq.flatMap { case (key, held) =>
       val m = held.head._2
       val path = key.takeWhile(_ != ':')
-      val decisions = counted(path, m.method, called)
+      val dispatched = dispatching(path, m.method, called)
+      val decisions = m.method.cyclomatic - dispatched.map(_.branches).sum
       if (decisions < threshold || m.method.name == "main") None
-      else Some(Mixed(key, path, m.method.startLine, decisions, held.keys.minBy(_.line)))
+      else Some(Mixed(key, path, m.method.startLine, decisions, held.keys.minBy(_.line), held.keys.toSeq.sortBy(s => (s.line, s.reaches)),
+        m.method.decisions, dispatched))
     }.sortBy(_.key)
   }
 
@@ -90,13 +94,13 @@ object MixedMethods {
     first.substring(first.indexOf('#') + 1).stripSuffix("()")
   }
 
-  /** A method's COUNTED decisions: its cyclomatic complexity less the branches that only dispatch on a pure decision's result
-   *  (ThinDispatch, one rule). A head is on a pure
+  /** The dispatch heads whose branches leave a method's COUNTED decisions (its cyclomatic complexity less their branches):
+   *  the branches that only dispatch on a pure decision's result (ThinDispatch, one rule). A head is on a pure
    *  decision when its scrutinee is a call that performs no effect itself -- its name is none of the called names of the
    *  effect sites on its lines -- or a parameter the caller decided. A straight
    *  head's branches leave the count when each arm holds one effect at most and no effect sits between an earlier straight
    *  head and its own decision (IO interleaved between decisions). Anything else counts: inline deciding, guards, fat arms. */
-  private def counted(path: String, method: MethodMeasures.Method, called: Map[(String, Int), Set[String]]): Int = {
+  private def dispatching(path: String, method: MethodMeasures.Method, called: Map[(String, Int), Set[String]]): Seq[ThinDispatch.Head] = {
     def effects(from: Int, to: Int): Set[String] = (from to to).flatMap(line => called.getOrElse((path, line), Set.empty)).toSet
     def pure(h: ThinDispatch.Head): Boolean = h.call.forall(name => !effects(h.from, h.to)(name))
     val straight = method.dispatch.filter(_.straight)
@@ -105,10 +109,9 @@ object MixedMethods {
       val after = earlier.flatMap(_.arms).map(_._2).max
       ((after + 1) to h.to).exists(line => !armLines(line) && called.contains((path, line)))
     }
-    val dispatching = straight.zipWithIndex.filter { case (h, i) =>
-      pure(h) && h.arms.forall { case (from, to) => effects(from, to).size <= 1 } && !interleaved(h, straight.take(i))
+    straight.zipWithIndex.collect { case (h, i)
+      if pure(h) && h.arms.forall { case (from, to) => effects(from, to).size <= 1 } && !interleaved(h, straight.take(i)) => h
     }
-    method.cyclomatic - dispatching.map(_._1.branches).sum
   }
 
   /** The IO calls that read the wall clock: what a unit of work reads once. */
@@ -147,6 +150,10 @@ object MixedMethods {
    *  performs other IO too -- a paced fetch, a circuit breaker, a write's `touched` time) is no read of the caller's chain;
    *  a clock PORT (an adapter whose only IO is the clock) is, and the adapter's own methods are measured on their own terms. */
   def clockReads(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site]): Seq[(String, Int)] =
+    clockReadChains(measured, sites).map(_.row)
+
+  /** [[clockReads]]' chains, each with the reads it counts. */
+  def clockReadChains(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site]): Seq[ChainRoot] =
     chainRoots(measured, sites, s => readsClock(s) && !s.stamping && s.task != "through", _ => "", s => (s.path, s.line), _.size, byLine = false, tasks = true)
 
   /** A task's own unit of work: its key is the defining method's and this. */
@@ -177,6 +184,10 @@ object MixedMethods {
    *  entry -- the same adapter method reached on two source lines (a loop's one line is one read: a paging loop); a site
    *  on a line marked `// reread: <why>` ([[rereadLines]]) is left out. */
   def repeatReads(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site], allowed: Set[(String, Int)] = Set.empty): Seq[(String, Int)] =
+    repeatReadChains(measured, sites, allowed).map(_.row)
+
+  /** [[repeatReads]]' chains, each with the reads it reaches. */
+  def repeatReadChains(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site], allowed: Set[(String, Int)] = Set.empty): Seq[ChainRoot] =
     chainRoots(measured, sites.filterNot(s => allowed((s.path, s.line))), readsSource, _.entry, s => (s.path, s.line, s.entry),
       repeatWeight, byLine = true, tasks = false)
 
@@ -201,10 +212,16 @@ object MixedMethods {
   /** An operand rooted in a local variable of its method: `L:path`, `L:this.root`. */
   private val LocalOperand = "L:[^.]+(\\..*)?".r.pattern
 
+  /** A call chain's root past its limit: its key, its weight (the row's value) and the reads it reaches, each with the
+   *  frame (a method's key) making it -- what scripts/ratchet-explain lists. */
+  final case class ChainRoot(key: String, weight: Int, reads: Seq[(String, Site)]) {
+    def row: (String, Int) = key -> weight
+  }
+
   /** The chain rule: the roots of the call chains whose reads weigh 2 or more, with the weight. A read through a callee with
    *  no site of its own is one per source line when `byLine` (two calls of one port are two fetches), else one per callee. */
   private def chainRoots(measured: Map[String, Seq[QualityReport.Measured]], sites: Seq[Site], picked: Site => Boolean, source: Site => String,
-                         perLine: Site => Any, weight: Set[Leaf] => Int, byLine: Boolean, tasks: Boolean): Seq[(String, Int)] = {
+                         perLine: Site => Any, weight: Set[Leaf] => Int, byLine: Boolean, tasks: Boolean): Seq[ChainRoot] = {
     val reads: Seq[(Site, String)] = sites.groupBy(perLine).values.map(_.minBy(s => (s.reaches.length, s.reaches))).toSeq.filter(picked).flatMap { site =>
       measured.getOrElse(site.path, Nil).filter(m => m.method.startLine <= site.line && site.line <= m.method.endLine)
         .minByOption(_.method.lines).filter(_.method.name != "main").map(m => site -> (if (tasks && site.task == "body") m.key + TaskSuffix else m.key))
@@ -241,8 +258,11 @@ object MixedMethods {
     val callers = chains.toSeq.flatMap { case (k, c) => c.callees.map(_ -> k) }.groupMap(_._1)(_._2)
     reach.collect { case (key, (nodes, leaves)) if weight(leaves) >= 2 &&
       !callers.getOrElse(key, Nil).exists(c => !nodes(c) && weight(reach(c)._2) >= 2) &&
-      key == nodes.filter(n => reach(n)._1(key)).min => key -> weight(leaves)
-    }.toSeq.sorted
+      key == nodes.filter(n => reach(n)._1(key)).min =>
+      // a leaf's frame: the method whose line it is on, else (a read through a callee with no site of its own) the node holding it
+      def frame(leaf: Leaf): String = if (leaf.id.contains('@')) unitOf(leaf) else nodes.filter(chains(_).leaves(leaf)).min
+      ChainRoot(key, weight(leaves), leaves.toSeq.map(l => frame(l) -> l.site).distinct.sortBy { case (f, s) => (f, s.line, s.reaches) })
+    }.toSeq.sortBy(_.key)
   }
 
   /** The double clock reads' rows: the limit (one read a method), then a row a method reading more. */
@@ -261,6 +281,21 @@ object MixedMethods {
         s"$module\t${i + 1}\t${m.key}\t${m.path}:${m.line}\t${m.decisions}\t${shortened(m.site.reaches)} (line ${m.site.line})"
       }
     }
+
+  /** WHY each row counts (scripts/ratchet-explain; QualityReport `--explain`), `kind<TAB>key<TAB>what<TAB>where<TAB>detail` a line:
+   *  a `mixed` method's effect sites (`site`, `path:line`, its path to IO and its task column), its decisions (`decision`,
+   *  `path:line`, what) and the dispatch heads whose branches left the count (`dispatch`, `path:from-to`, `-<branches> <call>`);
+   *  a `clock-reads` or `repeat-reads` chain's reads (`read`, `path:line`, `<frame>  <entry>  <path to IO>`). */
+  def explained(mixed: Seq[Mixed], clock: Seq[ChainRoot], repeats: Seq[ChainRoot]): Seq[String] = {
+    def chain(kind: String, roots: Seq[ChainRoot]): Seq[String] = roots.flatMap { r =>
+      r.reads.map { case (frame, s) => s"$kind\t${r.key}\tread\t${s.path}:${s.line}\t$frame\t${s.entry}\t${s.reaches}\t${s.task}" }
+    }
+    mixed.flatMap { m =>
+      m.held.map(s => s"mixed\t${m.key}\tsite\t${s.path}:${s.line}\t${s.reaches}\t${s.task}") ++
+        m.all.map(d => s"mixed\t${m.key}\tdecision\t${m.path}:${d.line}\t${d.what}") ++
+        m.dispatched.map(h => s"mixed\t${m.key}\tdispatch\t${m.path}:${h.from}-${h.to}\t-${h.branches}\t${h.call.getOrElse("(a parameter)")}")
+    } ++ chain("clock-reads", clock) ++ chain("repeat-reads", repeats)
+  }
 
   /** A long path to IO cut to its first two steps and its IO call. */
   def shortened(reaches: String): String = {

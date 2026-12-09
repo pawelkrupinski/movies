@@ -595,6 +595,9 @@ class CouplingSpec extends AnyFlatSpec with Matchers {
     Coupling.dataFanOut(g) should not contain key("models.Shape1") // a data type's own references are the bag's
     Coupling.baselineRows(g) should contain("datafanout\tservices.a.User\t16")
     Coupling.baselineRows(g.copy(edges = g.edges - ("services.a.User" -> "models.Shape16"))).filter(_.startsWith("datafanout")) shouldBe empty
+    // datauses.tsv (scripts/ratchet-explain): the data types each collaborator class's count is made of
+    Coupling.dataUseRows(g) should contain(s"services.a.User\t16\t${shapes.map(_.name).sorted.mkString(",")}")
+    Coupling.dataUseRows(g).map(_.takeWhile(_ != '\t')) should not contain "models.Shape1"
   }
 
   "a use of a nested type" should "be judged by that type: a nested data type no coupling, a call of its object's own function one" in {

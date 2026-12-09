@@ -582,10 +582,18 @@ object Coupling {
    *  ([[heldFanOut]] counts the collaborators). A class drowning in domain shapes is as hard to change as one with many
    *  collaborators, so it is held to a limit of its own ([[DefaultDataFanOutLimit]]). A data type is no such class: its
    *  own references are bounded by [[dataBags]]. */
-  def dataFanOut(g: Graph): Map[String, Int] = {
-    val dataOnly = g.known.diff(g.coupled).groupBy(_._1).map { case (k, v) => k -> v.map(_._2).size }
-    g.types.filterNot(t => g.data(t.name)).map(t => t.name -> dataOnly.getOrElse(t.name, 0)).toMap
+  def dataFanOut(g: Graph): Map[String, Int] = dataUses(g).map { case (c, ts) => c -> ts.size }
+
+  /** Per collaborator class: the DATA types [[dataFanOut]] counts (the types it references that no coupling counts). */
+  def dataUses(g: Graph): Map[String, Set[String]] = {
+    val dataOnly = g.known.diff(g.coupled).groupBy(_._1).map { case (k, v) => k -> v.map(_._2) }
+    g.types.filterNot(t => g.data(t.name)).map(t => t.name -> dataOnly.getOrElse(t.name, Set.empty[String])).toMap
   }
+
+  /** Every collaborator class's data uses ([[dataUses]]), one `<class><TAB><count><TAB><type>,<type>...` line each, sorted
+   *  (scripts/coupling-report --out keeps it as datauses.tsv: what scripts/ratchet-explain lists for a `datafanout` row). */
+  def dataUseRows(g: Graph): Seq[String] =
+    dataUses(g).toSeq.sortBy(_._1).map { case (c, ts) => s"$c\t${ts.size}\t${ts.toSeq.sorted.mkString(",")}" }
 
   /** Per DATA type: the other types it references, of any kind (a field, a parameter, a result, a body's use). A data
    *  type is a shape, and one referencing more than [[DefaultDataBagLimit]] types holds a domain's worth of it:

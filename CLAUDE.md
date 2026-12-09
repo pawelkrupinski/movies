@@ -434,6 +434,7 @@ one, or a frozen row rising, fails until split or recorded (`scripts/quality-rep
 trailer); a fall needs none. A moved source keeps its rows only when git sees the rename (`git diff -M`) and no value
 rises in the move. `scripts/hotspots` (a report, not a gate; monthly as the `quality-hotspots` release's
 assets) ranks sources by 90-day relative churn × cognitive complexity and names change-coupled pairs across packages.
+`scripts/ratchet-explain <kind> <key>` says why a Scala `mixed`, `clock-reads`, `repeat-reads`, `fanout`, `datafanout`, `databag` or `ce` row counts (its sites and decisions, a chain's reads and frames, the types counted with their verdicts, the exception covering it), read from the measures' own output; a confirmed false positive is fixed by first adding its pair -- the shape that must not count and its twin that must -- to `common/src/test/scala/tools/measurefixture/FalsePositives.scala`.
 A lane's report pastes `scripts/ratchet-diff <base>..<head>` (every changed row, fell / rose / new, `--measure` for
 unrecorded falls), never hand-written numbers; a split is checked with `scripts/coupling-report --check-split <X> <piece>...`.
 **The JS/TS quality ratchet** (the owner, 2026-11-21; pre-push `jsquality`, ~2-3 s) holds the production JS/TS

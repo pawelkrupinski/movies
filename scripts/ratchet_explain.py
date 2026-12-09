@@ -1,0 +1,280 @@
+#!/usr/bin/env python3
+"""The ratchet explainer (CLAUDE.md, "Code quality ratchets"): why a Scala measure counts a row, read from the measure's own output.
+
+THE RATCHET EXPLAINER (CLAUDE.md, "Code quality ratchets"): WHY a Scala ratchet row counts, read from what the measure
+itself wrote -- never a second reading of the code. A suspected false positive is checked here first; a confirmed one is
+fixed by adding its pair to the measures' negative fixtures (common/src/test/scala/tools/measurefixture/FalsePositives.scala).
+
+  scripts/ratchet-explain <kind> <key> [--from DIR]
+
+  mixed <path>:<Owner.method>        its effect sites (path:line, each site's path to IO, `through` when it only arms a
+                                     task), its decisions (path:line, what) and the dispatch left out of its count
+  clock-reads | repeat-reads <key>   the chain's reads: where, the frame (method) making each, its entry and path to IO
+  fanout <class>                     the collaborators counted, each with its verdict's reason (collaborators.tsv)
+  datafanout <class>                 the data types counted
+  databag <type>                     the types a data type references, each with its verdict
+  ce <package>                       the outside packages counted, with the class references behind each
+
+then the frozen baseline row and any exception-table row covering the key (scala-mixed-exceptions.tsv,
+coupling-exemptions.tsv). A key may be given by its unique ending (`Owner.method`, a class's simple name).
+
+The measure runs in this checkout's kept sbt server: `scripts/quality-report --out` (explain.tsv, effects.tsv) for the
+first three kinds, `scripts/coupling-report --out` (fanouts.tsv, datauses.tsv, edges.tsv, collaborators.tsv) for the
+rest. `--from DIR` reads an earlier `--out DIR` instead, in a second. Exit 0 explained, 1 the key is no row of that
+kind (the candidates said), 2 a usage error or a failed measure."""
+from __future__ import annotations
+
+import fnmatch
+import os
+import sys
+from collections import OrderedDict
+from dataclasses import dataclass
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+from processes import machine  # noqa: E402
+import tool_process  # noqa: E402
+from seams.tool_files import Files  # noqa: E402
+
+TOOL = "ratchet-explain"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+QUALITY_KINDS = ("mixed", "clock-reads", "repeat-reads")
+COUPLING_KINDS = ("fanout", "datafanout", "databag", "ce")
+# each measure: its tool, and the baseline and exception tables its rows are held to
+MEASURES = {"quality": ("quality-report", "test/resources/scala-mixed-baseline.tsv", "test/resources/scala-mixed-exceptions.tsv"),
+            "coupling": ("coupling-report", "test/resources/coupling-baseline.tsv", "test/resources/coupling-exemptions.tsv")}
+
+
+class Usage(Exception):
+    """A command line it does not take: its message said, exit 2."""
+
+
+@dataclass(frozen=True)
+class Request:
+    kind: str
+    key: str
+    source: str  # an earlier --out directory, or "" to measure
+
+    @property
+    def measure(self) -> str:
+        return "quality" if self.kind in QUALITY_KINDS else "coupling"
+
+
+def request(argv: Sequence[str]) -> Optional[Request]:
+    """The request; None when --help asked for the header."""
+    if any(a in ("-h", "--help") for a in argv):
+        return None
+    words = list(argv)
+    source = ""
+    if "--from" in words:
+        at = words.index("--from")
+        if at + 1 >= len(words):
+            raise Usage("--from needs a directory")
+        source = words[at + 1]
+        del words[at:at + 2]
+    if len(words) != 2 or words[0] not in QUALITY_KINDS + COUPLING_KINDS or not words[1]:
+        raise Usage(f"<kind> <key> [--from DIR], kind one of {', '.join(QUALITY_KINDS + COUPLING_KINDS)}")
+    return Request(words[0], words[1], source)
+
+
+# ── the pure reading: the measure's files in, the explanation's lines out ──
+
+def rows(text: str) -> List[List[str]]:
+    """A TSV's rows, comments and blank lines left out."""
+    return [line.split("\t") for line in text.splitlines() if line.strip() and not line.startswith("#")]
+
+
+def resolve(key: str, keys: Sequence[str]) -> Tuple[Optional[str], List[str]]:
+    """The key itself, else the one key ending in it (after a `:`, `.` or `/`); otherwise None and the candidates."""
+    if key in keys:
+        return key, []
+    ending = [k for k in keys if any(k.endswith(sep + key) for sep in (":", ".", "/"))]
+    if len(ending) == 1:
+        return ending[0], []
+    return None, sorted(set(ending)) if ending else sorted({k for k in keys if key in k})[:10]
+
+
+def cell(row: Sequence[str], at: int) -> str:
+    return row[at] if len(row) > at else ""
+
+
+def value_of(table: str, kind: str, key: str) -> str:
+    """The value of the `kind key value` row of a table, "" when it has none."""
+    return next((cell(r, 2) for r in rows(table) if cell(r, 0) == kind and cell(r, 1) == key), "")
+
+
+def covers(row: Sequence[str], kind: str, key: str) -> bool:
+    """Whether an exception-table row covers the key: a mixed table's of its kind, a coupling one's any (its kinds are
+    the row's role: root, registry, class...); a coupling key may be a `*` pattern."""
+    return fnmatch.fnmatchcase(key, cell(row, 1)) and (cell(row, 0) == kind or kind not in QUALITY_KINDS)
+
+
+def held(kind: str, key: str, baseline: str, exceptions: str) -> List[str]:
+    """The kind's limit, the key's frozen baseline row, and every exception-table row covering it."""
+    limit, frozen = value_of(baseline, "limit", kind), value_of(baseline, kind, key)
+    covering = [f"exception: {r[0]} {r[1]} ({cell(r, 2)}) limit {cell(r, 4) or '-'}: {cell(r, 3)}"
+                for r in rows(exceptions) if covers(r, kind, key)]
+    return [f"limit: {limit or '(none in the baseline)'}", f"baseline: {frozen + ' (frozen)' if frozen else 'no row'}"] + \
+        (covering or ["exception: none"])
+
+
+def explain_mixed(key: str, lines: List[List[str]]) -> List[str]:
+    """A mixed method's sites, decisions and dispatch left out (explain.tsv's `mixed` lines of the key)."""
+    def what(w: str) -> List[List[str]]:
+        return [r for r in lines if r[2] == w]
+    sites, decisions, dispatched = what("site"), what("decision"), what("dispatch")
+    left = sum(int(r[4].lstrip("-")) for r in dispatched)
+    out = [f"mixed {key}: {1 + len(decisions) - left} counted decisions (1 + {len(decisions)} decisions - {left} dispatched)",
+           f"  effect sites ({len(sites)}):"]
+    out += [f"    {r[3]}  {r[4]}{'  [task: ' + r[5] + ']' if len(r) > 5 and r[5] else ''}" for r in sites]
+    out.append(f"  decisions ({len(decisions)}):")
+    out += [f"    {r[3]}  {r[4]}" for r in decisions]
+    if dispatched:
+        out.append("  left out of the count (a straight dispatch on a pure decision's result):")
+        out += [f"    {r[3]}  {r[4]} on {r[5]}" for r in dispatched]
+    return out
+
+
+def explain_chain(kind: str, key: str, lines: List[List[str]]) -> List[str]:
+    """A chain's reads, grouped by what each reads (the clock, or a read's entry), each with the frame making it."""
+    groups: "OrderedDict[str, List[List[str]]]" = OrderedDict()
+    for r in lines:
+        groups.setdefault("the wall clock" if kind == "clock-reads" else r[5], []).append(r)
+    out = [f"{kind} {key}: {len(lines)} reads in its call chain"]
+    for source, reads in groups.items():
+        out.append(f"  {source} ({len(reads)}):")
+        out += [f"    {r[3]}  in {r[4]}{'  [task: ' + r[7] + ']' if len(r) > 7 and r[7] else ''}\n      {r[6]}" for r in reads]
+    return out
+
+
+def verdicts(collaborators: str) -> Dict[str, Tuple[str, str]]:
+    """collaborators.tsv: each type's verdict (data or collaborator) and why."""
+    return {r[0]: (r[1], r[2] if len(r) > 2 else "") for r in rows(collaborators) if len(r) >= 2}
+
+
+def verdict_of(name: str, verdict: Dict[str, Tuple[str, str]]) -> str:
+    """A type's verdict and why; for a data type, the collaborators nested in it (its object `X$`, a nested `X$Y`), which
+    a use of it may be (a nested type is judged by itself)."""
+    kind, why = verdict.get(name, ("?", "no verdict recorded"))
+    said = f"{kind}{': ' + why if why else ''}"
+    nested = [f"{n}: {w}" for n, (k, w) in sorted(verdict.items()) if n.startswith(name + "$") and k == "collaborator"]
+    return said + "".join(f"\n      nested collaborator {n}" for n in nested) if kind == "data" else said
+
+
+def explain_types(title: str, targets: Sequence[str], verdict: Dict[str, Tuple[str, str]]) -> List[str]:
+    """A list of types counted, each with its verdict and why."""
+    return [f"{title}: {len(targets)}"] + [f"  {t}  {verdict_of(t, verdict)}" for t in sorted(targets)]
+
+
+def explain_ce(package: str, edges: str) -> List[str]:
+    """A package's outside packages, each with the class references behind it (edges.tsv)."""
+    by: "OrderedDict[str, List[str]]" = OrderedDict()
+    for pair, refs in ((r[0], r[1]) for r in rows(edges) if len(r) >= 2):
+        source, _, target = pair.partition("->")
+        if source == package and target != package:
+            by.setdefault(target, []).append(refs)
+    out = [f"ce {package}: {len(by)} outside packages"]
+    for target in sorted(by):
+        refs = by[target]
+        out.append(f"  {target} ({len(refs)} references): {', '.join(refs[:3])}{f', +{len(refs) - 3} more' if len(refs) > 3 else ''}")
+    return out
+
+
+# each coupling kind: the file whose first column keys its rows, and how a resolved key's explanation is read from the files
+def _targets_of(name: str) -> Callable[[str, Dict[str, str]], List[str]]:
+    def read(key: str, files: Dict[str, str]) -> List[str]:
+        row = next(r for r in rows(files[name]) if r[0] == key)
+        return [t for t in (row[2] if len(row) > 2 else "").split(",") if t]
+    return read
+
+
+def _referenced(key: str, files: Dict[str, str]) -> List[str]:
+    return sorted({r[1].partition("->")[2] for r in rows(files["edges.tsv"]) if len(r) >= 2 and r[1].partition("->")[0] == key})
+
+
+COUPLING = {"fanout": ("fanouts.tsv", "collaborators counted", _targets_of("fanouts.tsv")),
+            "datafanout": ("datauses.tsv", "data types counted", _targets_of("datauses.tsv")),
+            "databag": ("collaborators.tsv", "types referenced", _referenced)}
+
+
+def coupling_keys(kind: str, files: Dict[str, str]) -> List[str]:
+    if kind == "ce":
+        return sorted({r[0].partition("->")[0] for r in rows(files["edges.tsv"]) if r})
+    keyed = [r[0] for r in rows(files[COUPLING[kind][0]])]
+    return [k for k in keyed if kind != "databag" or verdicts(files["collaborators.tsv"]).get(k, ("",))[0] == "data"]
+
+
+def quality_body(r: Request, key: str, lines: List[List[str]]) -> List[str]:
+    mine = [row for row in lines if row[1] == key]
+    return explain_mixed(key, mine) if r.kind == "mixed" else explain_chain(r.kind, key, mine)
+
+
+def coupling_body(r: Request, key: str, files: Dict[str, str]) -> List[str]:
+    if r.kind == "ce":
+        return explain_ce(key, files["edges.tsv"])
+    _, title, targets = COUPLING[r.kind]
+    return explain_types(f"{r.kind} {key}: {title}", targets(key, files), verdicts(files["collaborators.tsv"]))
+
+
+def explain(r: Request, files: Dict[str, str], baseline: str, exceptions: str) -> Tuple[int, List[str]]:
+    """The explanation's exit code and lines, from the measure's files (by name) and the key's tables."""
+    lines = [row for row in rows(files.get("explain.tsv", "")) if row[0] == r.kind]
+    keys = sorted({row[1] for row in lines}) if r.measure == "quality" else coupling_keys(r.kind, files)
+    key, candidates = resolve(r.key, keys)
+    if key is None:
+        said = [f"{r.key} is no {r.kind} row in this measurement" + (": did you mean" if candidates else "")]
+        return 1, said + [f"  {c}" for c in candidates] + held(r.kind, r.key, baseline, exceptions)
+    body = quality_body(r, key, lines) if r.measure == "quality" else coupling_body(r, key, files)
+    return 0, body + held(r.kind, key, baseline, exceptions)
+
+
+# ── the edges: the measure run, its files read ──
+
+FILES = {"quality": ("explain.tsv",), "coupling": ("fanouts.tsv", "datauses.tsv", "edges.tsv", "collaborators.tsv")}
+
+
+def measured(r: Request, files: Files, runner: tool_process.Runner, env: Dict[str, str], out: str) -> Optional[Dict[str, str]]:
+    """The measure's files by name: read from --from, else from `out` after the measure ran there; None (said) when it failed."""
+    if not r.source:
+        tool = MEASURES[r.measure][0]
+        done = runner.capture(tool_process.Command([os.path.join(ROOT, "scripts", tool), "--out", out], env, cwd=ROOT))
+        if done.code not in (0, 1):  # 1: the ratchet's verdict, the files are written
+            sys.stderr.write(done.stdout[-2000:] + done.stderr[-2000:])
+            print(f"{TOOL}: scripts/{tool} failed ({done.code})", file=sys.stderr)
+            return None
+    where = r.source or out
+    missing = [n for n in FILES[r.measure] if not files.is_file(os.path.join(where, n))]
+    if missing:
+        print(f"{TOOL}: {where} holds no {', '.join(missing)} (an older measure's --out?)", file=sys.stderr)
+        return None
+    return {n: files.read_text(os.path.join(where, n)) for n in FILES[r.measure]}
+
+
+def run(r: Request, files: Files, runner: tool_process.Runner, env: Dict[str, str]) -> int:
+    with files.scratch(f"{TOOL}-") as out:
+        read = measured(r, files, runner, env, out)
+    if read is None:
+        return 2
+    _, baseline, exceptions = MEASURES[r.measure]
+    code, lines = explain(r, read, files.read_text_or(baseline, ""), files.read_text_or(exceptions, ""))
+    print("\n".join(lines))
+    return code
+
+
+def main() -> int:
+    try:
+        r = request(sys.argv[1:])
+    except Usage as e:
+        print(f"{TOOL}: {e}", file=sys.stderr)
+        return 2
+    if r is None:
+        print((__doc__ or "").split("\n\n", 1)[1])
+        return 0
+    files = Files.here()
+    if r.source:
+        r = Request(r.kind, r.key, files.path(r.source))
+    return run(r, Files(files.disk, ROOT), tool_process.SubprocessRunner(), dict(machine.environment()))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

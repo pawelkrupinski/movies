@@ -40,8 +40,8 @@ lazy val couplingGraph = Def.task {
 }
 
 couplingReport := {
-  val args = Def.spaceDelimited("<rows out> [<markdown out> [<edges out> [<fanouts out> [<collaborators out> [<logic out>]]]]]").parsed
-  require(args.size >= 1 && args.size <= 6, "couplingReport <rows out> [<markdown out> [<edges out> [<fanouts out> [<collaborators out> [<logic out>]]]]]")
+  val args = Def.spaceDelimited("<rows out> [<markdown out> [<edges out> [<fanouts out> [<collaborators out> [<logic out> [<data uses out>]]]]]]").parsed
+  require(args.size >= 1 && args.size <= 7, "couplingReport <rows out> [<markdown out> [<edges out> [<fanouts out> [<collaborators out> [<logic out> [<data uses out>]]]]]]")
   val started = System.nanoTime
   val (graph, layerLines, exemptions) = couplingGraph.value
   val layers = Some(kinowo.build.Coupling.Layers.parse(layerLines))
@@ -50,7 +50,8 @@ couplingReport := {
   if (args.size >= 3) IO.writeLines(file(args(2)), kinowo.build.Coupling.edgeRows(graph))
   if (args.size >= 4) IO.writeLines(file(args(3)), kinowo.build.Coupling.fanOutRows(graph))
   if (args.size >= 5) IO.writeLines(file(args(4)), kinowo.build.Coupling.collaboratorRows(graph))
-  if (args.size == 6) IO.writeLines(file(args(5)), kinowo.build.Coupling.logicRows(graph))
+  if (args.size >= 6) IO.writeLines(file(args(5)), kinowo.build.Coupling.logicRows(graph))
+  if (args.size == 7) IO.writeLines(file(args(6)), kinowo.build.Coupling.dataUseRows(graph))
   streams.value.log.info(s"couplingReport: ${graph.types.size} classes (${graph.data.size} data), ${graph.known.size} dependencies (${graph.coupled.size} on collaborators), " +
     s"${(System.nanoTime - started) / 1000000} ms after the compiles, to ${args.mkString(" and ")}")
 }

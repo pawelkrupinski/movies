@@ -36,10 +36,14 @@ object MethodMeasures {
 
   /** One method: where it is (`owner` its enclosing classes and objects, dotted), and what it measures. */
   final case class Method(owner: String, name: String, startLine: Int, endLine: Int, cognitive: Int, cyclomatic: Int, innerDefs: Int,
-                          dispatch: Seq[ThinDispatch.Head] = Nil) {
+                          dispatch: Seq[ThinDispatch.Head] = Nil, decisions: Seq[Decision] = Nil) {
     def qualifiedName: String = if (owner.isEmpty) name else s"$owner.$name"
     def lines: Int = endLine - startLine + 1
   }
+
+  /** One cyclomatic decision of a method: its line and what it is (`if`, `case` -- a match's, a partial function's or a catch's --, `guard`, `loop`, `&&`, `||`) --
+   *  what scripts/ratchet-explain lists for a `mixed` row. A method's cyclomatic complexity is 1 plus their count. */
+  final case class Decision(line: Int, what: String)
 
   /** A source's methods, or why it could not be parsed. */
   def of(path: String, text: String): Either[String, Seq[Method]] =
@@ -83,7 +87,7 @@ object MethodMeasures {
     val score = new Score
     score.walk(body, 0)
     Method(owners.reverse.mkString("."), name, definition.pos.startLine + 1, definition.pos.endLine + 1,
-      score.cognitive, 1 + score.cyclomatic, score.innerDefs, ThinDispatch.of(parameters(definition), body))
+      score.cognitive, 1 + score.decisions.size, score.innerDefs, ThinDispatch.of(parameters(definition), body), score.decisions.toSeq)
   }
 
   private def parameters(definition: Tree): Set[String] = definition match {
@@ -96,7 +100,8 @@ object MethodMeasures {
   /** The walk over one method's body: its three counts. */
   private final class Score {
     var cognitive = 0
-    var cyclomatic = 0
+    val decisions = scala.collection.mutable.ArrayBuffer.empty[Decision]
+    private def decide(at: Tree, what: String): Unit = decisions += Decision(at.pos.startLine + 1, what)
     var innerDefs = 0
     private var templateDepth = 0
 
@@ -119,23 +124,23 @@ object MethodMeasures {
         walk(tr.catchp, nesting + 1)
         tr.finallyp.foreach(walk(_, nesting))
       case w: Term.While =>
-        loop(nesting)
+        loop(w, nesting)
         walk(w.expr, nesting)
         walk(w.body, nesting + 1)
       case d: Term.Do =>
-        loop(nesting)
+        loop(d, nesting)
         walk(d.body, nesting + 1)
         walk(d.expr, nesting)
       case f: Term.For =>
-        loop(nesting)
+        loop(f, nesting)
         f.enumsBlock.enums.foreach(walk(_, nesting))
         walk(f.body, nesting + 1)
       case f: Term.ForYield =>
-        loop(nesting)
+        loop(f, nesting)
         f.enumsBlock.enums.foreach(walk(_, nesting))
         walk(f.body, nesting + 1)
       case g: Enumerator.Guard =>
-        cyclomatic += 1
+        decide(g, "guard")
         walk(g.cond, nesting)
       case op: Term.ApplyInfix if LogicalOperators(op.op.value) => logical(op, nesting)
       case f: Term.Function           => walk(f.body, nesting + 1)
@@ -153,11 +158,11 @@ object MethodMeasures {
     }
 
     private def structural(nesting: Int): Unit = cognitive += 1 + nesting
-    private def loop(nesting: Int): Unit = { structural(nesting); cyclomatic += 1 }
+    private def loop(at: Tree, nesting: Int): Unit = { structural(nesting); decide(at, "loop") }
 
     private def ifChain(i: Term.If, nesting: Int, elseIf: Boolean): Unit = {
       cognitive += (if (elseIf) 1 else 1 + nesting)
-      cyclomatic += 1
+      decide(i, "if")
       walk(i.cond, nesting)
       walk(i.thenp, nesting + 1)
       i.elsep match {
@@ -188,8 +193,8 @@ object MethodMeasures {
 
     private def cases(all: Seq[Case], nesting: Int, destructuring: Boolean = false): Unit = all.zipWithIndex.foreach { case (c, index) =>
       val isDefault = index == all.size - 1 && c.cond.isEmpty && c.pat.is[Pat.Wildcard]
-      if (!isDefault && !destructuring) cyclomatic += 1
-      c.cond.foreach { guard => cyclomatic += 1; walk(guard, nesting) }
+      if (!isDefault && !destructuring) decide(c, "case")
+      c.cond.foreach { guard => decide(guard, "guard"); walk(guard, nesting) }
       walk(c.body, nesting)
     }
 
@@ -200,12 +205,12 @@ object MethodMeasures {
         case op: Term.ApplyInfix if LogicalOperators(op.op.value) && op.argClause.values.size == 1 =>
           flatten(op.lhs)
           operators += op.op.value
+          decide(op.op, op.op.value)
           flatten(op.argClause.values.head)
         case operand => walk(operand, nesting)
       }
       flatten(root)
       val sequence = operators.result()
-      cyclomatic += sequence.size
       cognitive += sequence.indices.count(i => i == 0 || sequence(i) != sequence(i - 1))
     }
   }

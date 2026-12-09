@@ -33,10 +33,11 @@ import scala.jdk.CollectionConverters.*
  *               (MixedMethods.repeatReads), how many reads repeat; limit 1 -- `// reread: <why>` marks a deliberate one
  *
  *   quality.QualityReport --root <repository> --rows <out> [--files <out>] [--report <markdown out>]
- *                         [--effects <effect sites> [--mixed <ranked out>]]
+ *                         [--effects <effect sites> [--mixed <ranked out>] [--explain <out>]]
  *
  * `--files` writes one line a source -- `path<TAB>lines<TAB>cognitive` (its methods' sum) -- for scripts/hotspots;
- * `--report` the counts over each limit, the worst methods, the longest sources and every clone group.
+ * `--report` the counts over each limit, the worst methods, the longest sources and every clone group; `--explain` why each
+ * mixed, clock-reads and repeat-reads row counts (MixedMethods.explained: scripts/ratchet-explain reads it).
  */
 object QualityReport {
 
@@ -58,7 +59,7 @@ object QualityReport {
   def main(args: Array[String]): Unit = {
     val options = args.grouped(2).collect { case Array(k, v) => k -> v }.toMap
     require(args.length % 2 == 0 && options.contains("--root") && options.contains("--rows"),
-      "quality.QualityReport --root <repository> --rows <out> [--files <out>] [--report <markdown out>] [--effects <sites> [--mixed <out>]]")
+      "quality.QualityReport --root <repository> --rows <out> [--files <out>] [--report <markdown out>] [--effects <sites> [--mixed <out>] [--explain <out>]]")
     val started = System.nanoTime
     val root    = Paths.get(options("--root"))
     val sources = productionSources(root)
@@ -71,15 +72,16 @@ object QualityReport {
         (measure(sources), clones.get)
       } finally cpd.shutdown()
     val mixed = options.get("--effects").map(effects => mixedOf(root, measured, effects))
-    val clockReads = options.get("--effects").map(effects => MixedMethods.clockReads(measured, effectSites(effects)))
+    val clockReads = options.get("--effects").map(effects => MixedMethods.clockReadChains(measured, effectSites(effects)))
     val rereads = sources.flatMap(s => MixedMethods.rereadLines(s.path, s.text)).toSet
-    val repeatReads = options.get("--effects").map(effects => MixedMethods.repeatReads(measured, effectSites(effects), rereads))
+    val repeatReads = options.get("--effects").map(effects => MixedMethods.repeatReadChains(measured, effectSites(effects), rereads))
     write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups) ++ mixed.toSeq.flatMap { case (ms, _) => MixedMethods.rows(ms) } ++
-      clockReads.toSeq.flatMap(MixedMethods.clockReadRows) ++ repeatReads.toSeq.flatMap(MixedMethods.repeatReadRows))
+      clockReads.toSeq.flatMap(c => MixedMethods.clockReadRows(c.map(_.row))) ++ repeatReads.toSeq.flatMap(r => MixedMethods.repeatReadRows(r.map(_.row))))
     options.get("--files").foreach(write(_, fileLines(sources, measured)))
     options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++
       mixed.toSeq.flatMap { case (ms, limit) => MixedMethods.report(ms, limit) }))
     for (out <- options.get("--mixed"); (ms, _) <- mixed) write(out, MixedMethods.ranked(ms))
+    for (out <- options.get("--explain"); (ms, _) <- mixed; c <- clockReads; r <- repeatReads) write(out, MixedMethods.explained(ms, c, r))
     println(s"quality: ${sources.size} sources, ${measured.values.map(_.size).sum} methods, ${groups.size} clone groups, " +
       s"${(System.nanoTime - started) / 1000000} ms")
   }

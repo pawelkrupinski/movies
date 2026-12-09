@@ -99,6 +99,23 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
     MixedMethods.shortened("a -> b -> c -> d") shouldBe "a -> b -> ... -> d"
   }
 
+  "the explanation" should "list a mixed method's sites, its decisions and the dispatch left out of its count, and each chain's reads with their frames" in {
+    val refresh = mixed.find(_.key.endsWith("MixedRefresher.refresh")).get
+    val chain = MixedMethods.ChainRoot("k", 2, Seq("k" -> site(5), "c" -> site(10)))
+    MixedMethods.explained(Seq(refresh), Seq(chain), Nil) shouldBe Seq(
+      s"mixed\t${refresh.key}\tsite\t$path:5\ta.Stamps#now -> java.time.Clock#instant\t",
+      s"mixed\t${refresh.key}\tdecision\t$path:6\tif", s"mixed\t${refresh.key}\tdecision\t$path:6\tif",
+      s"clock-reads\tk\tread\t$path:5\tk\t\ta.Stamps#now -> java.time.Clock#instant\t",
+      s"clock-reads\tk\tread\t$path:10\tc\t\ta.Stamps#now -> java.time.Clock#instant\t")
+  }
+
+  it should "name each read's frame in a chain: the callee's own read under the callee" in {
+    val found = MixedMethods.clockReadChains(QualityReport.measure(Seq(QualityReport.SourceFile(chainPath, chainSource))),
+      Seq(read("caller own", "caller"), read("caller calls", "caller", "a.Chains#callee -> java.time.Clock#instant"), read("callee own", "callee")))
+    found.map(r => r.key -> r.reads.map { case (frame, s) => frame -> s.line }) shouldBe
+      Seq(s"$chainPath:Chains.caller" -> Seq(s"$chainPath:Chains.callee" -> chainLine("callee own"), s"$chainPath:Chains.caller" -> chainLine("caller own")))
+  }
+
   "a double clock read" should "be a method reading the wall clock on two lines, whatever its complexity; a duration's reads none" in {
     val twice = "common/src/main/scala/a/Window.scala"
     val text =
