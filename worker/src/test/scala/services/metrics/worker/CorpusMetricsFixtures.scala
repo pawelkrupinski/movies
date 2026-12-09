@@ -9,7 +9,7 @@ import services.movies.SingleCountryNormalizer
 
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import models.{City, Helios, HeliosMagnolia, KinoApollo, MovieRecord, Rialto, Showtime, Source, SourceData}
-import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, InMemoryScreeningsRepository, InMemorySlotsRepository, MovieCache, MovieChangeFeed, MovieRepository}
+import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, MovieCache, MovieChangeFeed, MovieRepository}
 
 import java.time.{Clock, LocalDateTime, ZoneId}
 
