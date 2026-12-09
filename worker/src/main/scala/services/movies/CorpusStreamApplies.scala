@@ -22,7 +22,7 @@ private[movies] final class CorpusStreamApplies(corpus: MirroredCorpus, logger: 
    *  so skipping the older read loses nothing. */
   private[services] def applyUpsert(r: StoredMovieRecord, mark: Long): Unit = {
     val key     = keyOf(r)
-    val applied = writeFence.ifUndisturbed(r.id.value, mark)(storeUpsert(key, r))
+    val applied = writeFence.ifUndisturbed(r.id, mark)(storeUpsert(key, r))
     if (applied) touch()
     else logger.debug(s"MovieCache: skipped a change-stream read of '${key.cleanTitle}' taken before this cache's own write of it.")
   }
@@ -52,7 +52,7 @@ private[movies] final class CorpusStreamApplies(corpus: MirroredCorpus, logger: 
   }
 
   private def storeFenced(key: CacheKey, resident: MovieRecord, venues: VenueSlots, mark: Long): Unit =
-    if (writeFence.ifUndisturbed(venues.filmId.value, mark)(storeVenueSlots(key, resident, venues))) touch()
+    if (writeFence.ifUndisturbed(venues.filmId, mark)(storeVenueSlots(key, resident, venues))) touch()
 
   /** Only the venues' slots are stripped again, not the whole row as `forCache` would: a
    *  one-venue change to a wide film stripped thousands of slots — 4% of the US worker's CPU

@@ -32,7 +32,7 @@ class VenueReadIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
       val id    = repository.findAll().head.id
       val whole = repository.findByIdChecked(id).answered.get.record.data
 
-      val venues = repository.readVenues(id.value, Set(Multikino)).get
+      val venues = repository.readVenues(id, Set(Multikino)).get
       venues.atCinemas.keySet shouldBe Set(Multikino)
       everyField(venues.atCinemas(Multikino)) shouldBe everyField(whole.collect { case (s @ CinemaShowing(Multikino, _), slot) => s -> slot })
       withClue("only the asked venue's rows: ") { venues.atCinemas.values.flatten.map(_._1.cinema).toSet shouldBe Set(Multikino) }
@@ -47,8 +47,8 @@ class VenueReadIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
       repository.upsert("Anora", Some(2024), MovieRecord(tmdbId = Some(1064213), data = Map[Source, SourceData](
         CinemaShowing(KinoApollo, "anora") -> SourceData(title = Some("Anora"), showtimes = Seq(at(20))))))
       val id = repository.findAll().head.id
-      screenings.upsertSlot(id.value, CinemaShowing(KinoApollo, "orphan").displayName, ListedShowtimes(Seq(at(9)), None), _root_.tools.SpecClock.PinnedInstant)
-      repository.readVenues(id.value, Set(KinoApollo)) shouldBe None
+      screenings.upsertSlot(id, CinemaShowing(KinoApollo, "orphan").displayName, ListedShowtimes(Seq(at(9)), None), _root_.tools.SpecClock.PinnedInstant)
+      repository.readVenues(id, Set(KinoApollo)) shouldBe None
     }
   }
 }

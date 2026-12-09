@@ -29,7 +29,7 @@ final class MongoMovieReads(
   logger:     play.api.Logger
 ) {
   /** The film's slots at `cinemas`, read from those venues alone — see [[MovieSideStitch.readVenues]]. */
-  def readVenues(filmId: String, cinemas: Set[models.Cinema]): Option[VenueSlots] = stitch.readVenues(filmId, cinemas)
+  def readVenues(filmId: FilmId, cinemas: Set[models.Cinema]): Option[VenueSlots] = stitch.readVenues(filmId, cinemas)
 
   /** Whether the store is on (a database is configured). */
   def enabled: Boolean = coll.isDefined
@@ -38,7 +38,7 @@ final class MongoMovieReads(
   def collectionWriteConcern: Option[com.mongodb.WriteConcern] = coll.map(_.writeConcern)
 
   /** The live `_id` set, projected to `_id` alone; `None` when a page still failed after its retries. */
-  def liveIds(): Option[Set[String]] = coll.flatMap(pages.ids)
+  def liveIds(): Option[Set[FilmId]] = coll.flatMap(pages.ids).map(_.map(FilmId(_)))
 
   def findAllChecked()(using LatestTitleYear): tools.ReadOutcome[Seq[StoredMovieRecord]] = coll match {
     case Some(_) =>

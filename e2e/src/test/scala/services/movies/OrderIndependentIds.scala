@@ -34,8 +34,8 @@ object OrderIndependentIds {
     def row(schedule: FilmSchedule): FilmSchedule =
       schedule.copy(resolved = schedule.resolved.copy(_id = cardId(schedule.resolved._id)))
 
-    def screenings(byFilm: Map[String, Map[String, Seq[Showtime]]]): Map[String, Map[String, Seq[Showtime]]] =
-      byFilm.map { case (id, slots) => cardId(id) -> slots }
+    def screenings(byFilm: Map[models.FilmId, Map[String, Seq[Showtime]]]): Map[String, Map[String, Seq[Showtime]]] =
+      byFilm.map { case (id, slots) => cardId(id.value) -> slots }
   }
 
   def apply(records: Seq[StoredMovieRecord], normalizer: TitleNormalizer): Keyed = new Keyed(records, normalizer)

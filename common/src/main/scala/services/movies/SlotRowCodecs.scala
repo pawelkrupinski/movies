@@ -2,7 +2,7 @@ package services.movies
 
 import java.time.Instant
 
-import models.{Showtime, SourceData}
+import models.{FilmId, Showtime, SourceData}
 import org.bson.codecs.{Codec, DecoderContext, EncoderContext}
 import org.bson.{BsonReader, BsonType, BsonWriter}
 
@@ -47,7 +47,7 @@ private[movies] object StreamingScreeningsCodec extends Codec[StoredScreeningsDt
   override def encode(w: BsonWriter, v: StoredScreeningsDto, c: EncoderContext): Unit = {
     w.writeStartDocument()
     w.writeString("_id", v._id)
-    w.writeString("filmId", v.filmId)
+    w.writeString("filmId", v.filmId.value)
     w.writeString("slotKey", v.slotKey)
     ShowtimeCodec.writeShowtimes(w, v.showtimes, c)
     w.writeDateTime("updatedAt", v.updatedAt.toEpochMilli)
@@ -80,7 +80,7 @@ private[movies] object StreamingScreeningsCodec extends Codec[StoredScreeningsDt
 
     def result: StoredScreeningsDto = {
       BsonReads.require(keyed && sawShowtimes, "StoredScreeningsDto", id)
-      StoredScreeningsDto(id, filmId, slotKey, ShowtimeCodec.completed(showtimes.result(), urlPrefix), updatedAt, listingKey)
+      StoredScreeningsDto(id, FilmId(filmId), slotKey, ShowtimeCodec.completed(showtimes.result(), urlPrefix), updatedAt, listingKey)
     }
   }
 }
@@ -109,7 +109,7 @@ private[movies] object StreamingSlotCodec {
 
     def result: StoredSlotDto = {
       BsonReads.require(keyed && slot != null, "StoredSlotDto", id)
-      StoredSlotDto(id, filmId, slotKey, slot, updatedAt, listingKey)
+      StoredSlotDto(id, FilmId(filmId), slotKey, slot, updatedAt, listingKey)
     }
   }
 }

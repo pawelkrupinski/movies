@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import models.{CinemaCityChain, CinemaShowing, Country, KinoEtiuda, Showtime, SourceData, Tmdb, UkRoster}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -35,31 +37,31 @@ class VenueRosterSpec extends AnyFlatSpec with Matchers {
 
   "A roster-scoped slots store" should "not write a slot under a foreign venue" in {
     val slots = new InMemorySlotsRepository(roster = roster)
-    slots.replaceFilm(film, Map(polish -> SourceData(title = Some("Odyseja")), foreign -> SourceData(title = Some("The Odyssey"))), _root_.tools.SpecClock.PinnedInstant)
-    slots.upsertSlot(film, CinemaShowing(UkRoster("CineworldFeltham"), "other").displayName, SourceData(title = Some("Other")), _root_.tools.SpecClock.PinnedInstant)
-    slots.findForFilm(film).keySet shouldBe Set(polish)
+    slots.replaceFilm(FilmId(film), Map(polish -> SourceData(title = Some("Odyseja")), foreign -> SourceData(title = Some("The Odyssey"))), _root_.tools.SpecClock.PinnedInstant)
+    slots.upsertSlot(FilmId(film), CinemaShowing(UkRoster("CineworldFeltham"), "other").displayName, SourceData(title = Some("Other")), _root_.tools.SpecClock.PinnedInstant)
+    slots.findForFilm(FilmId(film)).keySet shouldBe Set(polish)
   }
 
   "VenueRoster.writable" should "keep, untouched, a foreign row already stored rather than prune or rewrite it" in {
     val stale  = SourceData(title = Some("The Odyssey"))
     val stored = Map(polish -> SourceData(title = Some("Odyseja")), foreign -> stale)
     val fresh  = Map(polish -> SourceData(title = Some("Odyseja 2")), foreign -> SourceData(title = Some("rewritten")))
-    roster.writable("movie_slots", film, stored, fresh) shouldBe Map(polish -> SourceData(title = Some("Odyseja 2")), foreign -> stale)
+    roster.writable("movie_slots", FilmId(film), stored, fresh) shouldBe Map(polish -> SourceData(title = Some("Odyseja 2")), foreign -> stale)
     // A refused row the payload no longer names is dropped from the payload — the store's
     // own stale-slot prune, not the guard, decides that.
-    roster.writable("movie_slots", film, stored, Map(polish -> stale)) shouldBe Map(polish -> stale)
+    roster.writable("movie_slots", FilmId(film), stored, Map(polish -> stale)) shouldBe Map(polish -> stale)
   }
 
   "A roster-scoped screenings store" should "not write showtimes under a foreign venue" in {
     val screenings = new InMemoryScreeningsRepository(roster = roster)
-    screenings.replaceFilm(film, Map(polish -> ListedShowtimes(tomorrow, None), foreign -> ListedShowtimes(tomorrow, None)), _root_.tools.SpecClock.PinnedInstant)
-    screenings.upsertSlot(film, CinemaShowing(UkRoster("CineworldFeltham"), "other").displayName, ListedShowtimes(tomorrow, None), _root_.tools.SpecClock.PinnedInstant)
-    screenings.findForFilm(film).keySet shouldBe Set(polish)
+    screenings.replaceFilm(FilmId(film), Map(polish -> ListedShowtimes(tomorrow, None), foreign -> ListedShowtimes(tomorrow, None)), _root_.tools.SpecClock.PinnedInstant)
+    screenings.upsertSlot(FilmId(film), CinemaShowing(UkRoster("CineworldFeltham"), "other").displayName, ListedShowtimes(tomorrow, None), _root_.tools.SpecClock.PinnedInstant)
+    screenings.findForFilm(FilmId(film)).keySet shouldBe Set(polish)
   }
 
   "An unrestricted store" should "write every venue, as before" in {
     val slots = new InMemorySlotsRepository()
-    slots.replaceFilm(film, Map(polish -> SourceData(title = Some("Odyseja")), foreign -> SourceData(title = Some("The Odyssey"))), _root_.tools.SpecClock.PinnedInstant)
-    slots.findForFilm(film).keySet shouldBe Set(polish, foreign)
+    slots.replaceFilm(FilmId(film), Map(polish -> SourceData(title = Some("Odyseja")), foreign -> SourceData(title = Some("The Odyssey"))), _root_.tools.SpecClock.PinnedInstant)
+    slots.findForFilm(FilmId(film)).keySet shouldBe Set(polish, foreign)
   }
 }

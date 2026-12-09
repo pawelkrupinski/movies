@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import ch.qos.logback.classic.Level
 import models.{Cinema, CinemaCityChain, CinemaShowing, Country, KinoEtiuda, KinoMiescisko, KinoOOK, KinoStarowka, KinoWawrzyn, Showtime, SourceData, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -35,8 +37,8 @@ class RetiredVenueRowsSpec extends AnyFlatSpec with Matchers {
   private val live    = Seq(KinoEtiuda, KinoOOK, KinoStarowka, KinoWawrzyn, KinoMiescisko)
 
   private def seed(screenings: ScreeningsRepository, slots: SlotsRepository, filmId: String, slotKey: String): Unit = {
-    screenings.upsertSlot(filmId, slotKey, ListedShowtimes(tomorrow, None), clock.instant())
-    slots.upsertSlot(filmId, slotKey, SourceData(title = Some(filmId)), clock.instant())
+    screenings.upsertSlot(FilmId(filmId), slotKey, ListedShowtimes(tomorrow, None), clock.instant())
+    slots.upsertSlot(FilmId(filmId), slotKey, SourceData(title = Some(filmId)), clock.instant())
   }
 
   /** Every live venue holds a slot on `live|2026`; the retired one holds per-title slots
@@ -47,10 +49,10 @@ class RetiredVenueRowsSpec extends AnyFlatSpec with Matchers {
     seed(screenings, slots, "live|2026", s"$Retired${CinemaShowing.Separator}live")
     seed(screenings, slots, "other|2025", s"$Retired${CinemaShowing.Separator}other")
     seed(screenings, slots, "other|2025", CinemaShowing(KinoEtiuda, "other").displayName)
-    slots.upsertSlot("legacy|2020", Retired, SourceData(title = Some("legacy")), clock.instant())
+    slots.upsertSlot(FilmId("legacy|2020"), Retired, SourceData(title = Some("legacy")), clock.instant())
     // Not venues at all: the chain-detail slot and an enrichment slot must survive.
-    slots.upsertSlot("live|2026", CinemaCityChain.displayName, SourceData(title = Some("live")), clock.instant())
-    slots.upsertSlot("live|2026", Tmdb.displayName, SourceData(title = Some("live")), clock.instant())
+    slots.upsertSlot(FilmId("live|2026"), CinemaCityChain.displayName, SourceData(title = Some("live")), clock.instant())
+    slots.upsertSlot(FilmId("live|2026"), Tmdb.displayName, SourceData(title = Some("live")), clock.instant())
     (screenings, slots)
   }
 
@@ -78,8 +80,8 @@ class RetiredVenueRowsSpec extends AnyFlatSpec with Matchers {
     try {
       sweep(Some(screenings), Some(slots), roster) shouldBe
         RetiredVenueRows(screenings = 2, slots = 3, venues = Map(Retired -> 5L))
-      screenings.findForFilm("fresh|2026") should not be empty
-      slots.findForFilm("fresh|2026")      should not be empty
+      screenings.findForFilm(FilmId("fresh|2026")) should not be empty
+      slots.findForFilm(FilmId("fresh|2026"))      should not be empty
     } finally clock.setTo(T0)
   }
 
@@ -90,12 +92,12 @@ class RetiredVenueRowsSpec extends AnyFlatSpec with Matchers {
     // sweep to find a day later. A row is as fresh as its freshest twin.
     val (screenings, slots) = corpus()
     clock.setTo(later.minusSeconds(3600))   // only the screenings twin is rewritten recently
-    screenings.upsertSlot("other|2025", s"$Retired${CinemaShowing.Separator}other", ListedShowtimes(tomorrow ++ tomorrow, None), clock.instant())
+    screenings.upsertSlot(FilmId("other|2025"), s"$Retired${CinemaShowing.Separator}other", ListedShowtimes(tomorrow ++ tomorrow, None), clock.instant())
     try {
       sweep(Some(screenings), Some(slots), roster) shouldBe
         RetiredVenueRows(screenings = 1, slots = 2, venues = Map(Retired -> 3L))
-      screenings.findForFilm("other|2025").keySet should contain (s"$Retired${CinemaShowing.Separator}other")
-      slots.findForFilm("other|2025").keySet     should contain (s"$Retired${CinemaShowing.Separator}other")
+      screenings.findForFilm(FilmId("other|2025")).keySet should contain (s"$Retired${CinemaShowing.Separator}other")
+      slots.findForFilm(FilmId("other|2025")).keySet     should contain (s"$Retired${CinemaShowing.Separator}other")
     } finally clock.setTo(T0)
   }
 

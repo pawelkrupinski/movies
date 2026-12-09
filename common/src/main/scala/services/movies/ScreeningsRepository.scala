@@ -5,7 +5,7 @@ import java.time.Instant
 import scala.concurrent.Await
 import scala.concurrent.duration.*
 
-import models.{Showtime, ListingKey}
+import models.{FilmId, ListingKey, Showtime}
 import org.mongodb.scala.model.{Filters, Updates}
 import org.mongodb.scala.{MongoCollection, MongoDatabase, ObservableFuture, SingleObservableFuture}
 
@@ -31,7 +31,7 @@ trait ScreeningsRepository extends SlotKeyedRows {
 
   /** Every slot's showtimes for one film: `slotKey -> showtimes`, empty when it has none. Throws
    *  when the read fails — [[findForFilmChecked]] answers that as the outcome it is. */
-  def findForFilm(filmId: String): Map[String, Seq[Showtime]] = findForFilmChecked(filmId).required
+  def findForFilm(filmId: FilmId): Map[String, Seq[Showtime]] = findForFilmChecked(filmId).required
 
   /** [[findForFilm]] as the read it is: `Answered(Map.empty)` is "this film has none", `Failed`
    *  is "we could not tell". `reStitch` feeds the whole-record write path, whose `replaceFilm`
@@ -39,18 +39,18 @@ trait ScreeningsRepository extends SlotKeyedRows {
    *  "no showtimes" deletes them all. That is how the German corpus lost ~80% of its
    *  upcoming showtimes on 2026-07-27 while its film count and every film↔cinema slot
    *  row stayed intact. */
-  def findForFilmChecked(filmId: String): tools.ReadOutcome[Map[String, Seq[Showtime]]] =
+  def findForFilmChecked(filmId: FilmId): tools.ReadOutcome[Map[String, Seq[Showtime]]] =
     findListedForFilmChecked(filmId).map(_.view.mapValues(_.showtimes).toMap)
 
   /** [[findForFilmChecked]] narrowed to the film's slots at `cinemas` (`Cinema.displayName`s). */
-  def findAtCinemasChecked(filmId: String, cinemas: Set[String]): tools.ReadOutcome[Map[String, Seq[Showtime]]] =
+  def findAtCinemasChecked(filmId: FilmId, cinemas: Set[String]): tools.ReadOutcome[Map[String, Seq[Showtime]]] =
     findForFilmChecked(filmId).map(_.filter { case (slotKey, _) => SlotKeyed.isAtCinemas(slotKey, cinemas) })
 
   /** [[findForFilmChecked]] with each row's `listingKey` beside its showtimes — what a WRITE
    *  compares against and a merge carries across, so a row whose listing key moved is rewritten
    *  and a moved row keeps the key it had. Serving never needs the key (phase 4 of the identity
    *  migration writes it and reads it nowhere else). */
-  def findListedForFilmChecked(filmId: String): tools.ReadOutcome[Map[String, ListedShowtimes]]
+  def findListedForFilmChecked(filmId: FilmId): tools.ReadOutcome[Map[String, ListedShowtimes]]
 
   /** The rows of SEVERAL films in ONE round-trip — failed when any piece of the read failed.
    *
@@ -61,13 +61,13 @@ trait ScreeningsRepository extends SlotKeyedRows {
    *  `foreachRecord` promises its callers and had stopped being true when the side
    *  collections were split out. Default: one call per id, so a store with no batch read
    *  still satisfies the contract. */
-  def findForFilmsChecked(filmIds: Set[String]): tools.ReadOutcome[Map[String, Map[String, Seq[Showtime]]]] =
+  def findForFilmsChecked(filmIds: Set[FilmId]): tools.ReadOutcome[Map[FilmId, Map[String, Seq[Showtime]]]] =
     SlotKeyed.eachFilm(filmIds)(findForFilmChecked)
 
   /** Every film's screenings: `filmId -> (slotKey -> showtimes)`, all at once — for specs and
    *  scripts; the corpus scans read a page's films at a time ([[findForFilmsChecked]]). Throws
    *  when the read cannot be completed. */
-  def findAll(): Map[String, Map[String, Seq[Showtime]]]
+  def findAll(): Map[FilmId, Map[String, Seq[Showtime]]]
 
   /** Set a film's screenings to EXACTLY `slots` — upsert those present, delete any
    *  no longer present. The whole-record write path (`MovieRepository.upsert`).
@@ -77,19 +77,19 @@ trait ScreeningsRepository extends SlotKeyedRows {
    *  `MovieRepository.upsert` has it in hand from the re-stitch, on the hottest write path
    *  in the system. `None` means "read it yourself"; passing a map from a read that FAILED
    *  would have every row look new and be trusted, so a failed read must pass `None`. */
-  def replaceFilm(filmId: String, slots: Map[String, ListedShowtimes], at: Instant,
+  def replaceFilm(filmId: FilmId, slots: Map[String, ListedShowtimes], at: Instant,
                   stored: Option[Map[String, ListedShowtimes]] = None): WriteOutcome
 
   /** Upsert one slot's showtimes — the per-slot patch write path
    *  (`MovieRepository.updateIfPresent`). `at` is the instant its row is stamped with: the caller's one reading of
    *  the clock for the whole update. */
-  def upsertSlot(filmId: String, slotKey: String, row: ListedShowtimes, at: Instant): WriteOutcome
+  def upsertSlot(filmId: FilmId, slotKey: String, row: ListedShowtimes, at: Instant): WriteOutcome
 
   /** Move one slot's stored row onto `listingKey`, leaving its showtimes as they are — the
    *  per-slot patch's answer to a listing key that moved under showtimes it may not hold (see
    *  [[ScreeningsSplit.writesFor]]). Idempotent, and a no-op when the row does not exist:
    *  a restamp never creates a row. */
-  def restampSlot(filmId: String, slotKey: String, listingKey: ListingKey, at: Instant): WriteOutcome
+  def restampSlot(filmId: FilmId, slotKey: String, listingKey: ListingKey, at: Instant): WriteOutcome
 }
 
 /**
@@ -105,24 +105,24 @@ class InMemoryScreeningsRepository(roster: VenueRoster = VenueRoster.Unrestricte
     tools.BsonRoundTrip.throughCodec(MovieCodecs.registry.get(classOf[StoredScreeningsDto]))(
       StoredScreeningsDto.of(filmId, slotKey, row, Instant.EPOCH)).listed)
 
-  def findListedForFilmChecked(filmId: String): tools.ReadOutcome[Map[String, ListedShowtimes]] = tools.ReadOutcome.Answered(rows.forFilm(filmId))
+  def findListedForFilmChecked(filmId: FilmId): tools.ReadOutcome[Map[String, ListedShowtimes]] = tools.ReadOutcome.Answered(rows.forFilm(filmId))
 
-  def findAll(): Map[String, Map[String, Seq[Showtime]]] = rows.all().view.mapValues(_.view.mapValues(_.showtimes).toMap).toMap
+  def findAll(): Map[FilmId, Map[String, Seq[Showtime]]] = rows.all().view.mapValues(_.view.mapValues(_.showtimes).toMap).toMap
 
   // `stored` is ignored: this store's rows are already in memory, so re-reading them is free
   // and the parameter exists only to honour the trait.
-  def replaceFilm(filmId: String, slots: Map[String, ListedShowtimes], at: Instant,
+  def replaceFilm(filmId: FilmId, slots: Map[String, ListedShowtimes], at: Instant,
                   stored: Option[Map[String, ListedShowtimes]] = None): WriteOutcome = {
     rows.replaceFilm(filmId, roster.writable(ScreeningsRepository.Collection, filmId, rows.forFilm(filmId), slots), at)
     WriteOutcome.Written   // an in-memory store cannot fail to write
   }
 
-  def upsertSlot(filmId: String, slotKey: String, row: ListedShowtimes, at: Instant): WriteOutcome = {
+  def upsertSlot(filmId: FilmId, slotKey: String, row: ListedShowtimes, at: Instant): WriteOutcome = {
     if (roster.admitsWrite(ScreeningsRepository.Collection, filmId, slotKey)) rows.upsert(filmId, slotKey, row, at)
     WriteOutcome.Written
   }
 
-  def restampSlot(filmId: String, slotKey: String, listingKey: ListingKey, at: Instant): WriteOutcome = {
+  def restampSlot(filmId: FilmId, slotKey: String, listingKey: ListingKey, at: Instant): WriteOutcome = {
     rows.updateIfPresent(filmId, slotKey, at)(_.copy(listingKey = Some(listingKey)))
     WriteOutcome.Written
   }
@@ -167,7 +167,7 @@ final case class ListedShowtimes(showtimes: Seq[Showtime], listingKey: Option[Li
  *  written before phase 4 until the backfill (`scripts.ListingKeyBackfill`) stamps it. */
 case class StoredScreeningsDto(
   _id:        String,
-  filmId:     String,
+  filmId:     FilmId,
   slotKey:    String,
   showtimes:  Seq[Showtime],
   updatedAt:  Instant,
@@ -179,7 +179,7 @@ case class StoredScreeningsDto(
 object StoredScreeningsDto {
   /** The ONE way a `screenings` row is built for writing, so no write path can land a row
    *  without its listing key (`ListingKeyWritePathLintSpec` keeps it the only constructor call). */
-  def of(filmId: String, slotKey: String, row: ListedShowtimes, now: Instant): StoredScreeningsDto =
+  def of(filmId: FilmId, slotKey: String, row: ListedShowtimes, now: Instant): StoredScreeningsDto =
     StoredScreeningsDto(SlotKeyed.idOf(filmId, slotKey), filmId, slotKey, row.showtimes, now, row.listingKey.map(ListingKey.serialised))
 }
 
@@ -226,7 +226,7 @@ class MongoScreeningsRepository(
   import SlotKeyed.idOf
 
   /** One `_id` range per venue, so only those venues' rows are read and decoded. */
-  override def findAtCinemasChecked(filmId: String, cinemas: Set[String]): tools.ReadOutcome[Map[String, Seq[Showtime]]] =
+  override def findAtCinemasChecked(filmId: FilmId, cinemas: Set[String]): tools.ReadOutcome[Map[String, Seq[Showtime]]] =
     rowsCollection.fold[tools.ReadOutcome[Map[String, Seq[Showtime]]]](tools.ReadOutcome.Answered(Map.empty)) { c =>
       SlotKeyed.logged(tools.MongoRead(30.seconds)(c.find(SlotKeyed.atCinemasFilter(filmId, cinemas)).batchSize(rowsPerReply(Seq(filmId))).toFuture())
         .map(_.map(d => d.slotKey -> d.listed.showtimes).toMap), s"ScreeningsRepository.findAtCinemas($filmId)", logger.warn(_))
@@ -236,17 +236,17 @@ class MongoScreeningsRepository(
   // one reply ([[ScreeningsRepository.rowsPerReply]]). A presale's rows run to ~65 KB, an ordinary film's to ~2 KB: at
   // one row count for both, the widest film's replies were 2-8 MB on worker-us (rows up to 65 KB at 150 a reply), each a
   // read buffer the driver's pool made again a minute later and promoted. A film it has not seen reads 150.
-  private val showtimesPerRow = new java.util.concurrent.ConcurrentHashMap[String, Integer]()
+  private val showtimesPerRow = new java.util.concurrent.ConcurrentHashMap[FilmId, Integer]()
   // A film left with no rows — replaced with none or deleted — is forgotten, so the map holds only films that have rows;
   // `FilmsKnownAtMost` bounds it besides.
-  private def learn(filmId: String, rows: Iterable[Seq[Showtime]]): Unit = if (rows.nonEmpty) {
+  private def learn(filmId: FilmId, rows: Iterable[Seq[Showtime]]): Unit = if (rows.nonEmpty) {
     if (showtimesPerRow.size >= ScreeningsRepository.FilmsKnownAtMost) showtimesPerRow.clear()
     showtimesPerRow.put(filmId, rows.iterator.map(_.size).sum / rows.size); ()
   }
-  private def forget(filmIds: Iterable[String]): Unit = filmIds.foreach(showtimesPerRow.remove)
+  private def forget(filmIds: Iterable[FilmId]): Unit = filmIds.foreach(showtimesPerRow.remove)
   /** Whether this store holds a row-size estimate for `filmId` (what the specs check is let go). */
-  private[services] def knowsRowsOf(filmId: String): Boolean = showtimesPerRow.containsKey(filmId)
-  private def rowsPerReply(filmIds: Iterable[String]): Int =
+  private[services] def knowsRowsOf(filmId: FilmId): Boolean = showtimesPerRow.containsKey(filmId)
+  private def rowsPerReply(filmIds: Iterable[FilmId]): Int =
     ScreeningsRepository.rowsPerReply(filmIds.iterator.flatMap(id => Option(showtimesPerRow.get(id))).map(_.intValue).maxOption)
 
   // No collection wired at all reports COMPLETE, not failed — there is simply nothing to
@@ -254,16 +254,16 @@ class MongoScreeningsRepository(
   // `MongoSlotsRepository.findForFilmChecked`, its sibling under `SlotKeyed`; the two
   // answered opposite things for the same state, and a caller that treats "unreadable" as
   // "defer" would have deferred forever against a Mongo-less stack.
-  def findListedForFilmChecked(filmId: String): tools.ReadOutcome[Map[String, ListedShowtimes]] =
+  def findListedForFilmChecked(filmId: FilmId): tools.ReadOutcome[Map[String, ListedShowtimes]] =
     rowsCollection.fold[tools.ReadOutcome[Map[String, ListedShowtimes]]](tools.ReadOutcome.Answered(Map.empty)) { c =>
-      SlotKeyed.logged(tools.MongoRead(30.seconds)(c.find(Filters.eq("filmId", filmId)).batchSize(rowsPerReply(Seq(filmId))).toFuture())
+      SlotKeyed.logged(tools.MongoRead(30.seconds)(c.find(Filters.eq("filmId", filmId.value)).batchSize(rowsPerReply(Seq(filmId))).toFuture())
         .map { rows => learn(filmId, rows.map(_.listed.showtimes)); rows.map(d => d.slotKey -> d.listed).toMap },
         s"ScreeningsRepository.findForFilm($filmId)", logger.warn(_))
     }
 
   /** ONE `filmId $in [...]` query, served by the `filmId` index. */
-  override def findForFilmsChecked(filmIds: Set[String]): tools.ReadOutcome[Map[String, Map[String, Seq[Showtime]]]] =
-    rowsCollection.fold[tools.ReadOutcome[Map[String, Map[String, Seq[Showtime]]]]](tools.ReadOutcome.Answered(Map.empty)) { c =>
+  override def findForFilmsChecked(filmIds: Set[FilmId]): tools.ReadOutcome[Map[FilmId, Map[String, Seq[Showtime]]]] =
+    rowsCollection.fold[tools.ReadOutcome[Map[FilmId, Map[String, Seq[Showtime]]]]](tools.ReadOutcome.Answered(Map.empty)) { c =>
       SlotKeyed.rowsForFilmsChecked(filmIds, "ScreeningsRepository", logger.warn(_))(ids =>
         c.find(Filters.in("filmId", ids*)).batchSize(rowsPerReply(ids)).toFuture())
         .map(_.groupBy(_.filmId).map { case (film, rows) => learn(film, rows.map(_.showtimes)); film -> rows.map(d => d.slotKey -> d.showtimes).toMap })
@@ -272,7 +272,7 @@ class MongoScreeningsRepository(
   /** Every film's screenings, keyset-paged ([[MongoSlotKeyedRows.allRowsChecked]]). An INCOMPLETE scan THROWS: it
    *  answered an empty map, which reads as "no film has a screening" — the corpus-wide version of the empty answer
    *  `StitchedCorpusScan.scanStitched` refuses page by page. */
-  def findAll(): Map[String, Map[String, Seq[Showtime]]] = rowsCollection.fold(Map.empty[String, Map[String, Seq[Showtime]]]) { c =>
+  def findAll(): Map[FilmId, Map[String, Seq[Showtime]]] = rowsCollection.fold(Map.empty[FilmId, Map[String, Seq[Showtime]]]) { c =>
     allRowsChecked(c, tools.MongoReplies.Screenings).required
       .groupBy(_.filmId).view.mapValues(_.map(d => d.slotKey -> d.showtimes).toMap).toMap
   }
@@ -292,7 +292,7 @@ class MongoScreeningsRepository(
    *     in the oplog with a fresh `updatedAt`, rings the change stream, and buys a projection.
    *
    *  ORDERED, so the upserts land before the delete exactly as they did ([[MongoSlotKeyedRows.replaceFilmRows]]). */
-  def replaceFilm(filmId: String, slots: Map[String, ListedShowtimes], at: Instant,
+  def replaceFilm(filmId: FilmId, slots: Map[String, ListedShowtimes], at: Instant,
                   stored: Option[Map[String, ListedShowtimes]] = None): WriteOutcome = rowsCollection.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
     write("replaceFilm", s"ScreeningsRepository.replaceFilm($filmId)") {
       // Rewrite only the rows that MOVED. One indexed read on `filmId` — the same read the
@@ -321,7 +321,7 @@ class MongoScreeningsRepository(
     }
   }
 
-  def upsertSlot(filmId: String, slotKey: String, row: ListedShowtimes, at: Instant): WriteOutcome = rowsCollection.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
+  def upsertSlot(filmId: FilmId, slotKey: String, row: ListedShowtimes, at: Instant): WriteOutcome = rowsCollection.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
     // Same no-op guard as `replaceFilm`, at the granularity this method works in: a point read
     // on the composite `_id`. A row that is already what we would write must not be written,
     // because the write is what rings the change stream — the trait's contract has always said
@@ -342,7 +342,7 @@ class MongoScreeningsRepository(
   /** ONE conditional `$set`, matched on the row's `_id` AND a `listingKey` other than the new one:
    *  an absent row matches nothing and is not created (no upsert), and an already-stamped row
    *  matches nothing and is not rewritten — so a repeat neither writes nor rings the change stream. */
-  def restampSlot(filmId: String, slotKey: String, listingKey: ListingKey, at: Instant): WriteOutcome = rowsCollection.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
+  def restampSlot(filmId: FilmId, slotKey: String, listingKey: ListingKey, at: Instant): WriteOutcome = rowsCollection.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
     write("restampSlot", s"ScreeningsRepository.restampSlot($filmId,$slotKey)") {
       val key = ListingKey.serialised(listingKey)
       val modified = Await.result(c.updateOne(
@@ -353,12 +353,12 @@ class MongoScreeningsRepository(
     }
   }
 
-  override def deleteFilm(filmId: String): WriteOutcome = {
+  override def deleteFilm(filmId: FilmId): WriteOutcome = {
     forget(Seq(filmId))
     super.deleteFilm(filmId)
   }
 
-  override def deleteFilms(filmIds: Set[String]): Long = {
+  override def deleteFilms(filmIds: Set[FilmId]): Long = {
     forget(filmIds)
     super.deleteFilms(filmIds)
   }

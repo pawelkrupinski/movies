@@ -91,7 +91,7 @@ class WorkerSmallDecisionsSpec extends AnyFlatSpec with Matchers {
 
   private val T0     = Instant.parse("2026-09-20T12:00:00Z")
   private val cutoff = T0.plusSeconds(3600)
-  private def id(venue: String, film: String) = SlotKeyed.idOf(film, s"$venue␟title")
+  private def id(venue: String, film: String) = SlotKeyed.idOf(FilmId(film), s"$venue␟title")
   private val roster = Set("Live A", "Live B", "Live C", "Live D", "Live E", "Live F")
 
   "RetiredVenueRows.plan" should "delete a retired venue's rows older than the cutoff, from both stores" in {

@@ -34,6 +34,6 @@ class WholeRecordUpsertUnreachableSpec extends AnyFlatSpec with Matchers with Be
 
     val outcome = repository.upsert(FilmId("diuna|2021"), CacheKey("Diuna", Some(2021), titleNormalizer), record)
     outcome should matchPattern { case WriteOutcome.Failed(MovieRepository.Collection, "upsert", _) => }
-    slots.findForFilm("diuna|2021") shouldBe empty
+    slots.findForFilm(FilmId("diuna|2021")) shouldBe empty
   }
 }

@@ -1,5 +1,7 @@
 package integration
 
+import models.FilmId
+
 import models.StoredMovieRecord
 
 import services.movies.SingleCountryNormalizer.titleNormalizer
@@ -66,7 +68,7 @@ class ScreeningsRewriteOnUpsertIntegrationSpec extends AnyFlatSpec with Matchers
       withClue("the first write must actually create the film's screening rows: ") {
         counting.replaceFilmCalls.get() shouldBe 1
       }
-      counting.findForFilm(id).values.flatten should have size 2
+      counting.findForFilm(FilmId(id)).values.flatten should have size 2
 
       // The SAME record again. This is what a scrape tick does to a film whose listings
       // did not move: re-merge the record, write it back, showtimes byte-identical.
@@ -85,7 +87,7 @@ class ScreeningsRewriteOnUpsertIntegrationSpec extends AnyFlatSpec with Matchers
       withClue("a real showtime change must still be written: ") {
         counting.replaceFilmCalls.get() shouldBe 2
       }
-      counting.findForFilm(id).values.flatten.map(_.dateTime).toSet shouldBe
+      counting.findForFilm(FilmId(id)).values.flatten.map(_.dateTime).toSet shouldBe
         Set(when.plusDays(1), when.plusDays(1).plusHours(2))
     } finally repository.close()
   }

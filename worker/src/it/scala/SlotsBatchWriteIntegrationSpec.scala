@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import models.{CinemaShowing, Country, KinoEtiuda, KinoMuza, Multikino, SourceData, UkRoster}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -24,7 +26,7 @@ class SlotsBatchWriteIntegrationSpec extends AnyFlatSpec with Matchers with tool
         val single = new MongoSlotsRepository(Some(singleDb), roster = roster, stopwatch = _root_.tools.Stopwatch.System)
         try {
           val start = Map(etiuda -> SourceData(title = Some("Odyseja")), muza -> SourceData(title = Some("Odyseja")))
-          Seq(batch, single).foreach(_.replaceFilm(film, start, _root_.tools.SpecClock.PinnedInstant))
+          Seq(batch, single).foreach(_.replaceFilm(FilmId(film), start, _root_.tools.SpecClock.PinnedInstant))
           val stampsBefore = batch.rowWrittenAtChecked().required
 
           val writes = Map(
@@ -32,15 +34,15 @@ class SlotsBatchWriteIntegrationSpec extends AnyFlatSpec with Matchers with tool
             muza    -> SourceData(title = Some("Odyseja"), synopsis = Some("from the page")),
             kino    -> SourceData(title = Some("Odyseja"), runtimeMinutes = Some(180)), // a new row
             foreign -> SourceData(title = Some("The Odyssey")))                          // outside the roster
-          batch.upsertSlots(film, writes, _root_.tools.SpecClock.PinnedInstant) shouldBe WriteOutcome.Written
-          writes.foreach { case (key, slot) => single.upsertSlot(film, key, slot, _root_.tools.SpecClock.PinnedInstant) }
+          batch.upsertSlots(FilmId(film), writes, _root_.tools.SpecClock.PinnedInstant) shouldBe WriteOutcome.Written
+          writes.foreach { case (key, slot) => single.upsertSlot(FilmId(film), key, slot, _root_.tools.SpecClock.PinnedInstant) }
 
-          batch.findForFilmChecked(film) shouldBe single.findForFilmChecked(film)
-          batch.findForFilmChecked(film).required.keySet shouldBe Set(etiuda, muza, kino)
+          batch.findForFilmChecked(FilmId(film)) shouldBe single.findForFilmChecked(FilmId(film))
+          batch.findForFilmChecked(FilmId(film)).required.keySet shouldBe Set(etiuda, muza, kino)
           val stampsAfter = batch.rowWrittenAtChecked().required
-          val etiudaRow   = SlotKeyed.idOf(film, etiuda)
+          val etiudaRow   = SlotKeyed.idOf(FilmId(film), etiuda)
           stampsAfter(etiudaRow) shouldBe stampsBefore(etiudaRow)
-          batch.upsertSlots(film, Map.empty, _root_.tools.SpecClock.PinnedInstant) shouldBe WriteOutcome.Written
+          batch.upsertSlots(FilmId(film), Map.empty, _root_.tools.SpecClock.PinnedInstant) shouldBe WriteOutcome.Written
         } finally { batch.close(); single.close() }
       }
     }

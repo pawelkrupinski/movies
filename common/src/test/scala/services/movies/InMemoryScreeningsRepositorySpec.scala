@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import models.{KinoMuranow, Kinoteka, Showtime, SourceData, Tmdb, ListingKey}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,13 +16,13 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
 
   "upsertSlot" should "add a slot's showtimes, grouped per film and slot key" in {
     val repo = new InMemoryScreeningsRepository()
-    repo.upsertSlot("wonka|2026", "Kino Muranów␟wonka", row(st(18), st(20)), _root_.tools.SpecClock.PinnedInstant)
-    repo.upsertSlot("wonka|2026", "Kinoteka␟wonka",     row(st(19)), _root_.tools.SpecClock.PinnedInstant)
-    repo.findForFilm("wonka|2026") shouldBe Map(
+    repo.upsertSlot(FilmId("wonka|2026"), "Kino Muranów␟wonka", row(st(18), st(20)), _root_.tools.SpecClock.PinnedInstant)
+    repo.upsertSlot(FilmId("wonka|2026"), "Kinoteka␟wonka",     row(st(19)), _root_.tools.SpecClock.PinnedInstant)
+    repo.findForFilm(FilmId("wonka|2026")) shouldBe Map(
       "Kino Muranów␟wonka" -> Seq(st(18), st(20)),
       "Kinoteka␟wonka"     -> Seq(st(19)))
-    repo.findForFilm("absent|2026") shouldBe empty
-    repo.findAll().keySet shouldBe Set("wonka|2026")
+    repo.findForFilm(FilmId("absent|2026")) shouldBe empty
+    repo.findAll().keySet shouldBe Set(FilmId("wonka|2026"))
   }
 
   // THE RULE THE WHOLE-FILM WRITE RESTS ON. `replaceFilm` is film-wide but its callers'
@@ -74,46 +76,46 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
 
   "replaceFilm" should "set a film's screenings to exactly the given slots (deleting the rest)" in {
     val repo = new InMemoryScreeningsRepository()
-    repo.upsertSlot("f|2026", "A␟f", row(st(10)), _root_.tools.SpecClock.PinnedInstant)
-    repo.upsertSlot("f|2026", "B␟f", row(st(11)), _root_.tools.SpecClock.PinnedInstant)
-    repo.replaceFilm("f|2026", Map("B␟f" -> row(st(12))), _root_.tools.SpecClock.PinnedInstant) // A dropped, B updated
-    repo.findForFilm("f|2026") shouldBe Map("B␟f" -> Seq(st(12)))
-    repo.replaceFilm("f|2026", Map.empty, _root_.tools.SpecClock.PinnedInstant)                // empties → film gone
-    repo.findForFilm("f|2026") shouldBe empty
+    repo.upsertSlot(FilmId("f|2026"), "A␟f", row(st(10)), _root_.tools.SpecClock.PinnedInstant)
+    repo.upsertSlot(FilmId("f|2026"), "B␟f", row(st(11)), _root_.tools.SpecClock.PinnedInstant)
+    repo.replaceFilm(FilmId("f|2026"), Map("B␟f" -> row(st(12))), _root_.tools.SpecClock.PinnedInstant) // A dropped, B updated
+    repo.findForFilm(FilmId("f|2026")) shouldBe Map("B␟f" -> Seq(st(12)))
+    repo.replaceFilm(FilmId("f|2026"), Map.empty, _root_.tools.SpecClock.PinnedInstant)                // empties → film gone
+    repo.findForFilm(FilmId("f|2026")) shouldBe empty
     repo.findAll() shouldBe empty
   }
 
   "deleteSlot / deleteFilm" should "remove one slot or the whole film" in {
     val repo = new InMemoryScreeningsRepository()
-    repo.upsertSlot("f|2026", "A␟f", row(st(10)), _root_.tools.SpecClock.PinnedInstant)
-    repo.upsertSlot("f|2026", "B␟f", row(st(11)), _root_.tools.SpecClock.PinnedInstant)
-    repo.deleteSlot("f|2026", "A␟f")
-    repo.findForFilm("f|2026") shouldBe Map("B␟f" -> Seq(st(11)))
-    repo.deleteFilm("f|2026")
-    repo.findForFilm("f|2026") shouldBe empty
+    repo.upsertSlot(FilmId("f|2026"), "A␟f", row(st(10)), _root_.tools.SpecClock.PinnedInstant)
+    repo.upsertSlot(FilmId("f|2026"), "B␟f", row(st(11)), _root_.tools.SpecClock.PinnedInstant)
+    repo.deleteSlot(FilmId("f|2026"), "A␟f")
+    repo.findForFilm(FilmId("f|2026")) shouldBe Map("B␟f" -> Seq(st(11)))
+    repo.deleteFilm(FilmId("f|2026"))
+    repo.findForFilm(FilmId("f|2026")) shouldBe empty
   }
 
   "watch" should "ring on a genuine change, NOT on a no-op write, and stop after close" in {
     val repo  = new InMemoryScreeningsRepository()
     val rings = new AtomicInteger(0)
-    val lastFilm = new java.util.concurrent.atomic.AtomicReference[String]("")
+    val lastFilm = new java.util.concurrent.atomic.AtomicReference[FilmId](FilmId(""))
     val handle = repo.watchApplied((filmId, applied) => { rings.incrementAndGet(); lastFilm.set(filmId); applied() }).get
 
-    repo.upsertSlot("f|2026", "A␟f", row(st(10)), _root_.tools.SpecClock.PinnedInstant)
+    repo.upsertSlot(FilmId("f|2026"), "A␟f", row(st(10)), _root_.tools.SpecClock.PinnedInstant)
     rings.get()    shouldBe 1
-    lastFilm.get() shouldBe "f|2026"
+    lastFilm.get() shouldBe FilmId("f|2026")
 
-    repo.upsertSlot("f|2026", "A␟f", row(st(10)), _root_.tools.SpecClock.PinnedInstant) // identical → no-op, must not ring
+    repo.upsertSlot(FilmId("f|2026"), "A␟f", row(st(10)), _root_.tools.SpecClock.PinnedInstant) // identical → no-op, must not ring
     rings.get() shouldBe 1
 
-    repo.upsertSlot("f|2026", "A␟f", row(st(10), st(12)), _root_.tools.SpecClock.PinnedInstant) // changed → rings
+    repo.upsertSlot(FilmId("f|2026"), "A␟f", row(st(10), st(12)), _root_.tools.SpecClock.PinnedInstant) // changed → rings
     rings.get() shouldBe 2
 
-    repo.deleteSlot("f|2026", "absent") // nothing to delete → no ring
+    repo.deleteSlot(FilmId("f|2026"), "absent") // nothing to delete → no ring
     rings.get() shouldBe 2
 
     handle.close()
-    repo.upsertSlot("f|2026", "B␟f", row(st(13)), _root_.tools.SpecClock.PinnedInstant) // unsubscribed → no more rings
+    repo.upsertSlot(FilmId("f|2026"), "B␟f", row(st(13)), _root_.tools.SpecClock.PinnedInstant) // unsubscribed → no more rings
     rings.get() shouldBe 2
   }
 
@@ -161,7 +163,7 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
   // must still clear exactly that film (and nothing else) the way the old loop did.
   "staleSlotsFilter" should "scope to the one film and match every slot the write no longer names" in {
     def clauses(filmId: String, keep: Set[String]) =
-      SlotKeyed.staleSlotsFilter(filmId, keep)
+      SlotKeyed.staleSlotsFilter(FilmId(filmId), keep)
         .toBsonDocument(classOf[org.bson.BsonDocument], com.mongodb.MongoClientSettings.getDefaultCodecRegistry)
         .getArray("$and")
 

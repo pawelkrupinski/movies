@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.classic.{Level, Logger => LogbackLogger}
 import ch.qos.logback.core.AppenderBase
@@ -131,7 +133,7 @@ class RemovalAuditSpec extends AnyFlatSpec with Matchers {
   }
 
   "RemovalAudit.slotRemoved" should "log routine single-slot churn at DEBUG" in {
-    capture(RemovalAudit.slotRemoved("screenings.deleteSlot", "odyseja|2026", "Kino Hel␟odyseja", "slot-deleted"))
+    capture(RemovalAudit.slotRemoved("screenings.deleteSlot", FilmId("odyseja|2026"), "Kino Hel␟odyseja", "slot-deleted"))
       .map(_.getLevel) shouldBe Seq(Level.DEBUG)
   }
 }

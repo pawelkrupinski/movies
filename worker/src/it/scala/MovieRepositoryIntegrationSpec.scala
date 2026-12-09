@@ -167,7 +167,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         data = Map[Source, SourceData](Multikino -> SourceData(title = Some(title),
           showtimes = Seq(Showtime(java.time.LocalDateTime.of(2026, 6, 2, 19, 0), None))))))
       withClue("premise — the film must be fully migrated for this to test anything: ")(
-        slots.findForFilm(id).keySet shouldBe Set(Multikino.displayName))
+        slots.findForFilm(FilmId(id)).keySet shouldBe Set(Multikino.displayName))
 
       val found = split.findById(FilmId(id))
       withClue(s"stitched record: ${found.map(r => (r.title, r.record.data.keySet.map(_.displayName)))}\n") {
@@ -175,7 +175,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         found.map(_.title) shouldBe Some(title)
       }
     } finally {
-      slots.deleteFilm(id); scr.deleteFilm(id); split.delete(title, year)
+      slots.deleteFilm(FilmId(id)); scr.deleteFilm(FilmId(id)); split.delete(title, year)
     }
   }
 
@@ -519,10 +519,10 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "screenings-resume-spec") { db =>
       def at(h: Int): Seq[Showtime] = Seq(Showtime(LocalDateTime.of(2099, 1, 1, h, 0), bookingUrl = Some("https://book")))
 
-      val filmA = "__it-screenings-resume-A__"
-      val filmB = "__it-screenings-resume-B__"
-      val filmC = "__it-screenings-resume-C__"
-      val filmWarm = "__it-screenings-resume-warmup__"
+      val filmA = models.FilmId("__it-screenings-resume-A__")
+      val filmB = models.FilmId("__it-screenings-resume-B__")
+      val filmC = models.FilmId("__it-screenings-resume-C__")
+      val filmWarm = models.FilmId("__it-screenings-resume-warmup__")
       val repo1 = new MongoScreeningsRepository(Some(db), resumeTokens = ResumeTokenStore.in(Some(db)), stopwatch = _root_.tools.Stopwatch.System)
       // SWEEP A PRIOR RUN'S ROWS BEFORE WRITING ANY, not only in the `finally`. The
       // slots below are written at FIXED hours, and since `5fb4f607e` the screenings
@@ -569,7 +569,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
 
         // A fresh process (empty in-memory state) resumes from the persisted token.
         val repo2   = new MongoScreeningsRepository(Some(db), resumeTokens = ResumeTokenStore.in(Some(db)), stopwatch = _root_.tools.Stopwatch.System)
-        val seen    = ConcurrentHashMap.newKeySet[String]()
+        val seen    = ConcurrentHashMap.newKeySet[models.FilmId]()
         val gotBC   = new CountDownLatch(2)
         val handle2 = repo2.watchApplied((fid, applied) => { if ((fid == filmB || fid == filmC) && seen.add(fid)) gotBC.countDown(); applied() })
         try {
@@ -592,8 +592,8 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     import services.movies.MongoScreeningsRepository
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "screenings-dropresume-spec") { db =>
       def at(h: Int): Seq[Showtime] = Seq(Showtime(LocalDateTime.of(2099, 1, 2, h, 0), bookingUrl = Some("https://book")))
-      val filmWarm = "__it-screenings-drop-warmup__"
-      val filmD    = "__it-screenings-drop-D__"
+      val filmWarm = models.FilmId("__it-screenings-drop-warmup__")
+      val filmD    = models.FilmId("__it-screenings-drop-D__")
       val repo1    = new MongoScreeningsRepository(Some(db), resumeTokens = ResumeTokenStore.in(Some(db)), stopwatch = _root_.tools.Stopwatch.System)
       val gotWarm  = new CountDownLatch(1)
       val handle1  = repo1.watchApplied { (fid, applied) => if (fid == filmWarm) gotWarm.countDown(); applied() }
@@ -704,7 +704,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val sink = new RecordingScreeningsMetrics
     val db     = specDb
     val repo   = new MongoScreeningsRepository(Some(db), metrics = sink, stopwatch = _root_.tools.Stopwatch.System)
-    val film   = "__it-screenings-metrics__"
+    val film   = models.FilmId("__it-screenings-metrics__")
     val seen   = new CountDownLatch(1)
     val handle = repo.watchApplied((fid, applied) => { if (fid == film) seen.countDown(); applied() })
     handle should not be empty
@@ -778,7 +778,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       awaitStreamLive("a warm-up event, so a low projection count below would mean nothing " +
                       "was arriving rather than that it was being coalesced",
                       warmed.await(SpecTimeouts.Pace.toMillis, TimeUnit.MILLISECONDS)) { pass =>
-        scr.upsertSlot(id, "Warm␟c", ListedShowtimes(Seq(Showtime(LocalDateTime.of(2099, 1, 1, pass % 23 + 1, 0), None)), None), _root_.tools.SpecClock.PinnedInstant)
+        scr.upsertSlot(FilmId(id), "Warm␟c", ListedShowtimes(Seq(Showtime(LocalDateTime.of(2099, 1, 1, pass % 23 + 1, 0), None)), None), _root_.tools.SpecClock.PinnedInstant)
       }
       dispatched.set(0); sink.reset()
 
@@ -790,7 +790,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       // is the whole point never happens. (Observed — it is why this comment exists.)
       val nonce = (System.nanoTime() / 1000000L % 60L).toInt
       (0 until Burst).foreach(i =>
-        scr.upsertSlot(id, s"Venue$i␟c", ListedShowtimes(Seq(Showtime(LocalDateTime.of(2099, 2, 1, i % 23 + 1, nonce), None)), None), _root_.tools.SpecClock.PinnedInstant))
+        scr.upsertSlot(FilmId(id), s"Venue$i␟c", ListedShowtimes(Seq(Showtime(LocalDateTime.of(2099, 2, 1, i % 23 + 1, nonce), None)), None), _root_.tools.SpecClock.PinnedInstant))
 
       // SETTLE ON THE BURST ITSELF rather than on a sentinel written after it. Every delivered
       // event either bought an apply or rode one, so the two counters sum to the burst once it
@@ -824,9 +824,9 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         dispatched.get() should be > 0
       }
       // …and no update was lost: the film ends up carrying every venue of the burst.
-      scr.findForFilm(id).keySet should contain allElementsOf (0 until Burst).map(i => s"Venue$i␟c")
+      scr.findForFilm(FilmId(id)).keySet should contain allElementsOf (0 until Burst).map(i => s"Venue$i␟c")
     } finally {
-      handle.foreach(_.close()); scr.deleteFilm(id)
+      handle.foreach(_.close()); scr.deleteFilm(FilmId(id))
       repo.delete(title, year); repo.close()
     }
   }
@@ -877,7 +877,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       awaitStreamLive("a warm-up event, so a low dispatch count below would mean nothing was arriving " +
                       "rather than that it was being coalesced",
                       warmed.await(SpecTimeouts.Pace.toMillis, TimeUnit.MILLISECONDS)) { pass =>
-        scr.upsertSlot(id, "Warm␟c", ListedShowtimes(Seq(Showtime(LocalDateTime.of(2099, 1, 1, pass % 23 + 1, 0), None)), None), _root_.tools.SpecClock.PinnedInstant)
+        scr.upsertSlot(FilmId(id), "Warm␟c", ListedShowtimes(Seq(Showtime(LocalDateTime.of(2099, 1, 1, pass % 23 + 1, 0), None)), None), _root_.tools.SpecClock.PinnedInstant)
       }
       // Drain any trailing warm-up deliveries still in flight: the warm-up loop issues a new
       // write on EVERY pass until the first one's dispatch lands, so several of its writes can
@@ -948,10 +948,10 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         (movieSink.coalescedCount + screeningsSink.coalescedCount) should be > 0
       }
       // …and no update was lost: every dropped venue is gone, the survivor remains.
-      scr.findForFilm(id).keySet.intersect(droppedCinemas.map(_.displayName).toSet) shouldBe empty
-      scr.findForFilm(id).keySet should contain(Helios.displayName)
+      scr.findForFilm(FilmId(id)).keySet.intersect(droppedCinemas.map(_.displayName).toSet) shouldBe empty
+      scr.findForFilm(FilmId(id)).keySet should contain(Helios.displayName)
     } finally {
-      handle.foreach(_.close()); scr.deleteFilm(id)
+      handle.foreach(_.close()); scr.deleteFilm(FilmId(id))
       repo.delete(title, year); repo.close()
     }
   }
@@ -965,9 +965,9 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val sink = new RecordingScreeningsMetrics
     val db       = specDb
     val repo     = new MongoScreeningsRepository(Some(db), metrics = sink, stopwatch = _root_.tools.Stopwatch.System)
-    val film     = "__it-screenings-noop__"
-    val after    = "__it-screenings-noop-tripwire__"
-    val drain    = "__it-screenings-noop-drain__"
+    val film     = models.FilmId("__it-screenings-noop__")
+    val after    = models.FilmId("__it-screenings-noop-tripwire__")
+    val drain    = models.FilmId("__it-screenings-noop-drain__")
     val slot     = "Multikino␟M"
     def at(h: Int) = Seq(Showtime(LocalDateTime.of(2099, 1, 1, h, 0), None))
 
@@ -1295,7 +1295,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       val base  = MovieRecord(imdbId = Some("tt0000014"), data = Map[Source, SourceData](Multikino -> slot))
 
       repo.upsert(title, year, base)
-      scr.findForFilm(id).get(key).map(_.size) shouldBe Some(1)                                   // showtimes in screenings
+      scr.findForFilm(FilmId(id)).get(key).map(_.size) shouldBe Some(1)                                   // showtimes in screenings
       plain.findById(FilmId(id)).flatMap(_.record.cinemaData.get(Multikino)).map(_.showtimes.size) shouldBe Some(0) // …stripped from movies
       repo.findById(FilmId(id)).flatMap(_.record.cinemaData.get(Multikino)).map(_.showtimes.size) shouldBe Some(1)  // …stitched back on read
 
@@ -1303,7 +1303,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       val after = base.copy(data = Map[Source, SourceData](Multikino ->
         slot.copy(showtimes = slot.showtimes :+ Showtime(java.time.LocalDateTime.of(2026, 6, 1, 21, 0), Some("https://book/sr-2")))))
       repo.updateIfPresent(title, year, base, after) shouldBe true
-      scr.findForFilm(id).get(key).map(_.size) shouldBe Some(2)
+      scr.findForFilm(FilmId(id)).get(key).map(_.size) shouldBe Some(2)
       repo.findById(FilmId(id)).flatMap(_.record.cinemaData.get(Multikino)).map(_.showtimes.size) shouldBe Some(2)
 
       // foreachRecord (the read-model RECONCILE + showtime metrics) must ALSO stitch —
@@ -1327,7 +1327,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       try {
         awaitStreamLive("a warm-up fanout for the split-reads film",
                         bell.get().await(SpecTimeouts.Pace.toMillis, TimeUnit.MILLISECONDS)) { pass =>
-          scr.upsertSlot(id, "Warm␟c",
+          scr.upsertSlot(FilmId(id), "Warm␟c",
             ListedShowtimes(Seq(Showtime(java.time.LocalDateTime.of(2099, 1, 1, pass % 23 + 1, 0), None)), None), _root_.tools.SpecClock.PinnedInstant)
         }
         bell.set(new CountDownLatch(1))
@@ -1344,7 +1344,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       } finally handle.foreach(_.close())
 
       repo.delete(title, year)
-      scr.findForFilm(id) shouldBe empty
+      scr.findForFilm(FilmId(id)) shouldBe empty
     } finally plain.close()
     }
   }
@@ -1370,8 +1370,8 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
 
       repo.upsert(title, year, base)
       // mirrored into movie_slots, with showtimes left to `screenings`
-      slots.findForFilm(id).get(key).flatMap(_.posterUrl) shouldBe Some("https://poster/ss.png")
-      slots.findForFilm(id)(key).showtimes                shouldBe empty
+      slots.findForFilm(FilmId(id)).get(key).flatMap(_.posterUrl) shouldBe Some("https://poster/ss.png")
+      slots.findForFilm(FilmId(id))(key).showtimes                shouldBe empty
       // …and `movies` is still the read authority: the record reads back unchanged
       repo.findById(FilmId(id)).flatMap(_.record.cinemaData.get(Multikino)).flatMap(_.posterUrl) shouldBe
         Some("https://poster/ss.png")
@@ -1379,7 +1379,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       // a metadata change mirrors through updateIfPresent
       val after = base.copy(data = Map[Source, SourceData](Multikino -> slot.copy(posterUrl = Some("https://poster/ss2.png"))))
       repo.updateIfPresent(title, year, base, after) shouldBe true
-      slots.findForFilm(id).get(key).flatMap(_.posterUrl) shouldBe Some("https://poster/ss2.png")
+      slots.findForFilm(FilmId(id)).get(key).flatMap(_.posterUrl) shouldBe Some("https://poster/ss2.png")
 
       // a showtimes-only change must NOT rewrite the slot — that is screenings' job,
       // and the two side collections have to stay independent
@@ -1387,20 +1387,20 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         after.data(Multikino).copy(showtimes = slot.showtimes :+
           Showtime(java.time.LocalDateTime.of(2026, 6, 1, 21, 0), Some("https://book/ss-2")))))
       repo.updateIfPresent(title, year, after, after2) shouldBe true
-      scr.findForFilm(id).get(key).map(_.size)           shouldBe Some(2)
-      slots.findForFilm(id).get(key).flatMap(_.posterUrl) shouldBe Some("https://poster/ss2.png")
-      slots.findForFilm(id)(key).showtimes                shouldBe empty
+      scr.findForFilm(FilmId(id)).get(key).map(_.size)           shouldBe Some(2)
+      slots.findForFilm(FilmId(id)).get(key).flatMap(_.posterUrl) shouldBe Some("https://poster/ss2.png")
+      slots.findForFilm(FilmId(id))(key).showtimes                shouldBe empty
 
       // a slot that leaves the film is pruned by the whole-record write
       repo.upsert(title, year, base.copy(data = Map.empty[Source, SourceData]))
-      slots.findForFilm(id) shouldBe empty
+      slots.findForFilm(FilmId(id)) shouldBe empty
 
       // deleting the film clears its slots
       repo.upsert(title, year, base)
-      slots.findForFilm(id)  should not be empty
+      slots.findForFilm(FilmId(id))  should not be empty
       repo.delete(title, year)
-      slots.findForFilm(id) shouldBe empty
-    } finally { slots.deleteFilm(StoredMovieRecord.keyFor("__integration-test-slotsplit__", Some(1907), titleNormalizer)) }
+      slots.findForFilm(FilmId(id)) shouldBe empty
+    } finally { slots.deleteFilm(FilmId(StoredMovieRecord.keyFor("__integration-test-slotsplit__", Some(1907), titleNormalizer))) }
   }
 
   // Read flip: `movie_slots` wins when the film has rows there, and the embedded
@@ -1428,7 +1428,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
 
       // (1) written by a repository with NO slots repo — nothing in movie_slots
       legacy.upsert(title, year, base)
-      slots.findForFilm(id) shouldBe empty
+      slots.findForFilm(FilmId(id)) shouldBe empty
       // …the split-aware reader still sees the film, from the embedded map
       split.findById(FilmId(id)).flatMap(_.record.cinemaData.get(Multikino)).flatMap(_.posterUrl) shouldBe
         Some("https://poster/embedded.png")
@@ -1436,7 +1436,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       // (2) now write through the split repo — movie_slots gains the row and wins the read
       val moved = base.copy(data = Map[Source, SourceData](Multikino -> slot.copy(posterUrl = Some("https://poster/split.png"))))
       split.upsert(title, year, moved)
-      slots.findForFilm(id) should not be empty
+      slots.findForFilm(FilmId(id)) should not be empty
       split.findById(FilmId(id)).flatMap(_.record.cinemaData.get(Multikino)).flatMap(_.posterUrl) shouldBe
         Some("https://poster/split.png")
 
@@ -1446,7 +1446,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       split.foreachRecord(r => if (r.id.value == id)
         scanned = r.record.cinemaData.get(Multikino).flatMap(_.posterUrl)) shouldBe tools.ScanOutcome.Complete
       scanned shouldBe Some("https://poster/split.png")
-    } finally { split.delete(title, year); slots.deleteFilm(id) }
+    } finally { split.delete(title, year); slots.deleteFilm(FilmId(id)) }
   }
 
   // The DISPLAY TITLE has to survive the slot split too. `StoredMovieDto.toDomain`
@@ -1475,14 +1475,14 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       split.upsert(title, year, MovieRecord(imdbId = Some("tt0000024"),
         data = Map[Source, SourceData](Multikino -> slot)))
       // the slots really did move out of `movies`, so this is the split's read path
-      slots.findForFilm(id) should not be empty
+      slots.findForFilm(FilmId(id)) should not be empty
 
       split.findById(FilmId(id)).map(_.title)                              shouldBe Some(title)
       split.findAll().find(r => r.id.value == id).map(_.title) shouldBe Some(title)
       var scanned: Option[String] = None
       split.foreachRecord(r => if (r.id.value == id) scanned = Some(r.title)) shouldBe tools.ScanOutcome.Complete
       scanned shouldBe Some(title)
-    } finally { split.delete(title, year); slots.deleteFilm(id) }
+    } finally { split.delete(title, year); slots.deleteFilm(FilmId(id)) }
   }
 
   // The payoff: once the slots have landed, `movies` stops carrying sourceData at all,
@@ -1510,7 +1510,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots)))
       split.upsert(title, year, base)
       raw.findById(FilmId(id)).map(_.record.data.size)                                         shouldBe Some(0)
-      slots.findForFilm(id)                                                            should not be empty
+      slots.findForFilm(FilmId(id))                                                            should not be empty
       split.findById(FilmId(id)).flatMap(_.record.cinemaData.get(Multikino)).flatMap(_.posterUrl) shouldBe
         Some("https://poster/retire.png")
 
@@ -1520,7 +1520,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(new services.movies.UnwritableSlotsRepository)))
       degraded.upsert(title, year, base)
       raw.findById(FilmId(id)).map(_.record.data.size) shouldBe Some(1)   // embedded copy retained
-    } finally { raw.delete(title, year); slots.deleteFilm(id) }
+    } finally { raw.delete(title, year); slots.deleteFilm(FilmId(id)) }
   }
 
   // A patch must not put the slots back. `upsert` drops the embedded map once the slots
@@ -1550,11 +1550,11 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       val after = base.copy(data = Map[Source, SourceData](Multikino -> slot.copy(posterUrl = Some("https://poster/p2.png"))))
       split.updateIfPresent(title, year, base, after) shouldBe true
       raw.findById(FilmId(id)).map(_.record.data.size) shouldBe Some(0)   // still no embedded copy
-      slots.findForFilm(id).get(Multikino.displayName).flatMap(_.posterUrl) shouldBe Some("https://poster/p2.png")
+      slots.findForFilm(FilmId(id)).get(Multikino.displayName).flatMap(_.posterUrl) shouldBe Some("https://poster/p2.png")
       // …and the film still reads complete through the split-aware repository
       split.findById(FilmId(id)).flatMap(_.record.cinemaData.get(Multikino)).flatMap(_.posterUrl) shouldBe
         Some("https://poster/p2.png")
-    } finally { raw.delete(title, year); slots.deleteFilm(id) }
+    } finally { raw.delete(title, year); slots.deleteFilm(FilmId(id)) }
   }
 
   // Once slots moved out, a metadata-only change writes nothing but `movie_slots` — and the
@@ -1605,8 +1605,8 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         fanouts.get() shouldBe 1
       } finally handle.foreach(_.close())
     } finally {
-      split.delete(title, year); slots.deleteFilm(id)
-      split.delete(warmTitle, year); slots.deleteFilm(warmId)
+      split.delete(title, year); slots.deleteFilm(FilmId(id))
+      split.delete(warmTitle, year); slots.deleteFilm(FilmId(warmId))
     }
   }
 
@@ -1633,7 +1633,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       listed.flatMap(_.record.cinemaData.get(Multikino)).flatMap(_.posterUrl) shouldBe Some("https://poster/l1.png")
       // …still without showtimes, which is the whole point of this read
       listed.flatMap(_.record.cinemaData.get(Multikino)).map(_.showtimes) shouldBe Some(Seq.empty)
-    } finally { split.delete(title, year); slots.deleteFilm(id) }
+    } finally { split.delete(title, year); slots.deleteFilm(FilmId(id)) }
   }
 
   // Showtimes EXPIRING is what most re-scrapes look like: same film, same metadata, one
@@ -1665,7 +1665,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       val base  = MovieRecord(imdbId = Some("tt0000021"), data = Map[Source, SourceData](Multikino -> slot))
       split.upsert(title, year, base)
 
-      val slotsBefore   = slots.findForFilm(id)
+      val slotsBefore   = slots.findForFilm(FilmId(id))
       val slotUpdatedAt = Option(Await.result(
         db.withCodecRegistry(services.movies.MovieCodecs.registry)
           .getCollection[services.movies.StoredSlotDto]("movie_slots")
@@ -1690,8 +1690,8 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         Thread.sleep(3000)
         fanouts.get() shouldBe 1                        // …but exactly once, not twice
 
-        scr.findForFilm(id).get(Multikino.displayName).map(_.size) shouldBe Some(1)
-        slots.findForFilm(id) shouldBe slotsBefore      // slot CONTENT untouched
+        scr.findForFilm(FilmId(id)).get(Multikino.displayName).map(_.size) shouldBe Some(1)
+        slots.findForFilm(FilmId(id)) shouldBe slotsBefore      // slot CONTENT untouched
         // and not even rewritten — an expiring showtime must not churn movie_slots rows
         val slotUpdatedAfter = Option(Await.result(
           db.withCodecRegistry(services.movies.MovieCodecs.registry)
@@ -1700,8 +1700,8 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         slotUpdatedAfter shouldBe slotUpdatedAt
       } finally handle.foreach(_.close())
     } finally {
-      raw.delete(title, year); slots.deleteFilm(id)
-      raw.delete(warmTitle, year); slots.deleteFilm(warmId)
+      raw.delete(title, year); slots.deleteFilm(FilmId(id))
+      raw.delete(warmTitle, year); slots.deleteFilm(FilmId(warmId))
     }
   }
 
@@ -1745,8 +1745,8 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       Thread.sleep(50)
       split.upsert(title, year, base.copy(data = Map[Source, SourceData](Multikino -> slot.copy(posterUrl = Some("https://poster/c2.png")))))
       rowStamps() should not be before
-      slots.findForFilm(id).get(Multikino.displayName).flatMap(_.posterUrl) shouldBe Some("https://poster/c2.png")
-    } finally { raw.delete(title, year); slots.deleteFilm(id) }
+      slots.findForFilm(FilmId(id)).get(Multikino.displayName).flatMap(_.posterUrl) shouldBe Some("https://poster/c2.png")
+    } finally { raw.delete(title, year); slots.deleteFilm(FilmId(id)) }
   }
 
   // Slots read-path parity — the generalisation of the bug that shipped. `findAllForListing`
@@ -1785,7 +1785,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       withClue("findAll: ")           { viaFindAll  shouldBe expected }
       withClue("foreachRecord: ")     { viaForeach  shouldBe expected }
       withClue("findAllForListing: ") { viaListing  shouldBe expected }
-    } finally { split.delete(title, year); slots.deleteFilm(id) }
+    } finally { split.delete(title, year); slots.deleteFilm(FilmId(id)) }
   }
 
   // (C) Read-path parity: every corpus reader must agree on a film's showtimes under
@@ -1841,8 +1841,8 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val writer = MongoMovieStores.screenings(db)
     // batchSize 2 forces several page boundaries over the 5 seeded slots.
     val paged  = new MongoScreeningsRepository(Some(db), findAllBatchSize = 2, stopwatch = _root_.tools.Stopwatch.System)
-    val filmA = StoredMovieRecord.keyFor("__integration-test-scr-page-A__", Some(1908), titleNormalizer)
-    val filmB = StoredMovieRecord.keyFor("__integration-test-scr-page-B__", Some(1908), titleNormalizer)
+    val filmA = FilmId(StoredMovieRecord.keyFor("__integration-test-scr-page-A__", Some(1908), titleNormalizer))
+    val filmB = FilmId(StoredMovieRecord.keyFor("__integration-test-scr-page-B__", Some(1908), titleNormalizer))
     val st    = Seq(Showtime(java.time.LocalDateTime.of(2026, 6, 1, 18, 0), Some("https://book/p")))
     writer.replaceFilm(filmA, Map("aa" -> ListedShowtimes(st, None), "bb" -> ListedShowtimes(st, None), "cc" -> ListedShowtimes(st, None)), _root_.tools.SpecClock.PinnedInstant)
     writer.replaceFilm(filmB, Map("dd" -> ListedShowtimes(st, None), "ee" -> ListedShowtimes(st, None)), _root_.tools.SpecClock.PinnedInstant)
@@ -2107,7 +2107,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val client = tools.ListeningMongo.client(mongoTarget, listener)
     val sink = new RecordingScreeningsMetrics
     val screenings = new MongoScreeningsRepository(Some(screeningsDb(client)), metrics = sink, stopwatch = _root_.tools.Stopwatch.System)
-    val film       = "__it-screenings-bulk-roundtrips__"
+    val film       = models.FilmId("__it-screenings-bulk-roundtrips__")
     try {
       // Seed four slots (this also forces the lazy collection + its createIndex, so those
       // commands land before the counter is reset).
@@ -2146,11 +2146,11 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     import services.movies.MongoScreeningsRepository
     val client     = MongoClient(mongoTarget.uri.value)
     val screenings = new MongoScreeningsRepository(Some(screeningsDb(client)), stopwatch = _root_.tools.Stopwatch.System)
-    val film       = "__it-screenings-replace-semantics__"
-    val neighbour  = "__it-screenings-replace-neighbour__"
+    val film       = models.FilmId("__it-screenings-replace-semantics__")
+    val neighbour  = models.FilmId("__it-screenings-replace-neighbour__")
     // A filmId that itself contains the `_id` separator, where `filmId + IdSep + slotKey`
     // can no longer be split back apart — the delete must key off the FIELDS, not the _id.
-    val separatorFilm = s"__it-screenings${0x1f.toChar}sep__"
+    val separatorFilm = models.FilmId(s"__it-screenings${0x1f.toChar}sep__")
     try {
       screenings.replaceFilm(neighbour, Map("X" -> ListedShowtimes(Seq(show(9)), None)), _root_.tools.SpecClock.PinnedInstant)
 
@@ -2211,7 +2211,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
           Multikino   -> SourceData(title = Some("from movies")),
           KinoMuranow -> SourceData(title = Some("embedded only")))))
       // …then let a per-slot delta land for ONE of them, as `updateIfPresent` does.
-      slots.replaceFilm(id, Map(Multikino.displayName -> SourceData(title = Some("from movie_slots"))), _root_.tools.SpecClock.PinnedInstant)
+      slots.replaceFilm(FilmId(id), Map(Multikino.displayName -> SourceData(title = Some("from movie_slots"))), _root_.tools.SpecClock.PinnedInstant)
 
       val repo = MongoMovies.watched(
         MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots)))
@@ -2221,7 +2221,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       // …and the cinema only `movies` knows about SURVIVES. Fails before the union rule:
       // the stored rows shadowed the embedded map and this cinema simply vanished.
       read.get(KinoMuranow).flatMap(_.title) shouldBe Some("embedded only")
-    } finally { slots.deleteFilm(id); scr.deleteFilm(id) }
+    } finally { slots.deleteFilm(FilmId(id)); scr.deleteFilm(FilmId(id)) }
   }
 
   // Once a film's embedded copy is retired, `movies` carries no cinemas at all — so a
@@ -2242,7 +2242,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       repo.upsert(title, year, MovieRecord(imdbId = Some("tt0000080"),
         data = Map[Source, SourceData](Multikino -> SourceData(title = Some("live cinema")))))
       // the migrated shape: slots landed, so `movies` dropped its embedded copy
-      slots.findForFilm(id)                                    should not be empty
+      slots.findForFilm(FilmId(id))                                    should not be empty
       repo.findById(FilmId(id)).map(_.record.data.size)                shouldBe Some(1)
 
       // …now the same row, read through a slots repository whose reads fail.
@@ -2253,7 +2253,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       // returned a film with zero cinemas, which the projector treats as "delete them all".
       blindRepo.findByIdChecked(FilmId(id)) shouldBe a[tools.ReadOutcome.Failed]
       an[IllegalStateException] should be thrownBy blindRepo.findById(FilmId(id))
-    } finally { slots.deleteFilm(id); scr.deleteFilm(id) }
+    } finally { slots.deleteFilm(FilmId(id)); scr.deleteFilm(FilmId(id)) }
   }
 
   // The same refusal one collection over: the screenings read in the same stitch was the
@@ -2279,7 +2279,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(new UnreadableScreeningsRepository(scr)), slots = Some(slots)))
       // None, NOT the film with its cinema and no showtimes.
       blindRepo.findByIdChecked(FilmId(id)) shouldBe a[tools.ReadOutcome.Failed]
-    } finally { slots.deleteFilm(id); scr.deleteFilm(id) }
+    } finally { slots.deleteFilm(FilmId(id)); scr.deleteFilm(FilmId(id)) }
   }
 
   // The same refusal in the CORPUS scan. `scanStitched` noticed a page's failed screenings
@@ -2322,7 +2322,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         // projection reads as "this film is no longer screening there".
         withClue(s"$scan delivered the film stripped of its showtimes: ")(seen.map(showtimesOf) shouldBe empty)
       }
-    } finally { repository.delete(title, year); slots.deleteFilm(id); scr.deleteFilm(id) }
+    } finally { repository.delete(title, year); slots.deleteFilm(FilmId(id)); scr.deleteFilm(FilmId(id)) }
   }
 
   // The same family one collection over, and the one member that never got a checked read.
@@ -2350,7 +2350,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         data = Map[Source, SourceData](
           Multikino   -> SourceData(title = Some("Unreadable"), showtimes = Seq(Showtime(when, None))),
           KinoMuranow -> SourceData(title = Some("Unreadable"), showtimes = Seq(Showtime(when, None))))))
-      scr.findForFilm(id).keySet should have size 2
+      scr.findForFilm(FilmId(id)).keySet should have size 2
 
       // The record as the CACHE holds it: showtimes stripped, digest kept — the shape every
       // ordinary enrichment/merge write carries. Now the screenings read fails.
@@ -2364,9 +2364,9 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
 
       // Neither cinema stopped screening — the read just failed. Before the fix both were
       // deleted here and only the slot rows survived.
-      withClue(s"screenings now: ${scr.findForFilm(id).keySet}: ")(
-        scr.findForFilm(id).keySet should have size 2)
-    } finally { slots.deleteFilm(id); scr.deleteFilm(id) }
+      withClue(s"screenings now: ${scr.findForFilm(FilmId(id)).keySet}: ")(
+        scr.findForFilm(FilmId(id)).keySet should have size 2)
+    } finally { slots.deleteFilm(FilmId(id)); scr.deleteFilm(FilmId(id)) }
   }
 
   // Every ordinary enrichment/merge write carries the CACHE's shape — showtimes stripped,
@@ -2396,8 +2396,8 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       val stored = repository.findById(FilmId(id)).map(_.record)
       stored.flatMap(_.imdbRating) shouldBe Some(6.0)
       stored.flatMap(_.cinemaData.get(Multikino)).flatMap(_.synopsis) shouldBe Some(synopsis)
-      scr.findForFilm(id).keySet should have size 1
-    } finally { slots.deleteFilm(id); scr.deleteFilm(id); repository.delete(title, year) }
+      scr.findForFilm(FilmId(id)).keySet should have size 1
+    } finally { slots.deleteFilm(FilmId(id)); scr.deleteFilm(FilmId(id)); repository.delete(title, year) }
   }
 
   // The change stream used to open with `request(Long.MaxValue)` while the apply that

@@ -33,7 +33,7 @@ final class RetiredVenueShowtimes(screenings: ScreeningsRepository, country: Cou
 
 object RetiredVenueShowtimes {
   /** The showtimes of the `slotKeysByFilm` rows (found in `byFilm`) still upcoming on their venue's own `venueNow`. */
-  private[worker] def upcoming(slotKeysByFilm: Map[String, Set[String]], byFilm: Map[String, Map[String, Seq[models.Showtime]]],
+  private[worker] def upcoming(slotKeysByFilm: Map[models.FilmId, Set[String]], byFilm: Map[models.FilmId, Map[String, Seq[models.Showtime]]],
                                venueNow: String => java.time.LocalDateTime): Int =
     slotKeysByFilm.iterator.map { case (filmId, keys) =>
       val showtimes = byFilm.getOrElse(filmId, Map.empty)

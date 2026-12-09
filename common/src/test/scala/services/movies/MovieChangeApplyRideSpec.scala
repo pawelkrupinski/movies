@@ -26,7 +26,7 @@ class MovieChangeApplyRideSpec extends AnyFlatSpec with Matchers {
     val scheduler     = new ManualScheduler(clock)
     val apply = new MovieChangeApply(
       fanout              = new ChangeStreamFanout[MovieChangeApply.Delivery, MovieChangeApply.VenueDelivery]("ride-spec"),
-      reread              = id => ReadOutcome.Answered(StoredMovieRecord(id, None, MovieRecord(), id = FilmId(id))),
+      reread              = id => ReadOutcome.Answered(StoredMovieRecord(id.value, None, MovieRecord(), id = id)),
       fence               = new FilmWriteFence(),
       liveness            = liveness,
       changeStreamMetrics = ChangeStreamMetrics.noop,
@@ -39,7 +39,7 @@ class MovieChangeApplyRideSpec extends AnyFlatSpec with Matchers {
       retryScheduler      = () => new ManualScheduler(clock))
     val demand = new ChangeStreamDemand(ChangeStreamDemand.DefaultWindow)
     def request(film: String, ack: () => Unit): Boolean =
-      apply.request(film, ChangeStreamLiveness.Movies, demand, ack, debounced = true, now = clock.instant().toEpochMilli)
+      apply.request(FilmId(film), ChangeStreamLiveness.Movies, demand, ack, debounced = true, now = clock.instant().toEpochMilli)
   }
 
   "request" should "open the liveness record from the instant it read, never reading a clock inside the map's compute" in {
@@ -55,7 +55,7 @@ class MovieChangeApplyRideSpec extends AnyFlatSpec with Matchers {
     val rig     = new Rig
     val arrived = rig.liveness.delivered(ChangeStreamLiveness.Movies)
     val before  = rig.clock.readCount
-    rig.apply.request("f", ChangeStreamLiveness.Movies, rig.demand, () => (), debounced = true, now = arrived.toEpochMilli) shouldBe true
+    rig.apply.request(FilmId("f"), ChangeStreamLiveness.Movies, rig.demand, () => (), debounced = true, now = arrived.toEpochMilli) shouldBe true
     rig.clock.readCount shouldBe before + 1 // the debounce timer's own, arming the wait: the request read none
     rig.scheduler.pendingDueMillis.map(_ - rig.clock.millis()) shouldBe Seq(30.seconds.toMillis) // the quiet, from the arrival
     rig.apply.drainForClose()

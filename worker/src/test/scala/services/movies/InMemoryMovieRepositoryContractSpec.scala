@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import models._
 import org.scalatest.LoneElement
 import org.scalatest.flatspec.AnyFlatSpec
@@ -188,7 +190,7 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
     repository.upsert("Second", year, second) shouldBe WriteOutcome.IdentityHeld
     repository.findAll().map(_.id.value) shouldBe Seq(StoredMovieRecord.keyFor("First", year, repository.normalizer))
     val secondId = StoredMovieRecord.keyFor("Second", year, repository.normalizer)
-    withClue("a refused write must not land its slots either: ") { slots.findForFilm(secondId) shouldBe empty }
+    withClue("a refused write must not land its slots either: ") { slots.findForFilm(FilmId(secondId)) shouldBe empty }
   }
 
   it should "still let the film that holds the tmdbId re-write itself" in {
@@ -216,13 +218,13 @@ class InMemoryMovieRepositoryContractSpec extends AnyFlatSpec with Matchers with
       normalizer = SingleCountryNormalizer.titleNormalizer)
     repo.upsert(title, year, record(screened))
     val film    = repo.findAll().loneElement
-    val slotKey = slots.findForFilm(film.id.value).keys.loneElement
+    val slotKey = slots.findForFilm(film.id).keys.loneElement
 
     val later = Showtime(when.plusHours(2), None)
-    screenings.upsertSlot(film.id.value, slotKey, ListedShowtimes(times :+ later, None), _root_.tools.SpecClock.PinnedInstant)
+    screenings.upsertSlot(film.id, slotKey, ListedShowtimes(times :+ later, None), _root_.tools.SpecClock.PinnedInstant)
     repo.findAll().loneElement.record.data(Multikino).showtimes shouldBe times :+ later
 
-    slots.upsertSlot(film.id.value, slotKey, stripped.copy(runtimeMinutes = Some(99)), _root_.tools.SpecClock.PinnedInstant)
+    slots.upsertSlot(film.id, slotKey, stripped.copy(runtimeMinutes = Some(99)), _root_.tools.SpecClock.PinnedInstant)
     repo.findAll().loneElement.record.data(Multikino).runtimeMinutes shouldBe Some(99)
   }
 }

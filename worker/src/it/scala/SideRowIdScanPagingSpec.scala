@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import tools.SpecTimeouts
 
 import models.{Showtime, SourceData}
@@ -34,10 +36,10 @@ class SideRowIdScanPagingSpec extends AnyFlatSpec with Matchers with tools.Integ
       val slots      = new MongoSlotsRepository(Some(db), findAllBatchSize = PageSize, stopwatch = _root_.tools.Stopwatch.System)
       val when       = LocalDateTime.now().plusDays(2).withNano(0)
       (1 to Films).foreach { n =>
-        screenings.upsertSlot(s"film$n|2026", s"Kino␟film $n", ListedShowtimes(Seq(Showtime(when, None)), None), _root_.tools.SpecClock.PinnedInstant)
-        slots.upsertSlot(s"film$n|2026", s"Kino␟film $n", SourceData(title = Some(s"Film $n")), _root_.tools.SpecClock.PinnedInstant)
+        screenings.upsertSlot(FilmId(s"film$n|2026"), s"Kino␟film $n", ListedShowtimes(Seq(Showtime(when, None)), None), _root_.tools.SpecClock.PinnedInstant)
+        slots.upsertSlot(FilmId(s"film$n|2026"), s"Kino␟film $n", SourceData(title = Some(s"Film $n")), _root_.tools.SpecClock.PinnedInstant)
       }
-      val expected = (1 to Films).map(n => SlotKeyed.idOf(s"film$n|2026", s"Kino␟film $n")).toSet
+      val expected = (1 to Films).map(n => SlotKeyed.idOf(FilmId(s"film$n|2026"), s"Kino␟film $n")).toSet
 
       finds.clear()
       screenings.rowIdsChecked()       shouldBe tools.ReadOutcome.Answered(expected)
@@ -69,11 +71,11 @@ class SideRowIdScanPagingSpec extends AnyFlatSpec with Matchers with tools.Integ
     try {
       val screenings = new MongoScreeningsRepository(Some(db), findAllBatchSize = PageSize, stopwatch = _root_.tools.Stopwatch.System)
       val when       = LocalDateTime.now().plusDays(2).withNano(0)
-      (1 to Films).foreach(n => screenings.upsertSlot(s"film$n|2026", s"Kino␟film $n", ListedShowtimes(Seq(Showtime(when, None)), None), _root_.tools.SpecClock.PinnedInstant))
-      val asked = Set(SlotKeyed.idOf("film2|2026", "Kino␟film 2"), SlotKeyed.idOf("film5|2026", "Kino␟film 5"), SlotKeyed.idOf("film9|2026", "Kino␟film 9"))
+      (1 to Films).foreach(n => screenings.upsertSlot(FilmId(s"film$n|2026"), s"Kino␟film $n", ListedShowtimes(Seq(Showtime(when, None)), None), _root_.tools.SpecClock.PinnedInstant))
+      val asked = Set(SlotKeyed.idOf(FilmId("film2|2026"), "Kino␟film 2"), SlotKeyed.idOf(FilmId("film5|2026"), "Kino␟film 5"), SlotKeyed.idOf(FilmId("film9|2026"), "Kino␟film 9"))
 
       finds.clear()
-      screenings.existingRowIdsChecked(asked) shouldBe tools.ReadOutcome.Answered(asked - SlotKeyed.idOf("film9|2026", "Kino␟film 9"))
+      screenings.existingRowIdsChecked(asked) shouldBe tools.ReadOutcome.Answered(asked - SlotKeyed.idOf(FilmId("film9|2026"), "Kino␟film 9"))
       val sent = finds.asScala.toSeq
       sent should have size 1
       sent.head.getDocument("filter").getDocument("_id").getArray("$in").size shouldBe 3
@@ -98,10 +100,10 @@ class SideRowIdScanPagingSpec extends AnyFlatSpec with Matchers with tools.Integ
       val slots      = new MongoSlotsRepository(Some(db), findAllBatchSize = PageSize, stopwatch = _root_.tools.Stopwatch.System)
       val when       = LocalDateTime.now().plusDays(2).withNano(0)
       (1 to Films).foreach { n =>
-        screenings.upsertSlot(s"film$n|2026", s"Kino␟film $n", ListedShowtimes(Seq(Showtime(when, None)), None), _root_.tools.SpecClock.PinnedInstant)
-        slots.upsertSlot(s"film$n|2026", s"Kino␟film $n", SourceData(title = Some(s"Film $n")), _root_.tools.SpecClock.PinnedInstant)
+        screenings.upsertSlot(FilmId(s"film$n|2026"), s"Kino␟film $n", ListedShowtimes(Seq(Showtime(when, None)), None), _root_.tools.SpecClock.PinnedInstant)
+        slots.upsertSlot(FilmId(s"film$n|2026"), s"Kino␟film $n", SourceData(title = Some(s"Film $n")), _root_.tools.SpecClock.PinnedInstant)
       }
-      val films = (1 to Films).map(n => s"film$n|2026").toSet
+      val films = (1 to Films).map(n => models.FilmId(s"film$n|2026")).toSet
 
       finds.clear()
       screenings.findForFilmsChecked(films).required.keySet shouldBe films

@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.util.Try
@@ -84,7 +86,7 @@ final class SideChangeCursor(
 object SideChangeCursor {
   /** The cinema a `screenings` row at a known venue names (so its film is applied from that venue alone), none for a
    *  film-level row, another collection's row or a slot that is no cinema's. */
-  def venueOf(collection: String, rowId: String, filmId: String): Option[models.Cinema] =
-    Option.when(collection == ChangeStreamLiveness.Screenings && rowId != filmId)(SlotKeyed.slotKeyOf(rowId))
+  def venueOf(collection: String, rowId: String, filmId: FilmId): Option[models.Cinema] =
+    Option.when(collection == ChangeStreamLiveness.Screenings && rowId != filmId.value)(SlotKeyed.slotKeyOf(rowId))
       .flatMap(models.Source.byWireKey).collect { case showing: models.CinemaShowing => showing.cinema }
 }

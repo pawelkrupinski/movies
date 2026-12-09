@@ -1,5 +1,7 @@
 package services.storage
 
+import models.FilmId
+
 import models.{CityScreening, MovieRecord, ResolvedMovie, ResolvedRatings, Showtime, Source, SourceData, Tmdb}
 import org.bson.codecs.Codec
 import org.scalatest.flatspec.AnyFlatSpec
@@ -104,7 +106,7 @@ class StoredDocumentCompatibilitySpec extends AnyFlatSpec with Matchers {
   }
 
   "a `screenings` document" should "decode with any field absent" in {
-    val dto = StoredScreeningsDto("film|2026Multikino", "film|2026", "Multikino",
+    val dto = StoredScreeningsDto("film|2026Multikino", FilmId("film|2026"), "Multikino",
       Seq(showtime), Instant.parse("2026-07-27T12:00:00Z"))
     check("StoredScreeningsDto", MovieCodecs.registry.get(classOf[StoredScreeningsDto]), dto,
       // DEBT: `showtimes` is the row's entire payload, so an absent one has never been
@@ -113,7 +115,7 @@ class StoredDocumentCompatibilitySpec extends AnyFlatSpec with Matchers {
   }
 
   "a `movie_slots` document" should "decode with any field absent" in {
-    val dto = StoredSlotDto("film|2026Multikino", "film|2026", "Multikino",
+    val dto = StoredSlotDto("film|2026Multikino", FilmId("film|2026"), "Multikino",
       SourceData(title = Some("Film")), Instant.parse("2026-07-27T12:00:00Z"))
     check("StoredSlotDto", MovieCodecs.registry.get(classOf[StoredSlotDto]), dto,
       // DEBT: same shape as `screenings` — `slot` is the payload.

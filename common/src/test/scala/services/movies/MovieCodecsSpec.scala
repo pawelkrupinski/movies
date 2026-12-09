@@ -142,7 +142,7 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
 
     val slotDocument = new BsonDocument()
     MovieCodecs.registry.get(classOf[StoredSlotDto]).encode(new BsonDocumentWriter(slotDocument),
-      StoredSlotDto("f70ff0063afcb515|curzon", "f70ff0063afcb515", UkRoster("CurzonCinemaAldgate").displayName,
+      StoredSlotDto("f70ff0063afcb515|curzon", FilmId("f70ff0063afcb515"), UkRoster("CurzonCinemaAldgate").displayName,
         stripped.data(UkRoster("CurzonCinemaAldgate")), Instant.EPOCH), EncoderContext.builder().build())
     slotDocument.getDocument("slot").containsKey("showtimeStartMinutes") shouldBe false
   }

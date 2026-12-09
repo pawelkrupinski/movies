@@ -1,5 +1,7 @@
 package integration
 
+import models.FilmId
+
 import tools.SpecTimeouts
 
 import services.movies.ListedShowtimes
@@ -70,7 +72,7 @@ class ScreeningsWriteMetricIntegrationSpec extends AnyFlatSpec with Matchers wit
   }
 
   "replaceFilm" should "not count a write Mongo refused" in {
-    repository.replaceFilm(filmId, Map("Multikino" -> ListedShowtimes(showtimes, None), "Kino Muranów" -> ListedShowtimes(showtimes, None)), _root_.tools.SpecClock.PinnedInstant)
+    repository.replaceFilm(FilmId(filmId), Map("Multikino" -> ListedShowtimes(showtimes, None), "Kino Muranów" -> ListedShowtimes(showtimes, None)), _root_.tools.SpecClock.PinnedInstant)
 
     // The write really was refused.
     Await.result(db.getCollection(ScreeningsRepository.Collection)

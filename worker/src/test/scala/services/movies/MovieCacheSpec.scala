@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 
 import java.util.concurrent.atomic.AtomicReference
 import services.movies.SingleCountryNormalizer.titleNormalizer
@@ -246,7 +248,7 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
     }
     /** The stream's re-read: the stored film and the mark it was read under. */
     def reread(id: FilmId): (StoredMovieRecord, Long) = {
-      val mark = writeFence.mark(id.value)
+      val mark = writeFence.mark(id)
       (findById(id).get, mark)
     }
   }

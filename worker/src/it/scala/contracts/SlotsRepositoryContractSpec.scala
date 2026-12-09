@@ -1,5 +1,7 @@
 package services.contracts
 
+import models.FilmId
+
 import models.{Showtime, SourceData}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
@@ -52,33 +54,33 @@ class SlotsRepositoryContractSpec extends AnyFlatSpec with Matchers with BeforeA
 
     it should s"[$name] set a film's slots to exactly what replaceFilm names, leaving other films alone" in {
       val slots = fresh(cls, _root_.tools.SpecClock.Pinned)
-      slots.replaceFilm("film|2026", Map("Helios" -> slot("Film"), "Multikino" -> slot("Film")), _root_.tools.SpecClock.PinnedInstant) shouldBe WriteOutcome.Written
-      slots.replaceFilm("other|2026", Map("Helios" -> slot("Other")), _root_.tools.SpecClock.PinnedInstant) shouldBe WriteOutcome.Written
-      slots.replaceFilm("film|2026", Map("Multikino" -> slot("Film (2D)")), _root_.tools.SpecClock.PinnedInstant) shouldBe WriteOutcome.Written
-      slots.findForFilm("film|2026")  shouldBe Map("Multikino" -> slot("Film (2D)"))
-      slots.findForFilm("other|2026") shouldBe Map("Helios" -> slot("Other"))
-      slots.replaceFilm("film|2026", Map.empty, _root_.tools.SpecClock.PinnedInstant) shouldBe WriteOutcome.Written
-      slots.findForFilm("film|2026") shouldBe empty
+      slots.replaceFilm(FilmId("film|2026"), Map("Helios" -> slot("Film"), "Multikino" -> slot("Film")), _root_.tools.SpecClock.PinnedInstant) shouldBe WriteOutcome.Written
+      slots.replaceFilm(FilmId("other|2026"), Map("Helios" -> slot("Other")), _root_.tools.SpecClock.PinnedInstant) shouldBe WriteOutcome.Written
+      slots.replaceFilm(FilmId("film|2026"), Map("Multikino" -> slot("Film (2D)")), _root_.tools.SpecClock.PinnedInstant) shouldBe WriteOutcome.Written
+      slots.findForFilm(FilmId("film|2026"))  shouldBe Map("Multikino" -> slot("Film (2D)"))
+      slots.findForFilm(FilmId("other|2026")) shouldBe Map("Helios" -> slot("Other"))
+      slots.replaceFilm(FilmId("film|2026"), Map.empty, _root_.tools.SpecClock.PinnedInstant) shouldBe WriteOutcome.Written
+      slots.findForFilm(FilmId("film|2026")) shouldBe empty
     }
 
     it should s"[$name] upsert, delete one, and delete a whole film's slots" in {
       val slots = fresh(cls, _root_.tools.SpecClock.Pinned)
-      slots.upsertSlot("film|2026", "Helios", slot("Film"), _root_.tools.SpecClock.PinnedInstant)
-      slots.upsertSlot("film|2026", "Multikino", slot("Film"), _root_.tools.SpecClock.PinnedInstant)
-      slots.upsertSlot("film|2026", "Helios", slot("Film, again"), _root_.tools.SpecClock.PinnedInstant)
-      slots.upsertSlot("other|2026", "Helios", slot("Other"), _root_.tools.SpecClock.PinnedInstant)
-      slots.findForFilm("film|2026") shouldBe Map("Helios" -> slot("Film, again"), "Multikino" -> slot("Film"))
-      slots.deleteSlot("film|2026", "Multikino")
-      slots.findForFilm("film|2026").keySet shouldBe Set("Helios")
-      slots.deleteFilm("film|2026")
-      slots.findForFilm("film|2026") shouldBe empty
+      slots.upsertSlot(FilmId("film|2026"), "Helios", slot("Film"), _root_.tools.SpecClock.PinnedInstant)
+      slots.upsertSlot(FilmId("film|2026"), "Multikino", slot("Film"), _root_.tools.SpecClock.PinnedInstant)
+      slots.upsertSlot(FilmId("film|2026"), "Helios", slot("Film, again"), _root_.tools.SpecClock.PinnedInstant)
+      slots.upsertSlot(FilmId("other|2026"), "Helios", slot("Other"), _root_.tools.SpecClock.PinnedInstant)
+      slots.findForFilm(FilmId("film|2026")) shouldBe Map("Helios" -> slot("Film, again"), "Multikino" -> slot("Film"))
+      slots.deleteSlot(FilmId("film|2026"), "Multikino")
+      slots.findForFilm(FilmId("film|2026")).keySet shouldBe Set("Helios")
+      slots.deleteFilm(FilmId("film|2026"))
+      slots.findForFilm(FilmId("film|2026")) shouldBe empty
       slots.findAll() shouldBe Map("other|2026" -> Map("Helios" -> slot("Other")))
     }
 
     it should s"[$name] read several films at once, completely, and only those asked for" in {
       val slots = fresh(cls, _root_.tools.SpecClock.Pinned)
-      Seq("a|2026", "b|2026", "c|2026").foreach(id => slots.upsertSlot(id, "Helios", slot(id), _root_.tools.SpecClock.PinnedInstant))
-      slots.findForFilmsChecked(Set("a|2026", "c|2026", "absent|2026")) shouldBe
+      Seq("a|2026", "b|2026", "c|2026").foreach(id => slots.upsertSlot(FilmId(id), "Helios", slot(id), _root_.tools.SpecClock.PinnedInstant))
+      slots.findForFilmsChecked(Set(FilmId("a|2026"), FilmId("c|2026"), FilmId("absent|2026"))) shouldBe
         tools.ReadOutcome.Answered(Map("a|2026" -> Map("Helios" -> slot("a|2026")), "c|2026" -> Map("Helios" -> slot("c|2026"))))
     }
 
@@ -86,24 +88,24 @@ class SlotsRepositoryContractSpec extends AnyFlatSpec with Matchers with BeforeA
       val clock = new _root_.tools.MutableClock(_root_.tools.SpecClock.Pinned.instant())
       val slots = fresh(cls, clock)
       val start = clock.instant()
-      slots.replaceFilm("a|2026", Map("Helios" -> slot("A")), clock.instant())
+      slots.replaceFilm(FilmId("a|2026"), Map("Helios" -> slot("A")), clock.instant())
       clock.advanceSeconds(60)
-      slots.upsertSlot("b|2026", "Helios", slot("B"), clock.instant())
+      slots.upsertSlot(FilmId("b|2026"), "Helios", slot("B"), clock.instant())
       clock.advanceSeconds(60)
-      slots.upsertSlots("c|2026", Map("Helios" -> slot("C")), clock.instant())
+      slots.upsertSlots(FilmId("c|2026"), Map("Helios" -> slot("C")), clock.instant())
       slots.rowWrittenAtChecked() shouldBe tools.ReadOutcome.Answered(Map(
-        SlotKeyed.idOf("a|2026", "Helios") -> start,
-        SlotKeyed.idOf("b|2026", "Helios") -> start.plusSeconds(60),
-        SlotKeyed.idOf("c|2026", "Helios") -> start.plusSeconds(120)))
+        SlotKeyed.idOf(FilmId("a|2026"), "Helios") -> start,
+        SlotKeyed.idOf(FilmId("b|2026"), "Helios") -> start.plusSeconds(60),
+        SlotKeyed.idOf(FilmId("c|2026"), "Helios") -> start.plusSeconds(120)))
     }
 
     it should s"[$name] never keep a slot's cache-only fields" in {
       val slots  = fresh(cls, _root_.tools.SpecClock.Pinned)
       val cached = slot("Film").copy(showtimesDigest = Some(42), showtimeStartMinutes = Some(IArray(1, 2)))
-      slots.upsertSlot("film|2026", "Helios", cached, _root_.tools.SpecClock.PinnedInstant)
-      slots.replaceFilm("other|2026", Map("Helios" -> cached), _root_.tools.SpecClock.PinnedInstant)
+      slots.upsertSlot(FilmId("film|2026"), "Helios", cached, _root_.tools.SpecClock.PinnedInstant)
+      slots.replaceFilm(FilmId("other|2026"), Map("Helios" -> cached), _root_.tools.SpecClock.PinnedInstant)
       Seq("film|2026", "other|2026").foreach { id =>
-        val back = slots.findForFilm(id)("Helios")
+        val back = slots.findForFilm(FilmId(id))("Helios")
         withClue(s"$id: ")((back.showtimesDigest, back.showtimeStartMinutes) shouldBe (None, None))
       }
     }

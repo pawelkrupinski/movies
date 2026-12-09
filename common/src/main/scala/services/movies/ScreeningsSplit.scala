@@ -1,6 +1,6 @@
 package services.movies
 
-import models.{Showtime, Source, SourceData, ListingKey, ShowtimesDigest}
+import models.{FilmId, ListingKey, Showtime, ShowtimesDigest, Source, SourceData}
 /**
  * The showtimes half of the read-split: the rules for taking a film's showtimes OUT of its
  * `movies` document (`stripShowtimes`, `showtimesOf`), putting them BACK from `screenings`
@@ -34,7 +34,7 @@ object ScreeningsSplit {
    *  write from the (stripped) cache would otherwise `showtimesOf`-drop those slots and
    *  `replaceFilm`-delete their screenings; re-stitching keeps them. Slots carrying real
    *  showtimes pass through unchanged. Pure + unit-tested. */
-  def reStitch(screenings: ScreeningsRepository, id: String, data: Map[Source, SourceData]): Map[Source, SourceData] =
+  def reStitch(screenings: ScreeningsRepository, id: FilmId, data: Map[Source, SourceData]): Map[Source, SourceData] =
     reStitchChecked(screenings, id, data).data
 
   /**
@@ -64,7 +64,7 @@ object ScreeningsSplit {
    *    skip guards (`changedSlots` is the inner one) and it saves `replaceFilm` its own read.
    *  - otherwise replace, handing on the rows already read rather than making it read again.
    */
-  def applyFilm(screenings: ScreeningsRepository, filmId: String,
+  def applyFilm(screenings: ScreeningsRepository, filmId: FilmId,
                 rows: Map[String, ListedShowtimes], stitch: ReStitched, at: java.time.Instant): WriteOutcome =
     filmApplication(rows, stitch) match {
       case FilmApplication.UpsertEach => upsertEach(screenings, filmId, rows, at)
@@ -72,7 +72,7 @@ object ScreeningsSplit {
       case FilmApplication.Landed     => WriteOutcome.Written
     }
 
-  private def upsertEach(screenings: ScreeningsRepository, filmId: String, rows: Map[String, ListedShowtimes], at: java.time.Instant): WriteOutcome =
+  private def upsertEach(screenings: ScreeningsRepository, filmId: FilmId, rows: Map[String, ListedShowtimes], at: java.time.Instant): WriteOutcome =
     WriteOutcome.all(rows.map((slotKey, row) => screenings.upsertSlot(filmId, slotKey, row, at)))
 
   /** How `rows` reach the store given the stitch read: pure. */
@@ -85,7 +85,7 @@ object ScreeningsSplit {
    *  `complete = false` means the stripped slots could not be refilled, so the result
    *  under-reports the film's showtimes and MUST NOT be handed to a full `replaceFilm` —
    *  its delete vector would erase every slot the read failed to return. */
-  def reStitchChecked(screenings: ScreeningsRepository, id: String,
+  def reStitchChecked(screenings: ScreeningsRepository, id: FilmId,
                       data: Map[Source, SourceData]): ReStitched = {
     val (scr, complete) = SlotKeyed.rowsOrNone(screenings.findListedForFilmChecked(id))
     ReStitched(reStitched(data, scr), scr, complete)
@@ -204,7 +204,7 @@ final case class ScreeningsWrites(rows: Map[String, Option[ListedShowtimes]], re
   /** The slot keys whose rows go. */
   def deletions: Seq[String] = rows.toSeq.collect { case (slotKey, None) => slotKey }
 
-  def applyTo(screenings: ScreeningsRepository, filmId: String, at: java.time.Instant): Seq[WriteOutcome] =
+  def applyTo(screenings: ScreeningsRepository, filmId: FilmId, at: java.time.Instant): Seq[WriteOutcome] =
     upserts.map((slotKey, row) => screenings.upsertSlot(filmId, slotKey, row, at)) ++
       deletions.map(screenings.deleteSlot(filmId, _)) ++
       restamps.toSeq.map((slotKey, key) => screenings.restampSlot(filmId, slotKey, key, at))

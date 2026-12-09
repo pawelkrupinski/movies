@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.reflect.ClassTag
@@ -44,7 +46,7 @@ import tools.ChangeStreamCallback
 final class SideCollectionWatch[Dto: ClassTag](
   name:        String,
   collection:  MongoCollection[Dto],
-  filmIdOf:    Dto => String,
+  filmIdOf:    Dto => FilmId,
   resumeToken: ChangeStreamResumeToken,
   metrics:     SideCollectionChangeMetrics,
   // Where a row the codec refuses is counted, under this collection's `name`.
@@ -150,7 +152,7 @@ final class SideCollectionWatch[Dto: ClassTag](
       }
       filmId.map(fid => Option(change.getDocumentKey).flatMap(k => Option(k.get("_id")))
         .collect { case v if v.isString && SlotKeyed.filmIdOf(v.asString.getValue) == fid => v.asString.getValue }
-        .getOrElse(fid))
+        .getOrElse(fid.value))
     }
   }
 }

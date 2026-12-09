@@ -154,7 +154,7 @@ private[movies] final class CorpusHydrate(
       // Several documents under one key are the same film twice; the lowest id is the
       // survivor, deterministically, and the others are reconciled later.
       val survivor = held.ids.minBy(_.value)
-      writeFence.ifUndisturbed(survivor.value, marks.of(survivor.value)) {
+      writeFence.ifUndisturbed(survivor, marks.of(survivor)) {
         if (!holdsLeanEqual(k, held.record)) changed += 1
         store(k, held.record, survivor)
       }
@@ -167,7 +167,7 @@ private[movies] final class CorpusHydrate(
    *  because it is NEWER, not gone. */
   private def evictGone(byKey: java.util.LinkedHashMap[CacheKey, CorpusHydrate.HydratedRows], marks: FilmWriteFence.Marks): Int = {
     corpus.heldKeys.filterNot(byKey.containsKey).count { k =>
-      idOf(k).fold { evict(k); true }(id => writeFence.ifUndisturbed(id.value, marks.of(id.value))(evict(k)))
+      idOf(k).fold { evict(k); true }(id => writeFence.ifUndisturbed(id, marks.of(id))(evict(k)))
     }
   }
 

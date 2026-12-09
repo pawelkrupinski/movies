@@ -29,7 +29,7 @@ final class MovieSideStitch(
    *  when a slot key names no known per-title venue slot, or when a `screenings` row has no slot
    *  row beside it (a whole-film read would take that slot from the `movies` document, which this
    *  does not read): the caller then reads the whole film. */
-  def readVenues(filmId: String, cinemas: Set[models.Cinema]): Option[VenueSlots] = {
+  def readVenues(filmId: FilmId, cinemas: Set[models.Cinema]): Option[VenueSlots] = {
     val names = cinemas.map(_.displayName)
     for {
       sl           <- slots
@@ -37,14 +37,14 @@ final class MovieSideStitch(
       slotRows     <- sl.findAtCinemasChecked(filmId, names).answered
       showtimeRows <- sc.findAtCinemasChecked(filmId, names).answered
       _             = reportUncovered(filmId, showtimeRows.keySet, slotRows.keySet)
-      venueSlots   <- MovieSideStitch.venueSlots(FilmId(filmId), cinemas, slotRows, showtimeRows)
+      venueSlots   <- MovieSideStitch.venueSlots(filmId, cinemas, slotRows, showtimeRows)
     } yield venueSlots
   }
 
   /** Log, when some showtimes row has no slot row beside it, which keys lack one and which slot keys the film does
    *  have, so a write path that leaves showtimes without slots (or files the two under different keys) can be named
    *  from the log. A few a day at most. */
-  private def reportUncovered(filmId: String, showtimeKeys: Set[String], slotKeys: Set[String]): Unit = {
+  private def reportUncovered(filmId: FilmId, showtimeKeys: Set[String], slotKeys: Set[String]): Unit = {
     val orphans = showtimeKeys -- slotKeys
     if (orphans.nonEmpty)
       logger.info(s"MovieRepository.readVenues: film $filmId has showtimes without a slot row at " +
@@ -93,11 +93,12 @@ final class MovieSideStitch(
    *  film's next write repeats; producing an empty one empties a live film off the site.
    *  `ShowtimeReading.Skipped` skips the `screenings` read entirely: the slots-only row. */
   def decode(dto: StoredMovieDto, showtimes: models.ShowtimeReading = models.ShowtimeReading.Included)(using LatestTitleYear): Option[StoredMovieRecord] = {
-    val storedSlots = MovieSideStitch.read(slots)(_.findForFilmChecked(dto._id))
+    val id          = FilmId(dto._id)
+    val storedSlots = MovieSideStitch.read(slots)(_.findForFilmChecked(id))
     // Only read once the slots were: a failed slot read skips the row whatever the showtimes say.
     val read = MovieSideStitch.SideRead(storedSlots,
-      storedSlots.flatMap(_ => MovieSideStitch.read(screenings.filter(_ => showtimes == models.ShowtimeReading.Included))(_.findForFilmChecked(dto._id))))
-    read.skipReason(dto._id).foreach(logger.warn(_))
+      storedSlots.flatMap(_ => MovieSideStitch.read(screenings.filter(_ => showtimes == models.ShowtimeReading.Included))(_.findForFilmChecked(id))))
+    read.skipReason(id).foreach(logger.warn(_))
     read.both.map { case (slotRows, showtimeRows) => row(StoredMovieDto.toDomain(dto, normalizer), showtimeRows, slotRows) }
   }
 
@@ -105,27 +106,28 @@ final class MovieSideStitch(
    *  pair per row. Each row's answer is [[decode]]'s: `None` when the slot or the screenings read failed (a failed batch
    *  read fails every row of it), keyed by the row's `_id`. */
   def decodeMany(dtos: Seq[StoredMovieDto])(using LatestTitleYear): Map[String, Option[StoredMovieRecord]] = {
-    val ids         = dtos.map(_._id).toSet
+    val ids         = dtos.map(dto => FilmId(dto._id)).toSet
     val storedSlots = slotRowsOf(ids)
     // Only read once the slots were, as in [[decode]].
     val showtimes   = storedSlots.flatMap(_ => screeningRowsOf(ids))
     dtos.map { dto =>
-      val read = MovieSideStitch.SideRead(storedSlots.map(_.getOrElse(dto._id, Map.empty)), showtimes.map(_.getOrElse(dto._id, Map.empty)))
-      read.skipReason(dto._id).foreach(logger.warn(_))
+      val id   = FilmId(dto._id)
+      val read = MovieSideStitch.SideRead(storedSlots.map(_.getOrElse(id, Map.empty)), showtimes.map(_.getOrElse(id, Map.empty)))
+      read.skipReason(id).foreach(logger.warn(_))
       dto._id -> read.both.map { case (slotRows, showtimeRows) => row(StoredMovieDto.toDomain(dto, normalizer), showtimeRows, slotRows) }
     }.toMap
   }
 
   /** The slot rows of the films `ids`, by film — None when the read failed. */
-  def slotRowsOf(ids: Set[String]): Option[Map[String, Map[String, SourceData]]] =
+  def slotRowsOf(ids: Set[FilmId]): Option[Map[FilmId, Map[String, SourceData]]] =
     MovieSideStitch.read(slots)(_.findForFilmsChecked(ids))
 
   /** The showtimes rows of the films `ids`, by film — None when the read failed. */
-  def screeningRowsOf(ids: Set[String]): Option[Map[String, Map[String, Seq[Showtime]]]] =
+  def screeningRowsOf(ids: Set[FilmId]): Option[Map[FilmId, Map[String, Seq[Showtime]]]] =
     MovieSideStitch.read(screenings)(_.findForFilmsChecked(ids))
 
   /** Every film's slot rows — None when the read failed. */
-  def allSlotRows(): Option[Map[String, Map[String, SourceData]]] =
+  def allSlotRows(): Option[Map[FilmId, Map[String, SourceData]]] =
     MovieSideStitch.read(slots)(_.findAllChecked())
 }
 
@@ -136,7 +138,7 @@ object MovieSideStitch {
   final case class SideRead(slots: Option[Map[String, SourceData]], showtimes: Option[Map[String, Seq[Showtime]]]) {
     def both: Option[(Map[String, SourceData], Map[String, Seq[Showtime]])] = slots.zip(showtimes)
 
-    def skipReason(filmId: String): Option[String] =
+    def skipReason(filmId: FilmId): Option[String] =
       if (slots.isEmpty)
         Some(s"MovieRepository: skipping $filmId — its movie_slots read failed, and serving the row " +
           "without them would present a live film as having no cinemas.")
@@ -161,6 +163,6 @@ object MovieSideStitch {
     }
   }
   /** A read of a side collection that may not be wired: an unwired one answers empty, a failed read None. */
-  def read[R, A](repository: Option[R])(rows: R => tools.ReadOutcome[Map[String, A]]): Option[Map[String, A]] =
-    repository.fold(Option(Map.empty[String, A]))(rows(_).answered)
+  def read[R, K, A](repository: Option[R])(rows: R => tools.ReadOutcome[Map[K, A]]): Option[Map[K, A]] =
+    repository.fold(Option(Map.empty[K, A]))(rows(_).answered)
 }

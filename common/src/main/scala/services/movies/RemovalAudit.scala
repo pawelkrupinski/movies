@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import play.api.Logger
 
 /**
@@ -37,7 +39,7 @@ object RemovalAudit {
   private val logger = Logger(LoggerName)
 
   /** `n` ids at most, with a `(+k more)` tail, so one line can't dump the corpus. */
-  private def sample(ids: Iterable[String], cap: Int = 20): String = {
+  private def sample(ids: Iterable[?], cap: Int = 20): String = {
     val all  = ids.toSeq
     val head = all.take(cap).mkString(", ")
     if (all.sizeIs > cap) s"$head, (+${all.size - cap} more)" else head
@@ -59,14 +61,14 @@ object RemovalAudit {
    *  [[filmsRemoved]]: the ids name films that had ALREADY left the corpus, but a sweep
    *  that removes rows of a film the site is serving is exactly the incident this log is
    *  for, so the ids go on the record. */
-  def twinlessScreeningsRemoved(source: String, screenings: Long, filmIds: Iterable[String]): Unit = {
+  def twinlessScreeningsRemoved(source: String, screenings: Long, filmIds: Iterable[FilmId]): Unit = {
     val all = filmIds.toSeq
     if (all.nonEmpty)
       logger.info(s"[$source] $screenings screenings row(s) removed whose movie_slots twin is gone, under " +
         s"${all.size} film id(s): reason=twinless ids=[${sample(all)}]")
   }
 
-  def strandedSideRowsRemoved(source: String, screenings: Long, slots: Long, filmIds: Iterable[String]): Unit = {
+  def strandedSideRowsRemoved(source: String, screenings: Long, slots: Long, filmIds: Iterable[FilmId]): Unit = {
     val all = filmIds.toSeq
     if (all.nonEmpty)
       logger.info(s"[$source] $screenings screenings row(s) + $slots slot row(s) removed under ${all.size} " +
@@ -125,6 +127,6 @@ object RemovalAudit {
   }
 
   /** One cinema slot / showtime removed — routine churn, DEBUG. */
-  def slotRemoved(source: String, filmId: String, slotKey: String, reason: String): Unit =
+  def slotRemoved(source: String, filmId: FilmId, slotKey: String, reason: String): Unit =
     logger.debug(s"[$source] slot removed: filmId=$filmId slot='$slotKey' reason=$reason")
 }

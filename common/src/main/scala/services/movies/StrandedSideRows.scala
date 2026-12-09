@@ -1,12 +1,14 @@
 package services.movies
 
+import models.FilmId
+
 import play.api.Logger
 
 /**
  * What one sweep of the side collections removed: rows per collection, and the distinct
  * film ids they were filed under. See [[StrandedSideRows.sweep]].
  */
-final case class StrandedSideRows(screenings: Long, slots: Long, filmIds: Set[String], twinless: Long = 0) {
+final case class StrandedSideRows(screenings: Long, slots: Long, filmIds: Set[FilmId], twinless: Long = 0) {
   def rows: Long = screenings + slots + twinless
 }
 
@@ -63,7 +65,7 @@ object StrandedSideRows {
   def sweep(
     screenings: Option[SlotKeyedRows],
     slots:      Option[SlotKeyedRows],
-    liveIds:    () => Option[Set[String]]
+    liveIds:    () => Option[Set[FilmId]]
   ): StrandedSideRows = {
     val sides = SideFilms(filmIdsOf(screenings).answered, filmIdsOf(slots).answered)
     val stranded = StrandedJudgement.scan(sides) match {
@@ -102,7 +104,7 @@ object StrandedSideRows {
   }
 
   private def strandedFilms(screenings: Option[SlotKeyedRows], slots: Option[SlotKeyedRows], sides: SideFilms,
-                             live: Option[Set[String]]): StrandedSideRows = {
+                             live: Option[Set[FilmId]]): StrandedSideRows = {
     val candidates = sides.candidates
     StrandedJudgement.judge(candidates, live) match {
       case StrandedJudgement.Verdict.Incomplete =>
@@ -119,7 +121,7 @@ object StrandedSideRows {
   }
 
   private def deleteStranded(screenings: Option[SlotKeyedRows], slots: Option[SlotKeyedRows], sides: SideFilms,
-                             stranded: Set[String]): StrandedSideRows = {
+                             stranded: Set[FilmId]): StrandedSideRows = {
     val screeningsDeleted = deleteFrom(screenings, stranded & sides.screenings.getOrElse(Set.empty))
     val slotsDeleted      = deleteFrom(slots, stranded & sides.slots.getOrElse(Set.empty))
     logger.info(s"Stranded side rows: removed $screeningsDeleted screenings row(s) and $slotsDeleted movie_slots " +
@@ -128,18 +130,18 @@ object StrandedSideRows {
     StrandedSideRows(screeningsDeleted, slotsDeleted, stranded)
   }
 
-  private def filmIdsOf(store: Option[SlotKeyedRows]): tools.ReadOutcome[Set[String]] =
-    store.fold[tools.ReadOutcome[Set[String]]](tools.ReadOutcome.Answered(Set.empty))(_.filmIdsChecked())
+  private def filmIdsOf(store: Option[SlotKeyedRows]): tools.ReadOutcome[Set[FilmId]] =
+    store.fold[tools.ReadOutcome[Set[FilmId]]](tools.ReadOutcome.Answered(Set.empty))(_.filmIdsChecked())
 
   /** A side collection that could not be read (its film ids are `None` in [[SideFilms]]) has none of `stranded` in
    *  `filmIds`, so nothing is deleted from it. */
-  private def deleteFrom(store: Option[SlotKeyedRows], filmIds: Set[String]): Long =
+  private def deleteFrom(store: Option[SlotKeyedRows], filmIds: Set[FilmId]): Long =
     if (filmIds.nonEmpty) store.fold(0L)(_.deleteFilms(filmIds)) else 0L
 }
 
 /** The film ids each side collection holds: `None` when its read failed (a store not wired holds none). */
-private[movies] final case class SideFilms(screenings: Option[Set[String]], slots: Option[Set[String]]) {
-  def candidates: Set[String] = screenings.getOrElse(Set.empty) ++ slots.getOrElse(Set.empty)
+private[movies] final case class SideFilms(screenings: Option[Set[FilmId]], slots: Option[Set[FilmId]]) {
+  def candidates: Set[FilmId] = screenings.getOrElse(Set.empty) ++ slots.getOrElse(Set.empty)
 }
 
 /** The decisions of [[StrandedSideRows.sweep]], over values already read: whether a corpus scan is worth making, and
@@ -159,7 +161,7 @@ private[movies] object StrandedJudgement {
     /** A corpus with no documents is nothing to draw conclusions from. */
     case Empty
     case AllLive
-    case Stranded(filmIds: Set[String])
+    case Stranded(filmIds: Set[FilmId])
   }
 
   enum Twins {
@@ -181,7 +183,7 @@ private[movies] object StrandedJudgement {
     else if (sides.candidates.isEmpty) Scan.NoSideRows
     else Scan.Needed
 
-  def judge(candidates: Set[String], live: Option[Set[String]]): Verdict = live match {
+  def judge(candidates: Set[FilmId], live: Option[Set[FilmId]]): Verdict = live match {
     case None                      => Verdict.Incomplete
     case Some(ids) if ids.isEmpty  => Verdict.Empty
     case Some(ids)                 =>

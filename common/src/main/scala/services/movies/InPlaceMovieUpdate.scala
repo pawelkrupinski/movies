@@ -32,15 +32,15 @@ final class InPlaceMovieUpdate(
     // write that failed counts: its row is what the next identical update retries.
     update.isEmpty || RepositoryWrite.attempt(MovieRepository.Collection, "updateIfPresent",
       s"MovieRepository.updateIfPresent(${cacheKey.cleanTitle}, ${cacheKey.year})", writeMetrics, logger)(
-      writeUpdate(film.value, StoredMovieRecord.keyFor(cacheKey), update, at)) == WriteOutcome.Written
+      writeUpdate(film, StoredMovieRecord.keyFor(cacheKey), update, at)) == WriteOutcome.Written
   }
 
   /** The movies patch, then — once the row is known present — its side-collection deltas. Present when the movies
    *  write matched, OR a side-collection-only change (no movies write, None); false only on Some(0) — the row is
    *  absent, so the side-collection deltas are not applied (no orphan rows) and the row reports not-present. */
-  private def writeUpdate(id: String, key: String, update: UpdatePlan, at: java.time.Instant): WriteOutcome =
-    if (!patchMovies(id, key, update.patch, at).forall(_ > 0)) WriteOutcome.Declined("absent")
-    else update.applySideWrites(id, sides, at)
+  private def writeUpdate(film: FilmId, key: String, update: UpdatePlan, at: java.time.Instant): WriteOutcome =
+    if (!patchMovies(film.value, key, update.patch, at).forall(_ > 0)) WriteOutcome.Declined("absent")
+    else update.applySideWrites(film, sides, at)
 
   /** Write the movies half of an update: the documents it matched, or None for a side-collection-only
    *  change, which leaves `movies` alone — `screenings` and `movie_slots` each have a cursor of their

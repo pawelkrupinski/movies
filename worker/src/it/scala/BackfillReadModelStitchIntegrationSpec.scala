@@ -1,5 +1,7 @@
 package integration
 
+import models.FilmId
+
 import models.StoredMovieRecord
 
 import services.movies.SingleCountryNormalizer.titleNormalizer
@@ -64,7 +66,7 @@ class BackfillReadModelStitchIntegrationSpec extends AnyFlatSpec with Matchers w
   "the corpus reader BackfillReadModel prunes against" should "carry showtimes stitched from the side collections" in {
     writer.upsert(Title, Year, record)
     withClue("premise — the film must be split for this to test anything: ") {
-      screeningsRepository.findForFilm(id) should not be empty
+      screeningsRepository.findForFilm(FilmId(id)) should not be empty
     }
 
     val stitched = scripts.BackfillReadModel.corpusReader(db).findAll()

@@ -121,7 +121,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     rereadRetryMillis:   Long                        = 20L,
     fence:               FilmWriteFence              = new FilmWriteFence(),
     debounce:            Option[MovieChangeStream.Debounce] = None,
-    readVenues:          Option[(String, Set[models.Cinema]) => Option[VenueSlots]] = None,
+    readVenues:          Option[(FilmId, Set[models.Cinema]) => Option[VenueSlots]] = None,
     debounceScheduler:   Option[java.util.concurrent.ScheduledExecutorService] = None,
     retryScheduler:      Option[java.util.concurrent.ScheduledExecutorService] = None
   ) = new MovieChangeStream(
@@ -129,10 +129,10 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     screenings          = screenings,
     slots               = slots,
     // The specs say what a re-read found as `(row, readOk)`; the stream takes the outcome it is.
-    reread              = id => rereadChecked.getOrElse((id: String) => (reread(id), true))(id) match {
+    reread              = id => rereadChecked.getOrElse((id: String) => (reread(id), true))(id.value) match {
                             case (_, false)    => tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new java.io.IOException(s"$id unreadable")))
                             case (Some(r), _)  => tools.ReadOutcome.Answered(r)
-                            case (None, _)     => tools.ReadOutcome.none(id)
+                            case (None, _)     => tools.ReadOutcome.none(id.value)
                           },
     fence               = fence,
     resumeToken         = resumeToken,
@@ -236,8 +236,8 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val deletedA, deletedB = mutable.Buffer.empty[String]
     val delivered          = new CountDownLatch(2)
 
-    val handleA = under.watch(_ => (), id => { deletedA += id; delivered.countDown() })
-    val handleB = under.watch(_ => (), id => { deletedB += id; delivered.countDown() })
+    val handleA = under.watch(_ => (), id => { deletedA += id.value; delivered.countDown() })
+    val handleB = under.watch(_ => (), id => { deletedB += id.value; delivered.countDown() })
     try {
       source.emit(event("delete", "film|2024", fullDocument = null))
 
@@ -266,12 +266,12 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
       source.emit(event("update", film.value, StoredMovieDto.fromDomain(film.value, MovieRecord(), Instant.EPOCH)))
       val raced = marks.poll(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
       withClue("a read a local write overtook must be refused: ") {
-        fence.ifUndisturbed(film.value, raced)(()) shouldBe false
+        fence.ifUndisturbed(film, raced)(()) shouldBe false
       }
       source.emit(event("update", film.value, StoredMovieDto.fromDomain(film.value, MovieRecord(), Instant.EPOCH)))
       val quiet = marks.poll(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
       withClue("a read nothing overtook must apply: ") {
-        fence.ifUndisturbed(film.value, quiet)(()) shouldBe true
+        fence.ifUndisturbed(film, quiet)(()) shouldBe true
       }
     } finally { handle.close(); under.close() }
   }
@@ -293,7 +293,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
 
     val handle = under.watch(r => { got += r; delivered.countDown() }, _ => ())
     try {
-      slots.upsertSlot("film|2024", "Kino␟film", SourceData(title = Some("Film")), _root_.tools.SpecClock.PinnedInstant)
+      slots.upsertSlot(FilmId("film|2024"), "Kino␟film", SourceData(title = Some("Film")), _root_.tools.SpecClock.PinnedInstant)
 
       delivered.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
       reread shouldBe Seq("film|2024")                // the film was re-read by id, once
@@ -329,8 +329,8 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     try {
       source.emit(event("insert", "other|2024", StoredMovieDto.fromDomain("other|2024", MovieRecord(), Instant.EPOCH)))
       val Burst = 20
-      (0 until Burst).foreach(i => slots.upsertSlot("film|2024", s"Venue$i␟film", SourceData(title = Some(s"Film $i")), _root_.tools.SpecClock.PinnedInstant))
-      screenings.upsertSlot("film|2024", "Venue0␟film", ListedShowtimes(Seq(models.Showtime(LocalDateTime.of(2099, 1, 1, 20, 0), None)), None), _root_.tools.SpecClock.PinnedInstant)
+      (0 until Burst).foreach(i => slots.upsertSlot(FilmId("film|2024"), s"Venue$i␟film", SourceData(title = Some(s"Film $i")), _root_.tools.SpecClock.PinnedInstant))
+      screenings.upsertSlot(FilmId("film|2024"), "Venue0␟film", ListedShowtimes(Seq(models.Showtime(LocalDateTime.of(2099, 1, 1, 20, 0), None)), None), _root_.tools.SpecClock.PinnedInstant)
       gate.countDown()
 
       drained.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
@@ -361,7 +361,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val handle = under.watch(_ => (), _ => ())
     try {
       (0 until rows).foreach { i =>
-        slots.upsertSlot("film|2024", s"Venue$i␟film", SourceData(title = Some(s"Film $i")), clock.instant())
+        slots.upsertSlot(FilmId("film|2024"), s"Venue$i␟film", SourceData(title = Some(s"Film $i")), clock.instant())
         timer.advance(java.time.Duration.ofMillis(spacing.toLong))
         under.awaitQueuedApplies() shouldBe true
       }
@@ -394,7 +394,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val under  = stream(new HandFedSource, slots = Some(slots), debounce = Some(MovieChangeStream.Debounce(hour, hour)),
       reread = id => { reread.incrementAndGet(); Some(recordOf(id)) })
     val handle = under.watch(_ => (), _ => ())
-    slots.upsertSlot("film|2024", "Venue0␟film", SourceData(title = Some("Film")), _root_.tools.SpecClock.PinnedInstant)
+    slots.upsertSlot(FilmId("film|2024"), "Venue0␟film", SourceData(title = Some("Film")), _root_.tools.SpecClock.PinnedInstant)
     under.awaitQueuedApplies() shouldBe true // whatever was handed to the apply thread has run…
     reread.get()    shouldBe 0            // …and nothing was: held
     under.held      shouldBe 1
@@ -410,7 +410,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
       reread = id => { reread.incrementAndGet(); Some(recordOf(id)) })
     val handle = under.watch(_ => (), _ => ())
     try {
-      slots.upsertSlot("film|2024", "Venue0␟film", SourceData(title = Some("Film")), _root_.tools.SpecClock.PinnedInstant)
+      slots.upsertSlot(FilmId("film|2024"), "Venue0␟film", SourceData(title = Some("Film")), _root_.tools.SpecClock.PinnedInstant)
       under.releaseHeld()
       eventually(reread.get() shouldBe 1)
       under.held shouldBe 0
@@ -430,7 +430,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val under  = stream(new HandFedSource, slots = Some(slots), debounce = Some(MovieChangeStream.Debounce(hour, hour)))
     val handle = under.watch(_ => (), _ => ())
     try {
-      slots.upsertSlot("film|2024", "Venue0␟film", SourceData(title = Some("Film")), _root_.tools.SpecClock.PinnedInstant)
+      slots.upsertSlot(FilmId("film|2024"), "Venue0␟film", SourceData(title = Some("Film")), _root_.tools.SpecClock.PinnedInstant)
       eventually(under.held shouldBe 1)
       val inFlight = under.liveness.lastTicket
       under.liveness.appliedThrough(inFlight) shouldBe false
@@ -451,14 +451,14 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   // A change confined to some venues' showtimes is applied from those venues alone when every
   // listener can take it — a wide film's other venues are never read — and whole otherwise.
   private final class VenueWorld(declines: Boolean = false, venueRead: Boolean = true) {
-    val ring = new AtomicReference[(String, () => Unit) => Unit](null)
+    val ring = new AtomicReference[(FilmId, () => Unit) => Unit](null)
     val screenings = new InMemoryScreeningsRepository() {
-      override def watchApplied(onChange: (String, () => Unit) => Unit, demand: ChangeStreamDemand) = {
+      override def watchApplied(onChange: (FilmId, () => Unit) => Unit, demand: ChangeStreamDemand) = {
         ring.set(onChange); Some(new AutoCloseable { def close(): Unit = () }) }
     }
-    val slotRing = new AtomicReference[(String, () => Unit) => Unit](null)
+    val slotRing = new AtomicReference[(FilmId, () => Unit) => Unit](null)
     val slots = new InMemorySlotsRepository() {
-      override def watchApplied(onChange: (String, () => Unit) => Unit, demand: ChangeStreamDemand) = {
+      override def watchApplied(onChange: (FilmId, () => Unit) => Unit, demand: ChangeStreamDemand) = {
         slotRing.set(onChange); Some(new AutoCloseable { def close(): Unit = () }) }
     }
     val rereads, venueReads, venueApplies, upserts = new AtomicInteger(0)
@@ -472,12 +472,12 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val acks   = new java.util.concurrent.ConcurrentLinkedQueue[String]()
     val under  = stream(new HandFedSource, screenings = Some(screenings), slots = Some(slots), changeStreamMetrics = metrics,
       reread     = id => { rereads.incrementAndGet(); Some(recordOf(id)) },
-      readVenues = Some((id, at) => { venueReads.incrementAndGet(); Option.when(venueRead)(VenueSlots(FilmId(id), at.map(_ -> Nil).toMap)) }))
+      readVenues = Some((id, at) => { venueReads.incrementAndGet(); Option.when(venueRead)(VenueSlots(id, at.map(_ -> Nil).toMap)) }))
     val handle = under.watchFenced((_, _) => { upserts.incrementAndGet(); () }, _ => (),
       (_, _) => { venueApplies.incrementAndGet()
         if (declines) VenueVerdict.Declined("spec") else VenueVerdict.Applied })
     val venue  = models.KinoApollo
-    def row(film: String, at: models.Cinema) = SlotKeyed.idOf(film, s"${at.displayName}${models.CinemaShowing.Separator}film")
+    def row(film: String, at: models.Cinema) = SlotKeyed.idOf(FilmId(film), s"${at.displayName}${models.CinemaShowing.Separator}film")
     def settle(): Unit = eventually(under.applyBacklog shouldBe 0)
   }
 
@@ -485,7 +485,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val world = new VenueWorld
     import world.*
     try {
-      ring.get.apply(row("film|2024", venue), () => acks.add("a")); ring.get.apply(row("film|2024", venue), () => acks.add("b"))
+      ring.get.apply(FilmId(row("film|2024", venue)), () => acks.add("a")); ring.get.apply(FilmId(row("film|2024", venue)), () => acks.add("b"))
       eventually(acks.size shouldBe 2)
       venueReads.get() should be >= 1; venueApplies.get() shouldBe venueReads.get()
       rereads.get() shouldBe 0;        upserts.get() shouldBe 0
@@ -498,7 +498,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val world = new VenueWorld(declines = true)
     import world.*
     try {
-      ring.get.apply(row("film|2024", venue), () => acks.add("a"))
+      ring.get.apply(FilmId(row("film|2024", venue)), () => acks.add("a"))
       eventually(acks.size shouldBe 1)
       venueApplies.get() shouldBe 1; rereads.get() shouldBe 1; upserts.get() shouldBe 1
       import scala.jdk.CollectionConverters.*
@@ -511,7 +511,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val world = new VenueWorld(venueRead = false)
     import world.*
     try {
-      ring.get.apply(row("film|2024", venue), () => acks.add("a"))
+      ring.get.apply(FilmId(row("film|2024", venue)), () => acks.add("a"))
       eventually(acks.size shouldBe 1)
       venueApplies.get() shouldBe 0; rereads.get() shouldBe 1; upserts.get() shouldBe 1
       import scala.jdk.CollectionConverters.*
@@ -525,10 +525,10 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     import world.*
     val held  = stream(new HandFedSource, screenings = Some(screenings), slots = Some(slots), debounce = Some(MovieChangeStream.Debounce(hour, hour)),
       reread = id => { rereads.incrementAndGet(); Some(recordOf(id)) },
-      readVenues = Some((id, at) => { venueReads.incrementAndGet(); Some(VenueSlots(FilmId(id), at.map(_ -> Nil).toMap)) }))
+      readVenues = Some((id, at) => { venueReads.incrementAndGet(); Some(VenueSlots(id, at.map(_ -> Nil).toMap)) }))
     val heldHandle = held.watchFenced((_, _) => { upserts.incrementAndGet(); () }, _ => (), (_, _) => { venueApplies.incrementAndGet(); VenueVerdict.Applied })
     try {
-      ring.get.apply(row("film|2024", venue), () => acks.add("showtimes")); slotRing.get.apply(row("film|2024", venue), () => acks.add("slot"))
+      ring.get.apply(FilmId(row("film|2024", venue)), () => acks.add("showtimes")); slotRing.get.apply(FilmId(row("film|2024", venue)), () => acks.add("slot"))
       held.releaseHeld()
       eventually(acks.size shouldBe 2)
       venueReads.get() shouldBe 0; rereads.get() shouldBe 1
@@ -550,7 +550,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
       debounce = Some(MovieChangeStream.Debounce(hour, hour)))
     val handle = under.watch(r => { quiet.add(r.id.value); () }, _ => ())
     try {
-      slots.upsertSlot("busy|2024", "Venue0␟busy", SourceData(title = Some("Busy")), _root_.tools.SpecClock.PinnedInstant)   // holds busy's re-read
+      slots.upsertSlot(FilmId("busy|2024"), "Venue0␟busy", SourceData(title = Some("Busy")), _root_.tools.SpecClock.PinnedInstant)   // holds busy's re-read
       source.emit(event("update", "busy|2024", StoredMovieDto.fromDomain("busy|2024", MovieRecord(), Instant.EPOCH))) // rides it
       source.emit(event("update", "quiet|2024", StoredMovieDto.fromDomain("quiet|2024", MovieRecord(), Instant.EPOCH))) // due at once
       eventually(quiet.asScala.toSeq should contain("quiet|2024"))
@@ -600,8 +600,8 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
       // The SAME tick's side-collection writes — the venue's row actually moving, not noise.
       // `updateIfPresent` writes `movies` BEFORE `screenings`/`movie_slots` (see
       // `MongoMovieRepository.scala`), so the movies event arriving first, as above, is the real order.
-      slots.upsertSlot("film|2024", "Venue0␟film", SourceData(title = Some("Film")), _root_.tools.SpecClock.PinnedInstant)
-      screenings.upsertSlot("film|2024", "Venue0␟film", ListedShowtimes(Seq(models.Showtime(LocalDateTime.of(2099, 1, 1, 20, 0), None)), None), _root_.tools.SpecClock.PinnedInstant)
+      slots.upsertSlot(FilmId("film|2024"), "Venue0␟film", SourceData(title = Some("Film")), _root_.tools.SpecClock.PinnedInstant)
+      screenings.upsertSlot(FilmId("film|2024"), "Venue0␟film", ListedShowtimes(Seq(models.Showtime(LocalDateTime.of(2099, 1, 1, 20, 0), None)), None), _root_.tools.SpecClock.PinnedInstant)
       gate.countDown()
 
       drained.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
@@ -685,11 +685,11 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val source = new HandFedSource
     val closedSides = mutable.Buffer.empty[String]
     val slots = new InMemorySlotsRepository() {
-      override def watchApplied(onChange: (String, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] =
+      override def watchApplied(onChange: (FilmId, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] =
         Some(new AutoCloseable { override def close(): Unit = closedSides += "slots" })
     }
     val screenings = new InMemoryScreeningsRepository() {
-      override def watchApplied(onChange: (String, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] =
+      override def watchApplied(onChange: (FilmId, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] =
         Some(new AutoCloseable { override def close(): Unit = closedSides += "screenings" })
     }
     val under = stream(source, screenings = Some(screenings), slots = Some(slots))
@@ -867,9 +867,9 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   // acknowledged events ([[AppliedPrefix]]), so it cannot pass the unacknowledged "broken".
   it should "not acknowledge a side-collection event whose re-read failed" in {
     val source = new HandFedSource
-    val ring = new AtomicReference[(String, () => Unit) => Unit](null)
+    val ring = new AtomicReference[(FilmId, () => Unit) => Unit](null)
     val slots = new InMemorySlotsRepository() {
-      override def watchApplied(onChange: (String, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] = {
+      override def watchApplied(onChange: (FilmId, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] = {
         ring.set(onChange)
         Some(new AutoCloseable { override def close(): Unit = () })
       }
@@ -884,8 +884,8 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
 
     val handle = under.watch(r => delivered.put(r.id.value), _ => ())
     try {
-      ring.get.apply("broken|2024", () => acks.add("broken"))
-      ring.get.apply("later|2024", () => acks.add("later"))
+      ring.get.apply(FilmId("broken|2024"), () => acks.add("broken"))
+      ring.get.apply(FilmId("later|2024"), () => acks.add("later"))
       delivered.poll(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe "later|2024"
       import scala.jdk.CollectionConverters._
       eventually(acks.asScala.toSeq shouldBe Seq("later"))
@@ -993,9 +993,9 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
   // acknowledged with it; its cursor's [[AppliedPrefix]] keeps the order.
   it should "acknowledge a side-collection event only once an apply covering it has run" in {
     val source = new HandFedSource
-    val ring = new AtomicReference[(String, () => Unit) => Unit](null)
+    val ring = new AtomicReference[(FilmId, () => Unit) => Unit](null)
     val slots = new InMemorySlotsRepository() {
-      override def watchApplied(onChange: (String, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] = {
+      override def watchApplied(onChange: (FilmId, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] = {
         ring.set(onChange)
         Some(new AutoCloseable { override def close(): Unit = () })
       }
@@ -1009,8 +1009,8 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     try {
       // Warm-up: hold the apply thread on an unrelated film so film|2024's apply stays QUEUED.
       source.emit(event("insert", "other|2024", StoredMovieDto.fromDomain("other|2024", MovieRecord(), Instant.EPOCH)))
-      ring.get.apply("film|2024", () => acks.add("first"))
-      ring.get.apply("film|2024", () => acks.add("coalesced"))
+      ring.get.apply(FilmId("film|2024"), () => acks.add("first"))
+      ring.get.apply(FilmId("film|2024"), () => acks.add("coalesced"))
       acks.isEmpty shouldBe true // delivered, not applied
       source.emit(event("insert", "sentinel|2024", StoredMovieDto.fromDomain("sentinel|2024", MovieRecord(), Instant.EPOCH)))
 
@@ -1055,7 +1055,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
       under.liveness.ageSeconds(Slots, opened.plusSeconds(600)) shouldBe 600.0
 
       clock.advanceSeconds(300)
-      slots.upsertSlot("film|2024", "Kino␟film", SourceData(title = Some("Film")), clock.instant())
+      slots.upsertSlot(FilmId("film|2024"), "Kino␟film", SourceData(title = Some("Film")), clock.instant())
       delivered.poll(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) should not be null
 
       under.liveness.lastDelivered(Slots)  shouldBe Some(opened.plusSeconds(360))
@@ -1084,7 +1084,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
 
       source.emit(event("insert", "film|2024", StoredMovieDto.fromDomain("film|2024", MovieRecord(), Instant.EPOCH)))
       clock.advanceSeconds(120)
-      slots.upsertSlot("other|2024", "Kino␟other", SourceData(title = Some("Other")), clock.instant())
+      slots.upsertSlot(FilmId("other|2024"), "Kino␟other", SourceData(title = Some("Other")), clock.instant())
       clock.advanceSeconds(30)
 
       under.liveness.pendingApplies(Movies) shouldBe 1

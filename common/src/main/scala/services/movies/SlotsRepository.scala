@@ -5,7 +5,7 @@ import java.time.Instant
 import scala.concurrent.Await
 import scala.concurrent.duration.*
 
-import models.{Source, SourceData}
+import models.{FilmId, Source, SourceData}
 import org.mongodb.scala.model.{BulkWriteOptions, Filters}
 import org.mongodb.scala.{MongoCollection, MongoDatabase, ObservableFuture, SingleObservableFuture}
 
@@ -41,7 +41,7 @@ trait SlotsRepository extends SlotKeyedRows {
 
   /** Every slot of one film: `slotKey -> slot`, empty when it has none. Throws when the read
    *  fails — [[findForFilmChecked]] answers that as the outcome it is. */
-  def findForFilm(filmId: String): Map[String, SourceData] = findForFilmChecked(filmId).required
+  def findForFilm(filmId: FilmId): Map[String, SourceData] = findForFilmChecked(filmId).required
 
   /** One film's slots, as the read it is — the per-film twin of
    *  [[findAllChecked]], and load-bearing for the same reason one level down.
@@ -54,14 +54,14 @@ trait SlotsRepository extends SlotKeyedRows {
    *  live film's showtimes off the site. Only the repository can tell "genuinely
    *  slot-less" from "could not read", so it says so instead of leaving the caller to
    *  infer it from the emptiness. A store that cannot fail always answers. */
-  def findForFilmChecked(filmId: String): tools.ReadOutcome[Map[String, SourceData]]
+  def findForFilmChecked(filmId: FilmId): tools.ReadOutcome[Map[String, SourceData]]
 
   /** [[findForFilmChecked]] narrowed to the film's slots at `cinemas` (`Cinema.displayName`s). */
-  def findAtCinemasChecked(filmId: String, cinemas: Set[String]): tools.ReadOutcome[Map[String, SourceData]] =
+  def findAtCinemasChecked(filmId: FilmId, cinemas: Set[String]): tools.ReadOutcome[Map[String, SourceData]] =
     findForFilmChecked(filmId).map(_.filter { case (slotKey, _) => SlotKeyed.isAtCinemas(slotKey, cinemas) })
 
   /** Every film's slots: `filmId -> (slotKey -> slot)`. Throws when the read cannot be completed. */
-  def findAll(): Map[String, Map[String, SourceData]] = findAllChecked().required
+  def findAll(): Map[FilmId, Map[String, SourceData]] = findAllChecked().required
 
   /** The rows of SEVERAL films in ONE round-trip — failed when any piece of the read failed.
    *
@@ -72,7 +72,7 @@ trait SlotsRepository extends SlotKeyedRows {
    *  `foreachRecord` promises its callers and had stopped being true when the side
    *  collections were split out. Default: one call per id, so a store with no batch read
    *  still satisfies the contract. */
-  def findForFilmsChecked(filmIds: Set[String]): tools.ReadOutcome[Map[String, Map[String, SourceData]]] =
+  def findForFilmsChecked(filmIds: Set[FilmId]): tools.ReadOutcome[Map[FilmId, Map[String, SourceData]]] =
     SlotKeyed.eachFilm(filmIds)(findForFilmChecked)
 
   /** Every film's slots, failed when the scan did not complete.
@@ -82,7 +82,7 @@ trait SlotsRepository extends SlotKeyedRows {
    *  harmless) or "the read failed" (every migrated film looks like it has no cinemas —
    *  catastrophic if a pruning caller believes it). Only the repository knows which, so
    *  it says so rather than making callers guess from the emptiness. */
-  def findAllChecked(): tools.ReadOutcome[Map[String, Map[String, SourceData]]]
+  def findAllChecked(): tools.ReadOutcome[Map[FilmId, Map[String, SourceData]]]
 
   /** Set a film's slots to EXACTLY `slots` — upsert those present, delete any no
    *  longer present. The whole-record write path.
@@ -91,16 +91,16 @@ trait SlotsRepository extends SlotKeyedRows {
    *  caller uses that to decide whether it may drop the embedded copy from the `movies`
    *  document: dropping it after a FAILED slot write would leave the film with no cinemas
    *  anywhere. A store that cannot fail (in-memory) always reports `Written`. */
-  def replaceFilm(filmId: String, slots: Map[String, SourceData], at: Instant,
+  def replaceFilm(filmId: FilmId, slots: Map[String, SourceData], at: Instant,
                   stored: Option[Map[String, SourceData]] = None): WriteOutcome
 
   /** Upsert one slot — the per-slot patch write path. `at` is the instant its row is stamped with: the caller's
    *  one reading of the clock for the whole update. */
-  def upsertSlot(filmId: String, slotKey: String, slot: SourceData, at: Instant): WriteOutcome
+  def upsertSlot(filmId: FilmId, slotKey: String, slot: SourceData, at: Instant): WriteOutcome
 
   /** [[upsertSlot]] of each of a film's `slots` — the per-slot patch write path when a patch moves several. A store
    *  that pays a round trip per write does all of them in one read and one write (`MongoSlotsRepository`). */
-  def upsertSlots(filmId: String, slots: Map[String, SourceData], at: Instant): WriteOutcome =
+  def upsertSlots(filmId: FilmId, slots: Map[String, SourceData], at: Instant): WriteOutcome =
     WriteOutcome.all(slots.toSeq.map { case (slotKey, slot) => upsertSlot(filmId, slotKey, slot, at) })
 }
 
@@ -119,19 +119,19 @@ class InMemorySlotsRepository(roster: VenueRoster = VenueRoster.Unrestricted) ex
       StoredSlotDto.of(filmId, slotKey, slot, Instant.EPOCH)).slot)
 
   // An in-memory read cannot fail, so the checked forms always answer.
-  def findForFilmChecked(filmId: String): tools.ReadOutcome[Map[String, SourceData]] = tools.ReadOutcome.Answered(rows.forFilm(filmId))
+  def findForFilmChecked(filmId: FilmId): tools.ReadOutcome[Map[String, SourceData]] = tools.ReadOutcome.Answered(rows.forFilm(filmId))
 
-  def findAllChecked(): tools.ReadOutcome[Map[String, Map[String, SourceData]]] = tools.ReadOutcome.Answered(rows.all())
+  def findAllChecked(): tools.ReadOutcome[Map[FilmId, Map[String, SourceData]]] = tools.ReadOutcome.Answered(rows.all())
 
   // `stored` is ignored: this store's rows are already in memory, so re-reading them is
   // free and the parameter exists only to honour the trait (see the screenings twin).
-  def replaceFilm(filmId: String, slots: Map[String, SourceData], at: Instant,
+  def replaceFilm(filmId: FilmId, slots: Map[String, SourceData], at: Instant,
                   stored: Option[Map[String, SourceData]] = None): WriteOutcome = {
     rows.replaceFilm(filmId, roster.writable(SlotsRepository.Collection, filmId, rows.forFilm(filmId), slots.view.mapValues(_.persisted).toMap), at)
     WriteOutcome.Written   // an in-memory store cannot fail to write
   }
 
-  def upsertSlot(filmId: String, slotKey: String, slot: SourceData, at: Instant): WriteOutcome = {
+  def upsertSlot(filmId: FilmId, slotKey: String, slot: SourceData, at: Instant): WriteOutcome = {
     if (roster.admitsWrite(SlotsRepository.Collection, filmId, slotKey)) rows.upsert(filmId, slotKey, slot.persisted, at)
     WriteOutcome.Written
   }
@@ -157,7 +157,7 @@ object SlotsRepository {
    * and an empty map equals an empty payload — so the unchecked form answers "already landed" for
    * a film it could not read, on the one path where that answer deletes data.
    */
-  def applyFilm(slots: SlotsRepository, filmId: String, payload: Map[String, SourceData], at: Instant): WriteOutcome = {
+  def applyFilm(slots: SlotsRepository, filmId: FilmId, payload: Map[String, SourceData], at: Instant): WriteOutcome = {
     val read = slots.findForFilmChecked(filmId).answered
     if (landed(read, payload)) WriteOutcome.Written else slots.replaceFilm(filmId, payload, at, read)
   }
@@ -245,7 +245,7 @@ object SlotsRepository {
  *  existed until `scripts.ListingKeyBackfill` stamps it. */
 case class StoredSlotDto(
   _id:        String,
-  filmId:     String,
+  filmId:     FilmId,
   slotKey:    String,
   slot:       SourceData,
   updatedAt:  Instant,
@@ -255,7 +255,7 @@ case class StoredSlotDto(
 object StoredSlotDto {
   /** The ONE way a `movie_slots` row is built for writing, so no write path can land a slot
    *  without its listing key (`ListingKeyWritePathLintSpec` keeps it the only constructor call). */
-  def of(filmId: String, slotKey: String, slot: SourceData, now: Instant): StoredSlotDto =
+  def of(filmId: FilmId, slotKey: String, slot: SourceData, now: Instant): StoredSlotDto =
     StoredSlotDto(SlotKeyed.idOf(filmId, slotKey), filmId, slotKey, slot, now, listingKeyOf(slotKey, slot))
 
   /** The `listingKey` a slot row is stamped with: [[ListingKey.serialised]] of [[ListingKey.ofSlotRow]]. */
@@ -303,11 +303,11 @@ class MongoSlotsRepository(
    *  no cinemas" — see the trait doc for what believing that emptiness costs. Logged too:
    *  the old silent `getOrElse(Seq.empty)` meant the one read whose failure can empty a
    *  live film left no trace at all. */
-  def findForFilmChecked(filmId: String): tools.ReadOutcome[Map[String, SourceData]] =
+  def findForFilmChecked(filmId: FilmId): tools.ReadOutcome[Map[String, SourceData]] =
     slotsMatching(SlotKeyed.filmFilter(filmId), s"findForFilm($filmId)")
 
   /** One `_id` range per venue, so only those venues' rows are read and decoded. */
-  override def findAtCinemasChecked(filmId: String, cinemas: Set[String]): tools.ReadOutcome[Map[String, SourceData]] =
+  override def findAtCinemasChecked(filmId: FilmId, cinemas: Set[String]): tools.ReadOutcome[Map[String, SourceData]] =
     slotsMatching(SlotKeyed.atCinemasFilter(filmId, cinemas), s"findAtCinemas($filmId)")
 
   /** One film's slots matching `filter`, by slot key — the read logged as `what` when it fails. */
@@ -318,8 +318,8 @@ class MongoSlotsRepository(
     }
 
   /** ONE `filmId $in [...]` query, served by the `filmId` index. */
-  override def findForFilmsChecked(filmIds: Set[String]): tools.ReadOutcome[Map[String, Map[String, SourceData]]] =
-    rowsCollection.fold[tools.ReadOutcome[Map[String, Map[String, SourceData]]]](tools.ReadOutcome.Answered(Map.empty)) { c =>
+  override def findForFilmsChecked(filmIds: Set[FilmId]): tools.ReadOutcome[Map[FilmId, Map[String, SourceData]]] =
+    rowsCollection.fold[tools.ReadOutcome[Map[FilmId, Map[String, SourceData]]]](tools.ReadOutcome.Answered(Map.empty)) { c =>
       SlotKeyed.rowsForFilmsChecked(filmIds, "SlotsRepository", logger.warn(_))(ids =>
         c.find(Filters.in("filmId", ids*)).batchSize(tools.MongoReplies.Default).toFuture())
         .map(_.groupBy(_.filmId).view.mapValues(_.map(d => d.slotKey -> d.slot).toMap).toMap)
@@ -328,7 +328,7 @@ class MongoSlotsRepository(
   /** Every film's slots, keyset-paged by `_id` — see [[MongoScreeningsRepository.findAll]]
    *  for why a single unbounded cursor is not safe here. An INCOMPLETE scan is a failed read,
    *  never "the film has no slots" for a caller to prune on. */
-  def findAllChecked(): tools.ReadOutcome[Map[String, Map[String, SourceData]]] = rowsCollection match {
+  def findAllChecked(): tools.ReadOutcome[Map[FilmId, Map[String, SourceData]]] = rowsCollection match {
     case Some(c) =>
       allRowsChecked(c, tools.MongoReplies.Default).map(_.groupBy(_.filmId).view.mapValues(_.map(d => d.slotKey -> d.slot).toMap).toMap)
     // No collection wired at all — not a failure, there is simply nothing to read.
@@ -338,7 +338,7 @@ class MongoSlotsRepository(
   /** ONE ordered bulk round-trip ([[MongoSlotKeyedRows.replaceFilmRows]], as
    *  [[MongoScreeningsRepository.replaceFilm]]): every changed slot's upsert plus a single `deleteMany` of whatever
    *  `slots` no longer names, an EMPTY `slots` clearing every slot of the film. */
-  def replaceFilm(filmId: String, slots: Map[String, SourceData], at: Instant,
+  def replaceFilm(filmId: FilmId, slots: Map[String, SourceData], at: Instant,
                   stored: Option[Map[String, SourceData]] = None): WriteOutcome = rowsCollection.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
     write("replaceFilm", s"SlotsRepository.replaceFilm($filmId)") {
       // Rewrite only the rows that MOVED — the same guard `MongoScreeningsRepository.replaceFilm`
@@ -361,7 +361,7 @@ class MongoSlotsRepository(
     }
   }
 
-  def upsertSlot(filmId: String, slotKey: String, slot: SourceData, at: Instant): WriteOutcome = rowsCollection.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
+  def upsertSlot(filmId: FilmId, slotKey: String, slot: SourceData, at: Instant): WriteOutcome = rowsCollection.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
     // Same no-op guard as `replaceFilm`, at this method's granularity: a point read on the
     // composite `_id`. A row that already holds exactly what we would write must not be written.
     // A read that fails, and a row that is absent, both read as "differs" and write.
@@ -376,7 +376,7 @@ class MongoSlotsRepository(
    *  every slot of the row that names it, and the per-slot read and replace of a widely shown film's hundreds of venues
    *  held the detail drain on round trips (JFR, 2026-10-07). The same guard per row — a row holding exactly what would
    *  be written is not written, and an unreadable one is — and the same roster. */
-  override def upsertSlots(filmId: String, slots: Map[String, SourceData], at: Instant): WriteOutcome =
+  override def upsertSlots(filmId: FilmId, slots: Map[String, SourceData], at: Instant): WriteOutcome =
     rowsCollection.fold[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
       if (slots.isEmpty) WriteOutcome.Written
       else write("upsertSlots", s"SlotsRepository.upsertSlots($filmId, ${slots.size} slots)") {
@@ -386,7 +386,7 @@ class MongoSlotsRepository(
     }
 
   /** Replace, in one unordered bulk write, each of the film's `slots` that is not already stored as it is. */
-  private def writeChanged(c: MongoCollection[StoredSlotDto], filmId: String, slots: Map[String, SourceData], at: Instant): Unit = {
+  private def writeChanged(c: MongoCollection[StoredSlotDto], filmId: FilmId, slots: Map[String, SourceData], at: Instant): Unit = {
     val replaces = changedOf(slots, storedSlots(c, filmId, slots.keySet)).map { case (slotKey, slot) =>
       replacement(StoredSlotDto.of(filmId, slotKey, slot, at))
     }
@@ -402,7 +402,7 @@ class MongoSlotsRepository(
     }
 
   /** The stored slots among `slotKeys` of one film, by slot key. */
-  private def storedSlots(c: MongoCollection[StoredSlotDto], filmId: String, slotKeys: Set[String]): tools.ReadOutcome[Map[String, SourceData]] =
+  private def storedSlots(c: MongoCollection[StoredSlotDto], filmId: FilmId, slotKeys: Set[String]): tools.ReadOutcome[Map[String, SourceData]] =
     tools.MongoRead(10.seconds)(c.find(Filters.in("_id", slotKeys.toSeq.map(idOf(filmId, _))*))
       .batchSize(tools.MongoReplies.Default).toFuture()).map(_.map(row => row.slotKey -> row.slot).toMap)
 

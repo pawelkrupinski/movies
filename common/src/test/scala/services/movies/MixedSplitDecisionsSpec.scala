@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import java.time.Instant
 
 import models.{Cinema, CinemaShowing}
@@ -15,13 +17,13 @@ class MixedSplitDecisionsSpec extends AnyFlatSpec with Matchers {
   private val slot          = s"${venue.displayName}${CinemaShowing.Separator}title-key"
 
   "SideChangeCursor.venueOf" should "name the cinema of a screenings row at a known venue's slot" in {
-    SideChangeCursor.venueOf(ChangeStreamLiveness.Screenings, SlotKeyed.idOf("film", slot), "film") shouldBe Some(venue)
+    SideChangeCursor.venueOf(ChangeStreamLiveness.Screenings, SlotKeyed.idOf(FilmId("film"), slot), FilmId("film")) shouldBe Some(venue)
   }
 
   it should "name none for a film-level row, another collection or an unknown slot" in {
-    SideChangeCursor.venueOf(ChangeStreamLiveness.Screenings, "film", "film") shouldBe None
-    SideChangeCursor.venueOf(ChangeStreamLiveness.Slots, SlotKeyed.idOf("film", slot), "film") shouldBe None
-    SideChangeCursor.venueOf(ChangeStreamLiveness.Screenings, SlotKeyed.idOf("film", "nowhere"), "film") shouldBe None
+    SideChangeCursor.venueOf(ChangeStreamLiveness.Screenings, "film", FilmId("film")) shouldBe None
+    SideChangeCursor.venueOf(ChangeStreamLiveness.Slots, SlotKeyed.idOf(FilmId("film"), slot), FilmId("film")) shouldBe None
+    SideChangeCursor.venueOf(ChangeStreamLiveness.Screenings, SlotKeyed.idOf(FilmId("film"), "nowhere"), FilmId("film")) shouldBe None
   }
 
   "UpsertGate.isClear" should "let only a clear gate write" in {

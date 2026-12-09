@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -11,19 +13,19 @@ class StrandedJudgementSpec extends AnyFlatSpec with Matchers {
   "the scan decision" should "refuse when neither side read, skip when both are empty, and scan otherwise" in {
     StrandedJudgement.scan(SideFilms(None, None)) shouldBe Scan.Unreadable
     StrandedJudgement.scan(SideFilms(Some(Set.empty), Some(Set.empty))) shouldBe Scan.NoSideRows
-    StrandedJudgement.scan(SideFilms(None, Some(Set("a")))) shouldBe Scan.Needed
+    StrandedJudgement.scan(SideFilms(None, Some(Set(FilmId("a"))))) shouldBe Scan.Needed
   }
 
   "the verdict" should "refuse an incomplete or empty corpus, and convict only the films it does not hold" in {
-    StrandedJudgement.judge(Set("a"), None) shouldBe Verdict.Incomplete
-    StrandedJudgement.judge(Set("a"), Some(Set.empty)) shouldBe Verdict.Empty
-    StrandedJudgement.judge(Set("a"), Some(Set("a", "b"))) shouldBe Verdict.AllLive
-    StrandedJudgement.judge(Set("a", "c"), Some(Set("a", "b"))) shouldBe Verdict.Stranded(Set("c"))
+    StrandedJudgement.judge(Set(FilmId("a")), None) shouldBe Verdict.Incomplete
+    StrandedJudgement.judge(Set(FilmId("a")), Some(Set.empty)) shouldBe Verdict.Empty
+    StrandedJudgement.judge(Set(FilmId("a")), Some(Set(FilmId("a"), FilmId("b")))) shouldBe Verdict.AllLive
+    StrandedJudgement.judge(Set(FilmId("a"), FilmId("c")), Some(Set(FilmId("a"), FilmId("b")))) shouldBe Verdict.Stranded(Set(FilmId("c")))
   }
 
   "the side films" should "pool both stores' ids as candidates, an unreadable one adding none" in {
-    SideFilms(Some(Set("a")), None).candidates shouldBe Set("a")
-    SideFilms(Some(Set("a")), Some(Set("b"))).candidates shouldBe Set("a", "b")
+    SideFilms(Some(Set(FilmId("a"))), None).candidates shouldBe Set(FilmId("a"))
+    SideFilms(Some(Set(FilmId("a"))), Some(Set(FilmId("b")))).candidates shouldBe Set(FilmId("a"), FilmId("b"))
   }
 
   "the twin judgement" should "convict screenings rows without a slots twin, and nothing when either read failed" in {

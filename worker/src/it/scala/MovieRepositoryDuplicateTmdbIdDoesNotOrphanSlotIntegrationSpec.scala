@@ -68,7 +68,7 @@ class MovieRepositoryDuplicateTmdbIdDoesNotOrphanSlotIntegrationSpec extends Any
         repository.findByIdChecked(FilmId(idB)).answered.flatMap(_.record.tmdbId) shouldBe None
       }
       withClue("and must not leave a TMDB slot behind that B's movies document never recorded: ") {
-        slots.findForFilm(idB).get(Tmdb.displayName) shouldBe None
+        slots.findForFilm(FilmId(idB)).get(Tmdb.displayName) shouldBe None
       }
     } finally {
       repository.delete(titleA, year)

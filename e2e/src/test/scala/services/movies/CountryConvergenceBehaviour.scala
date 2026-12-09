@@ -1538,7 +1538,7 @@ abstract class CountryConvergenceBehaviour(
       val (w, _) = shared
       val normalizer = w.movieCache.normalizer
       val rows       = w.movieRepository.findAll()
-      val live       = rows.map(r => r.id.value).toSet
+      val live       = rows.map(r => r.id).toSet
       val slotRows   = w.slotsRepository.findAll()
       val screenRows = w.screeningsRepository.findAll()
 

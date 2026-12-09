@@ -3,7 +3,7 @@ package services.movies
 import scala.concurrent.Await
 import scala.concurrent.duration.Duration
 
-import models.{Showtime, SourceData}
+import models.{FilmId, Showtime, SourceData}
 import models.{ShowtimePool, StoredMovieRecord}
 import org.bson.conversions.Bson
 import org.mongodb.scala.MongoCollection
@@ -48,7 +48,7 @@ final class StitchedCorpusScan(movies: => Option[MongoCollection[StoredMovieDto]
     // One pool for the scan: equal instants, rooms and formats across its pages are one object ([[ShowtimePool]]).
     val shared = new ShowtimePool
     val moviesComplete = scanByKeyset(filter) { batch =>
-      val ids = batch.map(_._id).toSet
+      val ids = batch.map(dto => FilmId(dto._id)).toSet
       val (pageScr, pageSlots) = readPageSides(ids, showtimes, timing)
       // A page whose side read failed is NOT handed on, stitched from the empty answer: its
       // films would arrive with no cinemas or no showtimes, and "incomplete" only stops a
@@ -64,8 +64,8 @@ final class StitchedCorpusScan(movies: => Option[MongoCollection[StoredMovieDto]
       } { (showtimes, slotRows) =>
         films += batch.size
         onBatch(timing.stitching(batch.map(dto => stitch.row(StoredMovieDto.toDomain(dto, normalizer),
-          showtimes.getOrElse(dto._id, Map.empty).map { case (slot, read) => slot -> shared.showtimes(read) },
-          slotRows.getOrElse(dto._id, Map.empty)))))
+          showtimes.getOrElse(FilmId(dto._id), Map.empty).map { case (slot, read) => slot -> shared.showtimes(read) },
+          slotRows.getOrElse(FilmId(dto._id), Map.empty)))))
       }
     }
     timing.report(films, wholeCorpus = filter.toBsonDocument.isEmpty)
@@ -78,10 +78,10 @@ final class StitchedCorpusScan(movies: => Option[MongoCollection[StoredMovieDto]
    *  expensive half. The two reads are independent (each is `filmId $in` the page's ids), so they
    *  run at once: in sequence they were most of a US boot's 16–21 s cache hydrate, one round-trip
    *  after the other for every page. */
-  private def readPageSides(ids: Set[String], showtimes: models.ShowtimeReading, timing: ScanTiming)
-      : (Option[Map[String, Map[String, Seq[Showtime]]]], Option[Map[String, Map[String, SourceData]]]) = {
+  private def readPageSides(ids: Set[FilmId], showtimes: models.ShowtimeReading, timing: ScanTiming)
+      : (Option[Map[FilmId, Map[String, Seq[Showtime]]]], Option[Map[FilmId, Map[String, SourceData]]]) = {
     val slotsRead = scala.concurrent.Future(scala.concurrent.blocking(timing.slotReads(stitch.slotRowsOf(ids))))(using scala.concurrent.ExecutionContext.global)
-    val pageScr   = if (showtimes == models.ShowtimeReading.Skipped) Some(Map.empty[String, Map[String, Seq[Showtime]]]) else timing.screeningReads(stitch.screeningRowsOf(ids))
+    val pageScr   = if (showtimes == models.ShowtimeReading.Skipped) Some(Map.empty[FilmId, Map[String, Seq[Showtime]]]) else timing.screeningReads(stitch.screeningRowsOf(ids))
     (pageScr, Await.result(slotsRead, Duration.Inf))
   }
 

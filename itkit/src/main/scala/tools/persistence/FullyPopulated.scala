@@ -53,6 +53,9 @@ object FullyPopulated extends DerivedFullyPopulated {
       List(strings.make(leaves), strings.make(leaves))).withUrlPrefix(prefix)
   }
 
+  // A typed id (CLAUDE.md, "Typed ids, not strings") is a leaf: an opaque String, written as one.
+  given FullyPopulated[models.FilmId] = leaves => models.FilmId(s"value-${leaves.next()}")
+
   given [A](using a: FullyPopulated[A]): FullyPopulated[Option[A]] = leaves => Some(a.make(leaves))
   given [A](using a: FullyPopulated[A]): FullyPopulated[Seq[A]]    = leaves => Seq(a.make(leaves), a.make(leaves))
   given [A](using a: FullyPopulated[A]): FullyPopulated[List[A]]   = leaves => List(a.make(leaves), a.make(leaves))
