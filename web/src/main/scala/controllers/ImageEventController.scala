@@ -60,6 +60,8 @@ class ImageEventController(cc: ControllerComponents,
    *  writer can make a poster CDN look worse than it is, and that is the price
    *  of measuring from the only place the measurement exists. */
   def imgEvent: Action[JsValue] = Action(parse.json(maxLength = ImageEventController.MaxBeaconBytes)) { request =>
+    // Kept clock-reads row (ImageEventController.imgEvent, 2): each UptimeMonitor.record* call reads the clock for its own bucket;
+    // one `at` would mean adding it to UptimeRecorder across its ~21 call sites, a change of its own.
     imageLoads.record((request.body \ "events").asOpt[Seq[JsObject]].getOrElse(Seq.empty))
     NoContent
   }

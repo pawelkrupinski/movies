@@ -39,6 +39,9 @@ final class MoviesChangeCursor(
   private val acknowledge = resumeToken.acknowledgements()
 
   /** Open the cursor after `resumeFrom` (at "now" when `None`). Called on the stream's lifecycle writer ([[ChangeStreamReopen.serially]]). */
+  // Kept clock-reads rows (MoviesChangeCursor.onMoviesChange, MovieChangeStream.open#2): two units of work, not one. The subscription's
+  // `liveness.watching` stamps when the cursor was ARMED (once per open); each event's `liveness.delivered` stamps THAT event's own
+  // arrival, on the driver's thread, long after the open. One value passed from the open to every later event would be a stale delivery time.
   def open(resumeFrom: Option[BsonDocument]): Unit = {
     subscribe(resumeFrom, new Observer[ChangeStreamDocument[BsonDocument]] {
       override def onSubscribe(s: Subscription): Unit = {
