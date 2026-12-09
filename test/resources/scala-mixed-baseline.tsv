@@ -13,8 +13,6 @@
 limit	mixed	0
 limit	clock-reads	1
 limit	repeat-reads	1
-mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.scraper	4
-mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.file	5
 clock-reads	web/src/main/scala/controllers/ImageEventController.scala:ImageEventController.imgEvent	2
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.start	2
 clock-reads	worker/src/main/scala/services/venuepages/RecordedPageReader.scala:RecordedPageReader.read	2

@@ -60,3 +60,7 @@ mixed	identity/src/main/scala/services/identity/agreement/AgreementTakes.scala:A
 mixed	identity/src/main/scala/services/identity/agreement/ClusterCandidates.scala:ClusterCandidates.read	2026-12-09	cluster candidates: a kept read reused while its digest and reads stand, else TMDB's candidate films read once and kept	4
 mixed	identity/src/main/scala/services/identity/agreement/FamilyVerdicts.scala:FamilyVerdicts.verdict	2026-12-09	family verdict memo: a kept verdict handed back while its tape stands, else resolved from the answers and kept	4
 mixed	identity/src/main/scala/services/identity/agreement/StageWaits.scala:StageWaits.correctionRereads	2026-12-09	correction rereads: a correction checked at this version asks again only its gaps, else each read compared against its receipt	4
+#
+# a registry or dispatcher whose arms construct or file, each arm a different collaborator
+mixed	scrapers/src/main/scala/services/cinemas/UkScraperCatalog.scala:UkScraperCatalog.scraper	2026-12-09	UK scraper catalogue: builds each venue's scraper by its feed kind (Flicks retired, chain, box office); a client's construction reads the clock	4
+mixed	worker/src/main/scala/services/agreementasks/AgreementQuestions.scala:AgreementQuestions.file	2026-12-09	agreement question filing: the question's kind (title, director, record, showing) picks the family source asked and the store method filing it	5
