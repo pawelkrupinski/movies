@@ -142,9 +142,6 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("web/src/main/scala/controllers/DebugSnapshot.scala", "load",
       "case Failure(exception) =>") ->
       "a dev-only CACHE of a /debug read, never data: None means 'nothing usable stored' and the caller reads the source at once, exactly as with no file — a stale or corrupt file must not fail the page; logged",
-    ("scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeClient.scala", "detailsOfBatch",
-      "case NonFatal(e) =>") ->
-      "the film details are optional credits beside the schedule, which is the scrape: after a second attempt (a response naming none of the batch counts as a failure), an empty map lists those films without a credit or runtime, exactly as every scrape before the details request did, and the failure is logged",
     ("worker/src/main/scala/services/lookupfill/TmdbFilings.scala", "bodyOf",
       "case Failure(_)                                       => None") ->
       "None is 'write nothing': a transient failure is not an answer, so the store keeps what it held and the model's question stays a gap — the opposite of turning it into data",
