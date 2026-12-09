@@ -166,9 +166,16 @@ object OlderRefs {
   /** The lookups added after the oldest ref a tool runs under, which its wrappers pass to their source ([[passing]]). */
   val NewerLookups: Set[String] = Set("overview", "numbersFilmsByTmdbId")
 
-  /** Stage A over `listings` (their order the walk's), its answers gathered from `lookups`: a ref from 2026-12-01 on
-   *  gathers them in rounds as its generation is built (no `lazyLookups`), an older one under its `lazyLookups = false`. */
-  def generation(listings: Seq[Listing], lookups: IdentityLookups, normalizer: AnyRef, pins: AnyRef, decorations: AnyRef): CandidateGeneration = {
+  /** Stage A over `listings` (their order the walk's), its answers gathered from `lookups`: a ref from 2026-12-09 on
+   *  through `CandidateGeneration.gathered` (its constructor asks nothing: CLAUDE.md, "No IO at construction"), one from
+   *  2026-12-01 in rounds as its generation is built (no `lazyLookups`), an older one under its `lazyLookups = false`. */
+  def generation(listings: Seq[Listing], lookups: IdentityLookups, normalizer: AnyRef, pins: AnyRef, decorations: AnyRef): CandidateGeneration =
+    CandidateGeneration.getClass.getMethods.find(m => m.getName == "gathered" && m.getParameterCount == 6) match {
+      case Some(gathered) => gathered.invoke(CandidateGeneration, listings, lookups, normalizer, pins, decorations, None).asInstanceOf[CandidateGeneration]
+      case None           => constructed(listings, lookups, normalizer, pins, decorations)
+    }
+
+  private def constructed(listings: Seq[Listing], lookups: IdentityLookups, normalizer: AnyRef, pins: AnyRef, decorations: AnyRef): CandidateGeneration = {
     val built = classOf[CandidateGeneration].getConstructors.maxBy(_.getParameterCount)
     val args  = Seq[AnyRef](listings, lookups, normalizer, pins, decorations) ++
       Option.when(built.getParameterCount == 7)(java.lang.Boolean.FALSE) :+ None
