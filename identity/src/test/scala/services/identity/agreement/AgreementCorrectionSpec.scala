@@ -2,7 +2,7 @@ package services.identity.agreement
 
 import services.identity.ModelResolution
 import HeldFamilyAnswers.silent
-import services.identity.{FilmTable, ForwardingIdentityLookups, IdentityCalibration}
+import services.identity.{FilmTable, ForwardingIdentityLookups, IdentityCalibration, IdentityLookups}
 import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, CandidateQuery, Hit, PosterAnswers, PosterHash, PosterQuestion, Question, ScreeningDays, VoterFamily}
@@ -16,6 +16,14 @@ import services.movies.SingleCountryNormalizer
  *  families name another film sharing no director with it; switched where two kinds of evidence name the same film. */
 class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   private val normalizer = SingleCountryNormalizer.titleNormalizer
+
+  /** The stage over `families` and `venuePages`, TMDB's film a gap-free "none", on the pinned clock and the resolver's calibration. */
+  private def stageOf(families: Map[VoterFamily, FamilyAnswers], venuePages: IdentityLookups, verdicts: AgreementVerdicts,
+                      ask: Set[Question] => Unit = _ => (), changes: AnswerChanges = AnswerChanges.Unknown,
+                      posters: PosterAnswers, tmdb: Option[IdentityLookups],
+                      correctionsPerApply: Int = AgreementStage.CorrectionsPerApply): AgreementStage =
+    AgreementStageFixture(families, venuePages, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), verdicts, ask = ask,
+      clock = _root_.tools.SpecClock.Pinned, changes = changes, posters = posters, tmdb = tmdb, correctionsPerApply = correctionsPerApply)
 
   private val venuePoster = "https://kino.example/lalka.jpg"
   private val shown       = PosterHash(0x5a5a5a5a5a5aL)
@@ -84,8 +92,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   it should "stand unread on a cluster that is an event, not a film: no poster hashed, no family asked" in {
     val handed  = scala.collection.mutable.ArrayBuffer.empty[Set[Question]]
     val concert = listing.copy(rawTitle = "Koncert: Lalka", title = "Koncert: Lalka", cleanTitle = "Koncert: Lalka")
-    val s = AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None),
-      new InMemoryAgreementVerdicts, ask = handed += _, clock = _root_.tools.SpecClock.Pinned, posters = new HeldPosters(Map.empty, Map.empty), tmdb = Some(table()))
+    val s = stageOf(takingHas, table(), new InMemoryAgreementVerdicts, ask = handed += _, posters = new HeldPosters(Map.empty, Map.empty), tmdb = Some(table()))
     s.apply(model, Map(listing.key -> concert).get, 1).decisions.head.basis shouldBe ResolverDecision.Basis.OwnMatch
     (s.wanted, handed.toSeq) shouldBe ((Set.empty, Seq.empty))
   }
@@ -93,8 +100,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   it should "read the other candidates' posters only when the take's own are far from the venue's, and ask the families only then" in {
     val handed  = scala.collection.mutable.ArrayBuffer.empty[Set[Question]]
     // nothing hashed: the venue's poster and the take's are asked for, no other candidate's
-    val waiting = AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None),
-      new InMemoryAgreementVerdicts, ask = handed += _, clock = _root_.tools.SpecClock.Pinned, posters = new HeldPosters(Map.empty, Map.empty), tmdb = Some(table()))
+    val waiting = stageOf(takingHas, table(), new InMemoryAgreementVerdicts, ask = handed += _, posters = new HeldPosters(Map.empty, Map.empty), tmdb = Some(table()))
     decided(waiting).basis shouldBe ResolverDecision.Basis.OwnMatch
     waiting.wanted.collect { case Question.Poster(q) => q } shouldBe Set(PosterQuestion.Venue(venuePoster), PosterQuestion.Film(1001))
     // the take's own poster matches the venue's: no veto can stand, nothing more is asked
@@ -155,8 +161,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     val lookups = new ForwardingIdentityLookups(table()) {
       override def film(id: Int): Answer[Option[Film]] = if (id == 1001 && !answered) Answer.Unknown else super.film(id)
     }
-    val s = AgreementStageFixture(takingHas, lookups, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), new InMemoryAgreementVerdicts,
-      clock = _root_.tools.SpecClock.Pinned, changes = _ => Some(Set.empty), posters = hasPoster, tmdb = Some(lookups))
+    val s = stageOf(takingHas, lookups, new InMemoryAgreementVerdicts, changes = _ => Some(Set.empty), posters = hasPoster, tmdb = Some(lookups))
     decided(s).basis shouldBe ResolverDecision.Basis.OwnMatch
     answered = true
     // the model re-resolves the family the record was filed for: a new decision object, the same take, nothing filed
@@ -172,8 +177,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     val lookups = new ForwardingIdentityLookups(table()) {
       override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = if (!answered) Answer.Unknown else super.candidates(query)
     }
-    val s = AgreementStageFixture(takingHas, lookups, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), new InMemoryAgreementVerdicts,
-      clock = _root_.tools.SpecClock.Pinned, changes = _ => Some(Set.empty), posters = hasPoster, tmdb = Some(lookups))
+    val s = stageOf(takingHas, lookups, new InMemoryAgreementVerdicts, changes = _ => Some(Set.empty), posters = hasPoster, tmdb = Some(lookups))
     decided(s).basis shouldBe ResolverDecision.Basis.OwnMatch
     answered = true
     val again = model.copy(decisions = model.decisions.map(d => d.copy()(d.trace)))
@@ -185,8 +189,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     val verdicts = new InMemoryAgreementVerdicts
     def stageOver(posters: PosterAnswers, perApply: Int = AgreementStage.CorrectionsPerApply) =
       // nothing filed since the boot: the stored correction stands unread
-      AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), verdicts,
-        clock = _root_.tools.SpecClock.Pinned, changes = _ => Some(Set.empty), posters = posters, tmdb = Some(table()), correctionsPerApply = perApply)
+      stageOf(takingHas, table(), verdicts, changes = _ => Some(Set.empty), posters = posters, tmdb = Some(table()), correctionsPerApply = perApply)
     decided(stageOver(hasPoster)).basis shouldBe ResolverDecision.Basis.Corrected
     var read = 0
     val counting = new PosterAnswers {
@@ -197,8 +200,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     read shouldBe 0
     // a take never read is read with the apply's budget spent: served as the model took it meanwhile, it was corrected
     // at a later apply none of its inputs moved at — a flip (the drift replay's UK "The Ties That Bind Us", run 3656)
-    decided(AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), new InMemoryAgreementVerdicts,
-      clock = _root_.tools.SpecClock.Pinned, posters = hasPoster, tmdb = Some(table()), correctionsPerApply = 0)).basis shouldBe ResolverDecision.Basis.Corrected
+    decided(stageOf(takingHas, table(), new InMemoryAgreementVerdicts, posters = hasPoster, tmdb = Some(table()), correctionsPerApply = 0)).basis shouldBe ResolverDecision.Basis.Corrected
   }
 
   // A restart trusts the stored verdicts as of the boot -- nothing this worker files could move while it was down -- never
@@ -208,16 +210,13 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   it should "after a restart, read again at its first apply a stored correction whose search was filed since the boot" in {
     import services.identity.vocabulary.{Dependency, ObservationReads}
     val verdicts = new InMemoryAgreementVerdicts
-    decided(AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), verdicts,
-      clock = _root_.tools.SpecClock.Pinned, posters = hasPoster, tmdb = Some(table()))).basis shouldBe ResolverDecision.Basis.Corrected
+    decided(stageOf(takingHas, table(), verdicts, posters = hasPoster, tmdb = Some(table()))).basis shouldBe ResolverDecision.Basis.Corrected
     val searched = verdicts.all().flatMap(_.reads.keys).collect { case read @ Dependency.Lookup(_, _, Question.Candidate(_)) => read }.toSet
     searched should not be empty
     val films  = new FilmTable(Seq(FilmTable.F(1001, "Lalka", 2026, "Maciej Kawalski", 162), FilmTable.F(1002, "Lalka", 1969, "Wojciech Has", 159)), normalizer)
     val now    = new DocumentReads(() => films, new ObservationReads)
     // the boot: version 0; a search filed (its answer moved), then the first apply at the version holding it
-    val s = AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), verdicts,
-      clock = _root_.tools.SpecClock.Pinned, changes = since => Some(if (since < 1) searched.map(_.filing) else Set.empty),
-      posters = hasPoster, tmdb = Some(now))
+    val s = stageOf(takingHas, table(), verdicts, changes = since => Some(if (since < 1) searched.map(_.filing) else Set.empty), posters = hasPoster, tmdb = Some(now))
     decided(s, version = 1)
     val receipt = verdicts.all().flatMap(_.reads).toMap
     searched.foreach { case read @ Dependency.Lookup(_, _, Question.Candidate(query)) =>
@@ -235,9 +234,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     val filings = scala.collection.mutable.ArrayBuffer.empty[(Long, String)]
     var version = 0L
     val index: SearchFilings = new SearchFilings(reads, query => { val _ = asked.candidates(query) }, query => filed(Set(query)))
-    val stage: AgreementStage = AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), verdicts,
-      clock = _root_.tools.SpecClock.Pinned, changes = index.over(since => Some(filings.collect { case (at, id) if at > since => id }.toSet)),
-      posters = hasPoster, tmdb = Some(asked))
+    val stage: AgreementStage = stageOf(takingHas, table(), verdicts, changes = index.over(since => Some(filings.collect { case (at, id) if at > since => id }.toSet)), posters = hasPoster, tmdb = Some(asked))
     /** A TMDB store document filed: each search that read it, by its own id. */
     def file(document: String): Unit = filed(index.searchesReading(document))
     private def filed(searches: Set[CandidateQuery]): Unit = {
@@ -256,8 +253,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   /** A correction kept, and the searches its receipt read. */
   private def correctionKept(verdicts: InMemoryAgreementVerdicts): Set[CandidateQuery] = {
     import services.identity.vocabulary.Dependency
-    decided(AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), verdicts,
-      clock = _root_.tools.SpecClock.Pinned, posters = hasPoster, tmdb = Some(table()))).basis shouldBe ResolverDecision.Basis.Corrected
+    decided(stageOf(takingHas, table(), verdicts, posters = hasPoster, tmdb = Some(table()))).basis shouldBe ResolverDecision.Basis.Corrected
     val searched = verdicts.all().flatMap(_.reads.keys).collect { case Dependency.Lookup(_, _, Question.Candidate(query)) => query }.toSet
     searched should not be empty
     searched
@@ -315,10 +311,8 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
       def venue(url: String): Answer[Option[PosterHash]] = { read += 1; hasPoster.venue(url) }
       def film(tmdbId: Int): Answer[Seq[PosterHash]]     = { read += 1; hasPoster.film(tmdbId) }
     }
-    val s = AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), verdicts,
-      clock = _root_.tools.SpecClock.Pinned, changes = _ => Some(filed.toSet), posters = counting, tmdb = Some(table()), correctionsPerApply = 0)
-    val fresh = AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), verdicts,
-      clock = _root_.tools.SpecClock.Pinned, posters = hasPoster, tmdb = Some(table()))
+    val s = stageOf(takingHas, table(), verdicts, changes = _ => Some(filed.toSet), posters = counting, tmdb = Some(table()), correctionsPerApply = 0)
+    val fresh = stageOf(takingHas, table(), verdicts, posters = hasPoster, tmdb = Some(table()))
     decided(fresh).basis shouldBe ResolverDecision.Basis.Corrected
     verdicts.all().flatMap(_.reads.keys).exists { case services.identity.vocabulary.Dependency.Lookup(_, _, Question.Candidate(_)) => true; case _ => false } shouldBe true   // its receipt names a search
     decided(s, version = 1).basis shouldBe ResolverDecision.Basis.Corrected
@@ -333,8 +327,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   // and a correction has no reading again but afresh — so none stood an apply, and the budget never caught up
   it should "stand when a question another cluster waits on was attempted, its own receipt naming no attempt" in {
     val verdicts = new InMemoryAgreementVerdicts
-    decided(AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), verdicts,
-      clock = _root_.tools.SpecClock.Pinned, posters = hasPoster, tmdb = Some(table()))).basis shouldBe ResolverDecision.Basis.Corrected
+    decided(stageOf(takingHas, table(), verdicts, posters = hasPoster, tmdb = Some(table()))).basis shouldBe ResolverDecision.Basis.Corrected
     val other  = FilmTable.listing(models.KinoMuza, "Akira")
     val both   = ModelResolution.of((model.decisions :+ ResolverDecision(Seq(other.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)())*)
     val listed = Map(listing.key -> listing, other.key -> other).get
@@ -367,8 +360,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   private val both = ModelResolution.of((model.decisions :+ ResolverDecision(Seq(relay.key), Some(cumberbatch.id), 0.17, ResolverDecision.Basis.OwnMatch,
     Seq(s"own match ${cumberbatch.id}"))())*)
   private val bothListed = Map(listing.key -> listing, relay.key -> relay).get
-  private def relayStage(verdicts: AgreementVerdicts, perApply: Int) = AgreementStageFixture(takingHas, relayed, normalizer, IdentityCalibration.resolver,
-    tmdbOf = _ => Answer.Known(None), verdicts, clock = _root_.tools.SpecClock.Pinned, posters = hasPoster, tmdb = Some(relayed), correctionsPerApply = perApply)
+  private def relayStage(verdicts: AgreementVerdicts, perApply: Int) = stageOf(takingHas, relayed, verdicts, posters = hasPoster, tmdb = Some(relayed), correctionsPerApply = perApply)
 
   it should "read every take never read at its shape at its first apply, past the apply's budget" in {
     val s = relayStage(new InMemoryAgreementVerdicts, perApply = 1)
@@ -395,8 +387,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     // correction then came at an apply none of its inputs moved at (the drift replay's UK "Cosi Fan Tutte", run 3656)
     val posters = new FilingPosters(shown, Map(1001 -> Seq(far)))
     var filed = Set.empty[String]
-    val s = AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), new InMemoryAgreementVerdicts,
-      clock = _root_.tools.SpecClock.Pinned, changes = _ => Some(filed), posters = posters, tmdb = Some(table()), correctionsPerApply = 0)
+    val s = stageOf(takingHas, table(), new InMemoryAgreementVerdicts, changes = _ => Some(filed), posters = posters, tmdb = Some(table()), correctionsPerApply = 0)
     decided(s).basis shouldBe ResolverDecision.Basis.OwnMatch
     s.wanted.collect { case Question.Poster(q) => q } shouldBe Set(PosterQuestion.Film(1002))
     posters.filed(1002, Seq(near(3)))
@@ -412,8 +403,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     // back, the changed projection's apply 20 s later corrected it to the 2025 film again — 18 flips, one a pod start
     val verdicts = new InMemoryAgreementVerdicts
     def stageOver(perApply: Int) =
-      AgreementStageFixture(takingHas, table(), normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), verdicts,
-        clock = _root_.tools.SpecClock.Pinned, posters = hasPoster, tmdb = Some(table()), correctionsPerApply = perApply)
+      stageOf(takingHas, table(), verdicts, posters = hasPoster, tmdb = Some(table()), correctionsPerApply = perApply)
     decided(stageOver(AgreementStage.CorrectionsPerApply)).basis shouldBe ResolverDecision.Basis.Corrected
     verdicts.replace(Set.empty, verdicts.all().map(_.copy(rules = "the previous deploy's")))
     val deployed = stageOver(0)
@@ -457,8 +447,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
       def candidates(q: CandidateQuery) = record.candidates(q)
       def film(id: Int) = record.film(id)
     }
-    def stageOver(stored: AgreementVerdicts) = AgreementStageFixture(takingHas, lookups, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None),
-      stored, clock = _root_.tools.SpecClock.Pinned, posters = hasPoster, tmdb = Some(lookups), changes = _ => Some(filed.toSet))
+    def stageOver(stored: AgreementVerdicts) = stageOf(takingHas, lookups, stored, posters = hasPoster, tmdb = Some(lookups), changes = _ => Some(filed.toSet))
     val running = stageOver(new InMemoryAgreementVerdicts)
     decided(running).basis shouldBe ResolverDecision.Basis.OwnMatch
     record = table()
@@ -644,9 +633,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   // take is read at its first apply now, whatever another take spent of the budget: its waits are its new shape's.
   it should "read a reshaped take at its first apply, though another take spent the budget, waiting on its new shape's questions" in {
     val rt = new HeldFamilyAnswers(VoterFamily.RottenTomatoes, Map("x" -> has), unanswered = true)
-    val s = AgreementStageFixture(takingHas + (VoterFamily.RottenTomatoes -> rt), table(), normalizer, IdentityCalibration.resolver,
-      tmdbOf = _ => Answer.Known(None), new InMemoryAgreementVerdicts, clock = _root_.tools.SpecClock.Pinned, posters = hasPoster,
-      tmdb = Some(table()), correctionsPerApply = 1)
+    val s = stageOf(takingHas + (VoterFamily.RottenTomatoes -> rt), table(), new InMemoryAgreementVerdicts, posters = hasPoster, tmdb = Some(table()), correctionsPerApply = 1)
     val waited = decided(s)
     s.waits.waitingOn(waited).questions.collect { case q @ Question.Family(VoterFamily.RottenTomatoes, _) => q } should not be empty
     // a scrape adds a listing to the take, and another take, first in content order, is met in the same apply
