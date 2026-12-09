@@ -12,13 +12,8 @@ import org.mongodb.scala.{MongoCollection, ObservableFuture, SingleObservableFut
  *  (`MongoIdentityModelStore`) and the traces (`MongoIdentityTraceStore`) both keep one. In a file of its own so the
  *  model store, which the rules version digests, does not reach the trace store, which changes no decision. */
 private[identity] object DocumentDigest {
-  /** `doc` with its content digest under `field`: 64 bits from its canonical JSON, two MurmurHash3 seeds. */
-  def of(doc: BsonDocument, field: String): BsonDocument = {
-    val json = doc.toJson
-    val high = scala.util.hashing.MurmurHash3.stringHash(json, 0x2f1d7a3b).toLong
-    val low  = scala.util.hashing.MurmurHash3.stringHash(json, 0x6c8e9cf5).toLong & 0xffffffffL
-    doc.clone().append(field, BsonInt64((high << 32) | low))
-  }
+  /** `doc` with its content digest under `field`: 64 bits from its canonical JSON ([[tools.Digest.murmur64]]). */
+  def of(doc: BsonDocument, field: String): BsonDocument = doc.clone().append(field, BsonInt64(tools.Digest.murmur64(doc.toJson)))
 
   /** Writes those of `docs` (id → document, digested under `field`) whose digest `collection` does not hold already,
    *  each as `write` models it; how many it wrote. Unguarded by design: each store has one writer per country (the

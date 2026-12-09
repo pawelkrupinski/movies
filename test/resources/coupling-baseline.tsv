@@ -93,7 +93,7 @@ ce	services.identity.staging	3
 ce	services.identity.vocabulary	6
 ce	services.identitymodel	8
 ce	services.identityprojection	10
-ce	services.identitystaging	8
+ce	services.identitystaging	7
 ce	services.identityvenuepages	13
 ce	services.lookupfill	14
 ce	services.metrics	6
@@ -167,7 +167,7 @@ fanout	services.identityprojection.ProjectionDrafter	12
 fanout	services.identityprojection.ProjectionTakeReports	10
 fanout	services.identityprojection.ProjectionWrite	14
 fanout	services.identitystaging.StagedChanges	10
-fanout	services.identitystaging.StagingSnapshots	13
+fanout	services.identitystaging.StagingSnapshots	12
 fanout	services.lookupfill.StoredTmdbLookups	10
 fanout	services.movies.CaffeineMovieCache	16
 fanout	services.movies.MongoScreeningsRepository	13

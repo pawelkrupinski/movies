@@ -699,7 +699,6 @@ services.identitystaging.StagedChanges	services.identity.staging.StagedQuestion
 services.identitystaging.StagedChanges	services.identity.staging.StagedTake
 services.identitystaging.StagedChanges	services.identitystaging.StagedEvidence
 services.identitystaging.StagedChanges	services.identitystaging.StagingReading
-services.identitystaging.StagingSnapshots	services.identity.agreement.AgreementStage
 services.identitystaging.StagingSnapshots	services.identity.measures.Film
 services.identitystaging.StagingSnapshots	services.identity.measures.Listing
 services.identitystaging.StagingSnapshots	services.identity.measures.ResolverDecision

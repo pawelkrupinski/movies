@@ -83,5 +83,5 @@ object StagingSnapshots {
   /** The most explanation lines a take keeps, the most telling first; a last line counts the rest. */
   val ExplanationShown = 6
   /** The screen's key of the cluster whose key ([[agreement.AgreementStage.keyOf]]) is `id`: hashed short. */
-  def keyOfId(id: String): String = java.lang.Long.toHexString(agreement.AgreementStage.digest(Seq(id)))
+  def keyOfId(id: String): String = java.lang.Long.toHexString(tools.Digest.murmur64(id))
 }

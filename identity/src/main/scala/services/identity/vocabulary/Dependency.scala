@@ -82,11 +82,8 @@ object Dependency {
    *  lookup's or a family's as it came, an attempt as [[attemptRead]], the year as [[yearRead]], nothing there yet as
    *  `Unknown` — and digested by its text. One function, so the form a receipt records is the form a re-read compares
    *  (docs/design/identity-no-drift.md, "One dependency index": the year recorded as its bare text never read equal).
-   *  64 bits, two MurmurHash3 seeds: stable across runs, as a stored digest must be. */
-  def digest(answer: services.identity.vocabulary.Answer[?]): Long = {
-    val text = answer.toString
-    (scala.util.hashing.MurmurHash3.stringHash(text, 0x2f1d7a3b).toLong << 32) | (scala.util.hashing.MurmurHash3.stringHash(text, 0x6c8e9cf5).toLong & 0xffffffffL)
-  }
+   *  64 bits ([[tools.Digest.murmur64]]): stable across runs, as a stored digest must be. */
+  def digest(answer: services.identity.vocabulary.Answer[?]): Long = tools.Digest.murmur64(answer.toString)
   /** Whether a question was attempted, as an [[Attempted]] read reads it. */
   def attemptRead(attempted: Boolean): services.identity.vocabulary.Answer[String] = services.identity.vocabulary.Answer.Known(attempted.toString)
   /** The year, as a [[Year]] read reads it. */

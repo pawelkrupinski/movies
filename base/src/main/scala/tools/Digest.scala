@@ -11,6 +11,12 @@ object Digest {
   /** SHA-256, for the share-card store's versions (a card's inputs, a poster's URL). */
   def sha256Hex(s: String): String = hex("SHA-256", s)
 
+  /** 64 bits of `text`, two MurmurHash3 seeds: stable across runs (unlike `hashCode`), as a stored digest must be, and
+   *  far cheaper than a SHA. What the identity model's receipts, cluster keys and stored documents are digested by. */
+  def murmur64(text: String): Long =
+    (scala.util.hashing.MurmurHash3.stringHash(text, 0x2f1d7a3b).toLong << 32) |
+      (scala.util.hashing.MurmurHash3.stringHash(text, 0x6c8e9cf5).toLong & 0xffffffffL)
+
   /** A strong HTTP ETag naming `s` by its content: a quoted 16-hex-char SHA-256 prefix. For a
    *  body with no meaningful timestamp, whose identity IS its bytes (the app catalog, a user's
    *  hidden films, a picker fragment). */

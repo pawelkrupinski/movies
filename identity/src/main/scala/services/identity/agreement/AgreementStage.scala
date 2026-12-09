@@ -398,11 +398,8 @@ object AgreementStage {
     }
   }
 
-  /** 64 bits of `parts`' text, two MurmurHash3 seeds: stable across runs, as a stored digest must be. */
-  def digest(parts: Seq[String]): Long = {
-    val text = parts.mkString("\u0000")
-    (scala.util.hashing.MurmurHash3.stringHash(text, 0x2f1d7a3b).toLong << 32) | (scala.util.hashing.MurmurHash3.stringHash(text, 0x6c8e9cf5).toLong & 0xffffffffL)
-  }
+  /** 64 bits of `parts`' text ([[tools.Digest.murmur64]]): stable across runs, as a stored digest must be. */
+  def digest(parts: Seq[String]): Long = tools.Digest.murmur64(parts.mkString("\u0000"))
 
   /** What a TMDB record read again for its day is filed as among the answers' changes ([[AnswerChanges]]):
    *  [[Question.Record]]'s id. */
