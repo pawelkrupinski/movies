@@ -28,8 +28,9 @@ import scala.meta.tokens.Token
  * call graph is out of a parser's reach.
  *
  * Cyclomatic complexity: 1, plus one for each `if`, loop, `for`, `case` of a match, partial function or catch (a last
- * unguarded `case _ =>` is the default branch and adds none, as Java's `default:`), `case` or `for` guard, and `&&` /
- * `||`.
+ * unguarded `case _ =>` is the default branch and adds none, as Java's `default:`; nor does a partial function of one
+ * unguarded case with an irrefutable pattern, `{ case (a, b) => ... }`, which destructures and decides nothing, 2026-12-09),
+ * `case` or `for` guard, and `&&` / `||`.
  */
 object MethodMeasures {
 
@@ -107,7 +108,7 @@ object MethodMeasures {
         cases(m.casesBlock.cases, nesting + 1)
       case pf: Term.PartialFunction =>
         structural(nesting)
-        cases(pf.cases, nesting + 1)
+        cases(pf.cases, nesting + 1, destructuring = isDestructuring(pf.cases))
       case tr: Term.Try =>
         walk(tr.expr, nesting)
         tr.catchClause.foreach { block => structural(nesting); cases(block.cases, nesting + 1) }
@@ -171,9 +172,23 @@ object MethodMeasures {
     /** Whether the `if` has an `else` in the text (scalameta gives one without it a synthetic `()`). */
     private def hasElse(i: Term.If): Boolean = i.tokens.exists(t => t.is[Token.KwElse] && t.start >= i.thenp.pos.end)
 
-    private def cases(all: Seq[Case], nesting: Int): Unit = all.zipWithIndex.foreach { case (c, index) =>
+    /** A partial-function literal of ONE unguarded case whose pattern cannot fail (`{ case (a, b) => ... }`): it takes a
+     *  value apart, it decides nothing. */
+    private def isDestructuring(all: Seq[Case]): Boolean = all match {
+      case Seq(only) => only.cond.isEmpty && irrefutable(only.pat)
+      case _         => false
+    }
+
+    private def irrefutable(pat: Pat): Boolean = pat match {
+      case _: Pat.Var | _: Pat.Wildcard => true
+      case t: Pat.Tuple                 => t.args.forall(irrefutable)
+      case t: Pat.Typed                 => irrefutable(t.lhs)
+      case _                            => false
+    }
+
+    private def cases(all: Seq[Case], nesting: Int, destructuring: Boolean = false): Unit = all.zipWithIndex.foreach { case (c, index) =>
       val isDefault = index == all.size - 1 && c.cond.isEmpty && c.pat.is[Pat.Wildcard]
-      if (!isDefault) cyclomatic += 1
+      if (!isDefault && !destructuring) cyclomatic += 1
       c.cond.foreach { guard => cyclomatic += 1; walk(guard, nesting) }
       walk(c.body, nesting)
     }

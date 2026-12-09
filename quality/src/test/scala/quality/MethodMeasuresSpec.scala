@@ -24,6 +24,17 @@ class MethodMeasuresSpec extends AnyFlatSpec with Matchers {
     getWords.cyclomatic shouldBe 4
   }
 
+  "a partial-function literal of one unguarded irrefutable case" should "add no cyclomatic path, while a guard, a second case or a refutable pattern still do" in {
+    def cyclomatic(body: String): Int = method(s"object Example {\n  def f(xs: Seq[(Int, Option[Int])]): Any = $body\n}", "f").cyclomatic
+    cyclomatic("xs.map { case (a, b) => a }") shouldBe 1
+    cyclomatic("xs.map { case (a, (b, _)) => a }") shouldBe 1
+    cyclomatic("xs.map { case x: (Int, Option[Int]) => x }") shouldBe 1
+    cyclomatic("xs.map { case (a, b) if a > 0 => a }") shouldBe 3
+    cyclomatic("xs.collect { case (a, Some(b)) => b }") shouldBe 2
+    cyclomatic("xs.collect { case (1, b) => b }") shouldBe 2
+    cyclomatic("xs.collect { case (a, Some(b)) => b; case (a, None) => a }") shouldBe 3
+  }
+
   "nested loops and an if" should "add their nesting (sumOfPrimes, 7 in Java: Scala has no labelled continue, so a flag and an if at nesting 1 stand for it)" in {
     val sumOfPrimes = method(
       """object Example {

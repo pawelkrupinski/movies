@@ -527,7 +527,7 @@ fake implementations for testing"; the rule APPROVED 2026-11-30; every language;
    real files, real SQLite) are for integration and e2e tests only -- and stay where the filesystem IS the behaviour
    (atomic writes, lock files, SQLite locking, the CLI black-box harness).
 6. **Measured and ratcheted in every language**: a method or function outside an adapter that performs an effect
-   (directly, or by calling an effect collaborator) AND has cyclomatic complexity >= 3 (`mixed-cyclomatic`) is a
+   (directly, or by calling an effect collaborator) AND has cyclomatic complexity >= 3 (`mixed-cyclomatic`; a partial-function literal of ONE unguarded case with an irrefutable pattern, `{ case (a, b) => ... }`, destructures and adds no decision, 2026-12-09) is a
    `mixed` row, frozen and only falling. **A branch that only DISPATCHES on a pure decision's result does not count**
    (the owner, 2026-12-04): a `match` / `if` / `switch` whose scrutinee is a call into a non-adapter (or a val bound to
    one, or a parameter taken apart by our own types) and whose every arm is straight -- values and calls over values, at
