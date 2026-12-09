@@ -82,6 +82,11 @@ class DecideTest(unittest.TestCase):
         row = {"id": "weird", "state": "queued", "worktree": WT}
         self.assertTrue(guard.decide(state(row), WT, NOW).block)
 
+    def test_a_linked_path_and_its_target_are_one_worktree(self) -> None:
+        row = dict(change(), worktree="/vol/lane")
+        verdict = guard.decide(state(row), "/link/lane/scripts", NOW, lambda path: path.replace("/link/lane", "/vol/lane"))
+        self.assertTrue(verdict.block)
+
     def test_a_malformed_changes_field_allows(self) -> None:
         self.assertFalse(guard.decide({"tick_at": NOW, "changes": "x"}, WT, NOW).block)
 

@@ -23,7 +23,7 @@ import re
 import sys
 import time
 from dataclasses import dataclass
-from typing import Any, List, Mapping, Optional, Sequence
+from typing import Any, Callable, List, Mapping, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 from cli import hook_event  # noqa: E402
@@ -62,18 +62,21 @@ def submitted_at(change: Mapping[str, Any]) -> Optional[float]:
         return None
 
 
-def own_changes(changes: Sequence[Mapping[str, Any]], cwd: str) -> List[Mapping[str, Any]]:
-    return [c for c in changes if isinstance(c.get("worktree"), str) and inside(cwd, c["worktree"])]
+def own_changes(changes: Sequence[Mapping[str, Any]], cwd: str, resolve: Callable[[str], str]) -> List[Mapping[str, Any]]:
+    """The changes whose worktree holds `cwd`, both resolved (~/projects/wt is a link to the no-log volume)."""
+    here = resolve(cwd)
+    return [c for c in changes if isinstance(c.get("worktree"), str) and inside(here, resolve(c["worktree"]))]
 
 
-def decide(state: Optional[Mapping[str, Any]], cwd: str, now: float) -> Verdict:
+def decide(state: Optional[Mapping[str, Any]], cwd: str, now: float,
+           resolve: Callable[[str], str] = lambda path: path) -> Verdict:
     """Block only a change in `cwd`'s worktree that is open, recent and tracked by a live agentctl."""
     if state is None:
         return Verdict(False, "agentctl's state is unreadable: allowing the stop")
     if now - float(state.get("tick_at") or 0) > STALE_STATE_SECONDS:
         return Verdict(False, "agentctl has not ticked for over 10 min: no verdict will come, allowing the stop")
     changes = state.get("changes")
-    mine = own_changes(changes if isinstance(changes, list) else [], cwd)
+    mine = own_changes(changes if isinstance(changes, list) else [], cwd, resolve)
     for change in mine:
         when = submitted_at(change)
         age = 0.0 if when is None else now - when
@@ -102,7 +105,7 @@ def main() -> int:
         if not isinstance(cwd, str) or not cwd:
             return 0
         state_path = os.environ.get("AGENTCTL_STATE_FILE") or os.path.expanduser("~/.cache/agentctl/state.json")
-        verdict = decide(read_state(tool_files.Files.here(), state_path), cwd.rstrip("/"), tool_clock.SystemClock().wall())
+        verdict = decide(read_state(tool_files.Files.here(), state_path), cwd.rstrip("/"), tool_clock.SystemClock().wall(), os.path.realpath)
     except Exception:  # a broken guard must not wedge every session
         return 0
     if verdict.message:
