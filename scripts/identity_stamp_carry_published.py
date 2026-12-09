@@ -12,7 +12,7 @@ import os
 import re
 import sys
 import tempfile
-from typing import Any
+from typing import Any, Callable
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pure_move_check import git  # noqa: E402  (the one git a proof reads)
@@ -67,6 +67,34 @@ def gh(*args: str, timeout: int = 120) -> tool_process.Captured:
     return tool_github.GitHub.here().call([*args, "-R", repository], timeout, quiet=True)
 
 
+UPLOAD_TRIES = 3  # the upload and its two retries
+TRANSIENT = re.compile(r"HTTP 5\d\d|\b50[0-4]\b|refused|connection reset|timed? ?out|\bEOF\b|temporarily unavailable", re.I)
+
+
+def transient_failure(text: str) -> bool:
+    """Whether a failed upload's output says GitHub or the network was briefly unavailable (a 5xx, a refused or reset
+    connection, a timeout): worth asking again. A missing release (`not found`), a 4xx or anything else is final."""
+    return bool(TRANSIENT.search(text)) and "not found" not in text.lower()
+
+
+def upload_retrying(upload: Callable[[], tool_process.Captured], sleep: Callable[[float], None],
+                    backoff: float) -> tool_process.Captured:
+    """`upload` made up to UPLOAD_TRIES times while it fails transiently, `backoff` seconds doubling between tries (the
+    verdict's publish is what a stamp carry stands on: 2026-12-08 a 502 and a refused upload connection lost two)."""
+    done = upload()
+    for attempt in range(UPLOAD_TRIES - 1):
+        if done.code == 0 or not transient_failure(done.stderr + done.stdout):
+            break
+        sys.stderr.write(f"upload failed transiently ({(done.stderr or done.stdout).strip()[-120:]}): asking again\n")
+        sleep(backoff * 2 ** attempt)
+        done = upload()
+    return done
+
+
+def publish_backoff() -> float:
+    return float(machine.environment().get("KINOWO_WHAT_IF_PUBLISH_BACKOFF_SECONDS") or 2)
+
+
 def asset_name(head: str, base: str, patch_id: str, countries: str, tools: str, run: str) -> str:
     key = f"head={head} base={base} patch-id={patch_id} countries={countries} tools={tools} run={run}"
     return f"what-if-verdict-{hashlib.sha256(key.encode()).hexdigest()[:32]}.json"
@@ -108,12 +136,15 @@ def publish(head: str, base: str, countries: str, tools: str, run: str) -> int:
         path = os.path.join(tmp, name)
         with open(path, "w") as f:
             json.dump(body, f, indent=1, sort_keys=True)
-        done = gh("release", "upload", release(), path, "--clobber")
+        def upload() -> tool_process.Captured:
+            return gh("release", "upload", release(), path, "--clobber")
+
+        done = upload_retrying(upload, machine.sleep, publish_backoff())
         if done.code != 0 and "not found" in (done.stderr + done.stdout).lower():
             gh("release", "create", release(), "--prerelease", "--title", "Identity what-if verdicts (rolling)", "--notes",
                "Each scripts/identity-what-if run's verdict and takes diffs: what scripts/identity-stamp-carry verify "
                "checks a committed what-if verdict against.")
-            done = gh("release", "upload", release(), path, "--clobber")
+            done = upload_retrying(upload, machine.sleep, publish_backoff())
     if done.code != 0:
         print(f"could not publish {name} on release {release()}: {(done.stderr or done.stdout).strip()[-300:]} -- a stamp "
               "carry refuses this verdict until it is published (run the what-if again)", file=sys.stderr)
