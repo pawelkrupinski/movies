@@ -82,12 +82,18 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
    *  number so an entry survives unrelated edits above it, and a new swallow elsewhere in
    *  the file is not covered by an old entry that happens to share its text. */
   private val Allowlist: Map[(String, String, String), String] = Map(
-    ("scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeParser.scala", "parseDetails",
-      "Try(Json.parse(json)).toOption.flatMap(_.asOpt[Seq[JsValue]]).getOrElse(Nil).flatMap { n =>") ->
-      "the film details are optional credits beside the schedule (GatsbyBoxOfficeClient.ask's own allowlist entry): an unparseable answer lists the films without credits, never without screenings",
-    ("scrapers/src/main/scala/services/cinemas/us/RegalParser.scala", "body",
-      "Try(Json.parse(json)).getOrElse(") ->
-      "not a swallow: the getOrElse THROWS (\"…not JSON\"), turning a parse failure into a named failed read",
+    ("scrapers/src/main/scala/services/cinemas/common/ListingPages.scala", "readOptional",
+      "case Failure(failure) => warnUnenriched(label, \"page\", failure); None") ->
+      "an enrichment read outside a batch (a room list, a canonical link): its failure is a WARN and the listing keeps its screenings without that detail, as readEnrichment does",
+    ("scrapers/src/main/scala/services/cinemas/common/SourceUrlResolving.scala", "resolveEach",
+      "catch { case _: TimeoutException => logger.warn(\"source-url resolve timed out; using fallbacks\"); Seq.empty }") ->
+      "only the batch's own timeout: every venue keeps its fallback link (logged); any other failure propagates per venue (SourceUrlResolutionSpec)",
+    ("scrapers/src/main/scala/services/cinemas/uk/BfiCinemasClient.scala", "decoded",
+      "try Some(URLDecoder.decode(text, UTF_8)) catch { case _: IllegalArgumentException => None }") ->
+      "a total read, not a swallow: only URLDecoder's refusal of a malformed escape is none, and the original title is then kept as printed; any other throw propagates",
+    ("scrapers/src/main/scala/services/cinemas/uk/VistaAuthHarvester.scala", "jwtExpiryMillis",
+      "val decoded = try Some(Base64.getUrlDecoder.decode(payload)) catch { case _: IllegalArgumentException => None }") ->
+      "a total read, not a swallow: only the Base64 decoder's refusal is none, and a JWT without a readable exp is treated as expired, so a fresh token is harvested",
     ("base/src/main/scala/tools/TimeValue.scala", "of",
       "def of[A](read: => A): Option[A] = try Some(read) catch { case _: DateTimeException => None }") ->
       "a total read, not a swallow: only java.time's own refusal (not a date) is none; any other throw is a bug and propagates",
@@ -168,27 +174,6 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("web/src/main/scala/services/users/UserRepository.scala", "revokeSessions",
       ".recover { case exception =>") ->
       "None is \"not revoked\", and the caller answers 503 (AuthController.revokeAllSessions)",
-    ("scrapers/src/main/scala/services/cinemas/pl/FilmwebCinemaIdResolver.scala", "resolveAll",
-      "resolveOver(Try(readTowns()).getOrElse(Nil), cityFilter)") ->
-      "no town list leaves every fuzzy cinema Unmatched (reported, never a wrong id) while the pinned overrides — Kinoteka's fallback — still resolve",
-    ("scrapers/src/main/scala/services/cinemas/pl/BokClient.scala", "fetch",
-      "val dayHtml = listing :: days.tail.map(day => Try(HttpRead.page(http, day._2)).toOption.getOrElse(\"\"))") ->
-      "a later day's page: the first is fetched outside the Try, so a dead source fails the scrape (ScraperOutageSpec); one failed day is tolerated as ListingPages does",
-    ("scrapers/src/main/scala/services/cinemas/pl/Cinema1Client.scala", "parseScreenHeads",
-      "private[cinemas] def parseScreenHeads(raw: String): Map[String, String] = Try {") ->
-      "per-film screen names: a malformed answer loses room names, not screenings",
-    ("scrapers/src/main/scala/services/cinemas/pl/Cinema1Client.scala", "parseMovie",
-      "private[cinemas] def parseMovie(raw: String): Option[MovieInfo] = Try {") ->
-      "per-film detail: None drops one malformed film; the listing itself throws on an unparseable body (ListingParseFailureSpec)",
-    ("scrapers/src/main/scala/services/cinemas/pl/HeliosNuxt.scala", "extractIifeBody",
-      "val parameterMap = Try {") ->
-      "a NUXT page whose IIFE values do not parse is the degraded redirect page, which HeliosClient.fetch reads as film-less and hands to the empty-scrape guard",
-    ("scrapers/src/main/scala/services/cinemas/pl/KinoPromienClient.scala", "fetch",
-      "val (title, dateTimes) = parseDetail(Try(HttpRead.page(http, url)).getOrElse(\"\"), day)") ->
-      "one film's detail page: the listing is fetched outside the Try, so a dead source fails the scrape (ScraperOutageSpec); a failed detail loses only its film",
-    ("scrapers/src/main/scala/services/cinemas/uk/VistaAuthHarvester.scala", "jwtExpiryMillis",
-      "} catch { case NonFatal(_) => None }") ->
-      "a JWT without a readable exp is treated as expired, so a fresh token is harvested",
     ("scrapers/src/main/scala/services/cinemas/uk/VistaAuthHarvester.scala", "meteredBrowserHtml",
       "case NonFatal(e) =>") ->
       "no token: the failure is metered here, and Odeon then throws for want of a token, which falls back to flicks",
