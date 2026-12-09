@@ -251,6 +251,12 @@ class CopiedFeedDetectorSpec extends AnyFlatSpec with Matchers {
     DistinctVenuePairs.unresolved shouldBe empty
   }
 
+  it should "say a name on no roster as a note the detector's start logs, never while it loads (CLAUDE.md, \"No IO at construction\")" in {
+    DistinctVenuePairs.unresolvedNote() shouldBe None
+    DistinctVenuePairs.unresolvedNote(Seq("Gone Cinema", "Lost Screen")) shouldBe
+      Some("DistinctVenuePairs: 2 venue name(s) on no roster, their pairs ignored: Gone Cinema, Lost Screen")
+  }
+
   /** The fingerprints as they were first computed — each listing's sessions cut out of their links,
    *  told apart as strings, each hashed by two `MurmurHash3.stringHash` passes — kept here as the
    *  reference the in-place computation must equal. */

@@ -16,14 +16,14 @@ class FallbackEligibilitySpec extends AnyFlatSpec with Matchers {
 
   "CinemaScraper.listingFeed" should "be a chain's for the chain clients and the venue's own source by default" in {
     new MultikinoClient(noHttp, titles = titleNormalizer).listingFeed                                                shouldBe ListingFeed.Chain
-    new HeliosClient(titles = titleNormalizer, today = _root_.tools.SpecClock.PinnedDay).listingFeed                                                         shouldBe ListingFeed.Chain
+    new HeliosClient(noHttp, titles = titleNormalizer, today = _root_.tools.SpecClock.PinnedDay).listingFeed                                                         shouldBe ListingFeed.Chain
     new CinemaCityScraper(new CinemaCityClient(noHttp, titles = titleNormalizer), "1907", Multikino).listingFeed     shouldBe ListingFeed.Chain
     ScriptedCinemaScraper(List(Right(Seq.empty))).listingFeed                              shouldBe ListingFeed.OwnSource
   }
 
   "FallbackEligibility" should "exclude chain scrapers" in {
     FallbackEligibility.eligible(new MultikinoClient(noHttp, titles = titleNormalizer)) shouldBe false
-    FallbackEligibility.eligible(new HeliosClient(titles = titleNormalizer, today = _root_.tools.SpecClock.PinnedDay))         shouldBe false
+    FallbackEligibility.eligible(new HeliosClient(noHttp, titles = titleNormalizer, today = _root_.tools.SpecClock.PinnedDay))         shouldBe false
   }
 
   it should "exclude a Filmweb-fed primary (falling Filmweb back to Filmweb is moot)" in {

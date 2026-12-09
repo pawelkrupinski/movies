@@ -9,14 +9,14 @@ import services.cinemas.pl.HeliosNuxt.{BookingBase, cleanTitle}
 import services.cinemas.pl.HeliosRest.{ApiScreening, RestData}
 import services.titles.TitleNormalizer
 import tools.Whitespace.collapsedSpaces
-import tools.{HeliosFetch, HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead}
 
 // `today` is injected so tests can pin it: the REST `/screening` + `/event`
 // URLs bake the date window, and the recorded fixtures were captured for a
 // specific day. The composition root passes the real Warsaw date; fixture
 // wirings pass the fixture's capture date so the recorded URLs still match.
 class HeliosClient(
-  http:  HttpFetch    = HeliosFetch,
+  http:  HttpFetch,
   config:   HeliosCinema = HeliosVenues.Poznan,
   today: => LocalDate,
   // Per-film detail (`/api/movie/{id}`) + screen-name fetch path. Defaults to
