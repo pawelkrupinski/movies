@@ -68,12 +68,11 @@ object Catalogue {
 
   /** The one film `hits` name, by the hit naming its item where one does; none where they name none, or two. */
   private def namedBy(hits: Seq[(CatalogueId, Boolean, CatalogueHit)]): Option[Named] =
-    if (hits.isEmpty || !oneFilm(hits.map(_._3))) None
-    else {
+    hits.headOption.filter(_ => oneFilm(hits.map(_._3))).map { first =>
       val all  = hits.map(_._3)
       val item = all.flatMap(_.item).headOption
-      val (id, linked, hit) = hits.find(_._3.item == item).getOrElse(hits.head)
-      Some(Named(id, linked, hit, all))
+      val (id, linked, hit) = hits.find(_._3.item == item).getOrElse(first)
+      Named(id, linked, hit, all)
     }
 
   /** What the cluster's catalogue ids name, to take: `Known(None)` for no take, `Unknown` while a question is open — each

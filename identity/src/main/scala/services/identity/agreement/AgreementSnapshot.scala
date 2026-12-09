@@ -26,13 +26,11 @@ private[agreement] final class AgreementSnapshot(sources: Map[VoterFamily, Famil
 
   /** `key`'s one answer in this snapshot: the one held, else `read` now, kept unless another reader kept one first. */
   private def once[A <: AnyRef](key: Any)(read: => A): A = {
-    val prior = held.get(key)
-    if (prior != null) prior.asInstanceOf[A]
-    else {
+    // `held` takes any answer under any key: the one cast, `key` naming what `A` is
+    Option(held.get(key)).getOrElse {
       val now = read
-      val won = held.putIfAbsent(key, now)
-      (if (won == null) now else won).asInstanceOf[A]
-    }
+      Option(held.putIfAbsent(key, now)).getOrElse(now)
+    }.asInstanceOf[A]
   }
 
   /** Each family's answers, as this snapshot holds them. */

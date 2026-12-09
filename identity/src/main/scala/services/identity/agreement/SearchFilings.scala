@@ -65,7 +65,6 @@ final class SearchFilings(val reads: ObservationReads, prime: CandidateQuery => 
     drained(toRelease)(query => if (!stillRead(query)) reads.forget(Question.Candidate(query)))
 
   private def drained(queue: ConcurrentLinkedQueue[CandidateQuery])(each: CandidateQuery => Unit): Unit = {
-    var next = queue.poll()
-    while (next != null) { each(next); next = queue.poll() }
+    Iterator.continually(Option(queue.poll())).takeWhile(_.isDefined).flatten.foreach(each)
   }
 }

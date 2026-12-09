@@ -70,7 +70,7 @@ private[agreement] final class FamilyVerdicts(sourceOf: FamilyAnswers => FamilyR
   /** An apply ended: the verdicts none of the last [[KeptApplies]] applies used are dropped. */
   def applied(): Unit = {
     val now = applies.incrementAndGet()
-    kept.values.removeIf(k => now - k.usedAt.get > KeptApplies)
+    kept.values.removeIf(k => now - k.usedAt.get() > KeptApplies)
     ()
   }
 }

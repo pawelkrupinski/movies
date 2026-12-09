@@ -104,7 +104,7 @@ object Agreement {
 
   private def supported(listings: Seq[Listing], stated: Seq[Listing], group: Seq[FamilyPick], verdicts: Seq[FamilyVerdict], modelVote: Option[SourceRecord],
                         thisYear: Option[Int]): Supported = {
-    val lead    = group.head
+    val lead    = group.headOption.getOrElse(throw new IllegalStateException("each group is the picks of one film, so every film weighed has a taker"))
     val records = group.map(_.record)
     // the model's film is theirs only when none of their own records holds it apart: an undated record sharing its title
     // is no link where a dated one is years off (DE "Archiv Negativ: Turksib": RT's undated page of Turin's 1929 film matched
@@ -402,8 +402,14 @@ object Agreement {
         words.nonEmpty && raw.containsSlice(words) && (kept.isEmpty || words.exists(kept)) }) ||
       // the film's title with a leading article the listing drops — two words after it at least (DE "Camp der
       // Verlorenen", TMDB's "Das Camp der Verlorenen"; "Devil" is not "The Devil")
-      titles.exists { title => val words = TitleContainment.tokens(title); words.sizeIs >= 3 && IdentityMeasures.LeadingArticles(words.head) && ownWords(words.tail) } ||
+      titles.exists(title => afterArticle(title).exists(ownWords)) ||
       titles.exists(namedPieceByPiece(listing.rawTitle, _))
+  }
+
+  /** `title`'s words after the article it leads with, two words at least beside it ("Devil" is not "The Devil"). */
+  private def afterArticle(title: String): Option[Seq[String]] = TitleContainment.tokens(title) match {
+    case article +: rest if rest.sizeIs >= 2 && IdentityMeasures.LeadingArticles(article) => Some(rest)
+    case _                                                                                => None
   }
 
   /** Does `billed` name `title` piece by piece — as many pieces, each of the title's a run of the billed one's words at

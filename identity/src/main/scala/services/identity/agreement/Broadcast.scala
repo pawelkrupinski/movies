@@ -96,7 +96,8 @@ object Broadcast {
       if listings.forall(listing => ListingShape.billsAHouse(listing) && StageRelays.billing(measured(listing), taken).isDefined &&
         !tiedToTaken(listing))
       newer <- newerOf(others, taken, aired, run(first), last)
-    } yield s"it screens from $first, over a year after its record was broadcast ($aired), and ${newer.titled} was broadcast ${newer.released.get}"
+      newerOn <- newer.released
+    } yield s"it screens from $first, over a year after its record was broadcast ($aired), and ${newer.titled} was broadcast $newerOn"
   }
 
   /** The latest of `others` carrying `taken`'s very title, broadcast after it (`aired`) within the relay's run (`from`,
@@ -129,8 +130,8 @@ object Broadcast {
       case Seq()    => Option.when(billing.exists(_.marked))(fitting.filter { case (_, film) => encore(film) }).collect { case Seq(one) => one -> "after the day" }
       case _        => None
     }
-    chosen.map { case ((id, film), when) =>
-      Taken(id, s"screens $when ${film.titled} was broadcast, ${film.released.get}")
+    chosen.flatMap { case ((id, film), when) =>
+      film.released.map(aired => Taken(id, s"screens $when ${film.titled} was broadcast, $aired"))
     }
   }
 

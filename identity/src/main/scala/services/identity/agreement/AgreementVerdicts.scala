@@ -25,7 +25,10 @@ final case class StoredVerdict(id: String, listings: Long, reads: Map[Dependency
                                refused: Option[String] = None) {
   /** This verdict with its receipt held as a [[Receipt]], what a stage keeps a verdict as ([[VerdictIndex]]): the same reads
    *  in the same order, without a hash node and a boxed digest each. Itself when it is held so. */
-  def kept: StoredVerdict = if (reads.isInstanceOf[Receipt]) this else copy(reads = Receipt.of(reads))
+  def kept: StoredVerdict = reads match {
+    case _: Receipt => this
+    case _          => copy(reads = Receipt.of(reads))
+  }
 
   /** This verdict kept, each dependency of its receipt as `canonical` has it ([[Receipt.sharing]]). */
   def sharing(canonical: Dependency => Dependency): StoredVerdict = copy(reads = Receipt.of(reads).sharing(canonical))

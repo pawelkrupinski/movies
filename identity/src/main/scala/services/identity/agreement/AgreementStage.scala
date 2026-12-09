@@ -228,7 +228,7 @@ final class AgreementStage private[agreement] (
   private def decidedAll(resolution: Resolution, listingOf: ListingKey => Option[Listing], pass: AgreementPass): Seq[ResolverDecision] = {
     val decisions = AgreementStage.inContentOrder(resolution.decisions)(pipeline.decide(_, listingOf, pass))
     resolution.decisions.iterator.zip(decisions).foreach { case (model, took) =>
-      if (!(took eq model)) { val key = pass.keys.get(model); if (key != null) pass.keys.put(took, key) }
+      if (!(took eq model)) { Option(pass.keys.get(model)).foreach(key => pass.keys.put(took, key)) }
     }
     decisions
   }
@@ -403,7 +403,7 @@ object AgreementStage {
 
   /** What a TMDB record read again for its day is filed as among the answers' changes ([[AnswerChanges]]):
    *  [[Question.Record]]'s id. */
-  def recordReadId(tmdbId: Int): String = Question.Record(tmdbId).id.get
+  def recordReadId(tmdbId: Int): String = Question.recordId(tmdbId)
   /** The TMDB record a [[recordReadId]] names. */
   def recordOf(id: String): Option[Int] = Question.parse(id).collect { case Question.Record(film) => film }
   /** What TMDB's find of an IMDb id is filed as ([[services.identity.vocabulary.Question.Find]]'s id). */

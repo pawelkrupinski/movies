@@ -235,7 +235,7 @@ object SuspectTakes {
    *  decoration word — and those its own piece holds beside its title. */
   private def wordsAround(pieces: Seq[Piece], start: Int, length: Int, billings: Billings): (Seq[String], Seq[String]) = {
     val ends   = pieces.scanLeft(0)(_ + _.words.size)
-    val placed = pieces.zip(ends.zip(ends.tail))
+    val placed = pieces.zip(ends.zip(ends.drop(1)))
     val (beside, within) = placed.partition { case (_, (from, to)) => to <= start || from >= start + length }
     val rest    = beside.map(_._1).filterNot(p => billings.banner(p) || p.words.exists(DecorationWords.billedAround) || DecorationWords.namesAnEvent(p.words)).flatMap(_.words)
     val inPiece = within.flatMap { case (p, (from, _)) =>
