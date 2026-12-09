@@ -258,8 +258,7 @@ file (`"Dockerfile"`), a classpath resource it opens (`getResourceAsStream("/rou
 the row it wants, `--reads <spec>` what it reads. What a spec opens by a name no literal gives,
 `scripts/ci/lint_reads_trace.py <spec>` sees by running it (each file's access time): it names every file the spec
 opened that its row does not select, and `--suggest` the row its reads want -- run it for a new or widened row. A file a row names runs the `sbt` check by itself (a
-Dockerfile-only or AOT-list-only push ran none; a pattern selects its spec only when the check runs anyway), and a scraper change selects `AotClassListSpec` (a new class there,
-a new source or an anonymous one, must be in the worker's AOT list): a missing entry fails locally in seconds.
+Dockerfile-only or AOT-list-only push ran none; a pattern selects its spec only when the check runs anyway), and a new scraper class needs no AOT-list entry (the image's training adds every `services.cinemas` class its jars carry, `ClassArchiveTraining.ScraperPackage`; 136 list commits and 15 landing refusals in 30 days before).
 
 ## Stage 2b: the waiting batch, while main is red
 

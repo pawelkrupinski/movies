@@ -122,15 +122,10 @@ check "...selecting JdkVersionParitySpec and the image specs" "yes yes yes" \
   "$(has "$out" repochecks:deploy.JdkVersionParitySpec) $(has "$out" repochecks:deploy.CiImageMirrorSpec) $(has "$out" repochecks:deploy.ImagePathGateSpec)"
 out="$(lints .github/actions/setup-buildx/action.yml Dockerfile infra/flake.lock infra/nix/modules/roles/mongodb.nix scripts/ci/start-mongo-replset.sh scripts/convergence-local.sh scripts/run-script-tests)"
 check "...and the bump's own paths (251bbc29a) select JdkVersionParitySpec" "yes" "$(has "$out" repochecks:deploy.JdkVersionParitySpec)"
-# Main #2601: 2721992e8 added MitchellTheatresClient, whose `collect { case ... }` compiles to an anonymous class the AOT
-# list lacked. A scraper change (a new source, or a new anonymous or inner class in a changed one) selects the list's spec.
-out="$(lints scrapers/src/main/scala/services/cinemas/CinemaScraperCatalog.scala scrapers/src/main/scala/services/cinemas/us/MitchellTheatresClient.scala \
-  scrapers/src/main/scala/services/cinemas/us/UsIndependentVenues.scala scrapers/src/test/scala/clients/CinemaScraperCatalogSpec.scala \
-  scrapers/src/test/scala/clients/mitchelltheatres/MitchellTheatresClientSpec.scala scrapers/src/test/scala/clients/tools/WriteMitchellTheatres.scala \
-  test/resources/fixtures/mitchelltheatres/www.southgate6.com/index worker/src/main/resources/aot-classes.txt)"
-check "#2601: 2721992e8's paths select AotClassListSpec" "yes" "$(has "$out" worker:tools.AotClassListSpec)"
-check "...as does a new scraper source alone, and the list alone" "yes yes" \
+# Main #2601 (a scraper's anonymous class the AOT list lacked) once selected the list's spec for every scraper change; the
+# image's training now adds every services.cinemas class itself (ClassArchiveTraining.ScraperPackage), so only the list selects it.
+check "a scraper change no longer selects AotClassListSpec, the list alone does" "no yes" \
   "$(has "$(lints scrapers/src/main/scala/services/cinemas/de/NewKinoClient.scala)" worker:tools.AotClassListSpec) $(has "$(lints worker/src/main/resources/aot-classes.txt)" worker:tools.AotClassListSpec)"
-check "...but a worker-only change does not (the spec checks the scrapers' classes)" "no" \
+check "...but a worker-only change does not " "no" \
   "$(has "$(lints worker/src/main/scala/services/A.scala)" worker:tools.AotClassListSpec)"
 spec_summary
