@@ -5,14 +5,13 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{AgeRating, ListingPageScraper, SlotsToMovies, SynopsisProse, ScrapeImages, ScraperParse}
 import services.titles.FormatTags
-import tools.HttpFetch
+import tools.{HttpFetch, TimeValue}
 
 /**
  * Kino Łuków (Łukowski Ośrodek Kultury). The venue's own WordPress site replaced
@@ -82,7 +81,7 @@ object KinoLukowClient {
   }
 
   private def showtime(slot: Element): Option[Showtime] =
-    Try(LocalDateTime.parse(slot.attr("data-at").trim, SlotAt)).toOption.map { at =>
+    TimeValue.of(LocalDateTime.parse(slot.attr("data-at").trim, SlotAt)).map { at =>
       Showtime(
         dateTime   = at,
         bookingUrl = Option(slot.selectFirst("a.kino-slot-link")).map(_.attr("abs:href")).filter(_.nonEmpty),

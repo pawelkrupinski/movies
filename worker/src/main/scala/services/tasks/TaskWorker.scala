@@ -271,7 +271,10 @@ object TaskWorker {
    *  film, and must not conclude it. Read by the TMDB side's writes (`services.corpus.MovieService`) and the IMDb id
    *  resolver's retries (`services.enrichment.ImdbIdRetryPolicy.definitive`). */
   def failedDefinitively(failure: Throwable): Boolean =
-    tools.ReadOutcome.isAbsent(failure) || isDeterministic(failure) || failure.isInstanceOf[java.io.FileNotFoundException]
+    failure match {
+      case _: java.io.FileNotFoundException => true
+      case _                                => tools.ReadOutcome.isAbsent(failure) || isDeterministic(failure)
+    }
 
   /** How many worker threads the pool runs by default.
    *

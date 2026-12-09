@@ -3,11 +3,11 @@ package services.cinemas.common
 import java.time.LocalDateTime
 import java.util.Locale
 
-import scala.util.Try
 
 import models.*
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
+import tools.TimeValue
 
 /** One `/_/showtimes/theater-<id>/d-<date>/p-<n>/` JSON page of a Webedia site ([[WebediaShowtimesClient]]) read
  *  into its films, their showtimes and each showtime's format tokens. */
@@ -200,7 +200,7 @@ object WebediaShowtimesPage {
     }.getOrElse(market.dubbedToken)
 
   private def parseLocalDateTime(s: String): Option[LocalDateTime] =
-    Try(LocalDateTime.parse(s.trim)).toOption
+    TimeValue.of(LocalDateTime.parse(s.trim))
 
   /** German "1 Std. 56 Min." → 116, Spanish "1h 56min" → 116, "56 Min." → 56.
    *  `None` when neither part is present.

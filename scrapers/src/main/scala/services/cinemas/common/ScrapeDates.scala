@@ -5,6 +5,7 @@ import java.time.{LocalDate, LocalDateTime, LocalTime, MonthDay, Period}
 import java.util.Locale
 
 import scala.util.Try
+import tools.TimeValue
 
 /** Dates as the cinema pages print them: Polish and English month names, numeric and day-month spellings, and the year a yearless date belongs to. */
 private[cinemas] object ScrapeDates {
@@ -167,7 +168,7 @@ private[cinemas] object ScrapeDates {
   /** A page's numeric day and month as a `MonthDay` for [[upcomingDate]] / [[upcomingMonthDate]],
     * `None` when no year has that day (a "31.04"). Every yearless page date goes through those
     * two — never a year rule of a client's own (`NoHandRolledYearInferenceSpec`). */
-  def monthDay(day: Int, month: Int): Option[MonthDay] = Try(MonthDay.of(month, day)).toOption
+  def monthDay(day: Int, month: Int): Option[MonthDay] = TimeValue.of(MonthDay.of(month, day))
 
   /** Every calendar day from `from` to `to` inclusive, at `time` — the
     * "screens daily HH:MM from DD.MM.YYYY to DD.MM.YYYY" shape several small

@@ -138,7 +138,7 @@ object MongoFallbackStore {
 
   private def eventFromString(s: String): Option[FallbackEvent] =
     s.split(Sep, 3) match {
-      case Array(ms, event, reason) => Try(ms.toLong).toOption.map(m => FallbackEvent(Instant.ofEpochMilli(m), event, reason))
+      case Array(ms, event, reason) => ms.toLongOption.map(m => FallbackEvent(Instant.ofEpochMilli(m), event, reason))
       case _                        => None
     }
 

@@ -3,7 +3,6 @@ package services.cinemas.uk
 import java.time.LocalDate
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -69,7 +68,7 @@ object ScottCinemasParser {
         format     = link.select(".perf_icons img[data-key]").asScala.toSeq.flatMap(icon => Formats.get(icon.attr("data-key"))).toList))
 
   private def runtime(link: Element): Option[Int] =
-    fact(link, "Running Time").flatMap(Minutes.findFirstMatchIn(_)).flatMap(m => Try(m.group(1).toInt).toOption).filter(_ > 0)
+    fact(link, "Running Time").flatMap(Minutes.findFirstMatchIn(_)).flatMap(m => m.group(1).toIntOption).filter(_ > 0)
 
   /** A tooltip fact ("Screen: 2"). */
   private def fact(link: Element, label: String): Option[String] =

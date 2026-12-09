@@ -3,14 +3,13 @@ package services.cinemas.pl
 import java.time.format.DateTimeFormatter
 import java.time.{LocalDate, LocalDateTime}
 
-import scala.util.Try
 
 import models.*
 import play.api.libs.json.{JsObject, Json}
 import services.cinemas.common.ScrapeDates
 import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.{ListingLedger, ScrapedSlot, ScrapeHorizon, SingleSiteScraper, SlotsToMovies}
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * The cinema run by Janowski Ośrodek Kultury (JOK), Janów Lubelski. It's a
@@ -71,8 +70,8 @@ object KinoJOKClient {
     val range = for {
       startStr <- (ev \ "start_date").asOpt[String]
       endStr   <- (ev \ "end_date").asOpt[String]
-      start    <- Try(LocalDateTime.parse(startStr, DateTimeFmt)).toOption
-      end      <- Try(LocalDateTime.parse(endStr, DateTimeFmt)).toOption
+      start    <- TimeValue.of(LocalDateTime.parse(startStr, DateTimeFmt))
+      end      <- TimeValue.of(LocalDateTime.parse(endStr, DateTimeFmt))
     } yield ScrapeDates.dailyRange(start.toLocalDate, end.toLocalDate, start.toLocalTime)
 
     for {

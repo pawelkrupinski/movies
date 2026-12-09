@@ -3,11 +3,11 @@ package services.cinemas.uk
 import java.time.{LocalDate, OffsetDateTime}
 import java.util.Locale
 
-import scala.util.Try
 
 import models.*
 import play.api.libs.json.*
 import services.cinemas.common.AgeRating
+import tools.TimeValue
 
 /**
  * Pure parsers for a Vista chain's `ocapi/v1` JSON (Odeon's `WSVistaWebClient`, Curzon's `digital-api`) — kept out of
@@ -45,7 +45,7 @@ class VistaParser(val chain: VistaChain) {
     arrayAt(Json.parse(json) \ "filmScreeningDates")
       .filter(namesSite(_, siteId))
       .flatMap(d => (d \ "businessDate").asOpt[String])
-      .flatMap(s => Try(LocalDate.parse(s)).toOption)
+      .flatMap(s => TimeValue.of(LocalDate.parse(s)))
       .distinct.sorted.toSeq
 
   private def namesSite(date: JsValue, siteId: String): Boolean =
@@ -72,7 +72,7 @@ class VistaParser(val chain: VistaChain) {
       film     <- related.films.get(filmId)
       title    <- (film \ "title" \ "text").asOpt[String].map(_.trim).filter(_.nonEmpty)
       startsAt <- (st \ "schedule" \ "startsAt").asOpt[String]
-      when     <- Try(OffsetDateTime.parse(startsAt).toLocalDateTime).toOption
+      when     <- TimeValue.of(OffsetDateTime.parse(startsAt).toLocalDateTime)
     } yield {
       // Release year deliberately NOT taken from `film.releaseDate`: it is the chain's own release of the
       // film, a re-release's included, so trusting it would misfile classics. It bounds the film's year
@@ -112,7 +112,7 @@ class VistaParser(val chain: VistaChain) {
         title          = head.title,
         runtimeMinutes = (film \ "runtimeInMinutes").asOpt[Int].filter(_ > 0),
         genres         = related.filmGenres(film),
-        releaseYearUpperBound = (film \ "releaseDate").asOpt[String].flatMap(date => Try(LocalDate.parse(date.take(10)).getYear).toOption)
+        releaseYearUpperBound = (film \ "releaseDate").asOpt[String].flatMap(date => TimeValue.of(LocalDate.parse(date.take(10)).getYear))
       ),
       cinema      = cinema,
       posterUrl   = Some(posterUrl(head.filmId)),

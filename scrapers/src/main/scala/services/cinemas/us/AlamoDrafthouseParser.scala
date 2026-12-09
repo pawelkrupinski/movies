@@ -3,7 +3,6 @@ package services.cinemas.us
 import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
-import scala.util.Try
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import org.jsoup.Jsoup
@@ -11,6 +10,7 @@ import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{FilmDetail, ReReleaseBilling}
+import tools.TimeValue
 
 /**
  * Pure JSON → `CinemaMovie` transformation for Alamo Drafthouse's own schedule
@@ -161,7 +161,7 @@ object AlamoDrafthouseParser {
    *  older date is the film's own whatever the billing, and 1900-01-01 is Alamo's
    *  "no date". */
   def releaseYear(date: Option[String], title: String, headline: Option[String], today: LocalDate): Option[Int] =
-    date.flatMap(d => Try(LocalDate.parse(d.take(10))).toOption)
+    date.flatMap(d => TimeValue.of(LocalDate.parse(d.take(10))))
       .filter(_.getYear > NoDateYear)
       .filterNot(d => ReReleaseBilling.recent(d, today) && ReReleaseBilling.bills(title + " " + headline.getOrElse("")))
       .map(_.getYear)
@@ -220,7 +220,7 @@ object AlamoDrafthouseParser {
     // `showTimeUtc` would need the venue's zone applied back to say the same
     // thing.
     (session \ "showTimeClt").asOpt[String]
-      .flatMap(s => Try(LocalDateTime.parse(s.trim)).toOption)
+      .flatMap(s => TimeValue.of(LocalDateTime.parse(s.trim)))
       .map { dateTime =>
         Showtime(
           dateTime   = dateTime,

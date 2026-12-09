@@ -4,7 +4,6 @@ import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -112,7 +111,7 @@ object MuranowClient {
     for {
       dStr  <- Option(day.selectFirst("span.cell-date-header__day-num")).map(_.text.trim)
       mName <- Option(day.selectFirst("span.cell-date-header__day-month")).map(_.text.trim.toLowerCase(Locale.ROOT))
-      d     <- Try(dStr.toInt).toOption
+      d     <- dStr.toIntOption
       m     <- ScrapeDates.polishMonth(mName)
     } yield java.time.LocalDate.of(headerYear, m, d)
 

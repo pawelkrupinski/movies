@@ -3,14 +3,13 @@ package services.cinemas.pl
 import java.time.LocalDateTime
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeImages, SingleSiteScraper}
 import services.cinemas.common.{OnlyMovieEventsFilter, SlotsToMovies}
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Kino Zacisze (Piekary Śląskie). Its repertoire lives on the venue's own
@@ -108,7 +107,7 @@ object KinoZaciszeClient {
       block.select("ul.show-times span.time").asScala.toSeq.flatMap { span =>
         for {
           time <- ScrapeClock.parseHHmm(span.text)
-          dt   <- Try(LocalDateTime.of(year, month, dom, time.getHour, time.getMinute)).toOption
+          dt   <- TimeValue.of(LocalDateTime.of(year, month, dom, time.getHour, time.getMinute))
         } yield RawSlot(
           title    = title,
           year     = parsedYear,

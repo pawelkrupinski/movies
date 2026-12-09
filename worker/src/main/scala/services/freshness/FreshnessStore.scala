@@ -309,6 +309,12 @@ object MongoFreshnessStore {
    *  wedge scraping forever (the reaper's per-tick cap bounds any residual burst) —
    *  and `loadRest` always runs. `sleep` is injectable so tests don't block. Pure
    *  orchestration so the retry/ordering is testable without a live Mongo. */
+  private val logger = play.api.Logger(classOf[MongoFreshnessStore])
+
+  /** One scrape-stamp load: whether it completed; one that threw is logged at WARN and retried by the caller. */
+  private def scrapeLoaded(loadScrape: () => Boolean, attempt: Int): Boolean =
+    tools.WarnedRead.option(logger, s"Freshness scrape hydrate (attempt $attempt)")(loadScrape()).getOrElse(false)
+
   def hydrateInPhases(
     loadScrape:        () => Boolean,
     scrapeReady:       Promise[Unit],
@@ -323,11 +329,11 @@ object MongoFreshnessStore {
   ): Unit =
     try {
       var attempt = 1
-      var loaded  = Try(loadScrape()).getOrElse(false)
+      var loaded  = scrapeLoaded(loadScrape, attempt)
       while (!loaded && attempt < maxScrapeAttempts) {
         sleep(retryDelay)
         attempt += 1
-        loaded = Try(loadScrape()).getOrElse(false)
+        loaded = scrapeLoaded(loadScrape, attempt)
       }
     } finally { scrapeReady.trySuccess(()); try loadRest() finally restReady.trySuccess(()) }
 }

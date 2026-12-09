@@ -134,8 +134,8 @@ class KinoMuzaClient(http: HttpFetch, today: => LocalDate,
       val infoText = info.map(_.text()).getOrElse("")
       CinemaMovie(
         movie     = Movie(title,
-          RuntimePat.findFirstMatchIn(infoText).flatMap(m => Try(m.group(1).toInt).toOption),
-          YearPat.findAllMatchIn(infoText).flatMap(m => Try(m.group(1).toInt).toOption).toSeq.headOption,
+          RuntimePat.findFirstMatchIn(infoText).flatMap(m => m.group(1).toIntOption),
+          YearPat.findAllMatchIn(infoText).flatMap(m => m.group(1).toIntOption).toSeq.headOption,
           countries = countries, rawTitle = rawTitle),
         cinema    = KinoMuza,
         // The listing page only carries a landscape-cropped thumbnail; the

@@ -80,7 +80,7 @@ object PosterDownload {
    *  specific host wins. */
   def routed(direct: PosterDownload, byHost: Map[String, PosterDownload]): PosterDownload = new PosterDownload {
     def fetch(url: String): Either[String, Path] =
-      Try(URI.create(url).getHost).toOption.flatMap(Option(_)).map(_.toLowerCase(Locale.ROOT))
+      tools.UrlHost.of(url)
         .flatMap(host => Iterator.iterate(host)(_.dropWhile(_ != '.').drop(1)).takeWhile(_.contains('.')).flatMap(byHost.get).nextOption())
         .getOrElse(direct).fetch(url)
   }
@@ -452,7 +452,7 @@ class ShareCardPosters(store: ShareCardStore, download: PosterDownload, shrinker
 
   /** The film, the host and why — what `poster_fetch_total{reason}` counts but cannot name. */
   private def logFailure(filmId: String, url: String, reason: String): Unit = {
-    val host = Try(URI.create(url).getHost).toOption.flatMap(Option(_)).getOrElse("?")
+    val host = tools.UrlHost.of(url).getOrElse("?")
     val line = s"share card: poster for $filmId from $host failed: $reason"
     if (failureLog.admit().isDefined) logger.info(line) else logger.debug(line)
   }

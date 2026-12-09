@@ -3,12 +3,12 @@ package services.cinemas.es
 import java.time.{LocalDate, LocalDateTime, LocalTime}
 import java.util.Locale
 
-import scala.util.Try
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse
 import services.cinemas.es.SpanishFeedText.{certificate, field}
+import tools.{JsonText, TimeValue}
 
 /**
  * Pure JSON → `CinemaMovie` transformation for an Ocine venue's own ticketing
@@ -40,7 +40,7 @@ object OcineParser {
    *  so the client can fail the scrape rather than read an error page as "the
    *  venue shows nothing". An empty array is a genuinely empty venue. */
   def filmIds(json: String): Option[Seq[String]] = {
-    val root = Try(Json.parse(json)).getOrElse(JsNull)
+    val root = JsonText.parsed(json).getOrElse(JsNull)
     (root \ "pelicules").asOpt[Seq[JsValue]].map { running =>
       val others = Seq("estrenes", "anticipades").flatMap(k => (root \ k).asOpt[Seq[JsValue]].getOrElse(Nil))
       (running ++ others).flatMap(p => (p \ "id").asOpt[Long]).distinct.map(_.toString)
@@ -101,8 +101,8 @@ object OcineParser {
    *  session's `planificacio`) it was entered for. */
   private def session(s: JsValue, baseUrl: String, format: List[String]): Option[Showtime] =
     for {
-      date <- (s \ "data").asOpt[String].flatMap(d => Try(LocalDate.parse(d)).toOption)
-      time <- (s \ "hora").asOpt[String].flatMap(h => Try(LocalTime.parse(h)).toOption)
+      date <- (s \ "data").asOpt[String].flatMap(d => TimeValue.of(LocalDate.parse(d)))
+      time <- (s \ "hora").asOpt[String].flatMap(h => TimeValue.of(LocalTime.parse(h)))
     } yield Showtime(
       LocalDateTime.of(date, time),
       (s \ "planificacio").asOpt[Long].map(plan => s"$baseUrl/?plan=$plan&extern=1&idioma=es"),

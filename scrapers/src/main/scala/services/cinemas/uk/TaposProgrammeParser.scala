@@ -5,7 +5,6 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -78,7 +77,7 @@ object TaposProgrammeParser {
     Day.findFirstMatchIn(heading).flatMap { m =>
       for {
         month <- Month.values.find(_.getDisplayName(TextStyle.FULL, Locale.ENGLISH).equalsIgnoreCase(m.group(2)))
-        day   <- Try(m.group(3).toInt).toOption
+        day   <- m.group(3).toIntOption
         date  <- ScrapeDates.monthDay(day, month.getValue).flatMap(ScrapeDates.upcomingDate(_, today)) if date.getDayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH).equalsIgnoreCase(m.group(1))
       } yield date
     }

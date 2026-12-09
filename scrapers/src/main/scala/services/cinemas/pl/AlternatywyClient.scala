@@ -5,7 +5,6 @@ import java.util.Locale
 
 import scala.collection.mutable
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -103,7 +102,7 @@ class AlternatywyClient(
     val title    = cleanTitle(rawTitle, titles)
     if (title.isEmpty) return None
     for {
-      day        <- Try(dayStr.toInt).toOption
+      day        <- dayStr.toIntOption
       month      <- ScrapeDates.PolishMonths.get(monthStr.trim.toLowerCase(Locale.ROOT))
       time       <- TimePat.findFirstMatchIn(timeStr.trim).flatMap(ScrapeClock.clockAt(_, 1))
       date       <- ScrapeDates.monthDay(day, month).flatMap(ScrapeDates.upcomingDate(_, today, Period.ofWeeks(1)))

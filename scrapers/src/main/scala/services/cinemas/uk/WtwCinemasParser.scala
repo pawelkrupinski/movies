@@ -5,7 +5,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -13,6 +12,7 @@ import org.jsoup.nodes.Element
 import play.api.libs.json.Json
 import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
+import tools.TimeValue
 
 /**
  * Pure parser for a WTW Cinemas venue (`wtwcinemas.co.uk/<town>/`: WordPress with the Jacro cinema plugin on Tapos
@@ -50,7 +50,7 @@ object WtwCinemasParser {
       val blurb = Option(card.selectFirst("div.poster-text p")).map(_.text.collapsedSpaces).filter(_.nonEmpty)
       val cut   = blurb.filter(_.endsWith("..."))   // the card cuts a long synopsis at ~170 characters
       CinemaMovie(
-        movie     = Movie(title = title, runtimeMinutes = info(card, "Running Time").flatMap(Minutes.findFirstMatchIn(_)).flatMap(m => Try(m.group(1).toInt).toOption).filter(_ > 0)),
+        movie     = Movie(title = title, runtimeMinutes = info(card, "Running Time").flatMap(Minutes.findFirstMatchIn(_)).flatMap(m => m.group(1).toIntOption).filter(_ > 0)),
         cinema    = cinema,
         posterUrl = Option(card.selectFirst("img.poster-img[src]")).map(_.attr("src")).filter(_.nonEmpty),
         filmUrl   = Option(card.selectFirst("a.poster-img[href]")).map(_.attr("abs:href")).filter(_.nonEmpty),
@@ -69,7 +69,7 @@ object WtwCinemasParser {
     }._2
 
   private def dayOf(label: Element): Option[LocalDate] =
-    Try(LocalDate.parse(label.ownText.collapsedSpaces, DayFormat)).toOption
+    TimeValue.of(LocalDate.parse(label.ownText.collapsedSpaces, DayFormat))
 
   /** A screening: none once passed (`past_performance`); a sold-out or otherwise unbookable one is listed without its booking page. */
   private def screening(perf: Element, day: LocalDate): Option[Showtime] =

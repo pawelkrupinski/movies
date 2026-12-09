@@ -2,12 +2,11 @@ package services.cinemas.pl
 
 import java.time.LocalDate
 
-import scala.util.Try
 
 import play.api.libs.json.{JsObject, Json}
 import services.identity.agreement.Showing
 import services.identity.vocabulary.ScreeningDays
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * A Polish venue's programme as Filmweb lists it — every film it screens over Filmweb's window, by Filmweb's film id,
@@ -61,7 +60,7 @@ object FilmwebProgrammes {
   /** `{"filmDates":{"10085635":["2026-10-07"],…}, …}` as each film's days, sorted by film id. A body that is not JSON throws. */
   def parseProgramme(json: String): Seq[Showing] =
     (Json.parse(json) \ "filmDates").asOpt[JsObject].toSeq.flatMap(_.fields).flatMap { case (film, days) =>
-      days.asOpt[Seq[String]].map(ds => Showing(film, ScreeningDays.of(ds.flatMap(d => Try(LocalDate.parse(d)).toOption))))
+      days.asOpt[Seq[String]].map(ds => Showing(film, ScreeningDays.of(ds.flatMap(d => TimeValue.of(LocalDate.parse(d))))))
     }.filterNot(_.days.isEmpty).sortBy(_.film)
 
   /** Several programmes as one: each film once, with every day any lists it on. */

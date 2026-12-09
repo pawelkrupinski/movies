@@ -5,10 +5,11 @@ import java.util.concurrent.{CompletableFuture, ConcurrentHashMap}
 /**
  * One read per key at a time: an ask that finds its key being read waits for that read's answer, AS ANSWERED, instead of
  * making its own. A read that threw completes the waiters with `ifThrown` (the caller's "unknown"), and the throw
- * goes to the asker that made the read. With `keepAnswers` the answer stays for every later ask of the key (a round made
- * for one use, that owes one read per key); without it the key is free again once its read ends.
+ * goes to the asker that made the read. [[KeyedFlight.Answers.Kept]]: the answer stays for every later ask of the key (a
+ * round made for one use, that owes one read per key); [[KeyedFlight.Answers.Freed]]: the key is free again once its
+ * read ends.
  */
-final class KeyedFlight[K, V](ifThrown: V, keepAnswers: Boolean) {
+final class KeyedFlight[K, V](ifThrown: V, answers: KeyedFlight.Answers) {
   private val flights = new ConcurrentHashMap[K, CompletableFuture[V]]()
 
   def once(key: K)(read: => V): V = {
@@ -16,6 +17,17 @@ final class KeyedFlight[K, V](ifThrown: V, keepAnswers: Boolean) {
     val running = flights.putIfAbsent(key, mine)
     if (running ne null) running.join()
     else try { val answer = read; mine.complete(answer); answer }
-    finally { mine.complete(ifThrown); if (!keepAnswers) flights.remove(key, mine) }
+    finally {
+      mine.complete(ifThrown)
+      answers match {
+        case KeyedFlight.Answers.Freed => flights.remove(key, mine)
+        case KeyedFlight.Answers.Kept  => ()
+      }
+    }
   }
+}
+
+object KeyedFlight {
+  /** What becomes of a key's answer once its read ends: kept for every later ask, or freed for a fresh read. */
+  enum Answers { case Kept, Freed }
 }

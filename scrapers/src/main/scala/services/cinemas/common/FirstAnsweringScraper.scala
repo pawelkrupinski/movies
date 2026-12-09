@@ -41,7 +41,8 @@ object FirstAnsweringScraper {
     val seen = passedOver.toVector
     rest.nextOption().orElse(seen.collectFirst { case answered @ (Success(_), _) => answered }) match {
       case Some((attempt, reads)) => attempt.map(_ -> reads).toEither
-      case None                   => Left(seen.collectFirst { case (Failure(error), _) => error }.get)
+      case None                   =>
+        Left(seen.collectFirst { case (Failure(error), _) => error }.getOrElse(new IllegalStateException("no source was asked")))
     }
   }
 }

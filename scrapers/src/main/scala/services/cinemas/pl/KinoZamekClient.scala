@@ -12,7 +12,7 @@ import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, Scraper
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{OnlyMovieEventsFilter, ListingPages}
 import tools.Whitespace.collapsedSpaces
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Kino Zamek — the cinema screen of the Zamek Książąt Pomorskich (Castle of the
@@ -252,7 +252,7 @@ object KinoZamekClient {
     dated.find(d => d.getDayOfMonth == day && d.getMonthValue == month)
       .orElse {
         Seq(today.getYear - 1, today.getYear, today.getYear + 1)
-          .flatMap(year => Try(LocalDate.of(year, month, day)).toOption)
+          .flatMap(year => TimeValue.of(LocalDate.of(year, month, day)))
           .minByOption(candidate => math.abs(candidate.toEpochDay - today.toEpochDay))
       }
 

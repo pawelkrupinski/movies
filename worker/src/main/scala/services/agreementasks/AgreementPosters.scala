@@ -45,7 +45,7 @@ final class PosterAnswerStore(answers: FamilyAnswerStore, clock: Clock, released
       val d = new BsonDocument("hashes", if (posters.isEmpty) BsonNull() else BsonArray.fromIterable(posters.map(p => BsonInt64(p.hash.bits))))
       // a venue's poster is filed under its URL already
       // and the cap they were chosen under: TMDB may keep more than a cap's worth, read once the cap is raised ([[cut]])
-      if (question.isInstanceOf[PosterQuestion.Film] && posters.nonEmpty)
+      if (isFilm(question) && posters.nonEmpty)
         d.append(PosterAnswers.Paths, PosterAnswers.pathsValue(posters.map(_.path))).append(Cap, BsonInt32(PosterEvidence.FilmPosters))
       question match {
         case PosterQuestion.Film(tmdbId) if young(tmdbId) => d.append(Young, org.bson.BsonBoolean.TRUE)
@@ -80,10 +80,15 @@ final class PosterAnswerStore(answers: FamilyAnswerStore, clock: Clock, released
    *  for a venue poster with no hash: one given up on, or one filed so before a failed read was told from data (prod PL
    *  2026-10-06: all 226 biletyna.pl posters, refused by the origin, filed as "no poster" with no unread mark, for a
    *  year)? */
+  private def isFilm(question: PosterQuestion): Boolean = question match {
+    case _: PosterQuestion.Film  => true
+    case _: PosterQuestion.Venue => false
+  }
+
   def wanted(question: PosterQuestion): Boolean = document(idOf(question)).forall { d =>
-    val unreadVenue = isUnread(d) || (question.isInstanceOf[PosterQuestion.Venue] && hashesOf(d).isEmpty)
+    val unreadVenue = isUnread(d) || (!isFilm(question) && hashesOf(d).isEmpty)
     val age         = if (unreadVenue) QuestionPolicies.PosterUnreadAge else QuestionPolicies.PosterAge
-    TmdbStore.olderThan(d, age, clock) || (question.isInstanceOf[PosterQuestion.Film] && (cut(d) ||
+    TmdbStore.olderThan(d, age, clock) || (isFilm(question) && (cut(d) ||
       (d.getBoolean(Young, org.bson.BsonBoolean.FALSE).getValue && TmdbStore.olderThan(d, QuestionPolicies.YoungPosterAge, clock))))
   }
 

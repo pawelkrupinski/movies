@@ -8,7 +8,7 @@ import javax.crypto.spec.SecretKeySpec
 
 import scala.util.Try
 
-import play.api.libs.json.Json
+import tools.JsonText
 
 /**
  * A verified Facebook `signed_request` payload. Today we only read
@@ -44,7 +44,7 @@ object FacebookSignedRequest {
           _            <- Either.cond(MessageDigest.isEqual(expectedSig, actualSig), (),
                             "signed_request signature mismatch")
           payloadBytes <- decode(encodedPayload).toRight("signed_request payload is not base64url")
-          json         <- Try(Json.parse(payloadBytes)).toOption.toRight("signed_request payload is not JSON")
+          json         <- JsonText.parsed(payloadBytes).toRight("signed_request payload is not JSON")
           algo          = (json \ "algorithm").asOpt[String].getOrElse("")
           _            <- Either.cond(algo.equalsIgnoreCase(Algorithm), (),
                             s"signed_request has unexpected algorithm: $algo")

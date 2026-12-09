@@ -183,8 +183,9 @@ object Safety {
 
   /** Whether a selection is the function of an application (`x.get()`, `m.get(key)`): a call with an argument list. */
   private def applied(s: Term.Select): Boolean = s.parent.exists {
-    case a: Term.Apply => a.fun eq s
-    case _             => false
+    case a: Term.Apply     => a.fun eq s
+    case t: Term.ApplyType => t.parent.exists { case a: Term.Apply => a.fun eq t; case _ => false } // `doc.get[BsonString]("host")`
+    case _                 => false
   }
 
   // ── 3 and 4. signatures ──

@@ -75,7 +75,7 @@ object KinoParczewClient {
       CinemaMovie(
         movie     = Movie(
           title          = ScraperParse.sentenceCase(rawTitle),
-          runtimeMinutes = fields.get("długość").flatMap(e => """\d+""".r.findFirstIn(e.text)).flatMap(n => Try(n.toInt).toOption),
+          runtimeMinutes = fields.get("długość").flatMap(e => """\d+""".r.findFirstIn(e.text)).flatMap(n => n.toIntOption),
           countries      = fields.get("kraj produkcji").map(liTextsOf).getOrElse(Seq.empty),
           genres         = fields.get("gatunek").map(liTextsOf).getOrElse(Seq.empty)
         ),

@@ -4,7 +4,6 @@ import java.time.{LocalDate, LocalDateTime}
 import java.time.format.DateTimeFormatter
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -12,6 +11,7 @@ import org.jsoup.nodes.Document
 import play.api.libs.json.*
 import services.cinemas.common.{AgeRating, BookedScreening, ScrapeClock, ScrapeHorizon, ScraperParse, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
+import tools.TimeValue
 
 /**
  * Pure reading of The Capitol Horsham's own site (`thecapitolhorsham.com`, a WordPress theatre and cinema, captured 2026-12-04):
@@ -43,7 +43,7 @@ object CapitolHorshamParser {
     val doc   = Jsoup.parse(page, url)
     val slots = for {
       row  <- doc.select("div#book-tickets div.row").asScala.toSeq
-      day  <- row.select("p").asScala.headOption.flatMap(p => Try(LocalDate.parse(p.text.trim.split(' ').last, DayFormat)).toOption).toSeq if ScrapeHorizon.includes(today)(day)
+      day  <- row.select("p").asScala.headOption.flatMap(p => TimeValue.of(LocalDate.parse(p.text.trim.split(' ').last, DayFormat))).toSeq if ScrapeHorizon.includes(today)(day)
       link <- row.select("a[href*=book-tickets]").asScala
       time <- ScrapeClock.meridiemClockIn(link.ownText).toSeq
     } yield Slot(day.atTime(time), Some(link.attr("abs:href")), Option(link.selectFirst("small")).map(_.text.trim).filter(_.nonEmpty).toList)

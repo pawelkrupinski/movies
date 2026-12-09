@@ -814,6 +814,7 @@ models.SeparateRuns	data
 models.Showtime	collaborator
 models.ShowtimeJson	data
 models.ShowtimePool	collaborator
+models.ShowtimeReading	data
 models.ShowtimesDigest	collaborator
 models.SlotFields	collaborator
 models.SlugRedirect	data
@@ -2854,6 +2855,7 @@ tools.JsonLdBlocks	data
 tools.JsonLdNodes	data
 tools.JsonLineEncoder	collaborator
 tools.JsonScalars	data
+tools.JsonText	data
 tools.KeyCodec	collaborator
 tools.KeyedStore	collaborator
 tools.KeysetScan	collaborator
@@ -2961,6 +2963,7 @@ tools.ThreadPools	collaborator
 tools.ThrottledHttpFetch	collaborator
 tools.TickRecorder	collaborator
 tools.TickRun	data
+tools.TimeValue	data
 tools.TlsTrust	collaborator
 tools.TtlIndexDecision	collaborator
 tools.TtlIndexMismatches	collaborator
@@ -2971,6 +2974,7 @@ tools.UnresolvedHost	data
 tools.UrlHost	data
 tools.Versioned	data
 tools.VersionedWrite	data
+tools.WarnedRead	collaborator
 tools.WhenFull	collaborator
 tools.Whitespace	data
 tools.concurrent.AtomicState	data

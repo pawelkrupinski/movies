@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.LocalDateTime
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import models.CountryNames
@@ -58,8 +57,8 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
     """(?i)Czas trwania:\s*(?:(\d+)\s*godzin\w*)?\s*(?:i\s*)?(?:(\d+)\s*minut\w*)?""".r
   private def runtimeFromProse(text: String): Option[Int] =
     ProseDurationPat.findFirstMatchIn(text).flatMap { m =>
-      val hours = Option(m.group(1)).flatMap(s => Try(s.toInt).toOption).getOrElse(0)
-      val mins  = Option(m.group(2)).flatMap(s => Try(s.toInt).toOption).getOrElse(0)
+      val hours = Option(m.group(1)).flatMap(s => s.toIntOption).getOrElse(0)
+      val mins  = Option(m.group(2)).flatMap(s => s.toIntOption).getOrElse(0)
       Some(hours * 60 + mins).filter(n => n >= 30 && n <= 300)
     }
 
@@ -132,8 +131,8 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
       FilmMeta(
         director    = directorParts.filter(_.nonEmpty),
         countries   = countryParts,
-        releaseYear = Try(m.group(2).toInt).toOption,
-        runtime     = Try(m.group(3).toInt).toOption.filter(n => n >= 30 && n <= 300),
+        releaseYear = m.group(2).toIntOption,
+        runtime     = m.group(3).toIntOption.filter(n => n >= 30 && n <= 300),
         genres      = genres,
         trailerUrl  = trailer
       )

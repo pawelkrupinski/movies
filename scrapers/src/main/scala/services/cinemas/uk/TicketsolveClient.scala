@@ -4,7 +4,6 @@ import java.time.{LocalDate, OffsetDateTime}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -13,7 +12,7 @@ import org.jsoup.parser.Parser
 import services.cinemas.common.{AgeRating, ListingLedger, OnlyMovieEventsFilter, ScraperParse, SingleSiteScraper, SlotsToMovies, VenueCategory}
 import services.titles.BbfcCertificate
 import tools.Whitespace.collapsedSpaces
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Ticketsolve — the box office of arts centres in Wales, Northern Ireland and the
@@ -146,7 +145,7 @@ object TicketsolveClient {
       event <- show.select("events > event").asScala.toSeq
       if isScreening(event, programme)
       if !child(event, "status").map(_.toLowerCase(Locale.ROOT)).exists(Cancelled)
-      start <- child(event, "date_time_iso").flatMap(s => Try(OffsetDateTime.parse(s).toLocalDateTime).toOption).toSeq
+      start <- child(event, "date_time_iso").flatMap(s => TimeValue.of(OffsetDateTime.parse(s).toLocalDateTime)).toSeq
       if !start.toLocalDate.isBefore(today)
       title  = TitleCertificate.replaceFirstIn(name, "").collapsedSpaces if title.nonEmpty
     } yield Slot(show, title, TitleCertificate.findFirstMatchIn(name).map(_.group(1)), Showtime(

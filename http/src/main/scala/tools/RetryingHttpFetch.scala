@@ -48,7 +48,8 @@ object RetryingHttpFetch {
   def recoverable(e: Throwable): Boolean = e match {
     case s: HttpStatusException  => s.code >= 500 && !HttpStatusException.isRateLimit(s)
     // an open breaker is the host down, asked again once it is not; a replayed fixture's miss is permanent
-    case io: java.io.IOException => !io.isInstanceOf[CircuitOpenException] && !io.isInstanceOf[java.io.FileNotFoundException]
+    case _: CircuitOpenException | _: java.io.FileNotFoundException => false
+    case _: java.io.IOException  => true
     case _                       => false
   }
 }

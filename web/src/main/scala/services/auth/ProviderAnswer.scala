@@ -1,8 +1,8 @@
 package services.auth
 
-import scala.util.Try
 
-import play.api.libs.json.{JsObject, JsValue, Json}
+import play.api.libs.json.{JsObject, JsValue}
+import tools.JsonText
 
 /**
  * What a sign-in error may say about a provider's answer: its shape, never its content. A profile
@@ -12,7 +12,7 @@ import play.api.libs.json.{JsObject, JsValue, Json}
 object ProviderAnswer {
   /** Parses `body`; a body that is not JSON is reported by its length alone (a parser's own message quotes the text). */
   def parse(body: String, answer: String): JsValue =
-    Try(Json.parse(body)).getOrElse(throw new RuntimeException(s"$answer response is not JSON (${body.length} characters)"))
+    JsonText.parsed(body).getOrElse(throw new RuntimeException(s"$answer response is not JSON (${body.length} characters)"))
 
   /** The field names a JSON object holds, in order, as `fields: a, b`; never a value. */
   def fields(js: JsValue): String = js match {

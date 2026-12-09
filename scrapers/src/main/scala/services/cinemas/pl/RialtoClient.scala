@@ -5,7 +5,6 @@ import java.util.Locale
 
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -13,7 +12,7 @@ import org.jsoup.nodes.Element
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScraperParse, ScrapeRuntime}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages, VenueCredits}
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 class RialtoClient(http: HttpFetch
 ) extends CinemaScraper with DetailEnricher {
@@ -163,7 +162,7 @@ class RialtoClient(http: HttpFetch
       val title = a.attr("title")
       val url   = if (href.startsWith("http")) href else BaseUrl + href
       DateTimePat.findFirstMatchIn(title).flatMap { dt =>
-        Try(LocalDateTime.parse(s"${dt.group(1)}T${dt.group(2)}")).toOption
+        TimeValue.of(LocalDateTime.parse(s"${dt.group(1)}T${dt.group(2)}"))
           .map(dateTime => Showtime(dateTime, Some(url)))
       }
     }.toSeq.distinctBy(_.dateTime)
@@ -227,7 +226,7 @@ object RialtoClient {
 
   private def runtimeIn(text: String): Option[Int] = ScrapeRuntime.runtimeMinutesIn(text)
 
-  private def yearIn(text: String): Option[Int] = YearPat.findFirstMatchIn(text).flatMap(m => Try(m.group(1).toInt).toOption)
+  private def yearIn(text: String): Option[Int] = YearPat.findFirstMatchIn(text).flatMap(m => m.group(1).toIntOption)
 
   /** Rialto-specific title cleanup: drop the cycle prefix and the event-
    *  decoration suffix. Casing is NOT done here — the shared, banner-aware

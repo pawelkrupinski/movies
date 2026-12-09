@@ -2,14 +2,13 @@ package services.cinemas.common
 
 import java.time.{Instant, LocalDate, LocalDateTime, ZoneId}
 
-import scala.util.Try
 
 import models.*
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
 import services.titles.FormatTags
 import services.titles.NonMovieEventClassifier
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * One German venue's programme from Cineamo — the showtime platform ~1,300 German
@@ -92,7 +91,7 @@ object CineamoClient {
     for {
       billed   <- jsonText(js \ "name")
       if (js \ "state").asOpt[String].forall(_ == "scheduled")
-      instant  <- (js \ "startDatetime").asOpt[String].flatMap(s => Try(Instant.parse(s)).toOption)
+      instant  <- (js \ "startDatetime").asOpt[String].flatMap(s => TimeValue.of(Instant.parse(s)))
     } yield {
       val content = js \ "_embedded" \ "content"
       // A format the venue bills in the title ("ATMOS: Michael") is a tag, as the per-showing flags are.
@@ -102,7 +101,7 @@ object CineamoClient {
         originalTitle  = jsonText(content \ "name").filter(_ != title),
         catalogueId    = jsonText(js \ "cineamoMovieId"),
         runtimeMinutes = (content \ "duration").asOpt[Int].filter(_ > 0),
-        premiere       = jsonText(content \ "premiereDate").flatMap(d => Try(LocalDate.parse(d.take(10))).toOption),
+        premiere       = jsonText(content \ "premiereDate").flatMap(d => TimeValue.of(LocalDate.parse(d.take(10)))),
         trailerUrl     = jsonText(content \ "trailerUrl"),
         dateTime       = instant.atZone(Zone).toLocalDateTime,
         bookingUrl     = jsonText(js \ "onlineTicketUrl"),

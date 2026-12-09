@@ -4,7 +4,6 @@ import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -12,6 +11,7 @@ import org.jsoup.nodes.{Element, TextNode}
 import play.api.libs.json.{JsObject, JsValue, Json}
 import services.cinemas.common.{AgeRating, ScrapeHorizon, ScraperParse, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
+import tools.TimeValue
 
 /**
  * Pure parser for a cinema whose programme is a WordPress "The Events Calendar" calendar (Totnes Cinema, `totnescinema.co.uk/03`,
@@ -75,7 +75,7 @@ object EventsCalendarCinemaParser {
   private def screenings(event: JsObject, today: LocalDate): Seq[Screening] = {
     val parsed = for {
       raw   <- text(event, "title").map(html => Jsoup.parse(html).text.collapsedSpaces)
-      start <- text(event, "start_date").flatMap(s => Try(LocalDateTime.parse(s.replace(' ', 'T'))).toOption)
+      start <- text(event, "start_date").flatMap(s => TimeValue.of(LocalDateTime.parse(s.replace(' ', 'T'))))
       description = Jsoup.parse((event \ "description").asOpt[String].getOrElse("")).body
       labelled    = labelledValues(description)
       title <- titled(raw, labelled)

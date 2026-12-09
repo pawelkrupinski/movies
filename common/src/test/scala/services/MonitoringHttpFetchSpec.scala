@@ -45,6 +45,13 @@ class MonitoringHttpFetchSpec extends AnyFlatSpec with Matchers {
     fetch.classify("https://www.filmweb.pl/api/v1/film/123") shouldBe Some("Filmweb")
   }
 
+  // 2026-12-09: a URL naming no host (`file:`, a bare path) classified as Some(null) -- an uptime row with no name.
+  it should "classify a URL naming no host, or no URL at all, as nothing" in {
+    val (fetch, _, _) = fixture()
+    fetch.classify("file:///tmp/x") shouldBe None
+    fetch.classify("not a url") shouldBe None
+  }
+
   it should "suppress hosts in the injected cinema-host set" in {
     val (fetch, _, _) = fixture(Set("www.multikino.pl", "restapi.helios.pl", "kinomuranow.pl"))
     fetch.classify("https://www.multikino.pl/api/repertoire") shouldBe None

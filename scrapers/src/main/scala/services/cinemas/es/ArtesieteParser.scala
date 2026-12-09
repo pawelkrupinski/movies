@@ -5,12 +5,12 @@ import java.nio.charset.StandardCharsets
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-import scala.util.Try
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse
 import services.cinemas.es.SpanishFeedText.{certificate, field, fold}
+import tools.TimeValue
 
 /**
  * Pure page → `CinemaMovie` transformation for an Artesiete venue's own page
@@ -76,7 +76,7 @@ object ArtesieteParser {
    *  page's own session button opens — `/Session/<venue>/<venue>/<film>/<title>/<pase>`
    *  — offered only for a session on sale online, as the page does. */
   private def session(s: JsValue, baseUrl: String): Option[Showtime] =
-    field(s, "HoraReal").flatMap(t => Try(LocalDateTime.parse(t, Stamp)).toOption).map { start =>
+    field(s, "HoraReal").flatMap(t => TimeValue.of(LocalDateTime.parse(t, Stamp))).map { start =>
       val booking = for {
         venue <- field(s, "ID_Centro")
         film  <- field(s, "ID_Espectaculo")

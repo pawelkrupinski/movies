@@ -10,7 +10,7 @@ class KeyedFlightSpec extends AnyFlatSpec with Matchers {
   private val timeout = _root_.tools.SpecTimeouts.Io.toMillis
 
   "a KeyedFlight" should "give an ask that joins a running read that read's answer, reading once" in {
-    val flight  = new KeyedFlight[String, Int](-1, keepAnswers = false)
+    val flight  = new KeyedFlight[String, Int](-1, KeyedFlight.Answers.Freed)
     val reads   = new AtomicInteger()
     val started = new CountDownLatch(1)
     val release = new CountDownLatch(1)
@@ -31,16 +31,16 @@ class KeyedFlightSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "free the key once a read ends, unless it keeps its answers" in {
-    val fresh = new KeyedFlight[String, Int](-1, keepAnswers = false)
+    val fresh = new KeyedFlight[String, Int](-1, KeyedFlight.Answers.Freed)
     fresh.once("k")(1) shouldBe 1
     fresh.once("k")(2) shouldBe 2
-    val kept = new KeyedFlight[String, Int](-1, keepAnswers = true)
+    val kept = new KeyedFlight[String, Int](-1, KeyedFlight.Answers.Kept)
     kept.once("k")(1) shouldBe 1
     kept.once("k")(2) shouldBe 1
   }
 
   it should "pass a thrown read to its asker and the unknown answer to a later ask that kept it" in {
-    val kept = new KeyedFlight[String, Int](-1, keepAnswers = true)
+    val kept = new KeyedFlight[String, Int](-1, KeyedFlight.Answers.Kept)
     an[IllegalStateException] should be thrownBy kept.once("k")(throw new IllegalStateException("down"))
     kept.once("k")(5) shouldBe -1
   }

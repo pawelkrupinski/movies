@@ -11,7 +11,7 @@ import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{AgeRating, CinemaScraper, ListingLedger, ListingPages, ScraperParse}
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Cinema1 (Gdańsk Morena) — a single-venue booking site built on the
@@ -118,7 +118,7 @@ object Cinema1Client {
         id       <- (s \ "id").asOpt[String]
         movieId  <- (s \ "movieId").asOpt[String]
         screenId <- (s \ "screenId").asOpt[String]
-        dt       <- (s \ "screeningTimeFrom").asOpt[String].flatMap(t => Try(OffsetDateTime.parse(t).toLocalDateTime).toOption)
+        dt       <- (s \ "screeningTimeFrom").asOpt[String].flatMap(t => TimeValue.of(OffsetDateTime.parse(t).toLocalDateTime))
       } yield RawScreening(id, movieId, screenId, dt, formatOf(s))
     }
 
@@ -159,8 +159,8 @@ object Cinema1Client {
         runtimeMinutes = (j \ "duration").asOpt[Int].filter(_ > 0),
         // `yearOfProduction` is populated only occasionally; the Polish
         // premiere date's year is a reliable fallback when it's blank.
-        releaseYear    = (j \ "yearOfProduction").asOpt[String].filter(_.nonEmpty).flatMap(y => Try(y.toInt).toOption)
-                           .orElse((j \ "premiereDate").asOpt[String].flatMap(d => Try(OffsetDateTime.parse(d).getYear).toOption)),
+        releaseYear    = (j \ "yearOfProduction").asOpt[String].filter(_.nonEmpty).flatMap(y => y.toIntOption)
+                           .orElse((j \ "premiereDate").asOpt[String].flatMap(d => TimeValue.of(OffsetDateTime.parse(d).getYear))),
         // A co-production ("UK, France, The United States of America") is one
         // comma-joined string with a stray leading space; split into one
         // Movie.countries entry per country, matching every other scraper.

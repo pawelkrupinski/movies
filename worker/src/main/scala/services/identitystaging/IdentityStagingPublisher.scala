@@ -58,7 +58,8 @@ final class IdentityStagingPublisher(country: String, staging: IdentityStaging, 
    *  worker's memory. Only a worker killed outright loses the events of its last publish interval. The last publish is
    *  the schedule's last task, on its thread, after any tick still running; stopping waits for it (up to [[StopBudget]]). */
   override def stop(): Unit = {
-    val last = scala.util.Try(scheduler.submit((() => publish()): Runnable)).toOption   // refused once already stopped
+    val last = // refused once already stopped
+      try Some(scheduler.submit((() => publish()): Runnable)) catch { case _: java.util.concurrent.RejectedExecutionException => None }
     scheduler.shutdown()
     last.foreach { done =>
       try { done.get(StopBudget.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); () }

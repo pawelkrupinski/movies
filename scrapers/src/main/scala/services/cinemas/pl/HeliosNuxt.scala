@@ -364,5 +364,5 @@ object HeliosNuxt {
     text.substring(start, math.max(start, pos - 1))
   }
 
-  private def parseInt(s: String): Option[Int] = Try(s.trim.toInt).toOption
+  private def parseInt(s: String): Option[Int] = s.trim.toIntOption
 }

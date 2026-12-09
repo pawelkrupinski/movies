@@ -11,7 +11,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.ScrapeClock
 import services.cinemas.common.{ListingLedger, OnlyMovieEventsFilter, ScrapedSlot, SingleSiteScraper, SlotsToMovies}
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Generic client for any cinema running on the visualTicket platform by
@@ -87,7 +87,7 @@ object VisualTicketClient {
     for {
       rawDate  <- Option(item.attr("data-date")).filter(_.nonEmpty)
       rawTime  <- Option(item.attr("data-time")).filter(_.nonEmpty)
-      date     <- Try(LocalDate.parse(rawDate)).toOption
+      date     <- TimeValue.of(LocalDate.parse(rawDate))
       time     <- ScrapeClock.parseHHmm(rawTime)
       h3       <- Option(item.selectFirst("h3.event-title"))
       span     <- Option(h3.selectFirst("span[aria-hidden=true]"))

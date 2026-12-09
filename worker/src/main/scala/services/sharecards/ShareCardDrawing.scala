@@ -48,10 +48,12 @@ final class ShareCardDrawing(store: ShareCardStore, posters: ShareCardPosters, m
     }
 
     private def drawing(draw: => Option[String]): Option[String] =
-      Try(draw).recover {
-        case e: Exception if !e.isInstanceOf[CardSuperseded] =>
+      try draw
+      catch {
+        case superseded: CardSuperseded => throw superseded
+        case e: Exception =>
           logger.error(s"share card: ${next.filmId} could not be drawn: ${e.getClass.getSimpleName}: ${e.getMessage}"); None
-      }.get
+      }
 
     private def withPoster(retry: Boolean): Option[String] =
       drawing(onBase(next, first, commit).orElse(rebuildBase(next, first, retry, commit)))

@@ -3,13 +3,12 @@ package services.cinemas.pl
 import java.time.{LocalDate, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.ScrapeClock
 import services.cinemas.common.{CinemaScraper, DayPickerProgramme, ListingLedger, OnlyMovieEventsFilter, ScrapedSlot, SlotsToMovies}
-import tools.HttpFetch
+import tools.{HttpFetch, TimeValue}
 
 /**
  * Sanocki Dom Kultury (Kino SDK, Sanok) — ticketed via the MSI / Bilety24
@@ -76,7 +75,7 @@ object KinoSDKSanokClient {
    *  the trailing "więcej dni / KALENDARZ" entry has an empty `datetime` we skip. */
   private def pickerDates(doc: Document): Seq[LocalDate] =
     doc.select("ul.options-list time[datetime]").asScala.toSeq
-      .flatMap(el => Try(LocalDate.parse(el.attr("datetime"))).toOption)
+      .flatMap(el => TimeValue.of(LocalDate.parse(el.attr("datetime"))))
 
   /** Parse one day's listing into raw slots, stamping `date` (the day the
    *  listing was scoped to) onto each screening time. Reads only the desktop

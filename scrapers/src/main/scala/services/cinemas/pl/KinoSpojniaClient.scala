@@ -3,13 +3,12 @@ package services.cinemas.pl
 import java.time.{LocalDate, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.{ScrapeClock, ScraperParse}
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
-import tools.HttpFetch
+import tools.{HttpFetch, TimeValue}
 
 /**
  * Kino Spójnia (Aleksandrów Łódzki, the Młodzieżowy Dom Kultury cinema). Its
@@ -77,7 +76,7 @@ object KinoSpojniaClient {
     val yearIdx = tokens.indexWhere(t => YearTokenPat.matches(t))
     if (yearIdx < 0) GrayMeta(runtime = runtime)
     else {
-      val year      = scala.util.Try(tokens(yearIdx).toInt).toOption
+      val year      = tokens(yearIdx).toIntOption
       // Countries sit between the runtime prime and the year; genres after it.
       val countries = tokens.take(yearIdx).filterNot(t => RuntimeTokenPat.findFirstIn(t).isDefined)
       val genres    = tokens.drop(yearIdx + 1)
@@ -96,7 +95,7 @@ object KinoSpojniaClient {
         time    <- ScrapeClock.parseHHmm(timeStr)
         bookElement   = Option(t.selectFirst("a.kupbilet"))
         date    <- bookElement.flatMap(b => BookingDatePat.findFirstMatchIn(b.attr("href")))
-                     .flatMap(m => Try(LocalDate.parse(m.group(1))).toOption)
+                     .flatMap(m => TimeValue.of(LocalDate.parse(m.group(1))))
       } yield RawSlot(
         title    = title,
         dateTime = LocalDateTime.of(date, time),

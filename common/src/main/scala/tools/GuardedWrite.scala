@@ -40,7 +40,10 @@ import scala.annotation.tailrec
  * the row unchanged. `NoUnguardedReadModifyWriteSpec` fails the build on a read-then-write without it.
  */
 sealed trait GuardedWrite[+A] {
-  def landed: Boolean = this.isInstanceOf[GuardedWrite.Landed[?]]
+  def landed: Boolean = this match {
+    case _: GuardedWrite.Landed[?] => true
+    case _                         => false
+  }
 }
 
 object GuardedWrite {

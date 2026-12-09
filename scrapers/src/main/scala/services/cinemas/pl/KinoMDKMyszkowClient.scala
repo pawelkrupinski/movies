@@ -4,14 +4,13 @@ import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeImages}
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * The cinema run by MDK (Miejski Dom Kultury), Myszków. A WordPress site on
@@ -78,7 +77,7 @@ object KinoMDKMyszkowClient {
       month  = dateM.group(2).toInt
       year   = dateM.group(3).toInt
       days   = dateM.group(1).split(",").toSeq.flatMap(_.trim.toIntOption)
-      dates  = days.flatMap(d => Try(LocalDate.of(year, month, d)).toOption)
+      dates  = days.flatMap(d => TimeValue.of(LocalDate.of(year, month, d)))
       if dates.nonEmpty
       time   <- TimePat.findFirstMatchIn(text).flatMap(m => ScrapeClock.parseHHmm(m.group(1)))
     } yield CinemaMovie(

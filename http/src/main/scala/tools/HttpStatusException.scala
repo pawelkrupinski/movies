@@ -65,5 +65,5 @@ object HttpStatusException {
     }
 
   private def httpDate(value: String): Option[java.time.Instant] =
-    scala.util.Try(java.time.ZonedDateTime.parse(value.trim, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant).toOption
+    TimeValue.of(java.time.ZonedDateTime.parse(value.trim, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant)
 }

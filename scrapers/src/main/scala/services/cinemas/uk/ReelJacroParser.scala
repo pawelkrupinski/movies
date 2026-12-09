@@ -4,13 +4,13 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon, ScraperParse, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
+import tools.TimeValue
 
 /**
  * Pure parser for the pages of a Reel Cinemas Jacro site (`reelcinemas.co.uk/<town>/`: the Jacro WordPress cinema plugin
@@ -94,7 +94,7 @@ object ReelJacroParser {
   private val FilmPath = """/film/(\d+)/""".r
 
   private def dayOf(box: Element): Option[LocalDate] =
-    box.classNames.asScala.collectFirst { case DayClass(day) => day }.flatMap(day => Try(LocalDate.parse(day, DateTimeFormatter.BASIC_ISO_DATE)).toOption)
+    box.classNames.asScala.collectFirst { case DayClass(day) => day }.flatMap(day => TimeValue.of(LocalDate.parse(day, DateTimeFormatter.BASIC_ISO_DATE)))
 
   private def titleOf(card: Element): Option[String] = Option(card.selectFirst("h2 a")).map(_.text.collapsedSpaces).filter(_.nonEmpty)
 

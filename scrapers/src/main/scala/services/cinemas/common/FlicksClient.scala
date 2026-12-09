@@ -2,10 +2,9 @@ package services.cinemas.common
 
 import java.time.LocalDate
 
-import scala.util.Try
 
 import models.*
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Flicks — a nationwide cinema-listings aggregator (chains + independents) that
@@ -229,7 +228,7 @@ object FlicksClient {
    *  Pure + public so a spec feeds it a recorded page directly. */
   def parseProgrammeDates(html: String): Seq[LocalDate] =
     DataDate.findAllMatchIn(html).map(_.group(1)).toSeq
-      .flatMap(s => Try(LocalDate.parse(s)).toOption)
+      .flatMap(s => TimeValue.of(LocalDate.parse(s)))
       .distinct.sortBy(_.toString)
 
   /** Whether the page carries the venue day-tab container — i.e. it really is a

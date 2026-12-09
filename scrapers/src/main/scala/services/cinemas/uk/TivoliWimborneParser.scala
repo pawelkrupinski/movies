@@ -4,14 +4,13 @@ import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import play.api.libs.json.JsObject
 import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon, ScraperParse}
-import tools.JsonLdNodes
+import tools.{JsonLdNodes, TimeValue}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -49,8 +48,8 @@ object TivoliWimborneParser {
     for {
       name  <- (node \ "name").asOpt[String].map(raw => Jsoup.parse(raw).text.collapsedSpaces).filter(_.nonEmpty)
       page  <- (node \ "url").asOpt[String].filter(_.nonEmpty)
-      first <- (node \ "startDate").asOpt[String].filter(_.length >= 19).flatMap(start => Try(LocalDateTime.parse(start.take(19))).toOption)
-      last  <- (node \ "endDate").asOpt[String].flatMap(end => Try(LocalDate.parse(end.take(10))).toOption).orElse(Some(first.toLocalDate))
+      first <- (node \ "startDate").asOpt[String].filter(_.length >= 19).flatMap(start => TimeValue.of(LocalDateTime.parse(start.take(19))))
+      last  <- (node \ "endDate").asOpt[String].flatMap(end => TimeValue.of(LocalDate.parse(end.take(10)))).orElse(Some(first.toLocalDate))
     } yield Event(name, page, (node \ "image").asOpt[String].filter(_.nonEmpty), first, last)
 
   /** The event as a film on the page: None when no screening is on sale within the horizon of `today`. */

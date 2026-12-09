@@ -56,7 +56,7 @@ object AdmitOneScheduleParser {
       for {
         weekday <- DayOfWeek.values.find(named(_, weekdayWord))
         month   <- Month.values.find(named(_, monthWord))
-        day     <- Try(dayDigits.toInt).toOption
+        day     <- dayDigits.toIntOption
         date    <- yearDigits.fold(ScrapeDates.monthDay(day, month.getValue).flatMap(ScrapeDates.upcomingDate(_, today, Period.ZERO)))(year =>
                      Try(LocalDate.of(year.toInt, month, day)).toOption) if date.getDayOfWeek == weekday
       } yield date

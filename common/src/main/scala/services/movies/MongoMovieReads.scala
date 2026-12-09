@@ -59,7 +59,7 @@ final class MongoMovieReads(
     scan.scanByKeyset(Filters.empty())(_.foreach(dto => f(StoredMovieDto.toDomain(dto, normalizer))))
 
   def foreachRecordWithSlots(f: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome =
-    scan.scanStitched(_.foreach(f), withShowtimes = false)
+    scan.scanStitched(_.foreach(f), models.ShowtimeReading.Skipped)
 
   def foreachRecordUpdatedSince(since: Instant)(f: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome =
     scan.scanStitched(_.foreach(f), filter = Filters.gt("updatedAt", BsonDateTime(since.toEpochMilli)))
@@ -95,17 +95,17 @@ final class MongoMovieReads(
   }
 
   def findByIdWithSlots(id: FilmId)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
-    findOneChecked(Filters.eq("_id", id.value), s"findByIdWithSlots($id)", withShowtimes = false)
+    findOneChecked(Filters.eq("_id", id.value), s"findByIdWithSlots($id)", models.ShowtimeReading.Skipped)
 
   def findByKey(key: CacheKey)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
     findOneChecked(Filters.eq("key", StoredMovieRecord.keyFor(key)), s"findByKey(${StoredMovieRecord.keyFor(key)})")
 
-  private def findOneChecked(filter: Bson, what: String, withShowtimes: Boolean = true)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] = coll match {
+  private def findOneChecked(filter: Bson, what: String, showtimes: models.ShowtimeReading = models.ShowtimeReading.Included)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] = coll match {
     case Some(c) =>
       tools.MongoRead.one(what, 10.seconds)(c.find(filter).headOption()) match {
         case tools.ReadOutcome.Answered(dto) =>
           // A row whose slots or screenings could not be read is not readable either.
-          stitch.decode(dto, withShowtimes).fold[tools.ReadOutcome[StoredMovieRecord]](
+          stitch.decode(dto, showtimes).fold[tools.ReadOutcome[StoredMovieRecord]](
             tools.ReadOutcome.Failed(tools.ReadFailure.Thrown(new IllegalStateException(s"$what: a side-collection read failed"))))(tools.ReadOutcome.Answered(_))
         case absent: tools.ReadOutcome.Absent => absent
         case failed @ tools.ReadOutcome.Failed(cause) =>

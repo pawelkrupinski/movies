@@ -5,6 +5,7 @@ import java.time.{LocalDate, LocalDateTime}
 import models.*
 import play.api.libs.json.*
 import services.cinemas.common.ScrapeHorizon
+import tools.TimeValue
 
 /**
  * Pure parser for Picturehouse's one chain-wide schedule, `POST /api/scheduled-movies-ajax` (no parameters): every
@@ -75,7 +76,7 @@ object PicturehouseParser {
     for {
       cinemaId <- (json \ "CinemaId").asOpt[String]
       id       <- (json \ "SessionId").asOpt[String]
-      when     <- (json \ "Showtime").asOpt[String].flatMap(s => scala.util.Try(LocalDateTime.parse(s)).toOption)
+      when     <- (json \ "Showtime").asOpt[String].flatMap(s => TimeValue.of(LocalDateTime.parse(s)))
     } yield Session(cinemaId, id, when, nonEmpty(json \ "ScreenName"), formatOf((json \ "SessionAttributesNames").asOpt[Seq[String]].getOrElse(Seq.empty)))
 
   private def nonEmpty(path: JsLookupResult): Option[String] = path.asOpt[String].map(_.trim).filter(_.nonEmpty)

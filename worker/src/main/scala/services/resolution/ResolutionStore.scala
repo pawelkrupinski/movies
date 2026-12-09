@@ -146,8 +146,8 @@ class MongoResolutionStore(
     coll.flatMap { c =>
       val now    = clock.instant()
       val cutoff = new java.util.Date(now.minusMillis(ResolutionStore.Ttl.toMillis).toEpochMilli)
-      Try(Await.result(c.find(Filters.and(Filters.eq("_id", hintKey), Filters.gte("at", cutoff))).headOption(), 5.seconds))
-        .toOption.flatten
+      tools.WarnedRead.option(logger, s"Resolution read of $collectionName/$hintKey")(
+        Await.result(c.find(Filters.and(Filters.eq("_id", hintKey), Filters.gte("at", cutoff))).headOption(), 5.seconds)).flatten
         .flatMap(document => for {
           value <- Option(document.getString("value"))
           at    <- Option(document.getDate("at"))

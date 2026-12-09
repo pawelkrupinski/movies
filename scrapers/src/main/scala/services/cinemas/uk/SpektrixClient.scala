@@ -4,7 +4,6 @@ import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 import java.util.regex.Pattern
 
-import scala.util.Try
 import scala.util.matching.Regex
 
 import models.*
@@ -13,7 +12,7 @@ import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.{CinemaScraper, ListingLedger, OnlyMovieEventsFilter, ScraperParse, SlotsToMovies, VenueCategory}
 import services.titles.BbfcCertificate
 import tools.Whitespace.collapsedSpaces
-import tools.{HttpFetch, HttpRead, ReadOutcome}
+import tools.{HttpFetch, HttpRead, ReadOutcome, TimeValue}
 
 /**
  * Spektrix — the box office most UK arts centres sell through (the ICA, Broadway
@@ -195,7 +194,7 @@ object SpektrixClient {
       event    <- (instance \ "event" \ "id").asOpt[String].flatMap(byId.get).toSeq
       if venue.forall(isIn(_, instance, event, planVenues))
       title    <- jsonText(event \ "name").map(titleOf(_, event)).filter(_.nonEmpty).toSeq
-      start    <- (instance \ "start").asOpt[String].flatMap(s => Try(LocalDateTime.parse(s)).toOption).toSeq
+      start    <- (instance \ "start").asOpt[String].flatMap(s => TimeValue.of(LocalDateTime.parse(s))).toSeq
       if !start.toLocalDate.isBefore(today)
     } yield Slot(event, title, Showtime(dateTime = start, bookingUrl = webUrl(event), room = roomOf(instance, venue)))
 

@@ -196,7 +196,7 @@ object LiveAsks {
    *  [[Counted]]), TMDB's client `tmdb` over it ([[StoredFirstLookups]]'s `live`). A title's IMDb suggestions read for one
    *  ask while another ask of the title runs is read once, for both: one flight across the asks. */
   def perAsk(fetch: tools.HttpFetch, tmdb: tools.HttpFetch => clients.TmdbClient): Requests => IdentityLookups = {
-    val suggestions = TmdbIdentityLookups.suggestionReads(keepAnswers = false)
+    val suggestions = TmdbIdentityLookups.suggestionReads(tools.concurrent.KeyedFlight.Answers.Freed)
     requests => {
       val counted = new Counted(fetch, requests)
       new TmdbIdentityLookups(tmdb(counted), new services.enrichment.ImdbClient(counted), Nil, suggestions = suggestions)

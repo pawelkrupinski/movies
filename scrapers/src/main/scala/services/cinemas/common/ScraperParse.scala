@@ -111,7 +111,7 @@ private[cinemas] object ScraperParse {
 
   /** The first "<n> min(s/utes)" in `text` ("105 mins", "158 minutes"): a running time, positive or none. */
   def minutesIn(text: String): Option[Int] =
-    MinutesText.findFirstMatchIn(text).flatMap(m => scala.util.Try(m.group(1).toInt).toOption).filter(_ > 0)
+    MinutesText.findFirstMatchIn(text).flatMap(m => m.group(1).toIntOption).filter(_ > 0)
 
   // A JSON feed's string field, trimmed; a missing, non-string or blank one as none (JsonScalars.text).
   export JsonScalars.text as jsonText

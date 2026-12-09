@@ -2,7 +2,6 @@ package services.cinemas.pl
 
 import java.time.Instant
 
-import scala.util.Try
 
 import models.*
 import models.TrailerEmbed
@@ -11,7 +10,7 @@ import services.cinemas.common.{CinemaScraper, ListingLedger}
 import services.cinemas.common.ScraperParse
 import services.cinemas.common.ScraperParse.jsonText
 import services.titles.FormatTags
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * KinoGram (Warszawa, Fabryka Norblina). The ticketing backend is an Apollo
@@ -57,7 +56,7 @@ class KinoGramClient(http: HttpFetch) extends CinemaScraper {
         movie     = Movie(
           title          = title,
           runtimeMinutes = (movie \ "duration").asOpt[Int].filter(_ > 0),
-          releaseYear    = (movie \ "yearOfProduction").asOpt[String].flatMap(s => Try(s.take(4).toInt).toOption),
+          releaseYear    = (movie \ "yearOfProduction").asOpt[String].flatMap(s => s.take(4).toIntOption),
           originalTitle  = (movie \ "originalTitle").asOpt[String].filter(_.nonEmpty),
           countries      = commaList(movie \ "country").map(KinoGramClient.toPolishCountry),
           genres         = ScraperParse.jsonObjectNames(movie \ "genres").map(tools.TextNormalization.titleCaseIfAllLower)
@@ -85,7 +84,7 @@ class KinoGramClient(http: HttpFetch) extends CinemaScraper {
 
   private def showtimesOf(group: Seq[JsValue], format: List[String]): Seq[Showtime] =
     group.flatMap { s =>
-      (s \ "screeningTimeFrom").asOpt[String].flatMap(timestamp => Try(Instant.parse(timestamp)).toOption).map { inst =>
+      (s \ "screeningTimeFrom").asOpt[String].flatMap(timestamp => TimeValue.of(Instant.parse(timestamp))).map { inst =>
         val id = (s \ "id").asOpt[String]
         Showtime(inst.atZone(WarsawZone).toLocalDateTime, id.map(BookingBase + _),
           (s \ "screen" \ "name").asOpt[String].filter(_.nonEmpty), format)

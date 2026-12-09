@@ -49,9 +49,12 @@ class TruncationTolerantHttpErrorHandler(
   private[controllers] def isClientTruncation(cause: Throwable): Boolean = {
     @scala.annotation.tailrec
     def walk(t: Throwable, depth: Int): Boolean =
-      if (t == null || depth > 4) false
-      else if (t.isInstanceOf[EntityStreamException]) true
-      else walk(t.getCause, depth + 1)
+      t match {
+        case _ if depth > 4                => false
+        case null                          => false
+        case _: EntityStreamException      => true
+        case other                         => walk(other.getCause, depth + 1)
+      }
     walk(cause, 0)
   }
 }

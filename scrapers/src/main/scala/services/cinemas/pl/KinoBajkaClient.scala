@@ -2,7 +2,6 @@ package services.cinemas.pl
 
 import java.time.{LocalDate, LocalDateTime}
 
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -10,7 +9,7 @@ import play.api.libs.json.{JsObject, Json}
 import services.cinemas.common.{ScrapeClock, ScrapeRuntime}
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
 import services.titles.TitleNormalizer
-import tools.HttpFetch
+import tools.{HttpFetch, TimeValue}
 
 /**
  * Kino Bajka (Lublin) — the art-house cinema run by Centrum Kultury, at
@@ -91,7 +90,7 @@ object KinoBajkaClient {
   )
 
   private def dayDate(id: String): Option[LocalDate] =
-    Try(LocalDate.parse(id)).toOption  // the `dni` keys are ISO `YYYY-MM-DD`
+    TimeValue.of(LocalDate.parse(id))  // the `dni` keys are ISO `YYYY-MM-DD`
 
   /** Parse one film object under a day into its screenings. */
   private def parseFilm(film: JsObject, date: LocalDate, booking: Option[String], titles: TitleNormalizer): Seq[RawSlot] = {

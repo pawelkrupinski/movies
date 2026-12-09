@@ -3,14 +3,13 @@ package services.cinemas.common
 import java.time.{LocalDate, LocalDateTime, OffsetDateTime, ZoneId}
 import java.util.Locale
 
-import scala.util.Try
 
 import models.*
 import play.api.Logging
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
 import services.titles.NonMovieEventClassifier
-import tools.{HttpFetch, HttpRead, TextNormalization}
+import tools.{HttpFetch, HttpRead, TextNormalization, TimeValue}
 
 /** A venue as kinoheld.de knows it: the id its GraphQL API filters shows by, and the
  *  path of its public programme page (`/kino/<city>/<venue>`), which the API never
@@ -161,7 +160,7 @@ object KinoheldClient {
    *  reads as none. */
   def parsePage(body: String, latestYear: Int): Page = {
     val js       = Json.parse(body)
-    val program  = (js \ "data" \ "programShows").toOption.filter(_.isInstanceOf[JsObject]).getOrElse(
+    val program  = (js \ "data" \ "programShows").toOption.collect { case shows: JsObject => shows }.getOrElse(
       throw new IllegalStateException(s"kinoheld answered no programShows: ${(js \ "errors").toOption.getOrElse(js).toString.take(300)}"))
     Page(
       shows        = (program \ "data").as[Seq[JsValue]].flatMap(parseShow(_, latestYear)),
@@ -172,7 +171,7 @@ object KinoheldClient {
   private def parseShow(js: JsValue, latestYear: Int): Option[Show] =
     for {
       name     <- (js \ "name").asOpt[String].map(_.trim)
-      dateTime <- (js \ "beginning").asOpt[String].flatMap(s => Try(OffsetDateTime.parse(s)).toOption)
+      dateTime <- (js \ "beginning").asOpt[String].flatMap(s => TimeValue.of(OffsetDateTime.parse(s)))
                     .map(_.atZoneSameInstant(Zone).toLocalDateTime)
       (film, leftOut) <- filmOf(name, js \ "movie", latestYear)
     } yield Show(
@@ -215,7 +214,7 @@ object KinoheldClient {
           entryRenamed(title, original, jsonText(movie \ "urlSlug"), jsonText(movie \ "thumbnailImage" \ "url")) =>
         venueOwn.map(_ -> Some(id -> Renamed))
       case Some((id, title, original)) if linkTrusted(showName, title, original) &&
-          entryGuessed(title, original, jsonText(movie \ "productionYear").flatMap(y => Try(y.take(4).toInt).toOption),
+          entryGuessed(title, original, jsonText(movie \ "productionYear").flatMap(y => y.take(4).toIntOption),
             (movie \ "duration").asOpt[Int].filter(_ > 0), names(movie \ "productionCountries")) =>
         venueOwn.map(_ -> Some(id -> Guessed))
       case Some((id, title, original)) if linkTrusted(showName, title, original) =>
@@ -225,7 +224,7 @@ object KinoheldClient {
           originalTitle  = original.filter(_ != title),
           slug           = jsonText(movie \ "urlSlug"),
           runtimeMinutes = (movie \ "duration").asOpt[Int].filter(_ > 0),
-          year           = jsonText(movie \ "productionYear").flatMap(y => Try(y.take(4).toInt).toOption).filter(_ <= latestYear),
+          year           = jsonText(movie \ "productionYear").flatMap(y => y.take(4).toIntOption).filter(_ <= latestYear),
           countries      = names(movie \ "productionCountries"),
           genres         = names(movie \ "genres"),
           director       = names(movie \ "directors"),

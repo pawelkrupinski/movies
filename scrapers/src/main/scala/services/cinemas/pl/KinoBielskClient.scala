@@ -5,14 +5,13 @@ import java.time.{LocalDateTime, ZoneOffset}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.ScraperParse
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
-import tools.HttpFetch
+import tools.{HttpFetch, TimeValue}
 
 /**
  * Bielski Dom Kultury's cinema page ("Kino Bielsk", `bdkbielsk.pl/kino/`) is
@@ -79,7 +78,7 @@ object KinoBielskClient {
       info     <- infoBold if info.nonEmpty && !info.toLowerCase(Locale.ROOT).contains("zamknięty")
       calendar <- Option(block.selectFirst("a[href*=calendar.google.com/calendar/render]"))
       dateTime <- CalendarDate.findFirstMatchIn(calendar.attr("href")).flatMap { m =>
-        Try(LocalDateTime.parse(m.group(1), UtcStamp).atZone(ZoneOffset.UTC).withZoneSameInstant(Warsaw).toLocalDateTime).toOption
+        TimeValue.of(LocalDateTime.parse(m.group(1), UtcStamp).atZone(ZoneOffset.UTC).withZoneSameInstant(Warsaw).toLocalDateTime)
       }
     } yield {
       val (title, year) = KlubFilmowyTitle.findFirstMatchIn(info) match {

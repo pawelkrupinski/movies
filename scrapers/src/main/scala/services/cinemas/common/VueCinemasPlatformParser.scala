@@ -3,12 +3,12 @@ package services.cinemas.common
 import java.time.LocalDateTime
 import java.util.Locale
 
-import scala.util.Try
 
 import models.TrailerEmbed
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
+import tools.TimeValue
 
 /**
  * Pure JSON → `Seq[CinemaMovie]` for the Vue Cinemas platform films endpoint
@@ -153,5 +153,5 @@ object VueCinemasPlatformParser {
     url.map(_.trim).filter(_.nonEmpty).map(u => if (u.startsWith("http")) u else root + u)
 
   private def parseLocalDateTime(raw: String): Option[LocalDateTime] =
-    Try(LocalDateTime.parse(raw.trim)).toOption
+    TimeValue.of(LocalDateTime.parse(raw.trim))
 }

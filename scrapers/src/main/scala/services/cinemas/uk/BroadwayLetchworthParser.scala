@@ -10,6 +10,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{AgeRating, FilmDetail, ScrapeHorizon, ScraperParse}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
+import tools.TimeValue
 
 /**
  * Pure reading of Broadway Cinema & Theatre, Letchworth's own site (a Django site on Vista's booking, captured 2026-12-07). Its
@@ -61,7 +62,7 @@ object BroadwayLetchworthParser {
       case printed          => (printed, Nil)
     }
     val showtimes = teaser.select(".show-teaser__sessions a[href*=/shows/book/]").asScala.toSeq.flatMap { session =>
-      Try(LocalTime.parse(session.text.plain)).toOption.map(time => Showtime(LocalDateTime.of(day, time), Some(session.attr("abs:href")), None, kind))
+      TimeValue.of(LocalTime.parse(session.text.plain)).map(time => Showtime(LocalDateTime.of(day, time), Some(session.attr("abs:href")), None, kind))
     }
     Option.when(showtimes.nonEmpty)(CinemaMovie(
       movie     = Movie(title = title),

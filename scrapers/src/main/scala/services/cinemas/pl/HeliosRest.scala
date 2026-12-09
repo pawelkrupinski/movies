@@ -3,11 +3,11 @@ package services.cinemas.pl
 import java.time.format.DateTimeFormatter
 import java.time.{LocalDateTime, ZonedDateTime}
 
-import scala.util.Try
 
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse
 import services.cinemas.common.ScraperParse.jsonText
+import tools.{JsonText, TimeValue}
 
 /** Helios's REST API (restapi.helios.pl) as data: what one venue's `/screening`, `/event`, `/movie/{id}` and
  *  `/screen/{id}` bodies read into. [[HeliosRestFeed]] fetches them; [[HeliosClient]] reconciles them with the NUXT
@@ -81,7 +81,7 @@ object HeliosRest {
     }
 
   def parseApiMovieBody(body: String): Option[ApiMovieInfo] =
-    Try(Json.parse(body)).toOption.flatMap { js =>
+    JsonText.parsed(body).flatMap { js =>
       (js \ "title").asOpt[String].filter(_.nonEmpty).map { title =>
         ApiMovieInfo(
           title         = Some(title),
@@ -90,7 +90,7 @@ object HeliosRest {
           description   = nonEmptyText(js, "description").map(tools.TextNormalization.stripHtml),
           cast          = commaList(nonEmptyText(js, "filmCast")),
           director      = commaList(nonEmptyText(js, "director")),
-          year          = (js \ "yearOfProduction").asOpt[String].flatMap(s => Try(s.take(4).toInt).toOption),
+          year          = (js \ "yearOfProduction").asOpt[String].flatMap(s => s.take(4).toIntOption),
           posterUrl     = firstString(js, "posters").filter(_.startsWith("http")),
           slug          = nonEmptyText(js, "slug"),
           countries     = commaList(jsonText(js \ "country")),
@@ -103,16 +103,16 @@ object HeliosRest {
 
   /** A `/screen/{id}` body's room name. */
   def parseScreenName(body: String): Option[String] =
-    Try((Json.parse(body) \ "name").asOpt[String]).toOption.flatten
+    JsonText.parsed(body).flatMap(js => (js \ "name").asOpt[String])
 
   private def jsonEntries[A](body: String)(entry: JsValue => Option[(String, A)]): Map[String, A] =
-    Try(Json.parse(body).as[JsArray]).map(_.value.flatMap(entry).toMap).getOrElse(Map.empty)
+    JsonText.parsed(body).collect { case entries: JsArray => entries.value.flatMap(entry).toMap }.getOrElse(Map.empty)
 
   private def release(entry: JsValue): String = (entry \ "release").asOpt[String].getOrElse("")
 
   private def warsawTime(entry: JsValue, field: String): Option[LocalDateTime] =
     (entry \ field).asOpt[String].flatMap(timestamp =>
-      Try(ZonedDateTime.parse(timestamp, OffsetDtf).withZoneSameInstant(models.TimeZones.Poland).toLocalDateTime).toOption)
+      TimeValue.of(ZonedDateTime.parse(timestamp, OffsetDtf).withZoneSameInstant(models.TimeZones.Poland).toLocalDateTime))
 
   private def nonEmptyText(js: JsValue, field: String): Option[String] = (js \ field).asOpt[String].filter(_.nonEmpty)
 

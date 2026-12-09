@@ -198,11 +198,7 @@ object McswElektrowniaCinemaClient {
           val timeOpt  = ScrapeClock.parseHHmm(timeStr)
           val path     = anchor.attr("href").trim
           val key      = (path, timeStr)
-          if (timeOpt.isEmpty || !seenKeys.add(key)) Nil
-          else {
-            val dateTime = LocalDateTime.of(date, timeOpt.get)
-            Seq(RawSlot(displayTitle, parts, normTitle, posterUrl, dateTime, path))
-          }
+          timeOpt.filter(_ => seenKeys.add(key)).toSeq.map(time => RawSlot(displayTitle, parts, normTitle, posterUrl, LocalDateTime.of(date, time), path))
         }
       }
     }

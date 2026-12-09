@@ -48,11 +48,12 @@ object ChunkPageMemo {
 }
 
 /** The memo over its rows, one small document per (cinema, chunk key): Mongo and in-memory differ only
- *  in the rows. A read that fails answers None and a write that fails is logged — a saving, never an input. */
+ *  in the rows. A read that fails answers None (logged at WARN) and a write that fails is logged — a saving, never an input. */
 class KeyedChunkPageMemo(rows: StoreReader[String, ChunkPageMemo.Entry] & StoreWriter[String, ChunkPageMemo.Entry]) extends ChunkPageMemo with Logging {
   private def id(cinema: String, key: String) = s"$cinema|$key"
 
-  def recall(cinema: String, key: String): Option[ChunkPageMemo.Entry] = Try(rows.get(id(cinema, key))).toOption.flatten
+  def recall(cinema: String, key: String): Option[ChunkPageMemo.Entry] =
+    tools.WarnedRead.option(logger, s"scrape_chunk_pages read of $cinema/$key")(rows.get(id(cinema, key))).flatten
 
   def remember(cinema: String, key: String, entry: ChunkPageMemo.Entry): Unit =
     Try(rows.put(id(cinema, key), entry)).failed.foreach(e => logger.error(s"scrape_chunk_pages write for $cinema/$key failed: ${e.getMessage}"))

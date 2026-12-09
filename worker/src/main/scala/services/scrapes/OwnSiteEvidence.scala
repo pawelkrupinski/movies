@@ -47,7 +47,7 @@ object OwnSiteEvidence {
   }
 
   /** The host named in `url` — the JDK client's unresolved-address failure carries no message. */
-  private def hostOf(url: String): String = Try(Option(java.net.URI.create(url).getHost)).toOption.flatten.getOrElse("its host")
+  private def hostOf(url: String): String = tools.UrlHost.of(url).getOrElse("its host")
 }
 
 /** Each venue's own website, where we know it — keyed by display name, the wire key. */

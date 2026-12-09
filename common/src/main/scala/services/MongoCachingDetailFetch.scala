@@ -3,7 +3,6 @@ package services
 import scala.concurrent.Await
 import scala.jdk.CollectionConverters.*
 import scala.concurrent.duration.*
-import scala.util.Try
 
 import org.mongodb.scala.model.{Filters, Updates}
 import org.mongodb.scala.{Document, MongoCollection, MongoDatabase, documentToUntypedDocument}
@@ -66,15 +65,16 @@ class MongoCachingDetailFetch(
    *  neither field reads as `None` — the safe direction, since it just re-fetches. */
   private def cached(c: MongoCollection[Document], url: String): Option[Either[Int, HttpReply]] =
     // Not past its own expiry, whatever the TTL reaper (a ~60s sweep) has got round to.
-    Try(Await.result(c.find(Filters.and(Filters.eq("_id", idOf(url)), Filters.gt("expireAt", java.util.Date.from(clock.instant())))).headOption(), 10.seconds))
-      .toOption.flatten
+    tools.WarnedRead.option(logger, s"Detail-cache read of $url")(
+      Await.result(c.find(Filters.and(Filters.eq("_id", idOf(url)), Filters.gt("expireAt", java.util.Date.from(clock.instant())))).headOption(), 10.seconds))
+      .flatten
       .flatMap { document =>
         // The plain fields first: this code's every write leaves exactly one of the three, so a `body` or `goneStatus`
         // beside a `bodyGzip` is the later write of a pod running the code from before compression (2026-10-12) — a
         // rollback — which `$set` its own field and left the gzip. Such documents expire within one TTL of it.
         Option(document.getString("body")).map(body => Right(replyOf(document, body)))
           .orElse(Option(document.getInteger("goneStatus")).map(status => Left(status.intValue())))
-          .orElse(document.get("bodyGzip").flatMap(stored => Try(tools.GzipText.decompress(stored.asBinary().getData)).toOption)
+          .orElse(document.get("bodyGzip").flatMap(stored => tools.WarnedRead.option(logger, s"Detail-cache body of $url")(tools.GzipText.decompress(stored.asBinary().getData)))
             .map(body => Right(replyOf(document, body))))
       }
 

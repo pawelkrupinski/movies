@@ -187,6 +187,8 @@ private[movies] final class WholeRecordUpsert(
   /** Mongo's duplicate-key error — a second document claiming a tmdbId the unique index
    *  already holds. */
   private def isDuplicateKey(exception: Throwable): Boolean =
-    exception.isInstanceOf[com.mongodb.MongoWriteException] &&
-      exception.asInstanceOf[com.mongodb.MongoWriteException].getError.getCategory == com.mongodb.ErrorCategory.DUPLICATE_KEY
+    exception match {
+      case write: com.mongodb.MongoWriteException => write.getError.getCategory == com.mongodb.ErrorCategory.DUPLICATE_KEY
+      case _                                      => false
+    }
 }

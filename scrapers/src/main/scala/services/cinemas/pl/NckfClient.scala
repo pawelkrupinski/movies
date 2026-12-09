@@ -4,14 +4,13 @@ import java.time.{LocalDate, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*
 import scala.math.Ordering.Implicits.infixOrderingOps
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Element, TextNode}
 import services.cinemas.common.{ScrapeClock, ScrapeImages}
 import services.cinemas.common.{ListingPageScraper, ScrapedSlot, SlotsToMovies}
-import tools.HttpFetch
+import tools.{HttpFetch, TimeValue}
 
 /**
  * Narodowe Centrum Kultury Filmowej (NCKF) — the cinematheque run by EC1 Łódź
@@ -123,7 +122,7 @@ object NckfClient {
     for {
       ds <- dateStr
       hs <- hourStr
-      d  <- Try(LocalDate.parse(ds)).toOption
+      d  <- TimeValue.of(LocalDate.parse(ds))
       if d >= today
       lt <- ScrapeClock.parseHHmm(hs)
     } yield ScrapedSlot(title, LocalDateTime.of(d, lt), booking, filmUrl, poster, room)

@@ -82,6 +82,30 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
    *  number so an entry survives unrelated edits above it, and a new swallow elsewhere in
    *  the file is not covered by an old entry that happens to share its text. */
   private val Allowlist: Map[(String, String, String), String] = Map(
+    ("scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeParser.scala", "parseDetails",
+      "Try(Json.parse(json)).toOption.flatMap(_.asOpt[Seq[JsValue]]).getOrElse(Nil).flatMap { n =>") ->
+      "the film details are optional credits beside the schedule (GatsbyBoxOfficeClient.ask's own allowlist entry): an unparseable answer lists the films without credits, never without screenings",
+    ("scrapers/src/main/scala/services/cinemas/us/RegalParser.scala", "body",
+      "Try(Json.parse(json)).getOrElse(") ->
+      "not a swallow: the getOrElse THROWS (\"…not JSON\"), turning a parse failure into a named failed read",
+    ("base/src/main/scala/tools/TimeValue.scala", "of",
+      "def of[A](read: => A): Option[A] = try Some(read) catch { case _: DateTimeException => None }") ->
+      "a total read, not a swallow: only java.time's own refusal (not a date) is none; any other throw is a bug and propagates",
+    ("http/src/main/scala/tools/JsonText.scala", "parsed",
+      "def parsed(text: String): Option[JsValue] = try Some(Json.parse(text)) catch { case _: JsonProcessingException => None }") ->
+      "a total read, not a swallow: only the parser's own refusal (not JSON) is none, which each caller acts on; any other throw propagates",
+    ("http/src/main/scala/tools/JsonText.scala", "parsed",
+      "def parsed(bytes: Array[Byte]): Option[JsValue] = try Some(Json.parse(bytes)) catch { case _: JsonProcessingException => None }") ->
+      "a total read, not a swallow: only the parser's own refusal (not JSON) is none, which each caller acts on; any other throw propagates",
+    ("http/src/main/scala/tools/UrlHost.scala", "parsed",
+      "try Some(URI.create(url)) catch { case _: IllegalArgumentException => None }") ->
+      "a total read, not a swallow: only URI.create's refusal (not a URL) is none; any other throw propagates",
+    ("http/src/main/scala/tools/WarnedRead.scala", "option",
+      "case NonFatal(e) =>") ->
+      "the one policy helper for a read whose caller treats a failure as nothing held: the failure is logged at WARN with its cause",
+    ("worker/src/main/scala/services/sharecards/ShareCardDrawing.scala", "drawing",
+      "case e: Exception =>") ->
+      "a card that could not be drawn is logged at ERROR and answers no card; a superseded draw is rethrown to its caller",
     ("worker/src/main/scala/tools/RetriedLookup.scala", "attempt",
       "case NonFatal(exception) =>") ->
       "not a failure read as data: a failed read is logged, keeps no value (the snapshot stays empty) and is tried again after `retryAfter`; meanwhile the lookup answers its declared `fallback`, as it did before the snapshot held the value",
@@ -127,12 +151,6 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("common/src/main/scala/services/fallback/FallbackStore.scala", "instant",
       "failedRuns          = Try(document.getInteger(\"failedRuns\", 0)).getOrElse(0),") ->
       "an optional field's default while decoding one document: absent on documents written before the field existed",
-    ("worker/src/main/scala/services/freshness/FreshnessStore.scala", "hydrateInPhases",
-      "var loaded  = Try(loadScrape()).getOrElse(false)") ->
-      "a boot retry loop: false is \"not loaded yet\" and is retried up to maxScrapeAttempts; readiness is released either way",
-    ("worker/src/main/scala/services/freshness/FreshnessStore.scala", "hydrateInPhases",
-      "loaded = Try(loadScrape()).getOrElse(false)") ->
-      "a boot retry loop: false is \"not loaded yet\" and is retried up to maxScrapeAttempts; readiness is released either way",
     ("common/src/main/scala/services/tasks/MongoTaskQueue.scala", "amendWaiting",
       "case exception =>") ->
       "false files the re-try as not upgraded — which a failed amend is (the mode never reached the task); logged at WARN",
@@ -147,9 +165,6 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("common/src/main/scala/services/titles/rules/TitleRule.scala", "compiled",
       "try Some(new Regex(pattern)) catch { case NonFatal(_) => None }") ->
       "an invalid (half-typed) pattern disables only its own rule, and is surfaced to the editor through patternValid",
-    ("common/src/main/scala/services/MonitoringHttpFetch.scala", "classify",
-      "case _: Exception => None") ->
-      "a URL whose host does not parse gets no uptime row; the call itself still goes out and fails on its own",
     ("worker/src/main/scala/tools/ResidentialProxyProbe.scala", "statusThrough",
       "case e: IOException =>") ->
       "a health probe: a port that cannot be reached IS the answer (no status, so the probe fails), logged at DEBUG",
@@ -240,9 +255,6 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("scrapers/src/main/scala/services/cinemas/common/DetailFetchOutcome.scala", "transientToNone",
       "case Failure(_)     => None") ->
       "its contract: a TRANSIENT failure is \"no detail this time\" and retried next tick; a durable one is rethrown above",
-    ("scrapers/src/main/scala/services/cinemas/pl/HeliosRest.scala", "jsonEntries",
-      "Try(Json.parse(body).as[JsArray]).map(_.value.flatMap(entry).toMap).getOrElse(Map.empty)") ->
-      "room/format enrichment of screenings the NUXT listing already carries: a malformed body loses rooms, not screenings",
     ("worker/src/main/scala/services/tasks/MongoChunkScrapeStore.scala", "startRun",
       "case e => logger.error(s\"startRun insert for $cinema failed: ${e.getMessage}\"); false") ->
       "false is \"not inserted\"; the supersede step below then decides, and a run that cannot start is skipped this tick",
@@ -250,36 +262,6 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
       "}.recover { case e => logger.error(s\"startRun replace for $cinema failed: ${e.getMessage}\"); None }") ->
       "None is \"no run started\": the chunked scrape is skipped this tick and the next reaper tick tries again",
     // ── moved off the TODO-HttpRead backlog, each read and judged ──
-    ("scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeParser.scala", "parseDetails",
-      "Try(Json.parse(json)).toOption.flatMap(_.asOpt[Seq[JsValue]]).getOrElse(Nil).flatMap { n =>") ->
-      "the film details are optional credits beside the schedule (GatsbyBoxOfficeClient.ask's own allowlist entry): an unparseable answer lists the films without credits, never without screenings",
-    ("scrapers/src/main/scala/services/cinemas/es/OcineParser.scala", "filmIds",
-      "val root = Try(Json.parse(json)).getOrElse(JsNull)") ->
-      "not a swallow into data: a body that is not JSON yields None, which OcineClient turns into a failed scrape; only a parsed pelicules array is an answer",
-    ("scrapers/src/main/scala/services/cinemas/pl/CinemaCityClient.scala", "parseDetails",
-      "val js  = FilmDetailsRe.findFirstMatchIn(html).flatMap(m => Try(Json.parse(m.group(1))).toOption)") ->
-      "optional fields (cast, runtime) off a film-details page; a missing or malformed embedded JSON leaves them empty, the listing comes from the dates/events API",
-    ("scrapers/src/main/scala/services/cinemas/pl/FilmwebShowtimesClient.scala", "parseCinemaInfo",
-      "Try(Json.parse(body)).toOption.flatMap { js =>") ->
-      "only feeds resolveSourceUrl, the /uptime link; None keeps the /cinema/-<id> fallback link, and nothing is decided from it",
-    ("scrapers/src/main/scala/services/cinemas/pl/HeliosRest.scala", "parseScreenName",
-      "Try((Json.parse(body) \\ \"name\").asOpt[String]).toOption.flatten") ->
-      "a screen's display name for room enrichment; an unparseable screen body loses the room name, not a screening",
-    ("scrapers/src/main/scala/services/cinemas/pl/HeliosRest.scala", "parseApiMovieBody",
-      "Try(Json.parse(body)).toOption.flatMap { js =>") ->
-      "per-film REST metadata enriching films the NUXT listing already carries; a malformed body loses those fields, not the film",
-    ("scrapers/src/main/scala/services/cinemas/us/AmcParser.scala", "items",
-      "val parsed = Try(Json.parse(json)).getOrElse(") ->
-      "not a swallow: the getOrElse THROWS (\"AMC response was not JSON\"), turning a parse failure into a named failed read",
-    ("scrapers/src/main/scala/services/cinemas/us/RegalParser.scala", "body",
-      "Try(Json.parse(json)).getOrElse(") ->
-      "not a swallow: the getOrElse THROWS (\"…not JSON\"), turning a parse failure into a named failed read",
-    ("common/src/main/scala/tools/JsonLdBlocks.scala", "asJson",
-      "private def asJson(raw: String): Option[JsValue] = Try(Json.parse(raw)).toOption") ->
-      "one of a page's JSON-LD blocks, the page itself read and answered (biletyna, Charlie Monroe, a rating page through HttpRead); a block that is not JSON (a malformed CMS embed) is skipped, the page's other blocks stand",
-    ("worker/src/main/scala/services/enrichment/scraping/RottenTomatoesScorecard.scala", "criticsScore",
-      "Try(Json.parse(raw)).toOption.toSeq.flatMap { js =>") ->
-      "a data island inside a page that answered (read through HttpRead); JSON-LD is the fallback parseScore tries next, so a malformed island is not 'no score' by itself",
     ("scrapers/src/main/scala/tools/ParallelDetailFetch.scala", "settled",
       "case _: TimeoutException   => None") ->
       "the timeout is a VALUE the caller dispatches on: `boundedFetch` cancels the fetch and records its url in `timedOut`, which the caller reports and meters; None only drops it from the results"

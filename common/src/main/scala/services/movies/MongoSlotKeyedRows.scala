@@ -3,7 +3,6 @@ package services.movies
 import scala.concurrent.Await
 import scala.concurrent.duration.*
 import scala.reflect.ClassTag
-import scala.util.Try
 
 import com.mongodb.WriteConcern
 import com.mongodb.client.model.ReplaceOptions
@@ -120,8 +119,9 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
         logger.error(s"$storeName.findAll keyset scan failed after retries: ${exception.getClass.getSimpleName}: ${exception.getMessage}")
     ))(Seq(_))
 
-  /** One stored row, or None when it is absent OR unreadable — the two cases a point write treats alike, because both
-   *  mean "we cannot say this write is redundant". */
+  /** One stored row, or None when it is absent OR unreadable (logged at WARN) — the two cases a point write treats alike,
+   *  because both mean "we cannot say this write is redundant". */
   protected def storedRow(c: MongoCollection[Dto], filmId: String, slotKey: String): Option[Dto] =
-    Try(Await.result(c.find(Filters.eq("_id", SlotKeyed.idOf(filmId, slotKey))).first().toFuture(), 10.seconds)).toOption.flatMap(Option(_))
+    tools.WarnedRead.option(logger, s"$storeName read of $filmId/$slotKey")(
+      Await.result(c.find(Filters.eq("_id", SlotKeyed.idOf(filmId, slotKey))).first().toFuture(), 10.seconds)).flatMap(Option(_))
 }

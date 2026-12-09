@@ -131,7 +131,7 @@ object RetryWithBackoff extends Logging {
                          maxRetryAfter: FiniteDuration, random: () => Double): FiniteDuration =
     failure match {
       case e: HttpStatusException if (e.code == 429 || e.code == 503) && e.retryAfter.isDefined =>
-        e.retryAfter.get.min(maxRetryAfter)
+        e.retryAfter.fold(maxRetryAfter)(_.min(maxRetryAfter))
       case _ =>
         val cap = initialBackoff * (1L << (attempt - 1))   // 1×, 2×, 4×, …
         math.round(cap.toMillis * random()).millis

@@ -5,6 +5,7 @@ import java.util.Locale
 
 import scala.util.Try
 import scala.util.matching.Regex
+import tools.TimeValue
 
 /** Clock times as the cinema pages print them: the shared patterns and their readers. */
 private[cinemas] object ScrapeClock {
@@ -36,7 +37,7 @@ private[cinemas] object ScrapeClock {
 
   /** An ISO `yyyy-MM-dd` day at the first clock time in `hour`; `None` when either is unreadable. */
   def isoDateAtClock(day: String, hour: String): Option[LocalDateTime] =
-    Try(LocalDate.parse(day)).toOption.flatMap(date => parseHHmm(hour).map(date.atTime))
+    TimeValue.of(LocalDate.parse(day)).flatMap(date => parseHHmm(hour).map(date.atTime))
 
   /** The time a [[ClockParts]] / [[ClockPartsDotted]] match captured, its hour in group
     * `hourGroup` and its minute in the next; `None` for an hour or minute no clock has

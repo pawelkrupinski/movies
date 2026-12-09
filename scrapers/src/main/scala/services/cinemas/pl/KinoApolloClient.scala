@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.LocalDateTime
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import models.CountryNames
@@ -213,7 +212,7 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
     }.filter(_.forall(CountryNames.isPolish)).getOrElse(Seq.empty)
 
   def parseRuntime(html: String): Option[Int] =
-    RuntimePat.findFirstMatchIn(html).flatMap(m => Try(m.group(1).toInt).toOption)
+    RuntimePat.findFirstMatchIn(html).flatMap(m => m.group(1).toIntOption)
       .filter(n => n >= 30 && n <= 300)
 
   // Take the page's first text-editor widget body (where Apollo puts the

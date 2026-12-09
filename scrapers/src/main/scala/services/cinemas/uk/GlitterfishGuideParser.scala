@@ -6,6 +6,7 @@ import models.*
 import org.jsoup.parser.Parser
 import play.api.libs.json.*
 import services.cinemas.common.{AgeRating, BookedScreening, ScrapeClock, ScrapeHorizon, ScrapeRuntime, SlotsToMovies}
+import tools.TimeValue
 
 /**
  * Pure parser for the "miniguide" script of a Glitterfish cinema site (The Light Cinemas' `<town>.thelight.co.uk`,
@@ -31,9 +32,8 @@ object GlitterfishGuideParser {
 
   /** The miniguide script's films; throws on anything else, a changed template being no empty programme. */
   def miniguideFilms(script: String, origin: String): Seq[JsValue] = {
-    val schedule = (data(script) \ "Schedule").asOpt[Seq[JsValue]]
-    require(schedule.isDefined, s"no 'Schedule' in the Glitterfish miniguide of $origin — the script changed")
-    schedule.get
+    (data(script) \ "Schedule").asOpt[Seq[JsValue]]
+      .getOrElse(throw new IllegalArgumentException(s"requirement failed: no 'Schedule' in the Glitterfish miniguide of $origin — the script changed"))
   }
 
   /** The miniguide alone. */
@@ -46,7 +46,7 @@ object GlitterfishGuideParser {
     val slots = for {
       film    <- films
       date    <- (film \ "Dates").asOpt[Seq[JsValue]].getOrElse(Nil)
-      day     <- (date \ "Key").asOpt[String].flatMap(key => scala.util.Try(LocalDate.parse(key, java.time.format.DateTimeFormatter.BASIC_ISO_DATE)).toOption).toSeq
+      day     <- (date \ "Key").asOpt[String].flatMap(key => TimeValue.of(LocalDate.parse(key, java.time.format.DateTimeFormatter.BASIC_ISO_DATE))).toSeq
       if ScrapeHorizon.includes(today)(day)
       (group, session) <- sessionsOf(date)
       start   <- (session \ "Display").asOpt[String].flatMap(time => ScrapeClock.atClock(day, time.replace('.', ':'))).toSeq

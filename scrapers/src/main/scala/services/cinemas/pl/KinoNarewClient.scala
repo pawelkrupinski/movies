@@ -77,7 +77,7 @@ object KinoNarewClient {
       .flatMap { m =>
         for {
           month <- ScrapeDates.polishMonth(m.group(3))
-          year  <- Try(m.group(4).toInt).toOption
+          year  <- m.group(4).toIntOption
           from  <- Try(LocalDate.of(year, month, m.group(1).toInt)).toOption
           to     = Option(m.group(2)).flatMap(d => Try(LocalDate.of(year, month, d.toInt)).toOption).getOrElse(from)
         } yield (from, to)
@@ -95,7 +95,7 @@ object KinoNarewClient {
         val fields = paragraphs.find(p => p.text.contains("Gatunek")).map(fieldsOf).getOrElse(Map.empty)
         val genres = fields.get("gatunek").map(ScraperParse.commaItems).getOrElse(Seq.empty)
         val (countries, year) = fields.get("kraj").map(ScraperParse.productionMeta).getOrElse((Nil, None))
-        val runtime = fields.get("czas trwania").flatMap(v => """\d+""".r.findFirstIn(v)).flatMap(n => Try(n.toInt).toOption)
+        val runtime = fields.get("czas trwania").flatMap(v => """\d+""".r.findFirstIn(v)).flatMap(n => n.toIntOption)
 
         val synopsisIndex = paragraphs.indexWhere(_.text.trim.equalsIgnoreCase("O filmie:"))
         val synopsis = if (synopsisIndex >= 0) paragraphs.lift(synopsisIndex + 1).map(_.text.trim).filter(_.nonEmpty) else None

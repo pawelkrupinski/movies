@@ -2,11 +2,10 @@ package services.cinemas.common
 
 import java.time.LocalDate
 
-import scala.util.Try
 
 import models.*
 import services.titles.NonMovieEventClassifier
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Webedia website-JSON showtimes scraper — the surviving reach into the
@@ -213,6 +212,6 @@ object WebediaShowtimesClient {
    *  Pure + public so a spec feeds it a recorded page directly. */
   def parseShowtimeDates(html: String): Option[Seq[LocalDate]] =
     ShowtimesDatesAttr.findFirstMatchIn(html).map { m =>
-      IsoDate.findAllIn(m.group(1)).toSeq.flatMap(s => Try(LocalDate.parse(s)).toOption).distinct.sortBy(_.toString)
+      IsoDate.findAllIn(m.group(1)).toSeq.flatMap(s => TimeValue.of(LocalDate.parse(s))).distinct.sortBy(_.toString)
     }
 }

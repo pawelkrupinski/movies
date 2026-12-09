@@ -4,7 +4,6 @@ import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -12,7 +11,7 @@ import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{AgeRating, BookedScreening, CinemaScraper, DayPickerProgramme, PageDetails, FilmDetail, ListingLedger, ScrapeClock, ScrapeImages, ScraperParse, ScrapeRuntime, SlotsToMovies}
 import services.titles.FormatTags
-import tools.HttpFetch
+import tools.{HttpFetch, TimeValue}
 
 /**
  * CKF Stylowy (Zamość). A bespoke site whose repertoire is one page per day,
@@ -83,7 +82,7 @@ object KinoStylowyClient {
   private[pl] def programmedDays(page: Document): Seq[LocalDate] =
     page.select("a[href*='rep_date=']").asScala.toSeq
       .flatMap(a => RepDate.findFirstMatchIn(a.attr("href")))
-      .flatMap(m => Try(LocalDate.parse(m.group(1))).toOption)
+      .flatMap(m => TimeValue.of(LocalDate.parse(m.group(1))))
       .distinct
 
   private[pl] def parse(pages: Seq[(LocalDate, Document)], cinema: Cinema): Seq[CinemaMovie] = {

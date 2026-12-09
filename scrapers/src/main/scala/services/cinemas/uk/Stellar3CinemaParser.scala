@@ -9,6 +9,7 @@ import org.jsoup.Jsoup
 import play.api.libs.json.*
 import services.cinemas.common.{AgeRating, ScrapeHorizon, ScraperParse}
 import services.cinemas.uk.UkText.{hoursAndMinutes, plain}
+import tools.TimeValue
 
 /**
  * Pure reading of a Stellar3 box office's event search (Beau Sejour, Guernsey, captured 2026-12-07): `records`, a record a SCREENING of a
@@ -51,7 +52,7 @@ object Stellar3CinemaParser {
   }
 
   private def time(record: JsObject): Option[LocalDateTime] =
-    text(record, "datetime").flatMap(printed => scala.util.Try(LocalDateTime.parse(printed.replace(' ', 'T'))).toOption)
+    text(record, "datetime").flatMap(printed => TimeValue.of(LocalDateTime.parse(printed.replace(' ', 'T'))))
 
   private def text(record: JsObject, key: String): Option[String] = (record \ key).asOpt[String].filter(_.nonEmpty)
 }

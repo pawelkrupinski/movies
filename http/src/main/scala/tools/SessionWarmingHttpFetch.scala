@@ -15,7 +15,7 @@ package tools
  * retry), and it uses a STICKY egress (Multikino's session cookie is IP-bound, so
  * a rotating proxy would warm on one IP and retry on another → still 401).
  */
-class SessionWarmingHttpFetch(delegate: HttpFetch, warmUrl: String) extends ForwardingHttpFetch with GetOnlyHttpFetch {
+class SessionWarmingHttpFetch(delegate: HttpFetch, warmUrl: String) extends ForwardingHttpFetch with GetOnlyHttpFetch with play.api.Logging {
 
   protected def next(url: String): HttpFetch = delegate
   protected def around[T](url: String)(call: HttpFetch => T): T = warmAndRetry(call(delegate))
@@ -32,7 +32,8 @@ class SessionWarmingHttpFetch(delegate: HttpFetch, warmUrl: String) extends Forw
   private def warmAndRetry[T](attempt: => T): T =
     try attempt
     catch {
-      case _: Exception =>
+      case e: Exception =>
+        logger.warn(s"a cold read failed (${e.getMessage}): warming the session at $warmUrl and reading once more")
         BestEffort(delegate.get(warmUrl))
         attempt
     }

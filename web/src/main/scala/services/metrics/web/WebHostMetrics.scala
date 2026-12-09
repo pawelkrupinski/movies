@@ -99,7 +99,7 @@ class WebHostMetrics(
     Try(Files.readString(cgroup.resolve(file))).toOption
       .map(_.trim)
       .filter(_.forall(_.isDigit))
-      .flatMap(text => Try(text.toLong).toOption)
+      .flatMap(text => text.toLongOption)
 
   /** What the process can still allocate before something kills it: the cgroup's
    *  headroom where a limit exists, the machine's MemAvailable otherwise. */

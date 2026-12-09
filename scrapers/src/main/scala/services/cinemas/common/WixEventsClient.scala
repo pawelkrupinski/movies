@@ -3,11 +3,10 @@ package services.cinemas.common
 import java.time.{Instant, LocalDate, LocalDateTime, ZoneId}
 import java.time.temporal.ChronoUnit
 
-import scala.util.Try
 
 import models.*
 import play.api.libs.json.*
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * A venue whose programme is a Wix Events list on its own Wix site — a small house
@@ -76,7 +75,7 @@ object WixEventsClient {
   def startOf(event: JsValue, zone: ZoneId): Option[LocalDateTime] = {
     val config = event \ "scheduling" \ "config"
     for {
-      start <- (config \ "startDate").asOpt[String].flatMap(s => Try(Instant.parse(s)).toOption)
+      start <- (config \ "startDate").asOpt[String].flatMap(s => TimeValue.of(Instant.parse(s)))
       if !(config \ "scheduleTbd").asOpt[Boolean].contains(true)
     } yield LocalDateTime.ofInstant(start, zone).truncatedTo(ChronoUnit.MINUTES)
   }

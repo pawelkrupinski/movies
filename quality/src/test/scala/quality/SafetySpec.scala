@@ -51,6 +51,7 @@ class SafetySpec extends AnyFlatSpec with Matchers {
 
   it should "not count a call with an argument list, a total holder's get or a map's get handed on as a function" in {
     partial("def f(m: Map[Int, Int], ids: Seq[Int]) = (m.get(1), javaThing.get(), ids.flatMap(m.get), xs.headOption)") shouldBe empty
+    partial("def f(doc: Document) = doc.get[BsonString](\"host\")") shouldBe empty
     partial("private val state = new java.util.concurrent.atomic.AtomicReference(0)\ndef f = state.get") shouldBe empty
     partial("def f(ref: AtomicInteger) = ref.get") shouldBe empty
     partial("def f(pool: ExecutorService) = pool.submit(task).get") shouldBe empty

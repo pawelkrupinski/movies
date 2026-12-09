@@ -10,6 +10,7 @@ import services.identity.measures.Film
 import services.identity.measures.{FallbackIds, Listing}
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ProseWords}
 import services.lookupfill.TmdbIdentityReads.*
+import tools.concurrent.KeyedFlight
 
 /**
  * [[IdentityLookups]] answered by TMDB, IMDb's title suggestions and the venues' own detail pages
@@ -29,7 +30,7 @@ import services.lookupfill.TmdbIdentityReads.*
  */
 final class TmdbIdentityLookups(tmdb: TmdbClient, imdb: ImdbClient, pageReaders: Seq[PageReader],
                                 gaps: TmdbIdentityLookups.Gaps = TmdbIdentityLookups.NoGaps,
-                                suggestions: TmdbIdentityLookups.SuggestionReads = TmdbIdentityLookups.suggestionReads(keepAnswers = false))
+                                suggestions: TmdbIdentityLookups.SuggestionReads = TmdbIdentityLookups.suggestionReads(KeyedFlight.Answers.Freed))
     extends IdentityLookups {
 
   private val venueDetails = new VenueDetails(pageReaders, gaps)
@@ -118,11 +119,11 @@ object TmdbIdentityLookups {
   /** TMDB's (`tmdb`, reading through `fetch`) and IMDb's live lookups over one `fetch`, no venue pages, each title's
    *  IMDb suggestions read once for all the lookups ask: a fill round's and a refresh's. */
   def live(tmdb: TmdbClient, fetch: tools.HttpFetch, gaps: Gaps = NoGaps): TmdbIdentityLookups =
-    new TmdbIdentityLookups(tmdb, new ImdbClient(fetch), Nil, gaps, suggestionReads(keepAnswers = true))
+    new TmdbIdentityLookups(tmdb, new ImdbClient(fetch), Nil, gaps, suggestionReads(KeyedFlight.Answers.Kept))
 
   /** A title's IMDb suggestions, read once per title while a read runs -- and with `keepAnswers`, once for good. */
-  type SuggestionReads = tools.concurrent.KeyedFlight[String, Answer[ImdbClient.Suggested]]
-  def suggestionReads(keepAnswers: Boolean): SuggestionReads = new tools.concurrent.KeyedFlight(Answer.Unknown, keepAnswers)
+  type SuggestionReads = KeyedFlight[String, Answer[ImdbClient.Suggested]]
+  def suggestionReads(answers: KeyedFlight.Answers): SuggestionReads = new KeyedFlight(Answer.Unknown, answers)
 
   /** A TMDB film row as the model's candidate — from a live answer here, or a normalized one. */
   def hitOf(r: TmdbClient.SearchResult): Hit = Hit(r.id, r.title, r.originalTitle, r.releaseYear, r.popularity)

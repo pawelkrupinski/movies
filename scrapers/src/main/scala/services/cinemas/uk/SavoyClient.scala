@@ -14,7 +14,7 @@ import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.{AgeRating, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper, SlotsToMovies, VenueCategory}
 import tools.Whitespace.collapsedSpaces
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Savoy Systems — the UK independent-cinema ticketing platform whose venue sites are
@@ -383,7 +383,7 @@ object SavoyClient {
     for {
       day  <- (perf \ "StartDate").asOpt[String]
       hhmm <- (perf \ "StartTime").asOpt[String].filter(_.matches("\\d{4}"))
-      at   <- Try(LocalDateTime.parse(s"${day}T${hhmm.take(2)}:${hhmm.drop(2)}")).toOption
+      at   <- TimeValue.of(LocalDateTime.parse(s"${day}T${hhmm.take(2)}:${hhmm.drop(2)}"))
     } yield at
 
   /** Savoy HTML-escapes its text fields inside the JSON ("Royal Ballet &amp; Opera"). */

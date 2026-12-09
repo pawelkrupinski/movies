@@ -43,10 +43,10 @@ object OmdbAttemptStore {
 }
 
 /** The store over its rows: Mongo and in-memory differ only in the rows. A read that fails answers
- *  as if nothing were recorded, and a write is fire-and-forget: a lost backoff stamp just costs one
+ *  as if nothing were recorded (logged at WARN), and a write is fire-and-forget: a lost backoff stamp just costs one
  *  extra OMDb probe. */
 class KeyedOmdbAttemptStore(rows: StoreReader[String, OmdbAttempt] & StoreDetached[String, OmdbAttempt]) extends OmdbAttemptStore with Logging {
-  def get(filmKey: String): Option[OmdbAttempt] = Try(rows.get(filmKey)).toOption.flatten
+  def get(filmKey: String): Option[OmdbAttempt] = tools.WarnedRead.option(logger, s"OMDb backoff read of $filmKey")(rows.get(filmKey)).flatten
 
   /** One read of the whole (TTL-bounded) collection, keyed by filmKey. Used by the sweep to avoid a
    *  per-row `get`. A short read keeps what it read and fails OPEN for the rest (every unread film

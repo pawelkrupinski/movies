@@ -250,11 +250,11 @@ object KinoStudioClient {
     MetaField(Seq("produkcja"), meta => meta.countries.isEmpty && meta.year.isEmpty, (meta, line) => {
       val value = bold(line)
       meta.copy(
-        year      = YearPat.findFirstMatchIn(value).flatMap(m => Try(m.group(1).toInt).toOption),
+        year      = YearPat.findFirstMatchIn(value).flatMap(m => m.group(1).toIntOption),
         countries = ScraperParse.commaItems(YearPat.replaceAllIn(value, "")))
     }),
     MetaField(Seq("czas trwania"), _.runtime.isEmpty,
-      (meta, line) => meta.copy(runtime = RuntimePat.findFirstMatchIn(bold(line)).flatMap(m => Try(m.group(1).toInt).toOption)))
+      (meta, line) => meta.copy(runtime = RuntimePat.findFirstMatchIn(bold(line)).flatMap(m => m.group(1).toIntOption)))
   )
 
   /** A line's `<strong>` text; `&nbsp;` decodes to a non-breaking space,

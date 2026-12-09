@@ -144,7 +144,10 @@ object TlsTrust extends Logging {
     resources.flatMap { path =>
       Option(getClass.getResourceAsStream(path)) match {
         case Some(stream) =>
-          Using.resource(stream)(in => Some(cf.generateCertificate(in).asInstanceOf[X509Certificate]))
+          Using.resource(stream)(in => cf.generateCertificate(in) match {
+            case x509: X509Certificate => Some(x509)
+            case other                 => logger.error(s"TlsTrust: $path holds a ${other.getType} certificate, not X.509"); None
+          })
         case None =>
           logger.error(s"TlsTrust: bundled cert resource not found: $path")
           None

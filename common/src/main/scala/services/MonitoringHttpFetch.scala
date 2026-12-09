@@ -1,10 +1,9 @@
 package services
 
 import java.io.IOException
-import java.net.URI
 import java.util.concurrent.CompletableFuture
 
-import tools.{CallerCancelled, ForwardingHttpFetch, HttpFetch, HttpStatusException, Stopwatch}
+import tools.{CallerCancelled, ForwardingHttpFetch, HttpFetch, HttpStatusException, Stopwatch, UrlHost}
 
 /**
  *  Wraps an `HttpFetch` to feed every call's outcome to the `UptimeMonitor`,
@@ -43,21 +42,13 @@ class MonitoringHttpFetch(
    *  catalog graph is not free, and `classify` runs per request. */
   private lazy val suppressedHosts: Set[String] = cinemaHosts
 
+  /** The uptime row a call to `url` counts toward; none for a suppressed cinema host or a URL naming no host. */
   def classify(url: String): Option[String] =
-    try {
-      val host = URI.create(url).getHost
-      // Enrichment FIRST: a host can be both an enrichment source and a scrape
-      // source (filmweb.pl is scraped by FilmwebShowtimesClient and read for
-      // ratings), and its enrichment health is what the uptime page wants — so
-      // a named enrichment row wins over cinema-host suppression.
-      enrichmentNames.get(host) match {
-        case some @ Some(_)                         => some
-        case None if suppressedHosts.contains(host) => None
-        case None                                   => Some(host)
-      }
-    } catch {
-      case _: Exception => None
-    }
+    // Enrichment FIRST: a host can be both an enrichment source and a scrape
+    // source (filmweb.pl is scraped by FilmwebShowtimesClient and read for
+    // ratings), and its enrichment health is what the uptime page wants — so
+    // a named enrichment row wins over cinema-host suppression.
+    UrlHost.of(url).flatMap(host => enrichmentNames.get(host).orElse(Option.unless(suppressedHosts.contains(host))(host)))
 
   /** True when an exception means the call FAILED for uptime purposes: a
    *  transport/connection error (`IOException` — DNS, refused, socket/request

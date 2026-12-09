@@ -9,7 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.{ScrapeClock, ScrapeDates}
 import services.cinemas.common.{ListingPageScraper, ScrapedSlot, SlotsToMovies}
-import tools.HttpFetch
+import tools.{HttpFetch, TimeValue}
 
 /**
  * Kino Praha (Mazowiecki Teatr Muzyczny im. Jana Kiepury, Warszawa). Its own
@@ -91,7 +91,7 @@ object PrahaClient {
         val day = m.group(1).toInt
         val date = Option(m.group(3)) match {
           case Some(year) => Try(LocalDate.of(year.toInt, month, day)).toOption
-          case None       => Try(MonthDay.of(month, day)).toOption.flatMap(ScrapeDates.upcomingDate(_, today))
+          case None       => TimeValue.of(MonthDay.of(month, day)).flatMap(ScrapeDates.upcomingDate(_, today))
         }
         date.flatMap(d => ScrapeClock.clockAt(m, 4).map(d.atTime))
       }

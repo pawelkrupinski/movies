@@ -14,6 +14,7 @@ import org.jsoup.nodes.Element
 import services.cinemas.common.{CinemaScraper, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper, SlotsToMovies}
 import services.titles.BbfcCertificate
 import tools.Whitespace.collapsedSpaces
+import tools.TimeValue
 
 /**
  * The BFI's two London venues on its cinemas site — BFI Southbank's four NFT screens and the BFI IMAX at Waterloo
@@ -136,7 +137,7 @@ object BfiCinemasClient {
         title    = title,
         synopsis = Option(card.selectFirst(".cardContent p")).map(_.text.trim).filter(_.nonEmpty),
         runtime  = Option(card.selectFirst("time[datetime^=PT]"))
-          .flatMap(t => Try(Duration.parse(t.attr("datetime")).toMinutes.toInt).toOption).filter(_ > 0),
+          .flatMap(t => TimeValue.of(Duration.parse(t.attr("datetime")).toMinutes.toInt)).filter(_ > 0),
         year     = Option(card.selectFirst(".workData")).flatMap(yearOf),
         image    = Option(card.selectFirst(".showImage img[src]")).flatMap(ScrapeImages.largestImageUrl).map(original),
         certificate = card.select(".workData img[src^=data:]").asScala.flatMap(i => BbfcBadge.findFirstMatchIn(i.attr("src"))).headOption

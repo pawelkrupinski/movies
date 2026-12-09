@@ -60,7 +60,10 @@ object CityCardWriter {
 
   /** The warning a draw that threw is logged with: none for a refusal, which the room's own counter reports. */
   private[sharecards] def complaint(city: City, e: Exception): Option[String] =
-    Option.unless(e.isInstanceOf[NoRoomForShareCard])(s"city card: ${city.slug} could not be drawn: ${e.getClass.getSimpleName}: ${e.getMessage}")
+    e match {
+      case _: NoRoomForShareCard => None
+      case _                     => Some(s"city card: ${city.slug} could not be drawn: ${e.getClass.getSimpleName}: ${e.getMessage}")
+    }
 
   /** Bumped when the card's look changes, so every card re-renders at its next phase. */
   val TemplateVersion: Int = 1

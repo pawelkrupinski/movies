@@ -51,7 +51,7 @@ final class ReadModelBootSeed private[readmodel] (
   private[readmodel] def learnFromCorpus(): Unit = {
     val latestYear = LatestTitleYear.of(projection.clock) // the read's one (CLAUDE.md, "Read once")
     given LatestTitleYear = latestYear
-    val read = projection.scan(withShowtimes = true) { row =>
+    val read = projection.scan(models.ShowtimeReading.Included) { row =>
       if (row.readyToProject)
         scala.util.Try(Lesson.of(projection.partition(row))).foreach(lesson =>
           projection.exclusively(if (memo.seeded.get) memo.learnFrom(row.id.value, lesson)))

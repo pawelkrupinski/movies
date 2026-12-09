@@ -29,7 +29,10 @@ object HostFailure {
    *  wired inside the breaker ([[CircuitOpenException]]: our own wait, not the host's) or abandoned by its caller
    *  ([[CallerCancelled]]): neither a failure nor the host answering, so the breaker records nothing. An interrupted
    *  half-open probe used to count as an answer and close the breaker on a host that had said nothing. */
-  def saysNothing(e: Throwable): Boolean = e.isInstanceOf[NeverSent] || e.isInstanceOf[CircuitOpenException] || CallerCancelled(e)
+  def saysNothing(e: Throwable): Boolean = e match {
+    case _: NeverSent | _: CircuitOpenException => true
+    case other                                  => CallerCancelled(other)
+  }
 
   /** The page a failure is about, when it is about one: a server error or a 403 is the host answering for that URL,
    *  so it counts once per page. Any other trip-worthy failure (a timeout, a lost connection, a 429) is the host's,

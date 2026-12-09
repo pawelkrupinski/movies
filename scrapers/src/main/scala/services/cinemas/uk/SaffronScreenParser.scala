@@ -7,6 +7,7 @@ import models.*
 import org.jsoup.Jsoup
 import play.api.libs.json.*
 import services.cinemas.common.{AgeRating, BookedScreening, ScrapeHorizon, ScraperParse, SlotsToMovies}
+import tools.TimeValue
 
 /**
  * Pure reading of Saffron Screen's two WordPress REST collections (`saffronscreen.com/wp-json/wp/v2/screening` and `/film`,
@@ -39,7 +40,7 @@ object SaffronScreenParser {
     val slots = for {
       screening <- screenings
       id        <- text(screening \ "film_id").toSeq if catalogue.contains(id)
-      start     <- text(screening \ "time").flatMap(time => scala.util.Try(LocalDateTime.parse(time, TimeFormat)).toOption).toSeq
+      start     <- text(screening \ "time").flatMap(time => TimeValue.of(LocalDateTime.parse(time, TimeFormat))).toSeq
       if ScrapeHorizon.includes(today)(start.toLocalDate)
     } yield Slot(id, start, text(screening \ "booking_url"))
     SlotsToMovies.fold(slots, _.filmId, _.showtime)((id, _, showtimes) => movie(catalogue(id), showtimes, cinema))

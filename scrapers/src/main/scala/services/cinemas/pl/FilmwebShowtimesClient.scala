@@ -13,7 +13,7 @@ import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{CinemaScraper, ListingFeed, ListingLedger, ListingPages, ScrapeClock, SourceUrlResolving}
-import tools.{HttpFetch, HttpRead, ParallelDetailFetch}
+import tools.{HttpFetch, HttpRead, JsonText, ParallelDetailFetch, TimeValue}
 
 /**
  * Universal Filmweb showtimes scraper, driven by Filmweb's JSON API rather
@@ -147,7 +147,7 @@ class FilmwebShowtimesClient(
     Json.parse(json).asOpt[JsArray].map(_.value.toSeq).getOrElse(Seq.empty).flatMap { js =>
       for {
         filmId <- (js \ "film").asOpt[Long]
-        date   <- (js \ "date").asOpt[String].flatMap(d => Try(LocalDate.parse(d)).toOption)
+        date   <- (js \ "date").asOpt[String].flatMap(d => TimeValue.of(LocalDate.parse(d)))
       } yield {
         val format        = formatTokens(js)
         val orderLinks    = (js \ "orderLinks").asOpt[Map[String, String]].getOrElse(Map.empty)
@@ -187,7 +187,7 @@ object FilmwebShowtimesClient {
    *  body without a name or city. */
   final case class CinemaInfo(name: String, city: String, street: Option[String], location: Option[GeoPoint])
   def parseCinemaInfo(body: String): Option[CinemaInfo] =
-    Try(Json.parse(body)).toOption.flatMap { js =>
+    JsonText.parsed(body).flatMap { js =>
       def field(key: String) = jsonText(js \ key)
       val location = for { lat <- (js \ "lat").asOpt[Double]; lon <- (js \ "lon").asOpt[Double] } yield GeoPoint(lat, lon)
       for { name <- field("name"); city <- field("city") } yield CinemaInfo(name, city, field("street"), location)

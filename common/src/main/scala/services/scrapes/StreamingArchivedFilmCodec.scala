@@ -17,10 +17,10 @@ import services.movies.{BsonReads, ShowtimeCodec}
  * A US archive is ~5,000 venues and 306 MB, more than half of it booking URLs (2026-10-03),
  * and the identity projection reads all of it every pass.
  *
- * Without `withShowtimes` it reads a film's listing and leaves its showtimes (`Nil`): the read the identity model's
+ * With [[models.ShowtimeReading.Skipped]] it reads a film's listing and leaves its showtimes (`Nil`): the read the identity model's
  * take-up and the projection make, which keep no showtime — on a US boot, decoding them was ~11 CPU-s of take-up.
  */
-private[scrapes] final class StreamingArchivedFilmCodec(movies: Codec[Movie], withShowtimes: Boolean = true) extends Codec[ArchivedFilmDto] {
+private[scrapes] final class StreamingArchivedFilmCodec(movies: Codec[Movie], showtimes: models.ShowtimeReading = models.ShowtimeReading.Included) extends Codec[ArchivedFilmDto] {
   override def getEncoderClass: Class[ArchivedFilmDto] = classOf[ArchivedFilmDto]
 
   override def encode(w: BsonWriter, v: ArchivedFilmDto, c: EncoderContext): Unit = {
@@ -50,7 +50,7 @@ private[scrapes] final class StreamingArchivedFilmCodec(movies: Codec[Movie], wi
   }
 
   override def decode(r: BsonReader, c: DecoderContext): ArchivedFilmDto = {
-    val read = new StreamingArchivedFilmCodec.Fields(withShowtimes)
+    val read = new StreamingArchivedFilmCodec.Fields(showtimes)
     r.readStartDocument()
     while (r.readBsonType() != BsonType.END_OF_DOCUMENT) {
       val name = r.readName()
@@ -81,7 +81,7 @@ private[scrapes] final class StreamingArchivedFilmCodec(movies: Codec[Movie], wi
     case "cast"        => read.cast = BsonReads.strings(r)
     case "director"    => read.director = BsonReads.strings(r)
     case ShowtimeCodec.RowPrefixField => read.urlPrefix = BsonReads.optionalString(r).orNull
-    case "showtimes" if !withShowtimes => r.skipValue()
+    case "showtimes" if showtimes == models.ShowtimeReading.Skipped => r.skipValue()
     case "showtimes"   => read.showtimes = showtimes(r, c, read.urlPrefix)
     case "externalIds" => read.externalIds = externalIds(r)
     case _             => r.skipValue()
@@ -107,14 +107,17 @@ private[scrapes] final class StreamingArchivedFilmCodec(movies: Codec[Movie], wi
 private[scrapes] object StreamingArchivedFilmCodec {
 
   /** One film's fields as the stream reads them: `null` while a required one is unread. */
-  private[scrapes] final class Fields(withShowtimes: Boolean) {
+  private[scrapes] final class Fields(reading: models.ShowtimeReading) {
     var movie: Movie                      = null
     var posterUrl, filmUrl, synopsis      = Option.empty[String]
     var trailerUrl, ageRating, excerpt    = Option.empty[String]
     var cast, director: Seq[String]       = null
     var externalIds: Map[String, String]  = null
     var urlPrefix: String                 = null
-    var showtimes: Seq[models.Showtime]   = if (withShowtimes) null else Nil
+    var showtimes: Seq[models.Showtime]   = reading match {
+      case models.ShowtimeReading.Included => null
+      case models.ShowtimeReading.Skipped  => Nil
+    }
     var showtimesDigest                   = Option.empty[Int]
 
     /** The film read; THROWS when a required field is missing. */

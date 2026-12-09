@@ -94,7 +94,7 @@ class MovieService(
   private def measureTitleSearches(tmdbId: Int, row: MovieRecord, carried: Seq[TitleSearch]): Seq[TitleSearch] = {
     val asked = scala.collection.mutable.HashMap.empty[String, Option[Seq[Hit]]]
     val search: String => Option[Seq[Hit]] = query => asked.getOrElseUpdate(query,
-      Try(tmdb.searchAsRanked(query)).toOption.flatten.map(_.map(r => Hit(r.id, r.title, r.originalTitle, r.releaseYear, r.popularity))))
+      tools.WarnedRead.option(logger, s"TMDB title search \"$query\"")(tmdb.searchAsRanked(query)).flatten.map(_.map(r => Hit(r.id, r.title, r.originalTitle, r.releaseYear, r.popularity))))
     TmdbResolution.measuredSearches(tmdbId, row, carried, search)
   }
 

@@ -1,9 +1,7 @@
 package tools
 
-import java.net.URI
 import java.net.http.HttpClient
 import java.time.Duration
-import java.util.Locale
 
 /** The per-host network policy [[RealHttpFetch]] consults — the ONE place a host
  *  earns a non-default connect/request timeout, an outbound pace, an
@@ -431,10 +429,7 @@ object HostPolicies {
    *  malformed URL so routing never changes failure semantics — the subsequent
    *  buildRequest's own URI.create throws it the same way. */
   private def hostMatches(url: String, suffixes: Set[String]): Boolean =
-    scala.util.Try(Option(URI.create(url).getHost)).toOption.flatten.exists { host =>
-      val lowerHost = host.toLowerCase(Locale.ROOT)
-      suffixes.exists(suffix => lowerHost == suffix || lowerHost.endsWith("." + suffix))
-    }
+    UrlHost.of(url).exists(host => suffixes.exists(suffix => host == suffix || host.endsWith("." + suffix)))
 
   /** The first host policy matching `url`, if any. */
   private def policyFor(url: String): Option[HostPolicy] =

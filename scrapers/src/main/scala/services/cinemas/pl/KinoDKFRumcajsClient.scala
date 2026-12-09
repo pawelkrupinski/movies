@@ -109,15 +109,12 @@ object KinoDKFRumcajsClient {
   private def parseFilms(content: Element, year: Int): Seq[RawFilm] = {
     val paragraphs = content.select("p").asScala.toSeq
 
-    // Index of each header paragraph (a `D.MM Title` line) — films span from one
+    // Each header paragraph (a `D.MM Title` line), read once, with its index — films span from one
     // header up to (but not including) the next.
-    val headers = paragraphs.zipWithIndex.collect {
-      case (p, i) if headerOf(p, year).isDefined => i
-    }
+    val headers = paragraphs.zipWithIndex.flatMap { case (p, i) => headerOf(p, year).map(i -> _) }
 
-    headers.zipWithIndex.flatMap { case (start, h) =>
-      val end  = headers.lift(h + 1).getOrElse(paragraphs.length)
-      val (title, date) = headerOf(paragraphs(start), year).get
+    headers.zipWithIndex.flatMap { case ((start, (title, date)), h) =>
+      val end  = headers.lift(h + 1).fold(paragraphs.length)(_._1)
       val body = paragraphs.slice(start + 1, end)
       Some(RawFilm(
         title    = title,

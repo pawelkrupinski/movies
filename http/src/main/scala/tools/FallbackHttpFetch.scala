@@ -213,7 +213,7 @@ class FallbackHttpFetch(
 
   // A metering callback must never break the fetch it's observing.
   private def safeOutcome(name: String, error: Option[String]): Unit =
-    try onOutcome(name, error) catch { case NonFatal(_) => () }
+    try onOutcome(name, error) catch { case NonFatal(e) => logger.warn(s"the outcome callback for leg $name failed: ${e.getMessage}", e) }
 }
 
 /** Every leg of a [[FallbackHttpFetch]] failed. Still the `RuntimeException` callers have always caught; typed so a
@@ -230,7 +230,7 @@ object AllBackendsFailedException {
    *  than count the failure against the work: it is the composite form of a bare [[CircuitOpenException]]. */
   def hostDown(error: Throwable): Option[CircuitOpenException] = composite(error).flatMap { all =>
     val open = all.legFailures.collect { case c: CircuitOpenException => c }
-    if (open.nonEmpty && all.legFailures.forall(f => f.isInstanceOf[CircuitOpenException] || RetryingHttpFetch.recoverable(f)))
+    if (open.nonEmpty && all.legFailures.forall { case _: CircuitOpenException => true; case f => RetryingHttpFetch.recoverable(f) })
       Some(open.minBy(_.openForMs))
     else None
   }

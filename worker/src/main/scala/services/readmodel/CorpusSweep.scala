@@ -80,7 +80,7 @@ private[readmodel] final class CorpusSweep(
     // scan still stitches. So the frequent, scheduled sweep no longer pulls the whole
     // `screenings` collection through WiredTiger twice an hour to throw it away — 177,676
     // rows and 129 MB across the five countries (2026-09-05) against a 1.07 GB cache.
-    val scanComplete = projection.scan(withShowtimes = reproject)(row => sweepRow(row, reproject, kind, baseline, tally)).isComplete
+    val scanComplete = projection.scan(showtimesFor(reproject))(row => sweepRow(row, reproject, kind, baseline, tally)).isComplete
     if (!scanComplete) {
       // The source scan failed mid-way (a Mongo batch read threw after its retries —
       // typically a server-selection / socket timeout while the worker is CPU-throttled,
@@ -97,6 +97,10 @@ private[readmodel] final class CorpusSweep(
     reportSweep(reproject, kind, tally, scanComplete)
     (tally.healed.toSeq, scanComplete && !tally.projectionFailed && !tally.pruneFailed, tally.prunedUnlisted.toSeq)
   }
+
+  /** A reproject writes showtimes, so it reads them; a prune reads the slots alone. */
+  private def showtimesFor(reproject: Boolean): models.ShowtimeReading =
+    if (reproject) models.ShowtimeReading.Included else models.ShowtimeReading.Skipped
 
   /** The read model's cards and screenings rows as they are BEFORE a sweep.
    *
@@ -167,7 +171,7 @@ private[readmodel] final class CorpusSweep(
    *  corpus rather than sampling it, and every row is reached. */
   private def checkContentSlice(kind: String, liveRowIds: collection.Seq[FilmId])(using LatestTitleYear): Unit = {
     val slice = math.floorMod(sweepCount, SweptProjection.ContentSlices.toLong).toInt
-    reprojectSlice(liveRowIds, slice, s"$kind sweep", projection.read(_, withShowtimes = true), projection.projectRow(_, ProjectTrigger.Content))
+    reprojectSlice(liveRowIds, slice, s"$kind sweep", projection.read(_, models.ShowtimeReading.Included), projection.projectRow(_, ProjectTrigger.Content))
     derivationPass.foreach(_.armIfUnchecked(sliceWalk(liveRowIds.toVector)))
   }
 
@@ -212,9 +216,9 @@ private[readmodel] final class CorpusSweep(
       given LatestTitleYear = latestYear
       if (scope == DerivationScope.Cards)
         reprojectSlice(rowIds, slice, "derivation pass (cards)",
-                       projection.read(_, withShowtimes = false), row => projection.projectCards(projection.partition(row)))
+                       projection.read(_, models.ShowtimeReading.Skipped), row => projection.projectCards(projection.partition(row)))
       else
-        reprojectSlice(rowIds, slice, "derivation pass", projection.read(_, withShowtimes = true), projection.projectRow(_, ProjectTrigger.Derivation))
+        reprojectSlice(rowIds, slice, "derivation pass", projection.read(_, models.ShowtimeReading.Included), projection.projectRow(_, ProjectTrigger.Derivation))
   }
 }
 

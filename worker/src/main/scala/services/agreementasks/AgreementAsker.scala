@@ -65,7 +65,7 @@ final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily
     questions.filterNot(due).foreach(question => metrics.asked(AgreementQuestions.labelOf(question), Waiting))
     questions.filter(due) match {
       case Seq(question) => ask(question, announced, now)
-      case batch if batch.nonEmpty && batch.forall(_.isInstanceOf[Question.Catalogue]) =>
+      case batch if batch.nonEmpty && batch.forall { case _: Question.Catalogue => true; case _ => false } =>
         askCatalogue(batch.collect { case Question.Catalogue(question) => question }, announced, now)
       case _ => Skipped
     }
@@ -143,8 +143,10 @@ final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily
    *  failure is (and released when the host is back), but counted as no failure, so a flapping host spends no poster's
    *  attempts; one blocked for TurnAwayGiveUp still ends, as a failure given up on. Each question's failures in a row. */
   private def remembered(questions: Seq[Question], label: String, e: Throwable, host: Option[String], now: Instant): Map[Question, Int] =
-    if (e.isInstanceOf[CircuitOpenException]) { metrics.asked(label, AgreementQuestionMetrics.Deferred); memory.turnedAway(questions, now, host) }
-    else { metrics.asked(label, AgreementQuestionMetrics.Failed); memory.failed(questions, now, host) }
+    e match {
+      case _: CircuitOpenException => metrics.asked(label, AgreementQuestionMetrics.Deferred); memory.turnedAway(questions, now, host)
+      case _                       => metrics.asked(label, AgreementQuestionMetrics.Failed); memory.failed(questions, now, host)
+    }
 
   /** The posters among `failures` whose last attempt failed too, reaching their give-up count: given up on, read as
    *  unread rather than waited on for ever. */

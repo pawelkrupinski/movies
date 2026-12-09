@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -13,7 +12,7 @@ import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.{CinemaScraper, ListingLedger, ListingPages, OnlyMovieEventsFilter, ScrapeRuntime, SlotsToMovies}
 import services.titles.NonMovieEventClassifier
 import tools.JsonLdNodes
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Generic client for any cinema ticketed through the biletyna.pl platform. The
@@ -222,7 +221,7 @@ object BiletynaClient {
     for {
       title <- jsonText(ev \ "name")
       start <- (ev \ "startDate").asOpt[String]
-      dt    <- Try(OffsetDateTime.parse(start, IsoOffset).toLocalDateTime).toOption
+      dt    <- TimeValue.of(OffsetDateTime.parse(start, IsoOffset).toLocalDateTime)
       url   <- (ev \ "url").asOpt[String].filter(_.nonEmpty)
     } yield RawSlot(
       eventTypes = JsonLdNodes.types(ev),
@@ -316,7 +315,7 @@ object BiletynaClient {
       eventId <- (ev \ "event_id").asOpt[Long]
       title   <- jsonText(ev \ "artist_name")
       start   <- (ev \ "event_date").asOpt[String]
-      dt      <- Try(java.time.LocalDateTime.parse(start, FeedDateTime)).toOption
+      dt      <- TimeValue.of(java.time.LocalDateTime.parse(start, FeedDateTime))
       film    <- (ev \ "v2_artist_seo_url").asOpt[String].filter(_.nonEmpty)
     } yield RawSlot(
       eventTypes = (ev \ "category_id").asOpt[Int].flatMap(EventTypeByCategory.get).toSeq,

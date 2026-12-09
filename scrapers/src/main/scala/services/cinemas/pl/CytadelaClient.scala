@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.{LocalDate, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -13,7 +12,7 @@ import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
 import services.titles.FormatTags
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Kino Cytadela (Muzeum Historii Polski, Warszawa). The `/repertuar` page is a
@@ -46,7 +45,7 @@ class CytadelaClient(http: HttpFetch
 
     var date: Option[LocalDate] = None
     val slots = document.select("time.repertoire-list__title, div.repertoire-item").asScala.toSeq.flatMap { element =>
-      if (element.hasClass("repertoire-list__title")) { date = Try(LocalDate.parse(element.attr("datetime"))).toOption; Seq.empty }
+      if (element.hasClass("repertoire-list__title")) { date = TimeValue.of(LocalDate.parse(element.attr("datetime"))); Seq.empty }
       else date.toSeq.flatMap(d => rowSlot(element, d))
     }
 

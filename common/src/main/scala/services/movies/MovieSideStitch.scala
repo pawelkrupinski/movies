@@ -91,12 +91,12 @@ final class MovieSideStitch(
    *  read-model projector, whose `diffScreenings` then deletes every `web_screening` the
    *  film has. Declining to produce a record costs one missed re-projection, which the
    *  film's next write repeats; producing an empty one empties a live film off the site.
-   *  `withShowtimes = false` skips the `screenings` read entirely: the slots-only row. */
-  def decode(dto: StoredMovieDto, withShowtimes: Boolean = true)(using LatestTitleYear): Option[StoredMovieRecord] = {
+   *  `ShowtimeReading.Skipped` skips the `screenings` read entirely: the slots-only row. */
+  def decode(dto: StoredMovieDto, showtimes: models.ShowtimeReading = models.ShowtimeReading.Included)(using LatestTitleYear): Option[StoredMovieRecord] = {
     val storedSlots = MovieSideStitch.read(slots)(_.findForFilmChecked(dto._id))
     // Only read once the slots were: a failed slot read skips the row whatever the showtimes say.
     val read = MovieSideStitch.SideRead(storedSlots,
-      storedSlots.flatMap(_ => MovieSideStitch.read(screenings.filter(_ => withShowtimes))(_.findForFilmChecked(dto._id))))
+      storedSlots.flatMap(_ => MovieSideStitch.read(screenings.filter(_ => showtimes == models.ShowtimeReading.Included))(_.findForFilmChecked(dto._id))))
     read.skipReason(dto._id).foreach(logger.warn(_))
     read.both.map { case (slotRows, showtimeRows) => row(StoredMovieDto.toDomain(dto, normalizer), showtimeRows, slotRows) }
   }
