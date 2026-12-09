@@ -15,6 +15,16 @@ import services.movies.SingleCountryNormalizer
  *  contradicts it or its ids name two films; a mapping not asked yet holds the cluster as the model left it and is
  *  asked for. */
 class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
+  /** The stage over `families` and `venuePages` on the pinned clock, the resolver's calibration and this spec's normalizer. */
+  private def stageFixture(families: Map[VoterFamily, FamilyAnswers], venuePages: services.identity.IdentityLookups, stored: AgreementVerdicts,
+                      tmdbOf: String => Answer[Option[Int]],
+                      ask: Set[Question] => Unit = _ => (),
+                      tmdb: Option[services.identity.IdentityLookups],
+                      catalogue: CatalogueAnswers,
+                      attempted: Question => Boolean = _ => false): AgreementStage =
+    AgreementStageFixture(families, venuePages, normalizer, IdentityCalibration.resolver, tmdbOf = tmdbOf, stored,
+      clock = _root_.tools.SpecClock.Pinned, ask = ask, tmdb = tmdb, catalogue = catalogue, attempted = attempted)
+
   private val normalizer = SingleCountryNormalizer.titleNormalizer
   /** TMDB's search, each title's most popular hit the film these specs' catalogue ids name. */
   private val table      = new FilmTable(Seq(
@@ -60,8 +70,7 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
 
   private def stage(catalogue: CatalogueAnswers, fams: Map[VoterFamily, FamilyAnswers] = families(), tmdbOf: String => Answer[Option[Int]] = finds,
                     ask: Set[Question] => Unit = _ => (), venues: IdentityLookups = table) =
-    AgreementStageFixture(fams, venues, normalizer, IdentityCalibration.resolver, tmdbOf = tmdbOf, new InMemoryAgreementVerdicts,
-      ask = ask, clock = _root_.tools.SpecClock.Pinned, tmdb = Some(table), catalogue = catalogue)
+    stageFixture(fams, venues, new InMemoryAgreementVerdicts, tmdbOf = tmdbOf, ask = ask, tmdb = Some(table), catalogue = catalogue)
 
   private def decided(stage: AgreementStage, l: Listing) = stage.apply(resolutionOf(l), Map(l.key -> l).get, version = 1).decisions.head
 
@@ -92,9 +101,7 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
     val l     = FilmTable.listing(Multikino, "To The Bone", Some(2014), Some("Erin Li"), Some(8)).copy(catalogueIds = Seq(bone))
     val tmdb  = new FilmTable(Seq(FilmTable.F(424, "To the Bone", 2017, "Marti Noxon", 107, popularity = 5.06),
       FilmTable.F(900665, "To the Bone", 2014, "Erin Li", 8, popularity = 0.3)), normalizer)
-    def bones(film: Int) = AgreementStageFixture(families(wiki = Map("Q1" -> short)), table, normalizer, IdentityCalibration.resolver,
-      tmdbOf = Map("tt3249100" -> film).get.andThen(Answer.Known(_)), new InMemoryAgreementVerdicts,
-      clock = _root_.tools.SpecClock.Pinned, tmdb = Some(tmdb), catalogue = held)
+    def bones(film: Int) = stageFixture(families(wiki = Map("Q1" -> short)), table, new InMemoryAgreementVerdicts, tmdbOf = Map("tt3249100" -> film).get.andThen(Answer.Known(_)), tmdb = Some(tmdb), catalogue = held)
     val d = decided(bones(900665), l)
     withClue(s"${d.basis} ${d.explanation}")(d.film shouldBe None)
     // the title's own pick, though, is corroborated by TMDB's search of it, which no feed's facts enter
@@ -105,8 +112,7 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
     val held = new HeldCatalogue(Map.empty, Map(fantasy -> Seq(fantasyHit)))
     val none = new FilmTable(Nil, normalizer)
     def taken(listings: Seq[Listing]) = {
-      val s = AgreementStageFixture(families(), none, normalizer, IdentityCalibration.resolver, tmdbOf = finds, new InMemoryAgreementVerdicts,
-        clock = _root_.tools.SpecClock.Pinned, tmdb = Some(none), catalogue = held)
+      val s = stageFixture(families(), none, new InMemoryAgreementVerdicts, tmdbOf = finds, tmdb = Some(none), catalogue = held)
       val resolution = ModelResolution.of(ResolverDecision(listings.map(_.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)())
       s.apply(resolution, listings.map(l => l.key -> l).toMap.get, version = 1).decisions.head.film
     }
@@ -204,9 +210,7 @@ class AgreementCatalogueSpec extends AnyFlatSpec with Matchers {
       def linked(page: String): Answer[Seq[CatalogueId]]    = Answer.Known(Nil)
       def mapped(id: CatalogueId): Answer[Seq[CatalogueHit]] = hits.get(id).fold[Answer[Seq[CatalogueHit]]](Answer.Unknown)(Answer.Known(_))
     }
-    val s = AgreementStageFixture(families(), table, normalizer, IdentityCalibration.resolver, tmdbOf = finds, new InMemoryAgreementVerdicts,
-      clock = _root_.tools.SpecClock.Pinned, tmdb = Some(table), catalogue = catalogue,
-      attempted = { case Question.Catalogue(CatalogueQuestion.Id(`other`)) => failed; case _ => false })
+    val s = stageFixture(families(), table, new InMemoryAgreementVerdicts, tmdbOf = finds, tmdb = Some(table), catalogue = catalogue, attempted = { case Question.Catalogue(CatalogueQuestion.Id(`other`)) => failed; case _ => false })
     val l = listing(ids = Seq(fantasy, other))
     def decidedAt(version: Long) = s.apply(resolutionOf(l), Map(l.key -> l).get, version).decisions.head
     decidedAt(1).film shouldBe None                                       // the other id never mapped: held
