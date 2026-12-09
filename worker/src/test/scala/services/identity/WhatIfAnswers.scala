@@ -288,7 +288,7 @@ object WhatIfAnswers {
     private def connectTimeout(e: Throwable): Boolean = causes(e).exists {
       case _: java.net.http.HttpConnectTimeoutException => true
       case _: java.net.ConnectException                 => false
-      case t => Option(t.getMessage).exists(_.toLowerCase.contains("connect timed out"))
+      case t => Option(t.getMessage).exists(_.toLowerCase(java.util.Locale.ROOT).contains("connect timed out"))
     }
   }
 
