@@ -36,7 +36,7 @@ class OccurrenceKeySpec extends AnyFlatSpec with Matchers {
     val after  = OccurrenceKey.at("enrich", 9 * hourMs + hourMs / 2, 4.hours, 1.hour)
     before should not be after
     // The boundary is offset by the hour: the id ends in the 05:00 / 09:00 instant.
-    before should include ("T05:00:00Z")
-    after  should include ("T09:00:00Z")
+    before.value should include ("T05:00:00Z")
+    after.value  should include ("T09:00:00Z")
   }
 }

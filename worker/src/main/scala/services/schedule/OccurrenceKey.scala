@@ -18,8 +18,8 @@ object OccurrenceKey {
   /** The occurrence id active at `nowMillis` for a job firing every `period`,
    *  `offset` past the epoch-aligned boundary. Stable across machines for any
    *  instant in the same window. */
-  def at(job: String, nowMillis: Long, period: FiniteDuration, offset: FiniteDuration): String =
-    s"$job@${java.time.Instant.ofEpochMilli(windowStart(nowMillis, period, offset))}"
+  def at(job: String, nowMillis: Long, period: FiniteDuration, offset: FiniteDuration): OccurrenceId =
+    OccurrenceId(s"$job@${java.time.Instant.ofEpochMilli(windowStart(nowMillis, period, offset))}")
 
   /** The start, in epoch millis, of the window `nowMillis` falls in. */
   def windowStart(nowMillis: Long, period: FiniteDuration, offset: FiniteDuration): Long =

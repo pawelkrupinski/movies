@@ -1,5 +1,7 @@
 package integration
 
+import services.schedule.OccurrenceId
+
 import tools.SpecTimeouts
 
 import org.mongodb.scala.ObservableFuture
@@ -31,18 +33,18 @@ class ScheduledRunStoreIntegrationSpec extends AnyFlatSpec with Matchers with Be
   override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
 
   "MongoScheduledRunStore.claim" should "grant a never-before-seen occurrence exactly once" in {
-    val id = "it-claim-once-1"
+    val id = OccurrenceId("it-claim-once-1")
     store.claim(id) shouldBe true
     store.claim(id) shouldBe false // same occurrence id → loser
   }
 
   it should "grant distinct occurrence ids independently" in {
-    store.claim("it-distinct-a") shouldBe true
-    store.claim("it-distinct-b") shouldBe true
+    store.claim(OccurrenceId("it-distinct-a")) shouldBe true
+    store.claim(OccurrenceId("it-distinct-b")) shouldBe true
   }
 
   it should "stamp a claim's claimedAt — what its TTL ages it by — with the store's clock" in {
-    store.claim("it-stamped") shouldBe true
+    store.claim(OccurrenceId("it-stamped")) shouldBe true
     val claim = Await.result(coll.find(org.mongodb.scala.model.Filters.eq("_id", "it-stamped")).toFuture(), SpecTimeouts.Io)
     claim.flatMap(_.get("claimedAt")).map(_.asDateTime().getValue) shouldBe Seq(_root_.tools.MongoTtlSpecClock.Pinned.millis())
   }

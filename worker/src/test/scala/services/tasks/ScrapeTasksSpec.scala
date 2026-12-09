@@ -854,7 +854,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   /** Grants every tick's occurrence claim and counts them — how a spec sees that a tick ran. */
   private final class CountingRunStore extends services.schedule.ScheduledRunStore {
     val claims = new java.util.concurrent.atomic.AtomicInteger(0)
-    def claim(occurrenceId: String): Boolean = { claims.incrementAndGet(); true }
+    def claim(occurrenceId: services.schedule.OccurrenceId): Boolean = { claims.incrementAndGet(); true }
   }
 
   // Boot-storm guard: at a cold boot the freshness mirror hydrates asynchronously,

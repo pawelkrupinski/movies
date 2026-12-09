@@ -1,5 +1,7 @@
 package integration
 
+import services.schedule.OccurrenceId
+
 import services.tasks.WorkerId
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -84,9 +86,9 @@ class TaskClaimsAcrossWorkersIntegrationSpec extends AnyFlatSpec with Matchers w
     ConcurrentInstances.withInstances(mongoTarget, "scheduled-runs-two-workers") { instances =>
       val stores = instances.map(instance => new MongoScheduledRunStore(instance.database.getCollection("scheduledRuns"), clock = _root_.tools.MongoTtlSpecClock.Pinned))
       rounds(4, tools.ConcurrentInstances.baseSeed(harness)) { round =>
-        val occurrences = (1 to 25).map(i => s"sweep|round-${round.number}|$i")
+        val occurrences = (1 to 25).map(i => OccurrenceId(s"sweep|round-${round.number}|$i"))
         val claimed = successes(race(stores.map(store => () => occurrences.filter(store.claim)), Some(round)))
-        claimed.flatten.sorted shouldBe occurrences.sorted
+        claimed.flatten.map(_.value).sorted shouldBe occurrences.map(_.value).sorted
       }
     }
 }
