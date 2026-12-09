@@ -1,52 +1,67 @@
 #!/usr/bin/env python3
-# Purpose: The mixed keeps' check (scala-mixed-keeps.tsv): a mixed row kept as thin dispatch carries a recorded reason, and a keep of a row gone is stale
-"""THE MIXED KEEPS (test/resources/scala-mixed-keeps.tsv; the owner, 2026-12-03, "measure honesty"): a lane that leaves a
-`mixed` row of scala-mixed-baseline.tsv standing and calls the method THIN DISPATCH (it only dispatches on what a
-collaborator decided; the IO call heads a branch) says so here, with a SPECIFIC reason, instead of in its report alone:
+# Purpose: The Scala mixed exceptions' check (scala-mixed-exceptions.tsv): a mixed method or clock-read call chain kept on purpose, with its dated why and limit
+"""THE SCALA MIXED EXCEPTIONS (test/resources/scala-mixed-exceptions.tsv; the owner, 2026-12-09: no frozen `mixed` or
+`clock-reads` row -- each method or call chain is fixed or a reviewed exception): a `mixed` method (CLAUDE.md, "Side effects
+live at the leaves") or a `clock-reads` call chain (CLAUDE.md, "Read once") of the Scala measure kept on purpose:
 
-  keep<TAB><path>:<Owner.method><TAB><added YYYY-MM-DD><TAB>thin dispatch: <what it dispatches on, and why the IO cannot move down>
+  <mixed|clock-reads><TAB><path>:<Owner.method><TAB><added YYYY-MM-DD><TAB><role>: <what it does, and why it stays><TAB><limit>
 
-The file is a presence table of the one exception model (exemptions.Table, docs/design/ratchet-unification.md): each row's
-date and specific why, a row added only in a commit carrying `Design: <why>`, a keep of a method that is no longer a mixed
-row (fixed, or gone) stale until struck. The weekly report lists each row added; the MONTHLY one lists every standing keep
-(weekly_exceptions.py --standing) so the owner can strike one and have the method split.
+A key with a row here has none in scala-mixed-baseline.tsv: the quality ratchet leaves it to this table
+(scripts/ci/quality_ratchet.py, `excepted`), and this check holds it to its LIMIT, the value it measured when kept -- a rise
+past it is refused, a fall is refused until the limit is lowered to it, a key no longer measured strikes its row. Its why is
+the one specific why every exception table shares (40+ characters besides the method's name, no generic phrase). A row
+added or loosened needs `Design: <why>` in its commit's final trailer block. One table of the one exception model
+(exemptions.Table, docs/design/ratchet-unification.md): the weekly report lists each row added, the MONTHLY one every standing
+row (weekly_exceptions.py --standing), so the owner can strike one and have the method fixed.
 
-  mixed_keeps.py check --current <rows> [--range A..B ...]    exit 1 when the keeps do not hold"""
+  mixed_exceptions.py check --current <rows> [--range A..B ...]    exit 1 when the exceptions do not hold"""
 from __future__ import annotations
 
 import os
 import sys
-from typing import Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import List, Mapping, Optional, Sequence, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # table_cli.py beside it, under `python3 -I` too
 import table_cli  # noqa: E402  (puts the engine and the seams on the path)
 import exemptions  # noqa: E402
+import quality_ratchet  # noqa: E402
 from seams import tool_files  # noqa: E402
 
-KEEPS = "test/resources/scala-mixed-keeps.tsv"
-KEEP = "keep"
-MEASURED = "mixed"  # the kind of the quality measure's rows (scala-mixed-baseline.tsv)
-TABLE = exemptions.Table(KEEPS, trailers={"Design": (KEEP,)}, only_kinds=(KEEP,), limited=False,
-                         standing="Mixed rows kept as thin dispatch")
+EXCEPTIONS = quality_ratchet.MIXED_EXCEPTIONS
+KINDS = quality_ratchet.EXCEPTED_KINDS
+TABLE = exemptions.Table(EXCEPTIONS, trailers={"Design": KINDS}, only_kinds=KINDS,
+                         standing="Mixed methods and clock-read call chains kept as exceptions")
+FORM = "<mixed|clock-reads><TAB><path>:<Owner.method><TAB>added<TAB><role>: <why><TAB><limit>"
 
 
 def shape_problems(text: str) -> List[str]:
-    """A row's SHAPE: four columns, a `<path>:<Owner.method>` key, a why leading `thin dispatch:`, no key twice."""
-    return table_cli.shape_problems(KEEPS, text, "keep<TAB><path>:<Owner.method><TAB>added<TAB>thin dispatch: <why>",
-                                    lambda cols: ":" in cols[1] and cols[3].startswith("thin dispatch:"))
+    """A row's SHAPE: five columns, a `<path>:<Owner.method>` key, no key of one kind twice."""
+    out: List[str] = []
+    seen: Set[Tuple[str, str]] = set()
+    for n, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        cols = line.split("\t")
+        if len(cols) != 5 or ":" not in cols[1]:
+            out.append(f"{EXCEPTIONS}:{n}: not `{FORM}`: {line!r}")
+        elif (cols[0], cols[1]) in seen:
+            out.append(f"{EXCEPTIONS}:{n}: {cols[0]} {cols[1]} declared twice")
+        seen.add((cols[0], cols[1]))
+    return out
 
 
 def problems(text: str, current: Mapping[Tuple[str, str], float], ranges: Sequence[str]) -> List[str]:
-    """Why the keeps do not hold against the measure `current` and the pushed `ranges`."""
-    mixed: Dict[Tuple[str, str], float] = {(KEEP, key): value for (kind, key), value in current.items() if kind == MEASURED}
-    return shape_problems(text) + exemptions.refusals(TABLE, text, mixed, ranges)
+    """Why the exceptions do not hold against the measure `current` (every row past a rule, excepted or not) and the pushed `ranges`."""
+    measured = {key: value for key, value in current.items() if key[0] in KINDS}
+    return shape_problems(text) + exemptions.refusals(TABLE, text, measured, ranges)
 
 
 def main(argv: Sequence[str], files: Optional[tool_files.Files] = None) -> int:
-    return table_cli.measured_main("mixed_keeps", __doc__ or "", argv, files, KEEPS,
-                                   f"THE MIXED KEEPS of {KEEPS} do not hold:",
-                                   "A kept mixed row says why it is thin dispatch; a keep of a method that is no longer a mixed row is struck.",
-                                   problems, lambda text: f"mixed keeps: {len(exemptions.parse(text))} kept, each with its reason")
+    return table_cli.measured_main("mixed_exceptions", __doc__ or "", argv, files, EXCEPTIONS,
+                                   f"THE SCALA MIXED EXCEPTIONS of {EXCEPTIONS} do not hold:",
+                                   "Fix the method or the call chain, or hold its row to what it measures (a fall lowers the limit;"
+                                   " a row added or loosened needs `Design: <why>`).",
+                                   problems, lambda text: f"mixed exceptions: {len(exemptions.parse(text))} kept, each with its reason and limit")
 
 
 if __name__ == "__main__":

@@ -283,6 +283,24 @@ class QualityRatchetTest(ScratchRepositoryCase):
         bare = self.commit({MIXED: twice}, "a second fetch of one source")
         self.assert_fails(twice, "THE MIXED BASELINE GREW", rng=f"{self.base}..{bare}")
 
+    def test_a_key_the_mixed_exceptions_hold_is_theirs_not_the_baselines(self):
+        """THE SCALA MIXED EXCEPTIONS (2026-12-09): a mixed method or clock-read call chain kept on purpose is held by its
+        table row (mixed_exceptions.py), so the baseline has none: a new one passes the ratchet, and `update` writes no row
+        for it; an excepted key still in the baseline is a fall the update records."""
+        table = ("mixed\ta/src/main/scala/B.scala:B.g\t2026-12-09\twhy\t3\n"
+                 "clock-reads\ta/src/main/scala/A.scala:A.f\t2026-12-09\twhy\t2\n")
+        self.commit({"test/resources/scala-mixed-exceptions.tsv": table}, "except two")
+        current = rows("mixed\ta/src/main/scala/B.scala:B.g\t3")
+        self.assert_only_unrecorded(current, "clock-reads a/src/main/scala/A.scala:A.f 2 -> within the limit")
+        rc, out = self.run_tool("update", current, "--ratchet", "mixed")
+        self.assertEqual(0, rc, out)
+        with open(os.path.join(self.repo, MIXED)) as f:
+            written = f.read()
+        self.assertNotIn("B.scala:B.g", written)
+        self.assertNotIn("clock-reads\ta/src/main/scala/A.scala:A.f", written)
+        self.assertIn("mixed\ta/src/main/scala/A.scala:A.f\t12", written)
+        self.assert_passes(current)
+
     def test_a_mixed_row_with_the_design_trailer_passes(self):
         mixed = rows("mixed\ta/src/main/scala/B.scala:B.g\t3")
         head = self.commit({MIXED: mixed}, "the claim's compare-and-set\n\nDesign: the adapter's one atomic call")

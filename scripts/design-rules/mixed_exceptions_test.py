@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""mixed_keeps.py's tests: a kept mixed row still in the measure passes; a keep of a row no longer mixed is stale; a row's
-date, specific `thin dispatch:` why and shape are linted; a keep added needs the `Design:` trailer."""
+"""mixed_exceptions.py's tests: an exception row at its key's measure passes; a rise past its limit, a fall below it and a key
+no longer measured are refused; a row's date, specific why and shape are linted; a row added or loosened needs `Design:`."""
 from __future__ import annotations
 
 import os
@@ -11,20 +11,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(os.path.dirname(HERE), "lib")]
 from harness.cli_harness import ScratchRepositoryCase  # noqa: E402
 
-TOOL = os.path.join(HERE, "mixed_keeps.py")
-KEEPS = "test/resources/scala-mixed-keeps.tsv"
+TOOL = os.path.join(HERE, "mixed_exceptions.py")
+TABLE = "test/resources/scala-mixed-exceptions.tsv"
 METHOD = "worker/a/B.scala:B.run"
-WHY = "thin dispatch: it only dispatches on the store's answer, whose read heads the branch"
+WHY = "retry loop: each attempt's own outcome decides the next wait, the IO and its answer are one step"
 
 
 def rows(*extra: str) -> str:
     return "\n".join(["# the measure's rows", "limit\tcognitive\t15", *extra]) + "\n"
 
 
-class MixedKeepsTest(ScratchRepositoryCase):
+class MixedExceptionsTest(ScratchRepositoryCase):
     def setUp(self) -> None:
         super().setUp()
-        self.base = self.commit({KEEPS: "# no keeps\n"}, "base")
+        self.base = self.commit({TABLE: "# none\n"}, "base")
 
     def check(self, current: str, rng: str = "") -> "tuple[int, str]":
         path = os.path.join(self.dir.name, "current.tsv")
@@ -33,8 +33,9 @@ class MixedKeepsTest(ScratchRepositoryCase):
         done = self.run_python(TOOL, "check", "--current", path, *(["--range", rng] if rng else []))
         return done.returncode, done.stdout + done.stderr
 
-    def keep(self, added: str = "2026-12-03", why: str = WHY, message: str = "keep\n\nDesign: thin dispatch") -> str:
-        return self.commit({KEEPS: f"# keeps\nkeep\t{METHOD}\t{added}\t{why}\n"}, message)
+    def except_(self, kind: str = "mixed", added: str = "2026-12-09", why: str = WHY, limit: str = "4",
+                message: str = "keep\n\nDesign: a retry loop") -> str:
+        return self.commit({TABLE: f"# exceptions\n{kind}\t{METHOD}\t{added}\t{why}\t{limit}\n"}, message)
 
     def fails(self, current: str, *said: str) -> None:
         rc, out = self.check(current)
@@ -42,33 +43,43 @@ class MixedKeepsTest(ScratchRepositoryCase):
         for s in said:
             self.assertIn(s, out)
 
-    def test_a_keep_of_a_standing_mixed_row_passes(self) -> None:
-        self.keep()
+    def test_a_row_at_its_measure_passes_for_either_kind(self) -> None:
+        self.except_()
         rc, out = self.check(rows(f"mixed\t{METHOD}\t4"))
         self.assertEqual(0, rc, out)
-        self.assertIn("mixed keeps: 1 kept", out)
+        self.assertIn("mixed exceptions: 1 kept", out)
+        self.except_(kind="clock-reads", limit="2")
+        self.assertEqual(0, self.check(rows(f"clock-reads\t{METHOD}\t2"))[0])
 
-    def test_a_keep_of_a_row_no_longer_mixed_is_stale(self) -> None:
-        self.keep()
-        self.fails(rows(), f"keep {METHOD}: within its rule now (or gone): strike its row")
+    def test_a_rise_a_fall_and_a_key_gone_are_refused(self) -> None:
+        self.except_()
+        self.fails(rows(f"mixed\t{METHOD}\t5"), "past its exemption's limit 4")
+        self.fails(rows(f"mixed\t{METHOD}\t3"), "lower the limit to it")
+        self.fails(rows(), "within its rule now (or gone)")
 
-    def test_a_keep_without_a_date_a_specific_why_or_the_thin_dispatch_lead_fails(self) -> None:
-        self.keep(added="today")
+    def test_a_row_without_a_date_a_specific_why_or_its_shape_fails(self) -> None:
+        self.except_(added="today")
         self.fails(rows(f"mixed\t{METHOD}\t4"), "is no YYYY-MM-DD date")
-        self.keep(why="thin dispatch: is needed")
-        self.fails(rows(f"mixed\t{METHOD}\t4"), "generic")
-        self.keep(why="it dispatches on the store's answer, whose read heads the branch of the method")
-        self.fails(rows(f"mixed\t{METHOD}\t4"), "thin dispatch: <why>")
+        self.except_(why="retry loop: needed")
+        self.fails(rows(f"mixed\t{METHOD}\t4"), "too short")
+        self.commit({TABLE: f"mixed\t{METHOD}\t2026-12-09\t{WHY}\n"}, "no limit")
+        self.fails(rows(f"mixed\t{METHOD}\t4"), "not `<mixed|clock-reads>")
+        self.except_(kind="cognitive")
+        self.fails(rows(f"mixed\t{METHOD}\t4"), "not a mixed / clock-reads row")
 
-    def test_a_keep_added_needs_the_design_trailer(self) -> None:
-        base = self.base
-        head = self.keep(message="keep\n\nComplexity: not this one")
-        rc, out = self.check(rows(f"mixed\t{METHOD}\t4"), f"{base}..{head}")
+    def test_a_row_added_or_loosened_needs_the_design_trailer(self) -> None:
+        head = self.except_(message="keep\n\nComplexity: not this one")
+        rc, out = self.check(rows(f"mixed\t{METHOD}\t4"), f"{self.base}..{head}")
         self.assertEqual(1, rc, out)
         self.assertIn("Design:", out)
-        base = self.commit({KEEPS: "# none\n"}, "strike")
-        head = self.keep(message="keep again\n\nDesign: kept as thin dispatch")
-        self.assertEqual(0, self.check(rows(f"mixed\t{METHOD}\t4"), f"{base}..{head}")[0])
+        self.commit({TABLE: "# none again\n"}, "strike")
+        base = self.except_()
+        head = self.except_(limit="5", message="loosen it")
+        rc, out = self.check(rows(f"mixed\t{METHOD}\t5"), f"{base}..{head}")
+        self.assertEqual(1, rc, out)
+        self.assertIn("loosened", out)
+        head = self.except_(limit="3", message="a fall needs no trailer")
+        self.assertEqual(0, self.check(rows(f"mixed\t{METHOD}\t3"), f"{base}..{head}")[0])
 
 
 if __name__ == "__main__":

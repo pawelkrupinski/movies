@@ -26,8 +26,8 @@ class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
   private val Standing =
     """# Standing kept exceptions (on origin/main)
       |
-      |## Mixed rows kept as thin dispatch (scala-mixed-keeps.tsv): 1
-      |- worker/a/B.scala:B.run (added 2026-12-03): thin dispatch: it only dispatches on the store's answer
+      |## Mixed methods and clock-read call chains kept as exceptions (scala-mixed-exceptions.tsv): 1
+      |- worker/a/B.scala:B.run (added 2026-12-03): retry loop: each attempt's own outcome decides the next wait
       |""".stripMargin
 
   /** The monthly step run against a stub `weekly_exceptions.py --standing` and the event `event`: (exit, summary, outputs). */
@@ -148,8 +148,8 @@ class CouplingExemptionsWorkflowSpec extends AnyFlatSpec with Matchers {
   "the monthly standing step" should "list every kept row in the summary and count them for the issue on a manual run" in {
     val (exit, summary, output) = runStanding(Standing, "workflow_dispatch")
     exit shouldBe 0
-    summary should include("B.run (added 2026-12-03): thin dispatch")
-    output should startWith("kept=1 mixed row(s) kept as thin dispatch")
+    summary should include("B.run (added 2026-12-03): retry loop")
+    output should startWith("kept=1 mixed method(s) or clock-read call chain(s) kept as exceptions")
   }
 
   it should "find nothing when no row is kept" in {

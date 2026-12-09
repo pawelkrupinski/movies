@@ -1,5 +1,8 @@
-# THE MIXED KEEPS (scripts/design-rules/mixed_keeps.py): `mixed` rows of scala-mixed-baseline.tsv that a lane left standing as
-# THIN DISPATCH, each with the date and a specific `thin dispatch: <what it dispatches on, and why the IO cannot move down>`.
-# A presence table: a keep of a method no longer a mixed row is stale. A row added needs `Design: <why>`; listed weekly, and
-# every standing keep monthly (scripts/design-rules/weekly_exceptions.py --standing), so the owner can strike one.
-# keep	path:Owner.method	added	why
+# THE SCALA MIXED EXCEPTIONS (scripts/design-rules/mixed_exceptions.py; the owner, 2026-12-09): the `mixed` methods (CLAUDE.md,
+# "Side effects live at the leaves") and `clock-reads` call chains (CLAUDE.md, "Read once") kept on purpose. A key here has no
+# row in scala-mixed-baseline.tsv: the quality ratchet leaves it to this table, which holds it to its LIMIT (the value it
+# measured when kept: a rise past it refused, a fall lowering it, a key no longer measured struck). Its why is SPECIFIC
+# (`<role>: <what it does, and why it stays>`, 40+ characters besides the method's name). A row added or loosened needs
+# `Design: <why>`; listed weekly, and every standing row monthly (scripts/design-rules/weekly_exceptions.py --standing), so the
+# owner can strike one and have the method fixed.
+# kind	path:Owner.method	added	why	limit

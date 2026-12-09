@@ -14,6 +14,11 @@
 #                live at the leaves"), and clock-reads: a method reading the wall clock twice (CLAUDE.md, "Read once"),
 #                and repeat-reads: a call chain fetching one source twice
 #
+# THE SCALA MIXED EXCEPTIONS (test/resources/scala-mixed-exceptions.tsv; the owner, 2026-12-09): a `mixed` method or a
+# `clock-reads` call chain kept on purpose, with its dated why and limit. Its key is the table's, not the baseline's: the
+# mixed ratchet leaves it out of the measured rows (`check` and `update` alike), and scripts/design-rules/mixed_exceptions.py
+# holds it to its row's limit in the same pre-push step.
+#
 # THE DATA TABLES (test/resources/quality-data-tables.tsv: the hand-written tables the length ratchet does not hold) are
 # checked by scripts/design-rules/data_tables.py, over the same measured rows, in the same pre-push step.
 #
@@ -42,13 +47,15 @@ import os
 import subprocess
 import sys
 from dataclasses import dataclass
-from typing import Dict, List, Tuple
+from typing import Dict, List, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # baseline_ratchet.py and trailers.py beside it, under `python3 -I` too
 import baseline_ratchet  # noqa: E402
 from baseline_ratchet import Rows  # noqa: E402
 
 UPDATE_COMMAND = "scripts/quality-report --update"
+MIXED_EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"
+EXCEPTED_KINDS = ("mixed", "clock-reads")
 
 
 def integer(text: str) -> float:
@@ -144,22 +151,29 @@ def _parse_args(argv: List[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _check_chosen(chosen: List[Ratchet], current: Rows, ranges: List[str]) -> int:
-    """Each chosen ratchet checked by the engine: 0 when all hold, else 1."""
-    return 0 if all([baseline_ratchet.check(ratchet.spec, current, ranges) for ratchet in chosen]) else 1
-
-
 def _read(path: str) -> str:
     with open(path) as f:
         return f.read()
 
 
+def excepted(table_text: str) -> Set[Tuple[str, str]]:
+    """The keys the mixed exceptions table holds (`<kind><TAB><key><TAB>...`, a `mixed` or `clock-reads` row): its own, not the baseline's."""
+    cells = [line.split("\t") for line in table_text.splitlines() if line.strip() and not line.startswith("#")]
+    return {(c[0], c[1]) for c in cells if len(c) > 1 and c[0] in EXCEPTED_KINDS}
+
+
+def held_by(ratchet: Ratchet, current: Rows, exceptions: Set[Tuple[str, str]]) -> Rows:
+    """The measured rows `ratchet` holds: the mixed ratchet's without the keys its exceptions table holds."""
+    return {key: value for key, value in current.items() if ratchet.name != "mixed" or key not in exceptions}
+
+
 def _run(args: argparse.Namespace, rows_text: str) -> int:
-    current = baseline_ratchet.parse_rows(rows_text, integer)
+    measured = baseline_ratchet.parse_rows(rows_text, integer)
+    exceptions = excepted(_read(MIXED_EXCEPTIONS) if os.path.isfile(MIXED_EXCEPTIONS) else "")
     chosen = [RATCHETS[name] for name in (args.ratchet or sorted(RATCHETS))]
     if args.command == "update":
-        return int(not all([baseline_ratchet.update_saying_rises(ratchet.spec, current) for ratchet in chosen]))
-    return _check_chosen(chosen, current, args.range)
+        return int(not all([baseline_ratchet.update_saying_rises(r.spec, held_by(r, measured, exceptions)) for r in chosen]))
+    return 0 if all([baseline_ratchet.check(r.spec, held_by(r, measured, exceptions), args.range) for r in chosen]) else 1
 
 
 def main(argv: List[str]) -> int:
