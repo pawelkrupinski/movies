@@ -44,14 +44,20 @@ class MeasureFixturesSpec extends AnyFlatSpec with Matchers {
   private def methodSpanning(line: Int): Option[String] =
     measured(path).find(m => m.method.startLine <= line && line <= m.method.endLine).map(_.key)
 
-  /** A marker ends a def line (`def f(...): T = { // must count: mixed`); one in a comment's text is none. */
-  private val Marker = "^\\s+def .*// must (not )?count: (\\S+)$".r
+  /** A marker ends a def line (`def f(...): T = { // must count: mixed`) or a class line (its constructor: `final class
+   *  C(...) // must count: parameters`); one in a comment's text is none. */
+  private val Marker = "^\\s+(?:def|(?:final )?(?:case )?class) .*// must (not )?count: (\\S+)$".r
+
+  /** Each constructor's key, by its class's line. */
+  private lazy val constructorKeys: Map[Int, String] =
+    measurement.constructors.getOrElse(path, Nil).map { case (key, c) => c.line -> key }.toMap
 
   /** Every marker: (the marked method's key, its kind, whether it must count). */
   private lazy val markers: Seq[(String, String, Boolean)] =
     source.linesIterator.zipWithIndex.toSeq.flatMap { case (text, i) =>
       Marker.findFirstMatchIn(text).map { m =>
-        val key = measured(path).find(_.method.startLine == i + 1).map(_.key).getOrElse(fail(s"line ${i + 1}: a marker on no def line"))
+        val key = measured(path).find(_.method.startLine == i + 1).map(_.key).orElse(constructorKeys.get(i + 1))
+          .getOrElse(fail(s"line ${i + 1}: a marker on no def or class line"))
         (key, m.group(2), m.group(1) == null)
       }
     }

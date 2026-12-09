@@ -122,3 +122,12 @@ final class SizedNow(root: Path) { // must count: construction-io
   lazy val size: Long = Files.size(root)
   val eager: Long = size
 }
+
+/** 2026-12-09, the parameters rule (quality.Safety, the owner): a case-class record's fields are data, held by the data-bag
+ *  rule; a class constructor's parameters are a signature. */
+object Records {
+  final case class EightFields(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int) // must not count: parameters
+  final class EightParameters(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int) { // must count: parameters
+    def sum: Int = a + b + c + d + e + f + g + h
+  }
+}

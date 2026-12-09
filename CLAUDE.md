@@ -314,7 +314,8 @@ construction -- use a total parse (`toIntOption`) or keep the `Try`/`Either`. (2
 `null` literal -- match or fold, `headOption`, `Option(javaValue)`, a typed match ("callers never need isInstanceOf").
 (3) **No boolean parameters** (`boolean-parameter`, per def or constructor): a `Boolean` of a public or protected def or a
 class constructor (a case class field its own class never reads is data) becomes an enum or two methods, as "No optional
-booleans" says. (4) **At most 6 parameters** (`parameters`, per def or constructor, `using` clauses aside): group the ones
+booleans" says. (4) **At most 6 parameters** (`parameters`, per def or constructor, `using` clauses aside; a case-class record's fields
+are none, the data-bag rule holding a record -- the owner, 2026-12-09): group the ones
 that travel together into the value the domain already names. Good: `Try(text.toInt).toEither.left.map(Unparsable(text, _))`,
 `rows.headOption.fold(Empty)(Ranked(_))`, `def refresh(mode: RefreshMode)`. Bad: `Try(text.toInt).toOption`, `rows.head`,
 `def refresh(force: Boolean)`, a constructor of nine loose strings. `scripts/ratchet-explain <kind> <key>` lists each

@@ -78,6 +78,12 @@ class SafetySpec extends AnyFlatSpec with Matchers {
       .map(_.signature.parameters) shouldBe Seq(7, 0)
   }
 
+  it should "leave a case-class record's fields out, the data-bag rule holding them, and count a class constructor's" in {
+    val eight = "(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int)"
+    Safety.constructors(tree(s"final case class Row$eight")).map(_.signature.parameters) shouldBe Seq(0)
+    Safety.constructors(tree(s"final class Row$eight")).map(_.signature.parameters) shouldBe Seq(8)
+  }
+
   "the rows" should "key a constructor `<Owner.Class>.this` and hold every kind to its limit" in {
     val source = QualityReport.SourceFile("m/src/main/scala/C.scala",
       "object O {\n  class C(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, on: Boolean) { def x = Try(a).toOption.get }\n}")

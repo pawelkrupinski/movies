@@ -22,7 +22,8 @@ import scala.meta.transversers.XtensionCollectionLikeUI
  *     class constructor (a `using` / `implicit` clause aside). A case class field never read inside its own class is
  *     data, not a switch, and does not count.
  *  4. PARAMETERS, per method or constructor: how many explicit parameters a def or a constructor takes (its `using` /
- *     `implicit` clauses aside); the ratchet's limit is 6. An `override` def's signature is its supertype's, counted there.
+ *     `implicit` clauses aside); the ratchet's limit is 6. A case-class record's fields are none (the data-bag rule
+ *     holds a record). An `override` def's signature is its supertype's, counted there.
  *
  * A method is [[MethodMeasures]]' own (a member def, val, var or given alias, what it holds folded in); a constructor is a
  * class's primary one, keyed `<Owner.Class>.this`, or a secondary `def this`, keyed the same with `#2`, ... in order.
@@ -224,10 +225,12 @@ object Safety {
     found.result()
   }
 
+  /** A class constructor's signature; a case-class record's fields are data, not parameters (the owner, 2026-12-09:
+   *  the data-bag rule already limits what a record references), and only the ones its own class reads are switches. */
   private def primary(c: Defn.Class): Signature = {
     val params = explicit(c.ctor.paramClauses)
-    val switches = if (c.mods.exists(_.is[Mod.Case])) params.filter(p => readInside(c.templ, p.name.value)) else params
-    Signature(params.size, booleans(switches))
+    if (c.mods.exists(_.is[Mod.Case])) Signature(0, booleans(params.filter(p => readInside(c.templ, p.name.value))))
+    else Signature(params.size, booleans(params))
   }
 
   private def secondary(s: Ctor.Secondary): Signature = {
