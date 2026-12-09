@@ -67,7 +67,7 @@ object DebugMirror {
   /** [[ListResource]]'s content, as generated from the registry. */
   def rendered: String = {
     def text(s: String) = Json.stringify(JsString(s))
-    val entries = MongoCollections.mirrored.map(c => s"""    { "name": ${text(c.name)}, "why": ${text(c.mirrored.get)} }""")
+    val entries = MongoCollections.mirrored.flatMap(c => c.mirrored.map(why => s"""    { "name": ${text(c.name)}, "why": ${text(why)} }"""))
     s"""{
        |  "_about": ${text(About)},
        |  "collections": [

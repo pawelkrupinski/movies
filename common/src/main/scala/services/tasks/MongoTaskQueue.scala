@@ -7,6 +7,7 @@ import scala.concurrent.Await
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 import scala.util.Try
+import scala.util.control.NonFatal
 
 import com.mongodb.client.model.IndexOptions as JIndexOptions
 import com.mongodb.{MongoWriteException, WriteConcern}
@@ -88,19 +89,19 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
       val onInsert = Updates.combine((Updates.setOnInsert("_id", UUID.randomUUID().toString) +:
         inserted(taskType, dedupKey, payload, submittedAt, notBefore, claimAhead).toSeq.map { case (field, value) =>
           Updates.setOnInsert(field, value) })*)
-      Try {
+      try {
         val res = tools.MongoWriteErrors.counted(c)(Await.result(c.updateOne(filter, onInsert, new com.mongodb.client.model.UpdateOptions().upsert(true)).toFuture(), 10.seconds))
-        if (res.getUpsertedId != null) EnqueueResult.Added else EnqueueResult.Duplicate
-      }.recover {
+        if (Option(res.getUpsertedId).isDefined) EnqueueResult.Added else EnqueueResult.Duplicate
+      } catch {
         // Losing the race on the unique index IS the dedup working: another writer
         // got the same key in first. Anything else is Mongo failing to answer, and
         // must say so — reported as `Duplicate` it read as "already queued" and the
         // task was silently lost.
         case exception: MongoWriteException if tools.MongoErrors.isDuplicateKey(exception) => EnqueueResult.Duplicate
-        case exception =>
+        case NonFatal(exception) =>
           logger.error(s"TaskQueue.enqueue($dedupKey) failed: ${exception.getMessage}")
           EnqueueResult.Failed(exception.getMessage)
-      }.get
+      }
   }
 
   override def raise(dedupKey: String, claimFrom: Instant): Boolean = coll match {
@@ -110,15 +111,15 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
       val at     = org.mongodb.scala.bson.BsonDateTime(claimFrom.toEpochMilli)
       // $min: forward only -- a task already ahead of `claimFrom` keeps its place; an eligibility set later is brought
       // to `claimFrom`, none set (eligible already) stays none ($min would set a missing field)
-      Try {
+      try {
         val matched = Await.result(c.updateOne(filter, Updates.min("submittedAt", at)).toFuture(), 10.seconds).getMatchedCount > 0
         if (matched) Await.result(c.updateOne(Filters.and(filter, Filters.gt("nextEligibleAt", at)), Updates.set("nextEligibleAt", at)).toFuture(), 10.seconds)
         matched
-      }.recover {
-        case exception =>
+      } catch {
+        case NonFatal(exception) =>
           logger.error(s"TaskQueue.raise($dedupKey) failed: ${exception.getMessage}")
           false
-      }.get
+      }
   }
 
   override def amendWaiting(dedupKey: String, fields: Map[String, String]): Boolean = coll match {
@@ -130,11 +131,12 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
       val filter = Filters.and(Filters.eq("dedupKey", dedupKey), Filters.eq("active", true),
         Filters.eq("state", TaskState.Waiting))
       val update = Updates.combine(fields.toSeq.map { case (k, v) => Updates.set(s"payload.$k", v) }*)
-      Try(Await.result(c.updateOne(filter, update).toFuture(), 10.seconds).getMatchedCount > 0).recover {
-        case exception =>
+      try Await.result(c.updateOne(filter, update).toFuture(), 10.seconds).getMatchedCount > 0
+      catch {
+        case NonFatal(exception) =>
           logger.error(s"TaskQueue.amendWaiting($dedupKey) failed: ${exception.getMessage}")
           false
-      }.get
+      }
   }
 
   // The lease cycle's rules are [[TaskLeases]]' ([[LeasedTaskQueue]]), shared with [[InMemoryTaskQueue]]; this queue
@@ -151,7 +153,7 @@ class MongoTaskQueue(db: Option[MongoDatabase] = None, collectionName: String = 
       // expired, and the lease reaper's tick completed while no lease came back.
       val reaped = Try(super.reapExpiredLeases(now))
       dropRetiredTypes(c, now)
-      reaped.get
+      reaped.fold(throw _, identity)
   }
 
   /** The same pass's other sweep: a row of a type this build does not know, waiting past

@@ -35,14 +35,14 @@ final class TaskInsertStream(
   schedule:  ChangeStreamReopen.Schedule
 ) extends Logging with AutoCloseable {
 
-  private val subscription = new AtomicReference[Subscription]()
+  private val subscription = new AtomicReference[Option[Subscription]](None)
   private val reopen       = new ChangeStreamReopen("MongoTaskQueue", () => subscribe(), schedule)
 
   /** Open the cursor; from here on it reopens itself until [[close]]. */
   def start(): Unit = subscribe()
 
   private def subscribe(): Unit = open(new Observer[ChangeStreamDocument[Document]] {
-    override def onSubscribe(s: Subscription): Unit = { subscription.set(s); s.request(Long.MaxValue) }
+    override def onSubscribe(s: Subscription): Unit = { subscription.set(Some(s)); s.request(Long.MaxValue) }
     override def onNext(change: ChangeStreamDocument[Document]): Unit = {
       reopen.opened() // a delivered event is what proves the cursor healthy — reset the backoff
       // The server-side `$match` already keeps this to inserts; the guard is defence-in-depth.
@@ -60,10 +60,10 @@ final class TaskInsertStream(
   private def heldUntil(change: ChangeStreamDocument[Document]): Option[Instant] =
     Option(change.getFullDocument).flatMap(_.get[org.bson.BsonDateTime]("nextEligibleAt")).map(at => Instant.ofEpochMilli(at.getValue))
 
-  private def died(): Unit = { subscription.set(null); reopen.failed() }
+  private def died(): Unit = { subscription.set(None); reopen.failed() }
 
   override def close(): Unit = {
     reopen.close()
-    Option(subscription.getAndSet(null)).foreach(_.unsubscribe())
+    subscription.getAndSet(None).foreach(_.unsubscribe())
   }
 }

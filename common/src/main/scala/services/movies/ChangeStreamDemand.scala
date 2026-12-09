@@ -37,23 +37,23 @@ import org.mongodb.scala.Subscription
 final class ChangeStreamDemand(val window: Int) {
   require(window > 0, s"change-stream demand window must be positive, got $window")
 
-  private val subscription = new AtomicReference[Subscription](null)
+  private val subscription = new AtomicReference[Option[Subscription]](None)
 
   /** Wire a freshly opened cursor and prime it with a full window. Called from the
    *  subscriber's `onSubscribe`; a reopen calls it again with the new subscription. */
   def opened(s: Subscription): Unit = {
-    subscription.set(s)
+    subscription.set(Some(s))
     s.request(window.toLong)
   }
 
   /** One event has finished applying — release demand for one more. Safe to call after
    *  the cursor has gone (a terminal error mid-apply): the reference is cleared, so the
    *  request is dropped rather than aimed at a dead subscription. */
-  def applied(): Unit = Option(subscription.get()).foreach(_.request(1L))
+  def applied(): Unit = subscription.get().foreach(_.request(1L))
 
   /** Forget the cursor — a terminal error or a close. Demand released after this point
    *  goes nowhere until the next [[opened]]. */
-  def closed(): Unit = subscription.set(null)
+  def closed(): Unit = subscription.set(None)
 }
 
 object ChangeStreamDemand {

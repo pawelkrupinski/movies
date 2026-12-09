@@ -176,9 +176,7 @@ class UptimeMonitor(
 
   /** The mean of the timed calls in the buckets from `sinceBucket` on (all of them when None). */
   private def averageMs(service: String, sinceBucket: Option[Long]): Option[Long] = {
-    val buckets = bucketStore.get(service)
-    if (buckets == null) None
-    else {
+    Option(bucketStore.get(service)).flatMap { buckets =>
       val relevant = sinceBucket match {
         case Some(since) => buckets.tailMap(since).values()
         case None        => buckets.values()
@@ -199,9 +197,7 @@ class UptimeMonitor(
   }
 
   def history(service: String): Seq[BucketSnapshot] = {
-    val buckets = bucketStore.get(service)
-    if (buckets == null) Seq.empty
-    else buckets.values().asScala.toSeq.map(_.snapshot)
+    Option(bucketStore.get(service)).fold(Seq.empty[BucketSnapshot])(_.values().asScala.toSeq.map(_.snapshot))
   }
 
   def recentStatuses(service: String, limit: Int): Seq[String] =
@@ -213,13 +209,11 @@ class UptimeMonitor(
 
   /** The `limit` newest of `service`'s buckets that saw any outcome, newest first, each with its status. */
   private def newestStated(service: String, limit: Int): List[(Bucket, String)] = {
-    val buckets = bucketStore.get(service)
-    if (buckets == null) Nil
-    else buckets.descendingMap().values().iterator().asScala
+    Option(bucketStore.get(service)).fold(List.empty[(Bucket, String)])(_.descendingMap().values().iterator().asScala
       .map(b => b -> BucketSnapshot(b.timestamp, b.successes.get(), b.failures.get(), b.zeroes.get(), Seq.empty).status)
       .filter(_._2 != "empty")
       .take(limit)
-      .toList
+      .toList)
   }
 
   /** Every service's counts summed over every bucket holding any moment at or after

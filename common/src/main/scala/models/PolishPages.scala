@@ -25,8 +25,10 @@ private[models] object PolishPages {
    *  rather than through `Cinema.byDisplayName`, which is itself built from these pages. A venue renamed
    *  or deleted without regenerating fails the load: it must not silently vanish from its page. */
   private[models] def cinemaNamed(objectName: String): Cinema =
-    try Class.forName(s"models.$objectName$$").getField("MODULE$").get(null).asInstanceOf[Cinema]
-    catch {
+    try Class.forName(s"models.$objectName$$").getField("MODULE$").get(null) match {
+      case cinema: Cinema => cinema
+      case other          => throw new ClassCastException(s"$objectName is a ${other.getClass.getName}")
+    } catch {
       case cause @ (_: ClassNotFoundException | _: NoSuchFieldException | _: ClassCastException) =>
         throw new IllegalStateException(
           s"$Directory names the cinema '$objectName', which is not a `models` Cinema object: " +

@@ -22,10 +22,9 @@ object UkRoster {
 
   private val byKey: Map[String, UkCinema] = {
     val keyed = all.groupBy(_.toString)
-    keyed.collect { case (key, venues) if venues.size > 1 => key }.toSeq.sorted match {
-      case Seq()      => keyed.view.mapValues(_.head).toMap
-      case duplicated => throw new IllegalStateException(s"$Table: keys on more than one row: ${duplicated.mkString(", ")}")
-    }
+    val duplicated = keyed.collect { case (key, venues) if venues.size > 1 => key }.toSeq.sorted
+    if (duplicated.nonEmpty) throw new IllegalStateException(s"$Table: keys on more than one row: ${duplicated.mkString(", ")}")
+    keyed.collect { case (key, Seq(venue)) => key -> venue }
   }
 
   /** The venue keyed `key`. An unknown key fails loudly: it names a venue roster.json does not have. */

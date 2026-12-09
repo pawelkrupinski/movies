@@ -3,7 +3,7 @@ package services.tasks
 import java.time.Instant
 
 import scala.concurrent.duration.FiniteDuration
-import scala.util.Try
+import scala.util.control.NonFatal
 
 import play.api.Logging
 
@@ -92,26 +92,26 @@ final class TaskLeases(rows: TaskRows) extends Logging {
    *  to `workerId` and charged an attempt. A failed claim is logged and claims nothing. */
   def claim(workerId: WorkerId, lease: FiniteDuration, now: Instant): Option[Task] = {
     val leased = TaskRowChange(TaskState.WorkedOn, Some(TaskLease(workerId, now.plusMillis(lease.toMillis))), attemptsBy = 1)
-    Try(rows.claimOldest(claimable(now), leased)).recover { case exception =>
-      logger.warn(s"TaskQueue.claim failed: ${exception.getMessage}")
-      None
-    }.get
+    try rows.claimOldest(claimable(now), leased)
+    catch {
+      case NonFatal(exception) =>
+        logger.warn(s"TaskQueue.claim failed: ${exception.getMessage}")
+        None
+    }
   }
 
   /** [[TaskConsumer.complete]]: the task is removed, while `workerId` still holds it. */
   def complete(id: String, workerId: WorkerId): Unit =
-    Try(rows.deleteOne(heldBy(id, workerId)))
-      .recover { case exception => logger.error(s"TaskQueue.complete($id) failed: ${exception.getMessage}") }
-      .get
+    try rows.deleteOne(heldBy(id, workerId))
+    catch { case NonFatal(exception) => logger.error(s"TaskQueue.complete($id) failed: ${exception.getMessage}") }
 
   /** [[TaskConsumer.release]]: back to waiting, held until `notBefore` (a stale hold cleared without
    *  one), the claim's attempt given back on `refundAttempt`, while `workerId` still holds it. The
    *  refund cannot go negative: `claim` charged at least one before the handler ran, and the
    *  ownership guard no-ops a release of a task since reaped and reclaimed. */
   def release(id: String, workerId: WorkerId, error: Option[String], notBefore: Option[Instant], refundAttempt: Boolean): Unit =
-    Try(rows.updateOne(heldBy(id, workerId), TaskRowChange.released(error, notBefore, refundAttempt)))
-      .recover { case exception => logger.warn(s"TaskQueue.release($id) failed: ${exception.getMessage}") }
-      .get
+    try rows.updateOne(heldBy(id, workerId), TaskRowChange.released(error, notBefore, refundAttempt))
+    catch { case NonFatal(exception) => logger.warn(s"TaskQueue.release($id) failed: ${exception.getMessage}") }
 
   /** [[TaskConsumer.reapExpiredLeases]]: every worked-on task whose lease ended before `now`, back
    *  to waiting. THROWS on a failed write: answered as 0 it reads as nothing expired. */

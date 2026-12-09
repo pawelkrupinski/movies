@@ -22,7 +22,7 @@ private[models] object UkPages {
   private val Dir = "generated/uk-pages"
 
   /** The nations in the order every picker shows them. */
-  val nations: Seq[String] = GeneratedTable.rows(s"$Dir/nations.tsv").map(_.head)
+  val nations: Seq[String] = GeneratedTable.rows(s"$Dir/nations.tsv").flatMap(_.headOption)
 
   /** Every page, London first; a venue key the roster lacks fails here ([[UkRoster.apply]]). */
   private val pages: Seq[Row] = GeneratedTable.rows(s"$Dir/pages.tsv").map {
@@ -35,7 +35,7 @@ private[models] object UkPages {
   val london: Row = pages.headOption.filter(_.slug == "london")
     .getOrElse(throw new IllegalStateException(s"$Dir/pages.tsv does not start with London"))
 
-  val rows: Seq[Row] = pages.tail
+  val rows: Seq[Row] = pages.drop(1)
 
   /** Pages that no longer exist → the page holding the town each was named
    *  after, or — where none was — the page now holding most of its venues. */

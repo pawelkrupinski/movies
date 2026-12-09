@@ -65,5 +65,5 @@ object MongoGuard {
     landed(MongoWriteErrors.counted(collection)(Await.result(collection.replaceOne(guard, document, new ReplaceOptions().upsert(insert)).toFuture(), timeout)))
 
   private def landed(write: => com.mongodb.client.result.UpdateResult): Boolean =
-    MongoErrors.unlessDuplicateKey(write).exists(result => result.getMatchedCount > 0 || result.getUpsertedId != null)
+    MongoErrors.unlessDuplicateKey(write).exists(result => result.getMatchedCount > 0 || Option(result.getUpsertedId).isDefined)
 }

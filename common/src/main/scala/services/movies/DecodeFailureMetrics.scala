@@ -26,7 +26,7 @@ object DecodeFailureMetrics {
    *  the network or the wait failing (`MongoException`, an `IOException`, a timeout, an
    *  interrupt) happened decoding what did arrive. */
   def isDecodeFailure(failure: Throwable): Boolean =
-    !Iterator.iterate(failure)(_.getCause).takeWhile(_ != null).take(10).exists {
+    !Iterator.iterate(Option(failure))(_.flatMap(cause => Option(cause.getCause))).takeWhile(_.isDefined).flatten.take(10).exists {
       case _: com.mongodb.MongoException | _: java.io.IOException |
            _: java.util.concurrent.TimeoutException | _: InterruptedException => true
       case _ => false

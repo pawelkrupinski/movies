@@ -196,7 +196,7 @@ sealed abstract class Country(
    *  A deployed country carries its own [[webUrl]]; a modelled-but-not-yet-deployed
    *  country falls back to the default country's host so a link still resolves
    *  rather than dangling. (All modelled countries are currently deployed.) */
-  def ogOrigin: String = webUrl.getOrElse(Country.default.webUrl.get)
+  def ogOrigin: String = webUrl.orElse(Country.default.webUrl).getOrElse(throw new IllegalStateException("the default country has no webUrl"))
 
   /** This country's public base with no scheme -- `kinowo.net`, `showtimes.cc/uk`.
    *  For the places that DISPLAY the domain rather than link to it: the footer

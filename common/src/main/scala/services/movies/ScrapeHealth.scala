@@ -200,7 +200,7 @@ object ScrapeHealth {
     else if (!looksPartial(knownSlots, batchSlots, listingIsComplete = true)) Breadth.Healthy
     else {
       val consecutive = consecutiveRejections + 1
-      val depthGaveUp = depth.isInstanceOf[Depth.AcceptDegraded]
+      val depthGaveUp = depth match { case _: Depth.AcceptDegraded => true; case _ => false }
       if (consecutive <= maxConsecutiveRejections && !depthGaveUp) Breadth.Reject(consecutive)
       else Breadth.AcceptDegraded(consecutive)
     }

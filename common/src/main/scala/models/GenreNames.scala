@@ -110,7 +110,7 @@ object GenreNames {
     val trimmed = genre.trim
     idOf(trimmed).map(ById).map(_.name(language)).getOrElse {
       val words = if (trimmed.exists(_.isLower)) trimmed else trimmed.toLowerCase(Locale.ROOT)
-      if (words.isEmpty) words else words.head.toUpper.toString + words.tail
+      words.headOption.fold(words)(first => first.toUpper.toString + words.drop(1))
     }
   }
 }
