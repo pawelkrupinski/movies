@@ -19,16 +19,15 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import List, Mapping, Optional, Sequence, Set, Tuple
+from typing import List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # table_cli.py beside it, under `python3 -I` too
 import table_cli  # noqa: E402  (puts the engine and the seams on the path)
 import exemptions  # noqa: E402
-import quality_ratchet  # noqa: E402
 from seams import tool_files  # noqa: E402
 
-EXCEPTIONS = quality_ratchet.MIXED_EXCEPTIONS
-KINDS = quality_ratchet.EXCEPTED_KINDS
+EXCEPTIONS = "test/resources/scala-mixed-exceptions.tsv"  # as scripts/ci/quality_ratchet.py's MIXED_EXCEPTIONS, which leaves these keys to it
+KINDS = ("mixed", "clock-reads")                           # its EXCEPTED_KINDS
 TABLE = exemptions.Table(EXCEPTIONS, trailers={"Design": KINDS}, only_kinds=KINDS,
                          standing="Mixed methods and clock-read call chains kept as exceptions")
 FORM = "<mixed|clock-reads><TAB><path>:<Owner.method><TAB>added<TAB><role>: <why><TAB><limit>"
@@ -36,18 +35,7 @@ FORM = "<mixed|clock-reads><TAB><path>:<Owner.method><TAB>added<TAB><role>: <why
 
 def shape_problems(text: str) -> List[str]:
     """A row's SHAPE: five columns, a `<path>:<Owner.method>` key, no key of one kind twice."""
-    out: List[str] = []
-    seen: Set[Tuple[str, str]] = set()
-    for n, line in enumerate(text.splitlines(), 1):
-        if not line.strip() or line.startswith("#"):
-            continue
-        cols = line.split("\t")
-        if len(cols) != 5 or ":" not in cols[1]:
-            out.append(f"{EXCEPTIONS}:{n}: not `{FORM}`: {line!r}")
-        elif (cols[0], cols[1]) in seen:
-            out.append(f"{EXCEPTIONS}:{n}: {cols[0]} {cols[1]} declared twice")
-        seen.add((cols[0], cols[1]))
-    return out
+    return table_cli.shape_problems(EXCEPTIONS, text, FORM, lambda cols: ":" in cols[1], columns=5)
 
 
 def problems(text: str, current: Mapping[Tuple[str, str], float], ranges: Sequence[str]) -> List[str]:

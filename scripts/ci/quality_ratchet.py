@@ -162,24 +162,37 @@ def excepted(table_text: str) -> Set[Tuple[str, str]]:
     return {(c[0], c[1]) for c in cells if len(c) > 1 and c[0] in EXCEPTED_KINDS}
 
 
-def held_by(ratchet: Ratchet, current: Rows, exceptions: Set[Tuple[str, str]]) -> Rows:
-    """The measured rows `ratchet` holds: the mixed ratchet's without the keys its exceptions table holds."""
-    return {key: value for key, value in current.items() if ratchet.name != "mixed" or key not in exceptions}
+def chosen(names: List[str], measured: Rows, exceptions: Set[Tuple[str, str]]) -> List[Tuple[Ratchet, Rows]]:
+    """Each chosen ratchet (every one when none is named) with the measured rows it holds: the mixed ratchet's without the
+    keys its exceptions table holds."""
+    return [(r, {key: value for key, value in measured.items() if r.name != "mixed" or key not in exceptions})
+            for r in (RATCHETS[name] for name in (names or sorted(RATCHETS)))]
 
 
-def _run(args: argparse.Namespace, rows_text: str) -> int:
-    measured = baseline_ratchet.parse_rows(rows_text, integer)
-    exceptions = excepted(_read(MIXED_EXCEPTIONS) if os.path.isfile(MIXED_EXCEPTIONS) else "")
-    chosen = [RATCHETS[name] for name in (args.ratchet or sorted(RATCHETS))]
+def _check_chosen(ratchets: List[Tuple[Ratchet, Rows]], ranges: List[str]) -> int:
+    """Each chosen ratchet checked by the engine: 0 when all hold, else 1."""
+    return 0 if all([baseline_ratchet.check(ratchet.spec, rows, ranges) for ratchet, rows in ratchets]) else 1
+
+
+def _run(args: argparse.Namespace, rows_text: str, exceptions_text: str) -> int:
+    ratchets = chosen(args.ratchet, baseline_ratchet.parse_rows(rows_text, integer), excepted(exceptions_text))
     if args.command == "update":
-        return int(not all([baseline_ratchet.update_saying_rises(r.spec, held_by(r, measured, exceptions)) for r in chosen]))
-    return 0 if all([baseline_ratchet.check(r.spec, held_by(r, measured, exceptions), args.range) for r in chosen]) else 1
+        return int(not all([baseline_ratchet.update_saying_rises(ratchet.spec, rows) for ratchet, rows in ratchets]))
+    return _check_chosen(ratchets, args.range)
+
+
+def _read_or_empty(path: str) -> str:
+    """A file's text, "" when there is none (a checkout before the exceptions table)."""
+    try:
+        return _read(path)
+    except FileNotFoundError:
+        return ""
 
 
 def main(argv: List[str]) -> int:
     args = _parse_args(argv)
     try:
-        return _run(args, _read(args.current))
+        return _run(args, _read(args.current), _read_or_empty(MIXED_EXCEPTIONS))
     except (OSError, ValueError, subprocess.CalledProcessError) as e:
         print(f"quality_ratchet: {e}", file=sys.stderr)
         return 2

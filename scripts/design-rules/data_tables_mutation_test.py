@@ -21,8 +21,8 @@ TEST = os.path.join(HERE, "data_tables_test.py")
 # name -> (file, exact text in it, what replaces it)
 MUTANTS: Dict[str, Tuple[str, str, str]] = {
     "a table holding logic passes": ("data_tables.py", "        if key in data:\n            continue", "        if True:\n            continue"),
-    "a malformed row is skipped": ("table_cli.py", "if len(cols) != 4 or not well_formed(cols):", "if False:"),
-    "a key declared twice passes": ("table_cli.py", "elif cols[1] in seen:", "elif False:"),
+    "a malformed row is skipped": ("table_cli.py", "if len(cols) != columns or not well_formed(cols):", "if False:"),
+    "a key declared twice passes": ("table_cli.py", "elif (cols[0], cols[1]) in seen:", "elif False:"),
     "the tables never fail": ("table_cli.py", "        if found:\n            print(title)", "        if False:\n            print(title)"),
     "the exception model is not asked": ("data_tables.py", "    found += exemptions.refusals(TABLE, text, {(KIND, key): 1.0 for key in declared}, ranges)", "    pass"),
     "a row's why is not linted": ("exemptions.py", 'out += [f"{kind} {key}: {p}" for p in reason(key, why)]', "pass"),
