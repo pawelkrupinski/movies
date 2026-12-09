@@ -31,6 +31,13 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
 
   private val codec: Codec[StoredMovieDto] = MovieCodecs.registry.get(classOf[StoredMovieDto])
 
+  /** `record` as the codec writes it under `id`, epoch-stamped: the raw document a spec then edits to look legacy. */
+  private def encoded(id: String, record: MovieRecord): BsonDocument = {
+    val raw = new BsonDocument()
+    codec.encode(new BsonDocumentWriter(raw), StoredMovieDto.fromDomain(id, record, Instant.EPOCH), EncoderContext.builder().build())
+    raw
+  }
+
   private def roundTrip(dto: StoredMovieDto): StoredMovieDto = {
     val out = new BsonDocument()
     codec.encode(new BsonDocumentWriter(out), dto, EncoderContext.builder().build())
@@ -271,9 +278,7 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     val record    = MovieRecord(data = Map[Source, SourceData](
       perTitle -> slot,
       Tmdb     -> SourceData(title = Some("Dzień objawienia"))))
-    val raw = new BsonDocument()
-    codec.encode(new BsonDocumentWriter(raw),
-      StoredMovieDto.fromDomain("dzienobjawienia|2026", record, Instant.EPOCH), EncoderContext.builder().build())
+    val raw = encoded("dzienobjawienia|2026", record)
     // Inject the lingering legacy bare-Cinema slot (the duplicate) under "Multikino".
     val sourceData = raw.getDocument("sourceData")
     sourceData.put(Multikino.displayName, sourceData.get(perTitle.displayName))
@@ -301,8 +306,7 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
   // projection never sets it, and documents written before may still carry one.
   it should "decode a document still carrying the retired detailPending flag" in {
     val record = MovieRecord(tmdbId = Some(7), data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Legacy"))))
-    val raw = new BsonDocument()
-    codec.encode(new BsonDocumentWriter(raw), StoredMovieDto.fromDomain("legacy|2025", record, Instant.EPOCH), EncoderContext.builder().build())
+    val raw = encoded("legacy|2025", record)
     raw.put("detailPending", org.bson.BsonBoolean.TRUE)
     val back = StoredMovieDto.toDomain(codec.decode(new BsonDocumentReader(raw), DecoderContext.builder().build()), titleNormalizer)
     back.record shouldBe record
@@ -310,8 +314,7 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
 
   it should "read a legacy tmdbNoMatch flag as a no-match attempt on unknown inputs, which the next look retries" in {
     val record = MovieRecord(data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Legacy"))))
-    val raw = new BsonDocument()
-    codec.encode(new BsonDocumentWriter(raw), StoredMovieDto.fromDomain("legacy|2025", record, Instant.EPOCH), EncoderContext.builder().build())
+    val raw = encoded("legacy|2025", record)
     raw.put("tmdbNoMatch", org.bson.BsonBoolean.TRUE)   // a document written before attempts were recorded
     val back = StoredMovieDto.toDomain(codec.decode(new BsonDocumentReader(raw), DecoderContext.builder().build()), titleNormalizer)
     back.record.tmdbAttempt shouldBe Some(models.TmdbAttempt.Legacy)
@@ -327,8 +330,7 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
 
   it should "default tmdbNoMatch to false on a legacy document that lacks it" in {
     val record = MovieRecord(data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Legacy"))))
-    val raw = new BsonDocument()
-    codec.encode(new BsonDocumentWriter(raw), StoredMovieDto.fromDomain("legacy|2025", record, Instant.EPOCH), EncoderContext.builder().build())
+    val raw = encoded("legacy|2025", record)
     raw.remove("tmdbNoMatch")  // a document written before the field existed
     val back = StoredMovieDto.toDomain(codec.decode(new BsonDocumentReader(raw), DecoderContext.builder().build()), titleNormalizer)
     back.record.tmdbNoMatch shouldBe false
@@ -345,8 +347,7 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
 
   it should "decode a legacy document with no retainedSynopses field to an empty map" in {
     val record = MovieRecord(data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Legacy"))))
-    val raw = new BsonDocument()
-    codec.encode(new BsonDocumentWriter(raw), StoredMovieDto.fromDomain("legret|2025", record, Instant.EPOCH), EncoderContext.builder().build())
+    val raw = encoded("legret|2025", record)
     raw.remove("retainedSynopses")  // a document written before the field existed
     val back = StoredMovieDto.toDomain(codec.decode(new BsonDocumentReader(raw), DecoderContext.builder().build()), titleNormalizer)
     back.record.retainedSynopses shouldBe Map.empty
@@ -361,9 +362,7 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
     // `pending_movies` for good.
     val record = MovieRecord(imdbId = Some("tt0000099"),
       data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Migrated"))))
-    val raw = new BsonDocument()
-    codec.encode(new BsonDocumentWriter(raw),
-      StoredMovieDto.fromDomain("migrated|2026", record, Instant.EPOCH), EncoderContext.builder().build())
+    val raw = encoded("migrated|2026", record)
     raw.remove("sourceData")  // exactly what the slot migration leaves behind
 
     val back = StoredMovieDto.toDomain(codec.decode(new BsonDocumentReader(raw), DecoderContext.builder().build()), titleNormalizer)
@@ -376,8 +375,7 @@ class MovieCodecsSpec extends AnyFlatSpec with Matchers {
       data = Map[Source, SourceData](Tmdb -> SourceData(title = Some("Known"))),
       retainedSynopses = Map[Source, String](Multikino -> "kept")
     )
-    val raw = new BsonDocument()
-    codec.encode(new BsonDocumentWriter(raw), StoredMovieDto.fromDomain("retunk|2025", record, Instant.EPOCH), EncoderContext.builder().build())
+    val raw = encoded("retunk|2025", record)
     raw.getDocument("retainedSynopses").put("DeprecatedCinema", new org.bson.BsonString("orphan"))
     val back = StoredMovieDto.toDomain(codec.decode(new BsonDocumentReader(raw), DecoderContext.builder().build()), titleNormalizer)
     back.record.retainedSynopses shouldBe Map[Source, String](Multikino -> "kept")
