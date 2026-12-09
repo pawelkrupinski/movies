@@ -1,7 +1,8 @@
 # THE CLASSIFICATION (scripts/coupling-report --update writes it; scripts/ci/coupling_ratchet.py holds every push to it):
 # each top-level production type, `data` (no coupling: it counts in no fan-out or abstractness) or `collaborator`.
 # A type that was a collaborator and is data now lands only in a commit carrying `Coupling: <why it is data>`.
-# A type absent here is new: it is no flip. A stale row (the file not updated since a type changed) is no failure.
+# The file is the measured classification, never behind it: a type new, gone or turned collaborator is recorded in
+# the push making it (no trailer), so an --update writes only the rows its own change moved.
 clients.HttpTmdbClient	collaborator
 clients.TmdbClient	collaborator
 clients.TmdbJson	data
@@ -724,6 +725,7 @@ models.LeanListing	collaborator
 models.LeanRecords	collaborator
 models.LegacySlugOwners	data
 models.Legnica	data
+models.ListedVenues	data
 models.ListingKey	collaborator
 models.Lodz	data
 models.London	data
@@ -848,6 +850,8 @@ models.UkCinema	data
 models.UkPage	data
 models.UkPages	data
 models.UkRoster	data
+models.UnscrapedVenue	data
+models.UnscrapedVenues	data
 models.UsCinema	data
 models.UsRoster	data
 models.UsRosterData	data
@@ -1019,7 +1023,7 @@ services.cinemas.UkScraperCatalog	collaborator
 services.cinemas.common.AdaptiveTimeoutScraper	collaborator
 services.cinemas.common.AgeRating	data
 services.cinemas.common.AggregatorUrls	data
-services.cinemas.common.BookedScreening	data
+services.cinemas.common.BookedScreening	collaborator
 services.cinemas.common.BookedSlot	data
 services.cinemas.common.ChunkPlan	data
 services.cinemas.common.ChunkedCinemaScraper	collaborator
@@ -1034,6 +1038,7 @@ services.cinemas.common.DayPickerProgramme	collaborator
 services.cinemas.common.DelegatingCinemaScraper	collaborator
 services.cinemas.common.DetailEnricher	collaborator
 services.cinemas.common.DetailFetchOutcome	data
+services.cinemas.common.DocumentDetails	collaborator
 services.cinemas.common.EmptyListing	data
 services.cinemas.common.FallbackAfter	collaborator
 services.cinemas.common.FallbackEligibility	data
@@ -1063,6 +1068,7 @@ services.cinemas.common.ListingStructure	data
 services.cinemas.common.MultiListingScraper	collaborator
 services.cinemas.common.NearTermProgramme	collaborator
 services.cinemas.common.OnlyMovieEventsFilter	collaborator
+services.cinemas.common.PageDetails	collaborator
 services.cinemas.common.PageReader	collaborator
 services.cinemas.common.PageReaders	collaborator
 services.cinemas.common.PagedChunkScraper	collaborator
@@ -1092,8 +1098,9 @@ services.cinemas.common.SourceUrlResolution	collaborator
 services.cinemas.common.SourceUrlResolving	collaborator
 services.cinemas.common.Srcset	data
 services.cinemas.common.SynopsisProse	collaborator
+services.cinemas.common.TitleMergedChunks	collaborator
 services.cinemas.common.UptimeRecordingScraper	collaborator
-services.cinemas.common.VenueCategory	data
+services.cinemas.common.VenueCategory	collaborator
 services.cinemas.common.VenueCredits	collaborator
 services.cinemas.common.VueCinemasPlatformClient	collaborator
 services.cinemas.common.VueCinemasPlatformParser	collaborator
@@ -1308,14 +1315,21 @@ services.cinemas.uk.AdmitOnePanelsParser	collaborator
 services.cinemas.uk.AdmitOneScheduleParser	collaborator
 services.cinemas.uk.AdmitOneSlot	data
 services.cinemas.uk.AdmitOneTimesParser	collaborator
+services.cinemas.uk.AnLanntairStornowayClient	collaborator
+services.cinemas.uk.AnLanntairStornowayParser	collaborator
+services.cinemas.uk.AvenueBelfastClient	collaborator
+services.cinemas.uk.AvenueBelfastParser	collaborator
 services.cinemas.uk.BfiCinemasClient	collaborator
 services.cinemas.uk.BfiProgramme	collaborator
 services.cinemas.uk.BridlingtonForumClient	collaborator
 services.cinemas.uk.BridlingtonForumParser	collaborator
+services.cinemas.uk.BroadwayLetchworthClient	collaborator
+services.cinemas.uk.BroadwayLetchworthParser	collaborator
 services.cinemas.uk.CapitolHorshamClient	collaborator
 services.cinemas.uk.CapitolHorshamParser	collaborator
 services.cinemas.uk.CastleCinemaClient	collaborator
 services.cinemas.uk.CastleCinemaParser	collaborator
+services.cinemas.uk.CategoryChunkedClient	collaborator
 services.cinemas.uk.ChiddingfoldCinemaClient	collaborator
 services.cinemas.uk.ChiddingfoldCinemaParser	collaborator
 services.cinemas.uk.CinemaCloudClient	collaborator
@@ -1324,15 +1338,23 @@ services.cinemas.uk.CinemaCloudParser	collaborator
 services.cinemas.uk.CinesyncClient	collaborator
 services.cinemas.uk.CinesyncParser	collaborator
 services.cinemas.uk.CineworldClient	collaborator
+services.cinemas.uk.CrossHandsHallClient	collaborator
+services.cinemas.uk.CrossHandsHallParser	collaborator
 services.cinemas.uk.CurzonClient	collaborator
 services.cinemas.uk.CurzonParser	data
 services.cinemas.uk.CurzonSharedOcapi	collaborator
 services.cinemas.uk.DiaryProgrammeClient	collaborator
 services.cinemas.uk.DiaryProgrammeParser	collaborator
+services.cinemas.uk.DigiticketsCinemaClient	collaborator
+services.cinemas.uk.DigiticketsCinemaParser	collaborator
 services.cinemas.uk.ElectricCinemaClient	collaborator
 services.cinemas.uk.ElectricCinemaParser	collaborator
 services.cinemas.uk.EventsCalendarCinemaClient	collaborator
 services.cinemas.uk.EventsCalendarCinemaParser	collaborator
+services.cinemas.uk.FestivalDraytonClient	collaborator
+services.cinemas.uk.FestivalDraytonParser	collaborator
+services.cinemas.uk.FraserCentreClient	collaborator
+services.cinemas.uk.FraserCentreParser	collaborator
 services.cinemas.uk.FullartonClient	collaborator
 services.cinemas.uk.FullartonParser	collaborator
 services.cinemas.uk.GlitterfishFilmPage	data
@@ -1343,6 +1365,8 @@ services.cinemas.uk.GulbenkianClient	collaborator
 services.cinemas.uk.GulbenkianParser	collaborator
 services.cinemas.uk.GwynHallClient	collaborator
 services.cinemas.uk.GwynHallParser	collaborator
+services.cinemas.uk.HailshamPavilionClient	collaborator
+services.cinemas.uk.HailshamPavilionParser	collaborator
 services.cinemas.uk.HolyheadCinemaClient	collaborator
 services.cinemas.uk.HolyheadCinemaParser	collaborator
 services.cinemas.uk.ImcCinemasClient	collaborator
@@ -1352,6 +1376,8 @@ services.cinemas.uk.IndyShowingsParser	collaborator
 services.cinemas.uk.JacroFilmPage	collaborator
 services.cinemas.uk.JacroSiteClient	collaborator
 services.cinemas.uk.JacroSiteParser	data
+services.cinemas.uk.KingsLynnCornExchangeClient	collaborator
+services.cinemas.uk.KingsLynnCornExchangeParser	collaborator
 services.cinemas.uk.KinoDigitalClient	collaborator
 services.cinemas.uk.KinoDigitalParser	collaborator
 services.cinemas.uk.KinoTeatrClient	collaborator
@@ -1360,6 +1386,10 @@ services.cinemas.uk.LeighFilmFactoryClient	collaborator
 services.cinemas.uk.LeighFilmFactoryParser	collaborator
 services.cinemas.uk.LewesDepotClient	collaborator
 services.cinemas.uk.LewesDepotParser	collaborator
+services.cinemas.uk.MarketHallBrynmawrClient	collaborator
+services.cinemas.uk.MarketHallBrynmawrParser	collaborator
+services.cinemas.uk.MonadBoxOfficeClient	collaborator
+services.cinemas.uk.MonadBoxOfficeParser	collaborator
 services.cinemas.uk.NickelLondonClient	collaborator
 services.cinemas.uk.NickelLondonParser	collaborator
 services.cinemas.uk.NorthamptonFilmhouseClient	collaborator
@@ -1369,12 +1399,15 @@ services.cinemas.uk.OdeonClient	collaborator
 services.cinemas.uk.OdeonParser	data
 services.cinemas.uk.OmniplexClient	collaborator
 services.cinemas.uk.OmniplexParser	data
+services.cinemas.uk.OriginChunkedClient	collaborator
 services.cinemas.uk.OriginSiteClient	collaborator
 services.cinemas.uk.OriginSiteDetailClient	collaborator
 services.cinemas.uk.OriginSiteReads	collaborator
 services.cinemas.uk.PeckhamplexClient	collaborator
 services.cinemas.uk.PeckhamplexFilmPage	data
 services.cinemas.uk.PeckhamplexParser	collaborator
+services.cinemas.uk.PickaquoyKirkwallClient	collaborator
+services.cinemas.uk.PickaquoyKirkwallParser	collaborator
 services.cinemas.uk.PicturehouseClient	collaborator
 services.cinemas.uk.PicturehouseFilmPage	data
 services.cinemas.uk.PicturehouseFilmPages	collaborator
@@ -1383,8 +1416,14 @@ services.cinemas.uk.PicturehouseSchedule	collaborator
 services.cinemas.uk.QftBelfastClient	collaborator
 services.cinemas.uk.QftBelfastParser	collaborator
 services.cinemas.uk.QuadDerbyClient	collaborator
+services.cinemas.uk.RedCarpetBartonClient	collaborator
+services.cinemas.uk.RedCarpetBartonParser	collaborator
 services.cinemas.uk.ReelJacroClient	collaborator
 services.cinemas.uk.ReelJacroParser	collaborator
+services.cinemas.uk.RegentBlackpoolClient	collaborator
+services.cinemas.uk.RegentBlackpoolParser	collaborator
+services.cinemas.uk.RoyaltyBownessClient	collaborator
+services.cinemas.uk.RoyaltyBownessParser	collaborator
 services.cinemas.uk.SaffronScreenClient	collaborator
 services.cinemas.uk.SaffronScreenParser	collaborator
 services.cinemas.uk.SavoyClient	collaborator
@@ -1402,14 +1441,19 @@ services.cinemas.uk.SquarespaceCinemaClient	collaborator
 services.cinemas.uk.SquarespaceCinemaParser	collaborator
 services.cinemas.uk.StamfordArtsClient	collaborator
 services.cinemas.uk.StamfordArtsParser	collaborator
+services.cinemas.uk.Stellar3CinemaClient	collaborator
+services.cinemas.uk.Stellar3CinemaParser	collaborator
 services.cinemas.uk.TaposProgrammeClient	collaborator
 services.cinemas.uk.TaposProgrammeParser	collaborator
 services.cinemas.uk.TheOldCourtClient	collaborator
+services.cinemas.uk.TicketTailorClient	collaborator
+services.cinemas.uk.TicketTailorPages	collaborator
 services.cinemas.uk.TicketsolveClient	collaborator
 services.cinemas.uk.TivoliWimborneClient	collaborator
 services.cinemas.uk.TivoliWimborneParser	collaborator
 services.cinemas.uk.UkFeed	collaborator
 services.cinemas.uk.UkPrintedDay	data
+services.cinemas.uk.UkPrintedTime	data
 services.cinemas.uk.UkSourcesData	collaborator
 services.cinemas.uk.UkText	data
 services.cinemas.uk.UkVenueSources	collaborator
@@ -1417,6 +1461,8 @@ services.cinemas.uk.UltimatePicturePalaceClient	collaborator
 services.cinemas.uk.UltimatePicturePalaceParser	collaborator
 services.cinemas.uk.VeeziSessionsClient	collaborator
 services.cinemas.uk.VeeziSessionsParser	collaborator
+services.cinemas.uk.VillagePictureHouseCuddingtonClient	collaborator
+services.cinemas.uk.VillagePictureHouseCuddingtonParser	collaborator
 services.cinemas.uk.VistaAuthHarvester	collaborator
 services.cinemas.uk.VistaBearer	collaborator
 services.cinemas.uk.VistaChain	data
@@ -1777,6 +1823,7 @@ services.identity.agreement.CorrectionRecords	collaborator
 services.identity.agreement.CorrectionRounds	data
 services.identity.agreement.CorrectionSource	collaborator
 services.identity.agreement.DecisionCaches	collaborator
+services.identity.agreement.DirectorOverlap	data
 services.identity.agreement.FamilyAnswers	collaborator
 services.identity.agreement.FamilyCorrection	collaborator
 services.identity.agreement.FamilyIdentification	collaborator
@@ -1858,7 +1905,9 @@ services.identity.measures.MultiFilmBill	collaborator
 services.identity.measures.NumeralMeasures	collaborator
 services.identity.measures.PinnedGateMeasures	collaborator
 services.identity.measures.PosterEvidence	collaborator
+services.identity.measures.RecordValues	data
 services.identity.measures.RelayStage	collaborator
+services.identity.measures.ReleaseDating	data
 services.identity.measures.Resolution	data
 services.identity.measures.ResolverDecision	collaborator
 services.identity.measures.Scored	collaborator
@@ -1936,6 +1985,7 @@ services.identity.vocabulary.Question	collaborator
 services.identity.vocabulary.QuestionKind	data
 services.identity.vocabulary.QuestionSystem	data
 services.identity.vocabulary.RateBounds	data
+services.identity.vocabulary.Receipt	collaborator
 services.identity.vocabulary.ResolverEdge	data
 services.identity.vocabulary.RuleKind	data
 services.identity.vocabulary.ScreeningDays	collaborator
@@ -2015,6 +2065,7 @@ services.lookupfill.VenueDetailLookups	collaborator
 services.lookupfill.VenueDetails	collaborator
 services.metrics.CacheGauge	collaborator
 services.metrics.JvmProcessMetrics	collaborator
+services.metrics.LogLevelMetrics	collaborator
 services.metrics.PrometheusExposition	collaborator
 services.metrics.ScheduledTickMetrics	collaborator
 services.metrics.web.LastCalledGauge	collaborator
@@ -2186,6 +2237,7 @@ services.readmodel.DerivationVersion	data
 services.readmodel.FilmCities	collaborator
 services.readmodel.FilmSlugs	collaborator
 services.readmodel.FilmTitles	data
+services.readmodel.HealOutcome	data
 services.readmodel.HeldCard	data
 services.readmodel.Lesson	data
 services.readmodel.MissingAtBoot	data
@@ -2453,6 +2505,7 @@ services.tasks.ProxyParking	collaborator
 services.tasks.QueueEnrichmentRetrigger	collaborator
 services.tasks.QueueSnapshot	data
 services.tasks.RatingEnqueuer	collaborator
+services.tasks.RatingGiveUps	collaborator
 services.tasks.RatingHandler	collaborator
 services.tasks.RatingLatencyMetrics	collaborator
 services.tasks.RatingRunCensus	collaborator
@@ -2529,6 +2582,7 @@ services.titles.TitleNormalizer	collaborator
 services.titles.TitleSeason	data
 services.titles.TitleText	collaborator
 services.titles.TitleWords	collaborator
+services.titles.YearAgreement	data
 services.titles.YearWindow	data
 services.titles.billing.BillJoins	collaborator
 services.titles.billing.BillingParse	collaborator
@@ -2754,6 +2808,7 @@ tools.ExecutionBudget	collaborator
 tools.ExternalService	data
 tools.FailoverAddressResolver	collaborator
 tools.FailoverAddressResolverProvider	collaborator
+tools.FailureRun	data
 tools.FailureText	data
 tools.FallbackHttpFetch	collaborator
 tools.FetchClock	collaborator
@@ -2766,6 +2821,7 @@ tools.GetFailures	data
 tools.GetOnlyHttpFetch	collaborator
 tools.GuardedWrite	data
 tools.Gunzip	data
+tools.GzipText	data
 tools.HeapDumper	collaborator
 tools.HeapPressure	collaborator
 tools.HeliosFetch	collaborator
@@ -2784,6 +2840,7 @@ tools.HttpOutcome	data
 tools.HttpOutcomeRecorder	collaborator
 tools.HttpRead	collaborator
 tools.HttpReplies	collaborator
+tools.HttpReply	data
 tools.HttpStatusException	collaborator
 tools.HttpTransport	collaborator
 tools.IdSelection	data
@@ -2808,6 +2865,7 @@ tools.LogFields	collaborator
 tools.LogThrottle	collaborator
 tools.LookupQuery	data
 tools.ManagedResources	collaborator
+tools.MarkupBody	data
 tools.MemoisingMinifier	collaborator
 tools.MemoizedHttpFetch	collaborator
 tools.Minifier	collaborator
@@ -2828,9 +2886,10 @@ tools.MongoWriteConcerns	collaborator
 tools.MongoWriteErrors	collaborator
 tools.MonotonicStamp	data
 tools.MonotonicStampSequence	collaborator
+tools.MxBeanThreadCpuClock	collaborator
 tools.NeverSent	collaborator
 tools.NoFields	collaborator
-tools.OffThreadInit	data
+tools.OffThreadInit	collaborator
 tools.OgCardRenderer	collaborator
 tools.OrganisationName	data
 tools.PaceKnob	data
@@ -2876,6 +2935,7 @@ tools.SharedExecutionBudget	collaborator
 tools.SiteDefaultImage	data
 tools.Sleep	collaborator
 tools.Slugify	data
+tools.SortedIntSet	data
 tools.StampedRows	collaborator
 tools.StickyShardHttpFetch	collaborator
 tools.Stoppable	collaborator
