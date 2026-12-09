@@ -1,5 +1,7 @@
 package controllers
 
+import models.UserId
+
 import models.User
 import org.scalatest.OptionValues._
 import org.scalatest.flatspec.AnyFlatSpec
@@ -15,7 +17,7 @@ class SignedInUserSpec extends AnyFlatSpec with Matchers {
   private val Now = Instant.parse("2026-05-19T12:00:00Z")
 
   private def testUser(id: String, sessionVersion: Int = 0) = User(
-    id = id, provider = "google", providerSub = s"sub-$id",
+    id = UserId(id), provider = "google", providerSub = s"sub-$id",
     email = Some(s"$id@example.com"), displayName = Some(id), avatarUrl = None,
     createdAt = Now, lastSeenAt = Now, sessionVersion = sessionVersion
   )

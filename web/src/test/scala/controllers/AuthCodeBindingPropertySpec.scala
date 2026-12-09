@@ -1,5 +1,7 @@
 package controllers
 
+import models.UserId
+
 import org.scalatest.OptionValues._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -29,12 +31,12 @@ import java.time.Instant
  *  followed by the right answer. */
 class AuthCodeBindingPropertySpec extends AnyFlatSpec with Matchers {
 
-  private val UserId = "alice@example.com"
+  private val Alice = "alice@example.com"
 
-  /** A user store holding [[UserId]], and an empty code store. */
+  /** A user store holding [[Alice]], and an empty code store. */
   private def stores(): (InMemoryUserRepository, AuthExchangeCodes) = {
     val users = new InMemoryUserRepository
-    users.upsert(User(id = UserId, provider = "google", providerSub = "G-1", email = Some(UserId),
+    users.upsert(User(id = UserId(Alice), provider = "google", providerSub = "G-1", email = Some(Alice),
       displayName = None, avatarUrl = None, createdAt = Instant.EPOCH, lastSeenAt = Instant.EPOCH))
     (users, new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(_root_.tools.SpecClock.Pinned), _root_.tools.SpecClock.Pinned))
   }
@@ -75,7 +77,7 @@ class AuthCodeBindingPropertySpec extends AnyFlatSpec with Matchers {
   "ssoFinish" should "sign in exactly when the code and the session hold the same, non-empty binding" in {
     forAll(finishCases) { (codeBinding, sessionBinding, challenge) =>
       val (ctl, codes) = ssoFixture()
-      val code         = codes.mint(UserId, _root_.tools.SpecClock.Pinned.instant(), codeBinding, challenge)
+      val code         = codes.mint(UserId(Alice), _root_.tools.SpecClock.Pinned.instant(), codeBinding, challenge)
       // A handoff code is minted by `ssoStart` for a binding and never with a
       // challenge — a challenged code is a native deep-link code, and a browser
       // has no verifier to offer for it.
@@ -85,7 +87,7 @@ class AuthCodeBindingPropertySpec extends AnyFlatSpec with Matchers {
       }
 
       withClue(s"code=$codeBinding session=$sessionBinding challenge=$challenge: ") {
-        signedInAs(finish(ctl, code, sessionBinding)) shouldBe (if (expected) Some(UserId) else None)
+        signedInAs(finish(ctl, code, sessionBinding)) shouldBe (if (expected) Some(Alice) else None)
         // Spent by the first attempt: the matching browser cannot come back for it.
         signedInAs(finish(ctl, code, codeBinding)) shouldBe None
       }
@@ -95,7 +97,7 @@ class AuthCodeBindingPropertySpec extends AnyFlatSpec with Matchers {
   it should "never leave the browser holding its binding, whatever the outcome" in {
     forAll(finishCases) { (codeBinding, sessionBinding, challenge) =>
       val (ctl, codes) = ssoFixture()
-      val result       = finish(ctl, codes.mint(UserId, _root_.tools.SpecClock.Pinned.instant(), codeBinding, challenge), sessionBinding)
+      val result       = finish(ctl, codes.mint(UserId(Alice), _root_.tools.SpecClock.Pinned.instant(), codeBinding, challenge), sessionBinding)
       withClue(s"code=$codeBinding session=$sessionBinding challenge=$challenge: ") {
         session(result).get(SsoController.SsoBindingKey) shouldBe None
       }
@@ -124,7 +126,7 @@ class AuthCodeBindingPropertySpec extends AnyFlatSpec with Matchers {
   "exchange" should "spend a code exactly when it is unbound and the verifier answers its challenge" in {
     forAll(exchangeCases) { (binding, challenge, verifier) =>
       val (ctl, codes) = fixture()
-      val code         = codes.mint(UserId, _root_.tools.SpecClock.Pinned.instant(), binding, challenge)
+      val code         = codes.mint(UserId(Alice), _root_.tools.SpecClock.Pinned.instant(), binding, challenge)
       // A bound code is a browser handoff code and is never an app's to spend.
       val expected = binding.isEmpty && verifierAnswers(challenge, verifier)
 
@@ -142,7 +144,7 @@ class AuthCodeBindingPropertySpec extends AnyFlatSpec with Matchers {
       val name = "google"
       def authUrl(state: String, redirectUri: String): String = s"https://google.test/?state=$state"
       def exchangeCode(code: String, redirectUri: String) =
-        services.auth.OauthProfile(sub = "G-1", email = Some(UserId), displayName = None, avatarUrl = None)
+        services.auth.OauthProfile(sub = "G-1", email = Some(Alice), displayName = None, avatarUrl = None)
     }
     forAll(Table(("challenge", "verifier"), (for { c <- Challenges; v <- Verifiers } yield (c, v))*)) { (challenge, verifier) =>
       val ctl = AuthControllerFixture(Helpers.stubControllerComponents(), Map("google" -> google), new InMemoryUserRepository,

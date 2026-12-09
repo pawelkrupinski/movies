@@ -1,5 +1,7 @@
 package integration
 
+import models.UserId
+
 import tools.SpecTimeouts
 
 
@@ -78,7 +80,7 @@ class UserStateAcrossPodsIntegrationSpec extends AnyFlatSpec with Matchers with 
         withClue("two pods' first writes must converge on ONE row, not upsert one each: ") {
           rowsFor(instances.head.database, userId) shouldBe 1L
         }
-        val stored = pods(1).states.find(userId).value
+        val stored = pods(1).states.find(UserId(userId)).value
         val seen   = Seen(stored.hiddenFilmsByCountry.getOrElse("pl", Set.empty), stored.language)
         withClue(s"$seen is no serial order of $writes — a write was lost: ") {
           matchesSomeSerialOrder(Seen(Set.empty, None), writes, seen)(applySerially) shouldBe true

@@ -1,5 +1,7 @@
 package controllers
 
+import models.UserId
+
 import org.scalatest.OptionValues._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -107,7 +109,7 @@ class SsoControllerSpec extends AnyFlatSpec with Matchers {
     codes.redeem(code, Some("another-browser")) shouldBe empty
     val again = ctl.ssoStart()(
       FakeRequest("GET", s"/auth/sso/start?to=$UkBase&bind=that-browser").withSession("userId" -> userId))
-    codes.redeem(queryParams(redirectLocation(again).value)("code"), Some("that-browser")).value shouldBe userId
+    codes.redeem(queryParams(redirectLocation(again).value)("code"), Some("that-browser")).value shouldBe models.UserId(userId)
   }
 
   // The Showtimes countries share one origin and so the cookie: there is nothing
@@ -192,7 +194,7 @@ class SsoControllerSpec extends AnyFlatSpec with Matchers {
 
   /** A finish request carrying a code bound to the browser it comes from. */
   private def boundFinish(codes: AuthExchangeCodes, userId: String, extra: String = "") =
-    FakeRequest("GET", s"/auth/sso/finish?code=${codes.mint(userId, fixedClk.instant(), Some("this-browser"))}$extra")
+    FakeRequest("GET", s"/auth/sso/finish?code=${codes.mint(UserId(userId), fixedClk.instant(), Some("this-browser"))}$extra")
       .withSession(SsoController.SsoBindingKey -> "this-browser")
 
   "SsoController.ssoFinish" should "sign the visitor in and land them on this country's home" in {
@@ -228,7 +230,7 @@ class SsoControllerSpec extends AnyFlatSpec with Matchers {
     val userId = signedIn(repository, "alice@example.com", Now)
 
     val result = ctl.ssoFinish()(
-      FakeRequest("GET", s"/auth/sso/finish?code=${codes.mint(userId, fixedClk.instant())}")
+      FakeRequest("GET", s"/auth/sso/finish?code=${codes.mint(UserId(userId), fixedClk.instant())}")
         .withSession(SsoController.SsoBindingKey -> "this-browser"))
 
     session(result).get("userId") shouldBe empty
@@ -243,7 +245,7 @@ class SsoControllerSpec extends AnyFlatSpec with Matchers {
     val (ctl, repository, codes) = fixture()
     val mallory = signedIn(repository, "mallory@example.com", Now)
 
-    val result = ctl.ssoFinish()(FakeRequest("GET", s"/auth/sso/finish?code=${codes.mint(mallory, fixedClk.instant())}"))
+    val result = ctl.ssoFinish()(FakeRequest("GET", s"/auth/sso/finish?code=${codes.mint(UserId(mallory), fixedClk.instant())}"))
 
     session(result).get("userId") shouldBe empty
   }

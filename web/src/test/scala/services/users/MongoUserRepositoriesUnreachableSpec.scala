@@ -1,5 +1,7 @@
 package services.users
 
+import models.UserId
+
 import org.mongodb.scala.MongoClient
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
@@ -25,7 +27,7 @@ class MongoUserRepositoriesUnreachableSpec extends AnyFlatSpec with Matchers wit
   private lazy val states = new MongoUserStateRepository(Some(db))
 
   "MongoUserRepository" should "throw, not answer None, when a lookup cannot reach Mongo" in {
-    an[Exception] should be thrownBy users.findById("alice@example.com")
+    an[Exception] should be thrownBy users.findById(UserId("alice@example.com"))
     an[Exception] should be thrownBy users.findByProviderSub("facebook", "fb-1")
   }
 
@@ -38,22 +40,22 @@ class MongoUserRepositoriesUnreachableSpec extends AnyFlatSpec with Matchers wit
   }
 
   it should "throw, not return as if done, when a delete cannot reach Mongo" in {
-    an[Exception] should be thrownBy users.delete("alice@example.com")
+    an[Exception] should be thrownBy users.delete(UserId("alice@example.com"))
   }
 
   // A sign-in answers with a cookie naming the row `upsert` returns: one never written
   // is a "signed in" redirect onto a session every later request reads as signed out.
   it should "throw, not answer the row as stored, when an upsert cannot reach Mongo" in {
     an[Exception] should be thrownBy users.upsert(models.User(
-      id = "alice@example.com", provider = "google", providerSub = "G-1", email = Some("alice@example.com"),
+      id = UserId("alice@example.com"), provider = "google", providerSub = "G-1", email = Some("alice@example.com"),
       displayName = None, avatarUrl = None, createdAt = java.time.Instant.EPOCH, lastSeenAt = java.time.Instant.EPOCH))
   }
 
   "MongoUserStateRepository.find" should "throw, not answer None, when it cannot reach Mongo" in {
-    an[Exception] should be thrownBy states.find("alice@example.com")
+    an[Exception] should be thrownBy states.find(UserId("alice@example.com"))
   }
 
   "MongoUserStateRepository.delete" should "throw, not return as if done, when it cannot reach Mongo" in {
-    an[Exception] should be thrownBy states.delete("alice@example.com")
+    an[Exception] should be thrownBy states.delete(UserId("alice@example.com"))
   }
 }

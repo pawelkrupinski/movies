@@ -1,5 +1,7 @@
 package controllers
 
+import models.UserId
+
 import java.util.concurrent.atomic.AtomicBoolean
 import org.scalatest.OptionValues._
 import org.scalatest.flatspec.AnyFlatSpec
@@ -125,7 +127,7 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
     sess.get("oauthState")    shouldBe empty   // one-shot CSRF drops after use
     sess.get("oauthProvider") shouldBe empty
 
-    val stored = repository.findById(userId).value
+    val stored = repository.findById(UserId(userId)).value
     stored.provider    shouldBe "google"
     stored.providerSub shouldBe "G-1"
     stored.email       shouldBe Some("alice@example.com")
@@ -157,7 +159,7 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
         .withSession("oauthState" -> "S2", "oauthProvider" -> "google", "oauthStateTimestamp" -> NowMs.toString)
     ))
     secondSession.get("userId").value shouldBe firstUserId   // same id, not a fresh signup
-    repository2.findById(firstUserId).value.displayName shouldBe Some("Alice (married)")
+    repository2.findById(UserId(firstUserId)).value.displayName shouldBe Some("Alice (married)")
   }
 
   it should "bounce a mobile client back to the kinowo:// deep link with a one-shot code" in {
@@ -178,11 +180,11 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
     // The code is single-use and redeems to the just-created user.
     val code = location.stripPrefix("kinowo://auth-done?code=")
     val userId = session(result).get("userId").value
-    codes.redeem(code).value shouldBe userId
+    codes.redeem(code).value shouldBe UserId(userId)
     // Single use: the app gets one shot at it, so a code lifted off the deep
     // link afterwards is worth nothing.
     codes.redeem(code) shouldBe empty
-    repository.findById(userId).value.email shouldBe Some("alice@example.com")
+    repository.findById(UserId(userId)).value.email shouldBe Some("alice@example.com")
 
     // The mobile flag is consumed so it can't leak into a later web session.
     session(result).get("mobileClient") shouldBe empty
@@ -198,7 +200,7 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
 
     status(result) shouldBe BAD_REQUEST
     contentAsString(result) should include ("state mismatch")
-    repository.findById("anything") shouldBe empty
+    repository.findById(UserId("anything")) shouldBe empty
   }
 
   it should "reject the callback when session has no state at all (no prior /start)" in {
@@ -236,7 +238,7 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
     val result  = ctl.web.callback("google")(request)
 
     status(result) shouldBe INTERNAL_SERVER_ERROR
-    repository.findById("anything") shouldBe empty   // nothing persisted
+    repository.findById(UserId("anything")) shouldBe empty   // nothing persisted
   }
 
   // ── /auth/logout ─────────────────────────────────────────────────────────
@@ -314,7 +316,7 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
     ))
     fbSession.get("userId").value shouldBe firstUserId
 
-    val linked = repository.findById(firstUserId).value
+    val linked = repository.findById(UserId(firstUserId)).value
     linked.provider    shouldBe "facebook"
     linked.providerSub shouldBe "FB-99"
     linked.email       shouldBe Some("alice@example.com")
@@ -351,7 +353,7 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
         clock = fixedClk)
 
     store.upsert(models.User(
-      id          = "alice@example.com",
+      id          = UserId("alice@example.com"),
       provider    = "google",
       providerSub = "G-1",
       email       = Some("alice@example.com"),
@@ -362,7 +364,7 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
     ))
     // Alice browsing /us while signed in through Google — this is what warms the
     // sibling pod's cache with the row the sign-in is about to replace.
-    sibling.findById("alice@example.com").value.provider shouldBe "google"
+    sibling.findById(UserId("alice@example.com")).value.provider shouldBe "google"
 
     val facebook = new FakeProvider("facebook", OauthProfile(
       sub = "FB-1", email = Some("alice@example.com"),
@@ -394,7 +396,7 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
   "GET /api/me" should "forbid anything keeping a copy of the answer" in {
     val (ctl, repository, _) = fixture()
     repository.upsert(models.User(
-      id = "alice@example.com", provider = "google", providerSub = "G-9",
+      id = UserId("alice@example.com"), provider = "google", providerSub = "G-9",
       email = Some("alice@example.com"), displayName = Some("Alice"), avatarUrl = None,
       createdAt = Instant.EPOCH, lastSeenAt = Instant.EPOCH))
     val result = ctl.session.me()(
@@ -422,7 +424,7 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
 
   /** A browser signed in as the account stands now. */
   private def browserSession(repository: InMemoryUserRepository, email: String) =
-    SignedInUser.establish(play.api.mvc.Session(), repository.findById(email).value)
+    SignedInUser.establish(play.api.mvc.Session(), repository.findById(UserId(email)).value)
 
   /** The session `/auth/token` hands a native app — `Profile` is alice@example.com. */
   private def appSession(ctl: SignInControllers) =
@@ -467,7 +469,7 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
 
     status(result) shouldBe SEE_OTHER
     redirectLocation(result) shouldBe Some("/")
-    repository.findById(email).value.sessionVersion shouldBe 0
+    repository.findById(UserId(email)).value.sessionVersion shouldBe 0
   }
 
   // A cookie a previous logout already killed names no one any more: replaying
@@ -476,7 +478,7 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
     val (ctl, repository, _) = fixture()
     val email = signedIn(repository, "alice@example.com", Now)
     val stale = browserSession(repository, email)
-    repository.revokeSessions(email)
+    repository.revokeSessions(UserId(email))
     val fresh = browserSession(repository, email)
 
     status(logoutAs(ctl, stale)) shouldBe SEE_OTHER
@@ -488,7 +490,7 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
   // never this one: the cookie here is discarded all the same.
   it should "still sign this browser out when the user store cannot be read" in {
     val repository = new InMemoryUserRepository {
-      override def findById(id: String): Option[models.User] = throw new RuntimeException("mongo down")
+      override def findById(id: models.UserId): Option[models.User] = throw new RuntimeException("mongo down")
     }
     val ctl = AuthControllerFixture(Helpers.stubControllerComponents(), Map.empty, repository,
       new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(fixedClk), fixedClk), models.Country.Poland, clock = fixedClk)
@@ -504,7 +506,7 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
   "A sign-in racing a logout elsewhere" should "get a session that is valid after it" in {
     class RevokedMidSignIn extends InMemoryUserRepository {
       val revokeOnNextRead = new AtomicBoolean(false)
-      override def findById(id: String): Option[models.User] = {
+      override def findById(id: models.UserId): Option[models.User] = {
         val read = super.findById(id)
         if (revokeOnNextRead.get) { revokeOnNextRead.set(false); revokeSessions(id): Unit }
         read
@@ -518,8 +520,8 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
     repository.revokeOnNextRead.set(true)
     val back = ctl.web.callback("google")(FakeRequest("GET", s"/auth/google/callback?code=C&state=${started.get("oauthState").value}")
       .withSession(started.data.toSeq*))
-    repository.findById("alice@example.com").value.sessionVersion shouldBe 1
-    SignedInUser(FakeRequest().withSession(session(back).data.toSeq*), repository).map(_.id) shouldBe Some("alice@example.com")
+    repository.findById(UserId("alice@example.com")).value.sessionVersion shouldBe 1
+    SignedInUser(FakeRequest().withSession(session(back).data.toSeq*), repository).map(_.id) shouldBe Some(UserId("alice@example.com"))
   }
 
 
@@ -588,14 +590,14 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
                                                                    -> (INTERNAL_SERVER_ERROR, "Couldn't complete sign-in."),
       exchange(play.api.libs.json.Json.obj())                      -> (UNAUTHORIZED, "invalid or expired code"),
       exchange(play.api.libs.json.Json.obj("code" -> "nope"))      -> (UNAUTHORIZED, "invalid or expired code"),
-      exchange(play.api.libs.json.Json.obj("code" -> codes.mint("nobody@example.com", Now, challenge = None)))
+      exchange(play.api.libs.json.Json.obj("code" -> codes.mint(UserId("nobody@example.com"), Now, challenge = None)))
                                                                    -> (UNAUTHORIZED, "user not found")
     )
     for ((result, (expectedStatus, error)) <- answers) {
       status(result) shouldBe expectedStatus
       contentAsJson(result) shouldBe play.api.libs.json.Json.obj("error" -> error)
     }
-    repository.findById("nobody@example.com") shouldBe empty
+    repository.findById(UserId("nobody@example.com")) shouldBe empty
   }
 
   "AuthController.start" should "replace every key of a flow abandoned earlier, and keep the rest of the session" in {

@@ -15,7 +15,7 @@ import tools.JsonText
  * `userId` (the subject of a data-deletion callback); `issuedAt` is
  * carried for logging / future freshness checks.
  */
-case class FacebookSignedRequest(userId: String, issuedAt: Option[Long])
+case class FacebookSignedRequest(userId: FacebookUserId, issuedAt: Option[Long])
 
 object FacebookSignedRequest {
 
@@ -49,7 +49,7 @@ object FacebookSignedRequest {
           _            <- Either.cond(algo.equalsIgnoreCase(Algorithm), (),
                             s"signed_request has unexpected algorithm: $algo")
           userId       <- (json \ "user_id").asOpt[String].toRight("signed_request missing user_id")
-        } yield FacebookSignedRequest(userId, (json \ "issued_at").asOpt[Long])
+        } yield FacebookSignedRequest(FacebookUserId(userId), (json \ "issued_at").asOpt[Long])
       case _ =>
         Left("signed_request is not in '<signature>.<payload>' form")
     }

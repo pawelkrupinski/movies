@@ -1,5 +1,7 @@
 package services.users
 
+import models.UserId
+
 import models.UserState
 import org.bson.{BsonDocument, BsonDocumentWriter, BsonDocumentReader}
 import org.bson.codecs.{DecoderContext, EncoderContext}
@@ -43,7 +45,7 @@ class UserStateLegacyFieldsSpec extends AnyFlatSpec with Matchers {
 
   "a user document written before the plan page was removed" should "still decode" in {
     val decoded = codec.decode(new BsonDocumentReader(legacyDocument), DecoderContext.builder().build())
-    decoded.userId          shouldBe "u-legacy"
+    decoded.userId          shouldBe models.UserId("u-legacy")
     decoded.hiddenFilms     shouldBe Set("Dune")
     decoded.disabledCinemas shouldBe Set("Multikino")
   }
@@ -74,7 +76,7 @@ class UserStateLegacyFieldsSpec extends AnyFlatSpec with Matchers {
   it should "not write the retired fields back out" in {
     val doc    = new BsonDocument()
     val writer = new BsonDocumentWriter(doc)
-    codec.encode(writer, UserState("u-new", Set("H"), Set("C"), Instant.parse("2026-09-01T00:00:00Z")),
+    codec.encode(writer, UserState(UserId("u-new"), Set("H"), Set("C"), Instant.parse("2026-09-01T00:00:00Z")),
                  EncoderContext.builder().build())
     doc.keySet.contains("selectedMovies") shouldBe false
     doc.keySet.contains("favouriteRooms") shouldBe false
@@ -92,7 +94,7 @@ class UserStateLegacyFieldsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "round-trip hiddenFilmsByCountry through encode/decode" in {
-    val state = UserState("u-country", Set.empty, Set.empty, Instant.parse("2026-09-01T00:00:00Z"),
+    val state = UserState(UserId("u-country"), Set.empty, Set.empty, Instant.parse("2026-09-01T00:00:00Z"),
       Map("pl" -> Set("Diabeł ubiera się u Prady 2"), "us" -> Set("Sing")))
     val doc    = new BsonDocument()
     val writer = new BsonDocumentWriter(doc)

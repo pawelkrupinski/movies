@@ -1,5 +1,7 @@
 package controllers
 
+import models.UserId
+
 import tools.SpecPool
 import models.UserState
 import org.scalatest.OptionValues._
@@ -22,7 +24,7 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
   // row here, or the request 401s regardless of what the session carries.
   // Fields beyond `id` are arbitrary; nothing here asserts on them.
   private def testUser(id: String): models.User = models.User(
-    id = id, provider = "google", providerSub = s"G-$id",
+    id = UserId(id), provider = "google", providerSub = s"G-$id",
     email = Some(s"$id@example.com"), displayName = Some(id), avatarUrl = None,
     createdAt = specClock.instant(), lastSeenAt = specClock.instant()
   )
@@ -44,7 +46,7 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
   /** Counts `find` calls, so a spec can say how often storage was read. */
   private class CountingUserStateRepository extends InMemoryUserStateRepository {
     var findCalls: Int = 0
-    override def find(userId: String): Option[UserState] = { findCalls += 1; super.find(userId) }
+    override def find(userId: models.UserId): Option[UserState] = { findCalls += 1; super.find(userId) }
   }
 
   // Read once (CLAUDE.md): a request's actions judge and stamp by ONE instant, whichever branch they take.
@@ -86,7 +88,7 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
 
   it should "401 a session revoked since it was issued (sessionVersion mismatch)" in {
     val (ctl, _, userRepository) = fixture()
-    userRepository.upsert(userRepository.findById("u1").value.copy(sessionVersion = 1))
+    userRepository.upsert(userRepository.findById(UserId("u1")).value.copy(sessionVersion = 1))
     // The session itself still names sessionVersion 0 — as if issued before
     // the revoking "sign out everywhere" call bumped the row to 1.
     val request = FakeRequest("GET", "/api/me/state").withSession("userId" -> "u1", "sessionVersion" -> "0")
@@ -122,7 +124,7 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
 
   it should "return the stored state sorted (deterministic wire format)" in {
     val stored = UserState(
-      userId          = "u1",
+      userId          = UserId("u1"),
       hiddenFilms     = Set("Madagaskar", "ABC"),
       disabledCinemas = Set("Kino Apollo"),
       updatedAt       = Instant.parse("2026-05-19T12:00:00Z")
@@ -137,7 +139,7 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "return a stored language pick" in {
-    val stored = UserState("u1", Set.empty, Set.empty, specClock.instant(), language = Some("de"))
+    val stored = UserState(UserId("u1"), Set.empty, Set.empty, specClock.instant(), language = Some("de"))
     val (ctl, _, _) = fixture(Some(stored))
     val request  = FakeRequest("GET", "/api/me/state").withSession("userId" -> "u1")
     val result   = ctl.get()(request)
@@ -152,7 +154,7 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
   // countries the way a cinema display name is.
 
   private def storedFor(country: String, films: String*): UserState =
-    UserState("u1", Set.empty, Set.empty, Instant.parse("2026-05-19T12:00:00Z"), Map(country -> films.toSet))
+    UserState(UserId("u1"), Set.empty, Set.empty, Instant.parse("2026-05-19T12:00:00Z"), Map(country -> films.toSet))
 
   /** Calls `hiddenFilms(country)` against a request built for that same
    *  country's path, so a test only ever names the country once. */
@@ -218,7 +220,7 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "return only THIS country's hidden films — no disabledCinemas key, no other country's titles" in {
-    val stored = UserState("u1", Set.empty, Set("Kino Apollo"), Instant.parse("2026-05-19T12:00:00Z"),
+    val stored = UserState(UserId("u1"), Set.empty, Set("Kino Apollo"), Instant.parse("2026-05-19T12:00:00Z"),
       Map("pl" -> Set("Madagaskar"), "us" -> Set("Sing")))
     val (ctl, _, _) = fixture(Some(stored))
     val result = callHiddenFilms(ctl, country = "pl")
@@ -322,14 +324,14 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
       results.map(_.get).distinct shouldBe Seq(OK)
     }
 
-    val stored = repository.find("u1").value.hiddenFilmsByCountry
+    val stored = repository.find(UserId("u1")).value.hiddenFilmsByCountry
     stored("pl") shouldBe titles.toSet
     stored("de") shouldBe Set("Der Film") // another country's bucket, untouched
   }
 
   it should "answer with the bucket as actually stored, including a write that landed alongside it" in {
     val alongside = new InMemoryUserStateRepository {
-      override def changeHiddenFilms(userId: String, country: String, change: HiddenFilmsChange, now: Instant): Option[UserState] = {
+      override def changeHiddenFilms(userId: models.UserId, country: String, change: HiddenFilmsChange, now: Instant): Option[UserState] = {
         super.changeHiddenFilms(userId, country, HiddenFilmsChange.Hide("Other Tab", UserStateController.MaxHiddenPerCountry), now)
         super.changeHiddenFilms(userId, country, change, now)
       }
@@ -345,13 +347,13 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
     val (ctl, repository, _) = fixture(Some(storedFor("pl", "Madagaskar").copy(updatedAt = stamp)))
     val result = ctl.unhideFilm("pl", "Never Hidden")(FakeRequest("DELETE", "/api/me/pl/hidden-films/x").withSession("userId" -> "u1"))
 
-    repository.find("u1").value.updatedAt shouldBe stamp.plusMillis(1)
+    repository.find(UserId("u1")).value.updatedAt shouldBe stamp.plusMillis(1)
     header("Last-Modified", result).value shouldBe ConditionalResponse.httpDate(stamp.plusMillis(1))
   }
 
   it should "503 when the store could not write at all" in {
     val failing = new InMemoryUserStateRepository {
-      override def changeHiddenFilms(userId: String, country: String, change: HiddenFilmsChange, now: Instant): Option[UserState] = None
+      override def changeHiddenFilms(userId: models.UserId, country: String, change: HiddenFilmsChange, now: Instant): Option[UserState] = None
     }
     val (ctl, _, _) = fixture(Some(storedFor("pl", "Madagaskar")), stateRepository = failing)
     status(ctl.hideFilm("pl", "Sing")(FakeRequest("PUT", "/api/me/pl/hidden-films/Sing").withSession("userId" -> "u1"))) shouldBe SERVICE_UNAVAILABLE
@@ -378,14 +380,14 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
       writes.map(_.get).distinct shouldBe Seq(OK)
     }
 
-    val stored = repository.find("u1").value
+    val stored = repository.find(UserId("u1")).value
     stored.hiddenFilmsByCountry("pl") shouldBe titles.toSet
     stored.language shouldBe Some("en")
   }
 
   it should "503 when the store could not write at all" in {
     val failing = new InMemoryUserStateRepository {
-      override def setLanguage(userId: String, language: Option[String], now: Instant): Option[UserState] = None
+      override def setLanguage(userId: models.UserId, language: Option[String], now: Instant): Option[UserState] = None
     }
     val (ctl, _, _) = fixture(Some(storedFor("pl", "Madagaskar")), stateRepository = failing)
     val result = ctl.put()(FakeRequest("PUT", "/api/me/state").withSession("userId" -> "u1").withBody(Json.obj("language" -> "en")))
@@ -447,13 +449,13 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "add the title to that country's bucket, leaving other countries untouched" in {
-    val stored = UserState("u1", Set.empty, Set.empty, specClock.instant(), Map("us" -> Set("Sing")))
+    val stored = UserState(UserId("u1"), Set.empty, Set.empty, specClock.instant(), Map("us" -> Set("Sing")))
     val (ctl, repository, _) = fixture(Some(stored))
     val result = ctl.hideFilm("pl", "Madagaskar")(FakeRequest("PUT", "/api/me/pl/hidden-films/Madagaskar").withSession("userId" -> "u1"))
 
     status(result) shouldBe OK
     (contentAsJson(result) \ "hiddenFilms").as[Seq[String]] shouldBe Seq("Madagaskar")
-    val stateAfter = repository.find("u1").value
+    val stateAfter = repository.find(UserId("u1")).value
     stateAfter.hiddenFilmsByCountry("pl") shouldBe Set("Madagaskar")
     stateAfter.hiddenFilmsByCountry("us") shouldBe Set("Sing") // untouched
   }
@@ -463,7 +465,7 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
     val result = ctl.hideFilm("pl", "Madagaskar")(FakeRequest("PUT", "/api/me/pl/hidden-films/Madagaskar").withSession("userId" -> "u1"))
 
     status(result) shouldBe OK
-    repository.find("u1").value.hiddenFilmsByCountry("pl") shouldBe Set("Madagaskar")
+    repository.find(UserId("u1")).value.hiddenFilmsByCountry("pl") shouldBe Set("Madagaskar")
   }
 
   it should "carry fresh ETag/Last-Modified so the client needn't re-GET" in {
@@ -485,13 +487,13 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "remove the title from that country's bucket, leaving other countries untouched" in {
-    val stored = UserState("u1", Set.empty, Set.empty, specClock.instant(), Map("pl" -> Set("Madagaskar", "Sing"), "us" -> Set("Sing")))
+    val stored = UserState(UserId("u1"), Set.empty, Set.empty, specClock.instant(), Map("pl" -> Set("Madagaskar", "Sing"), "us" -> Set("Sing")))
     val (ctl, repository, _) = fixture(Some(stored))
     val result = ctl.unhideFilm("pl", "Sing")(FakeRequest("DELETE", "/api/me/pl/hidden-films/Sing").withSession("userId" -> "u1"))
 
     status(result) shouldBe OK
     (contentAsJson(result) \ "hiddenFilms").as[Seq[String]] shouldBe Seq("Madagaskar")
-    val stateAfter = repository.find("u1").value
+    val stateAfter = repository.find(UserId("u1")).value
     stateAfter.hiddenFilmsByCountry("pl") shouldBe Set("Madagaskar")
     stateAfter.hiddenFilmsByCountry("us") shouldBe Set("Sing") // untouched
   }
@@ -501,7 +503,7 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
     val result = ctl.unhideFilm("pl", "Never Hidden")(FakeRequest("DELETE", "/api/me/pl/hidden-films/Never%20Hidden").withSession("userId" -> "u1"))
 
     status(result) shouldBe OK
-    repository.find("u1").value.hiddenFilmsByCountry("pl") shouldBe Set("Madagaskar")
+    repository.find(UserId("u1")).value.hiddenFilmsByCountry("pl") shouldBe Set("Madagaskar")
   }
 
   "DELETE /api/me/:country/hidden-films" should "401 anonymous requests" in {
@@ -516,13 +518,13 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "empty only THAT country's bucket, leaving other countries untouched" in {
-    val stored = UserState("u1", Set.empty, Set.empty, specClock.instant(), Map("pl" -> Set("Madagaskar", "Sing"), "us" -> Set("Sing")))
+    val stored = UserState(UserId("u1"), Set.empty, Set.empty, specClock.instant(), Map("pl" -> Set("Madagaskar", "Sing"), "us" -> Set("Sing")))
     val (ctl, repository, _) = fixture(Some(stored))
     val result = ctl.clearHiddenFilms("pl")(FakeRequest("DELETE", "/api/me/pl/hidden-films").withSession("userId" -> "u1"))
 
     status(result) shouldBe OK
     (contentAsJson(result) \ "hiddenFilms").as[Seq[String]] shouldBe empty
-    val stateAfter = repository.find("u1").value
+    val stateAfter = repository.find(UserId("u1")).value
     stateAfter.hiddenFilmsByCountry("pl") shouldBe empty
     stateAfter.hiddenFilmsByCountry("us") shouldBe Set("Sing") // untouched
   }
@@ -531,7 +533,7 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
     val (ctl, repository, _) = fixture()
     val result = ctl.clearHiddenFilms("pl")(FakeRequest("DELETE", "/api/me/pl/hidden-films").withSession("userId" -> "u1"))
     status(result) shouldBe OK
-    repository.find("u1").value.hiddenFilmsByCountry.getOrElse("pl", Set.empty) shouldBe empty
+    repository.find(UserId("u1")).value.hiddenFilmsByCountry.getOrElse("pl", Set.empty) shouldBe empty
   }
 
   // ── PUT /api/me/state ─────────────────────────────────────────────────────
@@ -543,7 +545,7 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
       .withHeaders("Content-Type" -> "application/json")
     val result = ctl.put()(request)
     status(result)              shouldBe UNAUTHORIZED
-    repository.find("anyone")         shouldBe empty
+    repository.find(UserId("anyone"))         shouldBe empty
   }
 
   // The sets' half of this PUT is retired: every client since 2.0.9 (and the
@@ -551,13 +553,13 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
   // hiddenFilms/disabledCinemas alongside — its language must still land, and
   // the sets it carries must not be written.
   it should "save the language a legacy body carries, writing neither set it also sends" in {
-    val initial = UserState("u1", Set("OLD HIDE"), Set("OLD CINEMA"), specClock.instant())
+    val initial = UserState(UserId("u1"), Set("OLD HIDE"), Set("OLD CINEMA"), specClock.instant())
     val (ctl, repository, _) = fixture(Some(initial))
     val request = FakeRequest("PUT", "/api/me/state").withSession("userId" -> "u1")
       .withBody(Json.obj("language" -> "en", "hiddenFilms" -> Json.arr("New Hide"), "disabledCinemas" -> Json.arr()))
 
     status(ctl.put()(request)) shouldBe OK
-    val stored = repository.find("u1").value
+    val stored = repository.find(UserId("u1")).value
     stored.language        shouldBe Some("en")
     stored.hiddenFilms     shouldBe Set("OLD HIDE")
     stored.disabledCinemas shouldBe Set("OLD CINEMA")
@@ -569,21 +571,21 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
       status(ctl.put()(FakeRequest("PUT", "/api/me/state").withSession("userId" -> "u1").withBody(body)))
 
     put(Json.obj("language" -> "de", "hiddenFilms" -> "not-an-array")) shouldBe OK
-    repository.find("u1").value.language shouldBe Some("de")
+    repository.find(UserId("u1")).value.language shouldBe Some("de")
     put(Json.obj("language" -> "es", "disabledCinemas" -> (0 to UserStateController.MaxHiddenPerCountry).map(i => s"Kino $i"))) shouldBe OK
-    repository.find("u1").value.language shouldBe Some("es")
-    repository.find("u1").value.disabledCinemas shouldBe empty
+    repository.find(UserId("u1")).value.language shouldBe Some("es")
+    repository.find(UserId("u1")).value.disabledCinemas shouldBe empty
   }
 
   it should "write nothing for a body that carries no language, answering with the stored state" in {
-    val initial = UserState("u1", Set("H"), Set("C"), specClock.instant(), language = Some("de"))
+    val initial = UserState(UserId("u1"), Set("H"), Set("C"), specClock.instant(), language = Some("de"))
     val (ctl, repository, _) = fixture(Some(initial))
     val result = ctl.put()(FakeRequest("PUT", "/api/me/state").withSession("userId" -> "u1")
       .withBody(Json.obj("hiddenFilms" -> Json.arr("X"))))
 
     status(result) shouldBe OK
     contentAsJson(result) shouldBe UserStateController.toJson(initial)
-    repository.find("u1").value shouldBe initial
+    repository.find(UserId("u1")).value shouldBe initial
   }
 
   it should "set a language pick" in {
@@ -592,27 +594,27 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
       .withSession("userId" -> "u1")
       .withBody(Json.obj("language" -> "es"))
     status(ctl.put()(request)) shouldBe OK
-    repository.find("u1").value.language shouldBe Some("es")
+    repository.find(UserId("u1")).value.language shouldBe Some("es")
   }
 
   it should "preserve a stored language the body omits" in {
-    val initial = UserState("u1", Set.empty, Set.empty, specClock.instant(), language = Some("de"))
+    val initial = UserState(UserId("u1"), Set.empty, Set.empty, specClock.instant(), language = Some("de"))
     val (ctl, repository, _) = fixture(Some(initial))
     val request = FakeRequest("PUT", "/api/me/state")
       .withSession("userId" -> "u1")
       .withBody(Json.obj("hiddenFilms" -> Json.arr("X")))
     status(ctl.put()(request)) shouldBe OK
-    repository.find("u1").value.language shouldBe Some("de")
+    repository.find(UserId("u1")).value.language shouldBe Some("de")
   }
 
   it should "clear a stored language when the body sends it as explicit null" in {
-    val initial = UserState("u1", Set.empty, Set.empty, specClock.instant(), language = Some("de"))
+    val initial = UserState(UserId("u1"), Set.empty, Set.empty, specClock.instant(), language = Some("de"))
     val (ctl, repository, _) = fixture(Some(initial))
     val request = FakeRequest("PUT", "/api/me/state")
       .withSession("userId" -> "u1")
       .withBody(Json.obj("language" -> JsNull))
     status(ctl.put()(request)) shouldBe OK
-    repository.find("u1").value.language shouldBe None
+    repository.find(UserId("u1")).value.language shouldBe None
   }
 
   it should "400 an unsupported language code and not touch storage" in {
@@ -623,7 +625,7 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
     val result = ctl.put()(request)
     status(result)                                     shouldBe BAD_REQUEST
     (contentAsJson(result) \ "error").as[String] should include ("language")
-    repository.find("u1")                              shouldBe empty
+    repository.find(UserId("u1"))                              shouldBe empty
   }
 
   it should "echo the saved state in the response so the client confirms what landed" in {
@@ -644,7 +646,7 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
     val result = ctl.put()(request)
     status(result)               shouldBe BAD_REQUEST
     (contentAsJson(result) \ "error").as[String] should include ("language")
-    repository.find("u1")              shouldBe empty
+    repository.find(UserId("u1"))              shouldBe empty
   }
 
   // ── DELETE /api/me ──────────────────────────────────────────────────────
@@ -655,7 +657,7 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "remove the user + state rows AND clear the session" in {
-    val initialState = UserState("u1", Set("Conclave"), Set.empty, specClock.instant())
+    val initialState = UserState(UserId("u1"), Set("Conclave"), Set.empty, specClock.instant())
     // `fixture` already seeds "u1" (needed for the request itself to pass
     // `SignedInUser`) — this just confirms deletion actually removes it.
     val (_, stateRepository, userRepository) = fixture(Some(initialState))
@@ -664,8 +666,8 @@ class UserStateControllerSpec extends AnyFlatSpec with Matchers {
     val result  = accountController(stateRepository, userRepository).deleteAccount()(request)
 
     status(result)               shouldBe NO_CONTENT
-    stateRepository.find("u1")         shouldBe empty
-    userRepository.findById("u1")      shouldBe empty
+    stateRepository.find(UserId("u1"))         shouldBe empty
+    userRepository.findById(UserId("u1"))      shouldBe empty
     val sess = session(result)
     sess.get("userId")           shouldBe empty
     sess.get("extra")            shouldBe empty

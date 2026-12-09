@@ -1,5 +1,7 @@
 package modules
 
+import models.UserId
+
 import tools.SpecTimeouts
 
 import controllers._
@@ -125,10 +127,10 @@ class RouteProtectionMatrixSpec extends AnyFlatSpec with Matchers with BeforeAnd
   override def afterAll(): Unit = Await.result(Components.actorSystem.terminate(), SpecTimeouts.Io): Unit
 
   private val users = TestAdminAction.adminRepository
-  private val admin = users.findById(TestAdminAction.AdminUserId).get
+  private val admin = users.findById(UserId(TestAdminAction.AdminUserId)).get
   // Signed in, a real account, and on nobody's admin allowlist.
   private val member = {
-    val user = models.User("member1", "google", "sub-member", Some("member@example.com"), Some("Member"), None,
+    val user = models.User(UserId("member1"), "google", "sub-member", Some("member@example.com"), Some("Member"), None,
       java.time.Instant.EPOCH, java.time.Instant.EPOCH)
     users.upsert(user)
     user

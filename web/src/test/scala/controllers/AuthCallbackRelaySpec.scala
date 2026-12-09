@@ -1,5 +1,7 @@
 package controllers
 
+import models.UserId
+
 import models.{Country, DeploymentOrigins}
 import org.scalatest.OptionValues._
 import org.scalatest.flatspec.AnyFlatSpec
@@ -321,7 +323,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
       Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country, fixedClk)
 
     val userId = signedIn(repository, "alice@example.com")
-    val code   = new AuthExchangeCodes(store, fixedClk).mint(userId, fixedClk.instant(), Some("this-browser"))
+    val code   = new AuthExchangeCodes(store, fixedClk).mint(UserId(userId), fixedClk.instant(), Some("this-browser"))
     val landed = pod(Country.UnitedKingdom).ssoFinish()(
       arrivingAt(Apex, s"/auth/sso/finish?code=$code&next=$PlOrigin").withSession(bound*))
 
@@ -368,7 +370,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
     val (ctl, repository, codes) = ssoPodWith(Country.Poland)
     val userId = signedIn(repository, "alice@example.com")
     val landed = ctl.ssoFinish()(
-      arrivingAt(PlOrigin, s"/auth/sso/finish?code=${codes.mint(userId, fixedClk.instant(), Some("this-browser"))}&next=https://evil.example.com")
+      arrivingAt(PlOrigin, s"/auth/sso/finish?code=${codes.mint(UserId(userId), fixedClk.instant(), Some("this-browser"))}&next=https://evil.example.com")
         .withSession(bound*))
 
     session(landed).get("userId").value shouldBe userId
@@ -381,7 +383,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
     val (ctl, repository, codes) = ssoPodWith(Country.Poland)
     val userId = signedIn(repository, "alice@example.com")
     val landed = ctl.ssoFinish()(
-      arrivingAt(PlOrigin, s"/auth/sso/finish?code=${codes.mint(userId, fixedClk.instant(), Some("this-browser"))}").withSession(bound*))
+      arrivingAt(PlOrigin, s"/auth/sso/finish?code=${codes.mint(UserId(userId), fixedClk.instant(), Some("this-browser"))}").withSession(bound*))
 
     session(landed).get("userId").value shouldBe userId
     redirectLocation(landed).value should not include "/auth/sso/"
@@ -554,7 +556,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
     val (ctl, repository, codes) = ssoPodWith(Country.Poland)
     val userId = signedIn(repository, "alice@example.com")
     val result = ctl.ssoFinish()(
-      arrivingAt(PlOrigin, s"/auth/sso/finish?code=${codes.mint(userId, fixedClk.instant())}"))
+      arrivingAt(PlOrigin, s"/auth/sso/finish?code=${codes.mint(UserId(userId), fixedClk.instant())}"))
 
     header("Cache-Control", result).value should include ("no-store")
   }

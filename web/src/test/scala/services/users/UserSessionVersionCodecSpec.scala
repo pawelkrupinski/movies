@@ -1,5 +1,7 @@
 package services.users
 
+import models.UserId
+
 import models.User
 import org.bson.{BsonDocument, BsonDocumentReader, BsonDocumentWriter}
 import org.bson.codecs.{DecoderContext, EncoderContext}
@@ -37,13 +39,13 @@ class UserSessionVersionCodecSpec extends AnyFlatSpec with Matchers {
 
   "a users document written before sessionVersion existed" should "decode with sessionVersion 0, not throw" in {
     val decoded = codec.decode(new BsonDocumentReader(preFieldDocument), DecoderContext.builder().build())
-    decoded.id             shouldBe "u-legacy"
+    decoded.id             shouldBe models.UserId("u-legacy")
     decoded.sessionVersion shouldBe 0
   }
 
   it should "round-trip a non-zero sessionVersion through encode/decode" in {
     val user = User(
-      id = "u-revoked", provider = "google", providerSub = "sub-2",
+      id = UserId("u-revoked"), provider = "google", providerSub = "sub-2",
       email = Some("revoked@example.com"), displayName = None, avatarUrl = None,
       createdAt = Instant.parse("2026-09-01T00:00:00Z"), lastSeenAt = Instant.parse("2026-09-01T00:00:00Z"),
       sessionVersion = 4

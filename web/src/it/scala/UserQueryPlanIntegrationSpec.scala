@@ -1,5 +1,7 @@
 package integration
 
+import models.UserId
+
 import models.User
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -19,15 +21,15 @@ class UserQueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.
       val users  = new MongoUserRepository(Some(db))
       val states = new services.users.MongoUserStateRepository(Some(db))
       (1 to 10).foreach { i =>
-        users.upsert(User(s"user-$i@example.com", "google", s"g-$i", Some(s"user-$i@example.com"), None, None, Now, Now))
-        states.changeHiddenFilms(s"user-$i@example.com", "pl", HiddenFilmsChange.Hide(s"film-$i", bucketLimit = 100), Now)
+        users.upsert(User(UserId(s"user-$i@example.com"), "google", s"g-$i", Some(s"user-$i@example.com"), None, None, Now, Now))
+        states.changeHiddenFilms(UserId(s"user-$i@example.com"), "pl", HiddenFilmsChange.Hide(s"film-$i", bucketLimit = 100), Now)
       }
-      users.findById("user-1@example.com")
+      users.findById(UserId("user-1@example.com"))
       users.findByProviderSub("facebook", "g-2")
-      users.revokeSessions("user-3@example.com")
-      users.delete("user-4@example.com")
-      states.find("user-1@example.com")
-      states.delete("user-4@example.com")
+      users.revokeSessions(UserId("user-3@example.com"))
+      users.delete(UserId("user-4@example.com"))
+      states.find(UserId("user-1@example.com"))
+      states.delete(UserId("user-4@example.com"))
       users.close(); states.close()
     }
     withClue(s"every planned statement:\n${recorded.plans.map(_.toString).distinct.mkString("\n")}\n") {

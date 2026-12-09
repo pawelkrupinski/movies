@@ -46,7 +46,7 @@ object SharedUsersMigration {
    *  as the first country it was made on, and letting a later country's row
    *  overwrite that would quietly re-date every account it touched. */
   def mergeUsers(rows: Seq[User]): Seq[User] =
-    rows.groupBy(_.id).values.map(mergeUser).toSeq.sortBy(_.id)
+    rows.groupBy(_.id).values.map(mergeUser).toSeq.sortBy(_.id.value)
 
   private[tools] def mergeUser(rows: Seq[User]): User = {
     val newest = rows.maxBy(_.lastSeenAt.toEpochMilli)
@@ -69,7 +69,7 @@ object SharedUsersMigration {
    *  where it does not belong. Last-write-wins would instead throw one country's
    *  choices away on the strength of a timestamp. */
   def mergeStates(rows: Seq[UserState]): Seq[UserState] =
-    rows.groupBy(_.userId).values.map(mergeState).toSeq.sortBy(_.userId)
+    rows.groupBy(_.userId).values.map(mergeState).toSeq.sortBy(_.userId.value)
 
   private[tools] def mergeState(rows: Seq[UserState]): UserState =
     rows.reduce((a, b) => UserState(
@@ -88,11 +88,11 @@ object SharedUsersMigration {
    *  migration, which has no other way to tell a completed fold from sixteen
    *  swallowed `Unauthorized` warnings. Reading back is the only honest check,
    *  and it costs one query per row on a collection this size. */
-  def unwrittenUsers(written: Seq[User], store: UserRepository): Seq[String] =
+  def unwrittenUsers(written: Seq[User], store: UserRepository): Seq[models.UserId] =
     written.map(_.id).filterNot(id => store.findById(id).isDefined)
 
   /** As [[unwrittenUsers]], for the per-user state rows. */
-  def unwrittenStates(written: Seq[UserState], store: UserStateRepository): Seq[String] =
+  def unwrittenStates(written: Seq[UserState], store: UserStateRepository): Seq[models.UserId] =
     written.map(_.userId).filterNot(id => store.find(id).isDefined)
 
   // ── The one-shot itself ──────────────────────────────────────────────────

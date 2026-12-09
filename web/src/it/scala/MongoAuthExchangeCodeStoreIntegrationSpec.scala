@@ -1,5 +1,7 @@
 package integration
 
+import models.UserId
+
 import tools.SpecTimeouts
 
 import org.mongodb.scala.model.{Filters, Updates}
@@ -34,22 +36,22 @@ class MongoAuthExchangeCodeStoreIntegrationSpec extends AnyFlatSpec with Matcher
   private val Now = MongoTtlSpecClock.Pinned.instant()
 
   "MongoAuthExchangeCodeStore" should "hand back a code's binding" in {
-    store.put(PendingExchangeCode("bound-code", "alice@example.com", Now, Some("alices-browser")))
-    store.remove("bound-code").value shouldBe PendingExchangeCode("bound-code", "alice@example.com", Now, Some("alices-browser"))
+    store.put(PendingExchangeCode("bound-code", UserId("alice@example.com"), Now, Some("alices-browser")))
+    store.remove("bound-code").value shouldBe PendingExchangeCode("bound-code", UserId("alice@example.com"), Now, Some("alices-browser"))
   }
 
   it should "hand back an unbound code as unbound" in {
-    store.put(PendingExchangeCode("app-code", "alice@example.com", Now))
+    store.put(PendingExchangeCode("app-code", UserId("alice@example.com"), Now))
     store.remove("app-code").value.binding shouldBe empty
   }
 
   // The native apps' PKCE-style challenge rides the same collection from the
   // callback that mints to the exchange that redeems — possibly another pod.
   it should "hand back a native code's challenge" in {
-    val challenged = PendingExchangeCode("pkce-code", "alice@example.com", Now, challenge = Some("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"))
+    val challenged = PendingExchangeCode("pkce-code", UserId("alice@example.com"), Now, challenge = Some("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"))
     store.put(challenged)
     store.remove("pkce-code").value shouldBe challenged
-    store.put(PendingExchangeCode("legacy-code", "alice@example.com", Now))
+    store.put(PendingExchangeCode("legacy-code", UserId("alice@example.com"), Now))
     store.remove("legacy-code").value.challenge shouldBe empty
   }
 
@@ -59,7 +61,7 @@ class MongoAuthExchangeCodeStoreIntegrationSpec extends AnyFlatSpec with Matcher
   // the server then deleted. A transaction holding the code's document stands
   // in for that slow server: the redeem cannot finish until it lets go.
   it should "hand back a code Mongo is slower than the redirect budget to release" in {
-    val slow = PendingExchangeCode("slow-code", "alice@example.com", Now)
+    val slow = PendingExchangeCode("slow-code", UserId("alice@example.com"), Now)
     store.put(slow)
     val session = Await.result(isolated.client.startSession().toFuture(), SpecTimeouts.Io)
     session.startTransaction()

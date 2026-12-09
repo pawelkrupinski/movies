@@ -1,5 +1,7 @@
 package services.users
 
+import models.UserId
+
 import models.User
 import org.scalatest.OptionValues._
 import org.scalatest.flatspec.AnyFlatSpec
@@ -24,8 +26,8 @@ trait UserSessionVersionContract { this: AnyFlatSpec & Matchers =>
 
   private def freshUser(suffix: String): User = {
     val id = s"$sessionUserIdPrefix$suffix"
-    sessionStore.delete(id)
-    val user = User(id = id, provider = "google", providerSub = s"$id-sub", email = Some(s"$id@example.com"),
+    sessionStore.delete(UserId(id))
+    val user = User(id = UserId(id), provider = "google", providerSub = s"$id-sub", email = Some(s"$id@example.com"),
       displayName = None, avatarUrl = None, createdAt = Now, lastSeenAt = Now)
     sessionStore.upsert(user)
     user
@@ -42,9 +44,9 @@ trait UserSessionVersionContract { this: AnyFlatSpec & Matchers =>
 
     it should "answer None, and create nothing, for a user with no row" in {
       val id = s"${sessionUserIdPrefix}absent"
-      sessionStore.delete(id)
-      sessionStore.revokeSessions(id) shouldBe empty
-      sessionStore.findById(id) shouldBe empty
+      sessionStore.delete(UserId(id))
+      sessionStore.revokeSessions(UserId(id)) shouldBe empty
+      sessionStore.findById(UserId(id)) shouldBe empty
     }
 
     s"$storeName.upsert" should "not undo a revoke with a copy of the row read before it" in {

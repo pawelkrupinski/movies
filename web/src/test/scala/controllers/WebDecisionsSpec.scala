@@ -21,8 +21,8 @@ class WebDecisionsSpec extends AnyFlatSpec with Matchers {
 
   "a logout's revocation" should "owe a warning for a failed revoke or an unreadable user, and rethrow anything else" in {
     SessionController.revocationNote(Success(None)) shouldBe None
-    SessionController.revocationNote(Success(Some("u" -> true))) shouldBe None
-    SessionController.revocationNote(Success(Some("u" -> false))).get should include("sessions of u could not be revoked")
+    SessionController.revocationNote(Success(Some(models.UserId("u") -> true))) shouldBe None
+    SessionController.revocationNote(Success(Some(models.UserId("u") -> false))).get should include("sessions of u could not be revoked")
     SessionController.revocationNote(Failure(SignedInUser.LookupFailed(new RuntimeException("db")))).get should include("user unreadable")
     val boom = new IllegalStateException("x")
     the[IllegalStateException] thrownBy SessionController.revocationNote(Failure(boom)) shouldBe boom

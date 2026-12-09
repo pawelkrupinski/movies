@@ -1,5 +1,7 @@
 package controllers
 
+import models.UserId
+
 import java.time.{Duration, Instant}
 
 import org.scalatest.OptionValues.*
@@ -45,7 +47,7 @@ class SignInReadsClockOnceSpec extends AnyFlatSpec with Matchers {
     status(ctl.web.callback("google")(request)) shouldBe SEE_OTHER
 
     clock.readCount - before shouldBe 1
-    repository.findById("alice@example.com").value.lastSeenAt shouldBe Start
+    repository.findById(UserId("alice@example.com")).value.lastSeenAt shouldBe Start
   }
 
   "the native token sign-in" should "read the clock once, for the account" in {
@@ -56,6 +58,6 @@ class SignInReadsClockOnceSpec extends AnyFlatSpec with Matchers {
     status(ctl.native.token()(request)) shouldBe OK
 
     clock.readCount - before shouldBe 1
-    repository.findById("alice@example.com").value.lastSeenAt shouldBe Start
+    repository.findById(UserId("alice@example.com")).value.lastSeenAt shouldBe Start
   }
 }

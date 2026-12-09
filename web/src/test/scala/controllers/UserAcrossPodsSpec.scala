@@ -1,5 +1,7 @@
 package controllers
 
+import models.UserId
+
 import org.scalatest.OptionValues._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -29,7 +31,7 @@ class UserAcrossPodsSpec extends AnyFlatSpec with Matchers {
   private val clock = java.time.Clock.fixed(Now, java.time.ZoneOffset.UTC)
 
   private def alice(sessionVersion: Int = 0): models.User = models.User(
-    id = "alice@example.com", provider = "google", providerSub = "G-1",
+    id = UserId("alice@example.com"), provider = "google", providerSub = "G-1",
     email = Some("alice@example.com"), displayName = Some("Alice"), avatarUrl = None,
     createdAt = Now.minusSeconds(86400), lastSeenAt = Now.minusSeconds(3600),
     sessionVersion = sessionVersion)
@@ -40,7 +42,7 @@ class UserAcrossPodsSpec extends AnyFlatSpec with Matchers {
     val states = new InMemoryUserStateRepository
     users.upsert(alice())
     // She already has a state row — a pod can only hold a copy of one that exists.
-    states.upsert(models.UserState("alice@example.com", Set.empty, Set.empty, Now.minusSeconds(60)))
+    states.upsert(models.UserState(UserId("alice@example.com"), Set.empty, Set.empty, Now.minusSeconds(60)))
 
     def statePod(): UserStateController = {
       new UserStateController(Helpers.stubControllerComponents(), states,
@@ -70,7 +72,7 @@ class UserAcrossPodsSpec extends AnyFlatSpec with Matchers {
     // it last saw it, which would silently un-hide "Der Film".
     status(uk.hideFilm("uk", "The Film")(as(aliceSession)(FakeRequest("PUT", "/api/me/uk/hidden-films/The%20Film")))) shouldBe OK
 
-    val stored = fleet.states.find("alice@example.com").value.hiddenFilmsByCountry
+    val stored = fleet.states.find(UserId("alice@example.com")).value.hiddenFilmsByCountry
     stored.get("de") shouldBe Some(Set("Der Film"))
     stored.get("uk") shouldBe Some(Set("The Film"))
   }

@@ -5,6 +5,7 @@ import java.time.Instant
 import scala.concurrent.duration.*
 import scala.util.{Failure, Success, Try}
 
+import models.UserId
 import org.mongodb.scala.bson.{BsonDateTime, BsonDocument, BsonString}
 import org.mongodb.scala.{Document, MongoDatabase, documentToUntypedDocument}
 import play.api.Logging
@@ -78,7 +79,7 @@ object MongoAuthExchangeCodeStore {
   def encode(pending: PendingExchangeCode): BsonDocument = {
     val document = new BsonDocument()
       .append("_id",      BsonString(pending.code))
-      .append("userId",   BsonString(pending.userId))
+      .append("userId",   BsonString(pending.userId.value))
       .append("issuedAt", BsonDateTime(pending.issuedAt.toEpochMilli))
     pending.binding.foreach(binding => document.append("binding", BsonString(binding)))
     pending.challenge.foreach(challenge => document.append("challenge", BsonString(challenge)))
@@ -88,7 +89,7 @@ object MongoAuthExchangeCodeStore {
   /** A stored pending code; None for a malformed document. */
   def decode(document: Document): Option[PendingExchangeCode] = for {
     code     <- Option(document.getString("_id"))
-    userId   <- Option(document.getString("userId"))
+    userId   <- Option(document.getString("userId")).map(UserId(_))
     issuedAt <- Option(document.getDate("issuedAt"))
   } yield PendingExchangeCode(code, userId, Instant.ofEpochMilli(issuedAt.getTime), Option(document.getString("binding")),
     Option(document.getString("challenge")))

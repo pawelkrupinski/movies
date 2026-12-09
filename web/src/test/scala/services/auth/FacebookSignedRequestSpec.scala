@@ -12,7 +12,7 @@ class FacebookSignedRequestSpec extends AnyFlatSpec with Matchers {
   "FacebookSignedRequest.parse" should "decode a correctly signed payload" in {
     val signed = FacebookSignedRequestFixture.forUser(Secret, "fb-12345")
     val parsed = FacebookSignedRequest.parse(signed, Secret).value
-    parsed.userId   shouldBe "fb-12345"
+    parsed.userId   shouldBe FacebookUserId("fb-12345")
     parsed.issuedAt shouldBe Some(1700000000L)
   }
 

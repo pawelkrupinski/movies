@@ -3,7 +3,7 @@ package services.auth
 import java.time.Instant
 import java.util.Locale
 
-import models.User
+import models.{User, UserId}
 import services.users.UserRepository
 
 /** The account a provider's profile signs in as: keyed by the lower-cased email,
@@ -17,7 +17,7 @@ final class OauthAccounts(userRepository: UserRepository) {
    *  instant, read once by the caller. */
   def signIn(provider: String, profile: OauthProfile, now: Instant): User = {
     val email = OauthAccounts.emailOf(provider, profile)
-    userRepository.upsert(OauthAccounts.signedIn(userRepository.findById(email), email, provider, profile, now))
+    userRepository.upsert(OauthAccounts.signedIn(userRepository.findById(UserId(email)), email, provider, profile, now))
   }
 }
 
@@ -41,7 +41,7 @@ object OauthAccounts {
         )
       case None =>
         User(
-          id          = email,
+          id          = UserId(email),
           provider    = provider,
           providerSub = profile.sub,
           email       = Some(email),

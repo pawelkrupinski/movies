@@ -1,5 +1,7 @@
 package controllers
 
+import models.UserId
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.Json
@@ -44,9 +46,9 @@ class AuthNoStoreSpec extends AnyFlatSpec with Matchers {
   }
 
   "POST /auth/exchange" should "forbid keeping a copy of the session it hands out" in {
-    users.upsert(models.User(id = "bob@example.com", provider = "google", providerSub = "G-2", email = Some("bob@example.com"),
+    users.upsert(models.User(id = UserId("bob@example.com"), provider = "google", providerSub = "G-2", email = Some("bob@example.com"),
       displayName = Some("Bob"), avatarUrl = None, createdAt = Instant.EPOCH, lastSeenAt = Instant.EPOCH))
-    val result = ctl.native.exchange()(FakeRequest("POST", "/auth/exchange").withBody(Json.obj("code" -> codes.mint("bob@example.com", _root_.tools.SpecClock.Pinned.instant()))))
+    val result = ctl.native.exchange()(FakeRequest("POST", "/auth/exchange").withBody(Json.obj("code" -> codes.mint(UserId("bob@example.com"), _root_.tools.SpecClock.Pinned.instant()))))
     status(result) shouldBe OK
     header("Cache-Control", result) shouldBe Some(PerUserResponse.CacheControl)
   }
@@ -59,7 +61,7 @@ class AuthNoStoreSpec extends AnyFlatSpec with Matchers {
 
   // The Location carries a live sign-in code; a cached copy would replay it.
   "GET /auth/sso/start" should "forbid keeping a copy of the redirect that carries a minted code" in {
-    users.upsert(models.User(id = "carol@example.com", provider = "google", providerSub = "G-3", email = Some("carol@example.com"),
+    users.upsert(models.User(id = UserId("carol@example.com"), provider = "google", providerSub = "G-3", email = Some("carol@example.com"),
       displayName = None, avatarUrl = None, createdAt = Instant.EPOCH, lastSeenAt = Instant.EPOCH))
     val uk     = models.Country.UnitedKingdom.webUrl.get
     val result = sso.ssoStart()(FakeRequest("GET", s"/auth/sso/start?to=$uk&bind=b").withSession("userId" -> "carol@example.com"))

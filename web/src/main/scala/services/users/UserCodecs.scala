@@ -1,10 +1,10 @@
 package services.users
 
-import models.{User, UserState}
-import org.bson.codecs.configuration.CodecRegistries.{fromProviders, fromRegistries}
+import models.{User, UserId, UserState}
+import org.bson.codecs.configuration.CodecRegistries.{fromCodecs, fromProviders, fromRegistries}
 import org.bson.codecs.configuration.CodecRegistry
 import org.mongodb.scala.MongoClient.DEFAULT_CODEC_REGISTRY
-import services.PersistedCodecs
+import services.{PersistedCodecs, StringIdCodec}
 
 /**
  * BSON codec wiring for the user-related collections. The shapes are
@@ -26,6 +26,7 @@ object UserCodecs extends PersistedCodecs {
   type WritingNone  = EmptyTuple
 
   val registry: CodecRegistry = fromRegistries(
+    fromCodecs(new StringIdCodec[UserId](classOf[UserId], UserId(_), _.value)),
     fromProviders(PersistedCodecs.omittingNone[OmittingNone]*),
     DEFAULT_CODEC_REGISTRY
   )
