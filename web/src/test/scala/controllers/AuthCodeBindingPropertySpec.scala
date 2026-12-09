@@ -46,7 +46,7 @@ class AuthCodeBindingPropertySpec extends AnyFlatSpec with Matchers {
 
   private def ssoFixture(): (SsoController, AuthExchangeCodes) = {
     val (users, codes) = stores()
-    (new SsoController(Helpers.stubControllerComponents(), users, codes, models.Country.Poland), codes)
+    (new SsoController(Helpers.stubControllerComponents(), users, codes, models.Country.Poland, _root_.tools.SpecClock.Pinned), codes)
   }
 
   private val Bindings: Seq[Option[String]] = Seq(None, Some("browser-A"), Some("browser-B"))
@@ -75,7 +75,7 @@ class AuthCodeBindingPropertySpec extends AnyFlatSpec with Matchers {
   "ssoFinish" should "sign in exactly when the code and the session hold the same, non-empty binding" in {
     forAll(finishCases) { (codeBinding, sessionBinding, challenge) =>
       val (ctl, codes) = ssoFixture()
-      val code         = codes.mint(UserId, codeBinding, challenge)
+      val code         = codes.mint(UserId, _root_.tools.SpecClock.Pinned.instant(), codeBinding, challenge)
       // A handoff code is minted by `ssoStart` for a binding and never with a
       // challenge — a challenged code is a native deep-link code, and a browser
       // has no verifier to offer for it.
@@ -95,7 +95,7 @@ class AuthCodeBindingPropertySpec extends AnyFlatSpec with Matchers {
   it should "never leave the browser holding its binding, whatever the outcome" in {
     forAll(finishCases) { (codeBinding, sessionBinding, challenge) =>
       val (ctl, codes) = ssoFixture()
-      val result       = finish(ctl, codes.mint(UserId, codeBinding, challenge), sessionBinding)
+      val result       = finish(ctl, codes.mint(UserId, _root_.tools.SpecClock.Pinned.instant(), codeBinding, challenge), sessionBinding)
       withClue(s"code=$codeBinding session=$sessionBinding challenge=$challenge: ") {
         session(result).get(SsoController.SsoBindingKey) shouldBe None
       }
@@ -124,7 +124,7 @@ class AuthCodeBindingPropertySpec extends AnyFlatSpec with Matchers {
   "exchange" should "spend a code exactly when it is unbound and the verifier answers its challenge" in {
     forAll(exchangeCases) { (binding, challenge, verifier) =>
       val (ctl, codes) = fixture()
-      val code         = codes.mint(UserId, binding, challenge)
+      val code         = codes.mint(UserId, _root_.tools.SpecClock.Pinned.instant(), binding, challenge)
       // A bound code is a browser handoff code and is never an app's to spend.
       val expected = binding.isEmpty && verifierAnswers(challenge, verifier)
 

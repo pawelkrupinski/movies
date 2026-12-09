@@ -82,8 +82,6 @@ mixed	worker/src/main/scala/tools/ThreadCpuClock.scala:ThreadCpuClock.threadMxBe
 clock-reads	common/src/main/scala/services/movies/MovieChangeStream.scala:MovieChangeStream.open#2	2
 clock-reads	common/src/main/scala/services/movies/MoviesChangeCursor.scala:MoviesChangeCursor.onMoviesChange	2
 clock-reads	web/src/main/scala/controllers/ImageEventController.scala:ImageEventController.imgEvent	2
-clock-reads	web/src/main/scala/controllers/OauthSignInController.scala:OauthSignInController.callback	3
-clock-reads	web/src/main/scala/controllers/SsoController.scala:SsoController.handOffTo	2
 clock-reads	worker/src/main/scala/services/movies/CaffeineMovieCache.scala:CaffeineMovieCache.start	2
 clock-reads	worker/src/main/scala/services/readmodel/CardStore.scala:CardStore.rewrite	2
 clock-reads	worker/src/main/scala/services/readmodel/CardStore.scala:CardStore.write	2

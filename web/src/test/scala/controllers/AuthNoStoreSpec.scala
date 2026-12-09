@@ -29,7 +29,7 @@ class AuthNoStoreSpec extends AnyFlatSpec with Matchers {
   private val ctl   = AuthControllerFixture(Helpers.stubControllerComponents(), Map("google" -> Google), users, codes,
     models.Country.Poland, clock = _root_.tools.SpecClock.Pinned,
     nativeTokens = services.auth.NativeTokenVerifier.codeExchangeOnly(Map("google" -> Google)))
-  private val sso   = new SsoController(Helpers.stubControllerComponents(), users, codes, models.Country.Poland)
+  private val sso   = new SsoController(Helpers.stubControllerComponents(), users, codes, models.Country.Poland, _root_.tools.SpecClock.Pinned)
 
   "POST /auth/token" should "forbid keeping a copy of a successful sign-in" in {
     val result = ctl.native.token()(FakeRequest("POST", "/auth/token")
@@ -46,7 +46,7 @@ class AuthNoStoreSpec extends AnyFlatSpec with Matchers {
   "POST /auth/exchange" should "forbid keeping a copy of the session it hands out" in {
     users.upsert(models.User(id = "bob@example.com", provider = "google", providerSub = "G-2", email = Some("bob@example.com"),
       displayName = Some("Bob"), avatarUrl = None, createdAt = Instant.EPOCH, lastSeenAt = Instant.EPOCH))
-    val result = ctl.native.exchange()(FakeRequest("POST", "/auth/exchange").withBody(Json.obj("code" -> codes.mint("bob@example.com"))))
+    val result = ctl.native.exchange()(FakeRequest("POST", "/auth/exchange").withBody(Json.obj("code" -> codes.mint("bob@example.com", _root_.tools.SpecClock.Pinned.instant()))))
     status(result) shouldBe OK
     header("Cache-Control", result) shouldBe Some(PerUserResponse.CacheControl)
   }

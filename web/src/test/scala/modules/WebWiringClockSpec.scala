@@ -35,7 +35,7 @@ class WebWiringClockSpec extends AnyFlatSpec with Matchers {
 
   "the wiring's AuthExchangeCodes" should "expire a code on the wiring clock" in {
     val wiring = new ClockedWiring
-    val code   = wiring.authExchangeCodes.mint("u1")
+    val code   = wiring.authExchangeCodes.mint("u1", wiring.clock.instant())
     wiring.pinned.advance(Duration.ofMinutes(3))
     wiring.authExchangeCodes.redeem(code) shouldBe None
   }

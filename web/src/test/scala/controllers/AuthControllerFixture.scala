@@ -16,10 +16,10 @@ object AuthControllerFixture {
   def apply(cc: ControllerComponents, providers: Map[String, OauthProvider], userRepository: UserRepository,
             exchangeCodes: AuthExchangeCodes, country: models.Country, clock: Clock,
             nativeTokens: NativeTokenVerifier = NativeTokenVerifier.Unconfigured): SignInControllers = {
-    val accounts = new OauthAccounts(userRepository, clock)
+    val accounts = new OauthAccounts(userRepository)
     SignInControllers(
       new OauthSignInController(cc, providers, accounts, exchangeCodes, country, clock),
-      new NativeSignInController(cc, userRepository, accounts, exchangeCodes, nativeTokens),
+      new NativeSignInController(cc, userRepository, accounts, exchangeCodes, clock, nativeTokens),
       new SessionController(cc, userRepository))
   }
 }

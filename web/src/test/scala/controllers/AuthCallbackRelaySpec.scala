@@ -276,7 +276,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   private def ssoPodWith(country: Country): (SsoController, InMemoryUserRepository, AuthExchangeCodes) = {
     val repository = new InMemoryUserRepository
     val codes      = new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(fixedClk), fixedClk)
-    (new SsoController(Helpers.stubControllerComponents(), repository, codes, country), repository, codes)
+    (new SsoController(Helpers.stubControllerComponents(), repository, codes, country, fixedClk), repository, codes)
   }
 
   "A finished sign-in" should "route home through the other domain, so both end up signed in" in {
@@ -318,10 +318,10 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
     val repository = new InMemoryUserRepository
     val store      = new InMemoryAuthExchangeCodeStore(fixedClk)
     def pod(country: Country) = new SsoController(
-      Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country)
+      Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country, fixedClk)
 
     val userId = signedIn(repository, "alice@example.com")
-    val code   = new AuthExchangeCodes(store, fixedClk).mint(userId, Some("this-browser"))
+    val code   = new AuthExchangeCodes(store, fixedClk).mint(userId, fixedClk.instant(), Some("this-browser"))
     val landed = pod(Country.UnitedKingdom).ssoFinish()(
       arrivingAt(Apex, s"/auth/sso/finish?code=$code&next=$PlOrigin").withSession(bound*))
 
@@ -340,7 +340,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
       Helpers.stubControllerComponents(), Map("google" -> new FakeProvider("google")), repository,
       new AuthExchangeCodes(store, fixedClk), country, clock = fixedClk)
     def ssoPod(country: Country) = new SsoController(
-      Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country)
+      Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country, fixedClk)
     def follow(result: scala.concurrent.Future[play.api.mvc.Result]) = {
       val url    = redirectLocation(result).value
       val origin = ForwardedUrl.originOf(url)
@@ -368,7 +368,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
     val (ctl, repository, codes) = ssoPodWith(Country.Poland)
     val userId = signedIn(repository, "alice@example.com")
     val landed = ctl.ssoFinish()(
-      arrivingAt(PlOrigin, s"/auth/sso/finish?code=${codes.mint(userId, Some("this-browser"))}&next=https://evil.example.com")
+      arrivingAt(PlOrigin, s"/auth/sso/finish?code=${codes.mint(userId, fixedClk.instant(), Some("this-browser"))}&next=https://evil.example.com")
         .withSession(bound*))
 
     session(landed).get("userId").value shouldBe userId
@@ -381,7 +381,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
     val (ctl, repository, codes) = ssoPodWith(Country.Poland)
     val userId = signedIn(repository, "alice@example.com")
     val landed = ctl.ssoFinish()(
-      arrivingAt(PlOrigin, s"/auth/sso/finish?code=${codes.mint(userId, Some("this-browser"))}").withSession(bound*))
+      arrivingAt(PlOrigin, s"/auth/sso/finish?code=${codes.mint(userId, fixedClk.instant(), Some("this-browser"))}").withSession(bound*))
 
     session(landed).get("userId").value shouldBe userId
     redirectLocation(landed).value should not include "/auth/sso/"
@@ -554,7 +554,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
     val (ctl, repository, codes) = ssoPodWith(Country.Poland)
     val userId = signedIn(repository, "alice@example.com")
     val result = ctl.ssoFinish()(
-      arrivingAt(PlOrigin, s"/auth/sso/finish?code=${codes.mint(userId)}"))
+      arrivingAt(PlOrigin, s"/auth/sso/finish?code=${codes.mint(userId, fixedClk.instant())}"))
 
     header("Cache-Control", result).value should include ("no-store")
   }

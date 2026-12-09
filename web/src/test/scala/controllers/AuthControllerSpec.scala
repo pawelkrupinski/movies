@@ -588,7 +588,7 @@ class AuthControllerSpec extends AnyFlatSpec with Matchers {
                                                                    -> (INTERNAL_SERVER_ERROR, "Couldn't complete sign-in."),
       exchange(play.api.libs.json.Json.obj())                      -> (UNAUTHORIZED, "invalid or expired code"),
       exchange(play.api.libs.json.Json.obj("code" -> "nope"))      -> (UNAUTHORIZED, "invalid or expired code"),
-      exchange(play.api.libs.json.Json.obj("code" -> codes.mint("nobody@example.com", challenge = None)))
+      exchange(play.api.libs.json.Json.obj("code" -> codes.mint("nobody@example.com", Now, challenge = None)))
                                                                    -> (UNAUTHORIZED, "user not found")
     )
     for ((result, (expectedStatus, error)) <- answers) {

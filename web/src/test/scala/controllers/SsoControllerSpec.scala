@@ -24,7 +24,7 @@ class SsoControllerSpec extends AnyFlatSpec with Matchers {
   private def fixtureFor(country: models.Country): (SsoController, InMemoryUserRepository, AuthExchangeCodes) = {
     val repository = new InMemoryUserRepository
     val codes      = new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(fixedClk), fixedClk)
-    (new SsoController(Helpers.stubControllerComponents(), repository, codes, country), repository, codes)
+    (new SsoController(Helpers.stubControllerComponents(), repository, codes, country, fixedClk), repository, codes)
   }
 
   // ── /auth/sso/start + /auth/sso/finish ───────────────────────────────────
@@ -192,7 +192,7 @@ class SsoControllerSpec extends AnyFlatSpec with Matchers {
 
   /** A finish request carrying a code bound to the browser it comes from. */
   private def boundFinish(codes: AuthExchangeCodes, userId: String, extra: String = "") =
-    FakeRequest("GET", s"/auth/sso/finish?code=${codes.mint(userId, Some("this-browser"))}$extra")
+    FakeRequest("GET", s"/auth/sso/finish?code=${codes.mint(userId, fixedClk.instant(), Some("this-browser"))}$extra")
       .withSession(SsoController.SsoBindingKey -> "this-browser")
 
   "SsoController.ssoFinish" should "sign the visitor in and land them on this country's home" in {
@@ -228,7 +228,7 @@ class SsoControllerSpec extends AnyFlatSpec with Matchers {
     val userId = signedIn(repository, "alice@example.com", Now)
 
     val result = ctl.ssoFinish()(
-      FakeRequest("GET", s"/auth/sso/finish?code=${codes.mint(userId)}")
+      FakeRequest("GET", s"/auth/sso/finish?code=${codes.mint(userId, fixedClk.instant())}")
         .withSession(SsoController.SsoBindingKey -> "this-browser"))
 
     session(result).get("userId") shouldBe empty
@@ -243,7 +243,7 @@ class SsoControllerSpec extends AnyFlatSpec with Matchers {
     val (ctl, repository, codes) = fixture()
     val mallory = signedIn(repository, "mallory@example.com", Now)
 
-    val result = ctl.ssoFinish()(FakeRequest("GET", s"/auth/sso/finish?code=${codes.mint(mallory)}"))
+    val result = ctl.ssoFinish()(FakeRequest("GET", s"/auth/sso/finish?code=${codes.mint(mallory, fixedClk.instant())}"))
 
     session(result).get("userId") shouldBe empty
   }
@@ -328,7 +328,7 @@ class SsoControllerSpec extends AnyFlatSpec with Matchers {
     val repository = new InMemoryUserRepository
     val store      = new InMemoryAuthExchangeCodeStore(fixedClk)
     def pod(country: models.Country) = new SsoController(
-      Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country)
+      Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country, fixedClk)
     (pod(models.Country.Poland), pod(models.Country.UnitedKingdom), repository)
   }
 
@@ -363,7 +363,7 @@ class SsoControllerSpec extends AnyFlatSpec with Matchers {
     val repository = new InMemoryUserRepository
     val store      = new InMemoryAuthExchangeCodeStore(fixedClk)
     def pod(country: models.Country): SsoController = new SsoController(
-      Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country)
+      Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country, fixedClk)
 
     val mallory = signedIn(repository, "mallory@example.com", Now)
     val handoff = pod(models.Country.Poland).ssoStart()(

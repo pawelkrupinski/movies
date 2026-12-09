@@ -77,9 +77,10 @@ class AuthExchangeCodes(
 
   /** A fresh single-use code standing in for `userId`, spendable only by a
    *  redeemer presenting the same `binding`, and — when minted with a
-   *  `challenge` — the verifier behind it. */
-  def mint(userId: String, binding: Option[String] = None, challenge: Option[String] = None): String = {
-    val pending = PendingExchangeCode(UUID.randomUUID().toString, userId, clock.instant(), binding, challenge)
+   *  `challenge` — the verifier behind it. `now` is the instant its caller read once for the whole unit
+   *  of work (CLAUDE.md, "Read once"). */
+  def mint(userId: String, now: Instant, binding: Option[String] = None, challenge: Option[String] = None): String = {
+    val pending = PendingExchangeCode(UUID.randomUUID().toString, userId, now, binding, challenge)
     store.put(pending)
     pending.code
   }

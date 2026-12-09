@@ -145,7 +145,7 @@ class RouteProtectionMatrixSpec extends AnyFlatSpec with Matchers with BeforeAnd
     val rehydrate   = new RehydrateController(cc, cityRoutes, null, adminAction)
     val codes       = new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(_root_.tools.SpecClock.Pinned), _root_.tools.SpecClock.Pinned)
     val auth        = AuthControllerFixture(cc, Map.empty, users, codes, models.Country.Poland, clock = _root_.tools.SpecClock.Pinned)
-    val sso         = new SsoController(cc, users, codes, models.Country.Poland)
+    val sso         = new SsoController(cc, users, codes, models.Country.Poland, java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC))
     val userState   = new UserStateController(cc, null,
       users, java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC))
     val account     = new AccountController(cc, null, users)
