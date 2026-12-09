@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicReference
  */
 final class ExpiringSnapshot[A] {
   private val held     = new AtomicReference[Option[A]](None)
-  private val inFlight = new AtomicReference[CompletableFuture[Unit]](null)
+  private val inFlight = new AtomicReference[Option[CompletableFuture[Unit]]](None)
 
   /** The value now, whatever its age. */
   def peek: Option[A] = held.get()
@@ -34,16 +34,19 @@ final class ExpiringSnapshot[A] {
     if (!isStale(seen)) seen
     else {
       val mine = new CompletableFuture[Unit]
-      if (inFlight.compareAndSet(null, mine)) {
+      if (inFlight.compareAndSet(None, Some(mine))) {
         try refresh.foreach(fresh => held.set(Some(fresh)))
-        finally { inFlight.set(null); mine.complete(()) }
+        finally { inFlight.set(None); mine.complete(()) }
         held.get()
-      } else {
-        val rival = inFlight.get()
-        if (seen.isEmpty && rival != null) rival.join()
-        else if (seen.isEmpty) return get(isStale)(refresh)
-        held.get()
-      }
+      } else waitForRival(seen, isStale, refresh)
     }
   }
+
+  /** A rival refresh is under way: wait for it when there is no value to answer from, else answer from the last one. */
+  private def waitForRival(seen: Option[A], isStale: Option[A] => Boolean, refresh: => Option[A]): Option[A] =
+    (seen, inFlight.get()) match {
+      case (None, Some(rival)) => rival.join(); held.get()
+      case (None, None)        => get(isStale)(refresh)
+      case _                   => held.get()
+    }
 }

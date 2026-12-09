@@ -36,8 +36,10 @@ object StructuredData {
     if (pageUrl.isEmpty) fallback
     else {
       val u = java.net.URI.create(pageUrl)
-      if (u.getScheme == null || u.getAuthority == null) fallback
-      else s"${u.getScheme}://${u.getAuthority}"
+      (Option(u.getScheme), Option(u.getAuthority)) match {
+        case (Some(scheme), Some(authority)) => s"$scheme://$authority"
+        case _                               => fallback
+      }
     }
   }
 

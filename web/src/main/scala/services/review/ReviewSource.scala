@@ -19,15 +19,15 @@ final case class SlotFacts(facts: VenueFacts, updatedAt: Instant)
 /** A listing as its venue's last scrape (`identity_listings`) holds it: the catalogue ids the venue's
  *  feed names it by (a chain's or aggregator's own id — NOT the venue's facts), its screenings, and the poster the
  *  scrape listed it with. */
-final case class ListingFeed(catalogueIds: Seq[services.identity.vocabulary.CatalogueId], screenings: Int, first: Option[String], last: Option[String],
+final case class ListingFeed(catalogueIds: Seq[services.identity.vocabulary.CatalogueId], screenings: Int, firstScreening: Option[String], lastScreening: Option[String],
                              poster: Option[String] = None) {
   def catalogue: String = catalogueIds.map(id => s"${id.source}=${id.id}").mkString(", ")
 }
 
 object ListingFeed {
   /** A feed whose catalogue ids are spelled however `externalIds` spells them ([[catalogueIdsOf]]). */
-  def of(externalIds: org.bson.BsonValue, screenings: Int, first: Option[String], last: Option[String], poster: Option[String]): ListingFeed =
-    ListingFeed(catalogueIdsOf(externalIds), screenings, first, last, poster)
+  def of(externalIds: org.bson.BsonValue, screenings: Int, firstScreening: Option[String], lastScreening: Option[String], poster: Option[String]): ListingFeed =
+    ListingFeed(catalogueIdsOf(externalIds), screenings, firstScreening, lastScreening, poster)
 
   /** Catalogue ids however a document spells them: a map (`{"flicks": "29423"}`, how the scrape archive stores
    *  `externalIds`), one `{source, id}` object, a list of those or of `source:id` strings, or one such string. A value

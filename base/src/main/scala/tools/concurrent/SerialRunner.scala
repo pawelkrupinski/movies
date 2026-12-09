@@ -16,17 +16,17 @@ import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 final class SerialRunner {
   private val queue    = new ConcurrentLinkedQueue[Runnable]
   private val draining = new AtomicBoolean(false)
-  private val owner    = new AtomicReference[Thread](null)
+  private val owner    = new AtomicReference[Option[Thread]](None)
 
   /** Queue `task` and run it, with every task queued before it, unless another thread is already
    *  draining -- which then runs it. Returns without waiting for it. */
   def submit(task: => Unit): Unit =
-    if (owner.get eq Thread.currentThread) task
+    if (owner.get.contains(Thread.currentThread)) task
     else { queue.add(() => task); drain() }
 
   /** [[submit]] `task` and wait for its result (a failure is rethrown here). */
   def run[A](task: => A): A =
-    if (owner.get eq Thread.currentThread) task
+    if (owner.get.contains(Thread.currentThread)) task
     else {
       val done = new CompletableFuture[A]
       queue.add(() => try done.complete(task) catch { case scala.util.control.NonFatal(e) => done.completeExceptionally(e) })
@@ -34,14 +34,19 @@ final class SerialRunner {
       try done.get() catch { case e: ExecutionException => throw e.getCause }
     }
 
+  @scala.annotation.tailrec
+  private def runQueued(): Unit = Option(queue.poll()) match {
+    case Some(next) => next.run(); runQueued()
+    case None       => ()
+  }
+
   private def drain(): Unit = {
     var again = true
     while (again && draining.compareAndSet(false, true)) {
-      owner.set(Thread.currentThread)
+      owner.set(Some(Thread.currentThread))
       try {
-        var next = queue.poll()
-        while (next != null) { next.run(); next = queue.poll() }
-      } finally { owner.set(null); draining.set(false) }
+        runQueued()
+      } finally { owner.set(None); draining.set(false) }
       again = !queue.isEmpty
     }
   }

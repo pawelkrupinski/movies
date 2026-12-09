@@ -35,7 +35,10 @@ object AnyThrowable {
     try Right(body)
     catch {
       case thrown: Throwable =>
-        if (thrown.isInstanceOf[InterruptedException]) Thread.currentThread().interrupt()
+        thrown match {
+          case _: InterruptedException => Thread.currentThread().interrupt()
+          case _                       => ()
+        }
         Left(thrown)
     }
 }

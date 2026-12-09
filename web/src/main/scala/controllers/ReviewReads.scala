@@ -72,6 +72,7 @@ final class ReviewReads(sources: Map[Country, ReviewSource]) {
   /** The cards of `shown`, each country's built from its own source on its own thread. */
   def cards(shown: Seq[(ReviewCluster, Option[Instant])], labels: Seq[LabelRow], index: ReviewAnswers.Index): Seq[ReviewCard] = {
     val byCountry = shown.groupBy(_._1.country)
-    perCountry(byCountry.keys.toSeq)(c => ReviewCards.build(sourceOf(c), byCountry(c), labels, index)).flatMap(_._2.get)
+    perCountry(byCountry.keys.toSeq)(c => ReviewCards.build(sourceOf(c), byCountry(c), labels, index))
+      .flatMap { case (_, built) => built.fold(thrown => throw thrown, identity) }
   }
 }

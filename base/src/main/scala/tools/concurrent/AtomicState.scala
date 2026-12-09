@@ -15,7 +15,7 @@ final class AtomicState[S](initial: S) {
   def modify[A](change: S => (S, A)): A = {
     val current        = ref.get()
     val (next, answer) = change(current)
-    if ((next.asInstanceOf[AnyRef] eq current.asInstanceOf[AnyRef]) || ref.compareAndSet(current, next)) answer
+    if (ref.compareAndSet(current, next)) answer
     else modify(change)
   }
 

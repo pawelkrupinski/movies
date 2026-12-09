@@ -57,8 +57,10 @@ class FallbackHttpFetch(
 
   /** The leg that answered `reply` is told, so its own counter records it; a reply no leg is named in is nobody's. */
   override def noteUnexpectedContent(url: String, answeredBy: List[String]): Unit =
-    answeredBy.headOption.flatMap(leg => backends.collectFirst { case (`leg`, backend) => backend }).foreach(
-      _.noteUnexpectedContent(url, answeredBy.tail))
+    answeredBy match {
+      case leg :: rest => backends.collectFirst { case (`leg`, backend) => backend }.foreach(_.noteUnexpectedContent(url, rest))
+      case Nil         => ()
+    }
 
   private def answeredBy(answer: (String, HttpReply)): HttpReply =
     answer._2.copy(answeredBy = answer._1 :: answer._2.answeredBy)
@@ -237,18 +239,19 @@ object AllBackendsFailedException {
 
   /** The composite `error` is, or carries as its cause (a client re-raising it with context). */
   private def composite(error: Throwable): Option[AllBackendsFailedException] =
-    Iterator.iterate(error)(_.getCause).take(8).takeWhile(_ != null).collectFirst { case all: AllBackendsFailedException => all }
+    Iterator.iterate(Option(error))(_.flatMap(carrier => Option(carrier.getCause))).take(8).flatten
+      .collectFirst { case all: AllBackendsFailedException => all }
 
   /** Did a [[FallbackHttpFetch]] somewhere in `error` — itself, its causes, or what they carry suppressed (a
    *  retrying scraper's earlier attempts, a rate limit's composite) — fail on its leg named `leg`? */
   def legFailed(error: Throwable, leg: String): Boolean = {
     val seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap[Throwable, java.lang.Boolean]())
     def visit(t: Throwable): Boolean =
-      t != null && seen.add(t) && (t match {
+      seen.add(t) && (t match {
         case all: AllBackendsFailedException if all.failedLegs.contains(leg) => true
-        case _                                                               => visit(t.getCause) || t.getSuppressed.exists(visit)
+        case _ => Option(t.getCause).exists(visit) || t.getSuppressed.exists(visit)
       })
-    visit(error)
+    Option(error).exists(visit)
   }
 }
 

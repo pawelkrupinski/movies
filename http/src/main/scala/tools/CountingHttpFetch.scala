@@ -46,16 +46,18 @@ class CountingHttpFetch(delegate: HttpFetch, recorder: HttpOutcomeRecorder) exte
   override def getAsync(url: String): CompletableFuture[String] = {
     val attempt = recorderFor(url)
     delegate.getAsync(url).whenComplete { (_, err) =>
-      if (err == null) attempt.record(HttpOutcome.Success)
-      else attempt.record(HttpOutcome.classify(unwrap(err)))
+      Option(err) match {
+        case None         => attempt.record(HttpOutcome.Success)
+        case Some(failed) => attempt.record(HttpOutcome.classify(unwrap(failed)))
+      }
     }
   }
 
   private def recorderFor(url: String): HttpOutcomeRecorder = recorder.forRequest(url)
 
   private def unwrap(t: Throwable): Throwable = t match {
-    case _: java.util.concurrent.CompletionException | _: java.util.concurrent.ExecutionException
-        if t.getCause != null => t.getCause
+    case _: java.util.concurrent.CompletionException | _: java.util.concurrent.ExecutionException =>
+      Option(t.getCause).getOrElse(t)
     case _ => t
   }
 }

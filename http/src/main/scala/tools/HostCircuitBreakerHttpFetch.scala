@@ -2,7 +2,7 @@ package tools
 
 import java.time.{Duration as JDuration, Instant}
 import java.util.concurrent.atomic.AtomicReference
-import java.util.concurrent.{CompletableFuture, CompletionException, ConcurrentHashMap}
+import java.util.concurrent.{CompletableFuture, ConcurrentHashMap}
 
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
@@ -213,11 +213,6 @@ class HostCircuitBreakerHttpFetch(
     }
   }
 
-  private def unwrap(e: Throwable): Throwable = e match {
-    case ce: CompletionException if ce.getCause != null => ce.getCause
-    case other                                          => other
-  }
-
   /** Claim the right to hit the wire for `host` — or, while its breaker is open, the refusal to fail the call with
    *  instead, carrying the millis left on its open window. Admitting the half-open probe RE-ARMS that window in the
    *  same atomic step ([[Breaker.admitting]]), so exactly one caller probes per `openDuration` — without it, the open
@@ -268,8 +263,12 @@ class HostCircuitBreakerHttpFetch(
         case Some(refusal) => CompletableFuture.failedFuture(refusal)
         case None =>
           delegate.getAsync(url).handle[String]((result, throwable) => {
-            settle(host, url, Option(throwable).map(unwrap))
-            if (throwable == null) result else throw throwable
+            val failure = Option(throwable)
+            settle(host, url, failure.map(HttpTransport.unwrap))
+            failure match {
+              case None         => result
+              case Some(thrown) => throw thrown
+            }
           })
       }
   }

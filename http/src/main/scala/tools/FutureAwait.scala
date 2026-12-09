@@ -17,7 +17,7 @@ object FutureAwait {
     exchange.whenComplete((_, _) => done.countDown())
     try { done.await(); exchange.get() }
     catch {
-      case failure: ExecutionException if failure.getCause != null => throw failure.getCause
+      case failure: ExecutionException => throw Option(failure.getCause).getOrElse(failure)
       case interrupted: InterruptedException => exchange.cancel(true); throw interrupted
     }
   }

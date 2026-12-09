@@ -48,13 +48,13 @@ class TruncationTolerantHttpErrorHandler(
   // the *real* cause is its own `getCause`.
   private[controllers] def isClientTruncation(cause: Throwable): Boolean = {
     @scala.annotation.tailrec
-    def walk(t: Throwable, depth: Int): Boolean =
+    def walk(t: Option[Throwable], depth: Int): Boolean =
       t match {
-        case _ if depth > 4                => false
-        case null                          => false
-        case _: EntityStreamException      => true
-        case other                         => walk(other.getCause, depth + 1)
+        case _ if depth > 4                       => false
+        case None                                 => false
+        case Some(_: EntityStreamException)       => true
+        case Some(other)                          => walk(Option(other.getCause), depth + 1)
       }
-    walk(cause, 0)
+    walk(Option(cause), 0)
   }
 }

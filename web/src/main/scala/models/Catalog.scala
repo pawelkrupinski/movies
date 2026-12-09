@@ -118,7 +118,7 @@ object Catalog {
     // filter matched nothing in Germany (`OmU`/`DF`) or Spain (`VOSE`/`DOB`).
     // Absent for a country that marks neither, and the apps then hide the
     // row rather than offer a filter that can only match nothing.
-    row("code" -> text(c.code), "name" -> text(c.displayName), "baseUrl" -> text(c.webUrl.get),
+    row("code" -> text(c.code), "name" -> text(c.displayName), "baseUrl" -> text(c.ogOrigin),
       "language" -> text(c.language.getLanguage), "brand" -> text(c.brandName), "timezone" -> text(timezone),
       "versionTokens" -> c.versionTokens.map(t => Json.obj("subtitled" -> t.subtitled, "dubbed" -> t.dubbed)))
   }

@@ -115,9 +115,10 @@ private[tools] object AddressOrder {
   /** Reachable first, each group in the resolver's order; of the unreachable, the longest-failed first. */
   def ordered[A](addresses: Seq[A], failure: A => Option[Instant], at: Instant,
               remember: Duration): Seq[A] = {
-    val recent     = (address: A) => failure(address).filter(failedRecently(_, at, remember))
-    val (down, up) = addresses.partition(recent(_).isDefined)
-    up ++ down.sortBy(address => failure(address).get)
+    val outcomes = addresses.map(address => address -> failure(address).filter(failedRecently(_, at, remember)))
+    val up       = outcomes.collect { case (address, None) => address }
+    val down     = outcomes.collect { case (address, Some(failedAt)) => address -> failedAt }.sortBy(_._2).map(_._1)
+    up ++ down
   }
 }
 

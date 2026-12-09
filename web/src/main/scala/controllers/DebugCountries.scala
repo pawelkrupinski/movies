@@ -82,7 +82,7 @@ object CorpusListing {
     val records = listing.findAllForListing()
     // The table is the global corpus; its only use for a city is the /movie fallback
     // link on a row with no live showtimes anywhere — the default city, as before.
-    CorpusListing(DebugCorpusTable.of(records, normalizer)(using models.City.all.head, latestYear),
+    CorpusListing(DebugCorpusTable.of(records, normalizer)(using models.Poznan, latestYear),
       records.flatMap(r => r.record.tmdbId.map(_ -> r.title)).toMap)
   }
 }

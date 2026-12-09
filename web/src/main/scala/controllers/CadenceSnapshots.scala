@@ -17,7 +17,7 @@ object CadenceSnapshots {
     val recordsFuture = Future(stack.ratingCadence())
     val listingFuture = Future(stack.listing())
     val (records, listing) = Await.result(recordsFuture.zip(listingFuture), 70.seconds)
-    (CadenceReport.build(records.value, listing.value.titleByTmdb.get),
+    (CadenceReport.build(records.value, tmdbId => listing.value.titleByTmdb.get(tmdbId)),
       Seq(records, listing).minBy(_.mirrorNewest.getOrElse(Instant.MAX)).mirrorAge(now))
   }
 }

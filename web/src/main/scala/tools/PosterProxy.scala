@@ -149,7 +149,7 @@ object PosterProxy {
    *  every fallback, and that was ~3.6 MB of a Warsaw listing render whose
    *  cards were not cached. */
   private def weserv(url: String): Option[String] = {
-    if (url == null || url.isEmpty) return None
+    if (Option(url).forall(_.isEmpty)) return None
     val from = if (url.startsWith("http://")) 7 else 0
     val hostAt = if (url.startsWith("https://")) 8 else from
     val slash = url.indexOf('/', hostAt)

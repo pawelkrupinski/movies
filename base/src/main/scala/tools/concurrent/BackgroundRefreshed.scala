@@ -53,24 +53,27 @@ final class BackgroundRefreshed[A](awaitFirst: FiniteDuration, onRead: A => Unit
     inFlight.joinOrClaim { release =>
       val now = current.get()
       // A read that landed after the caller looked has answered its staleness already: another now read
-      // twice for one stale snapshot. `now` is never None once `seen` was not: a value is only ever replaced.
-      if (now ne seen) { release(); Future.successful(now.get) }
-      else {
-        val reread = Future {
-          // Over before the future completes, on the read's own thread: a callback queued after
-          // completion left a window in which a stale ask joined the FINISHED read and started none.
-          try {
-            val fresh = read
-            // Published before the future completes, so a caller woken by it already sees it.
-            current.set(Some(fresh))
-            fresh
-          } finally release()
-        }
-        reread.onComplete {
-          case Success(fresh)     => onRead(fresh)
-          case Failure(exception) => onFailure(exception)
-        }
-        reread
+      // twice for one stale snapshot.
+      now match {
+        case Some(landed) if now ne seen =>
+          release()
+          Future.successful(landed)
+        case _ =>
+          val reread = Future {
+            // Over before the future completes, on the read's own thread: a callback queued after
+            // completion left a window in which a stale ask joined the FINISHED read and started none.
+            try {
+              val fresh = read
+              // Published before the future completes, so a caller woken by it already sees it.
+              current.set(Some(fresh))
+              fresh
+            } finally release()
+          }
+          reread.onComplete {
+            case Success(fresh)     => onRead(fresh)
+            case Failure(exception) => onFailure(exception)
+          }
+          reread
       }
     }
 }

@@ -41,10 +41,9 @@ object ClientSupport {
 
   private val props: Properties = {
     val p = new Properties()
-    Using.resource(getClass.getResourceAsStream("/client-support.properties")) { in =>
-      require(in != null, "client-support.properties is missing from the classpath")
-      p.load(in)
-    }
+    val file = Option(getClass.getResourceAsStream("/client-support.properties"))
+      .getOrElse(throw new IllegalArgumentException("requirement failed: client-support.properties is missing from the classpath"))
+    Using.resource(file)(p.load)
     p
   }
 

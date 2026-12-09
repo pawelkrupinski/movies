@@ -39,7 +39,7 @@ abstract class KeyedAuthExchangeCodeStore(documents: Option[tools.StoreDocuments
    *  can make that one step. */
   override def remove(code: String): Option[PendingExchangeCode] =
     Try(codes.take(code)).recover { case exception =>
-      logger.warn(s"Auth exchange code lookup failed: ${exception.getMessage}"); None }.get
+      logger.warn(s"Auth exchange code lookup failed: ${exception.getMessage}"); None }.getOrElse(None)
 }
 
 object KeyedAuthExchangeCodeStore {

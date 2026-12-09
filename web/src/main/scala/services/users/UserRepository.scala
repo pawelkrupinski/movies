@@ -126,7 +126,7 @@ class MongoUserRepository(database: Option[MongoDatabase]) extends UserRepositor
       .recover { case exception =>
         logger.error(s"UserRepository.revokeSessions($id) failed: ${exception.getMessage}")
         None
-      }.get
+      }.getOrElse(None)
   }
 
   def close(): Unit = ()

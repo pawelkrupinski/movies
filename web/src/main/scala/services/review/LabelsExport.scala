@@ -126,7 +126,7 @@ object LabelsExport {
   private def labelRows(answer: ReviewAnswer, film: FilmFacts, right: Boolean, note: String): Seq[LabelRow] =
     answer.members.groupBy(_.rawTitle).toSeq.sortBy(_._1).map { case (raw, members) =>
       val venues = members.map(_.venue).distinct
-      LabelRow(answer.country, if (venues.size == 1) venues.head else "*", LabelsTsv.normalise(raw), film.ref.render,
+      LabelRow(answer.country, venues match { case Seq(only) => only; case _ => "*" }, LabelsTsv.normalise(raw), film.ref.render,
         if (right) "right" else "wrong", s"review page: $note")
     }
 

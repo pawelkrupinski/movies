@@ -125,10 +125,12 @@ object TlsTrust extends Logging {
    *  the clients that should share one — a wiring builds one and hands it to every
    *  client it composes — never kept here for the whole JVM. */
   def newContext(): SSLContext =
-    build().recover { case exception =>
-      logger.error(s"TlsTrust: falling back to default SSLContext (${exception.getMessage})")
-      SSLContext.getDefault
-    }.get
+    build().fold(
+      exception => {
+        logger.error(s"TlsTrust: falling back to default SSLContext (${exception.getMessage})")
+        SSLContext.getDefault
+      },
+      identity)
 
   /** The X509TrustManager backing [[newContext]] — exposed for tests. */
   def augmentedTrustManager: X509TrustManager = compositeTrustManager(bundledCerts, pinnedExpiredLeafs)
@@ -198,7 +200,7 @@ object TlsTrust extends Logging {
     private def trustedPastPrimary(chain: Array[X509Certificate], authType: String, primaryFailure: CertificateException): Unit =
       secondary.fold[Try[Unit]](scala.util.Failure(primaryFailure))(s => Try(s.checkServerTrusted(chain, authType)))
         .recover { case _: CertificateException if matchesPinnedLeaf(chain, pinnedExpired) => () }
-        .get
+        .fold(failure => throw failure, identity)
 
     override def checkClientTrusted(chain: Array[X509Certificate], authType: String): Unit =
       primary.checkClientTrusted(chain, authType)

@@ -14,15 +14,17 @@ final class KeyedFlight[K, V](ifThrown: V, answers: KeyedFlight.Answers) {
 
   def once(key: K)(read: => V): V = {
     val mine    = new CompletableFuture[V]()
-    val running = flights.putIfAbsent(key, mine)
-    if (running ne null) running.join()
-    else try { val answer = read; mine.complete(answer); answer }
-    finally {
-      mine.complete(ifThrown)
-      answers match {
-        case KeyedFlight.Answers.Freed => flights.remove(key, mine)
-        case KeyedFlight.Answers.Kept  => ()
-      }
+    Option(flights.putIfAbsent(key, mine)) match {
+      case Some(running) => running.join()
+      case None =>
+        try { val answer = read; mine.complete(answer); answer }
+        finally {
+          mine.complete(ifThrown)
+          answers match {
+            case KeyedFlight.Answers.Freed => flights.remove(key, mine)
+            case KeyedFlight.Answers.Kept  => ()
+          }
+        }
     }
   }
 }

@@ -42,7 +42,7 @@ object PosterHost {
   private def registrable(host: String): String = {
     val labels = host.split('.')
     val keep =
-      if (labels.length >= 3 && labels.last.length == 2 && SecondLevel.contains(labels(labels.length - 2))) 3
+      if (labels.length >= 3 && labels.lastOption.exists(_.length == 2) && SecondLevel.contains(labels(labels.length - 2))) 3
       else 2
     labels.takeRight(keep).mkString(".")
   }

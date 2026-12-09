@@ -133,7 +133,10 @@ private[tools] final class HttpTransport(proxy: Option[ProxyConfig], tls: javax.
     val deadline = exchangeDeadline(url)
     val bounded  = new CompletableFuture[A]
     exchange.whenComplete { (value, failure) =>
-      if (failure == null) bounded.complete(value) else bounded.completeExceptionally(unwrap(failure))
+      Option(failure) match {
+        case None         => bounded.complete(value)
+        case Some(thrown) => bounded.completeExceptionally(unwrap(thrown))
+      }
     }
     bounded.orTimeout(deadline.toMillis, TimeUnit.MILLISECONDS).exceptionallyCompose { failure =>
       unwrap(failure) match {
@@ -164,7 +167,7 @@ object HttpTransport {
   // log line names the real cause (`HttpTimeoutException`, …) rather than
   // the framework wrapper.
   def unwrap(exception: Throwable): Throwable = exception match {
-    case ce: java.util.concurrent.CompletionException if ce.getCause != null => ce.getCause
+    case ce: java.util.concurrent.CompletionException => Option(ce.getCause).getOrElse(ce)
     case other => other
   }
 

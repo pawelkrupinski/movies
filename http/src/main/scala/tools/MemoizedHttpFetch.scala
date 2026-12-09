@@ -31,9 +31,11 @@ class MemoizedHttpFetch(underlying: HttpFetch) extends ForwardingHttpFetch {
 
   private def reply(url: String): HttpReply = {
     val mine   = new CompletableFuture[Try[HttpReply]]
-    val winner = outcomes.putIfAbsent(url, mine)
-    if (winner == null) { mine.complete(Try(underlying.getReply(url, Map.empty))); mine.join().get }
-    else winner.join().get
+    val outcome = Option(outcomes.putIfAbsent(url, mine)) match {
+      case None         => mine.complete(Try(underlying.getReply(url, Map.empty))); mine.join()
+      case Some(winner) => winner.join()
+    }
+    outcome.fold(thrown => throw thrown, identity)
   }
 
   /** A header-less reply is the memoised one, content type and answering legs with it; one with headers is forwarded. */
