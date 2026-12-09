@@ -145,7 +145,7 @@ trait ScrapeWiring { self: WorkerWiring =>
     (state, event) => {
       val opening = models.Cinema.byDisplayName.get(state.cinema).fold[models.Opening](models.Opening.YearRound)(_.opening)
       FallbackAlert.messageFor(state, event, opening, primaryIsPeerListing).foreach(fallbackPager(FallbackAlert.kindOf(event)))
-      uptimeMonitor.tagService(state.cinema, CinemaClientMarkers.tagsFor(clientMarkers.get(state.cinema), sourceUrls.get(state.cinema), state.active))
+      uptimeMonitor.tagService(state.cinema, CinemaClientMarkers.tagsFor(clientMarkers.get(state.cinema), sourceUrls.get(state.cinema), Some(state)))
     }
 
   // This country's cinemas whose ONLY scraper reads Filmweb's listing — served by Filmweb by

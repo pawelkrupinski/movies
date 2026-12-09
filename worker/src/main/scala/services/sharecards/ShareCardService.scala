@@ -202,10 +202,9 @@ class ShareCardService(
   def render(next: ShareCardInputs, reasons: Seq[String], mode: RenderMode = RenderMode.Ordinary,
              askedAt: Option[Instant] = None, latestOnly: Boolean = false): String = {
     import ShareCardMetrics.Outcome
-    val first        = mode == RenderMode.FirstCard
     val before       = onDisk(next.filmId)
     val detailsMoved = Option(fingerprints.get(next.filmId)).fold(Seq.empty[String])(next.fingerprint.detailsChangedFrom)
-    val (outcome, card) = drawing.drawn(next, existing(next), first, askedAt, mode,
+    val (outcome, card) = drawing.drawn(next, existing(next), askedAt, mode,
       Option.when(latestOnly)(() => superseded(next)))
     card.foreach { version =>
       fingerprints.put(next.filmId, next.fingerprint)

@@ -3,6 +3,11 @@ package models
 import java.util.Locale
 
 
+/** Whether the Filmweb rating/fallback path is wired for a country. */
+enum FilmwebPath {
+  case Wired, Absent
+}
+
 /**
  * A country of cinema repertoire — the scope ABOVE [[City]]. Until now Poland
  * was implicit everywhere (PL scraper clients, `Europe/Warsaw`, Polish grammar,
@@ -23,11 +28,6 @@ import java.util.Locale
  * once per country and iterate [[all]]. Nothing reads a global "current
  * country" — the resolved `Country` is passed down from the composition root.
  */
-/** Whether the Filmweb rating/fallback path is wired for a country. */
-enum FilmwebPath {
-  case Wired, Absent
-}
-
 sealed abstract class Country(
   val code:           String,          // ISO-ish short code, also the URL-free identifier: "pl", "uk"
   val displayName:    String,          // human label for the country switcher (native/English name)

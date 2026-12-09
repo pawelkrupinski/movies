@@ -1555,6 +1555,7 @@ services.corpus.StrandedSideRowsCleanup	collaborator
 services.corpus.TmdbResolution	collaborator
 services.enrichment.CacheRefresher	collaborator
 services.enrichment.CinemetaClient	collaborator
+services.enrichment.FailedLookups	data
 services.enrichment.FilmwebClient	collaborator
 services.enrichment.FilmwebPages	data
 services.enrichment.FilmwebRatings	collaborator
@@ -2297,6 +2298,7 @@ services.readmodel.StreamSubscription	collaborator
 services.readmodel.StreamingCityScreeningCodec	data
 services.readmodel.SweepBaseline	data
 services.readmodel.SweepCatchUp	collaborator
+services.readmodel.SweepMode	data
 services.readmodel.SweepTally	collaborator
 services.readmodel.SweepVerdict	collaborator
 services.readmodel.SweptProjection	collaborator
@@ -2420,6 +2422,7 @@ services.sharecards.LiveShareCards	collaborator
 services.sharecards.MongoFacebookRescrapeStore	collaborator
 services.sharecards.NewerAskOnDisk	data
 services.sharecards.NoRoomForShareCard	data
+services.sharecards.PosterAttempt	data
 services.sharecards.PosterDownload	collaborator
 services.sharecards.PosterFailure	data
 services.sharecards.PosterLoadResult	data
@@ -2459,6 +2462,7 @@ services.sharecards.ShareCardVersion	data
 services.sharecards.StoredFile	data
 services.sharecards.SupersededInProcess	data
 services.sharecards.VipsPosterShrinker	collaborator
+services.tasks.AdmissionTurn	data
 services.tasks.AttemptRefund	data
 services.tasks.BulkCadenceRecorder	data
 services.tasks.BulkRefreshHandler	collaborator
@@ -2686,6 +2690,7 @@ services.venuepages.EnrichDetailsTasks	data
 services.venuepages.InMemoryVenuePageStore	collaborator
 services.venuepages.LandedPages	collaborator
 services.venuepages.MongoVenuePageStore	collaborator
+services.venuepages.PageFiling	data
 services.venuepages.ReadVenuePageHandler	collaborator
 services.venuepages.ReadVenuePageTasks	data
 services.venuepages.RecordedPageReader	collaborator

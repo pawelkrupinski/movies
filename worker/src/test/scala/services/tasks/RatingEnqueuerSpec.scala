@@ -59,7 +59,7 @@ class RatingEnqueuerSpec extends AnyFlatSpec with Matchers {
     // The normal, cadence-gated enqueue does nothing — every source reads fresh.
     enq.enqueueDueFor(key, row, now).added shouldBe 0
     // Forcing drops the stamps and re-enqueues all four regardless.
-    enq.enqueueDueFor(key, row, now, force = true).added shouldBe 4
+    enq.enqueueForcedFor(key, row, now).added shouldBe 4
     Seq(TaskType.ImdbRating, TaskType.FilmwebRating, TaskType.RtRating, TaskType.McRating)
       .foreach(queue.waitingCount(_) shouldBe 1)
   }
@@ -82,7 +82,7 @@ class RatingEnqueuerSpec extends AnyFlatSpec with Matchers {
       .foreach(k => freshness.markFresh(RatingTasks.dedupKey(k, key, row.tmdbId), k, now))
 
     // Only the three tmdbId-gated sources can be enqueued now — IMDb has no id yet.
-    enq.enqueueDueFor(key, row, now, force = true).added shouldBe 3
+    enq.enqueueForcedFor(key, row, now).added shouldBe 3
     queue.waitingCount(TaskType.ImdbRating) shouldBe 0
 
     // ...but IMDb's stamp is gone all the same, so the moment the id lands the
@@ -112,7 +112,8 @@ class RatingEnqueuerSpec extends AnyFlatSpec with Matchers {
     val asked     = CacheKey("Akademia Polskiego Filmu: Ostatni etap", None, titleNormalizer)
     def filmwebOnce(key: CacheKey, force: Boolean = false): Long = {
       val queue = new InMemoryTaskQueue
-      new RatingEnqueuer(queue, freshness, new DueWindow(4.hours), giveUps).enqueueDueFor(key, row, now, force = force)
+      val enqueuer = new RatingEnqueuer(queue, freshness, new DueWindow(4.hours), giveUps)
+      if (force) enqueuer.enqueueForcedFor(key, row, now) else enqueuer.enqueueDueFor(key, row, now)
       queue.waitingCount(TaskType.FilmwebRating)
     }
     val dedupKey = RatingTasks.dedupKey(FreshnessKind.FilmwebRating, asked, row.tmdbId)

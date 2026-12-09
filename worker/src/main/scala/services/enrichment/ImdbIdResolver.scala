@@ -10,6 +10,11 @@ import play.api.Logging
 import services.Drainable
 import services.events.{DomainEvent, ImdbIdMissing}
 
+/** Whether a failed IMDb-id lookup is asked again later ([[FailedLookups.Retried]]) or left unconcluded ([[FailedLookups.Abandoned]]). */
+enum FailedLookups {
+  case Retried, Abandoned
+}
+
 /**
  * Recovers missing IMDb ids off the bus: each `ImdbIdMissing` is resolved ([[ImdbIdRecovery]]) on the resolver's own
  * pool, so the publisher (the TMDB stage worker) isn't blocked on IMDb, and a lookup that FAILED is asked again later
@@ -31,11 +36,11 @@ class ImdbIdResolver(
   // next attempt ([[ImdbIdRetryPolicy.retryDelay]]). Nothing else re-asks a missing id outside Poland
   // (Filmweb's refresh does there), so without it one blip cost the film its IMDb rating for good.
   retries: ScheduledExecutorService,
-  // Whether a failed lookup waits on [[retries]] at all. False only over a hermetic replay (`ArchiveReplayWiring`),
+  // Whether a failed lookup waits on [[retries]] at all. [[FailedLookups.Abandoned]] only over a hermetic replay (`ArchiveReplayWiring`),
   // whose wire answers a retry exactly as it answered the first ask: there a retry fired a minute or more later on the
   // WALL clock, so whether its answer landed before a pass was snapshotted decided the film's imdbId, and two passes
   // over one recording disagreed (Verify scrape recording #2245: 'Royal Ballet & Opera 2026/27: Swan Lake').
-  val retriesFailures: Boolean = true,
+  val failedLookups: FailedLookups = FailedLookups.Retried,
   random: () => Double = () => scala.util.Random.nextDouble(),
   // The wiring's monotonic clock: how long a `drain` has waited on the resolver's pool.
   stopwatch: tools.Stopwatch,
@@ -63,7 +68,7 @@ class ImdbIdResolver(
     catch {
       case NonFatal(failure) if ImdbIdRetryPolicy.definitive(failure) =>
         logger.info(s"IMDb-id: lookup for '$title' (${year.getOrElse("?")}) [search='$searchTitle'] failed for good: ${failure.getMessage}")
-      case NonFatal(failure) if !retriesFailures =>
+      case NonFatal(failure) if failedLookups == FailedLookups.Abandoned =>
         logger.info(s"IMDb-id: lookup for '$title' (${year.getOrElse("?")}) [search='$searchTitle'] failed, not concluded; " +
           s"not retried (a hermetic replay answers a retry as it answered this): ${failure.getMessage}")
       case NonFatal(failure) =>

@@ -360,11 +360,11 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
   "a hermetic archive replay" should "conclude a failed IMDb-id lookup in the pass, where a recording retries it" in {
     val hermetic = hermeticWiring(None, new MissingFixtures)
     stoppedAtEnd += hermetic.imdbIdResolver
-    hermetic.imdbIdResolver.retriesFailures shouldBe false
+    hermetic.imdbIdResolver.failedLookups shouldBe services.enrichment.FailedLookups.Abandoned
     useFreshTree()
     val recording = wiringWith(None, new CountingLeaf)
     stoppedAtEnd += recording.imdbIdResolver
-    recording.imdbIdResolver.retriesFailures shouldBe true
+    recording.imdbIdResolver.failedLookups shouldBe services.enrichment.FailedLookups.Retried
   }
 
   // R1 serves a waiting take its last settled film or none, and no convergence leg runs a TaskWorker to ask a question

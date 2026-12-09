@@ -21,14 +21,14 @@ private[readmodel] final class OrphanPrune(projection: SweptProjection, stirred:
    *  projections — the prune reads ids/filmIds, never payloads. Each delete guarded: a read-model
    *  write THROWS on failure, and one refused delete must not skip every other orphan, the content
    *  slice, the catch-up and the sweep's metrics. */
-  def prune(reproject: Boolean, kind: String, baseline: SweepBaseline, tally: SweepTally): Unit = {
-    pruneOrphanCards(reproject, kind, baseline, tally)
+  def prune(mode: SweepMode, kind: String, baseline: SweepBaseline, tally: SweepTally): Unit = {
+    pruneOrphanCards(mode, kind, baseline, tally)
     // Drop metadata cached for source rows that no longer exist. Only reachable on a
     // COMPLETE scan — on a truncated one `liveRowKeys` is partial and this would evict
     // live rows' metadata, costing a needless recompute each.
     projection.exclusively(projection.retainRows(kept(tally)))
     // A screenings read that failed prunes none: an unread row is not an orphan.
-    baseline.screeningRefs.orElse(if (reproject) reader.findAllScreeningRefsChecked().answered else None).getOrElse {
+    baseline.screeningRefs.orElse(if (mode == SweepMode.Reproject) reader.findAllScreeningRefsChecked().answered else None).getOrElse {
       logger.warn(s"read-model $kind: the screening ids could not be read — no screening is pruned this tick."); Seq.empty
     }.iterator.filterNot(ref => tally.liveIds(ref.filmId)).foreach { ref => pruneScreening(ref, kind, tally); () }
     pruneUnlistedVenues(kind, baseline, tally)
@@ -41,8 +41,8 @@ private[readmodel] final class OrphanPrune(projection: SweptProjection, stirred:
    *  diffing a fresh read against `liveIds` pruned it as an orphan. Those cards are the next
    *  sweep's to judge; this one's heals are in `liveIds` either way. A card read that failed judges
    *  none: an unread card is not an orphan. */
-  private def pruneOrphanCards(reproject: Boolean, kind: String, baseline: SweepBaseline, tally: SweepTally): Unit = {
-    val cardsToJudge = (if (!reproject) baseline.cards else reader.findAllMovieIdsChecked().answered).getOrElse {
+  private def pruneOrphanCards(mode: SweepMode, kind: String, baseline: SweepBaseline, tally: SweepTally): Unit = {
+    val cardsToJudge = (if (mode == SweepMode.Prune) baseline.cards else reader.findAllMovieIdsChecked().answered).getOrElse {
       logger.warn(s"read-model $kind: the card ids could not be read — no card is pruned this tick."); Seq.empty }
     cardsToJudge.iterator.filterNot(tally.liveIds).foreach(pruneCard(_, kind, tally))
   }
@@ -79,7 +79,7 @@ private[readmodel] final class OrphanPrune(projection: SweptProjection, stirred:
     val unlisted = tally.unlisted
     val cap      = ReadModelSweeper.unlistedPruneCap(baseline.screeningRefs.fold(0)(_.size))
     if (unlisted.sizeIs > cap) {
-      metrics.recordUnlistedVenues(unlisted.size, withheld = true)
+      metrics.recordUnlistedVenues(unlisted.size, ReadModelProjectionMetrics.UnlistedFate.Withheld)
       logger.error(s"read-model $kind sweep: ${unlisted.size} venue row(s) whose film no longer lists the venue, over the " +
         s"cap of $cap — pruning NONE; a disagreement between the slots-only view and the projection is likelier than " +
         s"that many missed removals: ${ReadModelSweeper.idsForLog(unlisted.map(_._id))}.")

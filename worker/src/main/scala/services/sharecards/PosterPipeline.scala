@@ -398,16 +398,12 @@ class ShareCardPosters(store: ShareCardStore, download: PosterDownload, shrinker
   private val failureLog = new tools.LogThrottle(1000000000L, stopwatch)
 
   /** The first usable candidate — its URL, which the card's version hashes, and its slot image — or
-   *  None when none can be had. `retry` marks the re-try of a card drawn without its poster. */
-  def load(filmId: String, candidates: Seq[String], retry: Boolean = false): Option[(String, BufferedImage)] = {
+   *  None when none can be had. `attempt` marks the [[PosterAttempt.Retry]] of a card drawn without its poster. */
+  def load(filmId: String, candidates: Seq[String], attempt: PosterAttempt = PosterAttempt.First): Option[(String, BufferedImage)] = {
     val hit    = cached(filmId, candidates)
     val loaded = hit.orElse(candidates.iterator.flatMap(url => fetchAndCache(filmId, url).map(url -> _)).nextOption())
-    metrics.posterCache(hit = hit.isDefined)
-    ShareCardPosters.loadResult(hit.isDefined, candidates.nonEmpty, loaded.isDefined) match {
-      case PosterLoadResult.Succeeded    => metrics.posterLoad(ok = true, retry)
-      case PosterLoadResult.Failed       => metrics.posterLoad(ok = false, retry)
-      case PosterLoadResult.NotAttempted => ()
-    }
+    metrics.posterCache(hit)
+    metrics.posterLoad(ShareCardPosters.loadResult(hit.isDefined, candidates.nonEmpty, loaded.isDefined), attempt)
     loaded
   }
 
@@ -456,6 +452,11 @@ class ShareCardPosters(store: ShareCardStore, download: PosterDownload, shrinker
     val line = s"share card: poster for $filmId from $host failed: $reason"
     if (failureLog.admit().isDefined) logger.info(line) else logger.debug(line)
   }
+}
+
+/** Whether a poster load is a film's first, or the retry of a card drawn without its poster. */
+enum PosterAttempt {
+  case First, Retry
 }
 
 /** What one poster load came to: only a load that went to the origin counts as `Succeeded` or `Failed`. */

@@ -66,8 +66,8 @@ class CityCardRendererSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "show the Filmweb pill only for a country that has Filmweb" in {
-    CityCardRenderer.samplePills(Country.Poland.filmwebEnabled).map(_.segs.head.text) should contain ("FW")
-    CityCardRenderer.samplePills(Country.UnitedKingdom.filmwebEnabled).map(_.segs.head.text) should not contain ("FW")
+    CityCardRenderer.samplePills(Option.when(Country.Poland.filmwebEnabled)(CityCardRenderer.SampleFilmwebRating)).map(_.segs.head.text) should contain ("FW")
+    CityCardRenderer.samplePills(Option.when(Country.UnitedKingdom.filmwebEnabled)(CityCardRenderer.SampleFilmwebRating)).map(_.segs.head.text) should not contain ("FW")
   }
 
   "City.heading" should "read in the city's own language" in {

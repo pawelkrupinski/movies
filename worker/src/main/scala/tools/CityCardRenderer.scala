@@ -21,6 +21,9 @@ import java.awt.{Color, Graphics2D, LinearGradientPaint}
 object CityCardRenderer {
   import OgCardRenderer.{Width, Height}
 
+  /** The Filmweb score the sample card shows when the country has Filmweb. */
+  val SampleFilmwebRating: Double = 7.4
+
   /** What a country contributes to its cities' cards: the wordmark, the host drawn under the pills,
    *  and whether the Filmweb pill shows (Poland only). */
   final case class Brand(name: String, host: String, filmweb: Boolean)
@@ -48,8 +51,8 @@ object CityCardRenderer {
   private val PillScale  = 25f / 30f
 
   /** The pills drawn on every city card: the site's rating sources, at sample values. */
-  def samplePills(filmweb: Boolean): Seq[OgCardRenderer.Badge] =
-    OgCardRenderer.ratingBadges(imdb = Some(7.8), metascore = Some(81), rottenTomatoes = Some(91), filmweb = Option.when(filmweb)(7.4))
+  def samplePills(filmweb: Option[Double]): Seq[OgCardRenderer.Badge] =
+    OgCardRenderer.ratingBadges(imdb = Some(7.8), metascore = Some(81), rottenTomatoes = Some(91), filmweb = filmweb)
 
   /** Where poster `index` (0 = the city's first film) is drawn: its tile's top-left corner. */
   def tileAt(index: Int): (Int, Int) = {
@@ -96,7 +99,7 @@ object CityCardRenderer {
     g.setFont(headingFont)
     val headingLines = OgCardRenderer.wrap(g, heading, TextWidth - 20, maxLines = 3)
     val headingLineH = headingFm.getAscent + headingFm.getDescent + 6
-    val pills        = samplePills(brand.filmweb)
+    val pills        = samplePills(Option.when(brand.filmweb)(SampleFilmwebRating))
     val pillsHeight  = OgCardRenderer.drawBadges(g, pills, TextLeft, 0, TextLeft + PillsWidth, paint = false, scale = PillScale)
     val blockHeight  = brandFm.getAscent + brandFm.getDescent + 18 + headingLines.size * headingLineH +
       30 + pillsHeight + 28 + hostFm.getAscent + hostFm.getDescent

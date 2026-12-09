@@ -21,7 +21,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
       s"SRC $c|${c.displayName}|${c.pillName}|${c.opening}|${c.hashCode}|${c.slug}|${v.primary}|${v.flicksFallback}"
     }.mkString("\n")
     val digest = java.security.MessageDigest.getInstance("SHA-256").digest(dump.getBytes(StandardCharsets.UTF_8))
-    digest.map("%02x".format(_)).mkString shouldBe "ebc55a355f82cb36d7c844cd262bcbbccb50b7deee9c419a2587ce1b57ceacdf"
+    digest.map("%02x".format(_)).mkString shouldBe "f694f0fe101402db2c796fe540358945217eec29588d53d3287ad2b6a04f0edf"
   }
 
   it should "hold the roster's own venue instances, each once" in {
@@ -53,8 +53,8 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
     // Both were wired as `spektrixCinema`, the whole programme of a client that is itself a cinema, so every stage show, workshop and
     // class of the arts centre was listed as a film. The recorded captures of 2026-12-05 are those clients' real answers.
     def listed(venue: String) = UkSourcesData.venues.find(_.cinema eq UkRoster(venue)).map(_.primary) match {
-      case Some(UkFeed.Spektrix(client, building, wholeProgramme)) =>
-        new SpektrixClient(new FakeHttpFetch("spektrix"), client, UkRoster(venue), java.time.LocalDate.of(2026, 12, 5), building, wholeProgramme)
+      case Some(UkFeed.Spektrix(client, building, programme)) =>
+        new SpektrixClient(new FakeHttpFetch("spektrix"), client, UkRoster(venue), java.time.LocalDate.of(2026, 12, 5), building, programme)
           .fetch().map(_.movie.title).toSet
       case other => fail(s"$venue is not a Spektrix client: $other")
     }
@@ -99,7 +99,7 @@ class UkSourcesDataSpec extends AnyFlatSpec with Matchers {
     UkFeed.parse("gatsbyBoxOffice", Seq("https://www.waterfrontcinema.co.uk", "X077J")) shouldBe UkFeed.GatsbyBoxOffice("https://www.waterfrontcinema.co.uk", "X077J")
     UkFeed.parse("qftBelfast", Seq("https://queensfilmtheatre.com")) shouldBe UkFeed.QftBelfast("https://queensfilmtheatre.com")
     UkFeed.parse("admitOneDetails", Seq("https://brunswickmoviebowl.admit-one.eu")) shouldBe UkFeed.AdmitOneDetails("https://brunswickmoviebowl.admit-one.eu")
-    UkFeed.parse("spektrixCinema", Seq("tynesidecinema")) shouldBe UkFeed.Spektrix("tynesidecinema", None, wholeProgramme = true)
+    UkFeed.parse("spektrixCinema", Seq("tynesidecinema")) shouldBe UkFeed.Spektrix("tynesidecinema", None, SpektrixClient.Programme.EveryEventAFilm)
     UkFeed.parse("ticketsolveLayout", Seq("davidleancinema", "David Lean Cinema")) shouldBe
       UkFeed.Ticketsolve("davidleancinema", TicketsolveClient.Programme.InLayout("David Lean Cinema"))
     UkFeed.parse("curzon", Seq("SOH1")) shouldBe UkFeed.Curzon("SOH1")

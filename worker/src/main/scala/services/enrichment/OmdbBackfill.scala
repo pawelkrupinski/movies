@@ -57,7 +57,7 @@ class OmdbBackfill(
     cache.get(key).flatMap { e =>
       if (e.imdbId.isDefined || e.tmdbId.isEmpty) None // already identified, or the resolver's to identify
       else if (backoff.holds(key.cleanTitle, key.year, now)) None               // recently probed + missed → still backing off (no HTTP)
-      else search.imdbIdOf(key, e, inSweep = backoff.sweeping) match {
+      else search.imdbIdOf(key, e, backoff.ask) match {
         // A miss backs off: the next sweep skips the film until the (doubling) window elapses.
         case None => backoff.missed(key.cleanTitle, key.year, now); None
         case Some(imdbId) =>

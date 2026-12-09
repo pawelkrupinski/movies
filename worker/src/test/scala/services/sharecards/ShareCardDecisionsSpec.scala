@@ -21,12 +21,12 @@ class ShareCardDecisionsSpec extends AnyFlatSpec with Matchers with OptionValues
     ShareCardDrawing.plan(Some("v"), Ordinary, posterless = true, noPosterUrls = false) shouldBe ShareCardDrawing.Plan(Nil, (Outcome.Existing, Some("v")))
     ShareCardDrawing.plan(Some("v"), PosterRetry, posterless = false, noPosterUrls = false).steps shouldBe Nil
     ShareCardDrawing.plan(Some("v"), PosterRetry, posterless = true, noPosterUrls = false) shouldBe
-      ShareCardDrawing.Plan(List(Step.Poster(retry = true) -> Outcome.Rendered), (Outcome.Existing, Some("v")))
+      ShareCardDrawing.Plan(List(Step.Poster(PosterAttempt.Retry) -> Outcome.Rendered), (Outcome.Existing, Some("v")))
   }
 
   it should "draw a missing card on its poster then without one, or whole when the film lists no poster" in {
     ShareCardDrawing.plan(None, RenderMode.Ordinary, posterless = false, noPosterUrls = false) shouldBe ShareCardDrawing.Plan(
-      List(Step.Poster(retry = false) -> Outcome.Rendered, Step.Whole -> Outcome.RenderedNoPoster), (Outcome.Failed, None))
+      List(Step.Poster(PosterAttempt.First) -> Outcome.Rendered, Step.Whole -> Outcome.RenderedNoPoster), (Outcome.Failed, None))
     ShareCardDrawing.plan(None, RenderMode.FirstCard, posterless = false, noPosterUrls = true) shouldBe
       ShareCardDrawing.Plan(List(Step.Whole -> Outcome.Rendered), (Outcome.Failed, None))
   }

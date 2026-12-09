@@ -51,10 +51,10 @@ class FilmwebDiffDetailSpec extends AnyFlatSpec with Matchers {
     val api   = "https://www.filmweb.pl/api/v1/cinema/1/seances"
     paced.get(api); paced.get("https://bok.waw.pl/repertuar"); paced.get(api)
     waits.toSeq shouldBe Seq(1500L)                     // the first at once, the other host unpaced
-    (1 to 3).foreach(_ => pace.fetched(succeeded = false))
+    (1 to 3).foreach(_ => pace.fetched(scala.util.Failure(new RuntimeException("down"))))
     paced.get(api); paced.get(api)
     waits.toSeq shouldBe Seq(1500L, 1500L, 8000L)       // the slot after the third failure is 8 s off
-    pace.fetched(succeeded = true)
+    pace.fetched(scala.util.Success(()))
     paced.get(api); paced.get(api)
     waits.toSeq shouldBe Seq(1500L, 1500L, 8000L, 8000L, 1500L)
   }

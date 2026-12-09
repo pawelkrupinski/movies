@@ -67,7 +67,7 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
    *  they name, then their films. */
   private def loaded(asked: Seq[CandidateQuery], films: Seq[Int]): Holding = {
     val mine = new Holding
-    def load(kind: TmdbKind, ids: Seq[String], readThrough: Boolean = false): Unit = mine.load(store, kind, ids, readThrough)
+    def load(kind: TmdbKind, ids: Seq[String]): Unit = mine.load(kind, ids)(store.answers(kind, _))
     def heldDocument(kind: TmdbKind, id: String): Option[BsonDocument] = mine.document(kind, id)
     load(TmdbKind.Query, asked.map(TmdbStore.questionId(language, _)))
     // Each title credit's director, as its suggestions name him ([[TitleCredit.named]]): his person search, walked as a
@@ -96,7 +96,7 @@ final class StoredTmdbLookups(store: TmdbStore, language: String, details: Ident
       mine.held(TmdbKind.Person).values.asScala.flatMap(_.document).flatMap(d => intsOf(d, "directed") ++ intsOf(d, "wrote"))
     val (fallbacks, tmdbFilms) = films.partition(FallbackIds.isFallback)
     mine.loadHits(store, named.map(_.toString).toSeq)
-    load(TmdbKind.Film, tmdbFilms.map(_.toString), readThrough = true)
+    mine.load(TmdbKind.Film, tmdbFilms.map(_.toString))(store.answersReadThrough(TmdbKind.Film, _))
     load(TmdbKind.Query, fallbacks.flatMap(FallbackIds.imdbId).map(TmdbStore.imdbRecordId))
     mine
   }
@@ -301,10 +301,10 @@ object StoredTmdbLookups {
       held.iterator.map { case (kind, docs) => docs.keySet.asScala.count(!read(kind).contains(_)).toLong }.sum +
         hits.keySet.asScala.count(!readHits.contains(_))
 
-    def load(store: TmdbStore, kind: TmdbKind, ids: Seq[String], readThrough: Boolean): Unit = {
+    def load(kind: TmdbKind, ids: Seq[String])(read: Seq[String] => Map[String, BsonDocument]): Unit = {
       val wanted = ids.distinct.filterNot(held(kind).containsKey)
       val got    = if (wanted.isEmpty) Map.empty[String, BsonDocument]
-                   else if (readThrough) store.answersReadThrough(kind, wanted) else store.answers(kind, wanted)
+                   else read(wanted)
       wanted.foreach(id => held(kind).put(id, Held(got.get(id))))
     }
 

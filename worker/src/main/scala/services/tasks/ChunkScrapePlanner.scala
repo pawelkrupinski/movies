@@ -5,7 +5,7 @@ import java.time.{Clock, Instant}
 import scala.concurrent.duration.*
 
 import play.api.Logging
-import services.cinemas.common.{ChunkPlan, ChunkedCinemaScraper, CinemaScraper, ListingReads}
+import services.cinemas.common.{ChunkPlan, ChunkedCinemaScraper, CinemaScraper, ListingReads, ListingStructure}
 
 /**
  * The PLAN ("split") step of a chunked scrape, called from `ScrapeCinemaHandler`
@@ -78,7 +78,7 @@ class ChunkScrapePlanner(
 
   /** A fetched plan: published as an empty repertoire when it has no keys, else a run started over them. */
   private def fetched(scraper: ChunkedCinemaScraper, cinema: String, plan: ChunkPlan, complete: Boolean, now: Instant): Int =
-    if (plan.keys.isEmpty) { emptyPlan.publishEmpty(scraper, plan, complete, now); 0 }
+    if (plan.keys.isEmpty) { emptyPlan.publishEmpty(scraper, plan, ListingStructure.wholeWhen(complete), now); 0 }
     else startRun(scraper, cinema, plan.keys, planComplete = complete, now)
 
   /** Start a run over the plan's `keys` and enqueue a chunk task for each — 0 when a run is already active. */

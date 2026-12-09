@@ -25,12 +25,12 @@ object ImdbIdResolverOf {
             executionContext: ExecutionContextExecutorService = tools.DaemonExecutors.virtualThreadEC("imdb-id-resolver"),
             imdbIdCache: ResolutionCache = ResolutionCache.passthrough, wikidata: Option[WikidataClient] = None,
             letterboxdIdResolver: Option[LetterboxdIdResolver] = None, omdb: Option[OMDbClient] = None,
-            cinemeta: Option[CinemetaClient] = None, retries: ScheduledExecutorService = tools.DaemonExecutors.scheduler("imdb-id-retry"), retriesFailures: Boolean = true,
+            cinemeta: Option[CinemetaClient] = None, retries: ScheduledExecutorService = tools.DaemonExecutors.scheduler("imdb-id-retry"), failedLookups: FailedLookups = FailedLookups.Retried,
             random: () => Double = () => scala.util.Random.nextDouble(), stopwatch: tools.Stopwatch = _root_.tools.SpecStopwatch.Frozen,
             sleep: FiniteDuration => Unit = tools.Sleep.Blocking)(using LatestTitleYear): ImdbIdResolverOf = {
     val ladder   = new ImdbIdLadder(new ImdbSuggestions(imdb, imdbIdCache, cache.normalizer),
       new ImdbCrossReferences(wikidata, letterboxdIdResolver, omdb, cinemeta))
     val recovery = new ImdbIdRecovery(cache, ladder, _root_.tools.SpecClock.Pinned)
-    new ImdbIdResolverOf(new ImdbIdResolver(recovery, executionContext, retries, retriesFailures, random, stopwatch, sleep), recovery, ladder)
+    new ImdbIdResolverOf(new ImdbIdResolver(recovery, executionContext, retries, failedLookups, random, stopwatch, sleep), recovery, ladder)
   }
 }

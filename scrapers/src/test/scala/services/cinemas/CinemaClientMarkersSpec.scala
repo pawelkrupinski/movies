@@ -160,22 +160,25 @@ class CinemaClientMarkersSpec extends AnyFlatSpec with Matchers {
     sourceUrls.values.foreach(u => withClue(s"$u: ")(u should startWith regex "https?://".r))
   }
 
+  private val servingState = services.fallback.FallbackState("Kino", active = true, "Filmweb", None, None, None, None, 0, None, None,
+    java.time.Instant.EPOCH, Nil)
+
   "tagsFor" should "layer the FtFW tag on top of the client marker while in fallback" in {
-    CinemaClientMarkers.tagsFor(Some("shared:FilmwebShowtimesClient"), None, inFallback = true) shouldBe
+    CinemaClientMarkers.tagsFor(Some("shared:FilmwebShowtimesClient"), None, Some(servingState)) shouldBe
       Set("shared:FilmwebShowtimesClient", "fallback:FtFW")
   }
 
   it should "carry the source page as a url: tag alongside the client marker" in {
-    CinemaClientMarkers.tagsFor(Some("custom:RialtoClient"), Some("https://www.kinorialto.poznan.pl"), inFallback = false) shouldBe
+    CinemaClientMarkers.tagsFor(Some("custom:RialtoClient"), Some("https://www.kinorialto.poznan.pl"), None) shouldBe
       Set("custom:RialtoClient", "url:https://www.kinorialto.poznan.pl")
   }
 
   it should "drop the FtFW tag once the cinema is no longer in fallback" in {
-    CinemaClientMarkers.tagsFor(Some("custom:RialtoClient"), None, inFallback = false) shouldBe
+    CinemaClientMarkers.tagsFor(Some("custom:RialtoClient"), None, None) shouldBe
       Set("custom:RialtoClient")
   }
 
   it should "yield the bare FtFW tag when there is no client marker or url" in {
-    CinemaClientMarkers.tagsFor(None, None, inFallback = true) shouldBe Set("fallback:FtFW")
+    CinemaClientMarkers.tagsFor(None, None, Some(servingState)) shouldBe Set("fallback:FtFW")
   }
 }

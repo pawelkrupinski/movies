@@ -13,14 +13,14 @@ enum MongoRequirement {
 
 object MongoRequirement {
 
+  /** [[of]] for a deployed process (not a test): required unless it opted out. */
+  def deployed(optedOut: settings.MongoOptional): MongoRequirement = of(settings.ApplicationMode.Production, optedOut)
+
   /** Pure policy core for the boot-failure decision: Mongo is required
    *  everywhere except tests, unless a local dev opted out (e.g. via
    *  `MONGODB_OPTIONAL`). Takes the settings' own mode — no Play `Mode`, no env reads —
    *  so the services layer doesn't depend on the framework and the rule
    *  stays trivially unit-testable. */
-  /** [[of]] for a deployed process (not a test): required unless it opted out. */
-  def deployed(optedOut: settings.MongoOptional): MongoRequirement = of(settings.ApplicationMode.Production, optedOut)
-
   def of(mode: settings.ApplicationMode, optedOut: settings.MongoOptional): MongoRequirement =
     if (mode != settings.ApplicationMode.Test && !optedOut.value) Required else Optional
 }

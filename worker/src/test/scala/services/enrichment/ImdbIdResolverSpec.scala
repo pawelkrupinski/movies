@@ -209,7 +209,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     val cache = HydratedMovieCache.over(new InMemoryMovieRepository(Seq(("Swan Lake", Some(2027), row)), normalizer = titleNormalizer))
     val resolver = ImdbIdResolverOf(cache, imdbAnswering { url =>
       asked.incrementAndGet(); throw new java.io.IOException(s"HERMETIC: no recorded fixture for $url")
-    }, retries = scheduler, retriesFailures = false, random = () => 0.0)
+    }, retries = scheduler, failedLookups = FailedLookups.Abandoned, random = () => 0.0)
     resolver.onImdbIdMissing(ImdbIdMissing("Swan Lake", Some(2027), "Swan Lake"))
     resolver.drain()
     val first = asked.get

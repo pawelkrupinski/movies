@@ -47,7 +47,7 @@ class MovieServiceAnnounceResolvedSpec extends AnyFlatSpec with Matchers {
     val service = new MovieService(
       HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer)), bus, deadTmdb, freshness = freshness,
       enqueueNewcomerRatings = (key, record) => { enqueuer.enqueueDueFor(key, record, Instant.parse("2026-06-21T00:00:00Z")); () },
-      forceRatingRefresh = (key, record) => { enqueuer.enqueueDueFor(key, record, Instant.parse("2026-06-21T00:00:00Z"), force = true); () }, clock = _root_.tools.SpecClock.Pinned)
+      forceRatingRefresh = (key, record) => { enqueuer.enqueueForcedFor(key, record, Instant.parse("2026-06-21T00:00:00Z")); () }, clock = _root_.tools.SpecClock.Pinned)
     (service, seen, freshness, queue)
   }
 

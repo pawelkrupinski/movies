@@ -69,12 +69,12 @@ private[readmodel] final class CardProjection(
     val venues = partition.venuesAll
     val movies = lastMetadata.get(rowKey) match {
       case Some((cachedHash, cached)) if cachedHash == hash && venues.sizeIs == cached.size =>
-        metrics.recordMetadataProjection(trigger, reused = true)
+        metrics.recordMetadataProjection(trigger, ReadModelProjectionMetrics.MetadataOutcome.Reused)
         cached
       case _ =>
         val recomputed = partition.moviesAll.map(ratingGate(stored, _))
         lastMetadata.update(rowKey, hash -> recomputed)
-        metrics.recordMetadataProjection(trigger, reused = false)
+        metrics.recordMetadataProjection(trigger, ReadModelProjectionMetrics.MetadataOutcome.Recomputed)
         recomputed
     }
     movies.zip(venues)

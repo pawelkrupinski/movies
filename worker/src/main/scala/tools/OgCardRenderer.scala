@@ -145,7 +145,15 @@ object OgCardRenderer {
   def renderImage(title: String, subtitle: String, badges: Seq[Badge], poster: Option[BufferedImage],
                   host: String, directorLine: Option[String] = None, synopsis: Option[String] = None): BufferedImage =
     withBadges(renderBase(title, subtitle, poster, host, directorLine, synopsis),
-               badgeSlot(title, subtitle, poster.isDefined), badges)
+               badgeSlot(title, subtitle, layoutFor(poster)), badges)
+
+  /** Whether a card's text sits beside a poster or from the margin. */
+  enum CardLayout {
+    case WithPoster, WithoutPoster
+  }
+
+  /** The layout a card drawn with `poster` (or none) has. */
+  def layoutFor(poster: Option[?]): CardLayout = if (poster.isDefined) CardLayout.WithPoster else CardLayout.WithoutPoster
 
   /** Where the rating badges go: left edge, top, right edge and the height reserved for them. */
   final case class BadgeSlot(x: Int, y: Int, right: Int, height: Int)
@@ -154,12 +162,12 @@ object OgCardRenderer {
    *  inputs — never of the ratings — and it always reserves room for the widest set of badges the
    *  card can carry (all four, widest values), so the director and synopsis below never move when a
    *  rating does. That is what lets a card's base be cached and reused across rating changes. */
-  def badgeSlot(title: String, subtitle: String, hasPoster: Boolean): BadgeSlot = {
+  def badgeSlot(title: String, subtitle: String, layout: CardLayout): BadgeSlot = {
     val scratch = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB)
     val g = scratch.createGraphics()
     try {
       applyHints(g)
-      val textLeft  = if (hasPoster) PosterTextX else Margin
+      val textLeft  = if (layout == CardLayout.WithPoster) PosterTextX else Margin
       val textRight = Width - Margin
       val top = titleBlockBottom(g, title, subtitle, textLeft, textRight - textLeft, draw = false) + 36
       BadgeSlot(textLeft, top, textRight, drawBadges(g, WidestBadges, textLeft, top, textRight, paint = false) - top)
@@ -189,7 +197,7 @@ object OgCardRenderer {
       val textW     = textRight - textLeft
 
       titleBlockBottom(g, title, subtitle, textLeft, textW, draw = true)
-      val slot = badgeSlot(title, subtitle, poster.isDefined)
+      val slot = badgeSlot(title, subtitle, layoutFor(poster))
       var yPosition = slot.y + slot.height
 
       val footerBaseline = Height - Margin

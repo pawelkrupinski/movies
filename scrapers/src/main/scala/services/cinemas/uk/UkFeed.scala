@@ -198,9 +198,9 @@ object UkFeed {
   final case class Savoy(dllBase: String) extends SavoyHost { def listing: SavoyClient.Listing = SavoyClient.WhatsOn }
   /** A booking-only Savoy host: the venue's site is elsewhere, Savoy only sells its tickets. */
   final case class SavoyBoxOffice(dllBase: String) extends SavoyHost { def listing: SavoyClient.Listing = SavoyClient.BoxOffice }
-  /** A Spektrix client; `building` names the venue's, for a client that sells several; `wholeProgramme` for one that sells one
-   *  cinema and nothing else, where every event is a film. */
-  final case class Spektrix(client: String, building: Option[String], wholeProgramme: Boolean = false) extends BoxOffice
+  /** A Spektrix client; `building` names the venue's, for a client that sells several; `programme` for one that sells one
+   *  cinema and nothing else ([[SpektrixClient.Programme.EveryEventAFilm]]), where every event is a film. */
+  final case class Spektrix(client: String, building: Option[String], programme: SpektrixClient.Programme = SpektrixClient.Programme.FilmsAmongOthers) extends BoxOffice
   /** A Ticketsolve client, and which of its shows are films: its own filing or a seating layout's. */
   final case class Ticketsolve(client: String, programme: TicketsolveClient.Programme = TicketsolveClient.Programme.Filed) extends BoxOffice
   /** An independent cinema on Webedia's Gatsby box office (the platform Cineworld, Showcase and Everyman run on), by its own host and the
@@ -301,7 +301,7 @@ object UkFeed {
     "savoy"          -> (Savoy(_)),
     "savoyBoxOffice" -> (SavoyBoxOffice(_)),
     "spektrix"       -> (Spektrix(_, None)),
-    "spektrixCinema" -> (Spektrix(_, None, wholeProgramme = true)),
+    "spektrixCinema" -> (Spektrix(_, None, SpektrixClient.Programme.EveryEventAFilm)),
     "ticketsolve"    -> (Ticketsolve(_))
   )
 

@@ -1,12 +1,12 @@
 package services.tasks
 
 import models.CinemaMovie
-import services.cinemas.common.{ChunkedCinemaScraper, CinemaMovieJson}
+import services.cinemas.common.{ChunkedCinemaScraper, CinemaMovieJson, ListingStructure}
 
 /** A chunked run's stored chunks reduced to the venue's listing, and whether that is the WHOLE listing:
  *  every expected chunk stored, and no read inside the plan (`markers`) or a chunk incomplete. */
 final case class ReducedRun(movies: Seq[CinemaMovie], storedChunks: Int, expectedChunks: Int, missingChunks: Int, incompleteReads: Int) {
-  def whole: Boolean = missingChunks == 0 && incompleteReads == 0
+  def structure: ListingStructure = ListingStructure.wholeWhen(missingChunks == 0 && incompleteReads == 0)
 }
 
 object ReducedRun {

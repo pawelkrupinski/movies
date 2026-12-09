@@ -25,27 +25,27 @@ class AlertingWiringSpec extends AnyFlatSpec with Matchers {
     "KINOWO_FILMWEB_DROP_TG_TOPIC_ID" -> "5")
 
   "AlertingWiring.alerters" should "report every alerter off, naming its missing key, on the env k3s shipped with" in {
-    AlertingWiring.alerters(resolved(tokenOnly), filmwebEnabled = true) shouldBe Seq(
+    AlertingWiring.alerters(resolved(tokenOnly), filmweb = models.FilmwebPath.Wired) shouldBe Seq(
       EnvGatedFeature("filmweb_fallback", Seq(MissingSetting("KINOWO_FALLBACK_TG_CHAT_ID"))),
       EnvGatedFeature("filmweb_drop", Seq(MissingSetting("KINOWO_FILMWEB_DROP_TG_CHAT_ID"))))
   }
 
   it should "report every alerter on once the chat ids are back" in {
-    val alerters = AlertingWiring.alerters(resolved(afterTheGitopsFix), filmwebEnabled = true)
+    val alerters = AlertingWiring.alerters(resolved(afterTheGitopsFix), filmweb = models.FilmwebPath.Wired)
     alerters.map(_.name) shouldBe Seq("filmweb_fallback", "filmweb_drop")
     alerters.filterNot(_.enabled) shouldBe empty
   }
 
   it should "not report the Filmweb drop alerter for a country that has no Filmweb path" in {
     // Off by design there, not by misconfiguration: exporting a 0 would page for nothing.
-    AlertingWiring.alerters(resolved(afterTheGitopsFix), filmwebEnabled = false).map(_.name) shouldBe Seq("filmweb_fallback")
+    AlertingWiring.alerters(resolved(afterTheGitopsFix), filmweb = models.FilmwebPath.Absent).map(_.name) shouldBe Seq("filmweb_fallback")
   }
 
   // The fallback route pages every country's own-site fallbacks (Flicks, the German and Spanish
   // aggregators), the gone-venue alert and the closure sweep, not only Filmweb's: a country without
   // Filmweb missing its chat id had all of those off with no gauge and no WARN.
   it should "report the fallback route off in a country without Filmweb, which pages its other fallbacks" in {
-    AlertingWiring.alerters(resolved(tokenOnly), filmwebEnabled = false) shouldBe Seq(
+    AlertingWiring.alerters(resolved(tokenOnly), filmweb = models.FilmwebPath.Absent) shouldBe Seq(
       EnvGatedFeature("filmweb_fallback", Seq(MissingSetting("KINOWO_FALLBACK_TG_CHAT_ID"))))
   }
 }

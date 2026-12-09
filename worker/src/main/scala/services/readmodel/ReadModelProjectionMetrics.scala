@@ -41,7 +41,7 @@ trait ReadModelProjectionMetrics {
   /** A prune sweep found `rows` venue rows whose film no longer lists the venue -- removals the
    *  change stream did not apply -- and pruned them, or `withheld` them all as over the cap
    *  (`ReadModelSweeper.unlistedPruneCap`). Zero is the healthy reading. */
-  def recordUnlistedVenues(rows: Int, withheld: Boolean): Unit
+  def recordUnlistedVenues(rows: Int, fate: ReadModelProjectionMetrics.UnlistedFate): Unit
 
   /** One `ReadModelProjection.projectAll` ran for a source row. Fed from
    *  [[ReadModelProjector.project]]; `..._calls_total` is how many rows were projected.
@@ -86,7 +86,7 @@ trait ReadModelProjectionMetrics {
    *  `trigger=stream`: the sweeps re-project rows this process has mostly never cached (the
    *  content check reaches each row once a day, the worker restarts on every deploy), so they
    *  recompute by construction. */
-  def recordMetadataProjection(trigger: ReadModelProjectionMetrics.ProjectTrigger, reused: Boolean): Unit
+  def recordMetadataProjection(trigger: ReadModelProjectionMetrics.ProjectTrigger, outcome: ReadModelProjectionMetrics.MetadataOutcome): Unit
 
   /** One projection's screenings half: how many venues' rows it REBUILT (the venue's slots
    *  moved since its row was written, or this process never wrote it) and how many it
@@ -99,7 +99,7 @@ trait ReadModelProjectionMetrics {
    *  document — the deletes/re-keys the change stream can't deliver. (Only the prune
    *  is metered now; the full re-projection was retired, and with it its did_work
    *  gate.) `kind` is always `prune`; the label is kept for metric-shape stability. */
-  def recordReconcileSweep(kind: String, didWork: Boolean): Unit
+  def recordReconcileSweep(kind: String, work: ReadModelProjectionMetrics.SweepWork): Unit
 
   /** One prune sweep re-projected `rows` source rows written AFTER the `movies` change-stream
    *  cursor's last delivered event — the catch-up for a cursor that is open and silent. Zero
@@ -170,7 +170,20 @@ object ReadModelProjectionMetrics {
     case Reproject   extends ProjectTrigger("reproject")
   }
   /** `outcome` label values for the metadata-projection counter. */
-  object MetadataOutcome { val Reused = "reused"; val Recomputed = "recomputed" }
+  enum MetadataOutcome(val label: String) {
+    case Reused     extends MetadataOutcome("reused")
+    case Recomputed extends MetadataOutcome("recomputed")
+  }
+  /** `kind` label values for the unlisted-venue counter: the rows a sweep found, held back as over the cap or pruned. */
+  enum UnlistedFate(val label: String) {
+    case Withheld extends UnlistedFate("withheld")
+    case Pruned   extends UnlistedFate("pruned")
+  }
+  /** Whether a reconcile sweep changed anything (the counter's `did_work` label). */
+  enum SweepWork(val label: String) {
+    case DidWork extends SweepWork("true")
+    case Idle    extends SweepWork("false")
+  }
   object VenueOutcome { val Rebuilt = "rebuilt"; val Reused = "reused" }
   /** The parts of a card a rewrite can move, each a group of fields that change together. */
   object CardPart {
@@ -190,7 +203,7 @@ object ReadModelProjectionMetrics {
   val PruneReasons:  Seq[String]  = Seq(PruneReason.RowGone, PruneReason.VariantGone)
   val RetireReasons: Seq[String]  = Seq(RetireReason.VariantGone, RetireReason.RowDeleted, RetireReason.RowUnready)
   val HealTriggers: Seq[String]   = Seq(HealTrigger.Sweep, HealTrigger.Boot, HealTrigger.Refile)
-  val MetadataOutcomes: Seq[String] = Seq(MetadataOutcome.Reused, MetadataOutcome.Recomputed)
+  val MetadataOutcomes: Seq[String] = MetadataOutcome.values.toSeq.map(_.label)
   val VenueOutcomes: Seq[String] = Seq(VenueOutcome.Rebuilt, VenueOutcome.Reused)
   val CardParts: Seq[String] = Seq(CardPart.Title, CardPart.Poster, CardPart.Facts, CardPart.Synopsis,
     CardPart.SynopsisByCity, CardPart.Ratings, CardPart.Trailers, CardPart.AgeRating, CardPart.ShareCard)
@@ -210,12 +223,12 @@ object ReadModelProjectionMetrics {
     def recordFilmPruned(reason: String, count: Int): Unit        = ()
     def recordCardRetired(reason: String): Unit                   = ()
     def recordDrift(cause: String, documents: Int): Unit          = ()
-    def recordUnlistedVenues(rows: Int, withheld: Boolean): Unit  = ()
+    def recordUnlistedVenues(rows: Int, fate: ReadModelProjectionMetrics.UnlistedFate): Unit  = ()
     def recordProject(trigger: ReadModelProjectionMetrics.ProjectTrigger, wallSeconds: Double, cpuSeconds: Double): Unit = ()
     def recordWriteBurst(trigger: ReadModelProjectionMetrics.ProjectTrigger, seconds: Double): Unit = ()
-    def recordMetadataProjection(trigger: ReadModelProjectionMetrics.ProjectTrigger, reused: Boolean): Unit = ()
+    def recordMetadataProjection(trigger: ReadModelProjectionMetrics.ProjectTrigger, outcome: ReadModelProjectionMetrics.MetadataOutcome): Unit = ()
     def recordVenueProjection(rebuilt: Int, reused: Int): Unit     = ()
-    def recordReconcileSweep(kind: String, didWork: Boolean): Unit = ()
+    def recordReconcileSweep(kind: String, work: ReadModelProjectionMetrics.SweepWork): Unit = ()
     def recordCatchUp(rows: Int): Unit                              = ()
     def recordHeal(trigger: String, rows: Int): Unit                = ()
     def recordCardWrite(changed: Set[String]): Unit                 = ()

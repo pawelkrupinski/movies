@@ -1,14 +1,14 @@
 package services
 
-/** The write side of /uptime: what a process that only RECORDS outcomes needs — the scrapers,
- *  the monitored HTTP chain, the venue-page readers, the image-load beacon. Each call mutates the
- *  current 15-minute bucket of `service`; persisting it is the implementation's business
- *  ([[UptimeMonitor]] batches it into one Mongo write per flush). */
 /** Whether a successful cinema scrape held screenings but none in the near term. */
 enum ListingThinness {
   case Ordinary, Thin
 }
 
+/** The write side of /uptime: what a process that only RECORDS outcomes needs — the scrapers,
+ *  the monitored HTTP chain, the venue-page readers, the image-load beacon. Each call mutates the
+ *  current 15-minute bucket of `service`; persisting it is the implementation's business
+ *  ([[UptimeMonitor]] batches it into one Mongo write per flush). */
 trait UptimeRecorder {
 
   /** A successful call that was not timed (a browser image-load event). */

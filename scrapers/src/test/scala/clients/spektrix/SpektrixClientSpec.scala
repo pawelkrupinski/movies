@@ -314,7 +314,7 @@ class SpektrixClientSpec extends AnyFlatSpec with Matchers with OptionValues wit
   private val onDec5 = LocalDate.of(2026, 12, 5)
 
   "A Spektrix client that is itself a cinema" should "take every event for a film, less the ticket products it sells beside them" in {
-    val tyneside = new SpektrixClient(new FakeHttpFetch("spektrix"), "tynesidecinema", UkRoster("TynesideNewcastle"), onDec5, wholeProgramme = true)
+    val tyneside = new SpektrixClient(new FakeHttpFetch("spektrix"), "tynesidecinema", UkRoster("TynesideNewcastle"), onDec5, programme = SpektrixClient.Programme.EveryEventAFilm)
       .fetch().map(cm => cm.movie.title -> cm).toMap
     tyneside.keySet shouldBe Set("Akira [2026]", "Die Hard [2026]", "Festive Afternoon Tea + Elf [2026]", "Hundreds of Beavers", "Met Opera: Samson et Dalila")
     tyneside.keySet should not contain "Name a Seat: Classic"

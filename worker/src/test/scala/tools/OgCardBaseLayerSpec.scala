@@ -30,7 +30,7 @@ class OgCardBaseLayerSpec extends AnyFlatSpec with Matchers {
     OgCardRenderer.renderBase(title, "2021 · Sci-Fi, Przygodowy", Some(poster()), "kinowo.net",
       Some("Reżyseria: Denis Villeneuve"), Some(synopsis))
   private def slot(title: String = "Diuna: Część pierwsza") =
-    OgCardRenderer.badgeSlot(title, "2021 · Sci-Fi, Przygodowy", hasPoster = true)
+    OgCardRenderer.badgeSlot(title, "2021 · Sci-Fi, Przygodowy", OgCardRenderer.CardLayout.WithPoster)
 
   private def roundTrip(img: BufferedImage): BufferedImage =
     ImageIO.read(new ByteArrayInputStream(OgCardRenderer.encodeBase(img)))

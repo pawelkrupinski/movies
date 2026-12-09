@@ -228,7 +228,7 @@ object FilmwebDiff {
       val cinema = scraper.cinema
       emit(s"… ${cinema.displayName}")
       val fwTry = completeListing(new FilmwebShowtimesClient(run.filmweb, fwIdByCinema(cinema), cinema).fetch())
-      run.filmwebPace.fetched(fwTry.isSuccess)
+      run.filmwebPace.fetched(fwTry)
       val r = resolutionByCinema(cinema)
       diffFor(cinema, r.filmwebId, r.source, ourResults(cinema), fwTry, run.now, run.windowEnd, run.titles)
     }
@@ -245,8 +245,8 @@ object FilmwebDiff {
     private val consecutiveFailures = new java.util.concurrent.atomic.AtomicInteger
     def intervalFor(url: String): Option[FiniteDuration] =
       Option.when(tools.UrlHost.of(url).exists(_.endsWith("filmweb.pl")))(filmwebInterval(consecutiveFailures.get))
-    def fetched(succeeded: Boolean): Unit =
-      if (succeeded) consecutiveFailures.set(0) else { consecutiveFailures.incrementAndGet(); () }
+    def fetched(fetch: scala.util.Try[?]): Unit =
+      if (fetch.isSuccess) consecutiveFailures.set(0) else { consecutiveFailures.incrementAndGet(); () }
   }
 
   private def emitSummaryAndDetail(run: Run, diffs: Seq[CinemaDiff]): Unit = {
