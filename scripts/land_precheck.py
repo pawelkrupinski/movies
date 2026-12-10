@@ -68,6 +68,9 @@ import tempfile
 from dataclasses import dataclass, replace
 from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
+# No bytecode of its own imports (scripts/lib): a precheck beside `run-script-tests` in one worktree left
+# scripts/lib/pre_push_hook/__pycache__, which that run's tree check named as a test's POLLUTE (as run-script-tests does itself).
+sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from processes import machine  # noqa: E402
 from cli import tool_cli  # noqa: E402

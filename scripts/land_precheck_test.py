@@ -533,5 +533,22 @@ class TreeVerdictTest(unittest.TestCase):
                           tree_verdict(None, clean), tree_verdict(clean, None)])
 
 
+class WritesNoBytecodeTest(unittest.TestCase):
+    def test_the_tool_leaves_no_pycache_in_the_checkout_beside_a_run_script_tests_run(self) -> None:
+        # run-script-tests' tree check reads a __pycache__ made by a concurrent precheck as a test's POLLUTE: the tool's own
+        # imports of scripts/lib write none. PYTHONPYCACHEPREFIX sends any bytecode the interpreter does write to a scratch
+        # directory, so the checkout is not touched by this test and the directory is empty exactly when none was written.
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as prefix:
+            env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
+            env["PYTHONPYCACHEPREFIX"] = prefix
+            subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "land_precheck.py"), "--help"],
+                           env=env, capture_output=True, check=False)
+            scripts = os.path.dirname(os.path.abspath(__file__)).lstrip(os.sep)  # the prefix mirrors a source's absolute path
+            written = [os.path.join(top, name) for top, _, names in os.walk(prefix) for name in names if scripts in top]
+            self.assertEqual([], written)
+
+
 if __name__ == "__main__":
     unittest.main()
