@@ -7,7 +7,7 @@ workflows, `hook` git hooks, `agentctl` ~/bin (scripts/tool-catalogue/agentctl-c
 CLAUDE.md or a .claude skill, `N tools` other tools; `by hand` is none of them. Class: the shell tool's
 migration class (MIGRATE / KEEP), `Python` for one already in Python.
 
-## Landing and CI (325)
+## Landing and CI (326)
 
 | Tool | Purpose | Run as | Called by | Self-test | Class |
 |---|---|---|---|---|---|
@@ -93,6 +93,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/ci-row-scope.sh` | Can this push move ci.yml's slow rows? Prints true when a changed path can change what they test | `scripts/ci/ci-row-scope.sh` | wf ci; skill identity-investigation; 2 tools | ci_row_scope_test.py | KEEP |
 | `scripts/ci/ci-timings` | Where CI's time goes across runs: report, trend, compare, collect | `scripts/ci/ci-timings` | wf alert-backtest, android, archive-recording +43; 8 tools | ci_timings_test.py | KEEP |
 | `scripts/ci/ci_http_calls.py` | What a CI job asked the outside world: its outbound calls per external service and outcome, as a | `scripts/ci/ci_http_calls.py` | wf country-convergence-leg; 1 tool | ci_http_calls_test.py | Python |
+| `scripts/ci/ci_junit.py` | A job's JUnit reports as metrics lines: totals, the slowest suites and tests (job_metrics.py's `tests`, `suite` and | `imported` | 1 tool | - | Python |
 | `scripts/ci/ci_machine.py` | THE MACHINE, for the scripts/ci tools that run in a sparse checkout (scripts/ci alone, no scripts/lib, so no | `imported` | 60 tools | - | Python |
 | `scripts/ci/ci_row_scope.py` | CAN THIS PUSH MOVE ci.yml's SLOW ROWS? Reads changed paths on stdin and prints `true` when one of them can change | `scripts/ci/ci_row_scope.py` | 1 tool | ci_row_scope_test.py | Python |
 | `scripts/ci/ci_timings.py` | Where a GitHub Actions run spent its time: every job and step, plus the `PhaseTimer` phases a | `python3 scripts/ci/ci_timings.py` | wf country-convergence-leg, identity-run; 8 tools | ci_timings_test.py | Python |
@@ -150,7 +151,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/ios-sim-destination.sh` | Print an xcodebuild -destination for an iPhone simulator this runner actually has | `scripts/ci/ios-sim-destination.sh` | wf ios, order-independence; 1 tool | ios-sim-destination-test.sh | KEEP |
 | `scripts/ci/jdk-pin.sh` | The pinned Temurin JDK build for <java-version> on this runner's platform, as GITHUB_OUTPUT lines (file, url, sha256, version, key | `scripts/ci/jdk-pin.sh` | 1 tool | jdk-pin-test.sh | KEEP |
 | `scripts/ci/jfr-every-jvm.sh` | Sourced by a profiled takes or drift row: every JVM the step starts from here on records JFR | `scripts/ci/jfr-every-jvm.sh` | wf country-convergence-leg; 2 tools | - | KEEP |
-| `scripts/ci/job_metrics.py` | A job's own measurements, written as JSON lines into its metrics file and uploaded as the job's `ci-metrics-*` | `python3 scripts/ci/job_metrics.py` | wf ci; 6 tools | job_metrics_test.py | Python |
+| `scripts/ci/job_metrics.py` | A job's own measurements, written as JSON lines into its metrics file and uploaded as the job's `ci-metrics-*` | `python3 scripts/ci/job_metrics.py` | wf ci; 7 tools | job_metrics_test.py | Python |
 | `scripts/ci/js_quality_ratchet.py` | The JS/TS quality ratchet (the pre-push jsquality check) | `scripts/ci/js_quality_ratchet.py` | hook pre-push; 6 tools | js_quality_ratchet_test.py | Python |
 | `scripts/ci/junit_failures.py` | The failed tests in JUnit XML, one per line: class <TAB> name, each once, in report order. | `scripts/ci/junit_failures.py` | 1 tool | junit_failures_test.py | Python |
 | `scripts/ci/jvm-offline-env.sh` | Environment lines (for GITHUB_ENV) under which no JVM of the job reaches the network, and sbt-guard does not retry a download | `scripts/ci/jvm-offline-env.sh` | 1 tool | - | KEEP |
@@ -227,7 +228,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/ci/runner_scheduling/readings.py` | The host's live readings (read_readings): its memory and ci.slice's, each class's slice's headroom and limit, bitcashier's | `imported` | skill identity-investigation; 20 tools | - | Python |
 | `scripts/ci/runner_scheduling/stops.py` | The idle runners a tick stops, pure (decide's first step): bitcashier saturated, past max_slots or memory short of | `imported` | wf convergence-bisect, convergence-fill, country-convergence-leg +5; hook pre-commit; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 61 tools | - | Python |
 | `scripts/ci/sbt-deps-resolve.sh` | Resolve every dependency of the sbt build once (`sbt update` over the root aggregate | `scripts/ci/sbt-deps-resolve.sh` | wf ci; 2 tools | sbt-deps-resolve-test.sh | KEEP |
-| `scripts/ci/sbt-guard/sbt` | The one way CI runs sbt: every sbt setup on CI puts this wrapper first on the PATH | `scripts/ci/sbt-guard/sbt` | wf ci, country-convergence-leg, country-fixture-artifact +20; hook lint-registry-missing, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 186 tools | - | KEEP |
+| `scripts/ci/sbt-guard/sbt` | The one way CI runs sbt: every sbt setup on CI puts this wrapper first on the PATH | `scripts/ci/sbt-guard/sbt` | wf ci, country-convergence-leg, country-fixture-artifact +20; hook lint-registry-missing, pre-push; skill CLAUDE.md, agent-ops, identity-investigation, regenerate-snapshots, test-layers; 187 tools | - | KEEP |
 | `scripts/ci/sbt-invalidate-exporters.sh` | Delete the compiled classes of every Scala source holding a wildcard export (`export X.*`, `export x.{a as _, *}`) | `scripts/ci/sbt-invalidate-exporters.sh` | skill CLAUDE.md; 2 tools | sbt-invalidate-exporters-test.sh | KEEP |
 | `scripts/ci/sbt-sources-key.sh` | The hash an sbt build cache is keyed by: the content of the sources a job compiles | `scripts/ci/sbt-sources-key.sh` | wf ci; 1 tool | sbt-sources-key-test.sh | KEEP |
 | `scripts/ci/sbt_guard.py` | The one way CI runs sbt: every sbt setup on CI puts this wrapper first on the PATH (scripts/ci/sbt-guard/sbt) | `scripts/ci/sbt_guard.py` | 2 tools | sbt_guard_test.py | Python |
@@ -322,7 +323,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/py-quality/imports.py` | THE PYTHON MODULE GRAPH (scripts/py-quality/report.py): which of the measured files each one imports, as | `imported` | wf identity-drift-debounce, identity-model-convergence; skill CLAUDE.md, identity-investigation, test-layers; 46 tools | - | Python |
 | `scripts/py-quality/migrated.py` | THE MIGRATED TOOLS (scripts/py-quality/report.py; the owner, 2026-11-23): the files of the shell-to-Python migration's | `imported` | hook pre-push; skill CLAUDE.md; 9 tools | - | Python |
 | `scripts/py-quality/pyright.py` | STRICT PYRIGHT, PINNED (scripts/py-quality/report.py's `pyright` and `pyright-other` rows): the type checker of scripts/py-quality's | `imported` | hook pre-push; skill CLAUDE.md; 9 tools | - | Python |
-| `scripts/py-quality/report.py` | THE PYTHON QUALITY REPORT (scripts/py-quality-report): the Scala and JS/TS code-quality measures (CLAUDE.md, "Code | `scripts/py-quality/report.py` | wf alert-backtest, android, ci +33; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 168 tools | report_test.py | Python |
+| `scripts/py-quality/report.py` | THE PYTHON QUALITY REPORT (scripts/py-quality-report): the Scala and JS/TS code-quality measures (CLAUDE.md, "Code | `scripts/py-quality/report.py` | wf alert-backtest, android, ci +33; hook pre-push; skill CLAUDE.md, agent-ops, identity-investigation, test-layers; 170 tools | report_test.py | Python |
 | `scripts/quality-report` | The code-quality report (CLAUDE.md, "Code quality ratchets"): the production code's method complexity, length and duplication (pmd cpd) | `scripts/quality-report` | wf quality-hotspots; hook pre-push; agentctl; skill CLAUDE.md, test-layers; 5 tools | - | KEEP |
 | `scripts/ratchet-diff` | The ratchet diff (CLAUDE.md, the coupling and code-quality ratchets): every frozen row that changed between two refs (a name for ratchet_diff_cli.py) | `scripts/ratchet-diff` | agentctl; skill CLAUDE.md, agent-ops; 8 tools | - | KEEP |
 | `scripts/ratchet-explain` | The ratchet explainer (CLAUDE.md, "Code quality ratchets"): why a Scala measure counts a row (a name for ratchet_explain.py) | `scripts/ratchet-explain` | skill CLAUDE.md, test-layers; 2 tools | ratchet_explain_test.py | - |

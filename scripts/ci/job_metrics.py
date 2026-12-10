@@ -25,6 +25,7 @@ measurable (`-Xlog:gc`, info level: one line per pause).
 Test: python3 scripts/ci/job_metrics_test.py
 """
 import glob
+import xml.etree.ElementTree as ElementTree
 import json
 import os
 import re
@@ -33,11 +34,14 @@ import sys
 import urllib.request
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple, TypedDict
 import ci_machine  # noqa: E402
-from ci_junit import junit  # noqa: E402,F401 -- the job's JUnit lines, read by finish
+from ci_junit import junit_lines  # noqa: E402
 
 Line = Dict[str, Any]   # one JSON line of the metrics file
 HERE = os.path.dirname(os.path.abspath(__file__))
 SAMPLE_SECONDS = 5
+JUNIT_GLOBS = ["target/test-reports/**/*.xml", "*/target/test-reports/**/*.xml",
+               "page-tests-playwright/**/junit*.xml", "page-tests-playwright/reports/**/*.xml",
+               "ios-localserver*.xml", "android/app/build/test-results/**/*.xml"]
 # Linux's /proc/stat counts USER_HZ ticks and Mach's host_statistics CPU ticks, both 100 a second.
 TICKS_PER_SECOND = 100
 GC_PAUSE = re.compile(r"^\[([0-9.]+)s\].*\bGC\(\d+\) (Pause .*?)\s*(?:(\d+)M->(\d+)M\((\d+)M\) )?([0-9.]+)ms\s*$")
@@ -270,7 +274,11 @@ def gc_figures(log_lines: List[str]) -> GcFigures:
 def gc_log_paths() -> List[str]:
     # The job's own GC logs (job-telemetry's JDK_JAVA_OPTIONS); a job's older /tmp/gc-*.log only when it has none,
     # since a JVM that writes both would count twice.
-    return sorted(glob.glob(os.path.join(gc_dir(), "gc-*.log"))) or sorted(glob.glob("/tmp/gc-*.log"))
+    return own_gc_logs() or sorted(glob.glob("/tmp/gc-*.log"))
+
+
+def own_gc_logs() -> List[str]:
+    return sorted(glob.glob(os.path.join(gc_dir(), "gc-*.log")))
 
 
 def readable_gc(path: str) -> Optional[GcFigures]:
@@ -299,6 +307,30 @@ def jvm_lines(logs: List[Tuple[str, Optional[GcFigures]]], commands: Mapping[str
 
 def jvms(commands: Mapping[str, str]) -> List[Line]:
     return jvm_lines([(path, readable_gc(path)) for path in gc_log_paths()], commands)
+
+
+def _glob(root: str, pattern: str) -> List[str]:
+    return glob.glob(os.path.join(root, pattern), recursive=True)
+
+
+def _report_paths(root: str) -> List[str]:
+    return sorted({path for pattern in JUNIT_GLOBS for path in _glob(root, pattern)})
+
+
+def _parsed_reports(paths: List[str]) -> List[Tuple[str, Any]]:
+    """(path, root element) of each JUnit report that parses."""
+    parsed: List[Tuple[str, Any]] = []
+    for path in paths:
+        try:
+            parsed.append((path, ElementTree.parse(path).getroot()))
+        except (ElementTree.ParseError, OSError):
+            continue
+    return parsed
+
+
+def junit(root: str = ".") -> List[Line]:
+    """Every JUnit report under the job's known report paths: totals, the slowest suites and tests."""
+    return junit_lines(_parsed_reports(_report_paths(root)))
 
 
 def psi_line(first: Optional[float], last: Optional[float], seconds: float) -> List[str]:
@@ -397,7 +429,7 @@ def publish_outputs(path: Optional[str]) -> None:
 def copy_gc_logs() -> None:
     target = os.path.join(os.path.dirname(metrics_file()), "gc")
     os.makedirs(target, exist_ok=True)
-    for path in glob.glob(os.path.join(gc_dir(), "gc-*.log")):
+    for path in own_gc_logs():
         with open(path, "rb") as source, open(os.path.join(target, os.path.basename(path)), "wb") as sink:
             sink.write(source.read())
 

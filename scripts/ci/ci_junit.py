@@ -1,15 +1,10 @@
 """A job's JUnit reports as metrics lines: totals, the slowest suites and tests (job_metrics.py's `tests`, `suite` and
 `test` lines). Pure over the parsed reports apart from the glob and the parse."""
-import glob
 import os
-import xml.etree.ElementTree as ElementTree
 from typing import Any, Dict, List, Set, Tuple
 
 Line = Dict[str, Any]
 TOP = 15
-JUNIT_GLOBS = ["target/test-reports/**/*.xml", "*/target/test-reports/**/*.xml",
-               "page-tests-playwright/**/junit*.xml", "page-tests-playwright/reports/**/*.xml",
-               "ios-localserver*.xml", "android/app/build/test-results/**/*.xml"]
 
 
 def _failed(case: Any) -> bool:
@@ -20,17 +15,6 @@ def _status(case: Any) -> str:
     if _failed(case):
         return "failed"
     return "skipped" if case.find("skipped") is not None else "passed"
-
-
-def _parsed_reports(paths: List[str]) -> List[Tuple[str, Any]]:
-    """(path, root element) of each JUnit report that parses."""
-    parsed: List[Tuple[str, Any]] = []
-    for path in paths:
-        try:
-            parsed.append((path, ElementTree.parse(path).getroot()))
-        except (ElementTree.ParseError, OSError):
-            continue
-    return parsed
 
 
 def _suites_in(root: Any) -> List[Any]:
@@ -51,14 +35,6 @@ def _suite_seconds(suite: Any, cases: List[Any]) -> float:
 def _test_line(name: str, case: Any) -> Line:
     return {"kind": "test", "suite": name[:200], "test": (case.get("name") or "")[:200],
             "time_s": round(float(case.get("time") or 0), 3), "status": _status(case)}
-
-
-def _glob(root: str, pattern: str) -> List[str]:
-    return glob.glob(os.path.join(root, pattern), recursive=True)
-
-
-def _report_paths(root: str) -> List[str]:
-    return sorted({path for pattern in JUNIT_GLOBS for path in _glob(root, pattern)})
 
 
 def _unseen_suites(reports: List[Tuple[str, Any]]) -> List[Tuple[str, List[Any], Any]]:
@@ -91,9 +67,8 @@ def _slowest(suites: List[Line], tests: List[Line]) -> List[Line]:
     return sorted(suites, key=lambda s: -s["time_s"])[:TOP] + slow_tests + [t for t in failed_tests if t not in slow_tests]
 
 
-def junit(root: str = ".") -> List[Line]:
-    """Every JUnit report under the job's known report paths: totals, the slowest suites and tests."""
-    reports = _parsed_reports(_report_paths(root))
+def junit_lines(reports: List[Tuple[str, Any]]) -> List[Line]:
+    """The `tests` line, the slowest suites and tests of the parsed (path, root element) reports; none for no reports."""
     if not reports:
         return []
     found = _unseen_suites(reports)
