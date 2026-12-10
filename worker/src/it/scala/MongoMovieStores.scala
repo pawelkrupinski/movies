@@ -21,7 +21,7 @@ object MongoMovieStores {
   /** The side collections of a migrated film, and the repository reading its slots from them (`split`), over one database. */
   final case class SplitStores(screenings: MongoScreeningsRepository, slots: MongoSlotsRepository, split: MongoMovieRepository & services.movies.MongoMovieChangeFeed)
 
-  def split(db: MongoDatabase, clock: java.time.Clock = java.time.Clock.systemUTC()): SplitStores = {
+  def split(db: MongoDatabase, clock: java.time.Clock): SplitStores = {
     val (scr, slotsStore) = (screenings(db), slots(db))
     SplitStores(scr, slotsStore, MongoMovies.watched(sources(db, clock, screenings = Some(scr), slots = Some(slotsStore))))
   }
