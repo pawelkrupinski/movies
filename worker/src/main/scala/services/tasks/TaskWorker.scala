@@ -177,11 +177,9 @@ class TaskWorker(
 
   /** One claim: how it ended, a failure of the queue counting as idle (logged). */
   private def poll(workerId: WorkerId): PollResult =
-    try claimAndRun(workerId)
-    catch {
-      case NonFatal(e) =>
-        logger.warn(s"task worker $workerId: the queue failed, parking until the next ring: $e"); PollResult.Idle
-    }
+    Try(claimAndRun(workerId)).recover { case NonFatal(e) =>
+      logger.warn(s"task worker $workerId: the queue failed, parking until the next ring: $e"); PollResult.Idle
+    }.fold(throw _, identity)
 
   /** What the slot does after a claim ended as `result`. */
   private def pause(result: PollResult, since: Long): Unit = result match {
