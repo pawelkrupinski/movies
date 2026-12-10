@@ -16,6 +16,7 @@ from typing import List, Sequence
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 DETAIL_LINES = 40
 CLUE_LINES = 20
+FALLBACK_LINES = 3
 # `COMPLEXITY GREW past x:`, `PYTHON QUALITY PAST A LIMIT where ...`, `THE FALL LOCK ...`: two upper-case words to start
 HEADING = re.compile(r"^(?:[A-Z]{2,}(?: [A-Z]{2,})+)\b")
 ITEM = re.compile(r"^- (.+)$")
@@ -130,11 +131,15 @@ def refusal_detail(text: str) -> str:
     its lines less the hook's chatter and the rows that passed; the last DETAIL_LINES at most (the first of them are the
     reason)."""
     text = plain(text)
-    refused = ratchet_refusals(text.splitlines()) + sbt_failures(text)
+    entries = ratchet_refusals(text.splitlines())
+    # an entry says why it failed even when its reason reads like a passing row (`...: within its rule now: strike its
+    # exemption`): only the chatter filter applies to it, the passing-row filter to the leftover lines alone
+    refused = [line for line in entries + sbt_failures(text) if not CHATTER.search(line.strip())]
     if not refused:
-        refused = text.splitlines()
-    kept = [line for line in refused if not (CHATTER.search(line.strip()) or PASSING.search(line))]
-    return "\n".join(failed_checks(text) + kept[:DETAIL_LINES]) + "\n"
+        refused = [line for line in text.splitlines() if not (CHATTER.search(line.strip()) or PASSING.search(line))]
+    if not refused:  # a reason is never empty: the log's own last lines
+        refused = [line for line in text.splitlines() if line.strip()][-FALLBACK_LINES:]
+    return "\n".join(failed_checks(text) + refused[:DETAIL_LINES]) + "\n"
 
 
 def failed_checks(text: str) -> List[str]:

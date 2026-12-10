@@ -39,6 +39,20 @@ class RefusalDetailTest(unittest.TestCase):
             "MIXED FELL BELOW test/resources/scala-mixed-baseline.tsv, UNRECORDED (2 rows): lock the fall in: "
             "mixed worker/C.scala:C.wanted 4 -> within the limit"], lines)
 
+    def test_an_exceptions_table_refusal_whose_reason_reads_like_a_passing_row_is_kept(self) -> None:
+        log = ("! pre-push sbt FAILED (19s)\n"
+               "THE SCALA EXCEPTIONS of test/resources/scala-mixed-exceptions.tsv do not hold:\n"
+               "  - parameters web/src/main/scala/controllers/DebugCountries.scala:DebugStack.this: within its rule now "
+               "(or gone): strike its exemption\n")
+        self.assertEqual(["failed checks: sbt",
+                          "THE SCALA EXCEPTIONS of test/resources/scala-mixed-exceptions.tsv do not hold: parameters "
+                          "web/src/main/scala/controllers/DebugCountries.scala:DebugStack.this: within its rule now "
+                          "(or gone): strike its exemption"], r.refusal_detail(log).splitlines())
+
+    def test_when_nothing_survives_the_filter_the_last_lines_are_the_reason(self) -> None:
+        log = "x: within a\nsomething: within b\n\nthird: within c\nfourth: within d\n"
+        self.assertEqual("something: within b\nthird: within c\nfourth: within d\n", r.refusal_detail(log))
+
     def test_the_checks_that_failed_are_named_first_once_each_in_order(self) -> None:
         log = ("! pre-push designrules FAILED (2s)\nCOMPLEXITY GREW past x:\n  - a 1\n"
                "\x1b[33m! pre-push\x1b[0m catalogue FAILED (1s)\n! pre-push designrules FAILED (3s)\n")
