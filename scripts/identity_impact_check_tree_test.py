@@ -6,8 +6,8 @@ import os
 import sys
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(HERE, "ci"), os.path.join(HERE, "lib")]
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import identity_impact_check  # noqa: E402,F401  (puts scripts/ci and scripts/lib on the path)
 import identity_impact_check_tree as tree  # noqa: E402
 
 PASSING = b'<?xml version="1.0" encoding="UTF-8"?><testsuite name="a.Passing" failures="0" errors="0"/>'
