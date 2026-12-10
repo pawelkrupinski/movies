@@ -1,18 +1,11 @@
 package services.readmodel
 
-import models.{ResolvedMovie, ResolvedRatings}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 class FilmTitlesSpec extends AnyFlatSpec with Matchers {
 
-  private def movie(id: String, title: String, year: Option[Int]): ResolvedMovie =
-    ResolvedMovie(
-      _id = id, title = title, originalTitle = None, posterUrl = None, fallbackPosterUrls = Seq.empty,
-      runtimeMinutes = None, releaseYear = year, genres = Seq.empty, countries = Seq.empty,
-      directors = Seq.empty, cast = Seq.empty, synopsis = None, trailerUrls = Seq.empty,
-      ratings = ResolvedRatings(None, None, None, "", None, "", None, ""), weightedRating = 0.0
-    )
+  private def movie(id: String, title: String, year: Option[Int]) = BareResolvedMovie.of(id, title, year)
 
   private val rocky      = movie("rocky2|1979", "Rocky 2", Some(1979))
   private val invite     = movie("zaproszenie|2026", "Zaproszenie", Some(2026))
