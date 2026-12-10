@@ -138,8 +138,10 @@ object PosterAnswerStore {
     cap < PosterEvidence.FilmPosters && hashesOf(d).sizeIs >= cap
   }
 
+  /** Each hash is filed as an Int64, and read as whatever number it comes back as: a copy through plain JSON (a recording's
+   *  capture of prod's answers) hands a small one back as an Int32 -- a flat poster's hash is 0. */
   private def hashesOf(d: BsonDocument): Seq[PosterHash] =
-    BsonFields.elementsOf(d, "hashes").map(v => PosterHash(v.asInt64.getValue))
+    BsonFields.elementsOf(d, "hashes").map(v => PosterHash(v.asNumber.longValue))
 }
 
 /** A poster hashed: where it was read from — a venue's URL, a TMDB film poster's path — and its hash. */

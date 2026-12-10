@@ -3,7 +3,9 @@ package tools
 import org.bson.{BsonDocument, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identity.vocabulary.{Pin, PinClaim}
+import services.agreementasks.{HashedPoster, PosterAnswerStore}
+import services.identity.vocabulary.{Answer, Pin, PinClaim, PosterHash, PosterQuestion}
+import services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
 import models.{ListingKey, TmdbId}
 
 import java.time.Instant
@@ -30,5 +32,16 @@ class ProdIdentityInputsSpec extends AnyFlatSpec with Matchers with ScratchDirec
     ProdIdentityInputs.write(root, "pl", ProdIdentityInputs.Captured(Nil, Map.empty))
     ProdIdentityInputs.readFrom(root, "de") shouldBe None
     ProdIdentityInputs.readFrom(root, "pl") shouldBe Some(ProdIdentityInputs.Captured(Nil, Map.empty))
+  }
+
+  // Identity live drift #88: the UK's film 1182440 has a flat poster, whose hash is 0, and the recording's JSON read it back an Int32
+  "a poster's hash" should "be read off a recording as it was filed, however small" in {
+    val (root, film, hashes) = (tempDirectory("recording"), TmdbId(1182440), Seq(PosterHash(2797662422043282988L), PosterHash(0L), PosterHash(-1L)))
+    def store(docs: InMemoryTmdbDocuments) = new PosterAnswerStore(new FamilyAnswerStore(docs, SpecClock.Pinned), SpecClock.Pinned)
+    val (prod, read) = (new InMemoryTmdbDocuments, new InMemoryTmdbDocuments)
+    store(prod).file(PosterQuestion.Film(film), hashes.map(HashedPoster("/poster.jpg", _)))
+    ProdIdentityInputs.write(root, "uk", ProdIdentityInputs.Captured(Nil, prod.get(TmdbKind.Family, Seq("poster|film|1182440"))))
+    read.put(TmdbKind.Family, ProdIdentityInputs.readFrom(root, "uk").toSeq.flatMap(_.families))
+    store(read).film(film) shouldBe Answer.Known(hashes)
   }
 }
