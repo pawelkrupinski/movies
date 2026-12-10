@@ -105,6 +105,21 @@ kill -TERM "$wrapper"
 wait_until "the wrapper ended after the grace" '! kill -0 "$wrapper" 2>/dev/null'
 check "a step ignoring TERM is killed after the grace, the wrapper ending with it" "gone:gone" \
   "$(alive "$wrapper"):$(alive "$(cat "$work/stubborn")")"
+check "...and no record is left" "0" "$(records)"
+
+# 6. A signal that lands just as the step starts, before the wrapper has noted its pid, still ends the step: the wrapper
+# used to die of it, leaving the step running (Tool self-tests #989). The DEBUG trap sends it at exactly that command.
+early="$work/step-early.sh"
+{
+  printf '%s\n' 'set -T' "trap 'if [ \"\$BASH_COMMAND\" = \"_bounded_pid=\\\$!\" ]; then kill -TERM \$\$; fi' DEBUG"
+  printf '. %q\n' "$REPO_ROOT/scripts/ci/bounded-step.sh"
+  printf '%s\n' "trap '' TERM; while :; do sleep 100; done"
+} > "$early"
+BOUNDED_STEP_GRACE=1 bash --noprofile --norc -eo pipefail "$early" > /dev/null 2>&1
+check "a signal landing as the step starts ends the wrapper as signalled" "yes" "$([ "$?" -gt 128 ] && echo yes || echo no)"
+wait_until "nothing of the step runs on" '! pgrep -f "$early" > /dev/null'
+check "...ends the step too" "gone" "$(pgrep -f "$early" > /dev/null && echo alive || echo gone)"
+check "...and leaves no record" "0" "$(records)"
 
 check "nothing recorded: the reap exits 0" "0" "$(bash "$REPO_ROOT/scripts/ci/bounded-step.sh" --reap > /dev/null 2>&1; echo $?)"
 check "an unknown argument is a usage error" "2" "$(bash "$REPO_ROOT/scripts/ci/bounded-step.sh" --nope > /dev/null 2>&1; echo $?)"
