@@ -38,6 +38,19 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
   private val model   = ModelResolution.of(ResolverDecision(Seq(listing.key), Some(1001), 0.9, ResolverDecision.Basis.OwnMatch, Seq("own match 1001"))())
   private def listingOf: models.ListingKey => Option[Listing] = Map(listing.key -> listing).get
 
+  /** [[hasPoster]], each read told to `onRead`. */
+  private def countingReads(onRead: () => Unit): PosterAnswers = new PosterAnswers {
+    def venue(url: String): Answer[Option[PosterHash]] = { onRead(); hasPoster.venue(url) }
+    def film(tmdbId: Int): Answer[Seq[PosterHash]]     = { onRead(); hasPoster.film(tmdbId) }
+  }
+
+  /** The model re-resolves the family the record was filed for: a new decision object, the same take, nothing filed; the stage corrects it to 1002. */
+  private def assertCorrectedAfterReResolve(stage: AgreementStage): Unit = {
+    val again = model.copy(decisions = model.decisions.map(d => d.copy()(d.trace)))
+    val taken = stage.apply(again, listingOf, version = 1).decisions.head
+    (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Corrected, Some(1002)))
+  }
+
   private val has = SourceRecord(Film("Lalka", None, Seq("The Doll"), Some(1968), Some(159), Some(Seq("Wojciech Has")), None, None), Map("tmdb" -> "1002"))
   /** IMDb and Wikidata take Has's film; the rest find nothing. */
   private def takingHas = silent ++ Seq(VoterFamily.Imdb, VoterFamily.Wiki).map(family => family -> new HeldFamilyAnswers(family, Map("x" -> has)))
@@ -165,9 +178,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     decided(s).basis shouldBe ResolverDecision.Basis.OwnMatch
     answered = true
     // the model re-resolves the family the record was filed for: a new decision object, the same take, nothing filed
-    val again = model.copy(decisions = model.decisions.map(d => d.copy()(d.trace)))
-    val taken = s.apply(again, listingOf, version = 1).decisions.head
-    (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Corrected, Some(1002)))
+    assertCorrectedAfterReResolve(s)
   }
 
   it should "decide again once TMDB answers the title searches whose films a venue poster is read against" in {
@@ -180,9 +191,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     val s = stageOf(takingHas, lookups, new InMemoryAgreementVerdicts, changes = _ => Some(Set.empty), posters = hasPoster, tmdb = Some(lookups))
     decided(s).basis shouldBe ResolverDecision.Basis.OwnMatch
     answered = true
-    val again = model.copy(decisions = model.decisions.map(d => d.copy()(d.trace)))
-    val taken = s.apply(again, listingOf, version = 1).decisions.head
-    (taken.basis, taken.film) shouldBe ((ResolverDecision.Basis.Corrected, Some(1002)))
+    assertCorrectedAfterReResolve(s)
   }
 
   it should "be trusted as stored after a restart, reading no answer, and read at its first apply whatever the budget" in {
@@ -192,10 +201,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
       stageOf(takingHas, table(), verdicts, changes = _ => Some(Set.empty), posters = posters, tmdb = Some(table()), correctionsPerApply = perApply)
     decided(stageOver(hasPoster)).basis shouldBe ResolverDecision.Basis.Corrected
     var read = 0
-    val counting = new PosterAnswers {
-      def venue(url: String): Answer[Option[PosterHash]] = { read += 1; hasPoster.venue(url) }
-      def film(tmdbId: Int): Answer[Seq[PosterHash]]     = { read += 1; hasPoster.film(tmdbId) }
-    }
+    val counting = countingReads(() => read += 1)
     decided(stageOver(counting)).basis shouldBe ResolverDecision.Basis.Corrected
     read shouldBe 0
     // a take never read is read with the apply's budget spent: served as the model took it meanwhile, it was corrected
@@ -307,10 +313,7 @@ class AgreementCorrectionSpec extends AnyFlatSpec with Matchers {
     val verdicts = new InMemoryAgreementVerdicts
     val filed    = scala.collection.mutable.Set.empty[String]
     var read     = 0
-    val counting = new PosterAnswers {
-      def venue(url: String): Answer[Option[PosterHash]] = { read += 1; hasPoster.venue(url) }
-      def film(tmdbId: Int): Answer[Seq[PosterHash]]     = { read += 1; hasPoster.film(tmdbId) }
-    }
+    val counting = countingReads(() => read += 1)
     val s = stageOf(takingHas, table(), verdicts, changes = _ => Some(filed.toSet), posters = counting, tmdb = Some(table()), correctionsPerApply = 0)
     val fresh = stageOf(takingHas, table(), verdicts, posters = hasPoster, tmdb = Some(table()))
     decided(fresh).basis shouldBe ResolverDecision.Basis.Corrected

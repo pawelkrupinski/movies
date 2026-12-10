@@ -45,6 +45,38 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   private val repository = MongoMovies.watched(
     MongoMovieStores.sources(specDb, java.time.Clock.systemUTC()))
 
+  /** The film `imdb` is watched for: its dispatches counted, `warmed` released by the first, and the watch handle (open or the case fails). */
+  private final case class Watching(dispatched: java.util.concurrent.atomic.AtomicInteger, warmed: java.util.concurrent.CountDownLatch, handle: Option[AutoCloseable])
+  private def watchingDispatchesOf(repo: services.movies.MovieChangeFeed, imdb: String): Watching = {
+    val dispatched = new java.util.concurrent.atomic.AtomicInteger(0)
+    val warmed     = new java.util.concurrent.CountDownLatch(1)
+    // MATCHED BY imdbId, NOT BY id: a dispatched record's id is RE-DERIVED from the stitched slots (`stitchRow`), so a film
+    // whose slots carry their own title part arrives under another id than it was written under, and an id match counts
+    // nothing. `imdbId` is the stable handle.
+    val handle = repo.watchChanges(r => if (r.record.imdbId.contains(imdb)) { dispatched.incrementAndGet(); warmed.countDown() }, _ => ())
+    handle should not be empty
+    Watching(dispatched, warmed, handle)
+  }
+
+  /** A warm-up write to `film`'s screenings in a FRESH HOUR EVERY PASS: each is a real change, so each owes an event and the loop converges. */
+  private def warmUpWrite(screenings: services.movies.ScreeningsRepository, film: models.FilmId): Int => Unit = pass =>
+    screenings.upsertSlot(film, "Warm␟c", ListedShowtimes(Seq(Showtime(java.time.LocalDateTime.of(2099, 1, 1, pass % 23 + 1, 0), None)), None), _root_.tools.SpecClock.PinnedInstant)
+
+  /** [[warmUpWrite]] for the Multikino slot "W" of `film`, the pass's hour shown by `at`. */
+  private def warmUpSlot(screenings: services.movies.ScreeningsRepository, film: models.FilmId, at: Int => Seq[Showtime]): Int => Unit = pass =>
+    screenings.upsertSlot(film, "Multikino␟W", ListedShowtimes(at(pass % 23 + 1), None), _root_.tools.SpecClock.PinnedInstant)
+
+  /** `record` with Helios Ostrów Wlkp.'s slot — its displayName holds a dot — added under `title`. */
+  private def withHeliosSynopsis(record: MovieRecord, title: String): MovieRecord =
+    record.copy(data = record.data + (HeliosOstrowWlkp -> SourceData(title = Some(title), synopsis = Some("from Ostrów"))))
+
+  /** The stored film `imdbId` kept the rating another writer's refresh landed in between (8.8), and the slot change landed over it. */
+  private def assertRefreshedRatingKeptAndSlotLanded(imdbId: String): Unit = {
+    val e = repository.findAll().find(_.record.imdbId.contains(imdbId)).getOrElse(fail("film gone")).record
+    e.imdbRating shouldBe Some(8.8)
+    e.cinemaData.get(HeliosOstrowWlkp).flatMap(_.synopsis) shouldBe Some("from Ostrów")
+  }
+
   /** Poll `accounted` until it reaches `target` or `budgetMs` elapses — a named,
    *  self-documenting call at the two coalescing settle-loops that share this shape,
    *  over the one shared poll primitive (`Eventually.poll`) rather than each rolling
@@ -555,9 +587,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         // rewrites too, and an infinite loop the moment it stopped. Each pass is now a real
         // change, so each has an event owed and the loop can actually converge.
         awaitStreamLive("a warm-up event, so nothing below is testing resumption",
-                        gotWarm.await(SpecTimeouts.Pace.toMillis, TimeUnit.MILLISECONDS)) { pass =>
-          repo1.upsertSlot(filmWarm, "Multikino␟W", ListedShowtimes(at(pass % 23 + 1), None), _root_.tools.SpecClock.PinnedInstant)
-        }
+                        gotWarm.await(SpecTimeouts.Pace.toMillis, TimeUnit.MILLISECONDS)) (warmUpSlot(repo1, filmWarm, at))
 
         repo1.upsertSlot(filmA, "Multikino␟A", ListedShowtimes(at(10), None), _root_.tools.SpecClock.PinnedInstant)
         gotA.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
@@ -599,9 +629,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       val handle1  = repo1.watchApplied { (fid, applied) => if (fid == filmWarm) gotWarm.countDown(); applied() }
       handle1 shouldBe defined
       try {
-        awaitStreamLive("a warm-up event", gotWarm.await(SpecTimeouts.Pace.toMillis, TimeUnit.MILLISECONDS)) { pass =>
-          repo1.upsertSlot(filmWarm, "Multikino␟W", ListedShowtimes(at(pass % 23 + 1), None), _root_.tools.SpecClock.PinnedInstant)
-        }
+        awaitStreamLive("a warm-up event", gotWarm.await(SpecTimeouts.Pace.toMillis, TimeUnit.MILLISECONDS)) (warmUpSlot(repo1, filmWarm, at))
         handle1.foreach(_.close()) // token persisted at "just after the warm-up"
       } finally repo1.close()
 
@@ -744,8 +772,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   // assertion below to fail, the apply thread would have to complete 80 stitch reads in
   // less time than 80 sequential writes on the same connection took to land.
   it should "coalesce a burst of slot changes on one film into far fewer re-projections" in {
-    import java.util.concurrent.{CountDownLatch, TimeUnit}
-    import java.util.concurrent.atomic.AtomicInteger
+    import java.util.concurrent.TimeUnit
     import java.time.LocalDateTime
 
     val db     = specDb
@@ -761,15 +788,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val Burst  = 80
     val Imdb   = "tt0000301"
 
-    val dispatched = new AtomicInteger(0)
-    val warmed     = new CountDownLatch(1)
-    // MATCHED BY imdbId, NOT BY id. The dispatched record's id is RE-DERIVED from the stitched
-    // slots (`stitchRow`), and this burst attaches 80 slots whose wire keys carry their own
-    // title part — so the film arrives under a different id than the one it was written under,
-    // and an id match silently counts nothing. `imdbId` is the stable handle.
-    val handle = repo.watchChanges(
-      r => if (r.record.imdbId.contains(Imdb)) { dispatched.incrementAndGet(); warmed.countDown() },
-      _ => ())
+    val Watching(dispatched, warmed, handle) = watchingDispatchesOf(repo, Imdb)
     handle should not be empty
     try {
       // The film has to EXIST for the apply's `findById` to fan anything out, and the stream
@@ -777,9 +796,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       repo.upsert(title, year, MovieRecord(imdbId = Some(Imdb)))
       awaitStreamLive("a warm-up event, so a low projection count below would mean nothing " +
                       "was arriving rather than that it was being coalesced",
-                      warmed.await(SpecTimeouts.Pace.toMillis, TimeUnit.MILLISECONDS)) { pass =>
-        scr.upsertSlot(FilmId(id), "Warm␟c", ListedShowtimes(Seq(Showtime(LocalDateTime.of(2099, 1, 1, pass % 23 + 1, 0), None)), None), _root_.tools.SpecClock.PinnedInstant)
-      }
+                      warmed.await(SpecTimeouts.Pace.toMillis, TimeUnit.MILLISECONDS)) (warmUpWrite(scr, FilmId(id)))
       dispatched.set(0); sink.reset()
 
       // THE BURST: one film, 80 different venues, every one a genuine change.
@@ -838,8 +855,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   // `dropCinemaSlots`/`putIfPresent` calls, so driving it directly here (below the cache)
   // exercises the same write shape production makes.
   it should "coalesce a movies retainedSynopses write with the screenings delete it causes, onto one re-projection" in {
-    import java.util.concurrent.{CountDownLatch, TimeUnit}
-    import java.util.concurrent.atomic.AtomicInteger
+    import java.util.concurrent.TimeUnit
     import java.time.LocalDateTime
 
     val db            = specDb
@@ -862,11 +878,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       KinoMuza, KinoPalacowe, CinemaCityPoznanPlaza, Rialto, CinemaCityWroclavia, CinemaCityKorona)
     val Dropped = droppedCinemas.size
 
-    val dispatched = new AtomicInteger(0)
-    val warmed     = new CountDownLatch(1)
-    val handle = repo.watchChanges(
-      r => if (r.record.imdbId.contains(Imdb)) { dispatched.incrementAndGet(); warmed.countDown() },
-      _ => ())
+    val Watching(dispatched, warmed, handle) = watchingDispatchesOf(repo, Imdb)
     handle should not be empty
     try {
       def slotOf(c: Source, hour: Int) = c -> SourceData(title = Some(title), synopsis = Some(s"${c.displayName}'s synopsis"),
@@ -876,9 +888,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       repo.upsert(title, year, before)
       awaitStreamLive("a warm-up event, so a low dispatch count below would mean nothing was arriving " +
                       "rather than that it was being coalesced",
-                      warmed.await(SpecTimeouts.Pace.toMillis, TimeUnit.MILLISECONDS)) { pass =>
-        scr.upsertSlot(FilmId(id), "Warm␟c", ListedShowtimes(Seq(Showtime(LocalDateTime.of(2099, 1, 1, pass % 23 + 1, 0), None)), None), _root_.tools.SpecClock.PinnedInstant)
-      }
+                      warmed.await(SpecTimeouts.Pace.toMillis, TimeUnit.MILLISECONDS)) (warmUpWrite(scr, FilmId(id)))
       // Drain any trailing warm-up deliveries still in flight: the warm-up loop issues a new
       // write on EVERY pass until the first one's dispatch lands, so several of its writes can
       // still be propagating when the latch fires. Wait for the dispatch count to stop moving
@@ -1093,8 +1103,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       imdbId = Some("tt0000004"),
       data   = Map[Source, SourceData](Multikino -> SourceData(title = Some("Dotted"))))
     repository.upsert(title, year, before) // create the row
-    val after = before.copy(data = before.data +
-      (HeliosOstrowWlkp -> SourceData(title = Some("Dotted"), synopsis = Some("from Ostrów"))))
+    val after = withHeliosSynopsis(before, "Dotted")
 
     repository.updateIfPresent(title, year, before, after) shouldBe true
 
@@ -1120,8 +1129,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     // The scrape tick's cache row lost the rating (evicted, not yet rehydrated) and adds a
     // dotted-name slot — the exact case that drives the full-replace fallback.
     val before = stored.copy(imdbRating = None, metascore = None)
-    val after  = before.copy(data = before.data +
-      (HeliosOstrowWlkp -> SourceData(title = Some("Dotted"), synopsis = Some("from Ostrów"))))
+    val after  = withHeliosSynopsis(before, "Dotted")
     repository.updateIfPresent(title, year, before, after) shouldBe true
 
     val found = repository.findAll().find(r => r.record.imdbId.contains("tt0000006"))
@@ -1153,12 +1161,10 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
           asRead
         }))
     repository.upsert(title, year, stored)
-    val after = stored.copy(data = stored.data + (HeliosOstrowWlkp -> SourceData(title = Some("Race"), synopsis = Some("from Ostrów"))))
+    val after = withHeliosSynopsis(stored, "Race")
     racing.updateIfPresent(title, year, stored, after) shouldBe true
 
-    val e = repository.findAll().find(_.record.imdbId.contains("tt0000007")).getOrElse(fail("film gone")).record
-    e.imdbRating shouldBe Some(8.8) // the refresh that landed in between survived…
-    e.cinemaData.get(HeliosOstrowWlkp).flatMap(_.synopsis) shouldBe Some("from Ostrów") // …and the slot change landed over it
+    assertRefreshedRatingKeptAndSlotLanded("tt0000007")
   }
 
   // THE SAME RACE INSIDE ONE MILLISECOND. The guard compared `updatedAt` alone, stamped from a bare
@@ -1182,12 +1188,10 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
             }))
     try {
       repo.upsert(title, year, stored)
-      val after = stored.copy(data = stored.data + (HeliosOstrowWlkp -> SourceData(title = Some("Same ms"), synopsis = Some("from Ostrów"))))
+      val after = withHeliosSynopsis(stored, "Same ms")
       repo.updateIfPresent(title, year, stored, after) shouldBe true
 
-      val e = repository.findAll().find(_.record.imdbId.contains("tt0000008")).getOrElse(fail("film gone")).record
-      e.imdbRating shouldBe Some(8.8)
-      e.cinemaData.get(HeliosOstrowWlkp).flatMap(_.synopsis) shouldBe Some("from Ostrów")
+      assertRefreshedRatingKeptAndSlotLanded("tt0000008")
     } finally repo.close()
   }
 
@@ -1219,13 +1223,11 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
             }))
     try {
       repo.upsert(title, year, stored)
-      val after = stored.copy(data = stored.data + (HeliosOstrowWlkp -> SourceData(title = Some("Equal stamp"), synopsis = Some("from Ostrów"))))
+      val after = withHeliosSynopsis(stored, "Equal stamp")
       repo.updateIfPresent(title, year, stored, after) shouldBe true
 
       withClue("the racing write must carry the stamp read, or this proves nothing: ")(collided.exists { case (r, w) => r == w } shouldBe true)
-      val e = repository.findAll().find(_.record.imdbId.contains("tt0000009")).getOrElse(fail("film gone")).record
-      e.imdbRating shouldBe Some(8.8)
-      e.cinemaData.get(HeliosOstrowWlkp).flatMap(_.synopsis) shouldBe Some("from Ostrów")
+      assertRefreshedRatingKeptAndSlotLanded("tt0000009")
     } finally repo.close()
   }
 
@@ -1249,7 +1251,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         }))
     try {
       repository.upsert(title, year, stored)
-      val after = stored.copy(data = stored.data + (HeliosOstrowWlkp -> SourceData(title = Some("Always raced"), synopsis = Some("from Ostrów"))))
+      val after = withHeliosSynopsis(stored, "Always raced")
       racing.updateIfPresent(title, year, stored, after) shouldBe false
 
       races shouldBe services.movies.MovieRepository.DottedReplaceAttempts
@@ -1265,7 +1267,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val title  = "__integration-test-dotted-absent__"
     val year   = Some(1951)
     val before = MovieRecord(imdbId = Some("tt0000151"), data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Absent"))))
-    val after  = before.copy(data = before.data + (HeliosOstrowWlkp -> SourceData(title = Some("Absent"), synopsis = Some("from Ostrów"))))
+    val after  = withHeliosSynopsis(before, "Absent")
 
     repository.updateIfPresent(title, year, before, after) shouldBe false
     repository.findAll().find(_.record.imdbId.contains("tt0000151")) shouldBe None

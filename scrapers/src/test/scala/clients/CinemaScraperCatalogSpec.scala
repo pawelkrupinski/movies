@@ -82,6 +82,20 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   private def seamChain(t: Throwable): String =
     Iterator.iterate(t)(_.getCause).takeWhile(_ != null).flatMap(x => Option(x.getMessage)).mkString(" | ")
 
+  /** A catalog over `egress` on a clock fixed at 2026-06-06, its chains' detail caches built by `chainDetailCache`. */
+  private def catalogOver(egress: CinemaEgress,
+                          chainDetailCache: (String, HttpFetch, scala.concurrent.duration.FiniteDuration) => HttpFetch = (_, h, ttl) => new CachingDetailFetch(h, ttl)) =
+    new CinemaScraperCatalog(egress, venueClock = models.VenueClock.fixedOn(LocalDate.of(2026, 6, 6)),
+      chainDetailCache = chainDetailCache, titles = titleNormalizer,
+      lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread)
+
+  /** A catalog whose Flicks egress answers every URL with an empty page and records it: the requests made, and the catalog. */
+  private def catalogWithRecordedFlicksEgress(): (scala.collection.mutable.Buffer[String], CinemaScraperCatalog) = {
+    val egressReads = scala.collection.mutable.Buffer.empty[String]
+    val egress      = new clients.tools.ScriptedByUrlHttpFetch(url => { egressReads += url; "<html></html>" })
+    (egressReads, catalogOver(CinemaEgress.direct(http).copy(flicks = egress)))
+  }
+
   "CinemaScraperCatalog" should "route Kino Kameralne through the injected biletyna seam, not the shared http" in {
     val scraper = catalog(biletyna = "kino-kameralne").all.find(_.cinema == KinoKameralne).value
     val movies  = scraper.fetch()  // reads the kino-kameralne fixture via bnFetch
@@ -1418,23 +1432,13 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   }
 
   it should "give the identity agreement the Flicks pages' stored copies only: a page not stored is no request" in {
-    val egressReads = scala.collection.mutable.Buffer.empty[String]
-    val egress      = new clients.tools.ScriptedByUrlHttpFetch(url => { egressReads += url; "<html></html>" })
-    val built = new CinemaScraperCatalog(
-      CinemaEgress.direct(http).copy(flicks = egress), venueClock = models.VenueClock.fixedOn(LocalDate.of(2026, 6, 6)),
-      chainDetailCache = (_, h, ttl) => new CachingDetailFetch(h, ttl), titles = titleNormalizer,
-      lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread)
+    val (egressReads, built) = catalogWithRecordedFlicksEgress()
     an[_root_.tools.PageNotStored] should be thrownBy built.flicksStoredPages.get("https://www.flicks.co.uk/movie/minions-3/")
     egressReads shouldBe empty
   }
 
   it should "register each market's page readers whatever venue is on Flicks, Flicks' reading the stored pages it is handed" in {
-    val egressReads = scala.collection.mutable.Buffer.empty[String]
-    val egress      = new clients.tools.ScriptedByUrlHttpFetch(url => { egressReads += url; "<html></html>" })
-    val built = new CinemaScraperCatalog(
-      CinemaEgress.direct(http).copy(flicks = egress), venueClock = models.VenueClock.fixedOn(LocalDate.of(2026, 6, 6)),
-      chainDetailCache = (_, h, ttl) => new CachingDetailFetch(h, ttl), titles = titleNormalizer,
-      lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread)
+    val (egressReads, built) = catalogWithRecordedFlicksEgress()
     val readers = new services.cinemas.common.PageReaders(built.pageReaders(built.flicksStoredPages))
     val ukPage  = "https://www.flicks.co.uk/movie/rose-2023/"
     // no venue at all: the page's market reader still reads it, and only from the store
@@ -1472,10 +1476,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     val window = Freshness.ttlFor(FreshnessKind.DetailEnrich)
       .getOrElse(fail("DetailEnrich lost its TTL; the chain detail TTLs are defined against it"))
     val requested = scala.collection.mutable.ListBuffer.empty[(String, FiniteDuration)]
-    new CinemaScraperCatalog(
-      CinemaEgress.direct(http), venueClock = models.VenueClock.fixedOn(LocalDate.of(2026, 6, 6)),
-      chainDetailCache = (chain, h, ttl) => { requested += (chain -> ttl); new CachingDetailFetch(h, ttl) }, titles = titleNormalizer,
-      lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread)
+    catalogOver(CinemaEgress.direct(http), chainDetailCache = (chain, h, ttl) => { requested += (chain -> ttl); new CachingDetailFetch(h, ttl) })
 
     requested should not be empty
     val tooLong = requested.filter { case (_, ttl) => ttl >= window }
@@ -1487,10 +1488,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
 
   it should "never let two chains with different detail TTLs share one cache" in {
     val requested = scala.collection.mutable.ListBuffer.empty[(String, FiniteDuration)]
-    new CinemaScraperCatalog(
-      CinemaEgress.direct(http), venueClock = models.VenueClock.fixedOn(LocalDate.of(2026, 6, 6)),
-      chainDetailCache = (chain, h, ttl) => { requested += (chain -> ttl); new CachingDetailFetch(h, ttl) }, titles = titleNormalizer,
-      lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread)
+    catalogOver(CinemaEgress.direct(http), chainDetailCache = (chain, h, ttl) => { requested += (chain -> ttl); new CachingDetailFetch(h, ttl) })
 
     requested.size should be > 1
     withClue(s"chains built: ${requested.mkString(", ")} — ") {

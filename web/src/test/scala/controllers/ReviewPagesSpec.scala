@@ -34,6 +34,10 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
                          tmdbPosters: Option[TmdbPosterLookup] = None) =
     new ReviewServer(mode, answers, labels, clock, tmdbPosters)
 
+  /** The queue's payload for the held decision's card, as the page hands it back to `answer`. */
+  private def heldCard = ReviewCards.build(ReviewFixtures.source(now), Seq(ReviewCluster.of(Country.Poland, heldDecision) -> None), Nil,
+    new ReviewAnswers.Index(Nil)).head.payload(ReviewPage.Queue)
+
   "every review page" should "404 in production" in {
     val prod = controller(Mode.Prod)
     Seq(prod.queue(None, 60, false), prod.matchable(None, 0.5, None, 60, false), prod.recent(None, 48, 60, false), prod.history(),
@@ -274,8 +278,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     val answers = new ReviewAnswers(new InMemoryReviewAnswerStore)
     val labels  = tempFile("labels", ".tsv")
     val c       = controller(Mode.Dev, answers, labels)
-    val card    = ReviewCards.build(ReviewFixtures.source(now), Seq(ReviewCluster.of(Country.Poland, heldDecision) -> None), Nil,
-      new ReviewAnswers.Index(Nil)).head.payload(ReviewPage.Queue)
+    val card    = heldCard
     val reply = contentAsJson(c.answer()(FakeRequest().withBody(Json.obj("card" -> card, "verdict" -> "right"))))
     (reply \ "exported").as[String] should startWith("identity-judgements.tsv: 1 added")
     (reply \ "path").as[String] shouldBe labels.toString
@@ -297,8 +300,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
   it should "be kept when the labels file cannot be written, the response saying why" in {
     val answers = new ReviewAnswers(new InMemoryReviewAnswerStore)
     val labels  = tempDirectory("labels")                    // a directory: no file can be read or written there
-    val card    = ReviewCards.build(ReviewFixtures.source(now), Seq(ReviewCluster.of(Country.Poland, heldDecision) -> None), Nil,
-      new ReviewAnswers.Index(Nil)).head.payload(ReviewPage.Queue)
+    val card    = heldCard
     val result  = controller(Mode.Dev, answers, labels).answer()(FakeRequest().withBody(Json.obj("card" -> card, "verdict" -> "right")))
     status(result) shouldBe OK
     (contentAsJson(result) \ "exportError").as[String] should startWith(s"not written to $labels")
@@ -328,8 +330,7 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers with tools.ScratchDirect
     val labels  = tempFile("labels", ".tsv")
     val c       = controller(Mode.Dev, answers, labels)
     contentAsString(c.queue(Some("pl"), 60, false)(FakeRequest())) should include("""data-verdict="unsure">Can't determine""")
-    val card    = ReviewCards.build(ReviewFixtures.source(now), Seq(ReviewCluster.of(Country.Poland, heldDecision) -> None), Nil,
-      new ReviewAnswers.Index(Nil)).head.payload(ReviewPage.Queue)
+    val card    = heldCard
     val reply = contentAsJson(c.answer()(FakeRequest().withBody(Json.obj("card" -> card, "verdict" -> "unsure"))))
     contentAsString(c.queue(Some("pl"), 60, false)(FakeRequest())) should not include "FRANZ KAFKA"
 
