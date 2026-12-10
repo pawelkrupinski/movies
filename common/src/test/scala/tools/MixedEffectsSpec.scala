@@ -46,8 +46,13 @@ class MixedEffectsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "leave out the adapter (a port's implementation doing IO itself), the pure decision and logging" in {
-    MixedEffects.adapters(Seq(source), Nil) shouldBe Set(s"$fixture.ClockStamps", s"$fixture.FileJournal")
+    MixedEffects.adapters(Seq(source), Nil) shouldBe Set(s"$fixture.ClockStamps", s"$fixture.FileJournal", s"$fixture.RelayClock")
     sites.map(_.method).filter(m => m.contains("ClockStamps") || m.contains("Refresh$") || m.contains("Noted")) shouldBe empty
+  }
+
+  it should "take a type implementing only a lifecycle trait (start, stop, close) for no adapter, its IO a site" in {
+    MixedEffects.adapters(Seq(source), Nil) should not contain s"$fixture.Ticking"
+    sites.find(_.line == marked("lifecycle only")).map(_.method) shouldBe Some(s"$fixture.Ticking#tick")
   }
 
   "a by-name argument" should "be charged where it is evaluated, never where its closure is built" in {

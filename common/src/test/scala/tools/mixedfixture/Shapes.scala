@@ -21,6 +21,18 @@ final class Journaling(journal: Journal) {
   def log(): Instant = journal.append() // site: stamping
 }
 
+/** A lifecycle trait is no port: an orchestrator implementing only it is no adapter, so its clock read is a site. A port
+ *  inheriting an operation (`Relay` declares nothing itself) is one. */
+trait Halting { def stop(): Unit }
+final class Ticking(clock: Clock) extends Halting {
+  def stop(): Unit = ()
+  def tick(): Instant = clock.instant() // site: lifecycle only
+}
+trait Relay extends Stamps
+final class RelayClock(clock: Clock) extends Relay {
+  def now(): Instant = clock.instant()
+}
+
 /** The mixed shape: it reads through the port and decides in one method. */
 final class MixedRefresher(stamps: Stamps) {
   def refresh(counts: Seq[Int]): Int = {

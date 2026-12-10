@@ -18,7 +18,7 @@ package kinowo.build
  *    that name (`movies.find(id)` on a `MovieRepository` reaches `MongoMovieRepository.find`'s driver calls).
  *
  * An ADAPTER's calls are no sites (its methods ARE the leaves): a top-level type that implements a production trait or
- * abstract class (a port) and makes an IO call itself, a type of the `clients` package (the clients layer,
+ * abstract class declaring an operation beyond start / stop / close (a port, [[isPort]]) and makes an IO call itself, a type of the `clients` package (the clients layer,
  * test/resources/coupling-layers.tsv), or one whose source an `adapter<TAB>scala<TAB><path>` row of
  * test/resources/design-rules.tsv names (a source, or a directory ending in `/`). A COMPOSITION ROOT's are none either:
  * a type of the `modules` packages, and `AppLoader` (a `main` method is left out by the join, which sees its name).
@@ -137,6 +137,19 @@ object MixedEffects {
     designRules.map(_.split("\t")).collect { case cells if cells.length >= 3 && cells(0) == "adapter" && cells(1) == "scala" => cells(2) }
 
   private def isAbstractType(c: ClassReferences.Compiled): Boolean = c.shape.isInterface || c.shape.isAbstract
+
+  /** The lifecycle methods: a trait declaring only these (a `Stoppable`) is no port, it says nothing about what its
+   *  implementation does. */
+  val LifecycleMethods: Set[String] = Set("start", "stop", "stopWithin", "close", "drain")
+
+  /** A PORT: an abstract type with at least one declared method, its own or inherited, that is not a lifecycle method
+   *  (a constructor, a trait body, a lambda or a compiler-made method declares nothing). */
+  private def isPort(all: Map[String, ClassReferences.Compiled])(c: ClassReferences.Compiled): Boolean = {
+    def declares(c: ClassReferences.Compiled, seen: Set[String]): Boolean =
+      c.shape.methods.exists(m => !LifecycleMethods(m.name) && !Constructors(m.name) && !isLambda(m.name) && !m.name.contains("$")) ||
+        (c.shape.superName +: c.shape.interfaces).filterNot(seen).flatMap(all.get).exists(declares(_, seen + c.name))
+    isAbstractType(c) && declares(c, Set.empty)
+  }
   private def isLambda(name: String): Boolean = name.contains("$anonfun$")
 
   /** The production class files, indexed: each class's methods by name, its subtypes, its supertypes. */
@@ -360,7 +373,7 @@ object MixedEffects {
       s.classes.groupBy(c => topOf(c.name)).collect {
         case (top, classes) if adapterRow(s.path, rows) || packageOf(top) == "clients" || packageOf(top).startsWith("clients.") ||
           classes.exists(_.shape.methods.exists(_.calls.exists(isIo))) &&
-            classes.exists(c => (c.shape.superName +: c.shape.interfaces).exists(p => all.get(p).exists(isAbstractType) && topOf(p) != top)) => top
+            classes.exists(c => (c.shape.superName +: c.shape.interfaces).exists(p => all.get(p).exists(isPort(all)) && topOf(p) != top)) => top
       }
     }.toSet
   }
