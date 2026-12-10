@@ -2362,6 +2362,8 @@ services.resolution.Verdict	collaborator
 services.resolution.WriteThroughResolutionCache	collaborator
 services.review.AnswerRequest	data
 services.review.CachingReviewSource	collaborator
+services.review.CandidateStanding	data
+services.review.ClusterAnswer	data
 services.review.Contribution	data
 services.review.DecisionScope	data
 services.review.DigestItem	collaborator
@@ -2501,6 +2503,7 @@ services.sharecards.ShareCardService	collaborator
 services.sharecards.ShareCardStore	collaborator
 services.sharecards.ShareCardVersion	data
 services.sharecards.StoredFile	data
+services.sharecards.StoredFileState	data
 services.sharecards.SupersededInProcess	data
 services.sharecards.VipsPosterShrinker	collaborator
 services.tasks.AdmissionTurn	data
