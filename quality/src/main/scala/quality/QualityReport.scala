@@ -78,7 +78,7 @@ object QualityReport {
       try {
         val clones     = cpd.submit(() => Clones.of(sources.map(s => s.path -> s.text)))
         val testClones = cpd.submit(() => Clones.of(TestClones.testSources(root).map(s => s.path -> s.text)))
-        (measureAll(sources), clones.get(), testClones.get())
+        (measureAll(sources, dataTypes(root)), clones.get(), testClones.get())
       } finally cpd.shutdown()
     val measured = measurement.methods
     val mixed = options.get("--effects").map(effects => mixedOf(root, measured, effects))
@@ -108,6 +108,14 @@ object QualityReport {
     (MixedMethods.of(measured, effectSites(effects), limit), limit)
   }
 
+  /** The simple names of the production types coupling-collaborators.tsv records as data, none of that name a collaborator
+   *  (what [[Safety]] reads a constructor parameter as data by). */
+  def dataTypes(root: Path): Set[String] = {
+    val verdicts = linesOf(root.resolve("test/resources/coupling-collaborators.tsv")).filterNot(_.startsWith("#"))
+      .map(_.split('\t')).collect { case Array(name, verdict) => name.split('.').last -> verdict }
+    verdicts.groupBy(_._1).collect { case (name, all) if all.forall(_._2 == "data") => name }.toSet
+  }
+
   private def linesOf(p: Path): Seq[String] = Files.readAllLines(p, StandardCharsets.UTF_8).asScala.toSeq
   /** The effect sites file `effects` (`sbt effectSites`' output). */
   private def effectSites(effects: String): Seq[MixedMethods.Site] = MixedMethods.sites(linesOf(Paths.get(effects)))
@@ -134,9 +142,9 @@ object QualityReport {
   def measure(sources: Seq[SourceFile]): Map[String, Seq[Measured]] = measureAll(sources).methods
 
   /** Every source parsed once, and measured; a source scalameta cannot parse fails the measure, naming it. */
-  def measureAll(sources: Seq[SourceFile]): Measurement = {
+  def measureAll(sources: Seq[SourceFile], dataTypes: Set[String] = Set.empty): Measurement = {
     val parsed = sources.par(s => s.path -> MethodMeasures.parse(s.path, s.text).map { tree =>
-      (keyed(s.path, MethodMeasures.methods(tree)), keyedConstructors(s.path, Safety.constructors(tree)), Safety.partialCalls(tree),
+      (keyed(s.path, MethodMeasures.methods(tree)), keyedConstructors(s.path, Safety.constructors(tree, dataTypes)), Safety.partialCalls(tree),
         TypedIds.of(tree))
     })
     val errors = parsed.collect { case (_, Left(error)) => error }

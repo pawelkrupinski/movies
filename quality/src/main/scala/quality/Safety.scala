@@ -23,7 +23,12 @@ import scala.meta.transversers.XtensionCollectionLikeUI
  *     data, not a switch, and does not count.
  *  4. PARAMETERS, per method or constructor: how many explicit parameters a def or a constructor takes (its `using` /
  *     `implicit` clauses aside); the ratchet's limit is 6. A case-class record's fields are none (the data-bag rule
- *     holds a record). An `override` def's signature is its supertype's, counted there.
+ *     holds a record). An `override` def's signature is its supertype's, counted there. A class constructor whose every
+ *     parameter is a COLLABORATOR counts none (the owner, 2026-12-10: dependency injection makes the list the class's
+ *     collaborator list, which the fan-out limit of 9 already holds); one data parameter and it counts them all. A
+ *     parameter is data when its type is a [[StandardValues]] name, a production type test/resources/coupling-collaborators.tsv
+ *     records as `data` (and no type of that simple name as a collaborator), or a container of such (`Option`, `Seq`,
+ *     `Map`, ... of data); every other type, a function and a by-name parameter are collaborators.
  *
  * A method is [[MethodMeasures]]' own (a member def, val, var or given alias, what it holds folded in); a constructor is a
  * class's primary one, keyed `<Owner.Class>.this`, or a secondary `def this`, keyed the same with `#2`, ... in order.
@@ -203,14 +208,15 @@ object Safety {
   }
 
   /** Every constructor of a source: each class's primary one, and its secondary `def this` ones. */
-  def constructors(tree: Tree): Seq[Constructor] = {
+  def constructors(tree: Tree, dataTypes: Set[String] = Set.empty): Seq[Constructor] = {
+    val data = dataTypes ++ StandardValues
     val found = Seq.newBuilder[Constructor]
     def visit(t: Tree, owners: List[String]): Unit = t match {
       case c: Defn.Class =>
         val owner = (c.name.value :: owners).reverse.mkString(".")
-        if (!isPrivate(c.ctor.mods)) found += Constructor(owner, line(c), primary(c))
+        if (!isPrivate(c.ctor.mods)) found += Constructor(owner, line(c), primary(c, data))
         c.templ.body.stats.foreach {
-          case s: Ctor.Secondary => found += Constructor(owner, line(s), secondary(s))
+          case s: Ctor.Secondary => found += Constructor(owner, line(s), secondary(s, data))
           case _ => ()
         }
         c.templ.children.foreach(visit(_, c.name.value :: owners))
@@ -227,15 +233,36 @@ object Safety {
 
   /** A class constructor's signature; a case-class record's fields are data, not parameters (the owner, 2026-12-09:
    *  the data-bag rule already limits what a record references), and only the ones its own class reads are switches. */
-  private def primary(c: Defn.Class): Signature = {
+  private def primary(c: Defn.Class, data: Set[String]): Signature = {
     val params = explicit(c.ctor.paramClauses)
     if (c.mods.exists(_.is[Mod.Case])) Signature(0, booleans(params.filter(p => readInside(c.templ, p.name.value))))
-    else Signature(params.size, booleans(params))
+    else signature(params, data)
   }
 
-  private def secondary(s: Ctor.Secondary): Signature = {
-    val params = explicit(s.paramClauses)
-    Signature(params.size, booleans(params))
+  private def secondary(s: Ctor.Secondary, data: Set[String]): Signature = signature(explicit(s.paramClauses), data)
+
+  /** A constructor's signature: none of its parameters count when every one is a collaborator. */
+  private def signature(params: Seq[Term.Param], data: Set[String]): Signature =
+    Signature(if (params.forall(p => p.decltpe.exists(collaborator(_, data)))) 0 else params.size, booleans(params))
+
+  /** Names of the standard value types: a parameter of one is data, never a collaborator. */
+  val StandardValues: Set[String] = Set("String", "Int", "Long", "Double", "Float", "Short", "Byte", "Char", "Boolean", "BigDecimal",
+    "BigInt", "Unit", "Duration", "FiniteDuration", "Instant", "LocalDate", "LocalTime", "LocalDateTime", "ZonedDateTime", "ZoneId",
+    "Path", "URI", "URL", "Regex", "UUID", "Locale", "Any", "AnyRef", "Nothing")
+  private val Containers = Set("Option", "Seq", "List", "Vector", "Set", "Map", "Array", "Iterable", "IndexedSeq", "Either", "Try")
+
+  private def collaborator(t: Type, data: Set[String]): Boolean = t match {
+    case Type.Name(n)                         => !data(n)
+    case Type.Select(_, Type.Name(n))         => !data(n)
+    case Type.Apply.After_4_6_0(base, args)   => if (Containers(simpleName(base))) args.values.forall(collaborator(_, data)) else !data(simpleName(base))
+    case _: Type.Function | _: Type.ContextFunction | _: Type.ByName => true
+    case _                                    => false // a tuple, a refinement ...: counted as data, the cautious reading
+  }
+
+  private def simpleName(t: Type): String = t match {
+    case Type.Name(n)                 => n
+    case Type.Select(_, Type.Name(n)) => n
+    case other                        => other.syntax
   }
 
   /** Whether a class body reads a name (a case class field branched on, or otherwise used, inside its own class); a

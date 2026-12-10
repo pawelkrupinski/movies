@@ -84,6 +84,20 @@ class SafetySpec extends AnyFlatSpec with Matchers {
     Safety.constructors(tree(s"final class Row$eight")).map(_.signature.parameters) shouldBe Seq(8)
   }
 
+  it should "leave out a constructor whose every parameter is a collaborator, and count one with a data parameter" in {
+    val collaborators = "(a: Clock, b: Repo, c: Sink, d: Option[Repo], e: Pool, f: => Repo, g: Int => Unit)"
+    Safety.constructors(tree(s"final class Wired$collaborators")).map(_.signature.parameters) shouldBe Seq(0)
+    Safety.constructors(tree("final class Wired(a: Clock, b: Repo, c: Sink, d: Pool, e: Seq[Repo], f: Clock, g: Repo, name: String)"))
+      .map(_.signature.parameters) shouldBe Seq(8)
+    val withRecord = "final class Wired(a: Clock, b: Repo, c: Sink, d: Pool, e: Clock, f: Repo, g: Country)"
+    Safety.constructors(tree(withRecord)).map(_.signature.parameters) shouldBe Seq(0)
+    Safety.constructors(tree(withRecord), Set("Country")).map(_.signature.parameters) shouldBe Seq(7)
+    Safety.constructors(tree("class W(a: Clock) { def this(a: Clock, b: Repo) = this(a); def this(n: Int, b: Repo) = this(null) }"))
+      .map(_.signature.parameters) shouldBe Seq(0, 0, 2)
+    method("object Example { def f(a: Clock, b: Repo, c: Sink, d: Pool, e: Clock, f: Repo, g: Repo): Int = 1 }", "f")
+      .signature.parameters shouldBe 7
+  }
+
   "the rows" should "key a constructor `<Owner.Class>.this` and hold every kind to its limit" in {
     val source = QualityReport.SourceFile("m/src/main/scala/C.scala",
       "object O {\n  class C(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, on: Boolean) { def x = Try(a).toOption.get }\n}")

@@ -126,6 +126,15 @@ final class SizedNow(root: Path) { // must count: construction-io
 /** 2026-12-09, the parameters rule (quality.Safety, the owner): a case-class record's fields are data, held by the data-bag
  *  rule; a class constructor's parameters are a signature. */
 object Records {
+  /** 2026-12-10 (the owner): a constructor of nothing but collaborators is the class's collaborator list, held by the fan-out limit. */
+  final class EightCollaborators(a: java.time.Clock, b: Sink, c: Sink, d: java.util.concurrent.ExecutorService, // must not count: parameters
+                                 e: Option[Sink], f: java.time.Clock, g: Sink, h: java.util.concurrent.ExecutorService) {
+    def all: Seq[Any] = Seq(a, b, c, d, e, f, g, h)
+  }
+  final class SevenWithName(label: String, sinks: Seq[Sink], one: Sink, two: Sink, three: Sink, four: Sink, five: Sink) { // must count: parameters
+    def names: String = label + sinks.size + Seq(one, two, three, four, five).size
+  }
+  trait Sink
   final case class EightFields(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int) // must not count: parameters
   final class EightParameters(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int) { // must count: parameters
     def sum: Int = a + b + c + d + e + f + g + h
