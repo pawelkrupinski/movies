@@ -1,6 +1,7 @@
 package tools
 
 import org.scalatest.Assertions
+import org.mongodb.scala.SingleObservableFuture
 
 /**
  * A suite that writes to a real Mongo: the target it resolved from its configuration, checked
@@ -18,5 +19,19 @@ trait IntegrationMongoSuite extends SuiteConfiguration { this: Assertions =>
     assume(target.isDefined, "MONGODB_URI not set")
     target.get.requireThrowaway()
     target.get
+  }
+
+  /** A throwaway database named `label`, its client recording every `find` command it sends (for `body` to clear and read), dropped
+   *  and closed after `body`. */
+  protected final def withFinds(label: String)(body: (org.mongodb.scala.MongoDatabase, java.util.concurrent.ConcurrentLinkedQueue[org.bson.BsonDocument]) => Unit): Unit = {
+    val finds = new java.util.concurrent.ConcurrentLinkedQueue[org.bson.BsonDocument]()
+    val client = ListeningMongo.client(mongoTarget, ListeningMongo.onStarted(event =>
+      if (event.getCommandName == "find") finds.add(event.getCommand.clone())))
+    val db = client.getDatabase(IntegrationCorpusDatabase.named(mongoTarget, label))
+    try body(db, finds)
+    finally {
+      scala.concurrent.Await.result(db.drop().toFuture(), SpecTimeouts.Io)
+      client.close()
+    }
   }
 }

@@ -2,15 +2,12 @@ package services.movies
 
 import models.FilmId
 
-import tools.SpecTimeouts
 
 import models.{Showtime, SourceData}
-import org.mongodb.scala.SingleObservableFuture
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.time.LocalDateTime
-import scala.concurrent.Await
 import scala.jdk.CollectionConverters._
 
 /**
@@ -27,12 +24,7 @@ class SideRowIdScanPagingSpec extends AnyFlatSpec with Matchers with tools.Integ
   private val Pages = _root_.tools.MongoReplies.Paging(PageSize)
   private val Films    = 8
 
-  "the side collections' row-id scans" should "read every row in bounded pages" in {
-    val finds = new java.util.concurrent.ConcurrentLinkedQueue[org.bson.BsonDocument]()
-    val client = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event =>
-      if (event.getCommandName == "find") finds.add(event.getCommand.clone())))
-    val db     = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "side-row-id-paging"))
-    try {
+  "the side collections' row-id scans" should "read every row in bounded pages" in withFinds("side-row-id-paging") { (db, finds) =>
       val screenings = new MongoScreeningsRepository(Some(db), paging = Pages, stopwatch = _root_.tools.Stopwatch.System)
       val slots      = new MongoSlotsRepository(Some(db), paging = Pages, stopwatch = _root_.tools.Stopwatch.System)
       val when       = LocalDateTime.now().plusDays(2).withNano(0)
@@ -56,20 +48,11 @@ class SideRowIdScanPagingSpec extends AnyFlatSpec with Matchers with tools.Integ
           cmd.getNumber("limit").intValue() should (be > 0 and be <= PageSize)
         }
       }
-    } finally {
-      Await.result(db.drop().toFuture(), SpecTimeouts.Io)
-      client.close()
-    }
   }
 
   // The shadow read asks only whether its sampled rows exist. The whole-collection scan above is
   // the wrong answer for that — and reading the films' showtimes timed out in the United States.
-  "the side collections' existence check" should "look up exactly the ids it is asked for, never scan" in {
-    val finds = new java.util.concurrent.ConcurrentLinkedQueue[org.bson.BsonDocument]()
-    val client = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event =>
-      if (event.getCommandName == "find") finds.add(event.getCommand.clone())))
-    val db     = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "side-row-exists"))
-    try {
+  "the side collections' existence check" should "look up exactly the ids it is asked for, never scan" in withFinds("side-row-exists") { (db, finds) =>
       val screenings = new MongoScreeningsRepository(Some(db), paging = Pages, stopwatch = _root_.tools.Stopwatch.System)
       val when       = LocalDateTime.now().plusDays(2).withNano(0)
       (1 to Films).foreach(n => screenings.upsertSlot(FilmId(s"film$n|2026"), s"Kino␟film $n", ListedShowtimes(Seq(Showtime(when, None)), None), _root_.tools.SpecClock.PinnedInstant))
@@ -80,10 +63,6 @@ class SideRowIdScanPagingSpec extends AnyFlatSpec with Matchers with tools.Integ
       val sent = finds.asScala.toSeq
       sent should have size 1
       sent.head.getDocument("filter").getDocument("_id").getArray("$in").size shouldBe 3
-    } finally {
-      Await.result(db.drop().toFuture(), SpecTimeouts.Io)
-      client.close()
-    }
   }
 
   // A find read to completion with `toFuture()` asks the server for batchSize = Int.MaxValue, so every
@@ -91,12 +70,7 @@ class SideRowIdScanPagingSpec extends AnyFlatSpec with Matchers with tools.Integ
   // per-film reads returned 9-15 MB replies several times an hour, and 32 MB of idle pooled
   // buffers sat in its heap (live dump, 2026-09-29). Rows are ~1 KB, so a bounded batch keeps
   // each reply near a megabyte.
-  "the side collections' per-film reads" should "ask for bounded batches, never the whole result in one reply" in {
-    val finds = new java.util.concurrent.ConcurrentLinkedQueue[org.bson.BsonDocument]()
-    val client = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event =>
-      if (event.getCommandName == "find") finds.add(event.getCommand.clone())))
-    val db     = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "side-row-batches"))
-    try {
+  "the side collections' per-film reads" should "ask for bounded batches, never the whole result in one reply" in withFinds("side-row-batches") { (db, finds) =>
       val screenings = new MongoScreeningsRepository(Some(db), paging = Pages, stopwatch = _root_.tools.Stopwatch.System)
       val slots      = new MongoSlotsRepository(Some(db), paging = Pages, stopwatch = _root_.tools.Stopwatch.System)
       val when       = LocalDateTime.now().plusDays(2).withNano(0)
@@ -114,9 +88,5 @@ class SideRowIdScanPagingSpec extends AnyFlatSpec with Matchers with tools.Integ
       sent.foreach { cmd =>
         withClue(s"an unbounded batch: $cmd ")(cmd.getNumber("batchSize").intValue() should (be > 0 and be <= tools.MongoReplies.Default))
       }
-    } finally {
-      Await.result(db.drop().toFuture(), SpecTimeouts.Io)
-      client.close()
-    }
   }
 }
