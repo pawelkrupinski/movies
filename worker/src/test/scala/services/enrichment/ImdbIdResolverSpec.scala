@@ -216,6 +216,15 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     asked.get shouldBe first
   }
 
+  "ImdbIdResolver.verdict" should "end a lookup whose failure would only replay, retry any other, and retry none where retries are off" in {
+    val replay    = new IllegalArgumentException("rekey requires same normalised cleanTitle")
+    val transient = new tools.HttpStatusException(503, "GET", "https://imdb.test", retryAfter = None)
+    ImdbIdResolver.verdict(replay, FailedLookups.Retried) shouldBe ImdbIdResolver.Verdict.GaveUp
+    ImdbIdResolver.verdict(replay, FailedLookups.Abandoned) shouldBe ImdbIdResolver.Verdict.GaveUp
+    ImdbIdResolver.verdict(transient, FailedLookups.Retried) shouldBe ImdbIdResolver.Verdict.Retry
+    ImdbIdResolver.verdict(transient, FailedLookups.Abandoned) shouldBe ImdbIdResolver.Verdict.NotRetried
+  }
+
   "ImdbIdRetryPolicy.retryDelay" should "double from a minute to six hours, jittered, and wait at least what the source asked" in {
     val failure = new RuntimeException("down")
     ImdbIdRetryPolicy.retryDelay(0, failure, random = 1.0) shouldBe ImdbIdRetryPolicy.FirstRetryDelay

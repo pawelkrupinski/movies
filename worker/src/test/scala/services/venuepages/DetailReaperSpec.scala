@@ -263,13 +263,13 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
 
   "DetailReaper on its claimed schedule" should "not enqueue when another machine has claimed the occurrence" in {
     val (queue, fresh) = (new InMemoryTaskQueue, new InMemoryFreshnessStore)
-    scheduled(reaperOver(Seq(enricher), cacheWith(Some("http://ref")), queue, fresh), NeverClaimScheduledRunStore).tickIfClaimed() shouldBe None
+    scheduled(reaperOver(Seq(enricher), cacheWith(Some("http://ref")), queue, fresh), NeverClaimScheduledRunStore).tickIfClaimed(specClock.millis()) shouldBe None
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
   }
 
   it should "tick when it wins the occurrence claim" in {
     val (queue, fresh) = (new InMemoryTaskQueue, new InMemoryFreshnessStore)
-    scheduled(reaperOver(Seq(enricher), cacheWith(Some("http://ref")), queue, fresh), new InMemoryScheduledRunStore).tickIfClaimed() shouldBe
+    scheduled(reaperOver(Seq(enricher), cacheWith(Some("http://ref")), queue, fresh), new InMemoryScheduledRunStore).tickIfClaimed(specClock.millis()) shouldBe
       Some(tools.TickRun.Completed)
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
   }
@@ -285,9 +285,9 @@ class DetailReaperSpec extends AnyFlatSpec with Matchers {
     val hydrating = new InMemoryFreshnessStore {
       override def whenReady(kind: FreshnessKind): scala.concurrent.Future[Unit] = scala.concurrent.Promise[Unit]().future
     }
-    scheduled(reaperOver(Seq(enricher), cache, queue, hydrating), windows).tickIfClaimed() shouldBe None
+    scheduled(reaperOver(Seq(enricher), cache, queue, hydrating), windows).tickIfClaimed(specClock.millis()) shouldBe None
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
-    scheduled(reaperOver(Seq(enricher), cache, queue, new InMemoryFreshnessStore), windows).tickIfClaimed() shouldBe
+    scheduled(reaperOver(Seq(enricher), cache, queue, new InMemoryFreshnessStore), windows).tickIfClaimed(specClock.millis()) shouldBe
       Some(tools.TickRun.Completed)
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 1L
   }

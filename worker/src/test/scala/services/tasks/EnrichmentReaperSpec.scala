@@ -174,14 +174,14 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
   "EnrichmentReaper on its claimed schedule" should "not enqueue when another machine has claimed the tick window" in {
     val cache = newCache(); val queue = new InMemoryTaskQueue
     seedRow(cache, "Resolved")(_.copy(imdbId = Some("tt1"), tmdbId = Some(2)))
-    scheduled(reaperOver(cache, queue, new InMemoryFreshnessStore), NeverClaimScheduledRunStore).tickIfClaimed() shouldBe None
+    scheduled(reaperOver(cache, queue, new InMemoryFreshnessStore), NeverClaimScheduledRunStore).tickIfClaimed(_root_.tools.SpecClock.Pinned.millis()) shouldBe None
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
   }
 
   it should "tick when it wins the claim" in {
     val cache = newCache(); val queue = new InMemoryTaskQueue
     seedRow(cache, "Resolved")(_.copy(imdbId = Some("tt1"), tmdbId = Some(2)))
-    scheduled(reaperOver(cache, queue, new InMemoryFreshnessStore), new InMemoryScheduledRunStore).tickIfClaimed() shouldBe
+    scheduled(reaperOver(cache, queue, new InMemoryFreshnessStore), new InMemoryScheduledRunStore).tickIfClaimed(_root_.tools.SpecClock.Pinned.millis()) shouldBe
       Some(tools.TickRun.Completed)
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 4L
   }
@@ -197,9 +197,9 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
     val hydrating = new InMemoryFreshnessStore {
       override def whenReady(kind: FreshnessKind): scala.concurrent.Future[Unit] = scala.concurrent.Promise[Unit]().future
     }
-    scheduled(reaperOver(cache, queue, hydrating), windows).tickIfClaimed() shouldBe None
+    scheduled(reaperOver(cache, queue, hydrating), windows).tickIfClaimed(_root_.tools.SpecClock.Pinned.millis()) shouldBe None
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
-    scheduled(reaperOver(cache, queue, new InMemoryFreshnessStore), windows).tickIfClaimed() shouldBe Some(tools.TickRun.Completed)
+    scheduled(reaperOver(cache, queue, new InMemoryFreshnessStore), windows).tickIfClaimed(_root_.tools.SpecClock.Pinned.millis()) shouldBe Some(tools.TickRun.Completed)
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 4L
   }
 

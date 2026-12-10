@@ -31,7 +31,8 @@ class WorkerHeartbeat(
   threadPools:     ThreadPools
 ) extends Stoppable with Logging {
 
-  private val scheduler: ScheduledExecutorService = threadPools.scheduler("worker-heartbeat")
+  // lazy: the pool is made when the heartbeat starts (or stops), never by building it (CLAUDE.md, "No IO at construction")
+  private lazy val scheduler: ScheduledExecutorService = threadPools.scheduler("worker-heartbeat")
 
   // Wall-clock of the last scheduler firing — the worker's LIVENESS pulse. The
   // LivenessWatchdog reads it to tell a wedged JVM (heartbeat thread starved/dead,
@@ -43,7 +44,7 @@ class WorkerHeartbeat(
   // pulse — only an actually-stuck scheduler thread does.
   private val lastBeatMillis = new java.util.concurrent.atomic.AtomicLong(now())
 
-  private val loop = PeriodicLoop.repeating("worker-heartbeat", () => beat(), intervalSeconds.seconds, intervalSeconds.seconds, ticks, logger, scheduler)
+  private lazy val loop = PeriodicLoop.repeating("worker-heartbeat", () => beat(), intervalSeconds.seconds, intervalSeconds.seconds, ticks, logger, scheduler)
 
   /** Wall-clock millis of the most recent heartbeat firing (or construction). */
   def lastTickMillis: Long = lastBeatMillis.get
@@ -58,9 +59,9 @@ class WorkerHeartbeat(
     TickRun.completedWhen(counts.isSuccess)
   }
 
-  /** The one-line queue-depth summary. Package-private so the test can assert it
+  /** The one-line summary of a queue-depth read. Package-private so the test can assert it
    *  without driving the scheduler. */
-  private[tasks] def statusLine(counts: Try[Map[String, Long]] = Try(queue.countByState())): String =
+  private[tasks] def statusLine(counts: Try[Map[String, Long]]): String =
     counts match {
       case scala.util.Success(counts) =>
         val waiting  = counts.getOrElse(TaskState.Waiting, 0L)

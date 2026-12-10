@@ -43,7 +43,7 @@ trait MetricsWiring { self: WorkerWiring =>
   // read-model gauge), per-city upcoming showtimes, the widest film — kept film by film as the
   // cache changes, with no read of its own (see CorpusCensus).
   lazy val corpusCensus: CorpusCensus = managedResources.stopping(
-    new CorpusCensus(movieCache, CensusParts.ofFilms(movieCache.normalizer, country.cities, clock),
+    new CorpusCensus(movieCache, CensusParts.ofFilms(movieCache.normalizer, country.cities),
       new CensusGauges(workerMetrics.corpusGauge, workerMetrics.servedGauge, workerMetrics.showtimesGauge,
         workerMetrics.widestSlotsGauge, workerMetrics.cityOffSeasonGauge, country.code, country.cities), clock,
       CorpusCensusMetrics.prometheus(workerMetrics.corpusCensusIncomplete, country.code), ticks = ticks, threadPools = threadPools))

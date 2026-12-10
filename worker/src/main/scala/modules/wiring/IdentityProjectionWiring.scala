@@ -150,7 +150,7 @@ trait IdentityProjectionWiring { self: WorkerWiring =>
   /** The staging screen's store (`identity_staging`), in this country's database, which the local screen reads beside
    *  every other country's; in memory without one. */
   lazy val identityStaging: services.identity.staging.IdentityStaging =
-    services.identity.staging.IdentityStaging.in(mongoConnection.database, clock)
+    services.identity.staging.IdentityStaging.in(mongoConnection.database)
   /** What this country's takes still wait on, published for the local staging screen (`scripts/identity-staging`). */
   lazy val identityStagingPublisher: services.identitystaging.IdentityStagingPublisher = managedResources.stopping(
     new services.identitystaging.IdentityStagingPublisher(country.code, identityStaging,

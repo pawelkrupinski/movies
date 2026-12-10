@@ -1,6 +1,6 @@
 package services.identity.staging
 
-import java.time.{Clock, Instant}
+import java.time.Instant
 import java.util.Date
 
 import scala.collection.concurrent.TrieMap
@@ -139,7 +139,7 @@ trait StagingDocuments {
  * or whose film moved — is written ONCE, its own document (a cluster that moves twice is listed twice), and deleted by
  * the database at its `expireAt` (a TTL index): the screen's history, kept across restarts.
  */
-final class IdentityStaging(docs: StagingDocuments, clock: Clock) {
+final class IdentityStaging(docs: StagingDocuments) {
   import IdentityStaging.*
 
   /** Every cluster `country` holds staging, as last published: what its worker resumes from after a restart. */
@@ -149,10 +149,10 @@ final class IdentityStaging(docs: StagingDocuments, clock: Clock) {
   }
 
   /** `country`'s staging clusters written or rewritten (`upserts`), those it holds no more (`removed`, by key), the
-   *  clusters resolved since its last publish (`resolved`, each kept until `keptFor` after it resolved), and its beat. */
-  def publish(country: String, upserts: Seq[StagedCluster], removed: Iterable[String], beat: StagingBeat,
+   *  clusters resolved since its last publish (`resolved`, each kept until `keptFor` after it resolved), and its beat,
+   *  all stamped `now`, the publish's one read of the clock. */
+  def publish(country: String, now: Instant, upserts: Seq[StagedCluster], removed: Iterable[String], beat: StagingBeat,
               resolved: Seq[StagedCluster] = Nil, keptFor: java.time.Duration = java.time.Duration.ZERO): Unit = {
-    val now = clock.instant()
     if (removed.nonEmpty) docs.remove(removed.iterator.map(clusterId(country, _)).toSeq)
     docs.put(upserts.map(c => StagingDoc(clusterId(country, c.key), country, ClusterKind, now, Json.stringify(Json.toJson(c)))) ++
       resolved.map(c => StagingDoc(resolvedId(country, c.key), country, ResolvedKind, now, Json.stringify(Json.toJson(c)),
@@ -173,8 +173,8 @@ object IdentityStaging {
   /** The collection, in each country's database. */
   val Collection = "identity_staging"
   /** The store in `database`'s [[Collection]]; in memory without one. */
-  def in(database: Option[org.mongodb.scala.MongoDatabase], clock: Clock): IdentityStaging =
-    new IdentityStaging(database.fold[StagingDocuments](new InMemoryStagingDocuments)(db => new MongoStagingDocuments(db.getCollection(Collection))), clock)
+  def in(database: Option[org.mongodb.scala.MongoDatabase]): IdentityStaging =
+    new IdentityStaging(database.fold[StagingDocuments](new InMemoryStagingDocuments)(db => new MongoStagingDocuments(db.getCollection(Collection))))
   /** The ids whose bodies a read of the entries `byCountry` needs: each country's beat and its clusters written at or after its
    *  cursor in `since` (every one, without a cursor). */
   private[staging] def wantedIds(byCountry: Map[String, Seq[StagingEntry]], since: Map[String, Instant]): Seq[String] =

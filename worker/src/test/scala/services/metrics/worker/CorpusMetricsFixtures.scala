@@ -80,7 +80,7 @@ object CorpusMetricsFixtures {
                  metrics: CorpusCensusMetrics = CorpusCensusMetrics.noop,
                  threadPools: tools.ThreadPools = tools.ThreadPools.Unmanaged,
                  countryCode: String = "pl", cities: Seq[City] = City.all): CorpusCensus =
-    new CorpusCensus(cache, CensusParts.ofFilms(cache.normalizer, cities, at),
+    new CorpusCensus(cache, CensusParts.ofFilms(cache.normalizer, cities),
       new CensusGauges(WorkerCorpusMetrics.gauge(registry), WorkerSourceFilmsMetrics.gauge(registry), WorkerShowtimesMetrics.gauge(registry),
         WorkerSlotFanoutMetrics.gauge(registry), WorkerCitySeasonMetrics.gauge(registry), countryCode, cities), at, metrics, threadPools = threadPools)
 

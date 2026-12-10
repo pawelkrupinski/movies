@@ -57,7 +57,8 @@ class ReadModelUpkeep(
       }
     }
 
-  private val scheduler       = threadPools.scheduler("web-read-model")
+  // lazy: the pool is made when the upkeep starts (or stops), never by building it (CLAUDE.md, "No IO at construction")
+  private lazy val scheduler   = threadPools.scheduler("web-read-model")
   private val BackstopSeconds  = reloadInterval.value.toSeconds
   // Far tighter than the backstop because the state it recovers from is a blank site, not
   // drift. Once hydrated a tick is one field read; until then each is a full reload, which is

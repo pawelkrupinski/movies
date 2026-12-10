@@ -99,7 +99,8 @@ class TaskWorker(
   import TaskWorker._
 
   // The process's own worker id, `<host>-<pid>`; each pool thread works as one of its threads (`WorkerId.thread`).
-  private val baseId: WorkerId = {
+  // lazy: the host name is looked up when the worker starts, never by building it (CLAUDE.md, "No IO at construction").
+  private lazy val baseId: WorkerId = {
     val host = try InetAddress.getLocalHost.getHostName catch { case _: java.net.UnknownHostException => "unknown" }
     WorkerId(s"$host-${ProcessHandle.current().pid()}")
   }
@@ -169,16 +170,25 @@ class TaskWorker(
   private[tasks] def tick(workerId: WorkerId): Unit =
     try {
       val since = doorbell.generation
-      Try(claimAndRun(workerId)).recover { case NonFatal(e) =>
-        logger.warn(s"task worker $workerId: the queue failed, parking until the next ring: $e"); PollResult.Idle
-      }.fold(throw _, identity) match {
-        case PollResult.Completed => ()                              // got work — claim the next immediately
-        case PollResult.Returned  => sleepFor(retryBackoff.value.toMillis) // bounded retry; ignore the doorbell
-        case PollResult.Idle      => doorbell.awaitSince(since, idleBackstop.value.toMillis)
-      }
+      pause(poll(workerId), since)
     } catch {
       case _: InterruptedException => Thread.interrupted(); ()
     }
+
+  /** One claim: how it ended, a failure of the queue counting as idle (logged). */
+  private def poll(workerId: WorkerId): PollResult =
+    try claimAndRun(workerId)
+    catch {
+      case NonFatal(e) =>
+        logger.warn(s"task worker $workerId: the queue failed, parking until the next ring: $e"); PollResult.Idle
+    }
+
+  /** What the slot does after a claim ended as `result`. */
+  private def pause(result: PollResult, since: Long): Unit = result match {
+    case PollResult.Completed => ()                                    // got work — claim the next immediately
+    case PollResult.Returned  => sleepFor(retryBackoff.value.toMillis) // bounded retry; ignore the doorbell
+    case PollResult.Idle      => doorbell.awaitSince(since, idleBackstop.value.toMillis)
+  }
 
   /** Sleep, honouring a stop interrupt. */
   private def sleepFor(ms: Long): Unit =
@@ -192,16 +202,20 @@ class TaskWorker(
   private[tasks] def claimAndRun(workerId: WorkerId): PollResult =
     queue.claim(workerId, processingTimeout.value, clock.instant()) match {
       case None       => PollResult.Idle
-      case Some(task) =>
-        // Baton: this claim consumed one task, so wake one more parked worker in
-        // case another is waiting. A burst of N tasks thus wakes ≈N workers (each
-        // successful claimer hands off) instead of the whole pool per enqueue.
-        doorbell.ring()
-        observer.onStarted(task)          // claimed and kicked off
-        inFlight.put(workerId, task)
-        try dispatch.run(task, workerId, pool.get)
-        finally inFlight.remove(workerId, task)
+      case Some(task) => runClaimed(workerId, task)
     }
+
+  /** Run a claimed task's handler, recording it in flight while it runs. */
+  private def runClaimed(workerId: WorkerId, task: Task): PollResult = {
+    // Baton: this claim consumed one task, so wake one more parked worker in
+    // case another is waiting. A burst of N tasks thus wakes ≈N workers (each
+    // successful claimer hands off) instead of the whole pool per enqueue.
+    doorbell.ring()
+    observer.onStarted(task)          // claimed and kicked off
+    inFlight.put(workerId, task)
+    try dispatch.run(task, workerId, pool.get)
+    finally inFlight.remove(workerId, task)
+  }
 
   /** The doorbell's ring count — for tests asserting the baton hand-off. */
   private[tasks] def doorbellGeneration: Long = doorbell.generation

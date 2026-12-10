@@ -10,7 +10,7 @@ import java.time.Instant
  *  own cursor — so a poll carries the clusters written since, and the keys that say which are gone. */
 class IdentityStagingSpec extends AnyFlatSpec with Matchers {
   private val clock = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
-  private def store() = new IdentityStaging(new InMemoryStagingDocuments, clock)
+  private def store() = new IdentityStaging(new InMemoryStagingDocuments)
 
   private def cluster(key: String) = StagedCluster(key, Seq(StagedListing("Kino Muza", s"Film $key")), 1,
     StagedTake(None, None, "NoEvidence", 0.0), modelGaps = 1, onTmdb = false,
@@ -27,8 +27,8 @@ class IdentityStagingSpec extends AnyFlatSpec with Matchers {
 
   "The staging store" should "hand back what a country published, every country at once, its beat included" in {
     val staging = store()
-    staging.publish("pl", Seq(cluster("a"), cluster("b")), Nil, beat(2))
-    staging.publish("uk", Seq(cluster("c")), Nil, beat(1))
+    staging.publish("pl", clock.instant(), Seq(cluster("a"), cluster("b")), Nil, beat(2))
+    staging.publish("uk", clock.instant(), Seq(cluster("c")), Nil, beat(1))
 
     val read = staging.read(Map.empty)
     read.map(_.country) shouldBe Seq("pl", "uk")
@@ -41,12 +41,12 @@ class IdentityStagingSpec extends AnyFlatSpec with Matchers {
 
   it should "carry from each country's cursor only the clusters written since, and the keys still held" in {
     val staging = store()
-    staging.publish("pl", Seq(cluster("a"), cluster("b")), Nil, beat(2))
-    staging.publish("uk", Seq(cluster("c")), Nil, beat(1))
+    staging.publish("pl", clock.instant(), Seq(cluster("a"), cluster("b")), Nil, beat(2))
+    staging.publish("uk", clock.instant(), Seq(cluster("c")), Nil, beat(1))
     val cursors = staging.read(Map.empty).flatMap(c => c.cursor.map(c.country -> _)).toMap
 
     clock.advanceSeconds(20)
-    staging.publish("pl", Seq(cluster("d")), removed = Seq("a"), beat(2))
+    staging.publish("pl", clock.instant(), Seq(cluster("d")), removed = Seq("a"), beat(2))
     val read = staging.read(cursors)
     // what was written since, and once more what was written AT the cursor: a publish's writes straddling a read
     read.head.changed.map(_.key).sorted shouldBe Seq("b", "d")
@@ -62,6 +62,6 @@ class IdentityStagingSpec extends AnyFlatSpec with Matchers {
     val old  = play.api.libs.json.Json.toJson(cluster("a")).as[play.api.libs.json.JsObject]
     val take = (old \ "take").as[play.api.libs.json.JsObject] - "explanation"
     docs.put(Seq(StagingDoc("pl|cluster|a", "pl", "cluster", clock.instant(), play.api.libs.json.Json.stringify(old + ("take" -> take)))))
-    new IdentityStaging(docs, clock).ofCountry("pl").map(_.take.explanation) shouldBe Seq(Nil)
+    new IdentityStaging(docs).ofCountry("pl").map(_.take.explanation) shouldBe Seq(Nil)
   }
 }

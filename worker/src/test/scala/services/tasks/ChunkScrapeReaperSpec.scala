@@ -194,7 +194,7 @@ class ChunkScrapeReaperSpec extends AnyFlatSpec with Matchers {
     val reaper = rig.reaper()
     reaper.start()
     rig.scheduler.advance(Duration.ofMinutes(16)) // the boot-armed deadline fires
-    reaper.sweep()                                 // and a sweep finds the same stale run
+    reaper.sweep(rig.clock.instant())                                 // and a sweep finds the same stale run
     rig.reduces shouldBe 1
   }
 

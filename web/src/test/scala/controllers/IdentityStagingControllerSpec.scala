@@ -19,9 +19,9 @@ import java.time.Instant
 class IdentityStagingControllerSpec extends AnyFlatSpec with Matchers {
   private val clock   = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
   // one store a country, as each worker writes its own database
-  private val pl = new IdentityStaging(new InMemoryStagingDocuments, clock)
-  private val de = new IdentityStaging(new InMemoryStagingDocuments, clock)
-  private val uk = new IdentityStaging(new InMemoryStagingDocuments, clock)
+  private val pl = new IdentityStaging(new InMemoryStagingDocuments)
+  private val de = new IdentityStaging(new InMemoryStagingDocuments)
+  private val uk = new IdentityStaging(new InMemoryStagingDocuments)
   private def controllerIn(mode: Mode) =
     new IdentityStagingController(Helpers.stubControllerComponents(), mode, Seq(pl, de, uk), Country.UnitedKingdom, clock)
   private val controller = controllerIn(Mode.Dev)
@@ -33,8 +33,8 @@ class IdentityStagingControllerSpec extends AnyFlatSpec with Matchers {
     1, 1, since = clock.millis())
   private def beat(n: Int) = StagingBeat(clock.millis(), n, n, 0, Map("FamilySearch" -> n), 0)
 
-  pl.publish("pl", Seq(cluster("a1", "Diuna")), Nil, beat(1))
-  de.publish("de", Seq(cluster("b2", "Der Pate"), cluster("b3", "Rose")), Nil, beat(2))
+  pl.publish("pl", clock.instant(), Seq(cluster("a1", "Diuna")), Nil, beat(1))
+  de.publish("de", clock.instant(), Seq(cluster("b2", "Der Pate"), cluster("b3", "Rose")), Nil, beat(2))
 
   private def data(since: Option[String]): JsValue = contentAsJson(controller.data(since)(get("/debug/identity/staging/data")))
 
@@ -56,7 +56,7 @@ class IdentityStagingControllerSpec extends AnyFlatSpec with Matchers {
   it should "carry from each country's cursor only what was written since" in {
     val cursors = (data(None) \ "countries").as[Seq[JsValue]].flatMap(c => (c \ "cursor").asOpt[Long].map(m => s"${(c \ "code").as[String]}:$m"))
     clock.advanceSeconds(20)
-    de.publish("de", Seq(cluster("b4", "Kos")), removed = Seq("b2"), beat(2))
+    de.publish("de", clock.instant(), Seq(cluster("b4", "Kos")), removed = Seq("b2"), beat(2))
     val deNow = (data(Some(cursors.mkString(","))) \ "countries").as[Seq[JsValue]].find(c => (c \ "code").as[String] == "de").get
     // b4 written since; b3 once more, written AT the cursor; b2 removed
     (deNow \ "changed").as[Seq[JsValue]].map(c => (c \ "key").as[String]).sorted shouldBe Seq("b3", "b4")
@@ -64,7 +64,7 @@ class IdentityStagingControllerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "carry each take's explanation for the page to show why it was decided" in {
-    uk.publish("uk", Seq(cluster("c1", "Groundswell").copy(take = StagedTake(Some(7), Some("Groundswell"), "OwnMatch", 0.96,
+    uk.publish("uk", clock.instant(), Seq(cluster("c1", "Groundswell").copy(take = StagedTake(Some(7), Some("Groundswell"), "OwnMatch", 0.96,
       explanation = Seq("best tmdb 7 at 96.0%")))), Nil, beat(1))
     val ukNow = (data(None) \ "countries").as[Seq[JsValue]].find(c => (c \ "code").as[String] == "uk").get
     (ukNow \ "changed" \ 0 \ "take" \ "explanation").as[Seq[String]] shouldBe Seq("best tmdb 7 at 96.0%")
@@ -80,7 +80,7 @@ class IdentityStagingControllerSpec extends AnyFlatSpec with Matchers {
     val leviathan = film(StagedFact("original title", "Левиафан"), StagedFact("alternative titles", "Le Léviathan, Leviathan"))
     val titles = IdentityStagingJson.searchTitlesOf(leviathan)
     titles shouldBe Seq("Левиафан", "Le Léviathan", "Le Leviathan")   // the title itself is matched as the title
-    uk.publish("uk", Seq(leviathan), Nil, beat(1))
+    uk.publish("uk", clock.instant(), Seq(leviathan), Nil, beat(1))
     val ukNow = (data(None) \ "countries").as[Seq[JsValue]].find(c => (c \ "code").as[String] == "uk").get
     (ukNow \ "changed").as[Seq[JsValue]].find(c => (c \ "key").as[String] == "s1").map(c => (c \ "searchTitles").as[Seq[String]]) shouldBe Some(titles)
   }

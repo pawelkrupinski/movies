@@ -173,7 +173,7 @@ trait DebugWiring { self: Wiring =>
   // Every country's identity staging (/debug/identity/staging): what each country's worker publishes to its own
   // database's `identity_staging`, read through the same per-country mirror connections the /debug stacks use.
   lazy val identityStagingController = new controllers.IdentityStagingController(controllerComponents, environmentMode,
-    debugStores(conn => services.identity.staging.IdentityStaging.in(conn.database, clock)),
+    debugStores(conn => services.identity.staging.IdentityStaging.in(conn.database)),
     country, clock)
 
   /** The controllers the router serves the /debug routes with ([[modules.AppComponents.router]]). */

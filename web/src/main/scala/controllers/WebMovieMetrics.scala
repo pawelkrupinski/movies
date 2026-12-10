@@ -51,7 +51,8 @@ class WebMovieMetrics(
   )
   // None until the first sample: a poster census of zero films would read as every poster lost.
   private val posters = new AtomicReference[Option[PosterCensus]](None)
-  private val scheduler = threadPools.scheduler("web-movie-metrics")
+  // lazy: the pool is made when the sampler starts (or stops), never by building it (CLAUDE.md, "No IO at construction")
+  private lazy val scheduler = threadPools.scheduler("web-movie-metrics")
 
   /** Recompute every city's served-film counts from the live read model, bounded to once a minute by the
    *  scheduler regardless of how often `/metrics` is scraped. Counted from the rows

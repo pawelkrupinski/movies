@@ -44,8 +44,7 @@ final class ChunkRunDeadlines(
   /** Reduce every active run that is complete or past its deadline, and arm the deadline of
    *  every other. Returns how many reduces were enqueued, and how many enqueues failed (a
    *  sweep with any is not a completed run). */
-  def sweep(): Enqueued = {
-    val now = clock.instant()
+  def sweep(now: Instant): Enqueued = {
     val n = store.activeRuns().foldLeft(Enqueued.Zero)(_ + reduceIfDue(_, now))
     n.addedNote(count => s"ChunkScrapeReaper enqueued $count reduce task(s).").foreach(note => logger.info(note))
     n.failedNote(count => s"ChunkScrapeReaper: $count reduce enqueue(s) failed; the next sweep tries again.").foreach(note => logger.warn(note))

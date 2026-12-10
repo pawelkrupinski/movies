@@ -67,14 +67,14 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
                         storedFilm: Int => Option[Film] = _ => None,
                         read: () => Iterator[Listing] = () => Iterator.empty,
                         clusterKey: ResolverDecision => String = d => StoredFamily.idOf(d.members)) =
-    new IdentityStagingPublisher("pl", new IdentityStaging(docs, clock), () => taken, () => feed.drain(),
+    new IdentityStagingPublisher("pl", new IdentityStaging(docs), () => taken, () => feed.drain(),
       new StagingSnapshots(d => waits.getOrElse(d.members.toSet, WaitingOn.model(d)), qs => outcomes.view.filterKeys(qs).toMap,
         storedFilm = storedFilm, read = read, clusterKey = clusterKey, stagingCap = stagingCap),
       clock, window = 6.hours, takeMetrics = metrics, threadPools = tools.ThreadPools.Unmanaged)
 
   /** What the screen reads of the country: its staging clusters and its resolutions. */
   private def shown(docs: StagingDocuments): Seq[StagedCluster] =
-    new IdentityStaging(docs, clock).read(Map.empty).filter(_.country == "pl").flatMap(_.changed).sortBy(c => (c.since, c.key))
+    new IdentityStaging(docs).read(Map.empty).filter(_.country == "pl").flatMap(_.changed).sortBy(c => (c.since, c.key))
 
   "The staging publisher" should "stage each cluster still waiting, with its questions, their outcomes and how many were attempted" in {
     val docs = new InMemoryStagingDocuments
@@ -94,7 +94,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
       ("wiki|record|Q123", StagedQuestion.Failed, 2, Some("www.wikidata.org")),
       ("imdb|title|Diuna", StagedQuestion.Answered, 0, None))
     staged.questions(1).nextRetryAt shouldBe Some(Instant.parse("2026-10-24T12:10:00Z").toEpochMilli)
-    new IdentityStaging(docs, clock).read(Map.empty).head.beat.map(b => (b.staging, b.openByKind)) shouldBe
+    new IdentityStaging(docs).read(Map.empty).head.beat.map(b => (b.staging, b.openByKind)) shouldBe
       Some((1, Map("Find" -> 1, "FamilyRecord" -> 1)))
   }
 
@@ -391,7 +391,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
       def held(clusters: Map[String, Int], listings: Map[String, Int]): Unit = heldBy += clusters -> listings
       def dropped(events: Long): Unit                                        = ()
     }
-    val live = new IdentityStagingPublisher("pl", new IdentityStaging(new InMemoryStagingDocuments, clock), () => taken, () => feed.drain(),
+    val live = new IdentityStagingPublisher("pl", new IdentityStaging(new InMemoryStagingDocuments), () => taken, () => feed.drain(),
       new StagingSnapshots(d => WaitingOn.model(d), _ => Map.empty), clock, takeMetrics = metrics, threadPools = tools.ThreadPools.Unmanaged)
     taken = Some(resolution(decision(Seq(belle), None, ResolverDecision.Basis.Vetoed), decision(Seq(dune, dune2), Some(438631), ResolverDecision.Basis.Agreed)))
     live.publish()
@@ -408,7 +408,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     waits = Map(Set(dune) -> WaitingOn(0, Set(search), onTmdb = false), Set(belle) -> WaitingOn(1, Set.empty, onTmdb = false))
     live.publish()
     shown(docs).map(_.listings.head.rawTitle) shouldBe Seq("Diuna")   // the one waiting longest
-    new IdentityStaging(docs, clock).read(Map.empty).head.beat.map(b => (b.staging, b.shown)) shouldBe Some((2, 1))
+    new IdentityStaging(docs).read(Map.empty).head.beat.map(b => (b.staging, b.shown)) shouldBe Some((2, 1))
 
     waits = Map.empty
     live.publish()
@@ -476,6 +476,22 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     all(writers.asScala.toSeq) should startWith("identity-staging-pl")
   }
 
+  it should "log an error, and still stop, when the last publish before stopping fails" in {
+    val failing = new StagingDocuments {
+      def index()                    = Nil
+      def bodies(ids: Seq[String])   = Map.empty
+      def put(docs: Seq[StagingDoc]) = throw new IllegalStateException("store down")
+      def remove(ids: Seq[String])   = ()
+    }
+    waits = Map.empty
+    taken = Some(resolution(decision(Seq(dune), Some(438631), ResolverDecision.Basis.OwnMatch)))
+    val live   = publisher(failing)
+    val logged = _root_.tools.LogCapture.capture(classOf[IdentityStagingPublisher].getName)(live.stop())
+    logged.map(e => (e.getLevel.toString, e.getFormattedMessage)) shouldBe
+      Seq(("ERROR", "identity staging (pl): the last publish before stopping failed"))
+    logged.head.getThrowableProxy.getMessage shouldBe "store down"
+  }
+
   it should "publish nothing before the projection wrote its first take" in {
     val docs = new CountingDocuments
     taken = None
@@ -491,16 +507,16 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
       def held(clusters: Map[String, Int], listings: Map[String, Int]): Unit = ()
       def dropped(events: Long): Unit                                        = counted += events
     }
-    val live = new IdentityStagingPublisher("pl", new IdentityStaging(docs, clock), () => taken, () => small.drain(),
+    val live = new IdentityStagingPublisher("pl", new IdentityStaging(docs), () => taken, () => small.drain(),
       new StagingSnapshots(d => WaitingOn.model(d), _ => Map.empty), clock, takeMetrics = metrics, threadPools = tools.ThreadPools.Unmanaged)
     waits = Map.empty
     taken = Some(resolution(decision(Seq(dune, dune2, belle), Some(438631), ResolverDecision.Basis.OwnMatch)))
     small.offer(Seq(dune, dune2, belle).map(l => StagingEvent.Changed(decidedOn(l, Some(438631)), 1, clock.millis())))
     live.publish()
     counted shouldBe 1
-    new IdentityStaging(docs, clock).read(Map.empty).head.beat.flatMap(_.dropped) shouldBe Some(1L)
+    new IdentityStaging(docs).read(Map.empty).head.beat.flatMap(_.dropped) shouldBe Some(1L)
     live.publish()
-    new IdentityStaging(docs, clock).read(Map.empty).head.beat.flatMap(_.dropped) shouldBe None   // counted once
+    new IdentityStaging(docs).read(Map.empty).head.beat.flatMap(_.dropped) shouldBe None   // counted once
   }
 
   // Exactly once, proved over random runs: every listing's take transition a projection tells the feed is in exactly one
@@ -551,7 +567,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
         }
       }
       live.publish()
-      val written = new IdentityStaging(docs, clock).read(Map.empty).filter(_.country == "pl").flatMap(_.changed)
+      val written = new IdentityStaging(docs).read(Map.empty).filter(_.country == "pl").flatMap(_.changed)
         .filter(_.resolution.exists(r => TakeChange.Kind.values.exists(_.label == r)))
       written.foreach(c => c.listings.size shouldBe c.listingCount)
       withClue(s"seed $seed: ")(written.flatMap(c => c.listings.map(l => s"${l.venue} ${c.resolution.get} ${c.was}")).sorted shouldBe told.sorted)
