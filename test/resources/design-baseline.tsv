@@ -271,7 +271,7 @@ effect	scripts/claude-hooks/unbounded-poll-guard	1
 effect	scripts/claude-hooks/unbounded-poll-guard:files	2
 effect	scripts/convergence-findings.py:files	1
 effect	scripts/convergence_local.py	1
-effect	scripts/convergence_local.py:files	10
+effect	scripts/convergence_local.py:files	8
 effect	scripts/convergence_local.py:network	1
 effect	scripts/coupling_report.py:files	8
 effect	scripts/coverage_touched.py:files	2
@@ -839,14 +839,6 @@ mixed	scripts/claude-hooks/root-checkout-guard:guard_bash_pre	4
 mixed	scripts/claude-hooks/root-checkout-guard:nearest_dir	5
 mixed	scripts/claude-hooks/root-checkout-guard:state_file	4
 mixed	scripts/claude-hooks/unbounded-poll-guard:Reader.script_text	7
-mixed	scripts/convergence_local.py:Leg.lay_cached	8
-mixed	scripts/convergence_local.py:Leg.lay_pair	3
-mixed	scripts/convergence_local.py:Leg.mongosh	3
-mixed	scripts/convergence_local.py:Leg.throwaway	4
-mixed	scripts/convergence_local.py:Leg.until_mongo	4
-mixed	scripts/convergence_local.py:execute	3
-mixed	scripts/convergence_local.py:run	9
-mixed	scripts/convergence_local.py:run_leg	4
 mixed	scripts/coupling_report.py:CouplingReport.main	3
 mixed	scripts/coupling_report.py:CouplingReport.report	8
 mixed	scripts/coupling_report.py:CouplingReport.sbt	4
