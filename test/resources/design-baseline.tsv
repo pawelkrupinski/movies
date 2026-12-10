@@ -336,7 +336,7 @@ effect	scripts/identity_refit.py:files	3
 effect	scripts/identity_refit_checks.py:files	4
 effect	scripts/identity_repro.py:files	4
 effect	scripts/identity_rule_ablation.py	2
-effect	scripts/identity_rule_ablation.py:files	19
+effect	scripts/identity_rule_ablation.py:files	18
 effect	scripts/identity_slice_cli_context.py:files	2
 effect	scripts/identity_slice_cli_drift.py	1
 effect	scripts/identity_slice_cli_drift.py:files	6
@@ -970,16 +970,6 @@ mixed	scripts/identity_refit.py:Refit.measure	4
 mixed	scripts/identity_refit_checks.py:Checks.hard_clusters	3
 mixed	scripts/identity_refit_checks.py:Checks.regenerated	3
 mixed	scripts/identity_repro.py:Repro.sliced	6
-mixed	scripts/identity_rule_ablation.py:determinism	5
-mixed	scripts/identity_rule_ablation.py:gate	4
-mixed	scripts/identity_rule_ablation.py:group_gone	4
-mixed	scripts/identity_rule_ablation.py:judge_moves	4
-mixed	scripts/identity_rule_ablation.py:outcomes	6
-mixed	scripts/identity_rule_ablation.py:read_fired	4
-mixed	scripts/identity_rule_ablation.py:read_title_rules	4
-mixed	scripts/identity_rule_ablation.py:recording_countries	3
-mixed	scripts/identity_rule_ablation.py:relay	4
-mixed	scripts/identity_rule_ablation.py:write_report	5
 mixed	scripts/identity_slice_cli.py:guarded	5
 mixed	scripts/identity_slice_cli_context.py:Context.need_ref	3
 mixed	scripts/identity_slice_cli_context.py:read_tool_files	4
