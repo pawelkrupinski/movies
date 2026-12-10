@@ -30,15 +30,19 @@ class FilmlessEventGroupingSpec extends AnyFlatSpec with Matchers {
   private def resolve(listings: Seq[Listing]) = IdentityResolver.resolve(listings, new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
   private def rendered(r: Resolution, ls: Seq[Listing]) = ls.map(l => s"${l.title}: ${r.decisionOf(l.key).render}").mkString("\n")
 
+  /** The event's listings share one decision, and it takes no film. */
+  private def assertOneFilmlessDecision(r: Resolution, event: Seq[Listing]): Unit =
+    withClue(rendered(r, event)) {
+      event.map(l => r.decisionOf(l.key)).distinct should have size 1
+      event.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(None)
+    }
+
   "One esports final's billings" should "be one film-less film whatever minutes each venue books it for" in {
     val event = Seq(KinoMuza -> ("League of Legends Worlds 26 | Finals in Cinema", 420), Helios -> ("League of Legends Worlds 26 | Finals in Cinema", 420),
       KinoPalacowe -> ("League Of Legends Worlds 26 - Finals In Cinema", 300), Kinoteka -> ("League Of Legends Worlds 26 - Finals In Cinema", 300))
       .map { case (venue, (title, runtime)) => on(listing(venue, title, runtime = Some(runtime))) }
     val r = resolve(event)
-    withClue(rendered(r, event)) {
-      event.map(l => r.decisionOf(l.key)).distinct should have size 1
-      event.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(None)
-    }
+    assertOneFilmlessDecision(r, event)
   }
 
   "One panto's billings" should "be one film-less film, its article and minutes aside" in {
@@ -46,10 +50,7 @@ class FilmlessEventGroupingSpec extends AnyFlatSpec with Matchers {
       KinoPalacowe -> ("The CBeebies Panto 2026: Treasure Island", 75), Kinoteka -> ("The CBeebies Panto 2026: Treasure Island", 75))
       .map { case (venue, (title, runtime)) => on(listing(venue, title, runtime = Some(runtime))) }
     val r = resolve(event)
-    withClue(rendered(r, event)) {
-      event.map(l => r.decisionOf(l.key)).distinct should have size 1
-      event.map(l => r.decisionOf(l.key).film).distinct shouldBe Seq(None)
-    }
+    assertOneFilmlessDecision(r, event)
   }
 
   "One panto's billings spelt otherwise beside its name" should "be one film-less film, a sensory-friendly screening apart" in {

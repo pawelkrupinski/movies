@@ -40,12 +40,21 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
   private def ownMatches(read: Seq[ProjectedListing]): Seq[ResolverDecision] =
     read.map(l => ResolverDecision(Seq(l.listing.key), Some(1), 0.9, ResolverDecision.Basis.OwnMatch, Nil)())
 
+  /** Multikino's "Lalka" of `year`, billed with one showtime, as read; and the slot key it is stored under. */
+  private def lalkaAtMultikino(year: Int): (Seq[ProjectedListing], models.Source) = {
+    val listing = CinemaMovie(Movie("Lalka", releaseYear = Some(year)), Multikino, None, None, None, Nil, Nil, Seq(Showtime(start, None)))
+    val read    = Seq(ProjectedListing.of(Listing.of(Multikino, listing, normalizer), listing))
+    (read, normalizer.slotKey(Multikino, read.head.listing.cleanTitle))
+  }
+
+  /** Every key object the index names listings by, but its `byKey` map's. */
+  private def keyObjectsOf(index: ProjectionIndex): Iterator[ListingKey] =
+    index.clusterOf.keysIterator ++ index.clusters.valuesIterator.flatMap(_.members) ++ index.previousOf.keysIterator ++ index.listingsOf.valuesIterator.flatten
+
   /** Multikino's "Lalka" (2026), still billed, vetoed off its film `f1` -- whose slot it holds -- so decided on none. */
   private final case class Retired(read: Seq[ProjectedListing], f1: StoredMovieRecord, decided: Seq[ResolverDecision])
   private def retiredLalka: Retired = {
-    val listing = CinemaMovie(Movie("Lalka", releaseYear = Some(2026)), Multikino, None, None, None, Nil, Nil, Seq(Showtime(start, None)))
-    val read    = Seq(ProjectedListing.of(Listing.of(Multikino, listing, normalizer), listing))
-    val at      = normalizer.slotKey(Multikino, read.head.listing.cleanTitle): models.Source
+    val (read, at) = lalkaAtMultikino(2026)
     val f1      = StoredMovieRecord("Lalka", None, MovieRecord(tmdbId = Some(7), data = Map(at -> SourceData(title = Some("Lalka"),
       rawTitle = Some("Lalka"), releaseYear = Some(2026)))), FilmId("f1"), Some("lalka|"))
     Retired(read, f1, Seq(ResolverDecision(read.map(_.listing.key), None, 0.9, ResolverDecision.Basis.Vetoed, Nil)()))
@@ -202,8 +211,7 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     val index   = live.index(FilmIdCounters.of(Seq(FilmIdCounter("f1", 1L))).toOption.get)
     val own     = read.map(l => l.listing.key -> l.listing.key).toMap
     index.clusterOf.keySet should not be empty
-    (index.clusterOf.keysIterator ++ index.clusters.valuesIterator.flatMap(_.members) ++ index.previousOf.keysIterator ++
-      index.listingsOf.valuesIterator.flatten).foreach(k => withClue(k)(k should be theSameInstanceAs own(k)))
+    keyObjectsOf(index).foreach(k => withClue(k)(k should be theSameInstanceAs own(k)))
   }
 
   it should "re-point a listing when a film written at the same slots now reads otherwise to its pick" in {
@@ -211,9 +219,7 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     // film written again with its slot of another year — same slots (a slot with a page is keyed by it, not its year),
     // same TMDB film — moves the listing to the other.
     val live    = new LiveProjectionIndex(normalizer)
-    val listing = CinemaMovie(Movie("Lalka", releaseYear = Some(1968)), Multikino, None, None, None, Nil, Nil, Seq(Showtime(start, None)))
-    val read    = Seq(ProjectedListing.of(Listing.of(Multikino, listing, normalizer), listing))
-    val at      = normalizer.slotKey(Multikino, read.head.listing.cleanTitle): models.Source
+    val (read, at) = lalkaAtMultikino(1968)
     def film(id: String, year: Int, director: String) = StoredMovieRecord("Lalka", None, MovieRecord(tmdbId = Some(id.last.asDigit),
       data = Map(at -> SourceData(title = Some("Lalka"), rawTitle = Some("Lalka"), releaseYear = Some(year), director = Seq(director),
         filmUrl = Some(s"https://multikino.pl/filmy/lalka-$id")))),
@@ -273,8 +279,7 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     live.update(Seq(Multikino.displayName -> again), again.map(_.listing.key), decided, stored, SpecYear)
     val index = live.index(FilmIdCounters.of(Seq(FilmIdCounter("f1", 1L))).toOption.get)
     val own   = again.map(l => l.listing.key -> l.listing.key).toMap
-    (index.byKey.keysIterator ++ index.clusterOf.keysIterator ++ index.clusters.valuesIterator.flatMap(_.members) ++
-      index.previousOf.keysIterator ++ index.listingsOf.valuesIterator.flatten).foreach(k => withClue(k)(k should be theSameInstanceAs own(k)))
+    (index.byKey.keysIterator ++ keyObjectsOf(index)).foreach(k => withClue(k)(k should be theSameInstanceAs own(k)))
   }
 
   it should "keep its stored films as they are when the cache hands back the same records in new wrappers" in {
