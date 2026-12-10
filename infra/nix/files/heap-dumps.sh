@@ -230,9 +230,6 @@ cmd_compress() {
   done
 }
 
-# gauge_header <name> <help>: a Prometheus gauge's two comment lines.
-gauge_header() { echo "# HELP $1 $2"; echo "# TYPE $1 gauge"; }
-
 # report_directory <dir>: the three gauges of one app-country directory.
 report_directory() {
   local name="${1##*/}" files bytes newest
@@ -244,13 +241,13 @@ report_directory() {
 
 cmd_report() {
   local root="${1:?usage: heap-dumps.sh report <root>}" d
-  gauge_header kinowo_heapdumps_files "Heap dumps kept on the node, per app-country directory."
-  gauge_header kinowo_heapdumps_bytes "Bytes of heap dumps kept on the node, per app-country directory."
-  gauge_header kinowo_heapdumps_newest_timestamp_seconds "Write time of the newest heap dump a JVM wrote as it died (OOM or wedged watchdog) per directory; requested and hand-taken dumps are excluded (0 = none)."
+  printf '# HELP kinowo_heapdumps_files %s\n# TYPE kinowo_heapdumps_files gauge\n' "Heap dumps kept on the node, per app-country directory."
+  printf '# HELP kinowo_heapdumps_bytes %s\n# TYPE kinowo_heapdumps_bytes gauge\n' "Bytes of heap dumps kept on the node, per app-country directory."
+  printf '# HELP kinowo_heapdumps_newest_timestamp_seconds %s\n# TYPE kinowo_heapdumps_newest_timestamp_seconds gauge\n' "Write time of the newest heap dump a JVM wrote as it died (OOM or wedged watchdog) per directory; requested and hand-taken dumps are excluded (0 = none)."
   if [ -d "$root" ]; then
     while IFS= read -r d; do report_directory "$d"; done < <(dump_directories "$root")
   fi
-  gauge_header kinowo_heapdumps_budget_bytes "The total the node-side prune holds all heap dumps under."
+  printf '# HELP kinowo_heapdumps_budget_bytes %s\n# TYPE kinowo_heapdumps_budget_bytes gauge\n' "The total the node-side prune holds all heap dumps under."
   echo "kinowo_heapdumps_budget_bytes $TOTAL_MAX_BYTES"
 }
 

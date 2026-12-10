@@ -10,7 +10,6 @@ import os
 import re
 import subprocess
 import sys
-import time
 import unittest
 from typing import Dict, List
 
@@ -91,7 +90,7 @@ class RegistryPruneCase(ToolCase):
         link = os.path.join(self.storage, "docker/registry/v2/repositories", repo, "_manifests/tags", tag, "current/link")
         os.makedirs(os.path.dirname(link), exist_ok=True)
         open(link, "w").close()
-        then = time.time() - 60 * minutes_ago
+        then = os.stat(link).st_mtime - 60 * minutes_ago  # from the link just made: no clock read
         os.utime(link, (then, then))
 
     def prune(self, keep: int = 2, api: str = "") -> Done:

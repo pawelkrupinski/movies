@@ -23,12 +23,12 @@ import hashlib
 import os
 import sys
 from dataclasses import dataclass
-from typing import List, Mapping, Optional, Sequence
+from typing import List, Mapping, Optional, Sequence, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from cli import tool_cli, tool_conventions  # noqa: E402
 from processes import machine  # noqa: E402
-from seams.tool_files import Files, LocalDisk  # noqa: E402
+from seams.tool_files import Files, LocalDisk, Scratch  # noqa: E402
 
 TOOL = "python-venv"
 USAGE = "usage: python-venv <requirements.txt> <module>"
@@ -83,42 +83,65 @@ def imports(python: str, module: str) -> bool:
     return machine.status([python, "-c", f"import {module}"], out=machine.QUIET, err=machine.QUIET) == 0
 
 
-def build_steps(python: str, build: str, request: Request) -> List[List[str]]:
+@dataclass(frozen=True)
+class Step:
+    argv: List[str]
+    seconds: Optional[float]  # its bound; None: none
+
+
+def build_steps(python: str, build: str, request: Request) -> List[Step]:
     venv_python = f"{build}/venv/bin/python3"
-    return [[python, "-m", "venv", f"{build}/venv"],
-            [venv_python, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "-r", request.lock],
-            [venv_python, "-c", f"import {request.module}"]]
+    return [Step([python, "-m", "venv", f"{build}/venv"], None),
+            Step([venv_python, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "-r", request.lock], BUILD_SECONDS),
+            Step([venv_python, "-c", f"import {request.module}"], None)]
 
 
 def build_in(python: str, build: str, request: Request) -> bool:
     """The three steps, each appending to the build's log, the pip install bounded; True when all went."""
-    log = f"{build}/log"
-    for step in build_steps(python, build, request):
-        if machine.appended_to(step, log, BUILD_SECONDS if "pip" in step else None) != 0:
-            return False
-    return True
+    return all(machine.appended_to(step.argv, f"{build}/log", step.seconds) == 0 for step in build_steps(python, build, request))
 
 
-def say_tail(files: Files, log: str) -> None:
-    sys.stderr.write("".join(files.read_text(log).splitlines(keepends=True)[-LOG_TAIL:]))
+def tail_of(log: str) -> str:
+    return "".join(Files(LocalDisk(), "/").read_text(log).splitlines(keepends=True)[-LOG_TAIL:])
+
+
+def placed(aside: str, venv: str) -> bool:
+    """The venv renamed into place (what was there goes first): two agents building at once each finish, and one rename wins."""
+    files = Files(LocalDisk(), "/")
+    files.remove_tree(venv)
+    return files.rename(f"{aside}/venv", venv) or files.is_file(f"{venv}/bin/python3")
+
+
+def scratch_in(venvs: str) -> Scratch:
+    """A build directory beside the venvs (made if need be), removed when the block ends."""
+    files = Files(LocalDisk(), "/")
+    files.make_directories(venvs)
+    return files.scratch(f"{venvs}/.build.")
+
+
+def settle(built: bool, aside: str, request: Request, version: str, venv: str) -> int:
+    if not built:
+        sys.stderr.write(tail_of(f"{aside}/log") + failure_lines(build_failure(request, version)))
+        return 1
+    if not placed(aside, venv):
+        sys.stderr.write(failure_lines(f"could not move the venv into {venv}"))
+        return 1
+    print(f"{venv}/bin")
+    return 0
 
 
 def build(python: str, request: Request, version: str, venvs: str, venv: str) -> int:
-    """The venv built aside and renamed into place: two agents building at once each finish, and one rename wins."""
-    files = Files(LocalDisk(), "/")
-    files.make_directories(venvs)
-    with files.scratch(f"{venvs}/.build.") as aside:
+    """The venv built aside and renamed into place."""
+    with scratch_in(venvs) as aside:
         sys.stderr.write(f"python-venv: building the pinned {request.module} venv (once) at {venv}\n")
-        if not build_in(python, aside, request):
-            say_tail(files, f"{aside}/log")
-            sys.stderr.write(failure_lines(build_failure(request, version)))
-            return 1
-        files.remove_tree(venv)
-        if not files.rename(f"{aside}/venv", venv) and not files.is_file(f"{venv}/bin/python3"):
-            sys.stderr.write(failure_lines(f"could not move the venv into {venv}"))
-            return 1
-    print(f"{venv}/bin")
-    return 0
+        return settle(build_in(python, aside, request), aside, request, version, venv)
+
+
+def locate(python: str, request: Request, env: Mapping[str, str]) -> Tuple[str, str, str]:
+    """(the python's version, the venvs' directory, this lock's venv): what the build or the reuse is keyed by."""
+    version = machine.output([python, "-c", VERSION_PROBE])[1].strip()
+    venvs = venvs_directory(env, env.get("HOME") or machine.home())
+    return version, venvs, os.path.join(venvs, venv_key(version, Files(LocalDisk(), "/").read_bytes(request.lock)))
 
 
 def serve(request: Request, python: str, env: Mapping[str, str]) -> int:
@@ -126,13 +149,11 @@ def serve(request: Request, python: str, env: Mapping[str, str]) -> int:
     if imports(python, request.module):
         print(os.path.dirname(python))
         return 0
-    _, version = machine.output([python, "-c", VERSION_PROBE])
-    venvs = venvs_directory(env, env.get("HOME") or machine.home())
-    venv = os.path.join(venvs, venv_key(version.strip(), Files(LocalDisk(), "/").read_bytes(request.lock)))
+    version, venvs, venv = locate(python, request, env)
     if imports(f"{venv}/bin/python3", request.module):
         print(f"{venv}/bin")
         return 0
-    return build(python, request, version.strip(), venvs, venv)
+    return build(python, request, version, venvs, venv)
 
 
 def main(argv: Sequence[str]) -> int:

@@ -17,6 +17,7 @@ from typing import Mapping, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 from processes import machine  # noqa: E402
+from seams.tool_files import Files, LocalDisk  # noqa: E402
 
 REFUSAL = """pre-commit: refusing to commit in the ROOT checkout ({top}).
 Commit in a worktree of your own instead:
@@ -63,12 +64,20 @@ def read_facts() -> Facts:
     return Facts(real(here, git_dir.strip()), real(here, common.strip()), top.strip())
 
 
+def wanted(top: str, script: str, listed: str) -> bool:
+    """Whether the checkout has both the script and the list it writes (an older tree has neither)."""
+    files = Files(LocalDisk(), top)
+    return files.is_file(script) and files.is_file(listed)
+
+
+def ran(top: str, script: str, arguments: Sequence[str], listed: str) -> bool:
+    """The list written by its script from the checkout's top, then added to the commit; False when either step failed."""
+    commands = [["python3", script, *arguments], ["git", "add", listed]]
+    return all(machine.status(command, cwd=top, out=sys.stderr) == 0 for command in commands)
+
+
 def regenerate(top: str, script: str, arguments: Sequence[str], listed: str) -> bool:
-    """The list written by its script from the checkout's top and added to the commit; False when either step failed."""
-    if not (os.path.isfile(os.path.join(top, script)) and os.path.isfile(os.path.join(top, listed))):
-        return True
-    written = machine.status(["python3", script, *arguments], cwd=top, out=sys.stderr)
-    return written == 0 and machine.status(["git", "add", listed], cwd=top) == 0
+    return not wanted(top, script, listed) or ran(top, script, arguments, listed)
 
 
 def first_failure(top: str) -> str:

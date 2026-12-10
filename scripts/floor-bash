@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import Mapping, Optional, Sequence
+from typing import Dict, Mapping, Optional, Sequence
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from cli import tool_cli  # noqa: E402
@@ -95,10 +95,13 @@ class Build:
         self.files = Files(LocalDisk(), "/")
 
     def step(self, name: str, argv: Sequence[str], log: str, cwd: Optional[str] = None,
-             env: Optional[Mapping[str, str]] = None) -> None:
-        code = machine.appended_to(argv, log, cwd=cwd, env=dict(env) if env else None)
+             env: Optional[Dict[str, str]] = None) -> None:
+        self.check(name, machine.appended_to(argv, log, cwd=cwd, env=env), self.files.read_text_or(log, ""))
+
+    @staticmethod
+    def check(step: str, code: int, log_text: str = "") -> None:
         if code != 0:
-            raise BuildFailed(name, code, self.files.read_text_or(log, ""))
+            raise BuildFailed(step, code, log_text)
 
     def configure(self, source: str, work: str) -> None:
         """bison: the shipped y.tab.c predates the 57 patches' parse.y, so the parser is generated again."""
@@ -115,12 +118,8 @@ class Build:
 
     def fetch_and_unpack(self, work: str) -> None:
         archive = f"{work}/bash.tar.gz"
-        fetched = machine.status([f"{self.root}/scripts/ci/fetch-verified.sh", archive, self.tarball, self.sha256], out=sys.stderr)
-        if fetched != 0:
-            raise BuildFailed("fetch", fetched)
-        unpacked = machine.status(["tar", "-C", work, "-xzf", archive])
-        if unpacked != 0:
-            raise BuildFailed("unpack", unpacked)
+        self.check("fetch", fetched(f"{self.root}/scripts/ci/fetch-verified.sh", archive, self.tarball, self.sha256))
+        self.check("unpack", machine.status(["tar", "-C", work, "-xzf", archive]))
 
     def run(self) -> str:
         """The staging directory is beside the cache, the same filesystem, so the rename into place is atomic."""
@@ -144,8 +143,27 @@ def report(failed: BuildFailed, annotate: bool) -> None:
     sys.stderr.write(failure_report(failed.step, failed.code, last_line(failed.log_text), annotate))
 
 
+def fetched(fetcher: str, archive: str, url: str, sha256: str) -> int:
+    """The tarball downloaded to `archive` and its checksum verified, the fetcher's messages on stderr: its status."""
+    return machine.status([fetcher, archive, url, sha256], out=sys.stderr)
+
+
+def available(tool: str, path: str) -> bool:
+    return machine.on_path(tool, path) is not None
+
+
 def missing_tool(path: str) -> Optional[str]:
-    return next((tool for tool in BUILD_TOOLS if machine.on_path(tool, path) is None), None)
+    return next((tool for tool in BUILD_TOOLS if not available(tool, path)), None)
+
+
+def lock_for_build(directory: str) -> None:
+    """The cache's directory made, and the one builder's flock taken (waited for, held to this process's end)."""
+    Files(LocalDisk(), "/").make_directories(os.path.dirname(directory))
+    FileLock(f"{directory}.lock").take(machine.own_pid(), wait=True)
+
+
+def built_here(directory: str) -> bool:
+    return version_of(f"{directory}/bin/bash") == VERSION
 
 
 def install(root: str, directory: str, env: Mapping[str, str]) -> int:
@@ -154,9 +172,8 @@ def install(root: str, directory: str, env: Mapping[str, str]) -> int:
     if absent:
         sys.stderr.write(f"floor-bash: --install needs {absent}\n")
         return 1
-    Files(LocalDisk(), "/").make_directories(os.path.dirname(directory))
-    FileLock(f"{directory}.lock").take(machine.own_pid(), wait=True)
-    if version_of(f"{directory}/bin/bash") == VERSION:
+    lock_for_build(directory)
+    if built_here(directory):
         print(f"{directory}/bin/bash")
         return 0
     url = env.get("FLOOR_BASH_TARBALL_URL") or f"https://ftp.gnu.org/gnu/bash/bash-{VERSION}.tar.gz"
@@ -168,11 +185,16 @@ def install(root: str, directory: str, env: Mapping[str, str]) -> int:
     return 0
 
 
+def system_floor(system_bash: str) -> bool:
+    """Whether the system's bash is a bash 3 (macOS's /bin/bash)."""
+    return machine.is_executable(system_bash) and is_bash3(version_of(system_bash))
+
+
 def find(system_bash: str, directory: str) -> Optional[str]:
     """The floor already here: macOS's bash 3, else the kept build; None when neither."""
-    if machine.is_executable(system_bash) and is_bash3(version_of(system_bash)):
+    if system_floor(system_bash):
         return system_bash
-    return f"{directory}/bin/bash" if version_of(f"{directory}/bin/bash") == VERSION else None
+    return f"{directory}/bin/bash" if built_here(directory) else None
 
 
 def main(argv: Sequence[str]) -> int:
