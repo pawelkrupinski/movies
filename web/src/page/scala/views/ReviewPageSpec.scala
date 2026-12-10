@@ -2,8 +2,7 @@ package views
 
 import com.sun.net.httpserver.HttpExchange
 import controllers.{ReviewAnswerController, ReviewPages, ReviewView}
-import models.Country
-import org.scalatest.BeforeAndAfterAll
+import models.{Country, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.Mode
@@ -11,7 +10,7 @@ import play.api.libs.json.Json
 import play.api.test.Helpers.{contentAsString, defaultAwaitTimeout, redirectLocation, status}
 import play.api.test.{FakeRequest, Helpers}
 import services.review._
-import tools.{CdpPage, Chrome, TestHttpServer}
+import tools.{CdpPage, ServedPageSuite, TestHttpServer}
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -25,7 +24,7 @@ import java.time.{Clock, Instant, ZoneOffset}
  *
  * Skips gracefully when Chrome isn't installed, same as the other PageTest specs.
  */
-class ReviewPageSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.SuiteConfiguration with tools.ScratchDirectories {
+class ReviewPageSpec extends AnyFlatSpec with Matchers with ServedPageSuite with tools.ScratchDirectories {
 
   private val now     = Instant.parse("2026-10-06T10:00:00Z")
   private val answers = new ReviewAnswers(new InMemoryReviewAnswerStore)
@@ -72,7 +71,7 @@ class ReviewPageSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll wi
       slotsHeld = Map(
         ReviewFixtures.Held -> SlotFacts(VenueFacts(year = Some(2025), cast = (1 to 7).map(i => s"Venue Actorwithaverylongname $i") :+ "<i>x</i>"), now),
         fed -> SlotFacts(VenueFacts(year = Some(2025), cast = Seq("Catalogue Actor")), now)),
-      feedsHeld = Map((fed.venue, fed.rawTitle) -> ListingFeed(Seq(services.identity.vocabulary.CatalogueId("webedia", "1")), 1, None, None)),
+      feedsHeld = ReviewFixtures.webediaFeedOf(fed),
       recordsHeld = Map(ReviewFixtures.kafka.tmdb -> ReviewFixtures.kafka.copy(cast = (1 to 6).map(i => s"TMDB Actor $i"))))),
       new ReviewAnswers(new InMemoryReviewAnswerStore), labels, Clock.fixed(now, ZoneOffset.UTC))
   }
@@ -99,7 +98,7 @@ class ReviewPageSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll wi
   private val crowded = {
     val keys = (1 to 46).map(i => models.ListingKey.Published(f"Cinema $i%02d", "Kandydaci śmierci", None, Seq("Richard Jones"))) ++
       (47 to 50).map(i => models.ListingKey.Native(s"Cinema $i", s"https://cinema$i.example/kandydaci", "Kandydaci śmierci"))
-    val film = FilmCard(1703629, None, Some("Kandydaci"), None, Some(2026), Seq("Maciej Kozłowski"), None, None, None)
+    val film = FilmCard(TmdbId(1703629), None, Some("Kandydaci"), None, Some(2026), Seq("Maciej Kozłowski"), None, None, None)
     new ReviewPages(Helpers.stubControllerComponents(), Mode.Dev, Map(Country.Poland -> new InMemoryReviewSource(
       Seq(services.identity.measures.ResolverDecision(keys, None, 0.3, services.identity.measures.ResolverDecision.Basis.BelowThreshold,
         Seq("best rejected candidate 1703629 at 52.3% (title overlap)"))()), filmsHeld = Map(film.tmdb -> film))),
@@ -151,52 +150,39 @@ class ReviewPageSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll wi
     result.isDefined
   }
 
-  private var chrome: Option[Chrome] = None
-  private var server: TestHttpServer = _
-
-  override def beforeAll(): Unit = {
-    chrome = Chrome.tryStart(harness.cdpBrowserBinary)
-    if (chrome.nonEmpty) server = new TestHttpServer(
-      {
-        case "/debug/review?country=pl" => contentAsString(controller.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))
-        case "/debug/review?country=pl&answered=true" => contentAsString(controller.queue(Some("pl"), ReviewView.DefaultLimit, true)(FakeRequest()))
-        case "/debug/review/recent?country=pl" => contentAsString(controller.recent(Some("pl"), 48, ReviewView.DefaultLimit, false)(FakeRequest()))
-        case "/de/review"               => contentAsString(german.queue(Some("de"), ReviewView.DefaultLimit, false)(FakeRequest()))
-        case "/cast/review"             => contentAsString(cast.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))
-        case "/listed/review"           => contentAsString(listed.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))
-        case "/crowded/review"          => contentAsString(crowded.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))
-        case "/digest/review"           => contentAsString(digest.agentJudged(None, None, 20, false)(FakeRequest()))
-        case "/odblask/review"          => contentAsString(odblask.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))
-        case why if why.startsWith("/debug/review/why?") =>
-          val query = java.net.URI.create(why).getRawQuery.split("&").map(_.split("=", 2)).collect { case Array(k, v) =>
-            k -> java.net.URLDecoder.decode(v, StandardCharsets.UTF_8) }.toMap
-          contentAsString(sample.why(query("country"), query("cluster"))(FakeRequest()))
-        case "/sample/listing"        =>
-          val rise = ProdReviewSample.traces("kinowo_uk").find(_.listing.rawTitle == "Rise Fly Fishing Film Tour").get.listing
-          contentAsString(sample.listing("uk", Some(rise.venue), rise.rawTitle)(FakeRequest()))
-        case "/sample/review"         => contentAsString(sample.queue(Some("all"), 200, false)(FakeRequest()))
-        case "/sample/review/matchable" => contentAsString(sample.matchable(Some("all"), 0.0, None, 200, false)(FakeRequest()))
-        case "/sample/review/recent"    => contentAsString(sample.recent(Some("all"), 24 * 365, 200, false)(FakeRequest()))
-      },
-      dynamicRoute = dynamic)
-  }
+  protected def servePages(): TestHttpServer = new TestHttpServer(
+    {
+      case "/debug/review?country=pl" => contentAsString(controller.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))
+      case "/debug/review?country=pl&answered=true" => contentAsString(controller.queue(Some("pl"), ReviewView.DefaultLimit, true)(FakeRequest()))
+      case "/debug/review/recent?country=pl" => contentAsString(controller.recent(Some("pl"), 48, ReviewView.DefaultLimit, false)(FakeRequest()))
+      case "/de/review"               => contentAsString(german.queue(Some("de"), ReviewView.DefaultLimit, false)(FakeRequest()))
+      case "/cast/review"             => contentAsString(cast.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))
+      case "/listed/review"           => contentAsString(listed.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))
+      case "/crowded/review"          => contentAsString(crowded.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))
+      case "/digest/review"           => contentAsString(digest.agentJudged(None, None, 20, false)(FakeRequest()))
+      case "/odblask/review"          => contentAsString(odblask.queue(Some("pl"), ReviewView.DefaultLimit, false)(FakeRequest()))
+      case why if why.startsWith("/debug/review/why?") =>
+        val query = java.net.URI.create(why).getRawQuery.split("&").map(_.split("=", 2)).collect { case Array(k, v) =>
+          k -> java.net.URLDecoder.decode(v, StandardCharsets.UTF_8) }.toMap
+        contentAsString(sample.why(query("country"), query("cluster"))(FakeRequest()))
+      case "/sample/listing"        =>
+        val rise = ProdReviewSample.traces("kinowo_uk").find(_.listing.rawTitle == "Rise Fly Fishing Film Tour").get.listing
+        contentAsString(sample.listing("uk", Some(rise.venue), rise.rawTitle)(FakeRequest()))
+      case "/sample/review"         => contentAsString(sample.queue(Some("all"), 200, false)(FakeRequest()))
+      case "/sample/review/matchable" => contentAsString(sample.matchable(Some("all"), 0.0, None, 200, false)(FakeRequest()))
+      case "/sample/review/recent"    => contentAsString(sample.recent(Some("all"), 24 * 365, 200, false)(FakeRequest()))
+    },
+    dynamicRoute = dynamic)
 
   override def afterAll(): Unit = {
-    if (server != null) server.close()
-    chrome.foreach(_.close())
+    super.afterAll()
     Files.deleteIfExists(labels)
     Files.list(digestDir).forEach(Files.delete(_))
     Files.delete(digestDir)
   }
 
   /** Open `path` with `review/review-page.js` ([[tools.PageScripts]]) installed. */
-  private def onPage(path: String)(body: CdpPage => Any): Unit = chrome match {
-    case Some(c) => c.openPage(server.baseUrl + path) { page =>
-      page.useScript("review/review-page.js")
-      body(page)
-    }
-    case None    => cancel("Chrome not installed — skipping /debug/review page test")
-  }
+  private def onPage(path: String)(body: CdpPage => Any): Unit = openPage(path, "review/review-page.js")(body)
 
   private def onQueue(body: CdpPage => Any): Unit = onPage("/debug/review?country=pl")(body)
 
@@ -256,7 +242,7 @@ class ReviewPageSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll wi
       page.evalString(s"$kafka.querySelector('.listing dl.facts').textContent") should (include ("Year2025") and include ("Runtime127 min") and
         include ("Catalogue idsbilety24=165208") and include ("Screenings1 · 2026-10-10 18:00"))
       page.evalString(s"$kafka.querySelector('.syn').textContent") shouldBe "Biografia Kafki."
-      page.evalString(s"$kafka.querySelector('.listing .meta a').getAttribute('href')") shouldBe ReviewFixtures.Held.nativeId
+      page.evalString(s"$kafka.querySelector('.listing .meta a').getAttribute('href')") shouldBe ReviewFixtures.Held.page
       // the film the model leaned to, with Right / Wrong; the rest of its candidates below, each with "This film"
       page.evalString(s"$kafka.querySelector('.lead .t b').textContent") shouldBe "Franz"
       page.evalString(s"$kafka.querySelector('.lead .pct').textContent") shouldBe "86.4%"

@@ -63,7 +63,7 @@ class MovieRecordMergePropertySpec extends IdentityPropertySpec {
     val a = SourceData(title = Some("Diuna"), cast = Seq("Timothée Chalamet"))                              // 2 fields
     val b = SourceData(director = Seq("Denis Villeneuve"), genres = Seq("Sci-Fi"))                        // 2 fields
     val c = SourceData(title = Some("Dune"), cast = Seq("Zendaya"), countries = Seq("USA"))                // 3 fields
-    def row(slot: SourceData): MovieRecord = MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](Helios -> slot))
+    def row(slot: SourceData): MovieRecord = MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](Helios -> slot))
 
     // (a ⊕ b) has 4 fields and beats c, so "Diuna" survives; (a ⊕ c) is settled
     // on c's richer slot first, so "Dune" survives and b cannot undo it.
@@ -84,7 +84,7 @@ class MovieRecordMergePropertySpec extends IdentityPropertySpec {
     val genResolvedRows: Gen[Seq[MovieRecord]] = for {
       n    <- Gen.choose(3, 4)
       rows <- Gen.listOfN(n, genCollidingRecord)
-    } yield rows.head.copy(tmdbId = Some(1)) +: rows.tail
+    } yield rows.head.copy(tmdbId = Some(TmdbId(1))) +: rows.tail
 
     forAll(withPermutation(genResolvedRows), minSuccessful(1000)) { case (rows, permuted) =>
       val expected = MovieRecordMerge.unionAll(rows)

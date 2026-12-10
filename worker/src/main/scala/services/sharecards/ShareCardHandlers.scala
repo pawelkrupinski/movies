@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import scala.util.chaining.*
 
 import services.events.{DomainEvent, TaskFinished}
@@ -26,6 +28,9 @@ object RenderShareCardHandler {
     case _                                                         => HandlerOutcome.Done
   }
 }
+
+/** What a `PruneShareCards` pass does: the full daily prune, or the budget alone. */
+enum PruneMode { case Daily, Budget }
 
 /** `PruneShareCards`: the daily prune, or (`mode=budget`) the budget alone. */
 class PruneShareCardsHandler(janitor: ShareCardJanitor) extends TaskHandler {
@@ -56,7 +61,7 @@ class ReleaseShareCardHoldHandler(releaseExpiredHolds: () => Unit) extends TaskH
  * unless a newer request superseded it (`superseded`): that request's render ends the hold.
  */
 class ShareCardFollowUp(store: ShareCardStore, superseded: ShareCardInputs => Boolean,
-                        refresh: String => Unit, releaseHold: String => Unit) {
+                        refresh: CardId => Unit, releaseHold: CardId => Unit) {
   def onTaskFinished: PartialFunction[DomainEvent, Unit] = {
     case TaskFinished(TaskType.RenderShareCard, _, payload) =>
       ShareCardInputs.fromPayload(payload).foreach(followUp(_, RenderMode.fromPayload(payload)))

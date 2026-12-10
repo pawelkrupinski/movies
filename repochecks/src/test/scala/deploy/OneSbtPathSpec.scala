@@ -3,8 +3,6 @@ package deploy
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import java.nio.file.{Files, Paths}
-import scala.jdk.CollectionConverters.*
 
 /**
  * CI runs sbt ONE way: as `sbt`, resolved through scripts/ci/sbt-guard/sbt, which every sbt setup puts first on PATH.
@@ -75,11 +73,7 @@ class OneSbtPathSpec extends AnyFlatSpec with Matchers {
   }
 
   "nothing in .github/ or scripts/ci/" should "launch sbt but by its name" in {
-    def under(root: String): Seq[String] = {
-      val stream = Files.walk(Paths.get(root))
-      try stream.iterator.asScala.filter(Files.isRegularFile(_)).map(_.toString).toVector finally stream.close()
-    }
-    val scripts = (under(".github") ++ under("scripts/ci"))
+    val scripts = (RepoFile.filesUnder(".github") ++ RepoFile.filesUnder("scripts/ci"))
       .filterNot(p => p.startsWith("scripts/ci/sbt-guard") || p.endsWith("-test.sh"))
       .filter(p => p.endsWith(".yml") || p.endsWith(".sh") || !p.contains('.'))
     scripts.size should be > 50

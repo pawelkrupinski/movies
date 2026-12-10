@@ -5,6 +5,7 @@ import org.scalatest.OptionValues
 import clients.tools.FakeHttpFetch
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoAmokClient
 
 import java.time.{LocalDate, LocalDateTime}

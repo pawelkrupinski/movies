@@ -1,7 +1,13 @@
 package services.identity.measures
 
 /** One measurement: a category, a number, or missing (with which side is missing). */
-sealed trait Measure
+sealed trait Measure {
+  /** Is it the measurement of a fact one side does not state? */
+  def isMissing: Boolean = this match {
+    case _: Measure.Missing => true
+    case _                  => false
+  }
+}
 object Measure {
   final case class Category(value: String) extends Measure
   final case class Number(value: Double) extends Measure

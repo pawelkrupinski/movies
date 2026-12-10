@@ -3,14 +3,13 @@ package services.cinemas.pl
 import java.time.{LocalDate, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.ScrapeClock
 import services.cinemas.common.{ListingPageScraper, ScrapedSlot, SlotsToMovies}
-import tools.HttpFetch
+import tools.{HttpFetch, TimeValue}
 
 /**
  * Kino Karolinka (CK Karolinka, Lubliniec) — a mixed cultural venue whose
@@ -57,11 +56,11 @@ object KinoKarolinkaClient {
       heading <- Option(card.selectFirst("h2[class*=--heading]")).map(_.text.trim)
       if heading.contains(FilmMarker)
       timeElement  <- Option(card.selectFirst("time[class*=--date]"))
-      date    <- Try(LocalDate.parse(timeElement.attr("datetime"))).toOption
+      date    <- TimeValue.of(LocalDate.parse(timeElement.attr("datetime")))
       time    <- TimePat.findFirstMatchIn(timeElement.text).flatMap(m => ScrapeClock.parseHHmm(m.group(1)))
       // Headings are "<Film Title> | Kino Karolinka [| <series>]" — the film
       // title is the first pipe-segment; the rest are venue/series tags.
-      title    = heading.split("\\|").head.trim if title.nonEmpty
+      title    = heading.split("\\|").headOption.getOrElse("").trim if title.nonEmpty
     } yield ScrapedSlot(
       title      = title,
       dateTime   = LocalDateTime.of(date, time),

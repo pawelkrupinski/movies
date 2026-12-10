@@ -1,5 +1,7 @@
 package services.contracts
 
+import models.FilmId
+
 import models.{Showtime, ListingKey}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
@@ -29,7 +31,7 @@ class ScreeningsRepositoryContractSpec extends AnyFlatSpec with Matchers with Be
       case "java.time.Clock"                               => Some(clock)
       case "tools.Stopwatch"                               => Some(_root_.tools.Stopwatch.System)
       // A decorator (the fixpoint harness's write counter) is held to the contract over the in-memory store.
-      case "services.movies.ScreeningsRepository"          => Some(new InMemoryScreeningsRepository(clock))
+      case "services.movies.ScreeningsRepository"          => Some(new InMemoryScreeningsRepository())
       case _                                               => None
     }).fold(missing => fail(missing), identity)
   }
@@ -51,14 +53,14 @@ class ScreeningsRepositoryContractSpec extends AnyFlatSpec with Matchers with Be
       val clock      = new _root_.tools.MutableClock(_root_.tools.SpecClock.Pinned.instant())
       val screenings = fresh(cls, clock)
       val start      = clock.instant()
-      screenings.replaceFilm("a|2026", Map("Helios" -> showtimes(18)))
+      screenings.replaceFilm(FilmId("a|2026"), Map("Helios" -> showtimes(18)), clock.instant())
       clock.advanceSeconds(60)
-      screenings.upsertSlot("b|2026", "Helios", showtimes(19))
+      screenings.upsertSlot(FilmId("b|2026"), "Helios", showtimes(19), clock.instant())
       clock.advanceSeconds(60)
-      screenings.restampSlot("a|2026", "Helios", ListingKey.Native("Helios", "a-1", "A"))
+      screenings.restampSlot(FilmId("a|2026"), "Helios", ListingKey.Native("Helios", "a-1", "A"), clock.instant())
       screenings.rowWrittenAtChecked() shouldBe tools.ReadOutcome.Answered(Map(
-        SlotKeyed.idOf("a|2026", "Helios") -> start.plusSeconds(120),
-        SlotKeyed.idOf("b|2026", "Helios") -> start.plusSeconds(60)))
+        SlotKeyed.idOf(FilmId("a|2026"), "Helios") -> start.plusSeconds(120),
+        SlotKeyed.idOf(FilmId("b|2026"), "Helios") -> start.plusSeconds(60)))
     }
   }
 }

@@ -7,6 +7,7 @@ import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.DiaryProgrammeClient
 
 /**
@@ -14,13 +15,12 @@ import services.cinemas.uk.DiaryProgrammeClient
  * and their pages. Its credits lines name the director ("Dir: Ted Kotcheff"), the language and the certificate ("Cert :18 (CTBA)")
  * in other orders than Star and Shadow's.
  */
-class DiaryProgrammeCubeSpec extends AnyFlatSpec with Matchers with OptionValues {
+class DiaryProgrammeCubeSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val origin = "https://www.cubecinema.com"
   private val http   = new FakeHttpFetch("diary")
-  private val films: Seq[CinemaMovie] = new DiaryProgrammeClient(http, origin, UkRoster("CubeCinemaBristol"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
+  protected val films: Seq[CinemaMovie] = new DiaryProgrammeClient(http, origin, UkRoster("CubeCinemaBristol"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "The Cube" should "list the film events of its programme with every showing, a sold-out one included" in {
     films.map(_.movie.title).toSet shouldBe Set("Christmas in Connecticut", "You Can See Everything", "Wake in Fright", "Raise The Red Lantern", "BLUESCREEN")

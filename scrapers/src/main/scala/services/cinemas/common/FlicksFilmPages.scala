@@ -18,3 +18,11 @@ final class FlicksFilmPages(market: FlicksMarket, pages: HttpFetch, today: => Lo
   def fetchFilmDetail(ref: String): Option[FilmDetail] =
     DetailFetchOutcome.page(pages, ref).map(FlicksFilmPage.parse(_, FlicksClient.slugOf(ref), today))
 }
+
+object FlicksFilmPages {
+  /** A Flicks film page (`/movie/<slug>/`) links the film's Letterboxd and Rotten Tomatoes pages in its ratings block
+   *  (about 70% of pages, measured 2026-10-05) — exact ids the identity's catalogue take maps to TMDB. Those links are
+   *  not detail fields: the agreement reads them for a cluster nothing else took, apart from the detail read. */
+  val CatalogueLinkPages: services.identity.vocabulary.CatalogueLinkPages =
+    services.identity.vocabulary.CatalogueLinkPages(FlicksMarket.all.map(_.host).toSet, Set("letterboxd", "rt"))
+}

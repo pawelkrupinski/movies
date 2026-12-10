@@ -1,7 +1,7 @@
 package services.cinemas.de
 
-import models.GeneratedTable
-import services.cinemas.common.{CineamoClient, KinoheldVenue}
+import models.{GeneratedTable, WebediaTheaterId}
+import services.cinemas.common.{CineamoClient, KinoheldCinemaId, KinoheldVenue}
 
 /** The generated table `data/germany/scripts/generate_sources.py` writes to `generated/de-sources/feeds.tsv`
  *  (a tab-separated classpath resource, read through [[GeneratedTable]]): one row a feed — venue key,
@@ -9,9 +9,9 @@ import services.cinemas.common.{CineamoClient, KinoheldVenue}
  *  harvest_sources.py; see data/germany/README.md. */
 private[de] object GermanSourcesData {
   private def feed(kind: String, args: Seq[String]): GermanFeed = (kind, args) match {
-    case ("filmstarts", Seq(theaterId))       => GermanFeed.Filmstarts(theaterId)
+    case ("filmstarts", Seq(theaterId))       => GermanFeed.Filmstarts(WebediaTheaterId(theaterId))
     case ("cineamo", Seq(id))                 => GermanFeed.Cineamo(CineamoClient.CinemaId(id))
-    case ("kinoheld", Seq(id, path))          => GermanFeed.Kinoheld(KinoheldVenue(id, path))
+    case ("kinoheld", Seq(id, path))          => GermanFeed.Kinoheld(KinoheldVenue(KinoheldCinemaId(id), path))
     case ("kinoprogramm", Seq(path))          => GermanFeed.Kinoprogramm(path)
     case ("wix-events", Seq(page, postcode))  => GermanFeed.WixEvents(page, postcode)
     case ("rex-schifferstadt", Seq(page))     => GermanFeed.RexSchifferstadt(page)

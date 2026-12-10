@@ -2,13 +2,13 @@ package services.identity
 package adapters
 
 import services.identitymodel.IdentityModelService
-import services.lookupfill.{StoredTmdbLookups, TmdbNormalizer}
-import services.tmdb.{HistoryEntry, HistoryTmdbDocuments, IdentityHistoryReplay, InMemoryIdentityHistory, InMemoryTmdbDocuments, KeptFailures, TmdbKind, TmdbStore}
+import services.lookupfill.StoredTmdbLookups
+import services.tmdb.{HistoryEntry, IdentityHistoryReplay, TmdbKind, TmdbStore}
 import models.{CinemaMovie, KinoMuza, Movie, Multikino, Showtime}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import models.ListingKey
-import tools.{HttpStatusException, ManualScheduler, MutableClock, TestWiring}
+import tools.{HttpStatusException, ManualScheduler}
 
 import scala.util.{Failure, Success}
 import services.identity.vocabulary.ObservationReads
@@ -25,16 +25,10 @@ class IdentityHistoryReplaySpec extends AnyFlatSpec with Matchers {
   private val language = "pl-PL"
   private val titles   = services.movies.SingleCountryNormalizer.titleNormalizer
 
-  private final class World {
-    val clock   = new MutableClock(TestWiring.FixedInstant)
-    val history = new InMemoryIdentityHistory
-    val docs    = new HistoryTmdbDocuments(new InMemoryTmdbDocuments, history, clock, "b1")
-    val store   = new TmdbStore(docs, clock, history = history, build = "b1")
-    val normalizer = new TmdbNormalizer(store, failures = new KeptFailures(history, clock, "b1"))
+  private final class World extends HistoryWorld {
     val reads   = new ObservationReads
     var model   = Option.empty[IncrementalResolver]
-    private val row = CinemaMovie(Movie("Lalka", releaseYear = Some(2025)), Multikino, None, Some("Multikino/Lalka"), None, Nil, Nil,
-      Seq(Showtime(java.time.LocalDateTime.of(2026, 10, 1, 18, 0), None)))
+    private val row = OneShowing.of(Multikino, "Lalka", Some(2025))
     val first: Seq[Listing] = Listing.distinct(Listing.all(Seq(Multikino -> Seq(row)), titles))
     val service = new IdentityModelService(
       () => { val m = new IncrementalResolver(new TrackedLookups(new StoredTmdbLookups(store, language, UnansweredTmdbLookups, reads), reads), titles, IdentityCalibration.resolver); model = Some(m); m },
@@ -53,12 +47,12 @@ class IdentityHistoryReplaySpec extends AnyFlatSpec with Matchers {
         s"""{"id":$id,"title":"The Doll","popularity":5.0,"alternative_titles":{"titles":[]}}""")
       .foreach { case (url, body) => normalizer.filed("GET", url, outcome.fold[scala.util.Try[String]](Success(body))(Failure(_))) }
 
-    def take(key: ListingKey): Option[Int] = model.flatMap(_.decisions.find(_.members.contains(key))).flatMap(_.film)
+    def take(key: ListingKey): Option[Int] = model.flatMap(_.decisions.find(_.members.contains(key))).flatMap(_.film.map(_.value))
     /** The take at `at`, resolved again from the documents and listings as the history says they stood then. */
     def replayed(key: ListingKey, at: Long): Option[Int] = {
       val replay   = IdentityHistoryReplay.from(history, at)
       val lookups  = new StoredTmdbLookups(new TmdbStore(replay.documents(docs), clock), language, UnansweredTmdbLookups, ObservationReads.Untracked)
-      IdentityResolver.resolve(replay.listings(model.get.listings), lookups, titles, ResolveInputs.of(Nil)).decisions.find(_.members.contains(key)).flatMap(_.film)
+      IdentityResolver.resolve(replay.listings(model.get.listings), lookups, titles, ResolveInputs.of(Nil)).decisions.find(_.members.contains(key)).flatMap(_.film.map(_.value))
     }
     /** A drain a minute on, and the moment its takes stood at: what moves next moves after it. */
     def tick(): Long = {

@@ -6,7 +6,7 @@ import scala.concurrent.duration.*
 import scala.util.control.NonFatal
 
 import models.{CinemaMovie, SeparateRuns, VenueClock}
-import services.UptimeRecorder
+import services.{ListingThinness, UptimeRecorder}
 import services.fallback.{FallbackEvent, FallbackState, FallbackStore}
 
 /**
@@ -187,8 +187,8 @@ class SourceFallbackScraper(
 
   /** Whether what this tick served held no near-term screening ([[NearTermProgramme]]),
    *  judged on the same injected clock as the fallback's own state machine. */
-  private def thin(movies: Seq[CinemaMovie]): Boolean =
-    NearTermProgramme.isThin(movies, new VenueClock(Clock.fixed(now(), ZoneOffset.UTC)).nowAt(cinema, ZoneOffset.UTC))
+  private def thin(movies: Seq[CinemaMovie]): ListingThinness =
+    NearTermProgramme.thinness(movies, new VenueClock(Clock.fixed(now(), ZoneOffset.UTC)).nowAt(cinema, ZoneOffset.UTC))
 
   private def primaryServed(movies: Seq[CinemaMovie]): CinemaScraper.Scraped  =
     CinemaScraper.Scraped(movies, viaFallback = false, complete = primaryComplete.get())
@@ -253,7 +253,7 @@ class SourceFallbackScraper(
    *  on the fallback's behalf. */
   private def tryFallback(): (Seq[CinemaMovie], Long, FallbackAnswer) = {
     val (movies, ms, answer) = fetchFallback()
-    (if (answer == FallbackAnswer.Served) movies.get else Seq.empty, ms, answer)
+    (movies.toOption.filter(_ => answer == FallbackAnswer.Served).getOrElse(Seq.empty), ms, answer)
   }
 
   /** `state` with the fallback's spells after it gave `answer` at `nowI`. Listing nothing

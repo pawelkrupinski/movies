@@ -78,7 +78,8 @@ class ReadModelStreams(
    *  could not be taken; a warm model with live streams, or a reopen held back by its backoff, is a
    *  completed no-op. */
   private[readmodel] def coldRetryTick(): TickRun = {
-    val decision = ColdRetryTick.decide(streamsLive, backoff, model.hydrated, catchUpOwed)
+    val decision = ColdRetryTick.decide(
+      streamsState, backoff, modelReads)
     backoff = decision.backoff
     decision.step match {
       case ColdRetryTick.Step.Reopen             => reopenDeadStreams()
@@ -88,6 +89,14 @@ class ReadModelStreams(
       case ColdRetryTick.Step.Idle               => TickRun.Completed
     }
   }
+
+  private def streamsState: ColdRetryTick.Streams =
+    if (streamsLive) ColdRetryTick.Streams.Live else ColdRetryTick.Streams.Down
+
+  private def modelReads: ColdRetryTick.ModelReads =
+    if (!model.hydrated) ColdRetryTick.ModelReads.Cold
+    else if (catchUpOwed) ColdRetryTick.ModelReads.CatchUpOwed
+    else ColdRetryTick.ModelReads.Warm
 
   /** A tick spent backing off: the corpus is read only for a model that never hydrated. */
   private def held(coldReload: Boolean): TickRun = if (coldReload) model.coldReload() else TickRun.Completed

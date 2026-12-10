@@ -24,7 +24,7 @@ class DebugCountriesSpec extends AnyFlatSpec with Matchers {
     services.attempts.EnrichmentAttemptReader.empty, clock = tools.SpecClock.Pinned)
 
   private val switching = DebugCountries.of(
-    stack(Country.Poland), Map(Country.UnitedKingdom -> stack(Country.UnitedKingdom)), devMode = true)
+    stack(Country.Poland), Map(Country.UnitedKingdom -> stack(Country.UnitedKingdom)), play.api.Mode.Dev)
 
   "resolve (switch on)" should "honour ?country= and stamp a sticky cookie" in {
     val request = FakeRequest(GET, "/debug?country=uk")

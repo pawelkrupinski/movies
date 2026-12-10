@@ -31,8 +31,7 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
     try {
       pool.execute(() => { release.await(); order.add(0); () })
       pool.execute(() => { order.add(1); () })
-      // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-      val third = Thread.ofPlatform().unstarted(() => pool.execute(() => { order.add(2); () }))
+      val third = DedicatedThreads.unstarted(() => pool.execute(() => { order.add(2); () }))
       third.start()
       // The third submit waits for room rather than running on its thread.
       third.join(SpecTimeouts.quiet(200.millis).toMillis)
@@ -73,7 +72,7 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
     pool.shutdown()
     val tasks = java.util.List.of[java.util.concurrent.Callable[Int]](() => 1, () => 2)
     val done  = new CountDownLatch(1)
-    val caller = Thread.ofPlatform().unstarted(() => { pool.invokeAll(tasks); done.countDown() })
+    val caller = DedicatedThreads.unstarted(() => { pool.invokeAll(tasks); done.countDown() })
     caller.setDaemon(true)
     caller.start()
     try done.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true finally caller.interrupt()
@@ -100,7 +99,7 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
     pool.execute(() => try release.await() catch { case _: InterruptedException => () })
     pool.execute(() => ())                                       // fills the queue
     val submitted = new java.util.concurrent.atomic.AtomicReference[java.util.concurrent.Future[Int]]()
-    val producer  = Thread.ofPlatform().unstarted(() => submitted.set(pool.submit(() => 1)))
+    val producer  = DedicatedThreads.unstarted(() => submitted.set(pool.submit(() => 1)))
     producer.setDaemon(true)
     producer.start()
     Eventually.eventually(producer.getState shouldBe Thread.State.WAITING, pollMs = 5)
@@ -138,6 +137,18 @@ class DaemonExecutorsSpec extends AnyFlatSpec with Matchers {
     Eventually.eventually(permit.hasQueuedThreads shouldBe true, pollMs = 5)
     pool.shutdownNow()
     an[java.util.concurrent.CancellationException] should be thrownBy scala.concurrent.Await.result(parked, SpecTimeouts.Io)
+  }
+
+  // A Scala Future completes on a NonFatal throw only: an interrupt or a fatal error left it incomplete for ever.
+  "every pool" should "fail a Scala Future whose body is cut short by an interrupt or a fatal error" in {
+    val pools = Seq(
+      DaemonExecutors.virtualThreadEC("cut-virtual"),
+      DaemonExecutors.boundedEC("cut-gated", 1),
+      scala.concurrent.ExecutionContext.fromExecutorService(DaemonExecutors.singleThreadExecutor("cut-single", queueCapacity = 4)))
+    try for (pool <- pools; cut <- Seq(new InterruptedException("stopped"), new LinkageError("stale class"))) {
+      val body = scala.concurrent.Future[Int](throw cut)(using pool)
+      intercept[java.util.concurrent.ExecutionException](scala.concurrent.Await.result(body, SpecTimeouts.Io)).getCause shouldBe cut
+    } finally pools.foreach(_.shutdownNow())
   }
 
   "boundedEC" should "cap concurrency for a single EC" in {

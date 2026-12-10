@@ -13,7 +13,7 @@
   <a href="@routes.DebugReadModelController.debugReadModel()" class="@if(active == "readmodel"){is-active}">Read model</a>
   <a href="@routes.CadenceController.cadence()"   class="@if(active == "cadence"){is-active}">Cadence</a>
   <a href="@routes.ReviewQueueController.queue()">Review</a>
-  <a href="@routes.MovieController.index(city.slug)"     class="debug-nav-out">Filmy ↗</a>
+  <a href="@routes.MovieController.index(city.slug.value)"     class="debug-nav-out">Filmy ↗</a>
 
   @* How old the data on this page is. Every debug view reads the local
      read-mirror when one is configured, and a mirror whose sync has stopped

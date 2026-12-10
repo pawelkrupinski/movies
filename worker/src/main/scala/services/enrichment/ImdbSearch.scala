@@ -1,5 +1,6 @@
 package services.enrichment
 
+import models.{ImdbId, ImdbPersonId}
 import play.api.libs.json.*
 import tools.{HttpFetch, HttpRead, ReadOutcome}
 
@@ -21,10 +22,10 @@ final class ImdbSearch(http: HttpFetch) {
   /** The films the people IMDb's own name search finds for `name` directed — the first [[DirectorsAsked]] people,
    *  each with their directing credits in IMDb's order: the director path IMDb offers beside its title search.
    *  Empty when IMDb finds nobody by that name; a failed read throws. */
-  def directedBy(name: String): Seq[String] =
+  def directedBy(name: String): Seq[ImdbId] =
     if (name.trim.isEmpty) Nil
-    else mainSearch(nameSearchBody(name)).fold(Seq.empty[String])(peopleIn).take(DirectorsAsked)
-      .flatMap(person => graphQlData(directingCreditsBody(person)).fold(Seq.empty[String])(directingCreditsIn)).distinct
+    else mainSearch(nameSearchBody(name)).fold(Seq.empty[ImdbPersonId])(peopleIn).take(DirectorsAsked)
+      .flatMap(person => graphQlData(directingCreditsBody(person)).fold(Seq.empty[ImdbId])(directingCreditsIn)).distinct
 
   /** A GraphQL answer's `data` object, whatever it holds; a body that is not GraphQL's `{"data":…}` throws. */
   private def graphQlData(query: String): Option[JsObject] =
@@ -41,7 +42,7 @@ object ImdbSearch {
   }
 
   /** One title IMDb's own search found: its id, display title, year and IMDb's type for it ("movie", "short", …). */
-  final case class SearchedTitle(id: String, title: String, year: Option[Int], titleType: String)
+  final case class SearchedTitle(id: ImdbId, title: String, year: Option[Int], titleType: String)
 
   /** The title types a cinema listing can be: a film of any length, made for cinema, TV or video — never a series. */
   val IdentityTitleTypes: Set[String] = Set("movie", "tvMovie", "short", "video", "tvSpecial", "tvShort")
@@ -62,22 +63,22 @@ object ImdbSearch {
         id    <- (entity \ "id").asOpt[String].filter(_.startsWith("tt"))
         kind  <- (entity \ "titleType" \ "id").asOpt[String] if IdentityTitleTypes(kind)
         title <- (entity \ "titleText" \ "text").asOpt[String].filter(_.trim.nonEmpty)
-      } yield SearchedTitle(id, title, (entity \ "releaseYear" \ "year").asOpt[Int], kind)
+      } yield SearchedTitle(ImdbId(id), title, (entity \ "releaseYear" \ "year").asOpt[Int], kind)
     }.distinctBy(_.id)
 
   private val NameSearchQuery = "query NameSearch($text:String!){mainSearch(first:3, options:{searchTerm:$text, type:NAME}){edges{node{entity{... on Name{id}}}}}}"
   def nameSearchBody(name: String): String = Json.stringify(Json.obj("query" -> NameSearchQuery, "variables" -> Json.obj("text" -> name)))
   /** The people a [[nameSearchBody]] answer's `data` lists, in IMDb's order. */
-  def peopleIn(data: JsObject): Seq[String] =
-    (data \ "mainSearch" \ "edges").asOpt[Seq[JsValue]].getOrElse(Nil).flatMap(e => (e \ "node" \ "entity" \ "id").asOpt[String]).filter(_.startsWith("nm"))
+  def peopleIn(data: JsObject): Seq[ImdbPersonId] =
+    (data \ "mainSearch" \ "edges").asOpt[Seq[JsValue]].getOrElse(Nil).flatMap(e => (e \ "node" \ "entity" \ "id").asOpt[String]).filter(_.startsWith("nm")).map(ImdbPersonId(_))
 
   private val DirectingCreditsQuery = "query DirectingCredits($id:ID!){name(id:$id){credits(first:100, filter:{categories:[\"director\"]})" +
     "{edges{node{title{id titleType{id}}}}}}}"
-  def directingCreditsBody(personId: String): String = ImdbClient.askingId(DirectingCreditsQuery, personId)
+  def directingCreditsBody(personId: ImdbPersonId): String = ImdbClient.askingId(DirectingCreditsQuery, personId.value)
   /** The film-like titles a [[directingCreditsBody]] answer's `data` credits the person with directing. */
-  def directingCreditsIn(data: JsObject): Seq[String] =
+  def directingCreditsIn(data: JsObject): Seq[ImdbId] =
     (data \ "name" \ "credits" \ "edges").asOpt[Seq[JsValue]].getOrElse(Nil).flatMap { edge =>
       val title = edge \ "node" \ "title"
-      (title \ "id").asOpt[String].filter(_ => (title \ "titleType" \ "id").asOpt[String].exists(IdentityTitleTypes))
+      (title \ "id").asOpt[String].filter(_ => (title \ "titleType" \ "id").asOpt[String].exists(IdentityTitleTypes)).map(ImdbId(_))
     }.distinct
 }

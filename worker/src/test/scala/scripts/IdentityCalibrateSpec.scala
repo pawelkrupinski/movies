@@ -35,7 +35,7 @@ class IdentityCalibrateSpec extends AnyFlatSpec with Matchers {
     // A measure the resolver computes but the calibration never fits weighs nothing: the bracket
     // year of "Scary Movie (1991)" and a broadcast's season would be read and ignored.
     val lf = m(MeasuredListing("Scary Movie (1991)"), Film("Scary Movie", year = Some(1991))).keySet
-    val ll = IdentityMeasures.listingListing(MeasuredListing("A"), MeasuredListing("A"), sameVenue = false, sharedChainId = None).keySet
+    val ll = IdentityMeasures.listingListing(MeasuredListing("A"), MeasuredListing("A"), IdentityMeasures.Venues.Different, sharedChainId = IdentityMeasures.SharedChainId.Unshared).keySet
     IdentityCalibrate.LfSignals.toSet ++ IdentityCalibrate.Unweighted.keySet shouldBe lf
     IdentityCalibrate.LlSignals.toSet ++ IdentityCalibrate.Unweighted.keySet.intersect(ll) shouldBe ll
   }
@@ -44,7 +44,7 @@ class IdentityCalibrateSpec extends AnyFlatSpec with Matchers {
   private def units(category: String, same: Int, different: Int): Seq[IdentityCalibrate.Row] =
     (0 until same + different).map { i =>
       val y = i < same
-      IdentityCalibrate.Row("train", s"$category-$i", s"$category-$i", "us", Map("title" -> Category(category)), _ => Some(y))
+      IdentityCalibrate.Row("train", s"$category-$i", s"$category-$i", "us", Map("title" -> Category(category)), _ => PairLabel.of(y))
     }
 
   "a title table" should "never weigh a title naming more of the film below one naming less" in {
@@ -77,7 +77,7 @@ class IdentityCalibrateSpec extends AnyFlatSpec with Matchers {
   private def numbers(signal: String, value: Double, same: Int, different: Int): Seq[IdentityCalibrate.Row] =
     (0 until same + different).map { i =>
       val u = s"$signal-$value-$i"
-      IdentityCalibrate.Row("train", u, u, "pl", Map(signal -> Measure.Number(value)), _ => Some(i < same))
+      IdentityCalibrate.Row("train", u, u, "pl", Map(signal -> Measure.Number(value)), _ => PairLabel.of(i < same))
     }
 
   "a numeric table" should "never weigh more corroborating venues below fewer" in {

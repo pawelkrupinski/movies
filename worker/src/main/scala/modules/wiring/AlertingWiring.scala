@@ -51,7 +51,7 @@ trait AlertingWiring { self: WorkerWiring =>
 
   /** Which of this country's alerters are wired, read from the same routes as the
    *  alerters above so the gauge and the wiring cannot disagree. */
-  lazy val alerterFeatures: Seq[EnvGatedFeature] = AlertingWiring.alerters(configuration, filmwebEnabled)
+  lazy val alerterFeatures: Seq[EnvGatedFeature] = AlertingWiring.alerters(configuration, country.filmweb)
 
   /** Publish [[alerterFeatures]] and WARN, naming the missing keys, for any that is off. */
   def reportAlerters(): Unit = {
@@ -65,9 +65,9 @@ object AlertingWiring {
    *  fallback spell (Filmweb's or another aggregator's), the gone-venue alert and the closure sweep; its
    *  `filmweb_fallback` name is the one the alert rules and dashboards know it by. The Filmweb drop
    *  alerter is left out where Filmweb is not wired at all: off by design there, and a 0 would page for nothing. */
-  def alerters(configuration: ProcessConfiguration, filmwebEnabled: Boolean): Seq[EnvGatedFeature] = {
+  def alerters(configuration: ProcessConfiguration, filmweb: models.FilmwebPath): Seq[EnvGatedFeature] = {
     def feature(name: String, route: AlertRoute) = EnvGatedFeature.from(name, configuration.telegramRoute(route))
     feature("filmweb_fallback", AlertRoute.FilmwebFallback) +:
-      (if (filmwebEnabled) Seq(feature("filmweb_drop", AlertRoute.FilmwebDrop)) else Nil)
+      (if (filmweb == models.FilmwebPath.Wired) Seq(feature("filmweb_drop", AlertRoute.FilmwebDrop)) else Nil)
   }
 }

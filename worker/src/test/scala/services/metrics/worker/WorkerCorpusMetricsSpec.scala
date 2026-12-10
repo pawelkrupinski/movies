@@ -2,7 +2,7 @@ package services.metrics.worker
 
 import services.metrics.{ExpositionSamples, PrometheusExposition}
 import io.prometheus.metrics.model.registry.PrometheusRegistry
-import models.MovieRecord
+import models.{ImdbId, MovieRecord, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.metrics.worker.CorpusMetricsFixtures.{cacheOver, censusOver, clock, past, ready, reading, repositoryOf, row, slot, tomorrow}
@@ -41,10 +41,10 @@ class WorkerCorpusMetricsSpec extends AnyFlatSpec with Matchers {
 
   // A mix exercising every subset: each record opts into a distinct combination.
   private val corpus = Seq(
-    MovieRecord(tmdbId = Some(1), imdbId = Some("tt1"), imdbRating = Some(7.0)),
-    MovieRecord(tmdbId = Some(2), rottenTomatoes = Some(90)),
-    MovieRecord(tmdbId = Some(3), metascore = Some(80), filmwebRating = Some(8.1)),
-    MovieRecord(imdbId = Some("tt4")),                       // id but no rating
+    MovieRecord(tmdbId = Some(TmdbId(1)), imdbId = Some(ImdbId("tt1")), imdbRating = Some(7.0)),
+    MovieRecord(tmdbId = Some(TmdbId(2)), rottenTomatoes = Some(90)),
+    MovieRecord(tmdbId = Some(TmdbId(3)), metascore = Some(80), filmwebRating = Some(8.1)),
+    MovieRecord(imdbId = Some(ImdbId("tt4"))),                       // id but no rating
     MovieRecord()                                            // bare: counts only toward total
   )
 
@@ -53,12 +53,12 @@ class WorkerCorpusMetricsSpec extends AnyFlatSpec with Matchers {
   // so the point of the series is that nobody has to go looking again.
   "The corpus census" should "count rows whose cinemas contradict the film they resolved to" in {
     val misresolved = models.MovieRecord(
-      tmdbId = Some(1667002),
+      tmdbId = Some(TmdbId(1667002)),
       data = Map[models.Source, models.SourceData](
         models.Tmdb -> models.SourceData(title = Some("STABAT MATER RV621"), runtimeMinutes = Some(18)),
         models.KinoApollo -> models.SourceData(title = Some("Vivaldi i ja"), runtimeMinutes = Some(110))))
     val corroborated = models.MovieRecord(
-      tmdbId = Some(1321666),
+      tmdbId = Some(TmdbId(1321666)),
       data = Map[models.Source, models.SourceData](
         models.Tmdb -> models.SourceData(title = Some("Lalka"), runtimeMinutes = Some(162)),
         models.KinoApollo -> models.SourceData(title = Some("Lalka"), runtimeMinutes = Some(147))))

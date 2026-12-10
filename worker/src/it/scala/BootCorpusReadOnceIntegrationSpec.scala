@@ -1,24 +1,23 @@
 package services
 
-import services.corpus.CorpusCensus
+import _root_.integration.MongoMovieStores
+import services.metrics.worker.CorpusMetricsFixtures
 
 import tools.SpecTimeouts
 
-import com.mongodb.event.{CommandListener, CommandStartedEvent, CommandSucceededEvent}
-import models.{CinemaCityKinepolis, Helios, HeliosMagnolia, Multikino, MovieRecord, Showtime, Source, SourceData}
+import models.{CinemaCityKinepolis, Helios, HeliosMagnolia, MovieRecord, Multikino, Showtime, Source, SourceData, TmdbId}
 import org.bson.BsonDocument
-import org.mongodb.scala.{MongoDatabase, SingleObservableFuture}
+import org.mongodb.scala.MongoDatabase
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.metrics.worker.{WorkerCitySeasonMetrics, WorkerCorpusMetrics, WorkerShowtimesMetrics, WorkerSlotFanoutMetrics, WorkerSourceFilmsMetrics}
-import modules.moviestore.{MongoMovies, MovieStoreSources}
-import services.movies.{BootCorpusReader, CaffeineMovieCache, MongoScreeningsRepository, MongoSlotsRepository}
+import services.metrics.worker.WorkerCorpusMetrics
+import modules.moviestore.MongoMovies
+import services.movies.{BootCorpusReader, CaffeineMovieCache}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.readmodel.{BootCorpusStudy, MongoReadModelRepository, ReadModelProjector, ReadModelSweeper}
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
-import scala.concurrent.Await
 import scala.jdk.CollectionConverters._
 import tools.SpecClock.given
 
@@ -44,20 +43,14 @@ class BootCorpusReadOnceIntegrationSpec extends AnyFlatSpec with Matchers with t
   /** Documents Mongo returned, per collection, from `find` and `getMore`. */
   private val SlotsLag = 150L
 
-  private final class Returned extends CommandListener {
-    private val collectionOf = new ConcurrentHashMap[Int, String]()
+  private final class Returned extends tools.ListeningMongo.CollectionReplies {
     val byCollection = new ConcurrentHashMap[String, AtomicLong]()
-    override def commandStarted(event: CommandStartedEvent): Unit = event.getCommandName match {
-      case "find"    => collectionOf.put(event.getRequestId, event.getCommand.getString("find").getValue); ()
-      case "getMore" => collectionOf.put(event.getRequestId, event.getCommand.getString("collection").getValue); ()
-      case _         => ()
-    }
-    override def commandSucceeded(event: CommandSucceededEvent): Unit = Option(collectionOf.remove(event.getRequestId)).foreach { collection =>
+    override protected def onReply(collection: String, response: BsonDocument): Unit = {
       // A stitched scan reads a page's `movie_slots` on a thread of its own while it reads the page's `screenings` (see
       // `StitchedCorpusScan.scanStitched`): a page's slots come in last here, as they can on a busy machine — where a
       // boot judged done by its screenings alone was measured before its last slots page was counted (3400 of 3600).
       if (collection == "movie_slots") Thread.sleep(SlotsLag)
-      val cursor = event.getResponse.getDocument("cursor", new BsonDocument())
+      val cursor = response.getDocument("cursor", new BsonDocument())
       val batch  = if (cursor.containsKey("firstBatch")) cursor.getArray("firstBatch") else cursor.getArray("nextBatch", new org.bson.BsonArray())
       byCollection.computeIfAbsent(collection, _ => new AtomicLong()).addAndGet(batch.size().toLong); ()
     }
@@ -68,21 +61,12 @@ class BootCorpusReadOnceIntegrationSpec extends AnyFlatSpec with Matchers with t
 
   private def withDatabase(label: String)(body: (MongoDatabase, Returned) => Unit): Unit = {
     val returned = new Returned
-    val client = tools.ListeningMongo.client(mongoTarget, returned)
-    val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, label))
-    try body(db, returned)
-    finally { Await.result(db.drop().toFuture(), SpecTimeouts.Io); client.close() }
+    withListener(label, returned)(body(_, returned))
   }
 
   private def repositoryOn(db: MongoDatabase) =
     MongoMovies.watched(
-      MovieStoreSources(
-        Some(db),
-        _root_.tools.SpecClock.Pinned,
-        screenings = Some(new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
-        slots = Some(new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
-        normalizer = titleNormalizer,
-        stopwatch = _root_.tools.Stopwatch.System))
+      MongoMovieStores.splitSources(db, _root_.tools.SpecClock.Pinned))
 
   /** One worker boot's corpus readers, as `WorkerWiring` builds and starts them, until `done`; how long it took. */
   private def boot(db: MongoDatabase, handOver: Boolean, done: () => Boolean = () => true): Long = {
@@ -95,11 +79,10 @@ class BootCorpusReadOnceIntegrationSpec extends AnyFlatSpec with Matchers with t
     val sweeper    = ReadModelSweeper(projector.projection)
     val readers: Seq[BootCorpusReader] = if (handOver) Seq(study) else Nil
     val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned,
-      mirror = new services.movies.CorpusMirror(bootReaders = readers, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking))
+      mirror = new services.movies.CorpusMirror(bootReaders = readers, threadPools = tools.ThreadPools.Unmanaged, sleep = tools.Sleep.Blocking)).bootHydrated()
     projectorBoot.prepare(sweeper)
     val registry = new io.prometheus.metrics.model.registry.PrometheusRegistry()
-    val census   = new CorpusCensus(cache, WorkerCorpusMetrics.gauge(registry), WorkerSourceFilmsMetrics.gauge(registry),
-      WorkerShowtimesMetrics.gauge(registry), WorkerSlotFanoutMetrics.gauge(registry), WorkerCitySeasonMetrics.gauge(registry), "pl", models.City.all, _root_.tools.SpecClock.Pinned, threadPools = tools.ThreadPools.Unmanaged)
+    val census   = CorpusMetricsFixtures.censusOver(cache, registry, _root_.tools.SpecClock.Pinned)
     census.start()
     org.scalatest.concurrent.Eventually.eventually(org.scalatest.concurrent.Eventually.timeout(SpecTimeouts.Settle)) {
       census.reading().subset(WorkerCorpusMetrics.Subset.Total) shouldBe Films
@@ -113,7 +96,7 @@ class BootCorpusReadOnceIntegrationSpec extends AnyFlatSpec with Matchers with t
   "a worker boot" should "read the corpus once, where its readers read it three times" in withDatabase("boot-corpus-read-once") { (db, returned) =>
     val repository = repositoryOn(db)
     (1 to Films).foreach { film =>
-      repository.upsert(s"Film $film", Some(2024), MovieRecord(tmdbId = Some(film), data = cinemas.map { cinema =>
+      repository.upsert(s"Film $film", Some(2024), MovieRecord(tmdbId = Some(TmdbId(film)), data = cinemas.map { cinema =>
         cinema -> SourceData(title = Some(s"Film $film"), filmUrl = Some(s"https://site/$film"), showtimes = (1 to 8).map(showtime(film, _)))
       }.toMap))
     }

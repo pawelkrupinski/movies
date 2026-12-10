@@ -11,23 +11,23 @@ package models
  *  [[Row]] that `City.ukPages` builds. */
 private[models] object UkPages {
 
-  /** A page. `multiTown` pages are named "X area"; `towns` is the town the page
+  /** A page. `TownCluster` pages are named "X area"; `towns` is the town the page
    *  is named after, then the rest of its towns. */
   final case class Row(slug: String, name: String, lat: Double, lon: Double, nation: String, county: String,
-                       multiTown: Boolean, towns: Seq[String], cinemas: Seq[Cinema]) {
+                       span: PageSpan, towns: Seq[String], cinemas: Seq[Cinema]) {
     /** The page's name: the town, or "<town> area" for a cluster of towns. */
-    def nominative: String = if (multiTown) s"$name area" else name
+    def nominative: String = if (span == PageSpan.TownCluster) s"$name area" else name
   }
 
   private val Dir = "generated/uk-pages"
 
   /** The nations in the order every picker shows them. */
-  val nations: Seq[String] = GeneratedTable.rows(s"$Dir/nations.tsv").map(_.head)
+  val nations: Seq[String] = GeneratedTable.rows(s"$Dir/nations.tsv").flatMap(_.headOption)
 
   /** Every page, London first; a venue key the roster lacks fails here ([[UkRoster.apply]]). */
   private val pages: Seq[Row] = GeneratedTable.rows(s"$Dir/pages.tsv").map {
     case Seq(slug, name, lat, lon, nation, county, multiTown, towns, cinemas) =>
-      Row(slug, name, lat.toDouble, lon.toDouble, nation, county, multiTown.toBoolean, GeneratedTable.list(towns),
+      Row(slug, name, lat.toDouble, lon.toDouble, nation, county, PageSpan.fromCell(multiTown), GeneratedTable.list(towns),
           GeneratedTable.list(cinemas).map(UkRoster(_)))
     case row => throw new IllegalStateException(s"$Dir/pages.tsv: a row of ${row.size} cells, not 9: ${row.mkString(" | ")}")
   }
@@ -35,7 +35,7 @@ private[models] object UkPages {
   val london: Row = pages.headOption.filter(_.slug == "london")
     .getOrElse(throw new IllegalStateException(s"$Dir/pages.tsv does not start with London"))
 
-  val rows: Seq[Row] = pages.tail
+  val rows: Seq[Row] = pages.drop(1)
 
   /** Pages that no longer exist → the page holding the town each was named
    *  after, or — where none was — the page now holding most of its venues. */

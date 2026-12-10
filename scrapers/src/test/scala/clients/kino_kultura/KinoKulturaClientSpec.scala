@@ -4,15 +4,15 @@ import models.{KinoKultura, Showtime}
 import org.scalatest.matchers.should.Matchers
 import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoKulturaClient
 
 import java.time.LocalDateTime
 
-class KinoKulturaClientSpec extends AnyFlatSpec with Matchers {
+class KinoKulturaClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new KinoKulturaClient(new FakeHttpFetch("kino-kultura"))
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   "KinoKulturaClient.fetch" should "read the nonce + date list off the main page and return 23 films / 62 showtimes" in {
     results.size shouldBe 23

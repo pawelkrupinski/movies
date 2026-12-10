@@ -101,7 +101,7 @@ class MongoRatingCadenceStore(db: Option[MongoDatabase] = None) extends RatingCa
         Filters.eq("_id", key),
         tools.MongoUpdates.setEach(MongoRatingCadenceStore.encodeRecord(s)),
         new UpdateOptions().upsert(true)
-      ))(exception => logger.warn(s"Rating-cadence write failed for $key: ${exception.getMessage}"))
+      ))(exception => logger.error(s"Rating-cadence write failed for $key: ${exception.getMessage}"))
     }
   }
 
@@ -224,9 +224,7 @@ class MongoRatingCadenceReader(db: Option[MongoDatabase]) extends RatingCadenceR
       // the cadence page showed every film it did not reach as never refreshed.
       KeysetScan.collect[Document, (String, RatingChangeStats)](KeysetScan.scan[Document](
         label          = "RatingCadenceStore all",
-        batchSize      = 2000,
-        maxAttempts    = 3,
-        initialBackoff = 500.millis,
+        paging = tools.MongoReplies.Paging(2000, 3, 500),
         keyOf          = _.getString("_id"),
         fetchPage      = MongoStoreDocuments.documentsAfter(c, 60.seconds),
         onIncomplete   = exception => logger.warn(s"Rating-cadence read keyset scan failed: ${exception.getMessage}")

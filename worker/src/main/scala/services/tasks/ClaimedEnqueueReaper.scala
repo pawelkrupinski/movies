@@ -49,7 +49,8 @@ class ClaimedEnqueueReaper(
 
   private val tick: String = recordedAs.getOrElse(occurrence)
 
-  private val scheduler: ScheduledExecutorService = threadPools.scheduler(recordedAs.getOrElse(s"$occurrence-reaper"))
+  // lazy: the pool is made when the reaper starts (or stops), never by building it (CLAUDE.md, "No IO at construction")
+  private lazy val scheduler: ScheduledExecutorService = threadPools.scheduler(recordedAs.getOrElse(s"$occurrence-reaper"))
 
   def start(): Unit = {
     scheduleNext(initialDelay)
@@ -59,31 +60,28 @@ class ClaimedEnqueueReaper(
 
   /** Self-rescheduling tick: enqueue, then schedule the next reading `interval` afresh. */
   private def scheduleNext(delay: FiniteDuration): Unit = {
-    scheduler.schedule(new Runnable {
-      def run(): Unit = {
-        ScheduledTick.recorded(tick, interval, logger, ticks)(tickIfClaimed().getOrElse(TickRun.Completed))
-        scheduleNext(nextDelay())
-      }
-    }, delay.toMillis, TimeUnit.MILLISECONDS)
+    scheduler.schedule((() => {
+      ScheduledTick.recorded(tick, interval, logger, ticks)(tickIfClaimed(clock.millis()).getOrElse(TickRun.Completed))
+      scheduleNext(nextDelay(clock.millis(), interval)) // reread: the run may have taken long; an aligned tick is timed from where it ended
+    }): Runnable, delay.toMillis, TimeUnit.MILLISECONDS)
     ()
   }
 
   /** Enqueue only if this machine is ready and wins the current window's occurrence claim: the run, or `None` when
    *  not ready yet or another replica holds the window (a no-op, which completes). Package-private so tests can drive
    *  it directly. */
-  private[services] def tickIfClaimed(): Option[TickRun] =
+  private[services] def tickIfClaimed(nowMillis: Long): Option[TickRun] =
     if (!ready()) None
     else {
-      val key = OccurrenceKey.at(occurrence, clock.millis(), interval, offset)
+      val key = OccurrenceKey.at(occurrence, nowMillis, interval, offset)
       Option.when(runStore.claim(key))(enqueue().run)
     }
 
-  /** How long until the tick after this one. Package-private so tests can read it. */
-  private[tasks] def nextDelay(): FiniteDuration = timing match {
-    case ClaimedEnqueueReaper.Timing.FromBoot => interval
+  /** How long until the tick after this one, `now` being the time it ended and `every` the interval read then. Package-private so tests can read it. */
+  private[tasks] def nextDelay(now: Long, every: FiniteDuration): FiniteDuration = timing match {
+    case ClaimedEnqueueReaper.Timing.FromBoot => every
     case ClaimedEnqueueReaper.Timing.Aligned(_) =>
-      val now = clock.millis()
-      (OccurrenceKey.windowStart(now, interval, offset) + interval.toMillis - now).millis + ClaimedEnqueueReaper.Timing.Margin
+      (OccurrenceKey.windowStart(now, every, offset) + every.toMillis - now).millis + ClaimedEnqueueReaper.Timing.Margin
   }
 
   private def offset: FiniteDuration = timing match {

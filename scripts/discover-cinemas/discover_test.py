@@ -1,299 +1,121 @@
 #!/usr/bin/env python3
-"""Unit tests for the cinema-discovery tool (stdlib unittest — no deps, no network).
+"""Unit tests for the UK cinema discovery (stdlib unittest, no network, files in memory).
 
 Run: python3 scripts/discover-cinemas/discover_test.py
 """
+import contextlib
+import io
+import json
 import unittest
 
 import discover as d
 
-
-# Minimal but structurally faithful fixtures ----------------------------------
-#
-# Where a venue is wired is read off data/uk/roster.json (which group holds each
-# venue) and data/uk/venues.json (where each venue is): a new venue joins the group
-# of the wired venue nearest it. Which PAGE lists it is generated later, from its
-# town (data/uk/scripts/build_pages.py), so nothing here touches a page.
-VENUES = [
-    {"cinemaObject": "BfiLondonSouthbank", "lat": 51.5069, "lon": -0.1150},
-    {"cinemaObject": "ChapterCardiff", "lat": 51.4820, "lon": -3.2010},
-    {"cinemaObject": "CineworldCardiff", "lat": 51.4780, "lon": -3.1760},
-    {"cinemaObject": "HomeManchester", "lat": 53.4740, "lon": -2.2460},
-]
-LONDON = {"BfiLondonSouthbank"}
+KM_NORTH = 1 / 111.2    # degrees of latitude in a kilometre
 
 
-def row(obj, display, slug, primary=None):
-    v = {"object": obj, "displayName": display, "pillName": display, "flicks": slug}
-    return dict(v, primary=primary) if primary else v
+def feature(identity, name, lat, lon, **tags):
+    """A point as osmium exports it. Tag names take `__` for the colon."""
+    properties = {"amenity": "cinema", "name": name, **{k.replace("__", ":"): v for k, v in tags.items()}}
+    return {"type": "Feature", "id": identity, "geometry": {"type": "Point", "coordinates": [lon, lat]},
+            "properties": {k: v for k, v in properties.items() if v is not None}}
 
 
-# A chain venue is scraped off its own site (`primary`), and keeps its Flicks slug
-# — the aggregator FALLBACK — in `flicks` all the same.
-ROSTER = [
-    {"group": "london", "venues": [row("BfiLondonSouthbank", "BFI London Southbank", "bfi-london-southbank",
-                                       ["bfiSouthbank"])]},
-    {"group": "cardiff", "venues": [row("ChapterCardiff", "Chapter Cardiff", "chapter-cardiff"),
-                                    row("CineworldCardiff", "Cineworld Cardiff", "cineworld-cardiff",
-                                        ["cineworld", "x078m-cineworld-cinema-cardiff"])]},
-    {"group": "manchester", "venues": [row("HomeManchester", "HOME Manchester", "home-manchester")]},
-]
-
-SITEMAP = """<?xml version="1.0"?><urlset>
-<url><loc>https://www.flicks.co.uk/cinema/bfi-london-southbank/</loc></url>
-<url><loc>https://www.flicks.co.uk/cinema/chapter-cardiff/</loc></url>
-<url><loc>https://www.flicks.co.uk/cinema/cineworld-cardiff/</loc></url>
-<url><loc>https://www.flicks.co.uk/cinema/home-manchester/</loc></url>
-<url><loc>https://www.flicks.co.uk/cinema/premiere-cinema-cardiff/</loc></url>
-<url><loc>https://www.flicks.co.uk/cinema/odeon-luxe-manchester/</loc></url>
-</urlset>"""
+def cinema(name, lat, lon=-3.2):
+    return d.Cinema("node/1", name, lat, lon, "", "")
 
 
-class EnumerationTests(unittest.TestCase):
-    def test_sitemap_slugs(self):
-        self.assertEqual(
-            d.sitemap_slugs(SITEMAP),
-            {"bfi-london-southbank", "chapter-cardiff", "cineworld-cardiff", "home-manchester",
-             "premiere-cinema-cardiff", "odeon-luxe-manchester"},
-        )
-
-    def test_wired_slugs_spans_flicks_and_chain_fallback(self):
-        # cineworld-cardiff is wired own-site-primary, Flicks only its fallback — it
-        # is still WIRED and must never read as a new candidate.
-        self.assertEqual(
-            d.wired_slugs(ROSTER),
-            {"bfi-london-southbank", "chapter-cardiff", "cineworld-cardiff", "home-manchester"},
-        )
-
-    def test_load_exclude_ignores_comments(self):
-        txt = "# header\n\nfoo-bar   # closed\n  baz-qux\n"
-        self.assertEqual(d.load_exclude(txt), {"foo-bar", "baz-qux"})
-
-    def test_diff_new_and_gone(self):
-        flicks = d.sitemap_slugs(SITEMAP)
-        wired = d.wired_slugs(ROSTER)
-        exclude = {"odeon-luxe-manchester"}  # pretend this one is defunct
-        self.assertEqual(sorted(flicks - wired - exclude), ["premiere-cinema-cardiff"])
-        self.assertEqual(wired - flicks - exclude, set())
+AYR = d.Venue("Odeon Cinema Ayr", 55.46, -3.2)
 
 
-class GroupTests(unittest.TestCase):
-    def test_reads_the_group_each_wired_venue_is_in(self):
-        vals = d.scraper_values(ROSTER)
-        self.assertEqual(vals["ChapterCardiff"], "cardiff")
-        self.assertEqual(vals["CineworldCardiff"], "cardiff")   # own-site clients count too
-        self.assertEqual(vals["HomeManchester"], "manchester")
+class ReadingTests(unittest.TestCase):
+    def test_osmium_ids_become_openstreetmap_paths(self):
+        # way 691696396's outline is w691696396, its area a1383392792; an odd area is a relation's.
+        self.assertEqual([d.osm_path(i) for i in ("n5", "w691696396", "a1383392792", "r7", "a15")],
+                         ["node/5", "way/691696396", "way/691696396", "relation/7", "relation/7"])
 
-    def test_nearest_wired_venue_decides_the_group(self):
-        vals = d.scraper_values(ROSTER)
-        # a point in central Cardiff resolves to a Cardiff venue, not Manchester/London
-        group = d.nearest_group(51.48, -3.18, VENUES, vals, LONDON)
-        self.assertEqual(group.section, "cardiff")
-        self.assertEqual(group.near, "CineworldCardiff")
-        self.assertLess(group.km, 5)
-        self.assertFalse(group.london)
+    def test_a_building_is_read_at_its_middle(self):
+        square = feature("w9", "The Plaza", 0, 0)
+        square["geometry"] = {"type": "Polygon", "coordinates": [[[0.0, 50.0], [0.0, 52.0], [2.0, 52.0], [2.0, 50.0]]]}
+        found = d.cinema_of(square)
+        self.assertEqual((found.lat, found.lon), (51.0, 1.0))
 
-    def test_london_venues_come_from_the_generated_pages(self):
-        pages = '{"pages": [{"slug": "london", "cinemas": ["A", "B"]}, {"slug": "leeds", "cinemas": ["C"]}]}'
-        self.assertEqual(d.london_venues(pages), {"A", "B"})
+    def test_the_address_and_site_are_what_a_venues_row_needs(self):
+        found = d.cinema_of(feature("n1", "Savoy", 53.4, -0.8, addr__housenumber="1", addr__street="Marshalls Walk",
+                                    addr__city="Gainsborough", addr__postcode="DN21 2FR", contact__website="https://s"))
+        self.assertEqual((found.address, found.website), ("1 Marshalls Walk, Gainsborough DN21 2FR", "https://s"))
 
+    def test_unnamed_private_abandoned_and_other_features_are_no_cinema(self):
+        for other in (feature("n1", None, 1, 1), feature("n1", "Home", 1, 1, access="private"),
+                      feature("n1", "The Ritz", 1, 1, abandoned__building="yes"), feature("n1", "Bar", 1, 1, amenity="pub")):
+            self.assertIsNone(d.cinema_of(other))
 
-class PascalTests(unittest.TestCase):
-    def test_pascal(self):
-        self.assertEqual(d.pascal("Premiere Cinema Cardiff"), "PremiereCinemaCardiff")
-        self.assertEqual(d.pascal("Vue Cinemas Croydon Grant's"), "VueCinemasCroydonGrantS")
-        self.assertEqual(d.pascal("123 Cinema"), "N123Cinema")
+    def test_a_thin_extract_is_refused_not_read_as_nothing_new(self):
+        with self.assertRaisesRegex(d.Unusable, "only 1 named cinemas"):
+            d.cinemas_of([json.dumps(feature("n1", "Odeon", 55, -3))])
 
-
-class PlanTests(unittest.TestCase):
-    def _meta(self, **kw):
-        m = d.VenueMeta(kw.pop("slug"))
-        for k, v in kw.items():
-            setattr(m, k, v)
-        return m
-
-    def test_wire_good_candidate(self):
-        metas = [self._meta(slug="premiere-cinema-cardiff", display="Premiere Cinema Cardiff",
-                            lat=51.48, lon=-3.18, has_sessions=True)]
-        plan = d.build_plan(ROSTER, VENUES, LONDON, metas, gone_dead=[], gone_live=[])
-        self.assertEqual(len(plan.wire), 1)
-        w = plan.wire[0]
-        self.assertEqual(w.obj, "PremiereCinemaCardiff")
-        self.assertEqual(w.group.section, "cardiff")
-
-    def test_park_london(self):
-        metas = [self._meta(slug="x", display="New Picturehouse Soho", lat=51.51, lon=-0.13, has_sessions=True)]
-        plan = d.build_plan(ROSTER, VENUES, LONDON, metas, gone_dead=[], gone_live=[])
-        self.assertEqual(plan.wire, [])
-        self.assertIn("London", plan.park[0].reason)
-
-    def test_park_no_sessions(self):
-        metas = [self._meta(slug="x", display="Dark Hall Cardiff", lat=51.48, lon=-3.18, has_sessions=False)]
-        plan = d.build_plan(ROSTER, VENUES, LONDON, metas, gone_dead=[], gone_live=[])
-        self.assertIn("no sessions", plan.park[0].reason)
-
-    def test_park_no_coords(self):
-        metas = [self._meta(slug="x", display="Somewhere", lat=None, has_sessions=True)]
-        plan = d.build_plan(ROSTER, VENUES, LONDON, metas, gone_dead=[], gone_live=[])
-        self.assertIn("coordinates", plan.park[0].reason)
-
-    def test_park_name_collision(self):
-        metas = [self._meta(slug="chapter-cardiff-2", display="Chapter Cardiff",
-                            lat=51.48, lon=-3.18, has_sessions=True)]
-        plan = d.build_plan(ROSTER, VENUES, LONDON, metas, gone_dead=[], gone_live=[])
-        self.assertIn("collision", plan.park[0].reason)
+    def test_a_review_needs_a_known_status_a_reason_and_one_row(self):
+        self.assertEqual(d.reviews_of("# header\nnode/1\tRitz\tclosed\tsince 2020\n"),
+                         {"node/1": d.Review("Ritz", "closed", "since 2020")})
+        for bad in ("node/1\tRitz\tshut\twhy", "node/1\tRitz\tclosed\t ", "node/1\tRitz\tclosed",
+                    "node/1\tRitz\tclosed\ta\nnode/1\tRitz\tclosed\tb"):
+            with self.assertRaises(d.Unusable):
+                d.reviews_of(bad)
 
 
-class ApplyTests(unittest.TestCase):
-    def _groups(self, roster):
-        return {g["group"]: [v["object"] for v in g["venues"]] for g in roster}
+class MatchingTests(unittest.TestCase):
+    def test_a_venue_at_the_same_place_is_ours_whatever_its_name(self):
+        self.assertTrue(d.is_ours(cinema("The Old Plaza", AYR.lat + 0.1 * KM_NORTH), [AYR]))
 
-    def test_display_name_collision_is_parked(self):
-        # A new venue under a name another holds would read that venue's stored slots.
-        metas = [d.VenueMeta("home-manchester-2", "HOME Manchester", 53.47, -2.24, True)]   # HOMEManchester
-        plan = d.build_plan(ROSTER, VENUES, LONDON, metas, gone_dead=[], gone_live=[])
-        self.assertEqual(plan.wire, [])
-        self.assertIn("display-name collision", plan.park[0].reason)
+    def test_near_by_it_takes_a_shared_telling_word(self):
+        near = AYR.lat + 1 * KM_NORTH
+        self.assertTrue(d.is_ours(cinema("Odeon", near), [AYR]))
+        self.assertFalse(d.is_ours(cinema("Savoy Cinema", near), [AYR]))     # "cinema" tells nothing
+        self.assertTrue(d.is_ours(cinema("Arts Centre Cinema", near), [AYR]))     # nothing to tell it by
 
-    def test_apply_plan_appends_a_flicks_row_to_the_nearest_group(self):
-        metas = [d.VenueMeta("premiere-cinema-cardiff", "Premiere Cinema Cardiff", 51.48, -3.18, True)]
-        plan = d.build_plan(ROSTER, VENUES, LONDON, metas, gone_dead=[], gone_live=[])
-        new = d.apply_plan(ROSTER, plan)
-        self.assertEqual(self._groups(new)["cardiff"], ["ChapterCardiff", "CineworldCardiff", "PremiereCinemaCardiff"])
-        self.assertEqual(new[1]["venues"][-1], {"object": "PremiereCinemaCardiff", "displayName": "Premiere Cinema Cardiff",
-                                                "pillName": "Premiere Cinema Cardiff", "flicks": "premiere-cinema-cardiff"})
-        self.assertEqual(d.uk_roster.problems(new), [])     # a row the generator takes
-        self.assertEqual(len(ROSTER[1]["venues"]), 2)       # and the input is left alone
+    def test_a_branch_further_off_is_another_cinema(self):
+        self.assertFalse(d.is_ours(cinema("Odeon", AYR.lat + 2 * KM_NORTH), [AYR]))
 
-    def test_apply_plan_appends_to_the_last_group(self):
-        metas = [d.VenueMeta("new-manchester", "New Manchester", 53.47, -2.24, True)]
-        plan = d.build_plan(ROSTER, VENUES, LONDON, metas, gone_dead=[], gone_live=[])
-        self.assertEqual(self._groups(d.apply_plan(ROSTER, plan))["manchester"], ["HomeManchester", "NewManchester"])
-
-    def test_no_candidates_is_noop(self):
-        plan = d.build_plan(ROSTER, VENUES, LONDON, metas=[], gone_dead=["gone-slug"], gone_live=[])
-        self.assertEqual(d.apply_plan(ROSTER, plan), ROSTER)
-        self.assertIn("gone-slug", d.render_report(plan, applied=False))
+    def test_accents_and_apostrophes_do_not_split_a_name(self):
+        self.assertEqual(d.telling_words("Duke\u0027s Cin\u00e9ma Beau S\u00e9jour"), {"dukes", "beau", "sejour"})
 
 
-class GoneLivenessTests(unittest.TestCase):
-    """A slug gone from the sitemap is a retirement candidate ONLY if it also has
-    no sessions; a still-serving one is a benign index gap, never flagged."""
+class RunTests(unittest.TestCase):
+    def run_over(self, extra, reviewed=""):
+        mapped = [feature(f"n{i}", "Odeon", AYR.lat, AYR.lon) for i in range(d.FEWEST_CINEMAS)] + extra
+        files = d.tool_files.Files.in_memory()
+        files.write_text("/uk.geojsonseq", "".join(json.dumps(f) + "\n" for f in mapped))
+        files.write_text(d.VENUES, json.dumps([{"displayName": AYR.name, "lat": AYR.lat, "lon": AYR.lon}]))
+        files.write_text(d.REVIEWED, reviewed)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            status = d.main(["--report-path", "/report.md", "/uk.geojsonseq"], files)
+        return status, out.getvalue(), files.read_text_or("/report.md", "")
 
-    def test_partition_splits_dead_from_live(self):
-        gone = {"vue-cinemas-colchester", "palace-cinemas-isle-of-man", "really-closed-odeon"}
-        live_set = {"vue-cinemas-colchester", "palace-cinemas-isle-of-man"}
-        dead, live = d.partition_gone(gone, probe=lambda s: s in live_set)
-        self.assertEqual(dead, ["really-closed-odeon"])
-        self.assertEqual(live, ["palace-cinemas-isle-of-man", "vue-cinemas-colchester"])
+    def test_everything_listed_is_quiet(self):
+        status, out, _ = self.run_over([])
+        self.assertEqual(status, 0)
+        self.assertNotIn("::warning::", out)
 
-    def test_live_index_gap_is_not_a_retirement_candidate(self):
-        dead, live = d.partition_gone({"vue-cinemas-colchester"}, probe=lambda s: True)
-        plan = d.build_plan(ROSTER, VENUES, LONDON, metas=[],
-                            gone_dead=dead, gone_live=live)
-        report = d.render_report(plan, applied=False)
-        # reported as an index gap, NOT under retirement candidates
-        self.assertIn("index gap", report.lower())
-        self.assertEqual(plan.gone_dead, [])
-        retire_section = report.split("Retirement candidates")[1].split("###")[0]
-        self.assertNotIn("vue-cinemas-colchester", retire_section)
+    def test_an_unlisted_cinema_alerts_by_name_with_what_wiring_needs(self):
+        status, out, report = self.run_over([feature("n9001", "Savoy Gainsborough", 53.4, -0.8, website="https://s")])
+        self.assertEqual(status, d.FOUND_NEW)
+        self.assertIn("::warning::1 UK cinema(s)", out)
+        self.assertIn("Savoy Gainsborough", out.split("::warning::")[1])
+        self.assertIn("(53.4, -0.8) — https://s — https://www.openstreetmap.org/node/9001", report)
 
+    def test_a_reviewed_one_does_not_alert_and_a_backlog_one_stays_listed(self):
+        both = [feature("n9001", "Savoy", 53.4, -0.8), feature("n9002", "4D Ride", 53.4, -0.9)]
+        status, _, report = self.run_over(both, "node/9001\tSavoy\tto-wire\topen\nnode/9002\t4D Ride\tnot-a-venue\tride\n")
+        self.assertEqual(status, 0)
+        self.assertIn("**Savoy**", report)
+        self.assertNotIn("4D Ride", report)
 
-class RealRepoInvariantTests(unittest.TestCase):
-    """Guards against a known-defunct venue creeping back into the live wiring.
-    Reads the real roster, so it fails if any of the 8 closed/duplicate UK
-    venues is re-wired or dropped from the exclude list."""
+    def test_a_bad_review_table_fails_the_run(self):
+        self.assertEqual(self.run_over([], "node/1\tRitz\tshut\twhy\n")[0], 1)
 
-    DEFUNCT = {
-        "odeon-cinema-camden-town", "vue-cinemas-cardiff", "vue-cinemas-grants-croydon",
-        "cineworld-friars-walk-newport", "curzon-canterbury", "curzon-cinema-sheffield",
-        "omniplex-armagh", "vue-cinemas-shepherd-s-bush",
-    }
+    def test_the_committed_reviews_read(self):
+        self.assertGreater(len(d.reviews_of(d.tool_files.Files.here().read_text(d.REVIEWED))), 0)
 
-    def _wired(self):
-        return d.wired_slugs(d.uk_roster.load())
-
-    def test_defunct_are_excluded_and_unwired(self):
-        exclude = d.load_exclude(d.read_text(d.EXCLUDE_TXT))
-        wired = self._wired()
-        for slug in self.DEFUNCT:
-            self.assertIn(slug, exclude, f"{slug} missing from exclude.txt")
-            self.assertNotIn(slug, wired, f"{slug} is still wired in the catalog")
-
-    def test_surviving_siblings_still_wired(self):
-        # the real venues we kept must NOT have been swept up by the deletion —
-        # the three chain venues among them are wired own-site-primary, so they
-        # count as wired only via the Flicks-fallback map.
-        wired = self._wired()
-        for slug in ("vue-cinemas-westfield-shepherd-s-bush", "curzon-canterbury-riverside",
-                     "vue-cinemas-purley-way-croydon", "everyman-cinema-durham"):
-            self.assertIn(slug, wired, f"{slug} was removed by mistake")
-
-
-
-def flicks_answering(*answers):
-    """A Flicks over in-memory HTTP answering `answers` in turn, recording each URL asked and each wait slept."""
-    queue, asked, slept = list(answers), [], []
-
-    def answer(request):
-        asked.append(request.url)
-        return queue.pop(0)
-    return d.Flicks(d.tool_http.Http.in_memory(answer), slept.append, lambda: 1796101200.0), asked, slept
-
-
-def page(status, body=b"", **headers):
-    return d.tool_http.Response(status, body, tuple((k.replace("_", "-").lower(), v) for k, v in headers.items()))
-
-
-class FlicksThrottleTest(unittest.TestCase):
-    """Discover UK cinemas #26 (run 46576919124): Flicks answered the sitemap HTTP 429 and the run died on the first
-    request. A 429 or 503 is waited out (its Retry-After, at least the backoff step, at most RETRY_AFTER_MAX), a few
-    times; still throttled, the run fails NAMING the throttle -- it never reads a throttled venue as session-less."""
-
-    def test_a_429_is_waited_out_by_its_retry_after_then_read(self):
-        flicks, asked, slept = flicks_answering(page(429, retry_after="90"), page(200, b"<urlset/>"))
-        self.assertEqual(flicks.fetch(d.SITEMAP), "<urlset/>")
-        self.assertEqual(slept, [90])
-        self.assertEqual(asked, [d.SITEMAP, d.SITEMAP])
-
-    def test_without_retry_after_the_backoff_steps_are_waited_and_a_huge_one_is_bounded(self):
-        flicks, _, slept = flicks_answering(page(503), page(429, retry_after="86400"), page(200, b"ok"))
-        self.assertEqual(flicks.fetch(d.SITEMAP), "ok")
-        self.assertEqual(slept, [d.THROTTLE_STEPS[0], d.RETRY_AFTER_MAX])
-
-    def test_still_throttled_after_every_step_fails_naming_the_throttle(self):
-        throttled = [page(429) for _ in range(len(d.THROTTLE_STEPS) + 1)]
-        flicks, asked, slept = flicks_answering(*throttled)
-        with self.assertRaises(d.Throttled) as raised:
-            flicks.fetch(d.SITEMAP)
-        self.assertIn("HTTP 429", str(raised.exception))
-        self.assertIn("throttl", str(raised.exception))
-        self.assertEqual(len(asked), len(d.THROTTLE_STEPS) + 1)
-        self.assertEqual(slept, list(d.THROTTLE_STEPS))
-
-    def test_any_other_failure_is_not_retried(self):
-        flicks, asked, slept = flicks_answering(page(404))
-        with self.assertRaises(d.FetchFailed):
-            flicks.fetch(d.SITEMAP)
-        self.assertEqual((len(asked), slept), (1, []))
-
-    def test_the_ajax_header_is_sent(self):
-        seen = []
-        flicks = d.Flicks(d.tool_http.Http.in_memory(lambda r: seen.append(r.headers) or page(200, b"x")),
-                          lambda s: None, lambda: 0.0)
-        flicks.fetch(d.SITEMAP, ajax=True)
-        self.assertIn(("is-ajax-call", "yes"), seen[0])
-
-    def test_a_throttled_sessions_probe_fails_instead_of_reading_no_sessions(self):
-        def throttled(url, ajax=False):
-            raise d.Throttled(f"{url}: still HTTP 429")
-        with self.assertRaises(d.Throttled):
-            d.probe_sessions("some-cinema", d.dt.date(2026, 12, 1), throttled)
-
-    def test_a_missing_sessions_day_still_reads_as_no_session(self):
-        def missing(url, ajax=False):
-            raise d.FetchFailed(f"{url}: HTTP 404")
-        self.assertFalse(d.probe_sessions("some-cinema", d.dt.date(2026, 12, 1), missing))
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

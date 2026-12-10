@@ -11,17 +11,17 @@ object ChunkScrapeKeys {
 
   /** One ScrapeChunk task per (cinema, run, key). The runId in the key means a
    *  superseding run's chunks never collapse onto a stale run's. */
-  def chunkDedup(cinema: String, runId: String, key: String): String = s"chunk|$cinema|$runId|$key"
+  def chunkDedup(cinema: String, runId: ChunkRunId, key: String): String = s"chunk|$cinema|$runId|$key"
 
   /** The single ScrapeChunkReduce task for a run (so the coordinator + backstop
    *  enqueue it at most once). */
-  def reduceDedup(cinema: String, runId: String): String = s"reduce|$cinema|$runId"
+  def reduceDedup(cinema: String, runId: ChunkRunId): String = s"reduce|$cinema|$runId"
 
-  def chunkPayload(cinema: String, runId: String, key: String): Map[String, String] =
-    Map(CinemaKey -> cinema, RunIdKey -> runId, ChunkKey -> key)
+  def chunkPayload(cinema: String, runId: ChunkRunId, key: String): Map[String, String] =
+    Map(CinemaKey -> cinema, RunIdKey -> runId.value, ChunkKey -> key)
 
-  def reducePayload(cinema: String, runId: String): Map[String, String] =
-    Map(CinemaKey -> cinema, RunIdKey -> runId)
+  def reducePayload(cinema: String, runId: ChunkRunId): Map[String, String] =
+    Map(CinemaKey -> cinema, RunIdKey -> runId.value)
 
   /** The run's record that the plan's day walk failed a read ([[services.cinemas.common.ListingReads]]):
    *  stored beside the slices, so the reduce publishes the listing as INCOMPLETE and the cache keeps

@@ -1,5 +1,6 @@
 package diagnostics
 
+import models.CitySlug
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.roster.AuditedVenue
@@ -25,7 +26,7 @@ class RosterAuditArgumentsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "exit DriftFound on data drift alone, and red only when it could not judge" in {
-    val gone = SourceGone(AuditedVenue("konin", "Kino nad Wartą", "https://example.org/venue", Seq("Konin")), "404")
+    val gone = SourceGone(AuditedVenue(CitySlug("konin"), "Kino nad Wartą", "https://example.org/venue", Seq("Konin")), "404")
     RosterAudit.verdict(Nil) shouldBe 0
     RosterAudit.verdict(Seq(DirectoryNotRead("Multikino", 30, "403"))) shouldBe 0 // read from a datacenter alone: a note
     RosterAudit.verdict(Seq(gone)) shouldBe RosterAudit.DriftFound

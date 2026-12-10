@@ -3,10 +3,10 @@ package integration
 import services.identity.agreement.{FamilyAnswers, FamilyIdentification, FamilyResolveKeys, UnifiedEvidence}
 import services.agreementasks.PosterAnswerStore, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
 import services.identity._
-import services.identity.measures.{Evidence, FallbackIds, Listing, PosterEvidence, ResolverDecision}
+import services.identity.measures.{Evidence, Listing, PosterEvidence, ResolverDecision}
 
 import services.identity.vocabulary.VoterFamily
-import models.ListingKey
+import models.{ImdbId, ListingKey, TmdbId}
 import tools.{CommandLine, ConvergenceStorage, UnmatchedClusters}
 
 import java.nio.charset.StandardCharsets
@@ -119,20 +119,12 @@ object IdentityUnifiedDataset {
     val c        = l.c
     val code     = c.country.code
     val started  = tools.Stopwatch.start()
-    val resolution = IdentityResolver.resolve(l.listings, l.lookups, c.normalizer, ResolveInputs.Unpinned)
-    val nodeOf   = IdentityResolver.evidenceOf(l.listings, l.lookups, c.normalizer)(_ => true).flatMap(n => n.keys.map(_ -> n)).toMap
-    val byKey    = l.listings.map(x => x.key -> x).toMap
     val capture  = Some(UnmatchedClusters.fixturePath(c.country)).filter(Files.exists(_)).map(UnmatchedClusters.read)
     val outcome  = capture.map(UnmatchedClusters.replay(_))
 
     // the families' answers: prod's filed ones, the fixture's beside them
     val docs = new InMemoryTmdbDocuments
-    harness.identityFamilySeed.map(_.value.resolve(s"${if (code == "pl") "kinowo" else s"kinowo_$code"}.jsonl")).filter(Files.exists(_)).foreach { file =>
-      docs.put(TmdbKind.Family, Files.readAllLines(file).asScala.toSeq.filter(_.nonEmpty).map { line =>
-        val d = org.bson.BsonDocument.parse(line)
-        d.remove("_id").asString.getValue -> d
-      })
-    }
+    harness.identityFamilySeed.foreach(seed => FamilyAnswerFile.fileInto(docs, seed.value.resolve(FamilyAnswerFile.exportName(code))))
     capture.foreach(cap => docs.put(TmdbKind.Family, cap.families.toSeq))
     val store   = new FamilyAnswerStore(docs, tools.SpecClock.Pinned)
     val answers: Seq[(VoterFamily, FamilyAnswers)] = UnmatchedClusters.familiesOf(c.country).map(f => f -> store.answers(f))
@@ -140,8 +132,8 @@ object IdentityUnifiedDataset {
     val posters = harness.identityPosterCache.map(cache => new CachedPosters(cache.value, live = None, c.country.language.getLanguage, offline = true))
     // the IMDb ids a family took, on TMDB: the capture's, and those `ModelTakeAnswersFill` found for the model's takes
     val seedFinds = harness.identityFamilySeed.map(_.value.resolve(s"finds-$code.tsv")).filter(Files.exists(_)).toSeq
-      .flatMap(f => Files.readAllLines(f).asScala.filter(_.nonEmpty).map(_.split('\t')).map(a => a(0) -> a.lift(1).flatMap(_.toIntOption)))
-    val finds   = seedFinds.toMap ++ capture.fold(Map.empty[String, Option[Int]])(_.finds)
+      .flatMap(f => Files.readAllLines(f).asScala.filter(_.nonEmpty).map(_.split('\t')).map(a => ImdbId(a(0)) -> a.lift(1).flatMap(_.toIntOption).map(TmdbId(_))))
+    val finds   = seedFinds.toMap ++ capture.fold(Map.empty[ImdbId, Option[TmdbId]])(_.finds)
     val thisYear = java.time.LocalDate.ofInstant(tools.SpecClock.Pinned.instant(), java.time.ZoneOffset.UTC).getYear
 
     // the fixture's clusters, as the agreement stage took them; the rest of the corpus as the model decided
@@ -153,10 +145,8 @@ object IdentityUnifiedDataset {
       (model, agreed) <- out.model.decisions.zip(out.agreed.decisions)
     } yield (model.members.flatMap(held.get), model, agreed, replay: IdentityLookups))
     val covered = fixture.flatMap(_._2.members).toSet
-    val corpus  = resolution.decisions.filter(_.basis != ResolverDecision.Basis.Pinned).flatMap { d =>
-      val kept = d.members.filterNot(covered)
-      Option.when(kept.nonEmpty)(d.copy(members = kept)(d.trace)).map(decision => (decision.members.flatMap(byKey.get), decision, decision, l.lookups: IdentityLookups))
-    }
+    val corpus  = DecorationCorpora.beyond(covered, l.unpinned.decisions)
+      .map(decision => (decision.members.flatMap(l.byKey.get), decision, decision, l.lookups: IdentityLookups))
     val clusters = fixture.map(_ -> true) ++ corpus.map(_ -> false)
 
     val stats = new java.util.concurrent.ConcurrentHashMap[String, java.util.concurrent.atomic.AtomicInteger]()
@@ -165,7 +155,7 @@ object IdentityUnifiedDataset {
     def clusterRows(code: String, listings: Seq[Listing], model: ResolverDecision, today: ResolverDecision, venues: IdentityLookups,
                     fromFixture: Boolean): Seq[Row] = {
       if (listings.isEmpty) Nil else {
-        val nodes    = model.members.flatMap(nodeOf.get).distinctBy(_.keys)
+        val nodes    = model.members.flatMap(l.nodeOf.get).distinctBy(_.keys)
         if (nodes.isEmpty) count("no-nodes")
         val verdicts = answers.flatMap { case (family, familyAnswers) =>
           new FamilyIdentification(c.normalizer, IdentityCalibration.resolver.withPriorSpread(family.priorSpread)).verdict(listings, FamilyResolveKeys.Source(familyAnswers, venues)).answered
@@ -180,8 +170,8 @@ object IdentityUnifiedDataset {
           imdb => finds.get(imdb).flatten, thisYear, stated, Some(x => Evidence.of(x, page(x)).measured)))
         val taken = today.film.map(id => s"tmdb:$id").orElse(today.fallback.filter(_.source == "imdb").map(f => s"imdb:${f.id}")).getOrElse("")
         val judged = contenders.map { k =>
-          val verdict = listings.map(x => UnmatchedClusters.verdict(UnmatchedClusters.Take(code, x.venue, x.rawTitle, k.tmdb, k.imdb, "", k.title, k.familyIds), labels))
-          Judged(k.film, k.signals, verdict.count(_.contains(true)), verdict.count(_.contains(false)))
+          val verdict = scripts.IdentityConjunctionProbe.judged(k, code, listings, labels)
+          Judged(k.film, k.signals, verdict.count(_ == TakeJudgements.Verdict.Confirmed), verdict.count(_ == TakeJudgements.Verdict.Denied))
         }
         val (labelling, weakExcluded) = labelsOf(judged, taken, fromFixture)
         if (weakExcluded) count("weak-excluded")
@@ -202,7 +192,7 @@ object IdentityUnifiedDataset {
     /** Each venue poster's nearest distance to each TMDB film the cluster's evidence reaches, as the agreement stage reads
      *  them — from the answers filed, else the poster cache; none where no poster is held. */
     def posterDistances(listings: Seq[Listing], nodes: Seq[IdentityResolver.NodeEvidence], verdicts: Seq[services.identity.agreement.FamilyVerdict]):
-        Seq[Map[Int, Option[Int]]] = {
+        Seq[Map[TmdbId, Option[Int]]] = {
       val urls = PosterEvidence.urls(listings)
       if (urls.isEmpty) Nil
       else {
@@ -212,16 +202,9 @@ object IdentityUnifiedDataset {
         }
         val shown = urls.flatMap(url => answered(posterStore.venue(url), services.identity.vocabulary.PosterQuestion.Venue(url)).flatten)
         if (shown.isEmpty) Nil
-        else {
-          val showing = listings.filter(x => PosterEvidence.shows(x) && x.poster.isDefined)
-          val scored  = nodes.flatMap(_.candidates).filterNot(k => k.denied || FallbackIds.isFallback(k.tmdbId) ||
-            showing.exists(PosterEvidence.editionsApart(_, k.film))).map(_.tmdbId)
-          val named   = verdicts.flatMap(v => v.pick.map(_.record) ++ v.leaning).flatMap(r => r.crossIds.get("tmdb").flatMap(_.toIntOption)
-            .orElse(r.crossIds.get("imdb").flatMap(finds.get).flatten))
-          val films   = (scored ++ named).distinct.sorted
-          val hashes  = films.map(film => film -> answered(posterStore.film(film), services.identity.vocabulary.PosterQuestion.Film(film)).getOrElse(Nil))
-          shown.map(poster => hashes.map { case (film, held) => film -> PosterEvidence.nearest(Seq(poster), held) }.toMap)
-        }
+        else scripts.PosterComparisons.distances(shown,
+          scripts.PosterComparisons.filmsReached(nodes, verdicts, listings.filter(x => PosterEvidence.shows(x) && x.poster.isDefined))(finds.get(_).flatten))(
+          film => answered(posterStore.film(film), services.identity.vocabulary.PosterQuestion.Film(film)).getOrElse(Nil))
       }
     }
 

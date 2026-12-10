@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.measures.Film
@@ -18,21 +19,21 @@ final class FamilyLookups(answers: FamilyResolveKeys.Held, listingTitles: Seq[St
   import FamilyKeys.{Directed, Record, Titled}
   import FamilyResolveKeys.{HasPage, Page}
 
-  private val numbers = mutable.LinkedHashMap.empty[String, Int]
-  private val named   = mutable.HashMap.empty[Int, SourceHit]
+  private val numbers = mutable.LinkedHashMap.empty[String, TmdbId]
+  private val named   = mutable.HashMap.empty[TmdbId, SourceHit]
   /** Each numbered film's best place in a search that named it: what [[worthReading]] reads. */
-  private val bestRank = mutable.HashMap.empty[Int, Int]
+  private val bestRank = mutable.HashMap.empty[TmdbId, Int]
   private val listingTokens: Set[String] = listingTitles.flatMap(TitleContainment.tokens).toSet
   private val read    = mutable.LinkedHashMap.empty[String, SourceRecord]
   /** Every film's record this resolve read, in the order it read them. */
   def weighed: Seq[SourceRecord] = read.values.toSeq
   private def hitOf(hit: SourceHit): Hit = {
-    val number = numbers.getOrElseUpdate(hit.id, numbers.size + 1)
+    val number = numbers.getOrElseUpdate(hit.id, TmdbId(numbers.size + 1))
     named.getOrElseUpdate(number, hit)
     Hit(number, hit.title, hit.originalTitle, hit.year, 0.0)
   }
   /** The family's own id of a film this resolve numbered. */
-  def idOf(number: Int): Option[String] = named.get(number).map(_.id)
+  def idOf(number: TmdbId): Option[String] = named.get(number).map(_.id)
   override def numbersFilmsByTmdbId: Boolean = false
 
   override def hasDetail(listing: Listing): Boolean                  = answers.hasPage(listing)
@@ -40,7 +41,7 @@ final class FamilyLookups(answers: FamilyResolveKeys.Held, listingTitles: Seq[St
 
   protected def presenceOf(listing: Listing): FamilyResolveKeys.ResolveKey[?] = HasPage(listing)
   /** A round's keys ([[FamilyResolveKeys.Held.hold]]): only the searches and records the family is asked. */
-  protected def roundOf(queries: Iterable[CandidateQuery], films: Iterable[Int], details: Iterable[Listing]): Iterable[FamilyResolveKeys.ResolveKey[?]] =
+  protected def roundOf(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], details: Iterable[Listing]): Iterable[FamilyResolveKeys.ResolveKey[?]] =
     details.map(Page(_)) ++ queries.flatMap(searchOf) ++ films.flatMap(recordOf)
 
   override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
@@ -65,21 +66,21 @@ final class FamilyLookups(answers: FamilyResolveKeys.Held, listingTitles: Seq[St
    *  a search returned. A hit failing that is read as no record (`film` is `None`): its question is never asked.
    *  Replayed on prod's answers (2026-10-05): ~29% fewer questions, 45% fewer record fetches, no agreed film lost —
    *  the first hit kept whatever its title (it rescues translated titles), the cap at 6 (4 lost one). */
-  private def worthReading(number: Int, hit: SourceHit): Boolean = bestRank.get(number).forall { rank =>
+  private def worthReading(number: TmdbId, hit: SourceHit): Boolean = bestRank.get(number).forall { rank =>
     rank < FamilyLookups.Records && (rank == 0 || {
       val titles = (Seq(hit.title) ++ hit.originalTitle).filter(_.nonEmpty)
       titles.isEmpty || titles.exists(title => TitleContainment.tokens(title).exists(listingTokens))
     })
   }
 
-  override def film(number: Int): Answer[Option[Film]] =
+  override def film(number: TmdbId): Answer[Option[Film]] =
     recordOf(number).fold[Answer[Option[Film]]](Answer.Known(None)) { key =>
       val answer = answers(key)
       answer.answered.flatten.foreach(record => read(key.id) = record)
       answer.map(_.map(_.film))
     }
   /** The record a numbered film's read asks: none of one this resolve did not number, or not [[worthReading]]. */
-  private def recordOf(number: Int): Option[Record] =
+  private def recordOf(number: TmdbId): Option[Record] =
     named.get(number).filter(worthReading(number, _)).map(hit => Record(answers.family, hit.id))
 }
 

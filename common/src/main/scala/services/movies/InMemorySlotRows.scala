@@ -1,6 +1,8 @@
 package services.movies
 
-import java.time.{Clock, Instant}
+import models.FilmId
+
+import java.time.Instant
 import java.util.concurrent.{ConcurrentHashMap, CopyOnWriteArrayList}
 
 import scala.jdk.CollectionConverters.*
@@ -16,28 +18,28 @@ import scala.jdk.CollectionConverters.*
  * fake had, in fact, no ring at all before `movie_slots` grew a cursor. Each mutation
  * answers whether it changed anything and rings only then, OUTSIDE the `compute`.
  *
- * Each row also carries the instant it last genuinely CHANGED, read from `clock` — the
+ * Each row also carries the instant it last genuinely CHANGED, the `at` its writer passes — the
  * in-memory twin of the Mongo rows' `updatedAt`, which the same no-op guards leave alone.
  *
  * Each row is kept as its Mongo store would hand it back: `stored(filmId, slotKey, row)` writes it through the store's
  * codec to BSON and reads it back ([[tools.BsonRoundTrip]]), before the no-op guard compares it.
  *
  */
-final class InMemorySlotRows[A](clock: Clock, stored: (String, String, A) => A) {
+final class InMemorySlotRows[A](stored: (FilmId, String, A) => A) {
   import InMemorySlotRows.FilmRows
 
   // One immutable value per film (its rows and each row's last-change instant), changed only through
   // `byFilm.compute`: a film's rows and stamps move together, atomically, and no lock is taken here.
-  private val byFilm    = new ConcurrentHashMap[String, FilmRows[A]]()
-  private val listeners = new CopyOnWriteArrayList[String => Unit]()
+  private val byFilm    = new ConcurrentHashMap[FilmId, FilmRows[A]]()
+  private val listeners = new CopyOnWriteArrayList[FilmId => Unit]()
 
-  def forFilm(filmId: String): Map[String, A] = Option(byFilm.get(filmId)).fold(Map.empty[String, A])(_.rows)
+  def forFilm(filmId: FilmId): Map[String, A] = Option(byFilm.get(filmId)).fold(Map.empty[String, A])(_.rows)
 
-  def all(): Map[String, Map[String, A]] = byFilm.asScala.map { case (filmId, film) => filmId -> film.rows }.toMap
+  def all(): Map[FilmId, Map[String, A]] = byFilm.asScala.map { case (filmId, film) => filmId -> film.rows }.toMap
 
   /** Change `filmId`'s entry by `change` (its current entry, `None` when absent, to the next one; `None` removes it),
    *  answering whether the rows genuinely changed, and ring if so. */
-  private def mutate(filmId: String)(change: Option[FilmRows[A]] => Option[FilmRows[A]]): Unit = {
+  private def mutate(filmId: FilmId)(change: Option[FilmRows[A]] => Option[FilmRows[A]]): Unit = {
     var changed = false
     byFilm.compute(filmId, (_, current) => {
       val before = Option(current)
@@ -51,44 +53,42 @@ final class InMemorySlotRows[A](clock: Clock, stored: (String, String, A) => A) 
   private def nonEmpty(film: FilmRows[A]): Option[FilmRows[A]] = Option.when(film.rows.nonEmpty)(film)
 
   /** Set a film's rows to EXACTLY `rows` — an empty map removes the film. */
-  def replaceFilm(filmId: String, written: Map[String, A]): Unit = {
+  def replaceFilm(filmId: FilmId, written: Map[String, A], at: Instant): Unit = {
     val rows = written.map { case (k, row) => k -> stored(filmId, k, row) }
-    val at = clock.instant()
     mutate(filmId)(before => nonEmpty(before.getOrElse(FilmRows.empty[A]).replacedBy(rows, at)))
   }
 
-  def upsert(filmId: String, slotKey: String, written: A): Unit = {
+  def upsert(filmId: FilmId, slotKey: String, written: A, at: Instant): Unit = {
     val row = stored(filmId, slotKey, written)
     mutate(filmId) { before =>
       val current = before.getOrElse(FilmRows.empty[A])
-      if (current.rows.get(slotKey).contains(row)) before else Some(current.put(slotKey, row, clock.instant()))
+      if (current.rows.get(slotKey).contains(row)) before else Some(current.put(slotKey, row, at))
     }
   }
 
   /** Replace an EXISTING row with `f` of it; an absent row stays absent. */
-  def updateIfPresent(filmId: String, slotKey: String)(f: A => A): Unit =
-    val now = clock.instant()
-    mutate(filmId)(before => FilmRows.replacedIfPresent(before, slotKey, row => stored(filmId, slotKey, f(row)), now))
+  def updateIfPresent(filmId: FilmId, slotKey: String, at: Instant)(f: A => A): Unit =
+    mutate(filmId)(before => FilmRows.replacedIfPresent(before, slotKey, row => stored(filmId, slotKey, f(row)), at))
 
-  def delete(filmId: String, slotKey: String): Unit =
+  def delete(filmId: FilmId, slotKey: String): Unit =
     mutate(filmId)(_.flatMap(current => nonEmpty(FilmRows(current.rows - slotKey, current.stamps - slotKey))))
 
-  def deleteFilm(filmId: String): Unit = mutate(filmId)(_ => None)
+  def deleteFilm(filmId: FilmId): Unit = mutate(filmId)(_ => None)
 
   /** Every row's composite `_id` with the instant it last changed — what both fakes answer
    *  [[SlotKeyedRows.rowIdsChecked]] and [[SlotKeyedRows.rowWrittenAtChecked]] from. */
-  def writtenAt(): Map[String, Instant] =
+  def writtenAt(): Map[SideRowId, Instant] =
     byFilm.asScala.flatMap { case (filmId, film) => film.stamps.map { case (k, at) => SlotKeyed.idOf(filmId, k) -> at } }.toMap
 
   /** Drop the rows with exactly these composite `_id`s; returns how many existed. */
-  def deleteRows(ids: Set[String]): Long = {
+  def deleteRows(ids: Set[SideRowId]): Long = {
     val present = ids.filter(writtenAt().contains)
     present.foreach(id => delete(SlotKeyed.filmIdOf(id), SlotKeyed.slotKeyOf(id)))
     present.size.toLong
   }
 
   /** Drop every row of these films; returns how many rows went. */
-  def deleteFilms(filmIds: Set[String]): Long = {
+  def deleteFilms(filmIds: Set[FilmId]): Long = {
     val removed = filmIds.toSeq.map(id => forFilm(id).size.toLong).sum
     filmIds.foreach(deleteFilm)
     removed
@@ -97,12 +97,12 @@ final class InMemorySlotRows[A](clock: Clock, stored: (String, String, A) => A) 
   /** Ring `onChange(filmId)` on every genuine change until the handle is closed. Listeners
    *  are rung synchronously, so there is no backlog and nothing for a demand window to
    *  bound — which is why the repositories' `watch` accept one only to honour their trait. */
-  def watch(onChange: String => Unit): AutoCloseable = {
+  def watch(onChange: FilmId => Unit): AutoCloseable = {
     listeners.add(onChange)
     new AutoCloseable { override def close(): Unit = { listeners.remove(onChange); () } }
   }
 
-  private def ringIf(filmId: String, changed: Boolean): Unit =
+  private def ringIf(filmId: FilmId, changed: Boolean): Unit =
     if (changed) listeners.asScala.foreach(_(filmId))
 }
 
@@ -115,23 +115,23 @@ trait InMemorySlotKeyedRows[A] extends SlotKeyedRows {
   protected def rows: InMemorySlotRows[A]
 
   // An in-memory store cannot fail, so every write is `Written` and every read answers.
-  def deleteSlot(filmId: String, slotKey: String): WriteOutcome = { rows.delete(filmId, slotKey); WriteOutcome.Written }
+  def deleteSlot(filmId: FilmId, slotKey: String): WriteOutcome = { rows.delete(filmId, slotKey); WriteOutcome.Written }
 
-  def deleteFilm(filmId: String): WriteOutcome = { rows.deleteFilm(filmId); WriteOutcome.Written }
+  def deleteFilm(filmId: FilmId): WriteOutcome = { rows.deleteFilm(filmId); WriteOutcome.Written }
 
-  def filmIdsChecked(): tools.ReadOutcome[Set[String]] = tools.ReadOutcome.Answered(rows.all().keySet)
+  def filmIdsChecked(): tools.ReadOutcome[Set[FilmId]] = tools.ReadOutcome.Answered(rows.all().keySet)
 
-  def rowIdsChecked(): tools.ReadOutcome[Set[String]] = tools.ReadOutcome.Answered(rows.writtenAt().keySet)
+  def rowIdsChecked(): tools.ReadOutcome[Set[SideRowId]] = tools.ReadOutcome.Answered(rows.writtenAt().keySet)
 
-  def rowWrittenAtChecked(): tools.ReadOutcome[Map[String, Instant]] = tools.ReadOutcome.Answered(rows.writtenAt())
+  def rowWrittenAtChecked(): tools.ReadOutcome[Map[SideRowId, Instant]] = tools.ReadOutcome.Answered(rows.writtenAt())
 
-  def deleteRows(ids: Set[String]): Long = rows.deleteRows(ids)
+  def deleteRows(ids: Set[SideRowId]): Long = rows.deleteRows(ids)
 
-  def deleteFilms(filmIds: Set[String]): Long = rows.deleteFilms(filmIds)
+  def deleteFilms(filmIds: Set[FilmId]): Long = rows.deleteFilms(filmIds)
 
   // Rings listeners synchronously, so there is no queue and nothing for `demand` to
   // bound — it is accepted only to honour the trait's contract.
-  override def watchApplied(onChange: (String, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] =
+  override def watchApplied(onChange: (FilmId, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] =
     Some(rows.watch(filmId => onChange(filmId, () => ())))
 }
 

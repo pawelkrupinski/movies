@@ -25,14 +25,14 @@ import play.api.Logging
  */
 trait ScheduledRunStore {
   /** Try to claim `occurrenceId`. True for exactly one caller per id. */
-  def claim(occurrenceId: String): Boolean
+  def claim(occurrenceId: OccurrenceId): Boolean
 }
 
 /** No-op store that lets every occurrence run — the single-node default (and the
  *  fallback when Mongo is opted out for local dev). With one machine there's no
  *  one to contend with, so claiming everything is correct. */
 object AlwaysClaimScheduledRunStore extends ScheduledRunStore {
-  def claim(occurrenceId: String): Boolean = true
+  def claim(occurrenceId: OccurrenceId): Boolean = true
 }
 
 /**
@@ -49,12 +49,13 @@ object AlwaysClaimScheduledRunStore extends ScheduledRunStore {
  * bound (a document per occurrence per window -- ~1/min for the scrape reaper).
  */
 abstract class KeyedScheduledRunStore(claims: tools.StoreOnce[String, Instant], clock: java.time.Clock) extends ScheduledRunStore with Logging {
-  override def claim(occurrenceId: String): Boolean =
-    Try(claims.insert(occurrenceId, clock.instant())).recover {
-      case exception =>
+  override def claim(occurrenceId: OccurrenceId): Boolean =
+    Try(claims.insert(occurrenceId.value, clock.instant())).fold(
+      exception => {
         logger.warn(s"ScheduledRunStore.claim($occurrenceId) failed: ${exception.getMessage}")
         false
-    }.get
+      },
+      identity)
 }
 
 object KeyedScheduledRunStore {

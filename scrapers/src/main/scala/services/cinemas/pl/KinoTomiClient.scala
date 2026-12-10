@@ -4,15 +4,14 @@ import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{AgeRating, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPageScraper, ScrapedSlot, SlotsToMovies, ScrapeClock, ScrapeImages, ScrapeRuntime, ScraperParse}
+import services.cinemas.common.{AgeRating, PageDetails, FilmDetail, ListingPageScraper, ScrapedSlot, SlotsToMovies, ScrapeClock, ScrapeImages, ScrapeRuntime, ScraperParse}
 import services.titles.FormatTags
-import tools.HttpFetch
+import tools.{HttpFetch, TimeValue}
 
 /**
  * Kino Tomi (Pabianice). Its own ticketing site renders the WHOLE programme —
@@ -40,7 +39,7 @@ import tools.HttpFetch
  * Obelix: Mission Cleopatra, 2002, both read "Rok: 2026") — so it is never
  * emitted as a year hint.
  */
-class KinoTomiClient(http: HttpFetch, override val cinema: Cinema = KinoTomi) extends ListingPageScraper(http, KinoTomiClient.RepertoireUrl, KinoTomiClient.RepertoireUrl) with DetailEnricher {
+class KinoTomiClient(protected val http: HttpFetch, override val cinema: Cinema = KinoTomi) extends ListingPageScraper(http, KinoTomiClient.RepertoireUrl, KinoTomiClient.RepertoireUrl) with PageDetails {
 
   import KinoTomiClient._
   protected def parsePage(html: String): Seq[CinemaMovie] =
@@ -48,9 +47,7 @@ class KinoTomiClient(http: HttpFetch, override val cinema: Cinema = KinoTomi) ex
 
   override val detailGroup: String = "kino-tomi"
 
-  /** See [[DetailFetchOutcome.page]]. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(parseDetail)
+  protected def detailParser: String => FilmDetail = parseDetail
 }
 
 object KinoTomiClient {
@@ -63,7 +60,7 @@ object KinoTomiClient {
   private[pl] def parse(html: String, cinema: Cinema): Seq[CinemaMovie] = {
     val document = Jsoup.parse(html, BaseUrl)
     val slots = document.select("div.seat-plan-row[data-date]").asScala.toSeq.flatMap { day =>
-      Try(LocalDate.parse(day.attr("data-date").trim)).toOption.toSeq
+      TimeValue.of(LocalDate.parse(day.attr("data-date").trim)).toSeq
         .flatMap(date => day.select("ul.seat-plan-wrapper > li").asScala.toSeq.flatMap(filmRow(_, date)))
     }
     SlotsToMovies.basic(slots, cinema)
@@ -104,7 +101,7 @@ object KinoTomiClient {
 
     val synopsis = about.map(SynopsisProse.cleanSynopsis(_, "ul")).filter(_.nonEmpty)
     val runtime = doc.select(".duration-area .item").asScala
-      .find(_.selectFirst(".fa-clock") != null).flatMap(i => ScrapeRuntime.hoursMinutesRuntime(i.text))
+      .find(element => Option(element.selectFirst(".fa-clock")).isDefined).flatMap(i => ScrapeRuntime.hoursMinutesRuntime(i.text))
     val trailer = Option(doc.selectFirst("a.video-popup[href]"))
       .flatMap(a => YouTubeId.findFirstMatchIn(a.attr("href")))
       .flatMap(m => ScraperParse.canonicalTrailer(s"https://www.youtube.com/watch?v=${m.group(1)}"))

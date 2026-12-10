@@ -3,6 +3,7 @@ package clients.helios
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import clients.tools.{ConstantHttpFetch, RequestLogHttpFetch}
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.HeliosClient
 import services.cinemas.common.ScrapeHorizon
 

@@ -1,10 +1,12 @@
 package clients.ekobilet
 
+import clients.tools.ListedFilms.*
 import org.scalatest.OptionValues
 import clients.tools.{FakeHttpFetch, PatchedHttpFetch}
 import models.{KinoCKiTIlza, KinoDKGora, KinoJaworzyna, KinoMeduza, KinoMilenium, KinoOpolanka, KinoRadosc, KinoRejs, KinoStarowka, KinoTon, KinoWielickaMediateka, KinoZaciszeWasosz}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.EkobiletClient
 
 import java.time.{LocalDate, LocalDateTime}
@@ -177,7 +179,7 @@ class EkobiletClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   "EkobiletClient (nearby-towns sweep)" should "parse Dom Kultury w Górze off the card-grid skin" in {
     gora should not be empty
     gora.map(_.cinema).toSet shouldBe Set(KinoDKGora)
-    val film = gora.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("folwark zwierzęcy")).value
+    val film = gora.titledLike("folwark zwierzęcy")
     film.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 9, 25, 17, 0))
     film.filmUrl.value should startWith("https://ekobilet.pl/dom-kultury-w-gorze-7114/")
   }
@@ -189,7 +191,7 @@ class EkobiletClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   it should "parse Kino Ton (Żuromin) off the card-grid skin" in {
     zuromin should not be empty
     zuromin.map(_.cinema).toSet shouldBe Set(KinoTon)
-    val film = zuromin.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("psi patrol")).value
+    val film = zuromin.titledLike("psi patrol")
     film.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 10, 2, 17, 0))
     film.filmUrl.value should startWith("https://ekobilet.pl/kinoton/")
   }
@@ -228,7 +230,7 @@ class EkobiletClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   it should "parse Kino Milenium (Milejów) off the chrono-row skin" in {
     milejow should not be empty
     milejow.map(_.cinema).toSet shouldBe Set(KinoMilenium)
-    val film = milejow.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("pucio kocha zwierzaki")).value
+    val film = milejow.titledLike("pucio kocha zwierzaki")
     film.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 9, 26, 12, 0))
     film.filmUrl shouldBe None
   }
@@ -240,7 +242,7 @@ class EkobiletClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   it should "parse Kino Opolanka (Opole Lubelskie) off the chrono-row skin" in {
     opoleLubelskie should not be empty
     opoleLubelskie.map(_.cinema).toSet shouldBe Set(KinoOpolanka)
-    val film = opoleLubelskie.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("niebo nad normandią")).value
+    val film = opoleLubelskie.titledLike("niebo nad normandią")
     film.showtimes.map(_.dateTime) should contain allOf(
       LocalDateTime.of(2026, 9, 25, 20, 0), LocalDateTime.of(2026, 9, 26, 20, 0), LocalDateTime.of(2026, 9, 27, 20, 0))
     film.filmUrl shouldBe None
@@ -292,7 +294,7 @@ class EkobiletClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   it should "keep a screened concert broadcast even when it is ticketed as a concert" in {
-    val rieu = wasosz.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("rieu")).value
+    val rieu = wasosz.titledLike("rieu")
     rieu.showtimes.flatMap(_.bookingUrl).head should endWith("bilety-na-koncert")
   }
 }

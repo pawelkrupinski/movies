@@ -5,12 +5,12 @@ import java.time.Instant
 import scala.concurrent.duration.Duration
 import scala.concurrent.{Await, ExecutionContext, Future, blocking}
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 
 /** What the cards of the clusters on screen read from their [[ReviewSource]] — and only theirs: their members' slot
  *  rows, venue pages and feeds, and the films they weigh. */
 final case class ReviewCardFacts(slots: Map[String, SlotFacts], pages: Map[String, VenueFacts],
-                                 feeds: Map[(String, String), ListingFeed], films: Map[Int, FilmCard]) {
+                                 feeds: Map[(String, String), ListingFeed], films: Map[TmdbId, FilmCard]) {
 
   /** One member listing as its card shows it. */
   def member(k: ListingKey): MemberView = MemberView(k, slots.get(ListingKey.serialised(k)),
@@ -33,13 +33,13 @@ object ReviewCardFacts {
   }
 
   /** The listings of `clusters` and the films they weigh: what their cards read. */
-  private[review] def wanted(clusters: Seq[(ReviewCluster, Option[Instant])]): (Seq[ListingKey], Seq[Int]) =
+  private[review] def wanted(clusters: Seq[(ReviewCluster, Option[Instant])]): (Seq[ListingKey], Seq[TmdbId]) =
     (clusters.flatMap(_._1.members), clusters.flatMap { case (c, _) => c.film.toSeq ++ c.candidates.map(_.film) }.distinct)
 
   /** Each film as the resolver weighed it — its stored TMDB record's title, year, directors, running time and cast — with the
    *  corpus's poster (else the record's) and overview (never a live TMDB call); the corpus's facts only where no record
    *  states them. */
-  def withRecords(corpus: Map[Int, FilmCard], records: Map[Int, FilmCard]): Map[Int, FilmCard] =
+  def withRecords(corpus: Map[TmdbId, FilmCard], records: Map[TmdbId, FilmCard]): Map[TmdbId, FilmCard] =
     (corpus.keySet ++ records.keySet).toSeq.flatMap { tmdb =>
       ((records.get(tmdb), corpus.get(tmdb)) match {
         case (Some(r), Some(c)) => Some(FilmCard(tmdb, c.imdb.orElse(r.imdb), r.title.orElse(c.title), r.originalTitle.orElse(c.originalTitle),

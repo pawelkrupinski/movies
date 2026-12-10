@@ -147,12 +147,25 @@ class OptionalBooleanTest(unittest.TestCase):
     def test_swift_and_kotlin_files_are_rows_of_their_own_language(self) -> None:
         self.assertEqual("swift", extractors.language_of("ios/Kinowo/A.swift"))
         self.assertEqual("kotlin", extractors.language_of("android/app/src/main/j/A.kt"))
-        self.assertIn(("optional-boolean", "ios/Kinowo/Models/Film.swift"), exemptions.keys(ROOT))
-        self.assertIn(("optional-boolean", "android/app/src/main/java/pl/kinowo/model/Film.kt"), exemptions.keys(ROOT))
 
     def test_a_file_with_one_is_a_row_and_a_clean_one_is_none(self) -> None:
         dirty = py("tools/t.py", "def a(x: bool | None): ...\n")
         self.assertEqual({("optional-boolean", "tools/t.py"): 1}, kinds(optional_booleans.rows([dirty, py("tools/u.py", PURE)])))
+
+    def test_the_scala_measure_reads_fixtures_testkit_and_itkit_but_holds_their_optional_booleans_only(self) -> None:
+        text = "package tools\nobject FooImpl {\n  def readCfg(): Option[Boolean] = None\n}\n"
+        with tempfile.TemporaryDirectory() as root:
+            held = {"worker/src/fixtures/scala/tools/Fixture.scala": 1, "scrapers/src/fixtures/scala/F.scala": 1,
+                    "testkit/src/main/scala/K.scala": 1, "itkit/src/main/scala/I.scala": 1, "worker/src/main/scala/P.scala": 1}
+            skipped = ["testkit/src/test/scala/Spec.scala", "worker/src/test/scala/Spec.scala", "worker/src/it/scala/It.scala"]
+            for path in list(held) + skipped:
+                os.makedirs(os.path.dirname(os.path.join(root, path)), exist_ok=True)
+                with open(os.path.join(root, path), "w", encoding="utf-8") as f:
+                    f.write(text)
+            modules = extractors.scala_modules(root, set())
+            self.assertEqual(held, {path: m.optional_booleans for path, m in modules.items()})
+            self.assertEqual((), modules["worker/src/fixtures/scala/tools/Fixture.scala"].names)  # naming holds production's names only
+            self.assertNotEqual((), modules["worker/src/main/scala/P.scala"].names)
 
     def test_a_wire_format_file_is_an_exemption_row_not_a_baseline_row(self) -> None:
         held = exemptions.keys(ROOT)

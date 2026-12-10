@@ -118,6 +118,7 @@ scripts/ci/identity_judgements.py
 .github/scripts/convergence_fill.py
 .github/scripts/convergence_fill_folds.py
 scripts/ci/dispatch_takes.py
+scripts/ci/bounded_step.py
 scripts/lib/**
 # scripts/sbt-warm (Python since 2026-11-26) imports scripts/lib/sbt_warm_*.py (above) and scripts/stall_watch.py.
 scripts/stall_watch.py
@@ -201,6 +202,7 @@ scripts/ci/fetch-verified.sh
 scripts/ci/free_disk.py
 scripts/ci/free_disk_test.py
 scripts/ci/generated-artefacts-drift.sh
+scripts/ci/hang_guard.py
 scripts/ci/harness_aa.py
 scripts/ci/hprof_histogram.py
 scripts/ci/hprof_histogram_test.py

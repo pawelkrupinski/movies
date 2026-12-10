@@ -54,7 +54,7 @@ trait ReadModelWiring { self: Wiring =>
   /** The /debug corpus table's read of `movies`, its showtimes stripped server-side. */
   lazy val movieListingReader: services.movies.MovieListingReader = movieStores.listingReader
   lazy val readModelRepository: ReadModelReader = new MongoReadModelRepository(mongoConnection.database, decodeFailures = webDecodeFailureMetrics, stopwatch = stopwatch)
-  lazy val webReadModel: WebReadModel = new WebReadModel(readModelRepository, clock = clock, servingCountry = Some(country))
+  lazy val webReadModel: WebReadModel = WebReadModel.opened(readModelRepository, clock = clock, servingCountry = Some(country))
   lazy val readModelReloadInterval    = processConfiguration.readModelReloadInterval(ReadModelUpkeep.DefaultReloadInterval)
   lazy val readModelColdRetryInterval = processConfiguration.readModelColdRetryInterval(ReadModelUpkeep.DefaultColdRetryInterval)
   lazy val readModelStreams: ReadModelStreams = new ReadModelStreams(readModelRepository, webReadModel,

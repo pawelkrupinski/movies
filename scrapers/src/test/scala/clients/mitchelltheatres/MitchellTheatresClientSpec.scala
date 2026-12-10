@@ -1,10 +1,12 @@
 package clients.mitchelltheatres
 
+import clients.tools.ListedFilms.*
 import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch}
 import models.UsRoster
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.us.MitchellTheatresClient
 
 import java.io.IOException
@@ -55,7 +57,7 @@ class MitchellTheatresClientSpec extends AnyFlatSpec with Matchers with OptionVa
 
   it should "drop the days before today, and a film with none left" in {
     val later = scrape(on = LocalDate.of(2026, 11, 20))
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 11, 20)
+    later.firstDay shouldBe LocalDate.of(2026, 11, 20)
     later.map(_.movie.title) should not contain allOf ("Clayface", "Other Mommy")
   }
 

@@ -54,6 +54,12 @@ import os, shutil, sys
 args, release = sys.argv[1:], os.environ["KINOWO_FAKE_RELEASE"]
 os.makedirs(release, exist_ok=True)
 if args[:2] == ["release", "upload"]:
+    failing = os.environ.get("KINOWO_FAKE_UPLOAD_FAILURES")  # a file: "<failures left>\\t<message>"
+    if failing and os.path.isfile(failing):
+        left, message = open(failing).read().split("\\t", 1)
+        if int(left) > 0:
+            open(failing, "w").write(str(int(left) - 1) + "\\t" + message)
+            sys.exit(message)
     shutil.copy(args[3], os.path.join(release, os.path.basename(args[3])))
 elif args[:2] == ["release", "download"]:
     name, out = args[args.index("-p") + 1], args[args.index("-O") + 1]
@@ -87,6 +93,7 @@ def fake_stamp(repo: Repo, sha: str, stamp: str) -> str:
 
 class StampCarryTest(unittest.TestCase):
     def setUp(self):
+        self.extra_env: dict[str, str] = {}
         self.tmp = tempfile.TemporaryDirectory()
         root = os.path.join(self.tmp.name, "repo")
         os.makedirs(root)
@@ -117,7 +124,7 @@ class StampCarryTest(unittest.TestCase):
         # isolated as every scratch git is (cli_harness): `auto`'s own commit starts no detached maintenance
         env = dict(cli_harness.isolated_env(CLEAN_ENV), KINOWO_STAMP_CARRY_STAMPS=self.maker, KINOWO_IDENTITY_CACHE=cache or self.cache,
                    KINOWO_FAKE_STAMPS_MAP=self.stamps_map, KINOWO_GH=self.gh, KINOWO_FAKE_RELEASE=self.release,
-                   KINOWO_FAKE_STAMPS_FAIL=",".join(failing),
+                   KINOWO_FAKE_STAMPS_FAIL=",".join(failing), **self.extra_env,
                    # `auto` commits its rows: an identity of its own, as a container with no git config has none
                    GIT_AUTHOR_NAME="Spec", GIT_AUTHOR_EMAIL="spec@example.com",
                    GIT_COMMITTER_NAME="Spec", GIT_COMMITTER_EMAIL="spec@example.com")
@@ -712,6 +719,49 @@ class StampCarryTest(unittest.TestCase):
         code, out = self.run_tool("verify", f"{before}..{after}", cache=os.path.join(self.tmp.name, "none"))
         self.assertEqual(1, code, out)
         self.assertIn("the committed verdict is not the one published", out)
+
+    def failing_uploads(self, times: int, message: str) -> str:
+        path = os.path.join(self.tmp.name, "upload-failures")
+        with open(path, "w") as f:
+            f.write(f"{times}\t{message}")
+        self.extra_env = {"KINOWO_FAKE_UPLOAD_FAILURES": path, "KINOWO_WHAT_IF_PUBLISH_BACKOFF_SECONDS": "0"}
+        return path
+
+    @staticmethod
+    def text_of(path: str) -> str:
+        with open(path) as f:
+            return f.read()
+
+    def publish_run(self, head: str) -> int:
+        """The recorded what-if's publish alone (record_what_if asserts it succeeds)."""
+        self.record_what_if(head, self.base, publish=False)
+        return self.run_tool("publish", head, self.base, ",".join(COUNTRIES), "tools0", "run-0-0-whole,final")[0]
+
+    def test_a_publish_retries_a_502_and_a_refused_connection_then_lands(self):
+        head = self.change_foo()
+        path = self.failing_uploads(2, "HTTP 502: Bad Gateway (https://uploads.github.com/x)")
+        self.assertEqual(0, self.publish_run(head))
+        self.assertEqual("0\tHTTP 502: Bad Gateway (https://uploads.github.com/x)", self.text_of(path))
+        self.assertEqual(1, len(os.listdir(self.release)))
+
+    def test_a_publish_gives_up_after_three_transient_failures_and_a_422_is_not_retried(self):
+        head = self.change_foo()
+        path = self.failing_uploads(5, "GitHub refused the upload connection")
+        self.assertEqual(1, self.publish_run(head))
+        self.assertEqual("2\tGitHub refused the upload connection", self.text_of(path))   # 3 tries made
+        path = self.failing_uploads(5, "HTTP 422: Validation Failed")
+        self.assertEqual(1, self.publish_run(head))
+        self.assertEqual("4\tHTTP 422: Validation Failed", self.text_of(path))            # 1 try only
+
+    def test_transient_failures_are_told_from_final_ones(self):
+        import identity_stamp_carry_published as published
+        for text in ("HTTP 502: Bad Gateway", "GitHub refused the upload connection", "dial tcp: i/o timeout", "read: connection reset by peer"):
+            self.assertTrue(published.transient_failure(text), text)
+        for text in ("release not found", "HTTP 422: Validation Failed", "HTTP 404: Not Found", ""):
+            self.assertFalse(published.transient_failure(text), text)
+        tries, pauses = [], []
+        done = published.upload_retrying(lambda: tries.append(1) or published.tool_process.Captured(1, "", "HTTP 503"), pauses.append, 2.0)
+        self.assertEqual((3, [2.0, 4.0], 1), (len(tries), pauses, done.code))
 
     def test_an_unpublished_verdict_is_refused_by_propose_and_by_verify(self):
         head = self.change_foo()

@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import clients.tools.FakeHttpFetch
 import models.{CinemaMovie, Movie, UkRoster}
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.VenueCategory
 import services.cinemas.uk.SavoyClient
 

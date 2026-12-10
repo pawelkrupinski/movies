@@ -1,5 +1,7 @@
 package integration
 
+import models.FilmId
+
 import tools.SpecTimeouts
 
 import services.movies.ListedShowtimes
@@ -59,7 +61,7 @@ class ScreeningsWriteMetricIntegrationSpec extends AnyFlatSpec with Matchers wit
   }
 
   private val counting   = new Counting
-  private val repository = new MongoScreeningsRepository(Some(db), metrics = counting, clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
+  private val repository = new MongoScreeningsRepository(Some(db), metrics = counting, stopwatch = _root_.tools.Stopwatch.System)
   private val filmId     = "__screenings-write-metric-sentinel__|2026"
   private val showtimes  = Seq(Showtime(LocalDateTime.of(2026, 8, 1, 20, 0), None))
 
@@ -70,7 +72,7 @@ class ScreeningsWriteMetricIntegrationSpec extends AnyFlatSpec with Matchers wit
   }
 
   "replaceFilm" should "not count a write Mongo refused" in {
-    repository.replaceFilm(filmId, Map("Multikino" -> ListedShowtimes(showtimes, None), "Kino Muranów" -> ListedShowtimes(showtimes, None)))
+    repository.replaceFilm(FilmId(filmId), Map("Multikino" -> ListedShowtimes(showtimes, None), "Kino Muranów" -> ListedShowtimes(showtimes, None)), _root_.tools.SpecClock.PinnedInstant)
 
     // The write really was refused.
     Await.result(db.getCollection(ScreeningsRepository.Collection)

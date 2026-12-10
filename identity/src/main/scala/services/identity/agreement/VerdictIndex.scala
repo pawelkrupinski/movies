@@ -17,12 +17,19 @@ import services.identity.vocabulary.{CandidateQuery, Dependency, Memo}
 private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSource) {
   /** The index of per-search filings its changes carry, if any. */
   private def searchFilings: Option[SearchFilings] = sources.changes.searchFilings
-  /** The verdicts kept, by their cluster's key: the stored ones read as the index is made -- the stage's boot, its read
-   *  of them before any apply decides or any filing asks what they read ([[reads]]). Before, the first decision or
-   *  reader to touch one read the store from inside it. */
+  /** The verdicts kept, by their cluster's key: the stored ones read by [[load]], which the stage's builders call as they
+   *  make it -- the stage's boot, its read of them before any apply decides or any filing asks what they read ([[reads]]).
+   *  Before, the first decision or reader to touch one read the store from inside it; the constructor reads none (CLAUDE.md,
+   *  "No IO at construction"). */
   val memo: Memo[String, StoredVerdict] = new Memo[String, StoredVerdict](_.reads, _.readsTmdb, VerdictIndex.pushed,
     held = searched(_)(_.held), released = searched(_)(_.released))
-  sources.stored.all().foreach(v => memo.put(v.id, v))
+  /** Reads the stored verdicts into [[memo]], once, at the stage's boot (AgreementStageComposition, the specs' fixture),
+   *  before any apply. Each distinct dependency once among the stored receipts (~half of UK's were another's twin,
+   *  2026-12-07): the table that makes them one is this load's alone, so it holds nothing once the verdicts are in. */
+  def load(): Unit = {
+    val canonical = scala.collection.mutable.HashMap.empty[Dependency, Dependency]
+    sources.stored.all().foreach(v => memo.put(v.id, v.sharing(read => canonical.getOrElseUpdate(read, read))))
+  }
   /** The held verdicts by their listings' digest, a model take's correction apart from a cluster's. Kept beside
    *  [[memo]] by every [[file]] and [[unfile]]. */
   private lazy val byDigest: (mutable.LongMap[StoredVerdict], mutable.LongMap[StoredVerdict]) = {
@@ -43,7 +50,7 @@ private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSour
   /** An apply's pass begins: the filings met in the last one forgotten ([[Memo.newPass]]), and every search a receipt
    *  came to name that the search index never saw asked asked once and filed -- on the stage's `first` apply, every
    *  search a stored receipt names filed ([[SearchFilings.primed]]). */
-  def newPass(first: Boolean): Unit = { memo.newPass(); searchFilings.foreach(_.primed(first)) }
+  def newPass(apply: AgreementStage.Apply): Unit = { memo.newPass(); searchFilings.foreach(_.primed(apply)) }
   /** An apply ends: the searches no receipt names and no take read any more (`unread`: the last apply's takes read them,
    *  this one's did not) dropped from the search index unless a kept verdict or this apply `reads` it, by its id ([[SearchFilings.pruned]]). */
   def searchesPruned(unread: Iterable[CandidateQuery], reads: String => Boolean): Unit =
@@ -85,8 +92,8 @@ private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSour
 
   /** The verdict held of a cluster (or, `correction`, of a model take's correction) whose listings digest to `digest`,
    *  under whichever key it was filed. */
-  def byListings(digest: Long, correction: Boolean): Option[StoredVerdict] =
-    (if (correction) byDigest._2 else byDigest._1).get(digest).filter(_.listings == digest)
+  def byListings(digest: Long, of: VerdictIndex.Verdicts): Option[StoredVerdict] =
+    (if (of == VerdictIndex.Verdicts.Corrections) byDigest._2 else byDigest._1).get(digest).filter(_.listings == digest)
 
   /** The verdict held for the cluster `key` names with listings digesting to `digest` — under its key, else under
    *  whichever key it was filed by (a restart's keys lost or numbered otherwise, a pre-key verdict under its first
@@ -94,7 +101,7 @@ private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSour
    *  never on the key it was filed by. */
   def heldFor(key: String, digest: Long, moved: StoredVerdict => Unit): Option[StoredVerdict] =
     memo.get(key).filter(_.listings == digest).orElse {
-      byListings(digest, correction = key.startsWith(VerdictIndex.CorrectionPrefix)).map { found =>
+      byListings(digest, if (key.startsWith(VerdictIndex.CorrectionPrefix)) VerdictIndex.Verdicts.Corrections else VerdictIndex.Verdicts.Takes).map { found =>
         val under = found.copy(id = key)
         file(under); moved(under)
         // checked as it was under the key it was filed by (a boot's every standing verdict)
@@ -106,8 +113,9 @@ private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSour
   /** `verdict` held under its id — found by its digest — the verdict it replaces dropped. */
   def file(verdict: StoredVerdict): Unit = {
     val index = byDigest   // built from what is held before it moves
-    memo.get(verdict.id).foreach(dropped)
-    memo.put(verdict.id, verdict); indexed(index, verdict)
+    val held  = verdict.kept
+    memo.get(held.id).foreach(dropped)
+    memo.put(held.id, held); indexed(index, held)
   }
 
   /** The verdict held under `id`, if any, dropped. */
@@ -133,6 +141,9 @@ private[identity] final class VerdictIndex(sources: AgreementSources.VerdictSour
 }
 
 private[identity] object VerdictIndex {
+  /** Which verdicts a digest names: the model takes' or the corrections'. */
+  enum Verdicts { case Takes, Corrections }
+
   /** The answers' version a process starts at: what was filed before it -- this worker's own filings, which cannot move
    *  while it is down -- every stored verdict read, but for its predecessor's last filings, which its last apply never
    *  read (the first apply files every stored receipt's searches for them: [[newPass]]); what was filed since, not

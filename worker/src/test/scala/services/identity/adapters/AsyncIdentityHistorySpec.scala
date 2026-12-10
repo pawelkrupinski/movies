@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import services.identitymodel.IdentityModelService
 import services.lookupfill.StoredTmdbLookups
 import services.tmdb.{AsyncIdentityHistory, HistoryEntry, HistoryTmdbDocuments, IdentityHistory, InMemoryIdentityHistory, InMemoryTmdbDocuments, TmdbKind, TmdbStore}
-import models.{CinemaMovie, KinoMuza, Movie, Multikino, Showtime}
+import models.{KinoMuza, Multikino, TmdbPersonId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.{ManualScheduler, MutableClock, TestWiring}
@@ -167,8 +167,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
     val tmdb    = new TmdbStore(docs, clock, history = history, build = "b1")
     val titles  = services.movies.SingleCountryNormalizer.titleNormalizer
     val reads   = new ObservationReads
-    def row(cinema: models.Cinema, title: String) = CinemaMovie(Movie(title), cinema, None, Some(s"${cinema.displayName}/$title"), None, Nil, Nil,
-      Seq(Showtime(java.time.LocalDateTime.of(2026, 10, 1, 18, 0), None)))
+    import OneShowing.of as row
     val service = new IdentityModelService(
       () => new IncrementalResolver(new StoredTmdbLookups(tmdb, "pl-PL", UnansweredTmdbLookups, reads), titles, IdentityCalibration.resolver),
       reads, () => Listing.distinct(Listing.all(Seq(Multikino -> Seq(row(Multikino, "Lalka"))), titles)), titles, 1.second,
@@ -178,7 +177,7 @@ class AsyncIdentityHistorySpec extends AnyFlatSpec with Matchers {
       new ManualScheduler(clock), clock = clock, history = history, build = "b1")
     service.takeUp()
     (1 to 50).foreach { i =>
-      tmdb.people(s"q$i", Seq(i))
+      tmdb.people(s"q$i", Seq(TmdbPersonId(i)))
       service.venueScraped(KinoMuza.displayName, ModelRead.corpus(Seq(KinoMuza -> (1 to i).map(n => row(KinoMuza, s"Film $n"))), titles))
       clock.advance(java.time.Duration.ofMinutes(1))
       service.drain()

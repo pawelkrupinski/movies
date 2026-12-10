@@ -2,7 +2,7 @@ package controllers
 
 import tools.SpecClock.given
 
-import models.{CinemaCityWroclavia, MovieRecord, Showtime, SourceData}
+import models.{CinemaCityWroclavia, MovieRecord, Showtime, SourceData, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -18,7 +18,7 @@ class FileSnapshotStoreSpec extends AnyFlatSpec with Matchers with tools.Scratch
 
   private def store() = new FileSnapshotStore(tempDirectory("debug-snapshots"))
 
-  private val record = MovieRecord(tmdbId = Some(7), data = Map(CinemaCityWroclavia -> SourceData(title = Some("Belle"),
+  private val record = MovieRecord(tmdbId = Some(TmdbId(7)), data = Map(CinemaCityWroclavia -> SourceData(title = Some("Belle"),
     showtimes = Seq(Showtime(LocalDateTime.parse("2026-10-05T18:30"), bookingUrl = Some("https://book.example/b"))))))
 
   "a stored corpus listing" should "round-trip" in {

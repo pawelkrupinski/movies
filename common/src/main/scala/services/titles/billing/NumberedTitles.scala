@@ -138,7 +138,7 @@ object NumberedTitles {
     series.lastOption.filter(_ => series.sizeIs >= 2).flatMap { last =>
       if (series.init.lastOption.exists(PartWordTokens) && PartNumbers.contains(last)) PartNumbers(last).toIntOption
       // a series opening with a number as well as closing on one is named by its numbers: "13 Going on 30", "9 to 5"
-      else if (series.head.forall(_.isDigit)) None
+      else if (series.headOption.exists(_.forall(_.isDigit))) None
       // an Arabic number of ASCII digits only: another script's digits ("٢") number nothing
       else if (last.length <= 3 && last.forall(_.isDigit)) Option.when(last.forall(c => c >= '0' && c <= '9'))(last.toInt)
       else if (numbersAnInstalment(last)) romanValue(last)

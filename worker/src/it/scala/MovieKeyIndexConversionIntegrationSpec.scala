@@ -1,6 +1,7 @@
 package services.movies
 
-import modules.moviestore.{MongoMovies, MovieStoreSources}
+import _root_.integration.MongoMovieStores
+import modules.moviestore.MongoMovies
 import tools.{ConcurrentInstances, DedicatedThreads, LogCapture, SpecTimeouts}
 
 import ch.qos.logback.classic.Level
@@ -9,7 +10,6 @@ import org.mongodb.scala.model.{IndexOptions, Indexes}
 import org.mongodb.scala.{Document, MongoDatabase, ObservableFuture, SingleObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
@@ -57,11 +57,7 @@ class MovieKeyIndexConversionIntegrationSpec extends AnyFlatSpec with Matchers w
     val events = try LogCapture.capture("tools.MongoIndex", Some(Level.INFO)) {
       alongside()
       val repository = MongoMovies.repository(
-        MovieStoreSources(
-          Some(instance.database),
-          _root_.tools.SpecClock.Pinned,
-          normalizer = titleNormalizer,
-          stopwatch = _root_.tools.Stopwatch.System))
+        MongoMovieStores.sources(instance.database, _root_.tools.SpecClock.Pinned))
       try repository.enabled shouldBe true finally repository.close()
     } finally { running.set(false); Await.ready(poller, SpecTimeouts.Io) }
     (gaps.asScala.toSeq, events.filter(_.getFormattedMessage.contains(s" on ${instance.database.name}.")))

@@ -21,12 +21,13 @@ final class MongoMovieWrites(
   slots:             Option[SlotsRepository],
   slotsForStorage:   Map[Source, SourceData] => Map[Source, SourceData],
   stamps:            tools.MonotonicStampSequence,
+  clock:             java.time.Clock,
   writeMetrics:      RepositoryWriteMetrics,
   dottedReplaceRead: (MongoCollection[StoredMovieDto], String) => Option[InPlaceMovieUpdate.ReadDocument],
   logger:            play.api.Logger
 ) {
   // How a whole record is written over `movies` and its side collections; none without a store.
-  private lazy val upserts = coll.map(new WholeRecordUpsert(_, screenings, slots, slotsForStorage, stamps, writeMetrics, logger))
+  private lazy val upserts = coll.map(new WholeRecordUpsert(_, screenings, slots, slotsForStorage, stamps, clock, writeMetrics, logger))
   // How a stored row is updated field by field; none without a store.
   private lazy val updates = upserts.map(u => new InPlaceMovieUpdate(u, dottedReplaceRead(u.movies, _)))
 
@@ -43,7 +44,7 @@ final class MongoMovieWrites(
     RepositoryWrite.attempt(c.namespace.getCollectionName, "delete", s"MovieRepository.delete($id)", writeMetrics, logger) {
       val deleted = Await.result(c.deleteOne(Filters.eq("_id", id.value)).toFuture(), 10.seconds).getDeletedCount
       if (deleted > 0) RemovalAudit.filmRemoved("movies.delete", id.value, reason = "by-id")
-      WriteOutcome.all(screenings.map(_.deleteFilm(id.value)) ++ slots.map(_.deleteFilm(id.value)))
+      WriteOutcome.all(screenings.map(_.deleteFilm(id)) ++ slots.map(_.deleteFilm(id)))
     }
   }
 }

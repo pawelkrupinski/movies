@@ -14,6 +14,11 @@ import identity_drift_check_replay as replay_
 import identity_drift_check_store as store_
 import tool_process
 
+# GitHub's git server leaves some of a run's simultaneous fetches silent or failing (checkout_commit.py; Identity takes
+# #789: the UK row's one fetch of the history behind its depth-1 checkout failed), so a fetch is asked again
+FETCH_ATTEMPTS = 3
+FETCH_SECONDS = 120
+
 
 class Bases:
     def __init__(self, keys: store_.Keys, store: store_.Store, replayer: replay_.Replayer, env: Mapping[str, str],
@@ -42,7 +47,8 @@ class Bases:
         with open(os.path.join(self.base_dir, name), "w") as f:
             f.write(text + "\n")
 
-    def default_base(self, head_sha: str, depth: int) -> str:
+    def default_base(self, head_sha: str, depth: int, fetched: str) -> str:
+        """The base no stored green names; `fetched`: why the history behind the head is missing ("": it is not)."""
         named = self.env.get("DRIFT_BASE", "")
         if named:
             self.git("fetch", "-q", "--no-tags", "--depth=1", "origin", named, timeout=300)
@@ -52,8 +58,8 @@ class Bases:
                 "fetch", "-q", "--no-tags", "--filter=blob:none", f"--depth={depth}", "origin", "main", timeout=300).code == 0:
             base = self.git("merge-base", "HEAD", "FETCH_HEAD").stdout.strip()
         if not base or base == head_sha:
-            base = self.commit("HEAD~1") or self.fail(
-                f"identity drift ({self.cc}): could not name a base commit (no parent in the fetched history)")
+            base = self.commit("HEAD~1") or self.fail(f"identity drift ({self.cc}): could not name a base commit: "
+                                                      f"{fetched or 'no parent in the fetched history'}")
         return base
 
     def fail(self, said: str) -> str:
@@ -69,12 +75,24 @@ class Bases:
         """Each seed's base and how it was had -- and the bases nothing stored, resolved here."""
         depth = int(self.env.get("DRIFT_BASE_DEPTH") or "60")
         head_sha = self.git("rev-parse", "HEAD").stdout.strip()
-        self.git("fetch", "-q", "--no-tags", "--filter=blob:none", f"--depth={depth}", "origin", head_sha, timeout=300)
-        default = self.default_base(head_sha, depth)
+        default = self.default_base(head_sha, depth, self.fetch_history(head_sha, depth))
         ancestors = self.ancestors(depth)
         resolve = [s for s in seeds if self.choose_seed(s, default, ancestors, head_code)]
         if resolve:
             self.resolve(resolve, default)
+
+    def fetch_history(self, head_sha: str, depth: int) -> str:
+        """`depth` commits of history behind the head, a failed fetch asked again until the head's parent is here: ""
+        once it is, else what the last fetch said."""
+        said = ""
+        for attempt in range(1, FETCH_ATTEMPTS + 1):
+            done = self.git("fetch", "-q", "--no-tags", "--filter=blob:none", f"--depth={depth}", "origin", head_sha,
+                            timeout=FETCH_SECONDS)
+            said = fetch_failure(done, attempt, self.commit("HEAD~1"))
+            if not said:
+                return ""
+            print(f"identity drift ({self.cc}): {said}", file=sys.stderr, flush=True)
+        return f"fetching the history behind the head failed {FETCH_ATTEMPTS} times, last: {said.split(': ', 1)[-1]}"
 
     def choose_seed(self, seed: str, default: str, ancestors: List[Tuple[str, str]], head_code: str) -> bool:
         """Whether this seed's base is to be resolved (its base and how written either way)."""
@@ -162,3 +180,11 @@ class Bases:
         if os.path.isfile(scenario) and os.path.getsize(scenario) > 0:  # a base from before the scenario guard has none
             shutil.copy(scenario, os.path.join(self.base_dir, f"scenario-{seed}.tsv"))
             self.store.keep(os.path.join(self.base_dir, f"scenario-{seed}.tsv"), self.keys.asset("calcscenario", code, seed))
+
+
+def fetch_failure(done: tool_process.Captured, attempt: int, parent: str) -> str:
+    """Why a fetch of the history left the head's parent missing ("": it is here, or the fetch went through)."""
+    if done.code == 0 or parent:
+        return ""
+    error = (done.stderr.strip() or done.stdout.strip() or f"exit {done.code}").splitlines()[-1]
+    return f"fetching the history behind the head failed (attempt {attempt} of {FETCH_ATTEMPTS}): {error}"

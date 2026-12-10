@@ -52,7 +52,7 @@ trait ReviewWiring { self: Wiring =>
   lazy val tmdbPosterController: TmdbPosterController = new TmdbPosterController(controllerComponents, environmentMode, reviewTmdbPosters)
 
   lazy val reviewAnswerController: ReviewAnswerController = new ReviewAnswerController(controllerComponents, environmentMode,
-    reviewSources, reviewAnswers, reviewLabelsPath, clock, labelsWritable = processConfiguration.reviewLabelsFile.isDefined)
+    reviewSources, reviewAnswers, reviewLabelsPath, clock, labels = if (processConfiguration.reviewLabelsFile.isDefined) controllers.LabelsFile.Writable else controllers.LabelsFile.Unconfigured)
 
   /** The controllers the router serves the identity review routes with ([[modules.AppComponents.router]]). */
   lazy val reviewRouted = (reviewQueueController, agentJudgedController, reviewListingController, tmdbPosterController,

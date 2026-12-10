@@ -4,6 +4,7 @@ import models.{Cinema, CinemaMovie, KinoMuranow, Movie}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.{GetOnlyHttpFetch, HttpFetch}
+import services.cinemas.UnreadLedger.unreadLedger
 
 class ListingPageScraperSpec extends AnyFlatSpec with Matchers {
 

@@ -164,8 +164,11 @@ final class SequelMarker(latestYear: Int) {
     if (at <= 0) None
     else {
       val before = t.take(at)
-      val words  = if (PartMarkers.contains(before.last)) before.init else before
-      ordinalValue(t(at)).filter(_ => words.nonEmpty && !isOrdinal(words.last)).map(words -> _)
+      val words = before match {
+        case init :+ last if PartMarkers.contains(last) => init
+        case _                                          => before
+      }
+      ordinalValue(t(at)).filter(_ => words.lastOption.exists(last => !isOrdinal(last))).map(words -> _)
     }
   }
 
@@ -227,7 +230,7 @@ final class SequelMarker(latestYear: Int) {
     if (a.isEmpty || b.isEmpty) false
     else if (curatedSiblings(a, b) || numberedDifferently(a, b)) true
     else if (a.length == b.length)
-      (ordinalValue(a.last), ordinalValue(b.last)) match {
+      (a.lastOption.flatMap(ordinalValue), b.lastOption.flatMap(ordinalValue)) match {
         case (Some(va), Some(vb)) => va != vb
         case _                    => false
       }

@@ -1,6 +1,6 @@
 package controllers
 
-import models.{Helios, Movie, MovieRecord, Showtime, Source, SourceData, Tmdb}
+import models.{Helios, ImdbId, Movie, MovieRecord, Showtime, Source, SourceData, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsArray, JsObject, JsString, JsValue, Json}
@@ -32,7 +32,7 @@ class ApiFilmUrlSpec extends AnyFlatSpec with Matchers {
       showings       = Seq(LocalDate.of(2026, 6, 4) -> Seq(CinemaShowtimes(Helios, Seq(
         Showtime(LocalDateTime.of(2026, 6, 4, 18, 0), Some("https://helios.pl/bilet?film=Milcząca przyjaciółka"), Some("Sala 1"), List("2D"))
       )))),
-      record         = MovieRecord(imdbId = Some("tt0000001"), data = Map[Source, SourceData](
+      record         = MovieRecord(imdbId = Some(ImdbId("tt0000001")), data = Map[Source, SourceData](
         Helios -> SourceData(posterUrl = Some(ScrapedPoster)),
         Tmdb   -> SourceData(posterUrl = Some("https://image.tmdb.org/t/p/original/ok.jpg")))))
 

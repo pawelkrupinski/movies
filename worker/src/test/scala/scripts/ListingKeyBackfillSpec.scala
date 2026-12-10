@@ -1,5 +1,7 @@
 package scripts
 
+import models.FilmId
+
 import models.{CinemaShowing, KinoMuranow, Kinoteka, SourceData, Tmdb, ListingKey}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -17,21 +19,21 @@ class ListingKeyBackfillSpec extends AnyFlatSpec with Matchers {
   private val belleKey = ListingKey.serialised(ListingKey.Published(KinoMuranow.displayName, "Belle (2013)", Some(2013), Nil))
 
   private def slotRow(film: String, slotKey: String, sd: SourceData = slot, stored: Option[String] = None) =
-    SlotRow(SlotKeyed.idOf(film, slotKey), film, slotKey, sd, stored)
+    SlotRow(SlotKeyed.idOf(FilmId(film), slotKey).value, film, slotKey, sd, stored)
   private def screeningRow(film: String, slotKey: String, stored: Option[String] = None) =
-    ScreeningRow(SlotKeyed.idOf(film, slotKey), film, slotKey, stored)
+    ScreeningRow(SlotKeyed.idOf(FilmId(film), slotKey).value, film, slotKey, stored)
 
   "plan" should "stamp a slot and its screenings row with the key the slot derives" in {
     val p = plan(Seq(slotRow("belle|2013", belle)), Seq(screeningRow("belle|2013", belle)))
-    p.slotUpdates shouldBe Seq(Update(SlotKeyed.idOf("belle|2013", belle), None, belleKey))
-    p.screeningUpdates shouldBe Seq(Update(SlotKeyed.idOf("belle|2013", belle), None, belleKey))
+    p.slotUpdates shouldBe Seq(Update(SlotKeyed.idOf(FilmId("belle|2013"), belle).value, None, belleKey))
+    p.screeningUpdates shouldBe Seq(Update(SlotKeyed.idOf(FilmId("belle|2013"), belle).value, None, belleKey))
   }
 
   it should "leave rows that already carry the right key alone, and correct one that carries a stale key" in {
     val p = plan(Seq(slotRow("a", belle, stored = Some(belleKey)), slotRow("b", belle, stored = Some("stale"))),
                  Seq(screeningRow("a", belle, stored = Some(belleKey)), screeningRow("b", belle, stored = Some("stale"))))
-    p.slotUpdates.map(_.id) shouldBe Seq(SlotKeyed.idOf("b", belle))
-    p.screeningUpdates shouldBe Seq(Update(SlotKeyed.idOf("b", belle), Some("stale"), belleKey))
+    p.slotUpdates.map(_.id) shouldBe Seq(SlotKeyed.idOf(FilmId("b"), belle))
+    p.screeningUpdates shouldBe Seq(Update(SlotKeyed.idOf(FilmId("b"), belle).value, Some("stale"), belleKey))
   }
 
   it should "count, not stamp, what has no venue listing: an enrichment slot, a retired venue, a screening without its slot" in {
@@ -40,7 +42,7 @@ class ListingKeyBackfillSpec extends AnyFlatSpec with Matchers {
     p.slotUpdates shouldBe empty
     p.screeningUpdates shouldBe empty
     p.slotsWithoutListing shouldBe 2
-    p.screeningsWithoutListing shouldBe Seq(SlotKeyed.idOf("a", "Kino Gone␟belle"), SlotKeyed.idOf("z", belle))
+    p.screeningsWithoutListing shouldBe Seq(SlotKeyed.idOf(FilmId("a"), "Kino Gone␟belle"), SlotKeyed.idOf(FilmId("z"), belle))
   }
 
   "collisions" should "name every listing key more than one slot row claims, across films and within one" in {

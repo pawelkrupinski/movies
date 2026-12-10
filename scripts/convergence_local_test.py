@@ -22,7 +22,7 @@ from harness import cli_harness  # noqa: E402
 TOOL = cli_harness.tool_path("scripts/convergence_local.py", "scripts/convergence-local.sh")
 # What the tool takes with it into its tree, whichever of them exist: the shell tool and the libraries it sources, or
 # the Python tool and the modules it imports.
-LAYOUT = ["scripts/convergence-local.sh", "scripts/convergence_local.py", "scripts/tool-conventions", "scripts/tool_conventions_cli.py",
+LAYOUT = ["scripts/convergence-local.sh", "scripts/convergence_local.py", "scripts/convergence_local_values.py", "scripts/tool-conventions", "scripts/tool_conventions_cli.py",
           "scripts/own_mongod.py", "scripts/lib"]
 RESTORE = '''echo "restore $*" >> "$STUB/calls"
 [ ! -e "$STUB/restore-fails" ]'''

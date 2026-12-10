@@ -4,14 +4,13 @@ import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import play.api.libs.json.JsObject
 import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon, ScraperParse}
-import tools.JsonLdNodes
+import tools.{JsonLdNodes, TimeValue}
 import tools.Whitespace.collapsedSpaces
 
 /**
@@ -32,7 +31,7 @@ import tools.Whitespace.collapsedSpaces
 object TivoliWimborneParser {
 
   /** An event of the category page. */
-  case class Event(name: String, page: String, poster: Option[String], first: LocalDateTime, last: LocalDate)
+  case class Event(name: String, page: String, poster: Option[String], first: LocalDateTime, lastDay: LocalDate)
 
   private val Bracketed = """(?i)\(\s*(U|PG|12A|12|15|18|R18)(\s+TBC)?\s*\)""".r
   private val Stated    = """(?i)\bcert(?:ificate)?\s+(U|PG|12A|12|15|18|R18)\b(\s+TBC\b)?""".r
@@ -49,8 +48,8 @@ object TivoliWimborneParser {
     for {
       name  <- (node \ "name").asOpt[String].map(raw => Jsoup.parse(raw).text.collapsedSpaces).filter(_.nonEmpty)
       page  <- (node \ "url").asOpt[String].filter(_.nonEmpty)
-      first <- (node \ "startDate").asOpt[String].filter(_.length >= 19).flatMap(start => Try(LocalDateTime.parse(start.take(19))).toOption)
-      last  <- (node \ "endDate").asOpt[String].flatMap(end => Try(LocalDate.parse(end.take(10))).toOption).orElse(Some(first.toLocalDate))
+      first <- (node \ "startDate").asOpt[String].filter(_.length >= 19).flatMap(start => TimeValue.of(LocalDateTime.parse(start.take(19))))
+      last  <- (node \ "endDate").asOpt[String].flatMap(end => TimeValue.of(LocalDate.parse(end.take(10)))).orElse(Some(first.toLocalDate))
     } yield Event(name, page, (node \ "image").asOpt[String].filter(_.nonEmpty), first, last)
 
   /** The event as a film on the page: None when no screening is on sale within the horizon of `today`. */
@@ -83,7 +82,7 @@ object TivoliWimborneParser {
 
   /** A provisional certificate ("12A TBC") is none yet. */
   private def certificate(stated: Option[scala.util.matching.Regex.Match]): Option[String] =
-    stated.filter(_.group(2) == null).flatMap(m => AgeRating.normalize(m.group(1)))
+    stated.filter(m => Option(m.group(2)).isEmpty).flatMap(m => AgeRating.normalize(m.group(1)))
 
   /** The text lines of a description element: its text split at each `<br>`, an element's own lines. */
   private def linesOf(element: Element): Seq[String] =
@@ -93,7 +92,7 @@ object TivoliWimborneParser {
   private def typedScreenings(line: String, event: Event): Seq[LocalDateTime] = {
     val days = TypedDay.findAllMatchIn(line).toSeq
     ScrapeClock.meridiemClockIn(line).filter(_ => days.nonEmpty).toSeq.flatMap { time =>
-      days.flatMap(typed => event.first.toLocalDate.datesUntil(event.last.plusDays(1)).iterator.asScala
+      days.flatMap(typed => event.first.toLocalDate.datesUntil(event.lastDay.plusDays(1)).iterator.asScala
         .find(day => day.getDayOfMonth == typed.group(2).toInt && day.getDayOfWeek.name.toLowerCase(Locale.ROOT).startsWith(typed.group(1).toLowerCase(Locale.ROOT).take(3))).map(_.atTime(time)))
     }
   }

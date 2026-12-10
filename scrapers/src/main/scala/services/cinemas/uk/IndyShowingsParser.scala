@@ -9,6 +9,7 @@ import services.cinemas.common.{AgeRating, BookedScreening, ScrapeHorizon, Slots
 import services.identity.measures.MultiFilmBill
 import services.identity.vocabulary.CatalogueSources
 import services.titles.RelayBanner
+import tools.TimeValue
 
 /**
  * Pure reading of the two answers of an Indy Systems venue's GraphQL API ([[IndyClient]]), captured 2026-12-03 (a film's
@@ -46,8 +47,8 @@ object IndyShowingsParser {
   /** The days the venue has a screening on, from its `datesWithShowing` answer. */
   def days(answer: String): Seq[LocalDate] = {
     val value = (data(answer) \ "datesWithShowing" \ "value").asOpt[String]
-    require(value.isDefined, "no 'datesWithShowing' in the Indy answer — the API changed")
-    Json.parse(value.get).as[Seq[String]].map(LocalDate.parse).sorted
+      .getOrElse(throw new IllegalArgumentException("requirement failed: no 'datesWithShowing' in the Indy answer — the API changed"))
+    Json.parse(value).as[Seq[String]].map(LocalDate.parse).sorted
   }
 
   /** The venue's films, each with every published showing of the answer within the horizon of `today`.
@@ -59,14 +60,14 @@ object IndyShowingsParser {
       if (showing \ "published").asOpt[Boolean].contains(true)
       start   <- (showing \ "time").asOpt[String].map(Instant.parse).map(LocalDateTime.ofInstant(_, TimeZones.UnitedKingdom)).toSeq
       if ScrapeHorizon.includes(today)(start.toLocalDate)
-    } yield Slot((showing \ "movie").get, start, checkout(showing, origin), text(showing \ "screen" \ "name"), formatsOf(showing))
-    SlotsToMovies.fold(slots, slot => (slot.film \ "id").as[String], _.showtime)((_, group, showtimes) => movie(group.head.film, showtimes, origin, cinema))
+    } yield Slot((showing \ "movie").as[JsValue], start, checkout(showing, origin), text(showing \ "screen" \ "name"), formatsOf(showing))
+    SlotsToMovies.fold(slots, slot => (slot.film \ "id").as[String], _.showtime)((_, group, showtimes) => movie(group.first.film, showtimes, origin, cinema))
   }
 
   private def data(answer: String): JsValue = {
     val body = Json.parse(answer)
     require((body \ "errors").isEmpty && (body \ "error").isEmpty, s"the Indy API answered with an error: ${answer.take(300)}")
-    (body \ "data").get
+    (body \ "data").toOption.getOrElse(throw new IllegalArgumentException(s"the Indy API answered no data: ${answer.take(300)}"))
   }
 
   private def checkout(showing: JsValue, origin: String): Option[String] = for {
@@ -82,7 +83,7 @@ object IndyShowingsParser {
         runtimeMinutes = (film \ "duration").asOpt[Int].filter(_ > 0),
         // The film's `releaseDate` is the venue's to edit and is a re-release's or an event's date as often as the film's
         // own (Die Hard 2026-12-12 at Jam Jar, 1988-07-15 at four others; Elf 2024-12-21): it bounds the year, never states it.
-        releaseYearUpperBound = text(film \ "releaseDate").flatMap(date => scala.util.Try(LocalDate.parse(date).getYear).toOption),
+        releaseYearUpperBound = text(film \ "releaseDate").flatMap(date => TimeValue.of(LocalDate.parse(date).getYear)),
         countries      = names(film \ "countryOfOrigin"),
         genres         = names(film \ "genre")),
       cinema     = cinema,

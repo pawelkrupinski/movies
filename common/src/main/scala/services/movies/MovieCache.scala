@@ -4,7 +4,6 @@ import models.{CacheKey, FilmId, StoredMovieRecord}
 import models.{Cinema, CinemaMovie, MovieRecord, Source, SourceData}
 import services.evidence.LatestTitleYear
 import services.titles.TitleNormalizer
-import tools.concurrent.KeyedSerial
 
 /**
  * Read surface of the enrichment store — pure reads, no side effects.
@@ -130,9 +129,8 @@ trait MovieCache extends MovieCacheReader {
   /** Run `body` under the per-normalised-title lock. Any read-modify-write
    *  across the cache's surface for keys sharing this `cleanTitle` must
    *  happen inside this block to be serialised against `recordCinemaScrape`,
-   *  `rekey`, and other concurrent operations on the same title. `body` is handed the title it holds; a nested take of the
-   *  same title passes it on as `held` (the entry point's default holds none). */
-  private[services] def withTitleLock[A](cleanTitle: String, held: KeyedSerial.Held[String] = KeyedSerial.Held.none)(body: KeyedSerial.Held[String] => A): A
+   *  `rekey`, and other concurrent operations on the same title. Not reentrant: `body` never takes the same title again. */
+  private[services] def withTitleLock[A](cleanTitle: String)(body: => A): A
   /** Re-kick the enrichments whose INPUT fields a write at `key` changed — e.g. Filmweb
    *  writing a director / originalTitle onto its slot re-attempts the TMDB / IMDb
    *  resolution its new hint might now crack, and the title-ratings when the row is

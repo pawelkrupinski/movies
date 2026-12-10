@@ -61,9 +61,8 @@ object ListingShape {
   /** The last year a film billed as silent was made in: Chaplin's "Modern Times" (1936), the sound era's last. */
   val SilentEraEnd = 1936
 
-  /** Does a billing as a silent film ([[billsASilentFilm]]: `billedSilent`) rule out a film of `year`, one of the sound
-   *  era? The model reads it for a node, any listing of it billing silent; the agreement stage per listing. */
-  def silentBillingDenies(year: Option[Int], billedSilent: Boolean): Boolean = billedSilent && year.exists(_ > SilentEraEnd)
+  /** Does a billing as a silent film ([[billsASilentFilm]]) rule out a film of `year`, one of the sound era? The model reads it for a node, any listing of it billing silent; the agreement stage per listing. */
+  def silentBillingDenies(year: Option[Int]): Boolean = year.exists(_ > SilentEraEnd)
 
   private val SilentFilm =
     ("""\bstummfilm\w*|\bsilent\s+(?:films?|movies?|cinema|classics?)\b|\bfilm\w*\s+niem\w*|\bniem\w*\s+film\w*|\bkin[oa]\s+niem\w*|""" +
@@ -138,6 +137,9 @@ object ListingShape {
 
   // ── a piece billed beside the film ─────────────────────────────────────────────────────────
 
+  /** Whose a banner's slot is ([[billedBeside]]): the venue's whatever it says, or only as its words say. */
+  enum BannerSlot { case TheVenues, AsItReads }
+
   /** The PIECE of the billing beside the film's title that bills another thing — a subtitle the film does not carry, a
    *  performer, a show, a strand — so the film's title names only ONE piece of a longer billing, not the billing: DE
    *  "Femme - Frauen heilen die Welt" is a documentary, not the 2023 "Femme"; "Giorgia Fumo - OUT OF OFFICE" a comedian's
@@ -160,11 +162,11 @@ object ListingShape {
    *  A piece holding a word of its own, three letters at least ("Athanor - Startblock", a drama school's showcase; "50 na
    *  51" holds none), is another thing's. Measured on the unmatched clusters' agreed takes (2026-10-13).
    *  `venues`: what else the caller knows a piece's words to be the venue's (the resolver: a banner the corpus bills
-   *  beside other titles). `bannerSlot`: whether the banner's slot is the venue's whatever it says — not where it names a
+   *  beside other titles). `bannerSlot`: the banner's slot is the venue's whatever it says ([[BannerSlot.TheVenues]]) — not where it names a
    *  staged show ([[ShowWords]], [[BilledPiece]]): a pantomime heading its work is a staging of it, not a venue's banner
    *  (UK "CBeebies Panto 2026: Treasure Island"). */
   def billedBeside(listing: Listing, films: Seq[Film], venues: Seq[String] => Boolean = _ => false,
-                   bannerSlot: Boolean = true): Option[String] = {
+                   bannerSlot: BannerSlot = BannerSlot.TheVenues): Option[String] = {
     // a box office's certificate note is the showing's, never a piece of what it bills (UK "Family Cinema: Paddington - Cert PG")
     val raw = BillingParse(listing.rawTitle).uncertified
     // a silent film's billing is its programme's: an accompanist, an anniversary ("Dni Kina Niemego - 100 lat temu: …")

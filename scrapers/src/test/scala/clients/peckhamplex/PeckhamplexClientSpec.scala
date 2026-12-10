@@ -1,13 +1,13 @@
 package clients.peckhamplex
 
 import java.time.{Instant, LocalDate, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{AskedHttpFetch, FakeHttpFetch}
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.FilmDetail
 import services.cinemas.uk.PeckhamplexClient
 
@@ -20,10 +20,8 @@ import scala.jdk.CollectionConverters.*
 class PeckhamplexClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private val at    = Instant.parse("2026-12-04T10:00:00Z")
-  private val asked = new ConcurrentLinkedQueue[String]
-  private val http  = new FakeHttpFetch("peckhamplex") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("peckhamplex")
+  private val asked = http.asked
   private val films: Seq[CinemaMovie] = new PeckhamplexClient(http, "https://www.peckhamplex.london", UkRoster("Peckhamplex"), () => at).fetch()
 
   private def days: Seq[LocalDate] = films.flatMap(_.showtimes).map(_.dateTime.toLocalDate).distinct.sorted

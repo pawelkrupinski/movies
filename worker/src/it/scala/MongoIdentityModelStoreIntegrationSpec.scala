@@ -5,7 +5,7 @@ import tools.SpecTimeouts
 import org.mongodb.scala.SingleObservableFuture
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 
 import scala.concurrent.Await
 import scala.jdk.CollectionConverters._
@@ -20,23 +20,18 @@ class MongoIdentityModelStoreIntegrationSpec extends AnyFlatSpec with Matchers w
     val key = ListingKey.Published(s"Venue $n", s"Film $n", Some(2000 + n % 20), Seq(s"Director $n"))
     StoredFamily(StoredFamily.idOf(Seq(key)), IdentityResolver.RegionFamily(
       listings  = Set(key),
-      decisions = Seq(ResolverDecision(Seq(key), Some(n), 0.9, ResolverDecision.Basis.OwnMatch, Seq(s"why $n"),
+      decisions = Seq(ResolverDecision(Seq(key), Some(TmdbId(n)), 0.9, ResolverDecision.Basis.OwnMatch, Seq(s"why $n"),
         fallback = Some(ResolverDecision.Fallback("imdb", s"tt$n", 0.5, Some(s"Film $n"), Some(2000))),
-        leaning = Some(ResolverDecision.Leaning(n, n)), agreed = Map("other" -> s"id $n"))()),
+        leaning = Some(ResolverDecision.Leaning(TmdbId(n), n)), agreed = Map("other" -> s"id $n"))()),
       blockKeys = Set(s"film $n"),
       queries   = Set.empty,
-      films     = Set(n),
-      reads     = CorpusContext.Reads(Set(s"film $n"), Set.empty, Set.empty, Set.empty, Set(n), Set.empty),
+      films     = Set(TmdbId(n)),
+      reads     = CorpusContext.Reads(Set(s"film $n"), Set.empty, Set.empty, Set.empty, Set(TmdbId(n)), Set.empty),
       nodeKeys  = Map(key -> s"node-$n")), digest = n.toLong)
   }
 
-  private def withStore(label: String)(body: (MongoIdentityModelStore, () => Seq[String]) => Unit): Unit = {
-    val commands = new java.util.concurrent.ConcurrentLinkedQueue[String]()
-    val client = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event => { commands.add(event.getCommandName); () }))
-    val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, label))
-    try body(new MongoIdentityModelStore(db), () => commands.asScala.toSeq)
-    finally { Await.result(db.drop().toFuture(), SpecTimeouts.Io); client.close() }
-  }
+  private def withStore(label: String)(body: (MongoIdentityModelStore, () => Seq[String]) => Unit): Unit =
+    withCommandNames(label)((db, commands) => body(new MongoIdentityModelStore(db), () => commands.asScala.toSeq))
 
   "the identity model's store" should "keep what a replace adds and drop what it removes" in withStore("model-store-round-trip") { (store, _) =>
     val first = (1 to 5).map(family)
@@ -59,7 +54,7 @@ class MongoIdentityModelStoreIntegrationSpec extends AnyFlatSpec with Matchers w
     val families = (1 to 200).map(family)
     store.replace(Set.empty, families)
     store.written shouldBe 200L
-    val moved = families.map(f => if (f.family.films.exists(_ <= 3)) f.copy(digest = f.digest + 1000) else f)
+    val moved = families.map(f => if (f.family.films.exists(_.value <= 3)) f.copy(digest = f.digest + 1000) else f)
     store.replace(Set.empty, moved)
     store.written shouldBe 203L
     store.families().sortBy(_.id) shouldBe moved.sortBy(_.id)

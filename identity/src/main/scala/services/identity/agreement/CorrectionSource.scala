@@ -1,6 +1,6 @@
 package services.identity.agreement
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.vocabulary.{Dependency, Question}
 
@@ -15,7 +15,7 @@ private[agreement] final class CorrectionSource(evidence: AgreementEvidence, can
   private lazy val listings = AgreementEvidence.sortedListings(decision.members, listingOf)
 
   /** The take's film and cluster, as its reading reads them ([[CorrectionReading.correctionOf]]). */
-  def model: Int                         = decision.film.get
+  def model: TmdbId                      = decision.film.getOrElse(throw new IllegalStateException("a correction is read of a take that names a film"))
   lazy val cluster: AgreementEvidence.Cluster = AgreementEvidence.Cluster(key, listings, digest)
 
   /** A TMDB lookup's filing read again and compared, as a verdict's is: when every TMDB search was filed under one id,
@@ -29,7 +29,7 @@ private[agreement] final class CorrectionSource(evidence: AgreementEvidence, can
   /** A model take's correction the stage meets in this SHAPE (`digest`, [[StoredCorrection.digestOf]]) for the first
    *  time since it started — none held of that shape under any key, none asked inline — past its first pass: what the
    *  stage asks the families of inline ([[InlineAsker]]), as it does a new cluster's. */
-  def newShape: Boolean = inline.mayAsk(digest, verdicts.byListings(digest, correction = true).isDefined)
+  def newShape: Boolean = inline.mayAsk(digest, verdicts.byListings(digest, VerdictIndex.Verdicts.Corrections))
 
   /** A take of a newly met shape — a listing joined it, a scrape reshaped it: the families its correction waits on
    *  asked now, inline, as a new cluster's are, so its first take reads their answers — else it was served as the model

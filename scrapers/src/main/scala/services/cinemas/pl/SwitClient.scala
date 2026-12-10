@@ -4,14 +4,13 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper}
 import services.titles.FormatTags
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Kino Świt (DK Świt, Warszawa). The `/kino/` page renders every film as a card
@@ -37,7 +36,7 @@ class SwitClient(http: HttpFetch) extends SingleSiteScraper {
   private def parseCard(card: Element): Option[CinemaMovie] = {
     val title = Option(card.selectFirst("h2")).map(_.text.trim).filter(_.nonEmpty)
     val showtimes = card.select("a.cks-showtime-item").asScala.toSeq.flatMap { a =>
-      val date = Option(a.attr("data-showtime-date")).filter(_.nonEmpty).flatMap(d => Try(LocalDate.parse(d, DateFmt)).toOption)
+      val date = Option(a.attr("data-showtime-date")).filter(_.nonEmpty).flatMap(d => TimeValue.of(LocalDate.parse(d, DateFmt)))
       val time = Option(a.selectFirst("span.cks-st-time")).map(_.text.trim)
         .flatMap(ScrapeClock.parseHHmm)
       val booking = Option(a.attr("href")).filter(_.nonEmpty)

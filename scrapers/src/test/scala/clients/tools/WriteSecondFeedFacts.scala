@@ -1,10 +1,9 @@
 package clients.tools
 
 import models.GermanCinema
-import services.cinemas.common.{CineamoClient, KinoheldClient, KinoheldVenue}
-import tools.{HostWait, PacedHttpFetch, RealHttpFetch, Sleep}
+import services.cinemas.UnreadLedger.unreadLedger
+import services.cinemas.common.{CineamoClient, KinoheldCinemaId, KinoheldClient, KinoheldVenue}
 
-import java.time.{Clock, LocalDate}
 import scala.concurrent.duration._
 
 /** Record venues' Cineamo AND kinoheld.de programmes on one day — every page each client reads — under
@@ -25,15 +24,14 @@ object WriteSecondFeedFacts {
   val Dir = "second-feed-facts"
 
   val Venues: Seq[(String, CineamoClient.CinemaId, KinoheldVenue)] = Seq(
-    ("Cinema Borken",            CineamoClient.CinemaId("337"), KinoheldVenue("3873", "/kino/ahaus/cinema-in-ahaus")),
-    ("Babylon (Mitte)",          CineamoClient.CinemaId("997"), KinoheldVenue("670", "/kino/berlin/babylon-berlin")),
-    ("Universum-City Karlsruhe", CineamoClient.CinemaId("104"), KinoheldVenue("1261", "/kino/karlsruhe-baden/universum-city")),
-    ("Neues Arena",              CineamoClient.CinemaId("718"), KinoheldVenue("29", "/kino/muenchen/arena-filmtheater")))
+    ("Cinema Borken",            CineamoClient.CinemaId("337"), KinoheldVenue(KinoheldCinemaId("3873"), "/kino/ahaus/cinema-in-ahaus")),
+    ("Babylon (Mitte)",          CineamoClient.CinemaId("997"), KinoheldVenue(KinoheldCinemaId("670"), "/kino/berlin/babylon-berlin")),
+    ("Universum-City Karlsruhe", CineamoClient.CinemaId("104"), KinoheldVenue(KinoheldCinemaId("1261"), "/kino/karlsruhe-baden/universum-city")),
+    ("Neues Arena",              CineamoClient.CinemaId("718"), KinoheldVenue(KinoheldCinemaId("29"), "/kino/muenchen/arena-filmtheater")))
 
   def main(args: Array[String]): Unit = {
-    val today = LocalDate.parse(args.headOption.getOrElse(sys.error("usage: WriteSecondFeedFacts <yyyy-MM-dd>")))
-    val live  = PacedHttpFetch.perProcess(new RealHttpFetch(), _ => Some(500.millis), Clock.systemUTC(), HostWait.parked(Sleep.BlockingMillis))
-    val fetch = new RecordMissingFetch(Dir, Set("cineamo.com", "kinoheld.de"), live)
+    val today = RecordingRun.dayOf(args, "WriteSecondFeedFacts")
+    val fetch = RecordingRun.gapFillingFetch(new _root_.tools.RealHttpFetch(), Dir, Set("cineamo.com", "kinoheld.de"), 500.millis, java.time.Clock.systemUTC())
     Venues.foreach { case (name, cineamo, kinoheld) =>
       val cinema = new GermanCinema(name, name)
       val primary = new CineamoClient(fetch, cineamo, cinema, today = today).fetch()

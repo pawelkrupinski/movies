@@ -1,10 +1,12 @@
 package clients.cinemaplus
 
+import clients.tools.ListedFilms.*
 import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch}
 import models.UsRoster
 import org.scalatest.{LoneElement, OptionValues}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.ListingReads
 import services.cinemas.us.CinemaPlusClient
 
@@ -64,7 +66,7 @@ class CinemaPlusClientSpec extends AnyFlatSpec with Matchers with OptionValues w
 
   it should "skip the advertised days before today" in {
     val later = scrape("/gem-theater-riverton", Gem, on = LocalDate.of(2026, 10, 14))
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 10, 14)
+    later.firstDay shouldBe LocalDate.of(2026, 10, 14)
     later.flatMap(_.showtimes).size shouldBe 8
   }
 

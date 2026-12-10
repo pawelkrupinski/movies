@@ -88,7 +88,7 @@ object HttpMetricsFilter {
   def wireLength(result: Result): Option[Long] =
     result.header.headers
       .get(play.api.http.HeaderNames.CONTENT_LENGTH)
-      .flatMap(v => scala.util.Try(v.toLong).toOption)
+      .flatMap(v => v.toLongOption)
       .orElse(result.body.contentLength)
       .filter(_ >= 0)
 }

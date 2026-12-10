@@ -1,10 +1,12 @@
 package clients.bilety24
 
+import clients.tools.ListedFilms.*
 import models._
 import org.scalatest.OptionValues
 import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.Bilety24SubdomainClient
 
 import java.time.{LocalDate, LocalDateTime}
@@ -36,7 +38,7 @@ class Bilety24SubdomainClientSpec extends AnyFlatSpec with Matchers with OptionV
   }
 
   it should "pin a concrete Friday screening read off the ?b24_day page" in {
-    val film = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("dzień objawienia")).value
+    val film = movies.titledLike("dzień objawienia")
     film.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 6, 19, 17, 0))
   }
 

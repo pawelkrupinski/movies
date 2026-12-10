@@ -35,14 +35,14 @@ final class InMemoryFleetHostPace extends FleetHostPace {
   private def stored(host: String, at: Instant) =
     MongoFleetHostPace.nextOf(tools.BsonRoundTrip(MongoFleetHostPace.encode(host, at))).getOrElse(at)
   def take(host: String, interval: FiniteDuration, horizon: Duration, now: Instant): Either[Instant, Instant] = {
-    var taken: Either[Instant, Instant] = null
+    var taken: Option[Either[Instant, Instant]] = None
     // One atomic step on the host's key: read its next slot, decide, move it on.
     next.compute(host, (_, held) => {
       val slot = FleetHostPace.slotOf(Option(held), now)
-      if (horizon.isFinite && slot.isAfter(now.plusMillis(horizon.toMillis))) { taken = Left(slot); held }
-      else { taken = Right(slot); stored(host, slot.plusMillis(interval.toMillis)) }
+      if (horizon.isFinite && slot.isAfter(now.plusMillis(horizon.toMillis))) { taken = Some(Left(slot)); held }
+      else { taken = Some(Right(slot)); stored(host, slot.plusMillis(interval.toMillis)) }
     })
-    taken
+    taken.getOrElse(throw new IllegalStateException(s"the slot of $host was not decided"))
   }
 }
 

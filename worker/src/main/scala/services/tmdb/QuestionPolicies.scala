@@ -194,7 +194,7 @@ object QuestionPolicies {
     QuestionKind.Person      -> record(TmdbKind.Person.collection, NonAnswer.WithItsSearch),
     QuestionKind.VenuePage -> Policy(
       MongoVenuePageStore.Collection,
-      Seq(Renewal.After(Freshness.ttlFor(FreshnessKind.DetailEnrich).get, "any")),
+      Freshness.ttlFor(FreshnessKind.DetailEnrich).map(Renewal.After(_, "any")).toSeq,
       NonAnswer.GoneFiled,
       Sweep.Kept
     ),

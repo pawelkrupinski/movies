@@ -3,7 +3,7 @@ package services.review
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.ResolverDecision
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 
 import java.time.{Duration, Instant}
 import scala.concurrent.duration._
@@ -24,9 +24,9 @@ class CachingReviewSourceSpec extends AnyFlatSpec with Matchers {
     var decisionReads, slotReads = 0
     var failing = false
     var lastSince: Option[Instant] = None
-    def decisions(unmatchedOnly: Boolean): Seq[ResolverDecision] = {
+    def decisions(scope: services.review.DecisionScope): Seq[ResolverDecision] = {
       decisionReads += 1; if (failing) throw new IllegalStateException("mirror down")
-      new InMemoryReviewSource(held).decisions(unmatchedOnly) }
+      new InMemoryReviewSource(held).decisions(scope) }
     def updatedSince(since: Instant): Map[String, Instant] = {
       slotReads += 1; lastSince = Some(since); if (failing) throw new IllegalStateException("mirror down"); source.updatedSince(since) }
   }
@@ -45,10 +45,10 @@ class CachingReviewSourceSpec extends AnyFlatSpec with Matchers {
   "the whole-corpus reads" should "be read once while they are fresh, each kind of decision read apart" in {
     val underlying = new Counting
     val source     = caching(underlying, new tools.MutableClock(now))
-    source.decisions(unmatchedOnly = false) shouldBe Seq(heldDecision)
-    source.decisions(unmatchedOnly = false) shouldBe Seq(heldDecision)
+    source.decisions(services.review.DecisionScope.Every) shouldBe Seq(heldDecision)
+    source.decisions(services.review.DecisionScope.Every) shouldBe Seq(heldDecision)
     underlying.decisionReads shouldBe 1
-    source.decisions(unmatchedOnly = true)
+    source.decisions(services.review.DecisionScope.UnmatchedFamilies)
     underlying.decisionReads shouldBe 2
   }
 
@@ -57,24 +57,24 @@ class CachingReviewSourceSpec extends AnyFlatSpec with Matchers {
     val clock      = new tools.MutableClock(now)
     val behind     = new Behind
     val source     = caching(underlying, clock, behind)
-    source.decisions(unmatchedOnly = false)
+    source.decisions(services.review.DecisionScope.Every)
     underlying.held = Seq(heldDecision, vetoedDecision)
     clock.advanceSeconds(31)
-    source.decisions(unmatchedOnly = false) shouldBe Seq(heldDecision)                  // at once, as kept
+    source.decisions(services.review.DecisionScope.Every) shouldBe Seq(heldDecision)                  // at once, as kept
     underlying.decisionReads shouldBe 1
     behind.runAll()                                                                      // the re-read queued behind it
     underlying.decisionReads shouldBe 2
-    source.decisions(unmatchedOnly = false) shouldBe Seq(heldDecision, vetoedDecision)
+    source.decisions(services.review.DecisionScope.Every) shouldBe Seq(heldDecision, vetoedDecision)
   }
 
   they should "be read again before answering once nobody has looked for longer than they are trusted" in {
     val underlying = new Counting
     val clock      = new tools.MutableClock(now)
     val source     = caching(underlying, clock)
-    source.decisions(unmatchedOnly = false)
+    source.decisions(services.review.DecisionScope.Every)
     underlying.held = Seq(vetoedDecision)
     clock.advance(Duration.ofMinutes(11))
-    source.decisions(unmatchedOnly = false) shouldBe Seq(vetoedDecision)
+    source.decisions(services.review.DecisionScope.Every) shouldBe Seq(vetoedDecision)
   }
 
   they should "by default, still answer at once after most of an hour nobody looked, read again behind that answer" in {
@@ -82,12 +82,12 @@ class CachingReviewSourceSpec extends AnyFlatSpec with Matchers {
     val clock      = new tools.MutableClock(now)
     val behind     = new Behind
     val source     = new CachingReviewSource(underlying, clock, ticker = clock.ticker, refreshOn = behind)
-    source.decisions(unmatchedOnly = false)
+    source.decisions(services.review.DecisionScope.Every)
     underlying.held = Seq(vetoedDecision)
     clock.advance(Duration.ofMinutes(59))
-    source.decisions(unmatchedOnly = false) shouldBe Seq(heldDecision)                  // at once, as kept
+    source.decisions(services.review.DecisionScope.Every) shouldBe Seq(heldDecision)                  // at once, as kept
     behind.runAll()
-    source.decisions(unmatchedOnly = false) shouldBe Seq(vetoedDecision)
+    source.decisions(services.review.DecisionScope.Every) shouldBe Seq(vetoedDecision)
   }
 
   they should "keep the read a failed refresh would have replaced" in {
@@ -95,13 +95,13 @@ class CachingReviewSourceSpec extends AnyFlatSpec with Matchers {
     val clock      = new tools.MutableClock(now)
     val behind     = new Behind
     val source     = caching(underlying, clock, behind)
-    source.decisions(unmatchedOnly = false)
+    source.decisions(services.review.DecisionScope.Every)
     underlying.failing = true
     clock.advanceSeconds(31)
-    source.decisions(unmatchedOnly = false) shouldBe Seq(heldDecision)
+    source.decisions(services.review.DecisionScope.Every) shouldBe Seq(heldDecision)
     behind.runAll()
     underlying.decisionReads shouldBe 2                                                  // it was tried, and failed
-    source.decisions(unmatchedOnly = false) shouldBe Seq(heldDecision)
+    source.decisions(services.review.DecisionScope.Every) shouldBe Seq(heldDecision)
   }
 
   "the slot times" should "serve a later look-back of the same window from one read, only the rows written since it" in {
@@ -127,7 +127,7 @@ class CachingReviewSourceSpec extends AnyFlatSpec with Matchers {
 
   "what each listing is served as" should "be read whole once while fresh, and again behind the answer once stale" in {
     var reads = 0
-    var held  = Map[ListingKey, Option[Int]](Held -> Some(1))
+    var held  = Map[ListingKey, Option[TmdbId]](Held -> Some(TmdbId(1)))
     val underlying: ReviewSource = new ReviewSource {
       private val source = new InMemoryReviewSource(Seq(heldDecision), written)
       export source.{served as _, *}
@@ -157,15 +157,15 @@ class CachingReviewSourceSpec extends AnyFlatSpec with Matchers {
       def venuePages(urls: Seq[String])          = { reads += "pages"; source.venuePages(urls) }
       def feeds(listings: Seq[(String, String)]) = { reads += "feeds"
         listings.map(_ -> ListingFeed(Nil, feedScreenings, None, None)).toMap }
-      def films(tmdbIds: Seq[Int])               = { reads += "films"; source.films(tmdbIds) }
-      def filmRecords(tmdbIds: Seq[Int])         = { reads += "records"; source.filmRecords(tmdbIds) }
+      def films(tmdbIds: Seq[TmdbId])               = { reads += "films"; source.films(tmdbIds) }
+      def filmRecords(tmdbIds: Seq[TmdbId])         = { reads += "records"; source.filmRecords(tmdbIds) }
     }
     val clock  = new tools.MutableClock(now)
     val behind = new Behind
     val source = caching(underlying, clock, behind)
     val feed   = Seq("Kino Opalenica" -> "FRANZ KAFKA")
     def readAll() = { source.slots(Seq(ListingKey.serialised(Held))); source.venuePages(Seq("https://kino.example/franz"))
-      source.films(Seq(1157322)); source.filmRecords(Seq(1157322)); source.feeds(feed) }
+      source.films(Seq(TmdbId(1157322))); source.filmRecords(Seq(TmdbId(1157322))); source.feeds(feed) }
     readAll(); readAll()
     reads.sorted shouldBe Seq("feeds", "films", "pages", "records", "slots")
     source.feeds(Seq("Kino Opalenica" -> "MACBETH"))                                     // other rows: another read

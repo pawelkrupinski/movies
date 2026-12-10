@@ -57,8 +57,8 @@ final class ManagedResources(stopwatch: Stopwatch, grace: FiniteDuration = Manag
   def holds(resource: AnyRef): Boolean = (held.toArray(Array.empty[Held]) ++ shut.toArray(Array.empty[Held])).exists(_.resource eq resource)
 
   /** `resource`, closed by `close` in [[closeAll]]. */
-  def register[A](name: String, resource: A)(close: A => Unit): A =
-    hold(Held(name, resource.asInstanceOf[AnyRef], _ => close(resource), () => true), resource)
+  def register[A <: AnyRef](name: String, resource: A)(close: A => Unit): A =
+    hold(Held(name, resource, _ => close(resource), () => true), resource)
 
   private def hold[A](entry: Held, resource: A): A = {
     held.push(entry)
@@ -74,7 +74,7 @@ final class ManagedResources(stopwatch: Stopwatch, grace: FiniteDuration = Manag
   def closeAll(): Unit = {
     closing.set(true)
     val started = stopwatch.start()
-    Iterator.continually(held.poll()).takeWhile(_ != null).foreach { entry =>
+    Iterator.continually(Option(held.poll())).takeWhile(_.isDefined).flatten.foreach { entry =>
       try entry.close((grace - started.elapsed).max(Duration.Zero))
       catch { case NonFatal(e) => logger.warn(s"closing ${entry.name} failed: $e", e) }
       shut.push(entry)

@@ -4,7 +4,6 @@ import java.time.LocalDateTime
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -12,8 +11,8 @@ import org.jsoup.nodes.Element
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeImages, ScraperParse}
 import services.cinemas.common.{SluggedScreening, SlotsToMovies}
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
-import tools.{HttpFetch, HttpRead}
+import services.cinemas.common.{SingleSiteScraper, PageDetails, FilmDetail}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Kino Amondo (Warszawa). The `/repertuar/` page groups screenings into day
@@ -21,8 +20,8 @@ import tools.{HttpFetch, HttpRead}
  * per-screening room+time, poster and booking link. The `/movies/<slug>` detail
  * page adds director, production countries, year and the full synopsis.
  */
-class AmondoClient(http: HttpFetch
-) extends SingleSiteScraper with DetailEnricher {
+class AmondoClient(protected val http: HttpFetch
+) extends SingleSiteScraper with PageDetails {
 
   val cinema: Cinema = KinoAmondo
 
@@ -49,11 +48,8 @@ class AmondoClient(http: HttpFetch
    *  movie's filmUrl (e.g. `https://kinoamondo.pl/movies/<slug>/`). None on fetch
    *  failure so the task stays stale and is retried rather than recording an
    *  empty result as fresh.
-   *
-   *  A durable 404/410 escapes rather than folding into None, so a page that is
-   *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(AmondoClient.parseDetail)
+   */
+  protected def detailParser: String => FilmDetail = AmondoClient.parseDetail
 
   private def blockSlots(block: Element, date: String): Seq[SluggedScreening] = {
     val title  = Option(block.selectFirst("h3.no-underline")).map(_.text.trim).filter(_.nonEmpty)
@@ -86,7 +82,7 @@ object AmondoClient {
   private val TimePat = ScrapeClock.ClockParts.r
 
   def parseDateTime(date: String, time: String): Option[LocalDateTime] =
-    TimePat.findFirstMatchIn(time).flatMap(m => Try(LocalDateTime.parse(s"${date}T${pad(m.group(1))}:${m.group(2)}:00")).toOption)
+    TimePat.findFirstMatchIn(time).flatMap(m => TimeValue.of(LocalDateTime.parse(s"${date}T${pad(m.group(1))}:${m.group(2)}:00")))
 
   private def pad(s: String): String = if (s.length == 1) s"0$s" else s
 

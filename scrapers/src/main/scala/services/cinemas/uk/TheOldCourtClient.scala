@@ -3,13 +3,12 @@ package services.cinemas.uk
 import java.time.{LocalDate, LocalDateTime, MonthDay, Period}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, SingleSiteScraper, SlotsToMovies}
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * The Old Court, Windsor — an arts centre whose cinema strand we could not read.
@@ -140,7 +139,7 @@ object TheOldCourtClient {
       for {
         month    <- ScrapeDates.englishMonth(m.group(2))
         time     <- ScrapeClock.clockAt(m, 3)
-        dayMonth <- Try(MonthDay.of(month, m.group(1).toInt)).toOption
+        dayMonth <- TimeValue.of(MonthDay.of(month, m.group(1).toInt))
         date     <- ScrapeDates.upcomingDate(dayMonth, today, grace = Period.ofDays(1))
       } yield LocalDateTime.of(date, time)
     }

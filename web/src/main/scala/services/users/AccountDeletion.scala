@@ -1,5 +1,6 @@
 package services.users
 
+import models.UserId
 import play.api.Logging
 
 /**
@@ -15,7 +16,7 @@ import play.api.Logging
 class AccountDeletion(userRepository: UserRepository, userStateRepository: UserStateRepository) extends Logging {
 
   /** THROWS when a store cannot perform it: the callers answer "deleted" only on return. */
-  def delete(userId: String): Unit = {
+  def delete(userId: UserId): Unit = {
     logger.info(s"Deleting account $userId (state + user row)")
     userStateRepository.delete(userId)
     userRepository.delete(userId)

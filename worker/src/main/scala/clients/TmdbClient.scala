@@ -1,5 +1,6 @@
 package clients
 
+import models.{ImdbId, TmdbId, TmdbPersonId, WikidataId}
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.Locale
@@ -20,29 +21,29 @@ trait TmdbClient {
   def searchAsRanked(title: String): Option[Seq[TmdbClient.SearchResult]]
   def searchUnique(title: String, year: Option[Int]): Option[TmdbClient.SearchResult]
   def searchYearExactTop(title: String, year: Option[Int]): Option[TmdbClient.SearchResult]
-  def externalIds(tmdbId: Int): TmdbClient.ExternalIds
-  def findByImdbId(imdbId: String): Option[TmdbClient.SearchResult]
-  def originalTitle(tmdbId: Int): Option[String]
-  def filmAnswers(tmdbId: Int): Option[Seq[JsValue]]
-  def localizedAnswer(tmdbId: Int): Option[JsValue]
-  def readRecordAgain(tmdbId: Int): Unit
-  def details(tmdbId: Int): Option[TmdbClient.Details]
-  def crewIds(tmdbId: Int): Set[Int]
-  def directorsFor(tmdbId: Int): Set[String]
-  def fullDetails(tmdbId: Int): Option[TmdbClient.FullDetails]
-  def posters(tmdbId: Int, also: Seq[String] = Nil): Seq[TmdbClient.PosterImage]
-  def changedMovies(start: java.time.LocalDate, end: java.time.LocalDate, page: Int): (Seq[Int], Int)
-  def movieChanges(tmdbId: Int, start: java.time.LocalDate, end: java.time.LocalDate): Seq[TmdbClient.MovieEdit]
-  def findPersonCandidates(name: String): Seq[Int]
-  def personDirectorCredits(personId: Int): Seq[TmdbClient.SearchResult]
-  def personWriterCredits(personId: Int): Seq[TmdbClient.SearchResult]
+  def externalIds(tmdbId: TmdbId): TmdbClient.ExternalIds
+  def findByImdbId(imdbId: ImdbId): Option[TmdbClient.SearchResult]
+  def originalTitle(tmdbId: TmdbId): Option[String]
+  def filmAnswers(tmdbId: TmdbId): Option[Seq[JsValue]]
+  def localizedAnswer(tmdbId: TmdbId): Option[JsValue]
+  def readRecordAgain(tmdbId: TmdbId): Unit
+  def details(tmdbId: TmdbId): Option[TmdbClient.Details]
+  def crewIds(tmdbId: TmdbId): Set[TmdbPersonId]
+  def directorsFor(tmdbId: TmdbId): Set[String]
+  def fullDetails(tmdbId: TmdbId): Option[TmdbClient.FullDetails]
+  def posters(tmdbId: TmdbId, also: Seq[String] = Nil): Seq[TmdbClient.PosterImage]
+  def changedMovies(start: java.time.LocalDate, end: java.time.LocalDate, page: Int): (Seq[TmdbId], Int)
+  def movieChanges(tmdbId: TmdbId, start: java.time.LocalDate, end: java.time.LocalDate): Seq[TmdbClient.MovieEdit]
+  def findPersonCandidates(name: String): Seq[TmdbPersonId]
+  def personDirectorCredits(personId: TmdbPersonId): Seq[TmdbClient.SearchResult]
+  def personWriterCredits(personId: TmdbPersonId): Seq[TmdbClient.SearchResult]
 
   /** Look up the IMDB id of a TMDB movie. Returns None when TMDB knows the
    *  movie but hasn't been told its IMDB cross-reference yet (rare for theatrical
    *  releases, common for film festival items). Thin accessor over
    *  [[externalIds]] for callers that only want the IMDb id.
    */
-  final def imdbId(tmdbId: Int): Option[String] = externalIds(tmdbId).imdbId
+  final def imdbId(tmdbId: TmdbId): Option[ImdbId] = externalIds(tmdbId).imdbId
 
   /** TMDB's English release title for a movie. `/movie/{id}?language=en-US`
    *  returns the localized `title` for the requested language, which for
@@ -51,11 +52,11 @@ trait TmdbClient {
    *  Used as a fallback for MC/RT URL probes because both sites index foreign
    *  films under their English release title, not the production-language one.
    */
-  final def englishTitle(tmdbId: Int): Option[String] = details(tmdbId).flatMap(_.englishTitle)
+  final def englishTitle(tmdbId: TmdbId): Option[String] = details(tmdbId).flatMap(_.englishTitle)
 
   /** The films a director walk searches for one person: their directing credits or — with none —
    *  what they wrote, since a venue may print the writer. The one rule both resolvers walk by. */
-  final def personFilmography(personId: Int): Seq[TmdbClient.SearchResult] = {
+  final def personFilmography(personId: TmdbPersonId): Seq[TmdbClient.SearchResult] = {
     val directed = personDirectorCredits(personId)
     if (directed.nonEmpty) directed else personWriterCredits(personId)
   }
@@ -87,13 +88,13 @@ object TmdbClient {
 
   /** One key of a film's edits: the languages its items name and — for crew — each credited
    *  person with their department, and the jobs (from an item's new or original value). */
-  final case class MovieEdit(key: String, languages: Set[String], jobs: Set[String], credits: Seq[(Int, String)] = Nil)
+  final case class MovieEdit(key: String, languages: Set[String], jobs: Set[String], credits: Seq[(TmdbPersonId, String)] = Nil)
 
   /** The cross-reference ids TMDB's `/external_ids` endpoint carries for a movie. */
-  case class ExternalIds(imdbId: Option[String], wikidataId: Option[String])
+  case class ExternalIds(imdbId: Option[ImdbId], wikidataId: Option[WikidataId])
 
   case class SearchResult(
-    id:            Int,
+    id:            TmdbId,
     title:         String,
     originalTitle: Option[String],
     releaseYear:   Option[Int],

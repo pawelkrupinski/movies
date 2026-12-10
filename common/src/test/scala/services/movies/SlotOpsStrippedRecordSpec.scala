@@ -4,7 +4,6 @@ import models._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import java.time.LocalDateTime
 
 /**
  * `slotOps` turns a before/after pair into the `screenings` writes that carry it, and one of
@@ -20,14 +19,9 @@ import java.time.LocalDateTime
  *
  * The digest is the field that tells the two apart, and `slotOps` already computes it.
  */
-class SlotOpsStrippedRecordSpec extends AnyFlatSpec with Matchers {
-
-  private val showtimes = Seq(
-    Showtime(LocalDateTime.of(2026, 8, 1, 18, 0), None),
-    Showtime(LocalDateTime.of(2026, 8, 1, 20, 30), None))
+class SlotOpsStrippedRecordSpec extends AnyFlatSpec with Matchers with SiratAtMultikino {
 
   private def slot(times: Seq[Showtime]) = SourceData(title = Some("Sirat"), showtimes = times)
-  private def record(sd: SourceData)     = MovieRecord(data = Map[Source, SourceData](Multikino -> sd))
 
   "slotOps" should "not delete a cinema's screenings because the record was stripped for the cache" in {
     val before  = record(slot(showtimes))
@@ -76,15 +70,10 @@ class SlotOpsStrippedRecordSpec extends AnyFlatSpec with Matchers {
  * `writesFor` carries those as RESTAMPS — the new key alone, never showtimes — because the
  * record handed in may be stripped for the cache and so cannot say what the showtimes are.
  */
-class ScreeningsRestampSpec extends AnyFlatSpec with Matchers {
-
-  private val showtimes = Seq(
-    Showtime(LocalDateTime.of(2026, 8, 1, 18, 0), None),
-    Showtime(LocalDateTime.of(2026, 8, 1, 20, 30), None))
+class ScreeningsRestampSpec extends AnyFlatSpec with Matchers with SiratAtMultikino {
 
   private def slot(raw: String, times: Seq[Showtime] = showtimes) =
     SourceData(title = Some("Sirat"), rawTitle = Some(raw), showtimes = times)
-  private def record(sd: SourceData) = MovieRecord(data = Map[Source, SourceData](Multikino -> sd))
   private def keyOf(raw: String)     = ListingKey.Published(Multikino.displayName, raw, None, Nil)
 
   "writesFor" should "restamp a slot whose listing key moved while its showtimes did not" in {

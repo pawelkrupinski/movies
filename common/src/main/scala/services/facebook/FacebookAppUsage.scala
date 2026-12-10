@@ -4,12 +4,13 @@ import java.time.{Clock, Instant}
 
 import scala.concurrent.Await
 import scala.concurrent.duration.*
-import scala.util.Try
+import scala.jdk.OptionConverters.*
 
 import org.mongodb.scala.bson.collection.immutable.Document
 import org.mongodb.scala.model.{Filters, UpdateOptions, Updates}
 import org.mongodb.scala.{MongoCollection, SingleObservableFuture}
-import play.api.libs.json.{JsObject, Json}
+import play.api.libs.json.JsObject
+import tools.JsonText
 
 /** The share (%) of the app's hourly allowance Facebook says is spent: past 100 it refuses the
  *  app (code 4) until enough of the last hour's calls have aged out. */
@@ -22,12 +23,12 @@ object AppUsage {
    *  percentage of its own allowance, so the highest is the one that limits. None for a header
    *  that names no percentage. */
   def parse(header: String): Option[AppUsage] =
-    Try(Json.parse(header)).toOption.collect { case o: JsObject => o }
+    JsonText.parsed(header).collect { case o: JsObject => o }
       .flatMap(_.values.flatMap(_.asOpt[Int]).maxOption).map(AppUsage(_))
 
   /** The usage a Graph API response reports, error responses included. */
   def of(headers: java.net.http.HttpHeaders): Option[AppUsage] =
-    Option(headers.firstValue(Header).orElse(null)).flatMap(parse)
+    headers.firstValue(Header).toScala.flatMap(parse)
 }
 
 /** The fleet's Facebook re-scrape slots, as far as stopping them goes: one schedule every

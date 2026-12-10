@@ -1,13 +1,13 @@
 package clients.sherborne
 
 import java.time.{Instant, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.AskedHttpFetch
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.SherborneCinemaClient
 
 import scala.jdk.CollectionConverters.*
@@ -16,16 +16,13 @@ import scala.jdk.CollectionConverters.*
  * Replays REAL captured answers of the Sherborne Cinema's own site (2026-12-04): the programme trimmed to three of its 27 days,
  * and the film-info page with its scripts, styles and comments removed. NEVER hits the network.
  */
-class SherborneCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class SherborneCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val origin = "https://www.sherbornecinema.co.uk"
-  private val asked  = new ConcurrentLinkedQueue[String]
-  private val http   = new FakeHttpFetch("sherborne") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
-  private val films: Seq[CinemaMovie] = new SherborneCinemaClient(http, origin, UkRoster("SherborneCinemaGloucester"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
+  private val http  = new AskedHttpFetch("sherborne")
+  private val asked = http.asked
+  protected val films: Seq[CinemaMovie] = new SherborneCinemaClient(http, origin, UkRoster("SherborneCinemaGloucester"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "The Sherborne Cinema" should "ask the programme and the film-info page once each, however many days and films" in {
     asked.asScala.toSeq shouldBe Seq(s"$origin/programme", s"$origin/film-info")

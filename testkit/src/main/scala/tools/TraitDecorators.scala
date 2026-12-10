@@ -74,6 +74,7 @@ object TraitDecorators {
   def sampleArgument(t: Class[?]): Any = t match {
     case c if c == classOf[String]                         => "https://decorator.test/probe"
     case c if c == classOf[Map[?, ?]]                      => Map("X-Decorator-Probe" -> "1")
+    case c if c == classOf[List[?]]                        => List("probe-leg")
     case c if c == Integer.TYPE                            => 1
     case c if c == java.lang.Long.TYPE                     => 1L
     case c if c == java.lang.Boolean.TYPE                  => true
@@ -90,6 +91,7 @@ object TraitDecorators {
     case c if c == classOf[String]                  => "delegate-body"
     // Not valid UTF-8, so a decorator that round-trips it through a String is caught.
     case c if c == classOf[Array[Byte]]             => Array[Byte](0xff.toByte, 0xfe.toByte, 0x7a)
+    case c if c == classOf[HttpReply]               => HttpReply("delegate-body", Some("text/html"), List("delegate-leg"))
     case c if c == classOf[CompletableFuture[?]]    => CompletableFuture.completedFuture("delegate-body")
     case c if c == classOf[Option[?]]               => Some(new AutoCloseable { def close(): Unit = () })
     case c if c == Integer.TYPE                     => 7

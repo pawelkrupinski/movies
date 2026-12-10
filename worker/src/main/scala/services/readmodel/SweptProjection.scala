@@ -1,8 +1,20 @@
 package services.readmodel
 
-import models.{FilmId, StoredMovieRecord}
+import models.{CardId, FilmId, ScreeningId, StoredMovieRecord}
 import services.evidence.LatestTitleYear
 import services.movies.{MovieChangeFeed, MovieRepositoryReader}
+
+/** What a heal did: it repaired a missing card or venue, it found only the slots-only view's phantoms, or it projected
+ *  nothing (the row is gone by the time it is read whole, or no longer ready). */
+enum HealOutcome {
+  case Repaired, Unrepaired, NotProjected
+}
+
+object HealOutcome {
+  /** What projecting `row` did for what was absent: `repaired`, how much of it the projection wrote back. */
+  def of(row: StoredMovieRecord, repaired: Int): HealOutcome =
+    if (!row.readyToProject) NotProjected else if (repaired > 0) Repaired else Unrepaired
+}
 
 /** What a sweep ([[ReadModelSweeper]], its [[CorpusSweep]] and their parts) asks of the projector it sweeps: its writer,
  *  its source rows, its per-row projection, and the memo of what it last wrote — which a sweep reads and corrects,
@@ -11,10 +23,10 @@ import services.movies.{MovieChangeFeed, MovieRepositoryReader}
 trait SweptProjection {
   /** The source store the projection reads. */
   def movieRepository: MovieRepositoryReader & MovieChangeFeed
-  /** Every source row, read whole (`withShowtimes`) or slots-only — the `screenings` collection unread. */
-  def scan(withShowtimes: Boolean)(row: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome
-  /** One source row by id, read whole (`withShowtimes`) or slots-only. */
-  def read(id: FilmId, withShowtimes: Boolean)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord]
+  /** Every source row, read whole ([[models.ShowtimeReading.Included]]) or slots-only — the `screenings` collection unread. */
+  def scan(showtimes: models.ShowtimeReading)(row: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome
+  /** One source row by id, read whole or slots-only. */
+  def read(id: FilmId, showtimes: models.ShowtimeReading)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord]
   /** The read model it reads back (it writes only through the methods below). */
   def reader: ReadModelReader
   def metrics: ReadModelProjectionMetrics
@@ -32,19 +44,19 @@ trait SweptProjection {
   def projectRow(row: StoredMovieRecord, trigger: ReadModelProjectionMetrics.ProjectTrigger)(using LatestTitleYear): Int
   /** Re-project only the cards of a row read without its showtimes: the cards rewritten. */
   def projectCards(partition: ReadModelProjection.Partition)(using LatestTitleYear): Int
-  /** Re-project a row some of whose cards or venues are missing: whether it repaired one, `None`
-   *  when nothing was projected. */
-  def heal(id: FilmId, metadataHash: Int, absentCards: Seq[String], absentVenues: Seq[String])(using LatestTitleYear): Option[Boolean]
+  /** Re-project a row some of whose cards or venues are missing: whether it repaired one, or
+   *  [[HealOutcome.NotProjected]] when nothing was projected. */
+  def heal(id: FilmId, metadataHash: Int, absentCards: Seq[CardId], absentVenues: Seq[ScreeningId])(using LatestTitleYear): HealOutcome
   /** The venues a heal found to be phantoms of this row, while its metadata is what it was. */
-  def phantomsOf(rowId: String, metadataHash: Int): Set[String]
+  def phantomsOf(rowId: FilmId, metadataHash: Int): Set[ScreeningId]
   /** The card ids a row projects to, remembered when the projector has none for it yet. */
-  def noteRowCards(rowId: String, cards: Set[String]): Unit
+  def noteRowCards(rowId: FilmId, cards: Set[CardId]): Unit
   /** The card ids a row projects to, remembered over whatever the projector had. */
-  def recordRowCards(rowId: String, cards: Set[String]): Unit
+  def recordRowCards(rowId: FilmId, cards: Set[CardId]): Unit
   /** Forget every source row but the live ones — after a COMPLETE scan only. */
-  def retainRows(live: String => Boolean): Unit
+  def retainRows(live: FilmId => Boolean): Unit
   /** Remove a card and its remembered screenings from the read model; `audit` names the path. */
-  def removeCard(filmId: String, audit: String): Unit
+  def removeCard(filmId: CardId, audit: String): Unit
   /** Delete a screenings row a sweep found orphaned, and forget it. */
   def removeScreening(ref: ScreeningRef): Unit
 }
@@ -53,13 +65,13 @@ object SweptProjection {
   /** What the projector tells the sweeper over it, under its lock: the rows the change stream applied
    *  or deleted, and the content check's rewrites. */
   private[readmodel] trait Listener {
-    def noteApplied(rowId: String): Unit
+    def noteApplied(rowId: FilmId): Unit
     def noteDrift(row: RowDrift): Unit
   }
   private[readmodel] object Listener {
     /** No sweeper over the projector: nothing to tell. */
     val none: Listener = new Listener {
-      def noteApplied(rowId: String): Unit = ()
+      def noteApplied(rowId: FilmId): Unit = ()
       def noteDrift(row: RowDrift): Unit   = ()
     }
   }

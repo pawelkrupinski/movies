@@ -13,7 +13,7 @@ import re
 import signal
 import stat
 import sys
-from typing import Callable, Mapping, Sequence
+from typing import Callable, Mapping, Optional, Sequence
 
 import tool_process
 
@@ -42,12 +42,20 @@ def is_socket(path: str) -> bool:
         return False
 
 
+def pid_number(pid: str) -> Optional[int]:
+    """The process number a pid file's text names: ASCII digits only, else None."""
+    return int(pid) if pid.isascii() and pid.isdigit() else None
+
+
 def alive(pid: str) -> bool:
     """`kill -0 <pid>`: a number naming a process this user may signal."""
-    if not pid.isascii() or not pid.isdigit():
-        return False
+    number = pid_number(pid)
+    return number is not None and _signalable(number)
+
+
+def _signalable(number: int) -> bool:
     try:
-        os.kill(int(pid), 0)
+        os.kill(number, 0)
     except (OSError, OverflowError):
         return False
     return True
@@ -78,7 +86,7 @@ class KeptJvmFiles:
         return os.path.join(self.dir, key + suffix)
 
     def is_kept(self, pid: str) -> bool:
-        if not pid.isascii() or not pid.isdigit():
+        if pid_number(pid) is None:
             return False
         done = self.runner.capture(tool_process.Command(["ps", "-o", "args=", "-p", pid], self.env))
         return bool(re.search(self.pattern, done.stdout))

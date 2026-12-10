@@ -5,6 +5,7 @@ import java.time.Instant
 import scala.concurrent.duration.*
 import scala.util.{Failure, Success, Try}
 
+import models.UserId
 import org.mongodb.scala.bson.{BsonDateTime, BsonDocument, BsonString}
 import org.mongodb.scala.{Document, MongoDatabase, documentToUntypedDocument}
 import play.api.Logging
@@ -29,7 +30,7 @@ abstract class KeyedAuthExchangeCodeStore(documents: Option[tools.StoreDocuments
     // WARN, not debug: the visitor lands signed out on the far side and has no
     // way to tell why, so this line is the only trace the handoff was even
     // attempted.
-    def lost(why: String): Unit = logger.warn(s"Auth exchange code not stored — the handoff will land signed out: $why")
+    def lost(why: String): Unit = logger.error(s"Auth exchange code not stored — the handoff will land signed out: $why")
     KeyedAuthExchangeCodeStore.notStoredBecause(Try(codes.insert(pending.code, pending))).foreach(lost)
   }
 
@@ -38,7 +39,7 @@ abstract class KeyedAuthExchangeCodeStore(documents: Option[tools.StoreDocuments
    *  can make that one step. */
   override def remove(code: String): Option[PendingExchangeCode] =
     Try(codes.take(code)).recover { case exception =>
-      logger.warn(s"Auth exchange code lookup failed: ${exception.getMessage}"); None }.get
+      logger.warn(s"Auth exchange code lookup failed: ${exception.getMessage}"); None }.getOrElse(None)
 }
 
 object KeyedAuthExchangeCodeStore {
@@ -78,7 +79,7 @@ object MongoAuthExchangeCodeStore {
   def encode(pending: PendingExchangeCode): BsonDocument = {
     val document = new BsonDocument()
       .append("_id",      BsonString(pending.code))
-      .append("userId",   BsonString(pending.userId))
+      .append("userId",   BsonString(pending.userId.value))
       .append("issuedAt", BsonDateTime(pending.issuedAt.toEpochMilli))
     pending.binding.foreach(binding => document.append("binding", BsonString(binding)))
     pending.challenge.foreach(challenge => document.append("challenge", BsonString(challenge)))
@@ -88,7 +89,7 @@ object MongoAuthExchangeCodeStore {
   /** A stored pending code; None for a malformed document. */
   def decode(document: Document): Option[PendingExchangeCode] = for {
     code     <- Option(document.getString("_id"))
-    userId   <- Option(document.getString("userId"))
+    userId   <- Option(document.getString("userId")).map(UserId(_))
     issuedAt <- Option(document.getDate("issuedAt"))
   } yield PendingExchangeCode(code, userId, Instant.ofEpochMilli(issuedAt.getTime), Option(document.getString("binding")),
     Option(document.getString("challenge")))

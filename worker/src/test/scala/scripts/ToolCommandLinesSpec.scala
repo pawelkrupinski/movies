@@ -16,13 +16,11 @@ class ToolCommandLinesSpec extends AnyFlatSpec with Matchers {
   "every runMain of a scripts tool in the scripts, workflows and skills" should "parse against the tool's command line" in {
     val calls = ToolCallers.calls("scripts")
     calls.map(_.tool) should contain allOf ("scripts.DecorationDiscovery", "scripts.IdentityUnifiedFit")
-    val checked = calls.flatMap(call => ToolCallers.commandLineOf(call.tool).map(call -> _))
+    val checked = ToolCallers.withCommandLines(calls)
     checked.map(_._1.tool).toSet should contain allOf ("scripts.DecorationDiscovery", "scripts.IdentityUnifiedFit",
       "scripts.ReapOrphanedFilmRows", "scripts.IdentityCalibrate", "scripts.IdentityDecorationsLearn",
       "scripts.RecordCorpusFixture", "scripts.BuildHardClusters", "scripts.FillMissingFixtures", "scripts.UnmatchedClustersRatchet")
-    checked.foreach { case (call, line) =>
-      withClue(s"${call.file}: ${call.tool} ${call.args.mkString(" ")}") { line.accepts(call.args).isRight shouldBe true }
-    }
+    ToolCallers.refused(checked) shouldBe empty
   }
 
   "a caller's command line" should "be read across its backslash continuations, a flag on the next line included" in {

@@ -1,6 +1,6 @@
 package modules.wiring
 
-import services.corpus.CorpusCensus
+import services.corpus.{CensusGauges, CensusParts, CorpusCensus}
 import services.corpus.CorpusCensusMetrics
 import services.metrics.worker.RetiredVenueCensus
 import services.metrics.worker.{CorpusSeriesBinder, ReadModelSeriesBinder}
@@ -43,8 +43,9 @@ trait MetricsWiring { self: WorkerWiring =>
   // read-model gauge), per-city upcoming showtimes, the widest film — kept film by film as the
   // cache changes, with no read of its own (see CorpusCensus).
   lazy val corpusCensus: CorpusCensus = managedResources.stopping(
-    new CorpusCensus(movieCache, workerMetrics.corpusGauge, workerMetrics.servedGauge, workerMetrics.showtimesGauge,
-      workerMetrics.widestSlotsGauge, workerMetrics.cityOffSeasonGauge, country.code, country.cities, clock,
+    new CorpusCensus(movieCache, CensusParts.ofFilms(movieCache.normalizer, country.cities),
+      new CensusGauges(workerMetrics.corpusGauge, workerMetrics.servedGauge, workerMetrics.showtimesGauge,
+        workerMetrics.widestSlotsGauge, workerMetrics.cityOffSeasonGauge, country.code, country.cities), clock,
       CorpusCensusMetrics.prometheus(workerMetrics.corpusCensusIncomplete, country.code), ticks = ticks, threadPools = threadPools))
   // One venue's scraped feed under another's name, told by booking sessions as each scrape lands
   // (CopiedFeedArchive) — it replaced the programme-comparing census the corpus scan used to carry.

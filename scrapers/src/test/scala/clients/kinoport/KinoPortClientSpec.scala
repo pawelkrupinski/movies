@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import clients.tools.FakeHttpFetch
 import models.{KinoPort, Showtime}
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoPortClient
 
 import java.time.{LocalDate, LocalDateTime}
@@ -13,11 +14,10 @@ import java.time.{LocalDate, LocalDateTime}
   * post on the venue's OWN site, which lists 42 screenings while the venue's old
   * Filmweb source (cinemaId 1735) returns `[]` for every date, painting the
   * uptime bar white. */
-class KinoPortClientSpec extends AnyFlatSpec with Matchers {
+class KinoPortClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new KinoPortClient(new FakeHttpFetch("kinoport"), KinoPort, LocalDate.of(2026, 7, 31))
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   "KinoPortClient.fetch" should "fold the repertoire post into 23 films / 42 showtimes" in {
     results.size shouldBe 23

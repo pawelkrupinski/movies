@@ -4,14 +4,13 @@ import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, ScrapeRuntime}
 import services.cinemas.common.SlotsToMovies
-import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
+import services.cinemas.common.{SingleSiteScraper, PageDetails, FilmDetail}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -22,8 +21,8 @@ import tools.{HttpFetch, HttpRead}
  * by that slug; the per-film detail page is fetched for runtime / director /
  * year / countries / genres / synopsis, degrading to listing-only on failure.
  */
-class MuranowClient(http: HttpFetch, today: => LocalDate
-) extends SingleSiteScraper with DetailEnricher {
+class MuranowClient(protected val http: HttpFetch, today: => LocalDate
+) extends SingleSiteScraper with PageDetails {
 
   val cinema: Cinema = KinoMuranow
 
@@ -39,11 +38,8 @@ class MuranowClient(http: HttpFetch, today: => LocalDate
    *  movie's filmUrl (e.g. `https://kinomuranow.pl/film/<slug>`). None on fetch
    *  failure so the task stays stale and is retried rather than recording an
    *  empty result as fresh.
-   *
-   *  A durable 404/410 escapes rather than folding into None, so a page that is
-   *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(MuranowClient.parseDetail)
+   */
+  protected def detailParser: String => FilmDetail = MuranowClient.parseDetail
 }
 
 object MuranowClient {
@@ -83,7 +79,7 @@ object MuranowClient {
     }
 
     SlotsToMovies.fold(slots, _.slug, s => Showtime(s.dateTime, s.bookingUrl, None, Nil), order = SlotsToMovies.MovieOrder.asGrouped) { (slug, group, showtimes) =>
-      val primary = group.head
+      val primary = group.first
       CinemaMovie(
         movie      = Movie(title = primary.title),
         cinema     = cinema,
@@ -115,7 +111,7 @@ object MuranowClient {
     for {
       dStr  <- Option(day.selectFirst("span.cell-date-header__day-num")).map(_.text.trim)
       mName <- Option(day.selectFirst("span.cell-date-header__day-month")).map(_.text.trim.toLowerCase(Locale.ROOT))
-      d     <- Try(dStr.toInt).toOption
+      d     <- dStr.toIntOption
       m     <- ScrapeDates.polishMonth(mName)
     } yield java.time.LocalDate.of(headerYear, m, d)
 

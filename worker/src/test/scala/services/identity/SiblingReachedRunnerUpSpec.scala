@@ -2,10 +2,8 @@ package services.identity
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import scripts.IdentitySlice
 
 import java.nio.file.Path
-import java.time.{Clock, ZoneOffset}
 
 /**
  * A RUNNER-UP ONLY A SIBLING REACHED REFUSES NO OWN MATCH (structural fix 2, the rule burn-down:
@@ -20,12 +18,10 @@ import java.time.{Clock, ZoneOffset}
  */
 class SiblingReachedRunnerUpSpec extends AnyFlatSpec with Matchers {
   private val dir   = Path.of("test/resources/fixtures/drift-slices/de/cineplex-neustadt-es-37a64e0d")
-  private val slice = IdentitySlice.readSlice(dir)
-  private val all   = (slice.core ++ slice.context).sorted.distinctBy(_.key)
-  private val replaying = new tools.SliceHttp.Replaying(slice.http)
-  private val reads     = new IdentitySlice.Reads(slice.country, replaying, replaying.gaps, Clock.fixed(slice.recordedAt, ZoneOffset.UTC),
-    slice.filed, tools.ProdState.none)
-  private val lookups   = scripts.IdentityDrift.memo(reads)
+  private val replayed = ReplayedSlice(dir)
+  private val all      = replayed.listings
+  private val reads    = replayed.reads
+  private val lookups  = replayed.lookups
 
   private val It2017       = 346364
   private val Schamoni1966 = 133035

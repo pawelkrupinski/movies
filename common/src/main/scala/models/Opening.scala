@@ -99,9 +99,8 @@ enum Opening {
 
 object Opening {
   /** A generated roster's venue: seasonal, in its country's `window`, when the generator
-   *  named it so (`data/scripts/seasonal_venues.py`); year-round otherwise. */
-  def generated(seasonal: Boolean, window: SeasonWindow): Opening =
-    if (seasonal) Seasonal(window) else YearRound
+   *  named it so (`data/scripts/seasonal_venues.py`: `window` is then given); year-round otherwise. */
+  def generated(window: Option[SeasonWindow]): Opening = window.fold[Opening](YearRound)(Seasonal(_))
 
   private def day(instant: Instant): LocalDate = LocalDate.ofInstant(instant, ZoneOffset.UTC)
 }

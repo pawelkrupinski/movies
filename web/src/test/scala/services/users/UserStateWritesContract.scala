@@ -1,5 +1,7 @@
 package services.users
 
+import models.UserId
+
 import models.UserState
 import org.scalatest.OptionValues._
 import org.scalatest.flatspec.AnyFlatSpec
@@ -26,47 +28,47 @@ trait UserStateWritesContract { this: AnyFlatSpec & Matchers =>
   /** A user with no row yet, whatever an earlier run left behind. */
   private def userId(suffix: String): String = {
     val id = s"$userIdPrefix$suffix"
-    writesStore.delete(id)
+    writesStore.delete(UserId(id))
     id
   }
 
   private val Stamp = Instant.parse("2026-05-19T12:00:00.123Z")
 
   private def change(id: String, c: HiddenFilmsChange, now: Instant = Stamp, country: String = "pl"): UserState =
-    writesStore.changeHiddenFilms(id, country, c, now).value
+    writesStore.changeHiddenFilms(UserId(id), country, c, now).value
 
   def atomicWritesBehaviour(storeName: String): Unit = {
 
     s"$storeName.changeHiddenFilms" should "create the row on a user's first hide, with every field a read expects" in {
       val id    = userId("first-hide")
       val after = change(id, HiddenFilmsChange.Hide("Sing", 10))
-      after shouldBe UserState(id, Set.empty, Set.empty, Stamp, Map("pl" -> Set("Sing")))
-      writesStore.find(id).value shouldBe after
+      after shouldBe UserState(UserId(id), Set.empty, Set.empty, Stamp, Map("pl" -> Set("Sing")))
+      writesStore.find(UserId(id)).value shouldBe after
     }
 
     it should "add, re-add idempotently, and remove titles — touching only that country" in {
       val id = userId("add-remove")
-      seed(UserState(id, Set("Legacy"), Set("Kino"), Stamp, Map("us" -> Set("Sing")), Some("en")))
+      seed(UserState(UserId(id), Set("Legacy"), Set("Kino"), Stamp, Map("us" -> Set("Sing")), Some("en")))
       change(id, HiddenFilmsChange.Hide("Madagaskar", 10), Stamp.plusSeconds(1))
       change(id, HiddenFilmsChange.Hide("Sing", 10), Stamp.plusSeconds(2))
       change(id, HiddenFilmsChange.Hide("Sing", 10), Stamp.plusSeconds(3)).hiddenFilmsByCountry("pl") shouldBe Set("Madagaskar", "Sing")
       val after = change(id, HiddenFilmsChange.Unhide("Madagaskar"), Stamp.plusSeconds(4))
-      after shouldBe UserState(id, Set("Legacy"), Set("Kino"), Stamp.plusSeconds(4), Map("us" -> Set("Sing"), "pl" -> Set("Sing")), Some("en"))
+      after shouldBe UserState(UserId(id), Set("Legacy"), Set("Kino"), Stamp.plusSeconds(4), Map("us" -> Set("Sing"), "pl" -> Set("Sing")), Some("en"))
     }
 
     it should "clear only that country's bucket, and be harmless on a user with no row" in {
       val id = userId("clear")
-      seed(UserState(id, Set.empty, Set.empty, Stamp, Map("pl" -> Set("A", "B"), "us" -> Set("C"))))
+      seed(UserState(UserId(id), Set.empty, Set.empty, Stamp, Map("pl" -> Set("A", "B"), "us" -> Set("C"))))
       change(id, HiddenFilmsChange.Clear, Stamp.plusSeconds(1)).hiddenFilmsByCountry shouldBe Map("pl" -> Set.empty, "us" -> Set("C"))
       change(userId("clear-no-row"), HiddenFilmsChange.Clear).hiddenFilmsByCountry shouldBe Map("pl" -> Set.empty)
     }
 
     it should "decline a NEW title into a full bucket — writing nothing, updatedAt included — but re-accept one already there" in {
       val id   = userId("full")
-      val full = UserState(id, Set.empty, Set.empty, Stamp, Map("pl" -> Set("A", "B")))
+      val full = UserState(UserId(id), Set.empty, Set.empty, Stamp, Map("pl" -> Set("A", "B")))
       seed(full)
       change(id, HiddenFilmsChange.Hide("C", 2), Stamp.plusSeconds(1)) shouldBe full
-      writesStore.find(id).value shouldBe full
+      writesStore.find(UserId(id)).value shouldBe full
       change(id, HiddenFilmsChange.Hide("A", 2), Stamp.plusSeconds(1)).updatedAt shouldBe Stamp.plusSeconds(1)
     }
 
@@ -81,31 +83,31 @@ trait UserStateWritesContract { this: AnyFlatSpec & Matchers =>
       val id     = userId("literal")
       val titles = Set("$size", "$hiddenFilms", "a.b", "$$ROOT")
       titles.foreach(t => change(id, HiddenFilmsChange.Hide(t, 10)))
-      writesStore.find(id).value.hiddenFilmsByCountry("pl") shouldBe titles
+      writesStore.find(UserId(id)).value.hiddenFilmsByCountry("pl") shouldBe titles
       change(id, HiddenFilmsChange.Unhide("$size")).hiddenFilmsByCountry("pl") shouldBe titles - "$size"
     }
 
     s"$storeName.setLanguage" should "set only the language, keeping the legacy sets and every country's hides" in {
       val id     = userId("language")
-      val stored = UserState(id, Set("H"), Set("D"), Stamp, Map("pl" -> Set("Kept")), Some("pl"))
+      val stored = UserState(UserId(id), Set("H"), Set("D"), Stamp, Map("pl" -> Set("Kept")), Some("pl"))
       seed(stored)
-      val after  = writesStore.setLanguage(id, Some("en"), Stamp.plusSeconds(1)).value
+      val after  = writesStore.setLanguage(UserId(id), Some("en"), Stamp.plusSeconds(1)).value
       after shouldBe stored.copy(language = Some("en"), updatedAt = Stamp.plusSeconds(1))
-      writesStore.find(id).value shouldBe after
+      writesStore.find(UserId(id)).value shouldBe after
     }
 
     it should "clear the language on None" in {
       val id = userId("language-clear")
-      seed(UserState(id, Set("H"), Set("D"), Stamp, language = Some("pl")))
-      writesStore.setLanguage(id, None, Stamp.plusSeconds(1)).value shouldBe
-        UserState(id, Set("H"), Set("D"), Stamp.plusSeconds(1))
+      seed(UserState(UserId(id), Set("H"), Set("D"), Stamp, language = Some("pl")))
+      writesStore.setLanguage(UserId(id), None, Stamp.plusSeconds(1)).value shouldBe
+        UserState(UserId(id), Set("H"), Set("D"), Stamp.plusSeconds(1))
     }
 
     it should "create the row when there is none, and move updatedAt even within one millisecond" in {
       val id = userId("language-new")
-      writesStore.setLanguage(id, Some("de"), Stamp).value shouldBe
-        UserState(id, Set.empty, Set.empty, Stamp, language = Some("de"))
-      writesStore.setLanguage(id, Some("de"), Stamp).value.updatedAt shouldBe Stamp.plusMillis(1)
+      writesStore.setLanguage(UserId(id), Some("de"), Stamp).value shouldBe
+        UserState(UserId(id), Set.empty, Set.empty, Stamp, language = Some("de"))
+      writesStore.setLanguage(UserId(id), Some("de"), Stamp).value.updatedAt shouldBe Stamp.plusMillis(1)
     }
   }
 }

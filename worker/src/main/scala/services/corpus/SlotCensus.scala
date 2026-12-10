@@ -2,13 +2,13 @@ package services.corpus
 
 import java.time.{ZoneId, ZoneOffset}
 
-import models.{City, Source, SourceData, VenueClock, ShowtimesDigest}
+import models.{City, CitySlug, ShowtimesDigest, Source, SourceData, VenueClock}
 import services.readmodel.ReadModelProjection
 import services.titles.TitleNormalizer
 
 /** One venue slot's part: its title group ([[ReadModelProjection.titleKeyOf]]), its city, the zone its venue keeps
  *  time in, and its showtime starts — the lean slot's own array. */
-final class SlotCensus private (val slot: SourceData, val titleKey: Option[String], val city: Option[String],
+final class SlotCensus private (val slot: SourceData, val titleKey: Option[String], val city: Option[CitySlug],
                                 val zone: ZoneId, val starts: IArray[Int]) {
   /** How many starts fall after `minute`. */
   def startsAfter(minute: Int): Int = starts.length - firstAbove(minute)

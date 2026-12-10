@@ -1,6 +1,6 @@
 package services.identity
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.measures.{Film, Listing}
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, Question}
 
@@ -14,16 +14,15 @@ import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, Q
  * once), and whether a listing's venue publishes one by the listing.
  */
 final case class AnswerSnapshot(searches: Map[CandidateQuery, Answer[Seq[Hit]]],
-                                records: Map[Int, Answer[Option[Film]]],
+                                records: Map[TmdbId, Answer[Option[Film]]],
                                 pages: Map[AnswerSnapshot.Page, Answer[Option[DetailFacts]]],
                                 detailed: Map[ListingKey, Boolean]) {
   def search(query: CandidateQuery): Option[Answer[Seq[Hit]]] = searches.get(query)
-  def record(id: Int): Option[Answer[Option[Film]]]           = records.get(id)
-  /** Whether `listing`'s venue publishes a page the source answers for, when the rounds asked. */
-  def hasDetail(listing: Listing): Option[Boolean] = detailed.get(listing.key)
-  /** `listing`'s page: `Some(None)` where its venue publishes none, `None` where the rounds never asked. */
+  def record(id: TmdbId): Option[Answer[Option[Film]]]           = records.get(id)
+  /** `listing`'s page: `Some(None)` where its venue publishes none, `None` where the rounds never asked (`detailed`
+   *  holds whether each asked listing's venue publishes a page the source answers for). */
   def page(listing: Listing): Option[Option[Answer[Option[DetailFacts]]]] =
-    hasDetail(listing).flatMap(has => if (has) pages.get(AnswerSnapshot.Page.of(listing)).map(Some(_)) else Some(None))
+    detailed.get(listing.key).flatMap(has => if (has) pages.get(AnswerSnapshot.Page.of(listing)).map(Some(_)) else Some(None))
   /** Both snapshots' answers; a question both hold keeps `later`'s (a later round's fetch of it). */
   def ++(later: AnswerSnapshot): AnswerSnapshot =
     AnswerSnapshot(searches ++ later.searches, records ++ later.records, pages ++ later.pages, detailed ++ later.detailed)
@@ -59,7 +58,7 @@ trait AnswerSource {
   /** A round of searches. */
   def searchesOf(queries: Seq[CandidateQuery]): Map[CandidateQuery, Answer[Seq[Hit]]] = fetch(AnswerSource.Questions(searches = queries)).searches
   /** A round of film records. */
-  def recordsOf(ids: Seq[Int]): Map[Int, Answer[Option[Film]]] = fetch(AnswerSource.Questions(records = ids)).records
+  def recordsOf(ids: Seq[TmdbId]): Map[TmdbId, Answer[Option[Film]]] = fetch(AnswerSource.Questions(records = ids)).records
   /** Does the source number its films by their TMDB ids ([[IdentityLookups.numbersFilmsByTmdbId]])? */
   def numbersFilmsByTmdbId: Boolean
 }
@@ -67,7 +66,7 @@ trait AnswerSource {
 object AnswerSource {
   /** One round's questions: listings whose venue pages to read (and whether their venues publish one), searches and
    *  film records. Each is asked in the order given. */
-  final case class Questions(pages: Seq[Listing] = Nil, searches: Seq[CandidateQuery] = Nil, records: Seq[Int] = Nil) {
+  final case class Questions(pages: Seq[Listing] = Nil, searches: Seq[CandidateQuery] = Nil, records: Seq[TmdbId] = Nil) {
     def isEmpty: Boolean = pages.isEmpty && searches.isEmpty && records.isEmpty
   }
 }

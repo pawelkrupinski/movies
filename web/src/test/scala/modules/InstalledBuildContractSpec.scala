@@ -1,7 +1,7 @@
 package modules
 
 import controllers.WellKnownController
-import models.{Catalog, City, Country, InstalledBuildSlugs}
+import models.{Catalog, City, CitySlug, Country, ImdbId, InstalledBuildSlugs}
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.Materializer
 import org.scalatest.BeforeAndAfterAll
@@ -94,7 +94,7 @@ class InstalledBuildContractSpec extends AnyFlatSpec with Matchers with BeforeAn
 
   /** Catalog `slug` → the page it names on the server, with its country. */
   private val serverCity: Map[String, (Country, City)] =
-    Country.switchable.flatMap(c => c.cities.map(city => InstalledBuildSlugs.of(c, city) -> (c, city))).toMap
+    Country.switchable.flatMap(c => c.cities.map(city => InstalledBuildSlugs.of(c, city).value -> (c, city))).toMap
 
   private val deployments: Map[Country, CityRoutesDeployment] =
     Country.switchable.map(c => c -> new CityRoutesDeployment(c)).toMap
@@ -146,7 +146,7 @@ class InstalledBuildContractSpec extends AnyFlatSpec with Matchers with BeforeAn
     val failures = for {
       (code, slug) <- before
       country       = Country.byCode(code).getOrElse(fail(code))
-      problem      <- (country.resolve(slug) match {
+      problem      <- (country.resolve(CitySlug(slug)) match {
         case None => Some(s"$code/$slug no longer resolves on its country")
         case Some(meant) =>
           val url = Old.apiUrl(code, slug, "repertoire")
@@ -158,7 +158,7 @@ class InstalledBuildContractSpec extends AnyFlatSpec with Matchers with BeforeAn
           else if (row.exists(_ => Old.zoneOf(slug, Old.country(code).timezone) != meant.zoneId.getId)) Some(s"$code/$slug on the wrong zone")
           // It does not: a page retired since, which the build reads on its country's
           // zone and the server 301s onto its successor (checked above).
-          else Option.when(row.isEmpty && !country.renamedSlugs.contains(slug))(s"$code/$slug left the catalog without being renamed")
+          else Option.when(row.isEmpty && !country.renamedSlugs.contains(CitySlug(slug)))(s"$code/$slug left the catalog without being renamed")
       }).toSeq
     } yield problem
     withClue(failures.take(20).mkString("\n")) { failures shouldBe empty }
@@ -171,7 +171,7 @@ class InstalledBuildContractSpec extends AnyFlatSpec with Matchers with BeforeAn
     country <- Country.switchable
     segment <- (country.cities.map(_.slug) ++ country.renamedSlugs.keys ++ country.slugAliases.keys).distinct.sorted
     page    <- country.resolve(segment).toSeq
-  } yield (country, segment, page)
+  } yield (country, segment.value, page)
 
   /** The served association file's excluded paths. */
   private lazy val aasaExcludes: Set[String] = {
@@ -187,7 +187,7 @@ class InstalledBuildContractSpec extends AnyFlatSpec with Matchers with BeforeAn
     val wrong = for {
       (country, segment, page) <- everySegment
       opened = Old.open(s"${country.webUrl.get}/$segment/movie/dune").map { case (_, slug) => serverCity(slug) }
-      if opened.fold(country.bySlug.contains(segment))(_ != (country -> page))
+      if opened.fold(country.bySlug.contains(CitySlug(segment)))(_ != (country -> page))
     } yield (country, segment)
     // iOS: every one excluded, listing and everything under it, so it opens in Safari.
     val notExcluded = wrong.filterNot { case (c, segment) =>
@@ -218,14 +218,14 @@ class InstalledBuildContractSpec extends AnyFlatSpec with Matchers with BeforeAn
 
   "A film link an installed build shares from a displaced page" should "land on that film on the page, with a 200" in {
     // Such a build mints its share links under the catalog `slug` it knows the city by.
-    val york  = Country.UnitedKingdom.bySlug("york")
+    val york  = Country.UnitedKingdom.bySlug(CitySlug("york"))
     val title = "Yorkshire Feature"
-    val film = models.MovieRecord(imdbId = Some("tt1010101"), data = Map[models.Source, models.SourceData](
+    val film = models.MovieRecord(imdbId = Some(ImdbId("tt1010101")), data = Map[models.Source, models.SourceData](
       york.cinemas.head -> models.SourceData(title = Some(title), releaseYear = Some(2024),
                                              showtimes = Seq(models.Showtime(controllers.TestCityControllers.now.plusDays(2), None, None, Nil)))))
     val uk = new CityRoutesDeployment(Country.UnitedKingdom, films = Seq((title, Some(2024), film)))
     val qualified = InstalledBuildSlugs.of(Country.UnitedKingdom, york)
-    qualified shouldBe "york-north-yorkshire"
+    qualified shouldBe CitySlug("york-north-yorkshire")
     // The film's canonical address, as the page names it.
     val canonical = uk.get(s"/uk/york/movie?title=${java.net.URLEncoder.encode(title, "UTF-8")}").header.headers.getOrElse(LOCATION, fail("no canonical film address"))
     val filmSlug  = canonical.split("/movie/").lastOption.getOrElse(fail(canonical))
@@ -241,7 +241,7 @@ class InstalledBuildContractSpec extends AnyFlatSpec with Matchers with BeforeAn
   "A link naming no country" should "open the city of the slug's old owner" in {
     val failures = for {
       old    <- oldCities
-      target <- Country.bareSlugTarget(old.slug).toSeq
+      target <- Country.bareSlugTarget(CitySlug(old.slug)).toSeq
       if Old.open(s"kinowo://${old.slug}") != Some(target.country.code -> InstalledBuildSlugs.of(target.country, target.city))
     } yield s"kinowo://${old.slug} → ${Old.open(s"kinowo://${old.slug}")}, not ${target.country.code}/${target.city.slug}"
     withClue(failures.take(20).mkString("\n")) { failures shouldBe empty }

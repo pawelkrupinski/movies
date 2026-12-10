@@ -4,7 +4,7 @@ import controllers.FilmSchedules
 import testsupport.TestMessages.given
 
 import controllers.{CaffeineFilmCardFragments, CinemaShowtimes, FilmCardFragments, FilmSchedule}
-import models.{Cinema, City, Movie, MovieRecord, Showtime}
+import models.{Cinema, City, CitySlug, ImdbId, Movie, MovieRecord, Showtime, TmdbId}
 import services.readmodel.TestReadModel
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -19,7 +19,7 @@ import java.time.LocalDate
  */
 class FilmCardFragmentsSpec extends AnyFlatSpec with Matchers {
 
-  private implicit val city: City = models.Country.Poland.bySlug.get("poznan").getOrElse(fail("no city 'poznan'"))
+  private implicit val city: City = models.Country.Poland.bySlug.get(CitySlug("poznan")).getOrElse(fail("no city 'poznan'"))
   private val day = LocalDate.of(2026, 5, 13)
   private val cinemas = Cinema.all.distinct.filter(c => City.forCinema(c).contains(city)).take(6)
 
@@ -31,7 +31,7 @@ class FilmCardFragmentsSpec extends AnyFlatSpec with Matchers {
       date -> cinemas.map(c => CinemaShowtimes(c, (0 until 5).map(s =>
         Showtime(date.atTime(firstHour + s * 2, 15), Some(s"https://kino.example/book?film=$n&date=$date&id=${n * 100 + s}"), None, Nil))))
     },
-    resolved = Some(TestReadModel.resolved(s"Film $n", Some(2026), MovieRecord(imdbId = Some(s"tt$n"), imdbRating = Some(imdb)))),
+    resolved = Some(TestReadModel.resolved(s"Film $n", Some(2026), MovieRecord(imdbId = Some(ImdbId(s"tt$n")), imdbRating = Some(imdb)))),
     slug = Some(s"film-$n"))
 
   private def listing(films: Seq[FilmSchedule], fragments: FilmCardFragments): String =
@@ -48,8 +48,8 @@ class FilmCardFragmentsSpec extends AnyFlatSpec with Matchers {
 
   it should "render a card again the moment its showings change, and only that card" in {
     val cache = new CaffeineFilmCardFragments(CaffeineFilmCardFragments.DefaultMaxBytes)
-    val before = listing(Seq(film(1), film(2)), cache)
-    val moved  = Seq(film(1), film(2, firstHour = 11))
+    val before = listing(Seq(film(TmdbId(1).value), film(TmdbId(2).value)), cache)
+    val moved  = Seq(film(TmdbId(1).value), film(TmdbId(2).value, firstHour = 11))
     val after  = listing(moved, cache)
     after should not be before
     after shouldBe listing(moved, FilmCardFragments.Uncached)
@@ -58,8 +58,8 @@ class FilmCardFragmentsSpec extends AnyFlatSpec with Matchers {
 
   it should "render a card again when only its metadata moves — a rating, not a showtime" in {
     val cache = new CaffeineFilmCardFragments(CaffeineFilmCardFragments.DefaultMaxBytes)
-    listing(Seq(film(1)), cache)
-    val rerated = Seq(film(1, imdb = 8.4))
+    listing(Seq(film(TmdbId(1).value)), cache)
+    val rerated = Seq(film(TmdbId(1).value, imdb = 8.4))
     listing(rerated, cache) shouldBe listing(rerated, FilmCardFragments.Uncached)
     cache.occupancy.entries shouldBe 2
   }
@@ -68,7 +68,7 @@ class FilmCardFragmentsSpec extends AnyFlatSpec with Matchers {
   // the film's whole schedule — for the life of the process.
   it should "evict empty cards too, so a byte bound bounds what the keys pin" in {
     val cache = new CaffeineFilmCardFragments(maxBytes = 10L * tools.BoundedCache.MinEntryOverhead)
-    (0 until 200).foreach(n => cache.fragment(FilmCardFragments.Key(city.slug, "pl", film(n)))(""))
+    (0 until 200).foreach(n => cache.fragment(FilmCardFragments.Key(city.slug, "pl", film(TmdbId(n).value)))(""))
     cache.heldEntries should be <= 10L
   }
 
@@ -91,9 +91,9 @@ class FilmCardFragmentsSpec extends AnyFlatSpec with Matchers {
   // the hide button's literal ✕, which doubled every card the cache holds on a
   // non-Polish host; the entity renders the same glyph.
   it should "hold an English card at one byte per char" in {
-    val london   = models.Country.UnitedKingdom.bySlug.get("london").getOrElse(fail("no city 'london'"))
+    val london   = models.Country.UnitedKingdom.bySlug.get(CitySlug("london")).getOrElse(fail("no city 'london'"))
     val venues   = Cinema.all.distinct.filter(c => City.forCinema(c).contains(london)).take(6)
-    val card = views.html._filmCards(Seq(film(1, cinemas = venues)))(using london, testsupport.TestMessages.forLang("en"),
+    val card = views.html._filmCards(Seq(film(TmdbId(1).value, cinemas = venues)))(using london, testsupport.TestMessages.forLang("en"),
       FilmCardFragments.Uncached).body
     card.filter(_ > 0xFF).distinct.map(c => f"U+${c.toInt}%04X") shouldBe empty
   }

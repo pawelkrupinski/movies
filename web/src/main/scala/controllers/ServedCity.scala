@@ -1,6 +1,6 @@
 package controllers
 
-import models.City
+import models.{City, CitySlug}
 import play.api.i18n.Messages
 import play.api.mvc.{RequestHeader, Result, Results}
 
@@ -25,7 +25,7 @@ import play.api.mvc.{RequestHeader, Result, Results}
 object ServedCity {
 
   def resolve(slug: String, servingCountry: models.Country)(f: City => Result)(implicit messages: Messages): Result =
-    servingCountry.bySlug.get(slug) match {
+    servingCountry.bySlug.get(CitySlug(slug)) match {
       case Some(c) => f(c)
       case None    => unknown(slug)
     }

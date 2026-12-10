@@ -86,12 +86,7 @@ class ChangeStreamSilenceAlertSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "give every country the same multiplier, rather than tuning one quietly" in {
-    val ratios = deployedCountries.flatMap { cc =>
-      for {
-        window    <- RepoFile.deployedFreshnessMinutes(cc)
-        threshold <- thresholds.get(cc)
-      } yield threshold.toDouble / (window * 60)
-    }
+    val ratios = RepoFile.thresholdMultipliers(thresholds)
     withClue(s"the per-country thresholds in $Rules imply different multipliers: ${ratios.distinct}. ") {
       ratios.distinct should have size 1
     }

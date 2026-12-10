@@ -1,15 +1,20 @@
 package clients.tools
 
+import _root_.tools.{HttpFetch, RealHttpFetch}
 import models._
-import tools.RealHttpFetch
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.TicketsolveClient
+
+import java.time.LocalDate
 
 /** Measure every UK Ticketsolve venue live — film and showtime count and last date, the
  *  measurement the catalogue's wiring was decided on — and, with `--record`, re-record
  *  the feeds TicketsolveClientSpec replays under test/resources/fixtures/ticketsolve/.
  *  Pass client names to run only those. */
-object WriteTicketsolve {
-  val Venues: Seq[(String, Cinema)] = Seq(
+object WriteTicketsolve extends VenueMeasure.PlatformProgram[(String, Cinema)]("WriteTicketsolve", "Ticketsolve",
+  recorded = Set("mwldan", "nervecentre", "pocklingtonartscentre", "watershed", "chapter", "theatrcolwyn",
+    "pontardaweartscentre", "neuadddwyfor", "number8")) {
+  protected val venues: Seq[(String, Cinema)] = Seq(
     "mwldan"               -> UkRoster("TheatrMwldanCardigan"),
     "nervecentre"          -> UkRoster("NerveCentreLondonderry"),
     "pocklingtonartscentre" -> UkRoster("PocklingtonArtsCentre"),
@@ -26,26 +31,10 @@ object WriteTicketsolve {
     "wyeside"               -> UkRoster("WyesideArtsCentreBuilthWells")
   )
 
-  /** The feeds TicketsolveClientSpec replays; the rest are fetched to measure only. */
-  private val Recorded = Set("mwldan", "nervecentre", "pocklingtonartscentre", "watershed", "chapter", "theatrcolwyn",
-    "pontardaweartscentre", "neuadddwyfor", "number8")
+  protected def client(venue: (String, Cinema)): String = venue._1
+  protected def cinema(venue: (String, Cinema)): Cinema = venue._2
+  protected def fetch(venue: (String, Cinema), http: HttpFetch, today: LocalDate): Seq[CinemaMovie] =
+    new TicketsolveClient(http, client(venue), cinema(venue), today).fetch()
 
-  val commandLine: _root_.tools.CommandLine = VenueMeasure.commandLine("WriteTicketsolve", "Measures every UK Ticketsolve venue live.")
-
-  def runOf(arguments: _root_.tools.CommandLine.Arguments): VenueMeasure.Run = VenueMeasure.runOf(arguments, Venues.map(_._1))
-
-  def main(args: Array[String]): Unit = {
-    val run    = runOf(commandLine.parseOrExit(args))
-    val live   = new RealHttpFetch()
-    val today  = VenueClock.system.today(TimeZones.UnitedKingdom)
-    Venues.filter { case (client, _) => run.wants(client) }.foreach { case (client, cinema) =>
-      val http = if (run.record && Recorded(client)) new RecordingHttpFetch("ticketsolve", live) else live
-      scala.util.Try(new TicketsolveClient(http, client, cinema, today).fetch()).fold(
-        e => println(s"MEASURE\t${cinema.displayName}\t$client\tFAILED ${e.getMessage}"),
-        movies => {
-          val times = movies.flatMap(_.showtimes)
-          println(s"MEASURE\t${cinema.displayName}\t$client\t${movies.size}\t${times.size}\t${times.map(_.dateTime.toLocalDate).maxOption.getOrElse("")}")
-        })
-    }
-  }
+  def main(args: Array[String]): Unit = measure(args, new RealHttpFetch())
 }

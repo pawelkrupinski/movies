@@ -1,6 +1,6 @@
 package controllers
 
-import models.{CinemaCityWroclavia, Helios, Kinoteka, MovieRecord, Source, SourceData}
+import models.{CinemaCityWroclavia, Helios, ImdbId, Kinoteka, MovieRecord, Source, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.FakeRequest
@@ -17,7 +17,7 @@ class CityRoutingSpec extends AnyFlatSpec with Matchers {
   private def buildController(): TestCityControllers = {
     val now    = TestCityControllers.now
     def filmIn(cinema: models.Cinema, title: String, imdb: String) = MovieRecord(
-      imdbId = Some(imdb),
+      imdbId = Some(ImdbId(imdb)),
       data = Map[Source, SourceData](
         cinema -> SourceData(
           title       = Some(title),

@@ -7,7 +7,8 @@ import models.UkRoster
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.common.{GatsbyBoxOfficeClient, ListingFeed}
+import services.cinemas.UnreadLedger.unreadLedger
+import services.cinemas.common.{BoxOfficeTheaterId, GatsbyBoxOfficeClient, ListingFeed}
 
 /**
  * The Waterfront Cinema, Greenock, moved off the retired flicks.co.uk onto its own host of Webedia's box office (theater `X077J`),
@@ -17,7 +18,7 @@ import services.cinemas.common.{GatsbyBoxOfficeClient, ListingFeed}
 class WaterfrontGreenockSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private val origin = "https://www.waterfrontcinema.co.uk"
-  private val client = GatsbyBoxOfficeClient.independent(new FakeHttpFetch("waterfront-greenock"), origin, "X077J",
+  private val client = GatsbyBoxOfficeClient.independent(new FakeHttpFetch("waterfront-greenock"), origin, BoxOfficeTheaterId("X077J"),
     UkRoster("WaterfrontGreenock"), LocalDate.of(2026, 12, 6))
   private val films = client.fetch()
 

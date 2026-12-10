@@ -1,7 +1,8 @@
 package services.identity.measures
 
-import scala.util.Try
 
+import models.ImdbId
+import com.fasterxml.jackson.core.JsonProcessingException
 import play.api.libs.json.{JsValue, Json}
 import services.identity.vocabulary.{FilmCast, ProseWords}
 import services.titles.billing.DecorationWords
@@ -17,12 +18,11 @@ object TmdbFilmRecord {
 
   /** The film and its IMDb id, or `None` when no answer carries a title. A body a recorder
    *  wrapped as `{"text": …}` is unwrapped. */
-  def parse(answers: Seq[JsValue]): Option[(Film, Option[String])] = {
+  def parse(answers: Seq[JsValue]): Option[(Film, Option[ImdbId])] = {
     val docs = unwrapped(answers)
     val main = docs.filter(d => (d \ "title").isDefined)
-    if (main.isEmpty) None
-    else {
-      val localized = main.find(d => (d \ "credits").isDefined).getOrElse(main.head)
+    main.headOption.flatMap { first =>
+      val localized = main.find(d => (d \ "credits").isDefined).getOrElse(first)
       val crew = docs.flatMap(d => (d \ "crew").asOpt[Seq[JsValue]].orElse((d \ "credits" \ "crew").asOpt[Seq[JsValue]]).getOrElse(Nil))
       val directors = clients.TmdbJson.crewNames(crew, DirectorJobs)
       val hasCrew = docs.exists(d => (d \ "crew").isDefined || (d \ "credits" \ "crew").isDefined)
@@ -31,17 +31,17 @@ object TmdbFilmRecord {
       val title = (localized \ "title").as[String]
       val countries = main.flatMap(d => (d \ "production_countries").asOpt[Seq[JsValue]].getOrElse(Nil)
         .flatMap(c => (c \ "iso_3166_1").asOpt[String]) ++ (d \ "origin_country").asOpt[Seq[String]].getOrElse(Nil)).distinct
-      val imdbId = main.flatMap(d => (d \ "imdb_id").asOpt[String]).find(_.nonEmpty)
+      val imdbId = main.flatMap(d => (d \ "imdb_id").asOpt[String]).find(_.nonEmpty).map(ImdbId(_))
       // the localized answer's first: the cut the deployment's market screens, then the other translations' cuts
       val runtimes = TmdbFilmRecord.runtimes(main.flatMap(d => (d \ "runtime").asOpt[Int]))
       Some(Film(
         title             = title,
         originalTitle     = (localized \ "original_title").asOpt[String],
         alternativeTitles = alternatives.distinct.filterNot(_ == title),
-        year              = clients.TmdbJson.releaseYear(localized),
-        runtime           = runtimes.headOption,
+        year              = RecordValues.number(clients.TmdbJson.releaseYear(localized)),
+        runtime           = RecordValues.number(runtimes.headOption),
         directors         = Option.when(hasCrew)(directors),
-        countries         = Option.when(countries.nonEmpty)(countries),
+        countries         = if (countries.isEmpty) None else RecordValues.countriesOf(countries),
         popularity        = main.flatMap(d => (d \ "popularity").asOpt[Double]).headOption,
         imdbNumber        = imdbId.fold(0)(IdentityMeasures.imdbNumber),
         released          = clients.TmdbJson.releaseDate(localized),
@@ -87,18 +87,20 @@ object TmdbFilmRecord {
    *  ([[ProseWords.hashes]]), never the text. */
   val OverviewWords = "overview_words"
 
-  /** The answers, a body a recorder wrapped as `{"text": …}` unwrapped. */
+  /** The answers, a body a recorder wrapped as `{"text": …}` unwrapped; a text that is not JSON (only the parser's own
+   *  refusal, as tools.JsonText reads it -- named here, a tenth type would make this record a data bag) stays wrapped. */
   private def unwrapped(answers: Seq[JsValue]): Seq[JsValue] =
-    answers.map(js => (js \ "text").asOpt[String].flatMap(t => Try(Json.parse(t)).toOption).getOrElse(js))
+    answers.map(js => (js \ "text").asOpt[String].flatMap(text =>
+      try Some(Json.parse(text)) catch { case _: JsonProcessingException => None }).getOrElse(js))
 
-  /** TMDB's `original_language` of the film, off the first answer stating one, interned ([[Film.originalLanguage]]). */
+  /** TMDB's `original_language` of the film, off the first answer stating one, shared ([[RecordValues.language]]). */
   def originalLanguage(answers: Seq[JsValue]): Option[String] =
-    unwrapped(answers).flatMap(d => (d \ "original_language").asOpt[String]).map(_.trim).find(_.nonEmpty).map(_.intern)
+    unwrapped(answers).flatMap(d => (d \ "original_language").asOpt[String]).map(_.trim).find(_.nonEmpty).flatMap(RecordValues.language)
 
   /** TMDB's `genres` of the film, off the first answer stating them, as [[Film.genreBits]]; 0 when none does. */
   def genreBits(answers: Seq[JsValue]): Int =
     unwrapped(answers).flatMap(d => (d \ "genres").asOpt[Seq[JsValue]]).find(_.nonEmpty)
-      .fold(0)(genres => Film.genreBitsOf(genres.flatMap(g => (g \ "id").asOpt[Int])))
+      .fold(0)(genres => Film.genreBitsOf(genres.flatMap(g => (g \ "id").asOpt[Int].map(TmdbGenreId(_)))))
 
   /** How many of a film's cast count as its top-billed: as many as the offline measure read (2026-10-06). */
   val TopBilled = 10

@@ -1,5 +1,7 @@
 package services.auth
 
+import models.UserId
+
 import org.scalatest.OptionValues._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -23,14 +25,14 @@ class AuthExchangeCodesSpec extends AnyFlatSpec with Matchers {
 
   "A minted code" should "redeem to the user it was minted for" in {
     val codes = fixture()
-    codes.redeem(codes.mint("alice@example.com")).value shouldBe "alice@example.com"
+    codes.redeem(codes.mint(UserId("alice@example.com"), Now)).value shouldBe UserId("alice@example.com")
   }
 
   it should "be spent by the first redemption" in {
     val codes = fixture()
-    val code  = codes.mint("alice@example.com")
+    val code  = codes.mint(UserId("alice@example.com"), Now)
 
-    codes.redeem(code).value shouldBe "alice@example.com"
+    codes.redeem(code).value shouldBe UserId("alice@example.com")
     codes.redeem(code)       shouldBe empty
   }
 
@@ -39,21 +41,21 @@ class AuthExchangeCodesSpec extends AnyFlatSpec with Matchers {
   // the attempt spends the code.
   it should "redeem only with the binding it was minted for" in {
     val codes = fixture()
-    val code  = codes.mint("alice@example.com", Some("alices-browser"))
+    val code  = codes.mint(UserId("alice@example.com"), Now, Some("alices-browser"))
 
     codes.redeem(code, Some("another-browser")) shouldBe empty
     codes.redeem(code, Some("alices-browser"))  shouldBe empty
 
-    val fresh = codes.mint("alice@example.com", Some("alices-browser"))
+    val fresh = codes.mint(UserId("alice@example.com"), Now, Some("alices-browser"))
     codes.redeem(fresh)                         shouldBe empty
-    val again = codes.mint("alice@example.com", Some("alices-browser"))
-    codes.redeem(again, Some("alices-browser")).value shouldBe "alice@example.com"
+    val again = codes.mint(UserId("alice@example.com"), Now, Some("alices-browser"))
+    codes.redeem(again, Some("alices-browser")).value shouldBe UserId("alice@example.com")
   }
 
   // The native apps' deep-link codes are unbound; a binding cannot spend one.
   it should "not redeem an unbound code as a bound one" in {
     val codes = fixture()
-    codes.redeem(codes.mint("alice@example.com"), Some("any-browser")) shouldBe empty
+    codes.redeem(codes.mint(UserId("alice@example.com"), Now), Some("any-browser")) shouldBe empty
   }
 
   // A native code minted with a PKCE-style challenge spends only for its
@@ -62,23 +64,23 @@ class AuthExchangeCodesSpec extends AnyFlatSpec with Matchers {
     val codes     = fixture()
     val verifier  = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
     val challenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM" // RFC 7636 appendix B
-    codes.redeem(codes.mint("alice@example.com", challenge = Some(challenge)), verifier = Some(verifier)).value shouldBe "alice@example.com"
-    codes.redeem(codes.mint("alice@example.com", challenge = Some(challenge)))                                 shouldBe empty
-    codes.redeem(codes.mint("alice@example.com", challenge = Some(challenge)), verifier = Some("wrong"))       shouldBe empty
-    codes.redeem(codes.mint("alice@example.com"), verifier = Some(verifier))                                  shouldBe empty
-    codes.redeem(codes.mint("alice@example.com", challenge = Some(challenge)), Some("b"), Some(verifier))     shouldBe empty
+    codes.redeem(codes.mint(UserId("alice@example.com"), Now, challenge = Some(challenge)), verifier = Some(verifier)).value shouldBe UserId("alice@example.com")
+    codes.redeem(codes.mint(UserId("alice@example.com"), Now, challenge = Some(challenge)))                                 shouldBe empty
+    codes.redeem(codes.mint(UserId("alice@example.com"), Now, challenge = Some(challenge)), verifier = Some("wrong"))       shouldBe empty
+    codes.redeem(codes.mint(UserId("alice@example.com"), Now), verifier = Some(verifier))                                  shouldBe empty
+    codes.redeem(codes.mint(UserId("alice@example.com"), Now, challenge = Some(challenge)), Some("b"), Some(verifier))     shouldBe empty
   }
 
   // Two mints must never collide — one visitor's handoff cannot be redeemable
   // by another's code.
   it should "be unique per mint, even for the same user" in {
     val codes = fixture()
-    val first  = codes.mint("alice@example.com")
-    val second = codes.mint("alice@example.com")
+    val first  = codes.mint(UserId("alice@example.com"), Now)
+    val second = codes.mint(UserId("alice@example.com"), Now)
 
     first should not be second
-    codes.redeem(first).value  shouldBe "alice@example.com"
-    codes.redeem(second).value shouldBe "alice@example.com"
+    codes.redeem(first).value  shouldBe UserId("alice@example.com")
+    codes.redeem(second).value shouldBe UserId("alice@example.com")
   }
 
   "A code nobody minted" should "redeem to nothing" in {
@@ -89,22 +91,21 @@ class AuthExchangeCodesSpec extends AnyFlatSpec with Matchers {
   // A code is spent by the redirect that carries it, so the budget is one HTTP
   // hop and a slow phone — not a browser tab someone comes back to tomorrow.
 
-  "A code inside the TTL" should "still redeem at the last moment" in {
+  /** Whom a code minted for Alice redeems to once `elapsed` has passed. */
+  private def redeemedAfter(elapsed: java.time.Duration): Option[UserId] = {
     val clock = new tools.MutableClock(Now)
-    val codes = new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(clock), clock)
-    val code  = codes.mint("alice@example.com")
+    val codes = fixture(clock)
+    val code  = codes.mint(UserId("alice@example.com"), Now)
+    clock.setTo(Now.plus(elapsed))
+    codes.redeem(code)
+  }
 
-    clock.setTo(Now.plus(AuthExchangeCodes.Ttl))
-    codes.redeem(code).value shouldBe "alice@example.com"
+  "A code inside the TTL" should "still redeem at the last moment" in {
+    redeemedAfter(AuthExchangeCodes.Ttl).value shouldBe UserId("alice@example.com")
   }
 
   "A code past the TTL" should "redeem to nothing" in {
-    val clock = new tools.MutableClock(Now)
-    val codes = new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(clock), clock)
-    val code  = codes.mint("alice@example.com")
-
-    clock.setTo(Now.plus(AuthExchangeCodes.Ttl).plusSeconds(1))
-    codes.redeem(code) shouldBe empty
+    redeemedAfter(AuthExchangeCodes.Ttl.plusSeconds(1)) shouldBe empty
   }
 
   // Removed, not merely refused: an expired code is spent either way, and
@@ -115,7 +116,7 @@ class AuthExchangeCodesSpec extends AnyFlatSpec with Matchers {
     val clock = new tools.MutableClock(Now)
     val store = new InMemoryAuthExchangeCodeStore(clock)
     val codes = new AuthExchangeCodes(store, clock)
-    val code  = codes.mint("alice@example.com")
+    val code  = codes.mint(UserId("alice@example.com"), Now)
     store.size shouldBe 1
 
     clock.setTo(Now.plus(AuthExchangeCodes.Ttl).plusSeconds(1))

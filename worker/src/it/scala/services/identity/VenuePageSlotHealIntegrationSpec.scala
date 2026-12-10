@@ -1,5 +1,6 @@
 package services.identity
 
+import _root_.integration.MongoMovieStores
 import models.FilmId
 
 import services.identityvenuepages.{IndexedVenuePageFacts, VenuePageIndex}, services.tmdb.FiledAnswerFeed
@@ -9,7 +10,6 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.common.{DetailEnricher, FilmDetail}
 import modules.moviestore.{MongoMovies, MovieStoreSources}
-import services.movies.{MongoScreeningsRepository, MongoSlotsRepository}
 import services.venuepages.{MongoVenuePageStore, VenuePage, VenuePageKey}
 
 import java.time.{Clock, Instant, LocalDateTime, ZoneOffset}
@@ -48,8 +48,8 @@ class VenuePageSlotHealIntegrationSpec extends AnyFlatSpec with Matchers with to
         MovieStoreSources(
           Some(db),
           clock,
-          screenings = Some(new MongoScreeningsRepository(Some(db), clock = clock, stopwatch = _root_.tools.Stopwatch.System)),
-          slots = Some(new MongoSlotsRepository(Some(db), clock = clock, stopwatch = _root_.tools.Stopwatch.System)),
+          screenings = Some(MongoMovieStores.screenings(db)),
+          slots = Some(MongoMovieStores.slots(db)),
           normalizer = ProjectionWorld.normalizer,
           stopwatch = _root_.tools.Stopwatch.System))
       val pages = new MongoVenuePageStore(db)

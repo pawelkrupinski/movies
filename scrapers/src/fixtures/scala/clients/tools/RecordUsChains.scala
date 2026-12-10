@@ -1,8 +1,8 @@
 package clients.tools
 
 import models.UsRoster
-import services.cinemas.common.GatsbyBoxOfficeClient
-import services.cinemas.us.AlamoDrafthouseClient
+import services.cinemas.common.{BoxOfficeTheaterId, GatsbyBoxOfficeClient, ListingLedger, ListingReads}
+import services.cinemas.us.{AlamoDrafthouseClient, AlamoVenueSlug}
 import tools.RealHttpFetch
 
 import java.time.{LocalDate, ZoneId}
@@ -42,16 +42,15 @@ object RecordUsChains {
     // one shadows), which the venue did not list when captured.
     val alamoFetch = new RecordingHttpFetch("alamo-drafthouse", new RealHttpFetch())
     val alamo = new AlamoDrafthouseClient(alamoFetch, alamoFetch,
-      "lakeline", cinema("Alamo Drafthouse Lakeline"), today = today)
-    val alamoFilms = alamo.fetch()
-    report("Alamo Lakeline", alamoFilms)
+      AlamoVenueSlug("lakeline"), cinema("Alamo Drafthouse Lakeline"), today = today)
+    val alamoFilms = report("Alamo Lakeline", alamo.fetch())
     (alamoFilms.flatMap(_.filmUrl) :+ s"${AlamoDrafthouseClient.BaseUrl}/show/last-shot").foreach(alamo.fetchFilmDetail)
 
     // Showcase US — Legacy Place (Dedham MA), the deepest-horizon venue of the 13.
     val showcase = new GatsbyBoxOfficeClient(
       new RecordingHttpFetch("showcase-us", new RealHttpFetch()),
-      GatsbyBoxOfficeClient.ShowcaseUsBaseUrl, "X0C11", cinema("Showcase Legacy Place Dedham"),
-      timeZone = "America/New_York",
+      GatsbyBoxOfficeClient.ShowcaseUsBaseUrl, BoxOfficeTheaterId("X0C11"), cinema("Showcase Legacy Place Dedham"),
+      timeZone = java.time.ZoneId.of("America/New_York"),
       venuePath = Some("/theaters/x0c11-showcase-cinema-de-lux-legacy-place"),
       today = today)
     report("Showcase Legacy Place", showcase.fetch())
@@ -61,8 +60,8 @@ object RecordUsChains {
     // widest margin (32 advertised days against 27).
     val landmark = new GatsbyBoxOfficeClient(
       new RecordingHttpFetch("landmark", new RealHttpFetch()),
-      GatsbyBoxOfficeClient.LandmarkBaseUrl, "X00CW", cinema("Landmark Nuart Theatre"),
-      timeZone = "America/Los_Angeles",
+      GatsbyBoxOfficeClient.LandmarkBaseUrl, BoxOfficeTheaterId("X00CW"), cinema("Landmark Nuart Theatre"),
+      timeZone = java.time.ZoneId.of("America/Los_Angeles"),
       venuePath = Some("/theaters/x00cw-landmark-nuart-theatre-west-los-angeles"),
       today = today)
     report("Landmark Nuart", landmark.fetch())
@@ -79,21 +78,25 @@ object RecordUsChains {
     val idleDay = LocalDate.of(2029, 1, 1)
     val showcaseIdle = new GatsbyBoxOfficeClient(
       new RecordingHttpFetch("showcase-us", new RealHttpFetch()),
-      GatsbyBoxOfficeClient.ShowcaseUsBaseUrl, "X0C11", cinema("Showcase Legacy Place Dedham"),
-      timeZone = "America/New_York", today = idleDay)
+      GatsbyBoxOfficeClient.ShowcaseUsBaseUrl, BoxOfficeTheaterId("X0C11"), cinema("Showcase Legacy Place Dedham"),
+      timeZone = java.time.ZoneId.of("America/New_York"), today = idleDay)
     report("Showcase (idle window)", showcaseIdle.fetch())
 
     val landmarkIdle = new GatsbyBoxOfficeClient(
       new RecordingHttpFetch("landmark", new RealHttpFetch()),
-      GatsbyBoxOfficeClient.LandmarkBaseUrl, "X00CW", cinema("Landmark Nuart Theatre"),
-      timeZone = "America/Los_Angeles", today = idleDay)
+      GatsbyBoxOfficeClient.LandmarkBaseUrl, BoxOfficeTheaterId("X00CW"), cinema("Landmark Nuart Theatre"),
+      timeZone = java.time.ZoneId.of("America/Los_Angeles"), today = idleDay)
     report("Landmark (idle window)", landmarkIdle.fetch())
   }
 
-  private def report(label: String, films: Seq[models.CinemaMovie]): Unit = {
+  /** The scrape's films, counted, and how many of its pages failed: a recording with a page missing is no recording. */
+  private def report(label: String, scrape: ListingLedger ?=> Seq[models.CinemaMovie]): Seq[models.CinemaMovie] = {
+    val (films, reads) = ListingReads.during(scrape)
     val showtimes = films.flatMap(_.showtimes)
     val days      = showtimes.map(_.dateTime.toLocalDate).distinct.sorted
+    val pages     = if (reads.complete) "" else s", ${reads.failed.size} PAGE(S) FAILED -- do not keep this recording"
     println(f"$label%-24s ${films.size}%3d films, ${showtimes.size}%5d showtimes, " +
-      f"${days.size}%3d days ${days.headOption.getOrElse("-")} .. ${days.lastOption.getOrElse("-")}")
+      f"${days.size}%3d days ${days.headOption.getOrElse("-")} .. ${days.lastOption.getOrElse("-")}$pages")
+    films
   }
 }

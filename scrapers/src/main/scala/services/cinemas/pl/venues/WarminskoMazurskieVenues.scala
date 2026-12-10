@@ -14,7 +14,7 @@ object WarminskoMazurskieVenues {
       // internal cinema id — verified to return non-empty seances), Bilety24Client
       // (a bilety24.pl venue), or NoveKinoClient.
       helios(HeliosVenues.Olsztyn),
-      multikino("0036", MultikinoOlsztyn),
+      multikino(MultikinoCinemaId("0036"), MultikinoOlsztyn),
       own(kit => new KinoAwangarda2Client(kit.http, kit.today)),
     )
 
@@ -32,13 +32,13 @@ object WarminskoMazurskieVenues {
   /** The Polish venues wired near Elblag: see [[PolishVenueRegistry]]. */
   object ElblagVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      multikino("0037", MultikinoElblag),
-      cinemaCity("1099", CinemaCityElblag),
+      multikino(MultikinoCinemaId("0037"), MultikinoElblag),
+      cinemaCity(CinemaCityId("1099"), CinemaCityElblag),
     )
 
     override val filmwebCatchment: Seq[PolishVenue] = Seq(
       helios(HeliosVenues.Tczew),
-      filmweb(2352, KinoBaszta),
+      filmweb(FilmwebCinemaId(2352), KinoBaszta),
       msi(KinoPowisle, "https://kinosztumbilety.pl"),
       biletyna(KinoZulawskiOsrodekKultury, "https://biletyna.pl/Nowy-Dwor-Gdanski/Zulawski-Osrodek-Kultury"),
       own(kit => new KinoSwiatowidElblagClient(kit.http, KinoSwiatowidElblag, kit.today)),

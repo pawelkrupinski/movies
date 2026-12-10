@@ -5,7 +5,6 @@ import java.util.Locale
 
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -106,7 +105,7 @@ class KinoZakClient(http: HttpFetch, override val cinema: Cinema,
     Jsoup.parse(html).select("a.box[href*=~z]").asScala.toSeq.flatMap { box =>
       val href  = box.attr("href")
       val title = Option(box.selectFirst("h2")).map(_.text.trim).filter(_.nonEmpty)
-      val days  = box.select("span.day").asScala.toSeq.flatMap(d => Try(d.text.trim.toInt).toOption)
+      val days  = box.select("span.day").asScala.toSeq.flatMap(d => d.text.trim.toIntOption)
       // Month tokens excluding the "Od"/"Do" range labels (which use the same
       // `span.month` class). Take the first — single cards have one month, and
       // multi-day cards resolve their real month off the detail page anyway.

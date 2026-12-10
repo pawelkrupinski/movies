@@ -87,12 +87,11 @@ object RatingCadence {
   val PremiereLeadDays: Int = 1
   val PremiereTailDays: Int = 7
 
-  /** [[intervalFor]], capped at [[PremiereInterval]] while `awaitingFirstRating` — the
-   *  film is around its release and this source has no rating yet. A film already
-   *  faster keeps its own interval; once a rating appears the flag drops and the
-   *  normal backoff resumes. */
-  def intervalFor(stats: Option[RatingChangeStats], awaitingFirstRating: Boolean): FiniteDuration =
-    if (awaitingFirstRating) intervalFor(stats).min(PremiereInterval) else intervalFor(stats)
+  /** [[intervalFor]], capped at [[PremiereInterval]] — for a film around its release whose
+   *  source has no rating yet. A film already faster keeps its own interval; once a rating
+   *  appears the caller goes back to [[intervalFor]] and the normal backoff resumes. */
+  def intervalAwaitingFirstRating(stats: Option[RatingChangeStats]): FiniteDuration =
+    intervalFor(stats).min(PremiereInterval)
 
   /** Is `today` within [release − [[PremiereLeadDays]], release + [[PremiereTailDays]]], inclusive? */
   def aroundPremiere(release: LocalDate, today: LocalDate): Boolean =

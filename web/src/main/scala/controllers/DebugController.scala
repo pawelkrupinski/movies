@@ -44,7 +44,7 @@ class DebugController(cc: ControllerComponents,
       // The debug table is the global corpus; the only thing the view needs a
       // city for is the /movie fallback link on a row with no live showtimes
       // anywhere — give it the default city for that edge case.
-      implicit val c: City = City.all.head
+      implicit val c: City = models.Poznan
       // Which country's corpus to show (the boot country unless a Dev-only
       // ?country= switch selected another). `stack` binds every debug read below
       // to that country's Mongo db.

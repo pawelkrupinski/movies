@@ -16,11 +16,11 @@ final class ProjectionDrift(normalizer: TitleNormalizer, metrics: IdentityProjec
   def apply(moved: ProjectionScope, freed: Set[String], index: ProjectionIndex, tick: ProjectionTick,
             stored: Seq[StoredMovieRecord]): Unit = tick.plan.foreach { plan =>
     val scope  = closed(moved, freed, index, plan)
-    val before = stored.iterator.filter(r => !scope.films(r.id.value)).map(r => r.id -> r).toMap
-    val missed = tick.changed.filterNot(ProjectionDrift.inside(scope, _)).map(f => f.id.value -> before.get(f.id).fold("new")(movedFrom(_, f))) ++
-      plan.retired.map(_.value).filterNot(scope.films).map(_ -> "retired")
+    val before = stored.iterator.filter(r => !scope.films(r.id)).map(r => r.id -> r).toMap
+    val missed = tick.changed.filterNot(ProjectionDrift.inside(scope, _)).map(f => f.id -> before.get(f.id).fold("new")(movedFrom(_, f))) ++
+      plan.retired.filterNot(scope.films).map(_ -> "retired")
     metrics.drifted(missed.size)
-    if (missed.nonEmpty) logger.warn(s"identity projection drift: the whole projection changed ${missed.size} film(s) the scoped one " +
+    if (missed.nonEmpty) logger.error(s"identity projection drift: the whole projection changed ${missed.size} film(s) the scoped one " +
       s"would have left: ${missed.sortBy(_._1).take(20).map { case (id, what) => s"$id ($what)" }.mkString(", ")}")
   }
 
@@ -42,7 +42,7 @@ final class ProjectionDrift(normalizer: TitleNormalizer, metrics: IdentityProjec
 
 private[services] object ProjectionDrift {
   /** Is `film` inside `scope`: one of its films, or holding one of its listings? */
-  private def inside(scope: ProjectionScope, film: ProjectedFilm): Boolean = scope.films(film.id.value) || film.members.exists(scope.listings)
+  private def inside(scope: ProjectionScope, film: ProjectedFilm): Boolean = scope.films(film.id) || film.members.exists(scope.listings)
 
   /** What of a film moved from `was` to `now`, briefly: its own fields (by name), and the sources whose slots differ
    *  ([[LeanRecords.slotsEqual]]), the first few named, else its key — what a drift line names each film it missed by. */

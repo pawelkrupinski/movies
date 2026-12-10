@@ -5,16 +5,16 @@ import org.jsoup.Jsoup
 import clients.tools.{FakeHttpFetch, FixtureFile}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoMuzaClient
 
 import java.time.LocalDateTime
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-class KinoMuzaClientSpec extends AnyFlatSpec with Matchers {
+class KinoMuzaClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new KinoMuzaClient(new FakeHttpFetch("kino-muza"), titles = titleNormalizer, today = _root_.tools.SpecClock.PinnedDay)
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   // ── Totals ────────────────────────────────────────────────────────────────
 

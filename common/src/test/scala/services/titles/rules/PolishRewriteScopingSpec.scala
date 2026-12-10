@@ -90,7 +90,7 @@ class PolishRewriteScopingSpec extends AnyFlatSpec with Matchers {
   // fix is the live example. Forcing a country onto every per-venue typo fix
   // would be noise, not safety.
   "a per-cinema word rewrite" should "stay valid without declaring countries" in {
-    TitleRule("test-per-cinema-rewrite", RuleScope.PerCinema, Some("farys"),
+    TitleRule("test-per-cinema-rewrite", RuleScope.PerCinema, Some(TitleRuleKey("farys")),
       """(?iu)^Tot Story$""", "Toy Story 5", applyAll = false, order = 0)
       .countryScopeValid shouldBe true
   }

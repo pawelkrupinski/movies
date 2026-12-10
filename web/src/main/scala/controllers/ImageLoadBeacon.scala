@@ -17,10 +17,12 @@ final class ImageLoadBeacon(monitor: UptimeRecorder) {
     events.take(ImageLoadBeacon.MaxEventsPerBeacon).foreach(recordOne)
 
   private def recordOne(e: JsObject): Unit =
-    ImageLoadBeacon.recordings(e, imageOrigins.label(ImageLoadBeacon.hostOf(e))).foreach {
-      case ImageLoadBeacon.Recording.Succeeded(service)      => monitor.recordSuccess(service)
-      case ImageLoadBeacon.Recording.Failed(service, error)  => monitor.recordFailure(service, error)
-    }
+    ImageLoadBeacon.recordings(e, imageOrigins.label(ImageLoadBeacon.hostOf(e))).foreach(recorded)
+
+  private def recorded(recording: ImageLoadBeacon.Recording): Unit = recording match {
+    case ImageLoadBeacon.Recording.Succeeded(service)     => monitor.recordSuccess(service)
+    case ImageLoadBeacon.Recording.Failed(service, error) => monitor.recordFailure(service, error)
+  }
 }
 
 object ImageLoadBeacon {

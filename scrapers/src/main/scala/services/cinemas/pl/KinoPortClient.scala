@@ -4,7 +4,6 @@ import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -13,7 +12,7 @@ import play.api.libs.json.{JsValue, Json}
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, SingleSiteScraper}
 import services.cinemas.common.{SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * KinoPort — the art-house screen run by GCSW (Gdańskie Centrum Sztuki
@@ -231,7 +230,7 @@ object KinoPortClient {
           // BACKWARDS is a December→January wrap, so roll the year.
           if (previousMonth.exists(_ > month)) year += 1
           previousMonth = Some(month)
-          day = Try(LocalDate.of(year, month, d.toInt)).toOption
+          day = TimeValue.of(LocalDate.of(year, month, d.toInt))
         case _ if element.tagName == "h3" || element.tagName == "h4" =>
           // A month header with an explicit year re-anchors the calendar; reset
           // the rollover tracker so "Styczeń 2027" after a December day isn't

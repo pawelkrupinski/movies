@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.reflect.ClassTag
@@ -44,7 +46,7 @@ import tools.ChangeStreamCallback
 final class SideCollectionWatch[Dto: ClassTag](
   name:        String,
   collection:  MongoCollection[Dto],
-  filmIdOf:    Dto => String,
+  filmIdOf:    Dto => FilmId,
   resumeToken: ChangeStreamResumeToken,
   metrics:     SideCollectionChangeMetrics,
   // Where a row the codec refuses is counted, under this collection's `name`.
@@ -58,19 +60,19 @@ final class SideCollectionWatch[Dto: ClassTag](
 
   /** Open the cursor; the handle stops reopening, persists the final position and
    *  unsubscribes. */
-  def watch(onChange: (String, () => Unit) => Unit, demand: ChangeStreamDemand): AutoCloseable = {
+  def watch(onChange: (SideRowId, () => Unit) => Unit, demand: ChangeStreamDemand): AutoCloseable = {
     val cursor = new Cursor(onChange, demand)
     cursor.open()
     new AutoCloseable { override def close(): Unit = cursor.close() }
   }
 
   /** One watch's cursor, reopened on its backoff for as long as the watch lasts. */
-  private final class Cursor(onChange: (String, () => Unit) => Unit, demand: ChangeStreamDemand) {
+  private final class Cursor(onChange: (SideRowId, () => Unit) => Unit, demand: ChangeStreamDemand) {
     private val decoder = ChangeEventDecoder.of[Dto](name, collection.codecRegistry, decodeFailures, stopwatch)
     // The events this cursor has delivered and not yet had applied: the position moves only past
     // a contiguous run of applied ones — see [[ChangeStreamResumeToken.acknowledgements]].
     private val acknowledge = resumeToken.acknowledgements()
-    private val subRef = new AtomicReference[Subscription]()
+    private val subRef = new AtomicReference[Option[Subscription]](None)
     // A terminal error is the END of a cursor — the driver never brings it back, and unlike
     // the movies stream there is not even a later registration to re-open this one. Without
     // this driver a single blip left every change on the collection unseen until the process
@@ -93,7 +95,7 @@ final class SideCollectionWatch[Dto: ClassTag](
         case ChangeStreamResumeToken.Position.At(resumeFrom) =>
           resumeFrom.fold(base)(t => base.resumeAfter(Document(t)))
             .subscribe(new Observer[ChangeStreamDocument[BsonDocument]] {
-              override def onSubscribe(s: Subscription): Unit = { subRef.set(s); demand.opened(s) }
+              override def onSubscribe(s: Subscription): Unit = { subRef.set(Some(s)); demand.opened(s) }
               override def onNext(change: ChangeStreamDocument[BsonDocument]): Unit = deliver(change)
               override def onError(e: Throwable): Unit = { resumeToken.onCursorError(name, e, logger); ended() }
               override def onComplete(): Unit = ended()
@@ -105,12 +107,12 @@ final class SideCollectionWatch[Dto: ClassTag](
 
     def close(): Unit = {
       reopen.close()
-      resumeToken.save(force = true) // final position synchronously so the next process resumes here
+      resumeToken.save(ResumeTokenSave.Now) // final position synchronously so the next process resumes here
       demand.closed()
-      Option(subRef.get()).foreach(_.unsubscribe())
+      subRef.get().foreach(_.unsubscribe())
     }
 
-    private def ended(): Unit = { subRef.set(null); demand.closed(); reopen.failed() }
+    private def ended(): Unit = { subRef.set(None); demand.closed(); reopen.failed() }
 
     /** One delivered event, handed to the caller by the row it names. */
     private def deliver(change: ChangeStreamDocument[BsonDocument]): Unit = {
@@ -129,7 +131,7 @@ final class SideCollectionWatch[Dto: ClassTag](
         // The event stays unacknowledged (a restart replays it) and its demand slot unreleased, since
         // `onChange` may have queued it before throwing and releasing here too would release it twice;
         // it throws only as the apply executor shuts down.
-        case Some(id) => ChangeStreamCallback.guarded(e => logger.warn(s"$name watch onChange($id) failed: $e", e))(onChange(id, applied))
+        case Some(id) => ChangeStreamCallback.guarded(e => logger.error(s"$name watch onChange($id) failed: $e", e))(onChange(id, applied))
         // Nothing to hand the caller, so nothing will release this event's demand but us —
         // left unreleased, every skipped event narrowed the window until the cursor stalled.
         // Acknowledged at once: there is nothing to apply, and an event never acknowledged
@@ -141,16 +143,16 @@ final class SideCollectionWatch[Dto: ClassTag](
     /** The row an event names: its own `_id` (`filmId␟slotKey`) when the event carries it, so the
      *  caller knows WHICH of the film's rows moved, not only which film; else the film id alone;
      *  None for a row the codec refused (counted and logged by the decoder). */
-    private def rowIdOf(change: ChangeStreamDocument[BsonDocument]): Option[String] = {
+    private def rowIdOf(change: ChangeStreamDocument[BsonDocument]): Option[SideRowId] = {
       val documentId = ChangeEventDecoder.documentIdOf(change)
       val filmId = decoder.postImage(change) match {
         case ChangeEventDecoder.PostImage.Present(row) => Some(filmIdOf(row))
-        case ChangeEventDecoder.PostImage.Absent       => documentId.map(SlotKeyed.filmIdOf) // a delete carries no post-image — split the _id
+        case ChangeEventDecoder.PostImage.Absent       => documentId.map(id => SlotKeyed.filmIdOf(SideRowId(id))) // a delete carries no post-image — split the _id
         case ChangeEventDecoder.PostImage.Undecodable  => None
       }
       filmId.map(fid => Option(change.getDocumentKey).flatMap(k => Option(k.get("_id")))
-        .collect { case v if v.isString && SlotKeyed.filmIdOf(v.asString.getValue) == fid => v.asString.getValue }
-        .getOrElse(fid))
+        .filter(_.isString).map(id => SideRowId(id.asString.getValue)).filter(SlotKeyed.filmIdOf(_) == fid)
+        .getOrElse(SideRowId(fid.value)))
     }
   }
 }

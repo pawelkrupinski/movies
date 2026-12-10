@@ -2,7 +2,7 @@ package services.readmodel
 
 import scala.collection.mutable
 
-import models.ResolvedMovie
+import models.{CardId, FilmId, ResolvedMovie, ScreeningId}
 
 /**
  * What this process knows it has written to the read model, per card, per screenings row and per source row: the
@@ -20,7 +20,7 @@ private[readmodel] final class ProjectionMemo {
   // (astronomically rare) would skip one genuine write, leaving a stale doc until the
   // row's next real change re-projects it — self-healing, never permanently wrong.
   // Per card: a hash per PART of what was last written, so a rewrite can name what moved.
-  val lastMovie      = mutable.Map.empty[String, CardHash]
+  val lastMovie      = mutable.Map.empty[CardId, CardHash]
   // Per SOURCE ROW: the metadata hash at which a heal looked and found nothing to write, and
   // the venues it found to be phantoms.
   // The venue check reads SLOTS ONLY (the sweep must not pull the whole screenings
@@ -33,11 +33,11 @@ private[readmodel] final class ProjectionMemo {
   // change. Not on every projection of the row: a showtime moving at its other venue, or the
   // catch-up re-projecting a row the cursor was late with, leaves a spent slot spent, and
   // wiping the note there re-asked 13 Polish rows on a sweep over an unchanged corpus.
-  val healedClean    = mutable.Map.empty[String, (Int, Set[String])]
+  val healedClean    = mutable.Map.empty[FilmId, (Int, Set[ScreeningId])]
   // Per SOURCE ROW: the card ids its last projection produced. What lets a re-projection
   // retire the variant card a vanished listing no longer earns, and a delete event retire
   // every card of a row that was merged away — so the prune finds nothing (the rule).
-  val lastCardsByRow = mutable.Map.empty[String, Set[String]]
+  val lastCardsByRow = mutable.Map.empty[FilmId, Set[CardId]]
   // Per card: what was last written for each of its screenings rows — see [[WrittenScreening]].
   val lastScreenings = new ScreeningMemo
   // Metadata-reuse cache (optimisation #1): per SOURCE ROW (keyed by the anchor
@@ -50,10 +50,10 @@ private[readmodel] final class ProjectionMemo {
   // enrich churn spends its CPU on. Unlike `lastMovie`/`lastScreenings` (which hold a few
   // bytes per doc) this holds the ResolvedMovie object graph resident — but only for rows
   // actually projected, ~corpus-sized (few MB on the 320m heap), and evicted on prune.
-  val lastMetadata   = mutable.Map.empty[String, (Int, Seq[ResolvedMovie])]
+  val lastMetadata   = mutable.Map.empty[FilmId, (Int, Seq[ResolvedMovie])]
   // Each projected row's display-title groups and the card each files its venues under, from its last
   // projection: what lets a venue apply place a venue without the rest of the film. A few entries a row.
-  val lastGroups     = mutable.Map.empty[String, RowGroups]
+  val lastGroups     = mutable.Map.empty[FilmId, RowGroups]
   // Whether the boot seed has run: [[learnFrom]] vouches venue rows against it.
   val seeded = new java.util.concurrent.atomic.AtomicBoolean(false)
   // The memo's one writer: every reader and writer of it runs its work here, one task at a time, no monitor held --
@@ -65,14 +65,14 @@ private[readmodel] final class ProjectionMemo {
 
   /** Whether the read model serves card `id`: this process wrote it with screenings (or seeded it
    *  so — `lastMovie` and `lastScreenings` are seeded from the read model). Run on its `writer`. */
-  def served(id: String): Boolean = lastMovie.contains(id) && lastScreenings.holdsAny(id)
+  def served(id: CardId): Boolean = lastMovie.contains(id) && lastScreenings.holdsAny(id)
 
   /** The venues a heal found to be phantoms of this row, while its metadata is what it was. */
-  def phantomsOf(rowId: String, metadataHash: Int): Set[String] =
+  def phantomsOf(rowId: FilmId, metadataHash: Int): Set[ScreeningId] =
     healedClean.get(rowId).collect { case (hash, phantoms) if hash == metadataHash => phantoms }.getOrElse(Set.empty)
 
   /** Keep only the source rows `live` names (the prune's eviction of rows gone). Run on its `writer`. */
-  def retainRows(live: String => Boolean): Unit = {
+  def retainRows(live: FilmId => Boolean): Unit = {
     lastMetadata.filterInPlace((rowKey, _) => live(rowKey))
     lastCardsByRow.filterInPlace((rowKey, _) => live(rowKey))
     healedClean.filterInPlace((rowKey, _) => live(rowKey))
@@ -87,7 +87,7 @@ private[readmodel] final class ProjectionMemo {
    *  half an hour, 2026-10-01). A venue row whose content differs is drift and stays unvouched — a
    *  change at its card is re-read whole, and the content check rewrites it. A row the stream has
    *  projected meanwhile is left alone: it knows better. Run on its `writer`. */
-  def learnFrom(rowId: String, lesson: Lesson): Unit = if (!lastGroups.contains(rowId)) {
+  def learnFrom(rowId: FilmId, lesson: Lesson): Unit = if (!lastGroups.contains(rowId)) {
     lesson.cards.foreach { case (card, venues) =>
       val vouched = venues.flatMap { venue =>
         lastScreenings.get(card, venue.id).filter(row => row.input.isEmpty && row.output == venue.output)

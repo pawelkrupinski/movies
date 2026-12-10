@@ -4,15 +4,15 @@ import org.scalatest.matchers.should.Matchers
 import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import models.{KinoCytadela, Showtime}
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.CytadelaClient
 
 import java.time.LocalDateTime
 
-class CytadelaClientSpec extends AnyFlatSpec with Matchers {
+class CytadelaClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new CytadelaClient(new FakeHttpFetch("kino-cytadela"))
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   "CytadelaClient.fetch" should "return 9 films and 10 showtimes from /repertuar" in {
     results.size shouldBe 9

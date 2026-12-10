@@ -137,14 +137,15 @@ abstract class CountryConvergenceBehaviour(
   /** Reported ONCE, by whichever of the shared boot and the order-independence replays gets there first. */
   private val provenanceReported = new java.util.concurrent.atomic.AtomicBoolean(false)
 
+  /** `markdown` as a paragraph of the CI job's summary page, where there is one. */
+  private def appendToStepSummary(markdown: String): Unit =
+    harness.stepSummaryFile.foreach(summary => Try(java.nio.file.Files.writeString(summary.value, markdown + "\n\n",
+      java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND)))
+
   private def reportCorpusProvenance(): Unit =
     corpusProvenance.get.filter(_ => provenanceReported.compareAndSet(false, true)).map(_.join()).foreach { provenance =>
       info(s"${country.displayName}: ${provenance.verdict}")
-      harness.stepSummaryFile.foreach { summary =>
-        Try(java.nio.file.Files.writeString(summary.value,
-          provenance.markdown(corpusKey) + "\n\n",
-          java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND))
-      }
+      appendToStepSummary(provenance.markdown(corpusKey))
     }
 
   /** A hermetic leg replays a tree the PIPELINE recorded. The model's own identity lookups are in it, but
@@ -162,8 +163,7 @@ abstract class CountryConvergenceBehaviour(
       val report = s"${country.displayName} (identity model): enrichment the pipeline's tree does not hold, " +
         s"so these films went unrated here —\n${m.report(fixtureDirectory)}"
       println(report)
-      harness.stepSummaryFile.foreach(summary => Try(java.nio.file.Files.writeString(summary.value,
-        s"```\n$report\n```\n\n", java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND)))
+      appendToStepSummary(s"```\n$report\n```")
     }
     // What this leg asked each external service, for the job summary and Prometheus (scripts/ci/ci_http_calls.py).
     Try(tools.CiHttpCalls.write())
@@ -1538,7 +1538,7 @@ abstract class CountryConvergenceBehaviour(
       val (w, _) = shared
       val normalizer = w.movieCache.normalizer
       val rows       = w.movieRepository.findAll()
-      val live       = rows.map(r => r.id.value).toSet
+      val live       = rows.map(r => r.id).toSet
       val slotRows   = w.slotsRepository.findAll()
       val screenRows = w.screeningsRepository.findAll()
 
@@ -1690,8 +1690,7 @@ abstract class CountryConvergenceBehaviour(
         val report = s"${country.displayName}: ${enforced.reported.size} served-output finding(s) over the recorded corpus — fix the " +
           s"stage that produced the value, or allowlist the card in ServedOutputAllowlist with why:\n${enforced.reported.mkString("\n")}"
         info(report)
-        harness.stepSummaryFile.foreach(summary => Try(java.nio.file.Files.writeString(summary.value,
-          s"```\n$report\n```\n\n", java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND)))
+        appendToStepSummary(s"```\n$report\n```")
       }
       enforced.failures shouldBe empty
     }
@@ -1774,7 +1773,7 @@ abstract class CountryConvergenceBehaviour(
           // as a degraded scrape keeps its slot on purpose, and proves nothing here.
           val held = fs.map(_.showtimes.size).sum
           def healthyWithout(cm: CinemaMovie): Boolean =
-            !ScrapeHealth.looksPartial(today.getOrElse(c, Nil).size, fs.size - 1, listingIsComplete = true) &&
+            !ScrapeHealth.looksPartial(today.getOrElse(c, Nil).size, fs.size - 1) &&
               ScrapeHealth.depth(held, held - cm.showtimes.size, consecutiveRejections = 0) == ScrapeHealth.Depth.Healthy
           fs.filter(_.showtimes.nonEmpty).sortBy(_.movie.title).iterator.filter(healthyWithout).flatMap(cm =>
             holderOf.get((c, keyOf(c, cm)))

@@ -4,6 +4,7 @@ import models.StringPool
 
 import models.{ArchivedScrape, Cinema, CinemaMovie, Country, SourceData, VenueClock}
 import services.cinemas.CinemaScraperCatalog
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{CinemaScraper, DetailEnricher}
 import services.movies.{CinemaSlotBuilder, ScrapeListing, ScreeningTokens}
 import services.titles.TitleNormalizer

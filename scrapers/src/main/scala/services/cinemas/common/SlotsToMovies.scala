@@ -2,6 +2,8 @@ package services.cinemas.common
 
 import java.time.LocalDateTime
 
+import scala.collection.immutable
+
 import models.*
 
 /** One screening as a plain listing scraper reads it: a cleaned film title, its time, and
@@ -86,6 +88,14 @@ private[cinemas] final case class CreditedScreening(
   * @tparam K the grouping key: one film per distinct key. */
 private[cinemas] object SlotsToMovies {
 
+  /** One film's slots as a fold hands them to its builder: the slots `groupBy` put under one key, so there is always a
+    * [[first]] (encounter order kept); every other use is the plain sequence. */
+  final class SlotGroup[+S](val first: S, val rest: List[S]) extends immutable.AbstractSeq[S] {
+    override def length: Int = rest.length + 1
+    override def apply(index: Int): S = if (index == 0) first else rest(index - 1)
+    override def iterator: Iterator[S] = Iterator.single(first) ++ rest.iterator
+  }
+
   /** The dedup key most scrapers use: a screening is the same showing iff it
     * has the same wall-clock time AND the same booking link. */
   def byTimeAndBooking(showtime: Showtime): Any = (showtime.dateTime, showtime.bookingUrl)
@@ -141,7 +151,7 @@ private[cinemas] object SlotsToMovies {
     showtimeOf: S => Showtime,
     distinctBy: Showtime => Any = byTimeAndBooking,
     order:      MovieOrder[K] = MovieOrder.byTitle[K]
-  )(buildMovie: (K, Seq[S], Seq[Showtime]) => CinemaMovie): Seq[CinemaMovie] =
+  )(buildMovie: (K, SlotGroup[S], Seq[Showtime]) => CinemaMovie): Seq[CinemaMovie] =
     foldBlocks(slots, keyOf, (slot: S) => Seq(showtimeOf(slot)), distinctBy, order)((key, group, showtimes) =>
       Some(buildMovie(key, group, showtimes)))
 
@@ -157,14 +167,17 @@ private[cinemas] object SlotsToMovies {
     showtimesOf: S => Seq[Showtime],
     distinctBy:  Showtime => Any = byTimeAndBooking,
     order:       MovieOrder[K] = MovieOrder.byTitle[K]
-  )(buildMovie: (K, Seq[S], Seq[Showtime]) => Option[CinemaMovie]): Seq[CinemaMovie] =
-    order.arrange(blocks.groupBy(keyOf).toSeq.flatMap { case (key, group) =>
-      val showtimes = group
-        .flatMap(showtimesOf)
-        .distinctBy(distinctBy)
-        .sortBy(_.dateTime)
-      if (showtimes.isEmpty) None
-      else buildMovie(key, group, showtimes).map(key -> _)
+  )(buildMovie: (K, SlotGroup[S], Seq[Showtime]) => Option[CinemaMovie]): Seq[CinemaMovie] =
+    order.arrange(blocks.groupBy(keyOf).toSeq.flatMap {
+      case (key, first +: rest) =>
+        val group     = new SlotGroup(first, rest.toList)
+        val showtimes = group
+          .flatMap(showtimesOf)
+          .distinctBy(distinctBy)
+          .sortBy(_.dateTime)
+        if (showtimes.isEmpty) None
+        else buildMovie(key, group, showtimes).map(key -> _)
+      case (_, _) => None // groupBy makes no empty group
     }).map(_._2)
 
   /** Merge the same film's [[CinemaMovie]]s — one per day, chunk or listing section — into one per
@@ -176,7 +189,7 @@ private[cinemas] object SlotsToMovies {
     distinctBy: Showtime => Any = byTimeAndBooking,
     order:      MovieOrder[K] = MovieOrder.byTitle[K]
   ): Seq[CinemaMovie] =
-    foldBlocks(movies, keyOf, _.showtimes, distinctBy, order)((_, group, showtimes) => Some(group.head.copy(showtimes = showtimes)))
+    foldBlocks(movies, keyOf, _.showtimes, distinctBy, order)((_, group, showtimes) => Some(group.first.copy(showtimes = showtimes)))
 
   /** The whole fold for a plain listing: one film per title, each [[ScrapedSlot]] a
     * [[Showtime]], the film's poster and page the first its slots carry, nothing else known
@@ -196,7 +209,7 @@ private[cinemas] object SlotsToMovies {
     * page `filmUrlOf(slug)`), one showtime per time, no booking link. */
   def byFilmPage(cards: Seq[FilmPageCard], cinema: Cinema, filmUrlOf: String => String): Seq[CinemaMovie] =
     fold(cards, _.filmSlug, card => Showtime(card.dateTime, bookingUrl = None), distinctBy = _.dateTime) { (slug, group, showtimes) =>
-      val head = group.head
+      val head = group.first
       CinemaMovie(
         movie     = Movie(head.title, releaseYear = head.year),
         cinema    = cinema,
@@ -212,7 +225,7 @@ private[cinemas] object SlotsToMovies {
   def bySlug(screenings: Seq[SluggedScreening], cinema: Cinema, filmUrlOf: String => String,
              distinctBy: Showtime => Any = byTimeAndBooking): Seq[CinemaMovie] =
     fold(screenings, _.slug, s => Showtime(s.dateTime, s.bookingUrl, s.room), distinctBy, MovieOrder.asGrouped) { (slug, group, showtimes) =>
-      val primary = group.head
+      val primary = group.first
       CinemaMovie(
         movie     = Movie(title = primary.title, genres = primary.genres),
         cinema    = cinema,

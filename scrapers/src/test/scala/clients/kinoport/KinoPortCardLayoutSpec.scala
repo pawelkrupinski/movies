@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import clients.tools.FakeHttpFetch
 import models.KinoPort
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoPortClient
 
 import java.time.{LocalDate, LocalDateTime}
@@ -16,12 +17,11 @@ import java.time.{LocalDate, LocalDateTime}
   * Matthews · dramat"). No `h3`/`h4`/`p` carries a day or a time any more, so
   * every scrape from 30.09 read zero screenings and the Filmweb fallback had
   * covered the venue since 01.10. */
-class KinoPortCardLayoutSpec extends AnyFlatSpec with Matchers {
+class KinoPortCardLayoutSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new KinoPortClient(
     new FakeHttpFetch("kinoport-card-layout-2026-10"), KinoPort, LocalDate.of(2026, 10, 7))
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   "KinoPortClient.fetch" should "read every screening card of the post" in {
     results.flatMap(_.showtimes) should have size 16

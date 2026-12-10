@@ -20,7 +20,7 @@ import tools.{DocCodec, KeyedStore, StoreCappedLists, StoreReader}
 abstract class KeyedScrapeCostStore(costs: StoreReader[String, Seq[ScrapeCost]] & StoreCappedLists[String]) extends ScrapeCostStore with Logging {
   def record(dedupKey: String, cost: ScrapeCost): Unit =
     Try(costs.append(dedupKey, KeyedScrapeCostStore.Field, new BsonInt32(cost.tasks), ScrapeCostStore.RecentRuns))
-      .failed.foreach(e => logger.warn(s"scrape cost for $dedupKey not recorded: ${e.getMessage}"))
+      .failed.foreach(e => logger.error(s"scrape cost for $dedupKey not recorded: ${e.getMessage}"))
 
   def recent(): Map[String, Seq[ScrapeCost]] = costs.all().toMap
 }

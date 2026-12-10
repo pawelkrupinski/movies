@@ -6,6 +6,7 @@ import models.GdynskieCentrumFilmowe
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import tools.GetOnlyHttpFetch
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.RetryingCinemaScraper
 import services.cinemas.pl.GdynskieCentrumFilmoweClient
 

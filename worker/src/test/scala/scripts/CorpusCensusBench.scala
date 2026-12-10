@@ -1,10 +1,10 @@
 package scripts
 
 
-import services.corpus.CorpusCensus
+import services.metrics.worker.CorpusMetricsFixtures
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import models.Country
-import services.metrics.worker.{ReferenceCensus, WorkerCitySeasonMetrics, WorkerCorpusMetrics, WorkerCorpusScan, WorkerShowtimesMetrics, WorkerSlotFanoutMetrics, WorkerSourceFilmsMetrics}
+import services.metrics.worker.{ReferenceCensus, WorkerCorpusScan}
 import services.movies.CaffeineMovieCache
 import services.titles.TitleNormalizer
 import services.MongoConnection
@@ -54,10 +54,9 @@ object CorpusCensusBench {
       println(f"$label: wall ${(t1 - t0) / 1e9}%.2fs, cpu ${(cpu1 - cpu0) / 1e9}%.2f core-s, alloc ${(alloc1 - alloc0) / 1e9}%.3f GB, gc ${(gc1 - gc0) / 1e3}%.1fs")
     }
 
-    val cache    = new CaffeineMovieCache(repo, normalizer = normalizer, clock = clock)
+    val cache    = new CaffeineMovieCache(repo, normalizer = normalizer, clock = clock).bootHydrated()
     val registry = new PrometheusRegistry()
-    val census   = new CorpusCensus(cache, WorkerCorpusMetrics.gauge(registry), WorkerSourceFilmsMetrics.gauge(registry),
-      WorkerShowtimesMetrics.gauge(registry), WorkerSlotFanoutMetrics.gauge(registry), WorkerCitySeasonMetrics.gauge(registry), country.code, country.cities, clock, threadPools = tools.ThreadPools.Unmanaged)
+    val census   = CorpusMetricsFixtures.censusOver(cache, registry, clock, countryCode = country.code, cities = country.cities)
     measured("census, first count of every film")(census.seed())
     (1 to ticks).foreach(n => measured(s"census tick $n")(census.publish()))
     measured("reference scan, one pass")(WorkerCorpusScan.over(repo,

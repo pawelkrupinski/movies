@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.measures.{Evidence, Film, IdentityMeasures, Listing, MeasuredListing}
@@ -13,7 +14,7 @@ private[agreement] final class FillAnswers(held: HeldAnswers, receipt: mutable.M
   /** The listing's venue's page, read of the venues' lookups, in no receipt. */
   def page(listing: Listing): Option[DetailFacts]   = held(HeldLookups.Page(Dependency.Via.Venues, listing)).answered.flatten
   /** The cast TMDB credits `film` with, if known. */
-  def castOf(film: Int): Option[Seq[String]]        = tmdb.castOf(film).answered.flatten
+  def castOf(film: TmdbId): Option[Seq[String]]        = tmdb.castOf(film).answered.flatten
   /** The listing as the model measures it, its venue's page read: what the broadcast join reads. */
   def measured(listing: Listing): MeasuredListing   = Evidence.of(listing, page(listing)).measured
   def attempted(question: Question): Boolean        = held(HeldAnswers.Attempted(question))
@@ -26,7 +27,7 @@ private[agreement] final class FillAnswers(held: HeldAnswers, receipt: mutable.M
   }
   /** Is a record of the billed work dated by its year alone, its day still to be read before the broadcast join
    *  decides ([[AgreementCandidates.undatedOf]])? Its attempt noted in the receipt. */
-  def undated(film: Int): Boolean = {
+  def undated(film: TmdbId): Boolean = {
     val tried = attempted(Question.Record(film))
     receipt(Dependency.Attempted(Question.Record(film))) = Dependency.digest(Dependency.attemptRead(tried))
     tmdb.dayOf(film).isAwaited && !tried

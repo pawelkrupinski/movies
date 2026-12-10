@@ -17,36 +17,37 @@ class ReadModelProjectorShareCardSpec extends AnyFlatSpec with Matchers {
 
   /** The ledger as the projection sees it: which cards exist is set by the spec. */
   private final class ScriptedLedger extends ShareCardLedger {
-    var cards     = Map.empty[String, String]
-    val requested = scala.collection.mutable.Buffer.empty[(String, Instant)]
-    val projected = scala.collection.mutable.Buffer.empty[String]
-    val landed    = scala.collection.mutable.Buffer.empty[String]
+    var cards     = Map.empty[CardId, String]
+    val requested = scala.collection.mutable.Buffer.empty[(CardId, Instant)]
+    val projected = scala.collection.mutable.Buffer.empty[CardId]
+    val landed    = scala.collection.mutable.Buffer.empty[CardId]
     def current(movie: ResolvedMovie): Option[String]      = cards.get(movie._id)
     def readyToPublish(movie: ResolvedMovie): Boolean      = cards.contains(movie._id)
     def requestFirstCard(movie: ResolvedMovie, until: Instant): Unit = requested += (movie._id -> until)
-    def onPendingCardLanded(filmId: String): Unit          = landed += filmId
-    def onProjected(movie: ResolvedMovie, screened: Boolean): Unit = projected += movie._id
-    val retired = scala.collection.mutable.Buffer.empty[String]
-    def onRetired(filmId: String): Unit                    = retired += filmId
+    def onPendingCardLanded(filmId: CardId): Unit          = landed += filmId
+    def onProjected(movie: ResolvedMovie): Unit = projected += movie._id
+    def onUnscreened(movie: ResolvedMovie): Unit = projected += movie._id
+    val retired = scala.collection.mutable.Buffer.empty[CardId]
+    def onRetired(filmId: CardId): Unit                    = retired += filmId
   }
 
   private def slot(screened: Boolean) = SourceData(title = Some("Foo"), releaseYear = Some(2024), filmUrl = Some("https://mk/foo"),
     showtimes = if (screened) Seq(Showtime(LocalDateTime.parse("2026-06-02T18:00"), None)) else Nil)
   private def record(rating: Double, screened: Boolean = true) =
-    MovieRecord(imdbRating = Some(rating), tmdbId = Some(1), data = Map[Source, SourceData](Multikino -> slot(screened)))
+    MovieRecord(imdbRating = Some(rating), tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](Multikino -> slot(screened)))
 
   private class Setup(val repository: InMemoryMovieRepository = new InMemoryMovieRepository(normalizer = titleNormalizer)) {
     val clock      = new tools.MutableClock(T0)
     val ledger     = new ScriptedLedger
     val readModel  = new InMemoryReadModelRepository()
     val projector  = ReadModelProjector(repository, readModel, readModel, shareCardGate = new ShareCardGate(ledger, settings.ShareCardFirstHold(2.minutes)), stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = clock)
-    def upsert(rating: Double, screened: Boolean = true): String = {
+    def upsert(rating: Double, screened: Boolean = true): CardId = {
       repository.upsert("Foo", Some(2024), record(rating, screened))
       val row = repository.findAll().head
       projector.onMovieUpsert(row)
       ReadModelProjection.filmId(row)
     }
-    def published(id: String): Option[ResolvedMovie] = readModel.findAllMovies().find(_._id == id)
+    def published(id: CardId): Option[ResolvedMovie] = readModel.findAllMovies().find(_._id == id)
   }
 
   "A new film" should "not be published before its share card exists" in new Setup {
@@ -174,7 +175,7 @@ class ReadModelProjectorShareCardSpec extends AnyFlatSpec with Matchers {
 
   it should "have its share-card files retired even when one of its screenings deletes throws" in {
     val failing = new InMemoryReadModelRepository() {
-      override def deleteScreening(id: String): Unit = throw new RuntimeException("simulated screenings delete failure")
+      override def deleteScreening(id: ScreeningId): Unit = throw new RuntimeException("simulated screenings delete failure")
     }
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val ledger     = new ScriptedLedger

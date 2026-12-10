@@ -42,8 +42,8 @@ trait UptimeHistory {
   def recentTotals(cutoff: Long): Seq[(String, RecentTotals)]
 
   /** Average duration (ms) of timed successful calls for `service` within the
-   *  last hour, or None when nothing was timed in that window. */
-  def averageMs1h(service: String): Option[Long]
+   *  hour up to `now` (the caller's one read of the clock), or None when nothing was timed in that window. */
+  def averageMs1h(service: String, now: java.time.Instant): Option[Long]
 
   /** Average duration (ms) of timed successful calls for `service` across all
    *  retained buckets (up to the 24h Mongo TTL), or None when none were timed. */

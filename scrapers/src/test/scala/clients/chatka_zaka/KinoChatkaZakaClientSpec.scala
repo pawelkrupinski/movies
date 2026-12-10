@@ -1,10 +1,12 @@
 package clients.chatka_zaka
 
+import clients.tools.ListedFilms.*
 import org.scalatest.OptionValues
 import models.KinoChatkaZaka
 import clients.tools.FakeHttpFetch
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoChatkaZakaClient
 
 import java.time.LocalDateTime
@@ -28,7 +30,7 @@ class KinoChatkaZakaClientSpec extends AnyFlatSpec with Matchers with OptionValu
   }
 
   it should "parse a French-review film with its date+time and metadata" in {
-    val film = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("mi amor")).value
+    val film = movies.titledLike("mi amor")
     film.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 6, 23, 18, 0))
     film.movie.originalTitle.value shouldBe "Mi amor"
     film.movie.releaseYear.value shouldBe 2025
@@ -60,14 +62,14 @@ class KinoChatkaZakaPipelessDetailSpec extends AnyFlatSpec with Matchers with Op
 
   "KinoChatkaZakaClient" should "time a screening off a detail stamp without pipes" in {
     movies.flatMap(_.showtimes) should have size 5
-    val film = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("ktoś całkiem obcy")).value
+    val film = movies.titledLike("ktoś całkiem obcy")
     film.showtimes.map(_.dateTime) shouldBe Seq(LocalDateTime.of(2026, 10, 13, 18, 0))
     film.director should contain("Brandt Andersen")
     film.movie.runtimeMinutes.value shouldBe 103
   }
 
   it should "time a screening whose stamp sits under a banner line" in {
-    val film = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("czerwone latarnie")).value
+    val film = movies.titledLike("czerwone latarnie")
     film.showtimes.map(_.dateTime) shouldBe Seq(LocalDateTime.of(2026, 10, 14, 18, 0))
   }
 }
@@ -82,7 +84,7 @@ class KinoChatkaZakaBracketedWeekdaySpec extends AnyFlatSpec with Matchers with 
 
   "KinoChatkaZakaClient" should "time a screening off a `(weekday), godz. HH:MM` stamp" in {
     movies.flatMap(_.showtimes) should have size 5
-    val film = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("naza")).value
+    val film = movies.titledLike("naza")
     film.showtimes.map(_.dateTime) shouldBe Seq(LocalDateTime.of(2026, 11, 18, 18, 0))
     film.movie.runtimeMinutes.value shouldBe 80
     film.director shouldBe Seq("Yuval Abraham", "Rachel Szor")
@@ -90,7 +92,7 @@ class KinoChatkaZakaBracketedWeekdaySpec extends AnyFlatSpec with Matchers with 
   }
 
   it should "time a screening whose `godz:` stamp sits under a banner line" in {
-    val film = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("nakarmić kruki")).value
+    val film = movies.titledLike("nakarmić kruki")
     film.showtimes.map(_.dateTime) shouldBe Seq(LocalDateTime.of(2026, 11, 25, 18, 0))
   }
 }

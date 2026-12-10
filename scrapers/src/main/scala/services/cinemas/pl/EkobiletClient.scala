@@ -9,7 +9,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.SlotsToMovies
-import services.cinemas.common.{ChunkedCinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingLedger, ListingPages, ScrapeClock, ScrapeDates, SingleSiteScraper}
+import services.cinemas.common.{ChunkedCinemaScraper, DocumentDetails, FilmDetail, ListingLedger, ListingPages, ScrapeClock, ScrapeDates, SingleSiteScraper}
 import services.titles.FormatTags
 import services.titles.NonMovieEventClassifier
 import tools.Whitespace.collapsedSpaces
@@ -62,11 +62,11 @@ import tools.{HttpFetch, HttpRead}
  * from Filmweb.
  */
 class EkobiletClient(
-  http:   HttpFetch,
+  protected val http:   HttpFetch,
   slug:   String,
   override val cinema: Cinema,
   today:  => LocalDate
-) extends ChunkedCinemaScraper with SingleSiteScraper with DetailEnricher {
+) extends ChunkedCinemaScraper with SingleSiteScraper with DocumentDetails {
 
   import EkobiletClient._
 
@@ -82,11 +82,8 @@ class EkobiletClient(
   /** Deferred per-film detail — the synopsis (plus, where the venue types one,
    *  the metadata line) off the off-canvas info panel. None on a fetch failure so the task
    *  stays stale and retries rather than recording an empty result as fresh.
-   *
-   *  A durable 404/410 escapes rather than folding into None, so a page that is
-   *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(html => parseDetail(Jsoup.parse(html)))
+   */
+  protected def detailParser: Document => FilmDetail = parseDetail
 
   // The landing decides the skin. Chrono-row: every showtime is already fully
   // known (title + date/time + booking link) on the ONE landing fetch, so each

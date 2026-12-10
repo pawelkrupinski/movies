@@ -1,5 +1,6 @@
 package clients.enrichment
 
+import _root_.tools.DedicatedThreads
 import java.util.concurrent.atomic.AtomicBoolean
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -217,8 +218,7 @@ class OMDbClientSpec extends AnyFlatSpec with Matchers {
   }
   private def slowAsk(omdb: OMDbClient): (Thread, java.util.concurrent.atomic.AtomicReference[Option[Throwable]]) = {
     val result = new java.util.concurrent.atomic.AtomicReference[Option[Throwable]](None)
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    val thread = Thread.ofPlatform().name("slow").unstarted(() => result.set(ask(omdb)))
+    val thread = DedicatedThreads.unstarted("slow", () => result.set(ask(omdb)))
     thread.start()
     (thread, result)
   }

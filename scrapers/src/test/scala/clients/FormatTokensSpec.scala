@@ -4,7 +4,8 @@ import clients.tools.FakeHttpFetch
 import models.{CinemaCityKinepolis, CinemaCityPoznanPlaza, CinemaMovie}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.pl.{CharlieMonroeClient, CinemaCityClient, HeliosClient, KinoBulgarskaClient, KinoMuzaClient, KinoPalacoweClient, MultikinoClient, RialtoClient}
+import services.cinemas.UnreadLedger.unreadLedger
+import services.cinemas.pl.{CharlieMonroeClient, CinemaCityClient, CinemaCityId, HeliosClient, KinoBulgarskaClient, KinoMuzaClient, KinoPalacoweClient, MultikinoClient, RialtoClient}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 // Showtime.format is a List of individual tokens. Cinemas use different
@@ -24,8 +25,8 @@ class FormatTokensSpec extends AnyFlatSpec with Matchers {
     "CharlieMonroe" -> (() => new CharlieMonroeClient(new FakeHttpFetch("charlie-monroe")).fetch()),
     "Multikino"     -> (() => new MultikinoClient(new FakeHttpFetch("multikino"), titles = titleNormalizer).fetch()),
     "Rialto"        -> (() => new RialtoClient(new FakeHttpFetch("rialto")).fetch()),
-    "CC Kinepolis"  -> (() => new CinemaCityClient(new FakeHttpFetch("cinema-city-kinepolis"), titles = titleNormalizer).fetch("1081", CinemaCityKinepolis)),
-    "CC Plaza"      -> (() => new CinemaCityClient(new FakeHttpFetch("cinema-city-plaza"), titles = titleNormalizer).fetch("1078", CinemaCityPoznanPlaza)),
+    "CC Kinepolis"  -> (() => new CinemaCityClient(new FakeHttpFetch("cinema-city-kinepolis"), titles = titleNormalizer).fetch(CinemaCityId("1081"), CinemaCityKinepolis)),
+    "CC Plaza"      -> (() => new CinemaCityClient(new FakeHttpFetch("cinema-city-plaza"), titles = titleNormalizer).fetch(CinemaCityId("1078"), CinemaCityPoznanPlaza)),
     "Helios"        -> (() => new HeliosClient(new FakeHttpFetch("helios/rest-enrichment"), titles = titleNormalizer, today = _root_.tools.SpecClock.PinnedDay).fetch()),
   )
 
@@ -41,14 +42,14 @@ class FormatTokensSpec extends AnyFlatSpec with Matchers {
   // ── Cross-cinema sample (using known fixture data) ────────────────────────
 
   it should "produce 'IMAX 2D NAP' when Plaza's IMAX 2D + subtitled screening is space-joined" in {
-    val plaza  = new CinemaCityClient(new FakeHttpFetch("cinema-city-plaza"), titles = titleNormalizer).fetch("1078", CinemaCityPoznanPlaza)
+    val plaza  = new CinemaCityClient(new FakeHttpFetch("cinema-city-plaza"), titles = titleNormalizer).fetch(CinemaCityId("1078"), CinemaCityPoznanPlaza)
     val imax2D = plaza.flatMap(_.showtimes).find(_.format == List("IMAX", "2D", "NAP"))
     imax2D                              shouldBe defined
     imax2D.get.format.mkString(" ")     shouldBe "IMAX 2D NAP"
   }
 
   it should "produce 'IMAX 3D NAP' / 'IMAX 3D DUB' for Plaza's IMAX 3D screenings" in {
-    val plaza  = new CinemaCityClient(new FakeHttpFetch("cinema-city-plaza"), titles = titleNormalizer).fetch("1078", CinemaCityPoznanPlaza)
+    val plaza  = new CinemaCityClient(new FakeHttpFetch("cinema-city-plaza"), titles = titleNormalizer).fetch(CinemaCityId("1078"), CinemaCityPoznanPlaza)
     val imax3D = plaza.flatMap(_.showtimes).filter(_.format.startsWith(List("IMAX", "3D")))
     imax3D                              should not be empty
     imax3D.map(_.format.mkString(" ")).toSet shouldBe Set("IMAX 3D NAP", "IMAX 3D DUB")

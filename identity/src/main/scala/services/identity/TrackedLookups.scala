@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{Film, Listing}
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ObservationReads, Question}
 
@@ -24,13 +25,13 @@ final class TrackedLookups(inner: IdentityLookups, reads: ObservationReads,
 
   override def detail(listing: Listing): Answer[Option[DetailFacts]] = oneByOne(inner.detail(listing))
   override def candidates(query: CandidateQuery): Answer[Seq[Hit]]  = oneByOne(inner.candidates(query))
-  override def film(tmdbId: Int): Answer[Option[Film]]              = oneByOne(inner.film(tmdbId))
+  override def film(tmdbId: TmdbId): Answer[Option[Film]]              = oneByOne(inner.film(tmdbId))
   /** What the last batch or take-up read, as [[BatchReads]] counts it: the asks that reached `inner` -- a batch's
    *  `BatchAnswers` asks each question once, so a repeat or a second version is one it read outside the batch. */
-  def lastBatchReads: BatchReads.Counts = batchReads.last
+  def lastBatchReads: BatchReads.Counts = batchReads.lastFinished
   /** `body` as one batch, handed these lookups as the batch reads them: every read through them counted to it. */
   override def inBatch[A](body: IdentityLookups => A): A = batchReads.inBatch(reading => body(new Counted(reading)))
-  override def released(asked: Iterable[CandidateQuery], records: Iterable[Int], pages: Iterable[models.ListingKey]): Unit = {
+  override def released(asked: Iterable[CandidateQuery], records: Iterable[TmdbId], pages: Iterable[models.ListingKey]): Unit = {
     asked.foreach(query => reads.forget(Question.Candidate(query)))
     records.foreach(id => reads.forget(Question.FilmRecord(id)))
     pages.foreach(key => reads.forget(Question.VenuePage(key)))
@@ -48,18 +49,18 @@ final class TrackedLookups(inner: IdentityLookups, reads: ObservationReads,
    *  forwarded uncounted. */
   private final class Counted(reading: BatchReads.Reading) extends ForwardingIdentityLookups(TrackedLookups.this) {
     override def detail(listing: Listing): Answer[Option[DetailFacts]] =
-      counted(Question.VenuePage(listing.key), TrackedLookups.this.detail(listing), served = false)
+      counted(Question.VenuePage(listing.key), TrackedLookups.this.detail(listing), BatchReads.Served.Singly)
     override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
-      counted(Question.Candidate(query), TrackedLookups.this.candidates(query), served = false)
-    override def film(tmdbId: Int): Answer[Option[Film]] =
-      counted(Question.FilmRecord(tmdbId), TrackedLookups.this.film(tmdbId), served = false)
+      counted(Question.Candidate(query), TrackedLookups.this.candidates(query), BatchReads.Served.Singly)
+    override def film(tmdbId: TmdbId): Answer[Option[Film]] =
+      counted(Question.FilmRecord(tmdbId), TrackedLookups.this.film(tmdbId), BatchReads.Served.Singly)
     override def inResolve[A](body: IdentityLookups => A): A = body(new Counted(reading.inResolve))
     override def fetch(questions: AnswerSource.Questions): AnswerSnapshot = {
       val read = TrackedLookups.this.fetch(questions)
       reading.served(questions, read)
       read
     }
-    private def counted[A](question: => Question, answer: Answer[A], served: Boolean): Answer[A] = {
+    private def counted[A](question: => Question, answer: Answer[A], served: BatchReads.Served): Answer[A] = {
       reading.read(question, answer, served)
       answer
     }

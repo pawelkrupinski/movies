@@ -45,7 +45,8 @@ class TicketTailorClient(
     occurrences.filter(o => ScrapeHorizon.includes(today)(o.dateTime.toLocalDate))
 
   private def eventTitled(billed: Seq[(Event, Billing)], title: String): Event =
-    billed.collectFirst { case (event, billing) if billing.title == title => event }.get
+    billed.collectFirst { case (event, billing) if billing.title == title => event }
+      .getOrElse(throw new IllegalStateException(s"TicketTailor: no event billed as \"$title\""))
 
   private def occurrencesOf(event: Event): Seq[Occurrence] = TicketTailorPages.occurrences(page(s"/${event.id}/select-date"))
 }

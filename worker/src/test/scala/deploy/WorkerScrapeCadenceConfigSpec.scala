@@ -106,6 +106,15 @@ class WorkerScrapeCadenceConfigSpec extends AnyFlatSpec with Matchers {
       .filterNot(_.startsWith("#"))
       .collectFirst { case line if line.startsWith(s"$key:") => line.drop(key.length + 1).filter(_.isDigit) }
 
+  /** How long a full sweep of `requests` takes, one every `pace` -- which its `cadence` must leave room for. */
+  private def sweepWithin(cadence: FiniteDuration, requests: Int, pace: FiniteDuration): FiniteDuration = {
+    val sweep = (requests * pace.toMillis).millis
+    withClue(s"$requests requests at ${pace.toMillis}ms = ${sweep.toMinutes}min sweep vs ${cadence.toMinutes}min cadence: ") {
+      sweep should be <= cadence
+    }
+    sweep
+  }
+
   "the DE worker" should "scrape on a cadence its paced Filmstarts sweep can drain within" in {
     // Was 180, on the old 5-requests-per-venue figure. At the real 13.4 the paced
     // sweep is 7.9h, so 180min was unreachable and DE's roster simply aged — the
@@ -130,10 +139,7 @@ class WorkerScrapeCadenceConfigSpec extends AnyFlatSpec with Matchers {
     withClue("Filmstarts must stay paced — unpaced fan-out is what drew the 429s: ") {
       pace should not be empty
     }
-    val sweep = (requests * pace.get.toMillis).millis
-    withClue(s"$requests requests at ${pace.get.toMillis}ms = ${sweep.toMinutes}min sweep vs ${cadence.get.toMinutes}min cadence: ") {
-      sweep should be <= cadence.get
-    }
+    sweepWithin(cadence.get, requests, pace.get)
   }
 
   "the PL worker" should "stay on the hourly cadence" in {
@@ -164,10 +170,7 @@ class WorkerScrapeCadenceConfigSpec extends AnyFlatSpec with Matchers {
     }
 
     val requests = UsFlicksPrimaryVenues * RequestsPerFlicksVenue
-    val sweep    = (requests * pace.get.toMillis).millis
-    withClue(s"$requests requests at ${pace.get.toMillis}ms = ${sweep.toMinutes}min sweep vs ${cadence.get.toMinutes}min cadence: ") {
-      sweep should be <= cadence.get
-    }
+    val sweep = sweepWithin(cadence.get, requests, pace.get)
 
     // Reported, not asserted — same as UK. `sweep <= cadence` passes at exact equality,
     // which is a pacer at 100% duty against one third-party origin 24/7.
@@ -208,10 +211,7 @@ class WorkerScrapeCadenceConfigSpec extends AnyFlatSpec with Matchers {
     }
 
     val requests = Country.Spain.cities.flatMap(_.cinemas).distinct.size * RequestsPerSpanishVenue
-    val sweep    = (requests * pace.get.toMillis).millis
-    withClue(s"$requests requests at ${pace.get.toMillis}ms = ${sweep.toMinutes}min sweep vs ${cadence.get.toMinutes}min cadence: ") {
-      sweep should be <= cadence.get
-    }
+    val sweep = sweepWithin(cadence.get, requests, pace.get)
 
     // Reported, not asserted — same as UK and US. `sweep <= cadence` passes at exact
     // equality, which is a pacer at 100% duty against one third-party origin 24/7.

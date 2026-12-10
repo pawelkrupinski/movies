@@ -23,8 +23,7 @@ class VenuePageWaitSpec extends AnyFlatSpec with Matchers {
 
   private val Page = "http://ref"
   private val now  = Instant.parse("2026-10-01T10:00:00Z")
-  private val listing = Listing.of(KinoApollo, CinemaMovie(Movie("Dune"), KinoApollo, posterUrl = None, filmUrl = Some(Page),
-    synopsis = None, cast = Seq.empty, director = Seq.empty, showtimes = Nil), titleNormalizer)
+  private val listing = DuneAtKinoApollo.listing(Page)
 
   private final class World(defers: Boolean) {
     val enricher  = new FakeDetailEnricher(KinoApollo, "kino-apollo", defersTmdb = defers)

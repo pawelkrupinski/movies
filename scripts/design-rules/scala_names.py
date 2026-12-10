@@ -4,9 +4,10 @@ many public defs each holds) and their members' names, read from the text. The S
 the `quality` module from scalameta)."""
 from __future__ import annotations
 
+import itertools
 import os
 import re
-from typing import List, Tuple
+from typing import Iterable, List, Tuple
 
 import optional_booleans
 from model import Module, Name
@@ -22,12 +23,35 @@ def production(path: str) -> bool:
     return path.endswith(".scala") and path.split("/", 1)[0] in MODULES and "/src/main/" in path
 
 
+# THE TEST-SUPPORT TREES (the owner, 2026-12-07: a three-state boolean hid in worker/src/fixtures): code that is no production
+# and no spec -- each module's `src/fixtures` and the `testkit` / `itkit` helpers. Only the optional-boolean rule reads them;
+# the naming rules, which hold production names, never see them.
+SUPPORT_MODULES = MODULES + ("repochecks",)
+SUPPORT_TREES = tuple(f"{module}/src/fixtures" for module in SUPPORT_MODULES) + ("testkit/src/main", "itkit/src/main")
+
+
+def scala_paths(root: str, walked: Iterable[Tuple[str, List[str], List[str]]]) -> List[str]:
+    """The `.scala` files of os.walk's (directory, subdirectories, files) rows, relative to `root`, sorted."""
+    return sorted(os.path.relpath(os.path.join(d, f), root) for d, _, files in walked for f in files if f.endswith(".scala"))
+
+
+def scala_files(root: str, trees: Tuple[str, ...]) -> List[str]:
+    return scala_paths(root, itertools.chain.from_iterable(os.walk(os.path.join(root, tree)) for tree in trees))
+
+
 def sources(root: str) -> List[str]:
-    out: List[str] = []
-    for module in MODULES:
-        for d, _, files in os.walk(os.path.join(root, module, "src", "main")):
-            out += [os.path.relpath(os.path.join(d, f), root) for f in files if f.endswith(".scala")]
-    return sorted(out)
+    return scala_files(root, tuple(f"{module}/src/main" for module in MODULES))
+
+
+def support_sources(root: str) -> List[str]:
+    """The test-support Scala sources: fixtures, testkit and itkit."""
+    return scala_files(root, SUPPORT_TREES)
+
+
+def support_module(path: str, text: str, new: bool = False) -> Module:
+    """A test-support source: no names (naming holds production's), only its three-state booleans."""
+    return Module(language="scala", path=path, package=package_of(text, path), names=(), new=new,
+                  optional_booleans=optional_booleans.scala_count(text))
 
 
 def top_level(text: str) -> List[Tuple[str, str, int]]:

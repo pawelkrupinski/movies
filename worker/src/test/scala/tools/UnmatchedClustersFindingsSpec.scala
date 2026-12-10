@@ -1,5 +1,7 @@
 package tools
 
+import models.TmdbId
+import services.identity.TakeJudgements
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import tools.UnmatchedClusters.{Label, Take}
@@ -12,7 +14,7 @@ import java.nio.file.Files
 class UnmatchedClustersFindingsSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
 
   private def take(venue: String, raw: String, tmdb: Int) =
-    Take("de", venue, raw, Some(tmdb), None, "Filled", s"film $tmdb", explanation = Seq("filled by venues.current", "guards passed: bill.several"))
+    Take("de", venue, raw, Some(TmdbId(tmdb)), None, "Filled", s"film $tmdb", explanation = Seq("filled by venues.current", "guards passed: bill.several"))
   private val labels = Seq(
     Label("de", "*", "Right", "tmdb:1", right = true, ""),
     Label("de", "*", "Wrong", "tmdb:2", right = false, ""),
@@ -58,17 +60,17 @@ class UnmatchedClustersFindingsSpec extends AnyFlatSpec with Matchers with Scrat
       Label("pl", "*", "Lalka", "tmdb:1321666", right = true, "2026"),
       Label("pl", "Kino Iluzjon", "Lalka", "tmdb:81315", right = true, "the archive bills Has' 1968 film"),
       Label("pl", "Kino Iluzjon", "Lalka", "imdb:tt0064570", right = true, "the archive bills Has' 1968 film"))
-    def lalka(venue: String, tmdb: Int, imdb: String) = Take("pl", venue, "Lalka", Some(tmdb), Some(imdb), "OwnMatch", "Lalka")
-    UnmatchedClusters.verdict(lalka("Kino Iluzjon", 81315, "tt0064570"), labels) shouldBe Some(true)
-    UnmatchedClusters.verdict(lalka("Kino Kadr", 81315, "tt0064570"), labels) shouldBe Some(false)
-    UnmatchedClusters.verdict(lalka("Kino Kadr", 1321666, "tt37082105"), labels) shouldBe Some(true)
+    def lalka(venue: String, tmdb: Int, imdb: String) = Take("pl", venue, "Lalka", Some(TmdbId(tmdb)), Some(imdb), "OwnMatch", "Lalka")
+    UnmatchedClusters.verdict(lalka("Kino Iluzjon", 81315, "tt0064570"), labels) shouldBe TakeJudgements.Verdict.Confirmed
+    UnmatchedClusters.verdict(lalka("Kino Kadr", 81315, "tt0064570"), labels) shouldBe TakeJudgements.Verdict.Denied
+    UnmatchedClusters.verdict(lalka("Kino Kadr", 1321666, "tt37082105"), labels) shouldBe TakeJudgements.Verdict.Confirmed
   }
 
   // The shrink-only tolerance of the WRONG takes no safe fix removes (the judgements' known-wrong rows of scope `capture`,
   // [[IdentityJudgements.tolerated]]): a wrong take it lists stands, a wrong take it does not list fails, and a billing no
   // wrong take is any more fails as stale — they only shrink.
 
-  private def agreed(venue: String, raw: String, tmdb: Int) = Take("de", venue, raw, Some(tmdb), None, "Agreed", s"film $tmdb")
+  private def agreed(venue: String, raw: String, tmdb: Int) = Take("de", venue, raw, Some(TmdbId(tmdb)), None, "Agreed", s"film $tmdb")
 
   "the known-wrong takes" should "let a listed wrong take stand at every venue billing it, and fail an unlisted one" in {
     val known = Set(("de", "WHEN PIGS FLY", "tmdb:149933"))

@@ -1,5 +1,8 @@
 package services.sharecards
 
+import models.CardId
+
+import _root_.tools.DedicatedThreads
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.events.TaskFinished
@@ -73,12 +76,11 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     val writer   = java.util.concurrent.Executors.newSingleThreadExecutor()
     val backfill = backfillOn(rig, writer = writer)
     try {
-      // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-      val pruning = Thread.ofPlatform().name("prune-pass").unstarted(() => prunePass(backfill))
+      val pruning = DedicatedThreads.unstarted("prune-pass", () => prunePass(backfill))
       pruning.start()
       entered.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
       _root_.tools.Answered.at("the projection telling the backfill of a film while a top-up counts the queue") {
-        backfill.onProjected(film(id = "fprojected"), screened = true)
+        backfill.onProjected(film(id = "fprojected"))
       }
     } finally { opened.countDown(); writer.shutdown() }
   }
@@ -99,11 +101,17 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     waiting(rig) shouldBe 3                           // swept at the next pass, not a day later
   }
 
-  it should "sweep again after the daily prune, not after every budget pass" in {
+  /** Two films on screen, their cards rendered, and a backfill reporting to the series. */
+  private def twoCardsRendered(): (Rig, ShareCardMetrics.Series, ShareCardBackfill) = {
     val rig = new Rig
     seed(rig, 2).foreach(m => rig.service.render(rig.service.inputs(m), Seq(ShareCardReason.NewFilm)))
     val series   = newSeries()
     val backfill = backfillOn(rig, series)
+    (rig, series, backfill)
+  }
+
+  it should "sweep again after the daily prune, not after every budget pass" in {
+    val (rig, series, backfill) = twoCardsRendered()
     prunePass(backfill)
     series.coverageFor("pl") shouldBe 1.0
 
@@ -118,15 +126,12 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "count a newly projected film as missing its card until that card's render finishes" in {
-    val rig = new Rig
-    seed(rig, 2).foreach(m => rig.service.render(rig.service.inputs(m), Seq(ShareCardReason.NewFilm)))
-    val series   = newSeries()
-    val backfill = backfillOn(rig, series)
+    val (rig, series, backfill) = twoCardsRendered()
     val ledger   = new BackfilledShareCardLedger(rig.service, backfill)
     prunePass(backfill)
 
     val arrived = film(id = "farrived")
-    ledger.onProjected(arrived, screened = true)                          // the projection asks for its render
+    ledger.onProjected(arrived)                          // the projection asks for its render
     series.coverageFor("pl") shouldBe 2.0 / 3
     renderWaiting(rig, backfill) shouldBe Seq(arrived._id)
     series.coverageFor("pl") shouldBe 1.0
@@ -144,7 +149,7 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     // new inputs. The sweep's inputs for it are stale: rendering them would overwrite that card
     // with an older picture, under a URL whose version names the newer one.
     val moved = films(1).copy(ratings = films(1).ratings.copy(imdb = Some(8.4)))
-    ledger.onProjected(moved, screened = true)
+    ledger.onProjected(moved)
     renderWaiting(rig, backfill) shouldBe Seq(moved._id)
     drain(rig.queue).map(_.payload("filmId")) shouldBe Seq(films(2)._id)
     series.coverageFor("pl") shouldBe 1.0 / 3
@@ -165,7 +170,7 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
 
     ledger.onRetired(films(0)._id)                                        // left the read model
     series.coverageFor("pl") shouldBe 2.0 / 3
-    ledger.onProjected(films(1), screened = false)                        // its last screening went
+    ledger.onUnscreened(films(1))                        // its last screening went
     series.coverageFor("pl") shouldBe 1.0 / 2
   }
 
@@ -209,7 +214,7 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
 
   "A finished render" should "re-project its film, or end a first card's hold when no card could be made" in {
     val rig = new Rig
-    val refreshed, released = collection.mutable.Buffer.empty[String]
+    val refreshed, released = collection.mutable.Buffer.empty[CardId]
     val followUp = new ShareCardFollowUp(rig.store, rig.service.superseded, refreshed += _, released += _)
     val made   = rig.service.inputs(film())
     val failed = rig.service.inputs(film(id = "fnoposter", poster = "https://gone.example/p.jpg"))
@@ -217,6 +222,6 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     followUp.onTaskFinished(TaskFinished(TaskType.RenderShareCard, "k", made.toPayload))
     followUp.onTaskFinished(TaskFinished(TaskType.RenderShareCard, "k", failed.toPayload + (ShareCardService.FirstKey -> "true")))
     refreshed.toSeq shouldBe Seq(made.filmId)
-    released.toSeq shouldBe Seq("fnoposter")
+    released.toSeq shouldBe Seq(CardId("fnoposter"))
   }
 }

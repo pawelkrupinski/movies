@@ -67,7 +67,7 @@ trait IdentityProjectionWiring { self: WorkerWiring =>
           IdentityProjection.Resolved(snapshot.resolution, snapshot.listings.view.map(_.key), snapshot.listings)) },
       cache       = movieCache,
       filmIds     = filmIdCounterStore,
-      scoping     = new services.identityprojection.ProjectionScoping(titleNormalizer, venuePageFacts.takeMoved),
+      scoping     = new services.identityprojection.ProjectionScoping(titleNormalizer, venuePageFacts.takeMoved, agreementStage.unsettledSinceBoot),
       drafter     = drafter,
       writer      = new services.identityprojection.ProjectionWrite(movieCache, filmIdCounterStore, movieService.announceReidentified,
         titleNormalizer, drafter, () => agreementStage.backlog, logger),
@@ -83,7 +83,7 @@ trait IdentityProjectionWiring { self: WorkerWiring =>
         takeLines   = new services.identity.TakeChangeLines(country, configuration.commit,
           listing => titleNormalizer.firedRules(listing.cinema, listing.rawTitle), takeReads),
         takeHistory = new services.tmdb.TakeHistory(identityHistory, takeReads, configuration.commit.value),
-        reversals   = new services.identity.TakeReversals(clock, seed = identityReversalsHeld()), logger = logger),
+        reversals   = new services.identity.TakeReversals(seed = identityReversalsHeld()), logger = logger),
       metrics     = metrics,
       clock       = clock,
       adopt       = identityListingIntake.adopt,
@@ -91,7 +91,6 @@ trait IdentityProjectionWiring { self: WorkerWiring =>
       agreement   = (resolution, listingOf, republished) =>
         services.identity.TakeJudgements.withdraw(agreementStage.apply(resolution, listingOf, familyAnswerStore.version, republished), judged),
       suspects    = (resolution, listings) => { suspectTakeCount.submit(resolution, listings); ruleFiringCount.submit(resolution, listings) },
-      unsettledSinceBoot = agreementStage.unsettledSinceBoot,
       runner      = threadPools.singleThreadExecutor(s"identity-projection-run-${country.code}", queueCapacity = 16))
   }
 
@@ -150,7 +149,7 @@ trait IdentityProjectionWiring { self: WorkerWiring =>
   /** The staging screen's store (`identity_staging`), in this country's database, which the local screen reads beside
    *  every other country's; in memory without one. */
   lazy val identityStaging: services.identity.staging.IdentityStaging =
-    services.identity.staging.IdentityStaging.in(mongoConnection.database, clock)
+    services.identity.staging.IdentityStaging.in(mongoConnection.database)
   /** What this country's takes still wait on, published for the local staging screen (`scripts/identity-staging`). */
   lazy val identityStagingPublisher: services.identitystaging.IdentityStagingPublisher = managedResources.stopping(
     new services.identitystaging.IdentityStagingPublisher(country.code, identityStaging,

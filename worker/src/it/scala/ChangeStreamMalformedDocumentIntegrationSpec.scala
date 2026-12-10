@@ -1,16 +1,18 @@
 package integration
 
+import models.FilmId
+
 import models.StoredMovieRecord
 
 import tools.SpecTimeouts
 
 import services.movies.ListedShowtimes
 
-import models.{CityScreening, MovieRecord, ResolvedMovie, ResolvedRatings, Showtime, SourceData}
+import models.{MovieRecord, Showtime, SourceData}
 import org.mongodb.scala.{Document, MongoDatabase, SingleObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import modules.moviestore.{MongoMovies, MovieStoreSources, MovieStoreTuning}
+import modules.moviestore.{MongoMovies, MovieStoreTuning}
 import services.movies.{ChangeStreamDemand, MongoScreeningsRepository, MongoSlotsRepository}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.readmodel.MongoReadModelRepository
@@ -43,53 +45,45 @@ class ChangeStreamMalformedDocumentIntegrationSpec extends AnyFlatSpec with Matc
       counted.toArray.toSeq shouldBe Seq(collection)
     }
 
+  /** A side collection's listener that tells `seen` each film and applies it at once. */
+  private def telling(seen: String => Unit): (FilmId, () => Unit) => Unit = (filmId, applied) => { seen(filmId.value); applied() }
+
   private val undecodableFilm =
     Document("_id" -> "__malformed__", "key" -> "malformed|2026", "title" -> "Malformed", "sourceData" -> "not a document")
 
   "the movies change stream" should "deliver a valid write after a movies document it cannot decode" in
     survives("movies") { (db, failures) => seen =>
       val repo = MongoMovies.watched(
-        MovieStoreSources(
-          Some(db),
-          _root_.tools.SpecClock.Pinned,
-          normalizer = titleNormalizer,
-          stopwatch = _root_.tools.Stopwatch.System),
+        MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned),
         tuning = MovieStoreTuning(decodeFailures = failures))
       repo.watchChanges(r => seen(r.id.value), _ => ()).get
     } { db =>
       val repo = MongoMovies.watched(
-        MovieStoreSources(
-          Some(db),
-          _root_.tools.SpecClock.Pinned,
-          normalizer = titleNormalizer,
-          stopwatch = _root_.tools.Stopwatch.System))
+        MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned))
       n => { repo.upsert(s"Valid $n", Some(2026), MovieRecord()); StoredMovieRecord.keyFor(s"Valid $n", Some(2026), titleNormalizer) }
     }(undecodableFilm)
 
   "the screenings change stream" should "deliver a valid row after a row with no filmId" in
     survives("screenings") { (db, failures) => seen =>
-      new MongoScreeningsRepository(Some(db), decodeFailures = failures, clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System).watchApplied((filmId, applied) => { seen(filmId); applied() }, ChangeStreamDemand.unbounded).get
+      new MongoScreeningsRepository(Some(db), decodeFailures = failures, stopwatch = _root_.tools.Stopwatch.System).watchApplied(telling(seen), ChangeStreamDemand.unbounded).get
     } { db =>
-      val screenings = new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
-      n => { screenings.upsertSlot(s"film$n", "Cinema", ListedShowtimes(Seq(Showtime(java.time.LocalDateTime.of(2099, 1, 1, 10, 0), None)), None)); s"film$n" }
+      val screenings = MongoMovieStores.screenings(db)
+      n => { screenings.upsertSlot(FilmId(s"film$n"), "Cinema", ListedShowtimes(Seq(Showtime(java.time.LocalDateTime.of(2099, 1, 1, 10, 0), None)), None), _root_.tools.SpecClock.PinnedInstant); s"film$n" }
     }(Document("_id" -> "__malformed__"))
 
   "the movie_slots change stream" should "deliver a valid row after a row with no filmId" in
     survives("movie_slots") { (db, failures) => seen =>
-      new MongoSlotsRepository(Some(db), decodeFailures = failures, clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System).watchApplied((filmId, applied) => { seen(filmId); applied() }, ChangeStreamDemand.unbounded).get
+      new MongoSlotsRepository(Some(db), decodeFailures = failures, stopwatch = _root_.tools.Stopwatch.System).watchApplied(telling(seen), ChangeStreamDemand.unbounded).get
     } { db =>
-      val slots = new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
-      n => { slots.upsertSlot(s"film$n", "Cinema", SourceData(title = Some(s"Valid $n"))); s"film$n" }
+      val slots = MongoMovieStores.slots(db)
+      n => { slots.upsertSlot(FilmId(s"film$n"), "Cinema", SourceData(title = Some(s"Valid $n")), _root_.tools.SpecClock.PinnedInstant); s"film$n" }
     }(Document("_id" -> "__malformed__"))
 
-  private def film(id: String) = ResolvedMovie(_id = id, title = id, originalTitle = None, posterUrl = None,
-    fallbackPosterUrls = Nil, runtimeMinutes = None, releaseYear = None, genres = Nil, countries = Nil, directors = Nil,
-    cast = Nil, synopsis = None, trailerUrls = Nil, ratings = ResolvedRatings(None, None, None, "", None, "", None, ""),
-    weightedRating = 0.0)
+  private def film(id: String) = services.readmodel.BareResolvedMovie.of(id, title = id)
 
   "the web_movies change stream" should "deliver a valid film after a document it cannot decode" in
     survives(MongoReadModelRepository.MoviesCollection) { (db, failures) => seen =>
-      new MongoReadModelRepository(Some(db), decodeFailures = failures, stopwatch = _root_.tools.Stopwatch.System).watchMovies(m => seen(m._id), _ => (), None).get
+      new MongoReadModelRepository(Some(db), decodeFailures = failures, stopwatch = _root_.tools.Stopwatch.System).watchMovies(m => seen(m._id.value), _ => (), None).get
     } { db =>
       val readModel = new MongoReadModelRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
       n => { readModel.upsertMovie(film(s"film$n")); s"film$n" }
@@ -97,12 +91,11 @@ class ChangeStreamMalformedDocumentIntegrationSpec extends AnyFlatSpec with Matc
 
   "the web_screenings change stream" should "deliver a valid screening after a document it cannot decode" in
     survives(MongoReadModelRepository.ScreeningsCollection) { (db, failures) => seen =>
-      new MongoReadModelRepository(Some(db), decodeFailures = failures, stopwatch = _root_.tools.Stopwatch.System).watchScreenings(s => seen(s._id), _ => (), None).get
+      new MongoReadModelRepository(Some(db), decodeFailures = failures, stopwatch = _root_.tools.Stopwatch.System).watchScreenings(s => seen(s._id.value), _ => (), None).get
     } { db =>
       val readModel = new MongoReadModelRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
       n => {
-        readModel.upsertScreening(CityScreening(_id = s"screening$n", filmId = "film", city = "poznan", cinema = "Cinema",
-          filmUrl = None, showtimes = Nil))
+        readModel.upsertScreening(services.readmodel.BareScreening.of(s"screening$n", "film", "Cinema"))
         s"screening$n"
       }
     }(Document("_id" -> "__malformed__", "showtimes" -> "not an array"))

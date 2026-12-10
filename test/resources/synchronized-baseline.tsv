@@ -3,58 +3,25 @@
 # compareAndSet), a queue drained by one writer, or at the very least a ReentrantLock held for compute only.
 #   sync-use <file> <n>   the file's monitor uses: `synchronized`, `@Synchronized`, wait / notify / notifyAll
 #   lock-use <file> <n>   the locks it constructs: ReentrantLock, ReentrantReadWriteLock, StampedLock
+#   unexplained-suppression <file> <n>   an `@unused` / `@nowarn` in production Scala with no why comment beside it (2026-12-09; limit 0, no row, no trailer)
 #   volatile-use, thread-new (new Thread( or Thread.ofPlatform / ofVirtual / startVirtualThread), thread-local (ThreadLocal, InheritableThreadLocal, DynamicVariable: pass the value down)   likewise, one row per file (sleep-use: test/resources/sleep-exceptions.tsv)
 # The limit is 0, so every row is a use to migrate. A row only falls, and a fall is recorded in the push making it
 # (`scripts/nosync-report --update`). A sync-use or thread-local rise is refused whatever the commit says (no trailer
 # admits one; the thread-local rows reached 0 on 2026-12-07); a rise of any other kind needs `Design: <why>` (a lock: why no atomic structure fits) in the commit's final trailer block.
 limit	sync-use	0
 limit	thread-local	0
+limit	unexplained-suppression	0
 limit	lock-use	0
 limit	volatile-use	0
 limit	thread-new	0
 lock-use	common/src/main/scala/tools/InMemoryStoreDocuments.scala	1
 lock-use	e2e/src/test/scala/services/movies/CorpusComparison.scala	1
 lock-use	testkit/src/main/scala/tools/LogCapture.scala	1
-thread-new	base/src/test/scala/tools/StopwatchSpec.scala	1
 thread-new	common/src/main/scala/tools/DaemonExecutors.scala	3
-thread-new	common/src/main/scala/tools/OffThreadInit.scala	1
 thread-new	common/src/main/scala/tools/TempDirectories.scala	1
-thread-new	common/src/test/scala/services/movies/FilmWriteFenceSpec.scala	2
-thread-new	common/src/test/scala/services/titles/TitleReaderSpec.scala	1
-thread-new	common/src/test/scala/tools/AppliedPrefixSpec.scala	1
-thread-new	common/src/test/scala/tools/InMemoryStoreDocumentsUniqueSpec.scala	1
-thread-new	common/src/test/scala/tools/MemoizedHttpFetchSpec.scala	1
 thread-new	itkit/src/main/scala/tools/ConcurrentInstances.scala	1
 thread-new	project/Warmup.scala	1
-thread-new	scrapers/src/test/scala/clients/biletyna/BiletynaNationalFeedSpec.scala	1
-thread-new	scrapers/src/test/scala/services/cinemas/roster/CopiedFeedDetectorSpec.scala	1
 thread-new	testkit/src/main/scala/tools/DedicatedThreads.scala	1
 thread-new	testkit/src/main/scala/tools/ThreadLeaks.scala	1
-thread-new	testkit/src/test/scala/tools/LogCaptureSpec.scala	5
-thread-new	testkit/src/test/scala/tools/ThreadLeaksSpec.scala	2
 thread-new	web/src/page/scala/tools/FixtureServerMain.scala	1
-thread-new	web/src/test/scala/services/readmodel/WebReadModelSpec.scala	1
-thread-new	worker/src/fixtures/scala/tools/Alongside.scala	1
-thread-new	worker/src/it/scala/services/sharecards/ShareCardSupersessionIntegrationSpec.scala	1
 thread-new	worker/src/main/scala/modules/WorkerMain.scala	1
-thread-new	worker/src/test/scala/clients/enrichment/OMDbClientSpec.scala	1
-thread-new	worker/src/test/scala/services/freshness/FreshnessStoreSpec.scala	1
-thread-new	worker/src/test/scala/services/identity/adapters/CachedTmdbDocumentsSpec.scala	1
-thread-new	worker/src/test/scala/services/identity/adapters/IdentityStagingPublisherSpec.scala	1
-thread-new	worker/src/test/scala/services/identity/adapters/InlineFamilyAsksSpec.scala	1
-thread-new	worker/src/test/scala/services/identity/adapters/TmdbStoreSpec.scala	1
-thread-new	worker/src/test/scala/services/lookupfill/LookupFillBudgetPaceSpec.scala	1
-thread-new	worker/src/test/scala/services/metrics/worker/MetricsSnapshotCacheSpec.scala	1
-thread-new	worker/src/test/scala/services/movies/ResumeTokenClearOrderSpec.scala	1
-thread-new	worker/src/test/scala/services/movies/TitleLocksSpec.scala	1
-thread-new	worker/src/test/scala/services/readmodel/ReadModelSweeperSpec.scala	3
-thread-new	worker/src/test/scala/services/sharecards/PosterMemoryCapSpec.scala	2
-thread-new	worker/src/test/scala/services/sharecards/ShareCardBackfillSpec.scala	1
-thread-new	worker/src/test/scala/services/tasks/TaskWorkerSpec.scala	1
-thread-new	worker/src/test/scala/tools/AdaptiveParallelSpec.scala	2
-thread-new	worker/src/test/scala/tools/CachingEnrichmentFetchSpec.scala	1
-thread-new	worker/src/test/scala/tools/DaemonExecutorsSpec.scala	3
-thread-new	worker/src/test/scala/tools/MemoLookupsSpec.scala	2
-thread-new	worker/src/test/scala/tools/PosterDecodeSpec.scala	2
-thread-new	worker/src/test/scala/tools/ResidentialProxyProbeSpec.scala	1
-thread-new	worker/src/test/scala/tools/SharedJsonBodiesSpec.scala	1

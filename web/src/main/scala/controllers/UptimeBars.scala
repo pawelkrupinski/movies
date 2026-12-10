@@ -34,13 +34,14 @@ final class UptimeBars(monitor: UptimeHistory, zone: ZoneId, clock: Clock) {
    *  bucket, its timings and tags — against slots labelled once per request, not
    *  once per bar: every row shares them. */
   def rowBuilder(): String => ServiceRow = {
-    val currentBucket = bucketTimestamp(clock.millis())
+    val now           = clock.instant()
+    val currentBucket = bucketTimestamp(now.toEpochMilli)
     val slots = (0 until MaxBuckets).reverse.map { i =>
       val timestamp = currentBucket - i * BucketDurationMs
       timestamp -> slotLabels(timestamp)
     }
     val tags = monitor.serviceTagsSnapshot()
-    name => ServiceRow(name, barsFor(name, slots), monitor.averageMs1h(name), monitor.averageMsTotal(name),
+    name => ServiceRow(name, barsFor(name, slots), monitor.averageMs1h(name, now), monitor.averageMsTotal(name),
       tags = tags.getOrElse(name, Set.empty))
   }
 

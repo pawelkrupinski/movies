@@ -5,6 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.OptionValues
 import clients.tools.FakeHttpFetch
 import models.UkRoster
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.TheOldCourtClient
 
 import java.time.{LocalDate, LocalDateTime}
@@ -16,11 +17,10 @@ import java.time.{LocalDate, LocalDateTime}
   * `sitemap-cinemas.xml`, so the venue scraped to zero forever: a white uptime bar
   * caused by our own mapping, not by the venue or the aggregator. Its own site
   * carries the programme, and this reads it. */
-class TheOldCourtClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class TheOldCourtClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.ResultsByTitle {
 
   private val today   = LocalDate.of(2026, 7, 31)
-  private val results = new TheOldCourtClient(new FakeHttpFetch("the-old-court"), UkRoster("TheOldCourtWindsor"), today).fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = new TheOldCourtClient(new FakeHttpFetch("the-old-court"), UkRoster("TheOldCourtWindsor"), today).fetch()
 
   "TheOldCourtClient.fetch" should "find the cinema programme the Flicks mapping never could" in {
     results.size shouldBe 12

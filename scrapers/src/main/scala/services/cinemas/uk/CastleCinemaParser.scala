@@ -9,6 +9,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{AgeRating, BookedScreening, FilmDetail, ScrapeHorizon, ScraperParse, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
+import tools.TimeValue
 
 /**
  * Pure reading of a Castle Cinema site (Castle Sidcup `castlesidcup.com`, Castle Hackney `thecastlecinema.com`: one platform,
@@ -36,9 +37,9 @@ object CastleCinemaParser {
     val slots = for {
       tile   <- tiles
       button <- tile.select("a.performance-button").asScala.toSeq if !button.hasClass("inactive")
-      start  <- scala.util.Try(LocalDateTime.parse(button.attr("data-start-time"))).toOption.toSeq if ScrapeHorizon.includes(today)(start.toLocalDate)
+      start  <- TimeValue.of(LocalDateTime.parse(button.attr("data-start-time"))).toSeq if ScrapeHorizon.includes(today)(start.toLocalDate)
     } yield Slot(tile.attr("data-prog-id"), tile, start, Some(button.attr("abs:href")).filter(_.nonEmpty), filters(button), Option(button.selectFirst("span.screen")).map(_.text.trim).filter(_.nonEmpty))
-    SlotsToMovies.fold(slots, _.programme, _.showtime)((_, group, showtimes) => movie(group.head.tile, showtimes, cinema))
+    SlotsToMovies.fold(slots, _.programme, _.showtime)((_, group, showtimes) => movie(group.first.tile, showtimes, cinema))
   }
 
   private def movie(tile: Element, showtimes: Seq[Showtime], cinema: Cinema): CinemaMovie = {

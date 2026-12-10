@@ -195,13 +195,17 @@ class FallbackHttpFetchLoggingSpec extends AnyFlatSpec with Matchers {
     warnings(1) should include ("9 identical repeat(s) since last logged")
   }
 
+  /** What `log` writes as every one of `urls` fails, then every one again. */
+  private def failingTwiceRound(log: RepeatedFailureLog, urls: Seq[String]) =
+    LogCapture.capture(classOf[FallbackHttpFetch].getName, Some(Level.TRACE)) {
+      (1 to 2).foreach(_ => urls.foreach(u => log.failed(u, s"failed $u")))
+    }
+
   it should "track at most maxEntries URLs, warning an evicted one afresh" in {
     val log   = new RepeatedFailureLog(play.api.Logger(classOf[FallbackHttpFetch]), RepeatedFailureLog.Settings(maxEntries = 2), _root_.tools.SpecStopwatch.Frozen)
     val urls  = (1 to 3).map(i => uniqueUrl(s"bounded-$i"))
 
-    val events = LogCapture.capture(classOf[FallbackHttpFetch].getName, Some(Level.TRACE)) {
-      (1 to 2).foreach(_ => urls.foreach(u => log.failed(u, s"failed $u")))
-    }
+    val events = failingTwiceRound(log, urls)
 
     log.tracked shouldBe 2
     // Cycling three URLs through two slots evicts each before it repeats, so every ask warns.
@@ -215,9 +219,7 @@ class FallbackHttpFetchLoggingSpec extends AnyFlatSpec with Matchers {
     val log  = new RepeatedFailureLog(play.api.Logger(classOf[FallbackHttpFetch]), RepeatedFailureLog.Settings(), _root_.tools.SpecStopwatch.Frozen)
     val urls = (1 to 5000).map(i => uniqueUrl(s"round-$i"))
 
-    val events = LogCapture.capture(classOf[FallbackHttpFetch].getName, Some(Level.TRACE)) {
-      (1 to 2).foreach(_ => urls.foreach(u => log.failed(u, s"failed $u")))
-    }
+    val events = failingTwiceRound(log, urls)
 
     val ours = urls.toSet
     events.count(e => e.getLevel == Level.WARN && ours.contains(e.getFormattedMessage.stripPrefix("failed "))) shouldBe urls.size

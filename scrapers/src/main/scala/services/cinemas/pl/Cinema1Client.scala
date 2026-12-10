@@ -4,14 +4,13 @@ import java.time.format.DateTimeFormatter
 import java.time.{LocalDate, LocalDateTime, OffsetDateTime}
 
 import scala.concurrent.duration.*
-import scala.util.Try
 
 import models.*
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.SlotsToMovies
+import services.cinemas.common.{SiteFilmId, SiteScreenId, SiteScreeningId, SlotsToMovies}
 import services.cinemas.common.{AgeRating, CinemaScraper, ListingLedger, ListingPages, ScraperParse}
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, JsonText, TimeValue}
 
 /**
  * Cinema1 (Gdańsk Morena) — a single-venue booking site built on the
@@ -43,7 +42,7 @@ import tools.{HttpFetch, HttpRead}
 class Cinema1Client(
   http:     HttpFetch,
   override val cinema: Cinema,
-  cinemaId: String,
+  cinemaId: Cinema1Id,
   today:    => LocalDate
 ) extends CinemaScraper {
 
@@ -60,11 +59,11 @@ class Cinema1Client(
     val screenings = parseScreenings(HttpRead.page(http, screeningsUrl(cinemaId, day.atStartOfDay, day.plusYears(1).atStartOfDay)))
     if (screenings.isEmpty) return Seq.empty
 
-    val roomByScreen = Try(HttpRead.page(http, screenHeadUrl(cinemaId))).toOption.map(parseScreenHeads).getOrElse(Map.empty)
+    val roomByScreen = ListingPages.readOptional("cinema1-rooms")(HttpRead.page(http, screenHeadUrl(cinemaId))).map(parseScreenHeads).getOrElse(Map.empty)
 
     val movieIds  = screenings.map(_.movieId).distinct
-    val movieById = ListingPages.readMore("cinema1-movies", movieIds, identity, timeout = 1.minute) { id =>
-      Option(HttpRead.page(http, movieUrl(id))).flatMap(parseMovie)
+    val movieById = ListingPages.readMore("cinema1-movies", movieIds, movieUrl, timeout = 1.minute) { url =>
+      Option(HttpRead.page(http, url)).flatMap(parseMovie)
     }.toMap
 
     SlotsToMovies.foldBlocks(screenings, _.movieId,
@@ -93,15 +92,15 @@ object Cinema1Client {
 
   private val Iso = DateTimeFormatter.ISO_LOCAL_DATE_TIME
 
-  def screeningsUrl(cinemaId: String, from: LocalDateTime, to: LocalDateTime): String =
+  def screeningsUrl(cinemaId: Cinema1Id, from: LocalDateTime, to: LocalDateTime): String =
     s"$ApiUrl/cinema/$cinemaId/screening?dateTimeFrom=${Iso.format(from)}&dateTimeTo=${Iso.format(to)}"
-  def screenHeadUrl(cinemaId: String): String = s"$ApiUrl/cinema/$cinemaId/screenhead"
-  def movieUrl(movieId: String): String       = s"$ApiUrl/movie/$movieId"
-  def bookingUrl(cinemaId: String, screeningId: String): String =
+  def screenHeadUrl(cinemaId: Cinema1Id): String = s"$ApiUrl/cinema/$cinemaId/screenhead"
+  def movieUrl(movieId: SiteFilmId): String       = s"$ApiUrl/movie/$movieId"
+  def bookingUrl(cinemaId: Cinema1Id, screeningId: SiteScreeningId): String =
     s"$BookingBase/pl/screen?screeningId=$screeningId&cinemaId=$cinemaId"
 
   private[cinemas] case class RawScreening(
-    screeningId: String, movieId: String, screenId: String, dateTime: LocalDateTime, format: List[String])
+    screeningId: SiteScreeningId, movieId: SiteFilmId, screenId: SiteScreenId, dateTime: LocalDateTime, format: List[String])
 
   private[cinemas] case class MovieInfo(
     title: String, synopsis: Option[String], cast: Seq[String], director: Seq[String],
@@ -118,8 +117,8 @@ object Cinema1Client {
         id       <- (s \ "id").asOpt[String]
         movieId  <- (s \ "movieId").asOpt[String]
         screenId <- (s \ "screenId").asOpt[String]
-        dt       <- (s \ "screeningTimeFrom").asOpt[String].flatMap(t => Try(OffsetDateTime.parse(t).toLocalDateTime).toOption)
-      } yield RawScreening(id, movieId, screenId, dt, formatOf(s))
+        dt       <- (s \ "screeningTimeFrom").asOpt[String].flatMap(t => TimeValue.of(OffsetDateTime.parse(t).toLocalDateTime))
+      } yield RawScreening(SiteScreeningId(id), SiteFilmId(movieId), SiteScreenId(screenId), dt, formatOf(s))
     }
 
   // `printType` ("2D"/"3D"/…) is almost always the unremarkable "2D" default,
@@ -136,44 +135,41 @@ object Cinema1Client {
     }
   ).flatten
 
-  private[cinemas] def parseScreenHeads(raw: String): Map[String, String] = Try {
-    Json.parse(raw).as[JsArray].value.toSeq.flatMap { s =>
+  private[cinemas] def parseScreenHeads(raw: String): Map[SiteScreenId, String] =
+    JsonText.parsed(raw).flatMap(_.asOpt[JsArray]).toSeq.flatMap(_.value).flatMap { s =>
       for {
         id   <- (s \ "id").asOpt[String]
         name <- (s \ "name").asOpt[String].filter(_.nonEmpty)
-      } yield id -> name
+      } yield SiteScreenId(id) -> name
     }.toMap
-  }.getOrElse(Map.empty)
 
   /** One `/movie/{id}` response → a `MovieInfo`, or `None` when it has no
    *  usable title (a malformed/blank response). */
-  private[cinemas] def parseMovie(raw: String): Option[MovieInfo] = Try {
-    val j     = Json.parse(raw)
-    val title = jsonText(j \ "title")
-    title.map { t =>
-      MovieInfo(
-        title          = t,
-        synopsis       = jsonText(j \ "description"),
-        cast           = splitNames((j \ "filmCast").asOpt[String]),
-        director       = splitNames((j \ "director").asOpt[String]),
-        runtimeMinutes = (j \ "duration").asOpt[Int].filter(_ > 0),
-        // `yearOfProduction` is populated only occasionally; the Polish
-        // premiere date's year is a reliable fallback when it's blank.
-        releaseYear    = (j \ "yearOfProduction").asOpt[String].filter(_.nonEmpty).flatMap(y => Try(y.toInt).toOption)
-                           .orElse((j \ "premiereDate").asOpt[String].flatMap(d => Try(OffsetDateTime.parse(d).getYear).toOption)),
-        // A co-production ("UK, France, The United States of America") is one
-        // comma-joined string with a stray leading space; split into one
-        // Movie.countries entry per country, matching every other scraper.
-        countries      = splitNames((j \ "country").asOpt[String]),
-        genres         = (j \ "genres").asOpt[Seq[JsObject]].getOrElse(Seq.empty)
-                           .flatMap(g => (g \ "name").asOpt[String]).filter(_.nonEmpty),
-        posters        = (j \ "posters").asOpt[Seq[String]].getOrElse(Seq.empty).filter(_.nonEmpty),
-        ageRating      = AgeRating.normalizeDroppingNoRestriction(
-                           (j \ "ratings").asOpt[Seq[JsObject]].getOrElse(Seq.empty)
-                             .flatMap(r => (r \ "value").asOpt[String]).headOption)
-      )
-    }
-  }.getOrElse(None)
+  private[cinemas] def parseMovie(raw: String): Option[MovieInfo] =
+    for {
+      j <- JsonText.parsed(raw)
+      t <- jsonText(j \ "title")
+    } yield MovieInfo(
+      title          = t,
+      synopsis       = jsonText(j \ "description"),
+      cast           = splitNames((j \ "filmCast").asOpt[String]),
+      director       = splitNames((j \ "director").asOpt[String]),
+      runtimeMinutes = (j \ "duration").asOpt[Int].filter(_ > 0),
+      // `yearOfProduction` is populated only occasionally; the Polish
+      // premiere date's year is a reliable fallback when it's blank.
+      releaseYear    = (j \ "yearOfProduction").asOpt[String].filter(_.nonEmpty).flatMap(y => y.toIntOption)
+                         .orElse((j \ "premiereDate").asOpt[String].flatMap(d => TimeValue.of(OffsetDateTime.parse(d).getYear))),
+      // A co-production ("UK, France, The United States of America") is one
+      // comma-joined string with a stray leading space; split into one
+      // Movie.countries entry per country, matching every other scraper.
+      countries      = splitNames((j \ "country").asOpt[String]),
+      genres         = (j \ "genres").asOpt[Seq[JsObject]].getOrElse(Seq.empty)
+                         .flatMap(g => (g \ "name").asOpt[String]).filter(_.nonEmpty),
+      posters        = (j \ "posters").asOpt[Seq[String]].getOrElse(Seq.empty).filter(_.nonEmpty),
+      ageRating      = AgeRating.normalizeDroppingNoRestriction(
+                         (j \ "ratings").asOpt[Seq[JsObject]].getOrElse(Seq.empty)
+                           .flatMap(r => (r \ "value").asOpt[String]).headOption)
+    )
 
   private def splitNames(raw: Option[String]): Seq[String] =
     ScraperParse.commaItems(raw.getOrElse(""))

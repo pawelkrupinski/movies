@@ -2,7 +2,6 @@ package services.cinemas.pl
 
 import java.time.Instant
 
-import scala.util.Try
 
 import models.*
 import models.TrailerEmbed
@@ -11,7 +10,7 @@ import services.cinemas.common.{CinemaScraper, ListingLedger}
 import services.cinemas.common.ScraperParse
 import services.cinemas.common.ScraperParse.jsonText
 import services.titles.FormatTags
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * KinoGram (Warszawa, Fabryka Norblina). The ticketing backend is an Apollo
@@ -47,8 +46,10 @@ class KinoGramClient(http: HttpFetch) extends CinemaScraper {
     }
   }
 
-  private def movieOf(group: Seq[JsValue]): Option[CinemaMovie] = {
-    val movie = group.head \ "movie"
+  private def movieOf(group: Seq[JsValue]): Option[CinemaMovie] = group.headOption.flatMap(movieOf(_, group))
+
+  private def movieOf(first: JsValue, group: Seq[JsValue]): Option[CinemaMovie] = {
+    val movie = first \ "movie"
     (movie \ "title").asOpt[String].filter(_.nonEmpty).map { rawTitle =>
       // The GraphQL title carries the screening version ("… (Dolby Atmos)");
       // peel it off and surface any recognised badge token on the showtimes.
@@ -57,7 +58,7 @@ class KinoGramClient(http: HttpFetch) extends CinemaScraper {
         movie     = Movie(
           title          = title,
           runtimeMinutes = (movie \ "duration").asOpt[Int].filter(_ > 0),
-          releaseYear    = (movie \ "yearOfProduction").asOpt[String].flatMap(s => Try(s.take(4).toInt).toOption),
+          releaseYear    = (movie \ "yearOfProduction").asOpt[String].flatMap(s => s.take(4).toIntOption),
           originalTitle  = (movie \ "originalTitle").asOpt[String].filter(_.nonEmpty),
           countries      = commaList(movie \ "country").map(KinoGramClient.toPolishCountry),
           genres         = ScraperParse.jsonObjectNames(movie \ "genres").map(tools.TextNormalization.titleCaseIfAllLower)
@@ -67,7 +68,7 @@ class KinoGramClient(http: HttpFetch) extends CinemaScraper {
         // description is bilingual: "[PL] …polski… [/PL] [EN] …english… [/EN]".
         // Keep only the Polish part.
         synopsis  = (movie \ "description").asOpt[String]
-                      .map(_.replaceFirst("^\\[PL\\]\\s*", "").split("\\[/PL\\]").head.trim)
+                      .map(_.replaceFirst("^\\[PL\\]\\s*", "").split("\\[/PL\\]").headOption.getOrElse("").trim)
                       .filter(_.nonEmpty).map(tools.TextNormalization.stripHtml),
         director  = commaList(movie \ "director"),
         showtimes = showtimesOf(group, format),
@@ -85,7 +86,7 @@ class KinoGramClient(http: HttpFetch) extends CinemaScraper {
 
   private def showtimesOf(group: Seq[JsValue], format: List[String]): Seq[Showtime] =
     group.flatMap { s =>
-      (s \ "screeningTimeFrom").asOpt[String].flatMap(timestamp => Try(Instant.parse(timestamp)).toOption).map { inst =>
+      (s \ "screeningTimeFrom").asOpt[String].flatMap(timestamp => TimeValue.of(Instant.parse(timestamp))).map { inst =>
         val id = (s \ "id").asOpt[String]
         Showtime(inst.atZone(WarsawZone).toLocalDateTime, id.map(BookingBase + _),
           (s \ "screen" \ "name").asOpt[String].filter(_.nonEmpty), format)

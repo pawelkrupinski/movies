@@ -12,7 +12,7 @@ import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, Scraper
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{OnlyMovieEventsFilter, ListingPages}
 import tools.Whitespace.collapsedSpaces
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Kino Zamek — the cinema screen of the Zamek Książąt Pomorskich (Castle of the
@@ -143,7 +143,7 @@ object KinoZamekClient {
     * `KinoStudioClient` / `MsiClient`.) */
   private[cinemas] def eventUrls(html: String): Seq[String] = {
     val document = Jsoup.parse(html, BaseUrl)
-    if (document.selectFirst("#events-list") == null)
+    if (Option(document.selectFirst("#events-list")).isEmpty)
       throw new IllegalStateException(
         s"Kino Zamek listing at $ListingUrl rendered no #events-list container — the page shape drifted")
     document.select("a[href*='/wydarzenie/kino/']").asScala.toSeq
@@ -236,7 +236,7 @@ object KinoZamekClient {
   private def eventDates(document: Document): Seq[LocalDate] =
     Option(document.selectFirst("p.event-details")).toSeq.flatMap { element =>
       EventDetailsDate.findAllMatchIn(element.text).flatMap { matched =>
-        Try(LocalDate.of(matched.group(3).toInt, matched.group(2).toInt, matched.group(1).toInt)).toOption
+        TimeValue.of(LocalDate.of(matched.group(3).toInt, matched.group(2).toInt, matched.group(1).toInt))
       }
     }
 
@@ -252,7 +252,7 @@ object KinoZamekClient {
     dated.find(d => d.getDayOfMonth == day && d.getMonthValue == month)
       .orElse {
         Seq(today.getYear - 1, today.getYear, today.getYear + 1)
-          .flatMap(year => Try(LocalDate.of(year, month, day)).toOption)
+          .flatMap(year => TimeValue.of(LocalDate.of(year, month, day)))
           .minByOption(candidate => math.abs(candidate.toEpochDay - today.toEpochDay))
       }
 
@@ -270,7 +270,7 @@ object KinoZamekClient {
     * umbrella page calls the same screening "POCIĄGI – …", and the two rendered
     * as two cards for one 18:00 showing until both sides were stripped. */
   private def stripStrand(title: String): String =
-    title.split("[–—]").head.trim match {
+    title.split("[–—]").headOption.getOrElse("").trim match {
       case stripped if stripped.nonEmpty => stripped
       case _                             => title
     }

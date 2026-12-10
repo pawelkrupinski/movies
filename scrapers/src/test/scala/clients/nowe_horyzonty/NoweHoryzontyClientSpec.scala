@@ -4,25 +4,20 @@ import org.scalatest.matchers.should.Matchers
 import models.{KinoNoweHoryzonty, Showtime}
 import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
-import services.cinemas.common.FilmDetail
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.NoweHoryzontyClient
 import services.cinemas.common.ScrapeHorizon
 
 import java.time.{LocalDate, LocalDateTime}
 
-class NoweHoryzontyClientSpec extends AnyFlatSpec with Matchers {
+class NoweHoryzontyClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsAndDetailsByTitle[NoweHoryzontyClient] {
 
   // The full schedule comes from the per-day `rep.json?dzien=DD-MM-YYYY` AJAX
   // endpoint, not the `program.s` teaser page. Pin `today` to the recording
   // date so the seven day-requests hit the recorded fixtures deterministically.
   private val today   = LocalDate.of(2026, 6, 6)
-  private val client  = new NoweHoryzontyClient(new FakeHttpFetch("nowe-horyzonty"), today)
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
-
-  private def detailFor(title: String): FilmDetail =
-    client.fetchFilmDetail(byTitle(title).filmUrl.getOrElse(fail(s"no filmUrl for $title")))
-      .getOrElse(fail(s"no detail for $title"))
+  protected val client  = new NoweHoryzontyClient(new FakeHttpFetch("nowe-horyzonty"), today)
+  protected val results = client.fetch()
 
   // Regression guard for the under-scrape bug: scraping `program.s` returned
   // only ~1 slot per film (~14 live), whole films missing. The arthouse runs

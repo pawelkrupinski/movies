@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.measures.{Listing, ResolverDecision}
@@ -10,8 +11,6 @@ import services.identity.vocabulary.{Answer, Dependency, Question, VoterFamily}
  *  it or the venue's synopsis refuses it (`venueText`, [[VenueText.synopsisAgainst]]) — read through `evidence`
  *  ([[AgreementEvidence]]), by the selected `rules`. */
 private[agreement] final class FillTake(evidence: AgreementEvidence, rules: services.identity.agreement.UnifiedRules, venueText: VenueText) {
-  import AgreementTakes.taking
-
   /** The film the first selected FILL rule takes for a cluster the families agreed on nothing for
    *  ([[services.identity.agreement.UnifiedRules.filled]] over [[services.identity.agreement.UnifiedEvidence.contenders]]: the cluster's own
    *  TMDB candidates, none denied, and the films the families took or lean to) — `Unknown` while a TMDB answer the
@@ -41,31 +40,35 @@ private[agreement] final class FillTake(evidence: AgreementEvidence, rules: serv
     Noted(Answer.Known(fill), asked.toSet, receipt.toMap)
   }
 
-  /** The decision of the cluster `id` (its `listings` digesting to `digest`) with the film a fill rule took on its
-   *  families' `verdict` — pending while TMDB was not asked about its IMDb id yet or the venue posters are not all hashed,
+  /** The decision of `cluster` with the film a fill rule took on its families' verdict — pending while TMDB was not asked about its IMDb id yet or the venue posters are not all hashed,
    *  and not taken when a venue poster names another candidate ([[services.identity.measures.PosterEvidence.veto]]) or
    *  the venue's synopsis another's description. TMDB's find of its IMDb id read as its take's rounds hold it (`held`,
    *  [[AgreementEvidence.filmNamed]]). */
-  def filledTake(decision: ResolverDecision, id: String, digest: Long, listings: Seq[Listing], verdict: StoredVerdict,
-           held: HeldAnswers, finding: mutable.Set[Question], distances: AgreementTakes.Distances): Option[ResolverDecision] =
+  def filledTake(decision: ResolverDecision, cluster: AgreementEvidence.Cluster, verdict: StoredVerdict, held: HeldAnswers,
+                 finding: mutable.Set[Question], distances: AgreementTakes.Distances): Option[ResolverDecision] =
     verdict.filled.flatMap { fill =>
-      // a find given up on (Failed) names no TMDB film: the fill stands on its IMDb id (fix 4: decided on, never awaited)
-      AgreementEvidence.filmNamed(held)(fill.tmdb, fill.imdb, finding).failedAs(None) match {
-        case Answer.Unknown => None
-        case Answer.Failed  => None // failedAs leaves none
-        case Answer.Known(tmdbFilm) => Take.screened(tmdbFilm, distances, film => venueText.synopsisAgainst(id, digest, listings, film))(()) match {
-          case Take.Taken(_) =>
-            val rule = Some(s"fill:${fill.rule}")
-            tmdbFilm.map(id => taking(decision)(ResolverDecision.Basis.Filled, fill.line, film = Some(id), rule = rule))
-              .orElse(fill.imdb.map(id => taking(decision)(ResolverDecision.Basis.Filled, fill.line, rule = rule,
-                fallback = Some(ResolverDecision.Fallback(VoterFamily.Imdb.database, id, 1.0)))))
-          case _ => None
+      // a find given up on (Failed) names no TMDB film: the fill stands on its IMDb id (fix 4: decided on, never awaited);
+      // one not answered yet (Unknown) takes nothing
+      AgreementEvidence.filmNamed(held)(fill.tmdb, fill.imdb, finding).failedAs(None).answered.flatMap { tmdbFilm =>
+        Take.screened(tmdbFilm, distances, film => venueText.synopsisAgainst(cluster.id, cluster.digest, cluster.listings, film))(()) match {
+          case Take.Taken(_) => FillTake.taken(decision, fill, tmdbFilm)
+          case _             => None
         }
       }
     }
 }
 
 private[agreement] object FillTake {
+  import AgreementTakes.taking
+
+  /** `decision` taking the film a `fill` names: TMDB's (`tmdbFilm`, when its find named one), else the fill's IMDb id as a fallback. */
+  def taken(decision: ResolverDecision, fill: StoredFill, tmdbFilm: Option[TmdbId]): Option[ResolverDecision] = {
+    val rule = Some(s"fill:${fill.rule}")
+    tmdbFilm.map(id => taking(decision)(ResolverDecision.Basis.Filled, fill.line, film = Some(id), rule = rule))
+      .orElse(fill.imdb.map(id => taking(decision)(ResolverDecision.Basis.Filled, fill.line, rule = rule,
+        fallback = Some(ResolverDecision.Fallback(VoterFamily.Imdb.database, id.value, 1.0)))))
+  }
+
   /** A cluster the families agreed on no film for, as its fill reads it: the cluster's `listings`, the families' known
    *  `verdicts`, the listings as their pages `stated` them, the year it reads a release as current by and the `families`
    *  in their order. */

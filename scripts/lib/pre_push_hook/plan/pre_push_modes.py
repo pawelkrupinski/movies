@@ -150,10 +150,6 @@ ANSWERS: Dict[str, Answer] = {
                                                  and paths_of.is_shell_path(p, c.first_line)]),
     "--production-paths": pure(lambda changed: [p for p in changed if paths_of.is_production_path(p)]),
 }
-# the modes a person or agentctl asks (the hook's own questions above are answered too, never listed as plan modes)
-PLAN_MODES = ("--plan", "--compile-plan", "--coupling-plan", "--quality-plan", "--js-quality-plan",
-              "--py-quality-plan", "--identity-change", "--unit-plan", "--unit-universe", "--source-lints",
-              "--lint-plan", "--per-file-lints", "--script-test-plan", "--failure-summary")
 
 
 def is_mode(word: str) -> bool:

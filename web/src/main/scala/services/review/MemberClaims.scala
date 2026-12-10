@@ -25,7 +25,7 @@ final case class MemberClaims(members: Seq[MemberView]) {
       "Country"        -> list(_.countries).map(_.mkString(", ")),
       "Catalogue ids"  -> Some(own.flatMap(_.feed).filter(_.catalogueIds.nonEmpty).map(_.catalogue).distinct.mkString(", ")),
       "Screenings"     -> Option.when(feeds.nonEmpty) {
-        val span = (feeds.flatMap(_.first).minOption, feeds.flatMap(_.last).maxOption) match {
+        val span = (feeds.flatMap(_.firstScreening).minOption, feeds.flatMap(_.lastScreening).maxOption) match {
           case (Some(a), Some(b)) if a != b => s" · $a → $b"
           case (a, b)                       => a.orElse(b).fold("")(" · " + _)
         }

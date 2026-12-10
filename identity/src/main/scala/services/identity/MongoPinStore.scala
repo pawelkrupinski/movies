@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import java.time.Instant
 
 import scala.util.Try
@@ -32,10 +33,11 @@ object KeyedPinStore extends Logging {
   /** A pin's fields beside its `_id`; a document that is no pin is logged and ignored. */
   val Codec: tools.DocCodec[Pin] = new tools.DocCodec[Pin] {
     def encode(pin: Pin): Document = MongoPinStore.encode(pin)
-    def decode(document: Document): Option[Pin] = {
-      val pin = MongoPinStore.decode(document)
-      if (pin.isEmpty) logger.warn(s"identity_pins: undecodable pin ${document.get("_id")}; ignored")
-      pin
+    def decode(document: Document): Option[Pin] = MongoPinStore.decode(document) match {
+      case Right(pin) => Some(pin)
+      case Left(failure) =>
+        logger.error(s"identity_pins: undecodable pin ${document.get("_id")}; ignored", failure)
+        None
     }
   }
 }
@@ -56,22 +58,23 @@ object MongoPinStore {
     Document(
       "_id"       -> pin.id,
       "kind"      -> kind,
-      "tmdbId"    -> tmdbId.fold[BsonValue](BsonNull())(BsonInt32(_)),
+      "tmdbId"    -> tmdbId.fold[BsonValue](BsonNull())(id => BsonInt32(id.value)),
       "listings"  -> ListingKeyBson.encodeAll(pin.listings),
       "author"    -> pin.author,
       "reason"    -> pin.reason,
       "createdAt" -> pin.createdAt.toString)
   }
 
-  def decode(d: Document): Option[Pin] = Try {
+  /** A stored pin, or why it does not decode (a field missing, a kind this code does not know). */
+  def decode(d: Document): Either[Throwable, Pin] = Try {
     val doc    = d.toBsonDocument
-    val tmdbId = Option(doc.get("tmdbId")).filter(_.isInt32).map(_.asInt32.getValue)
+    val tmdbId = Option(doc.get("tmdbId")).filter(_.isInt32).map(id => TmdbId(id.asInt32.getValue))
     val claim  = doc.getString("kind").getValue match {
-      case "is-film"    => PinClaim.IsFilm(tmdbId.get)
+      case "is-film"    => PinClaim.IsFilm(tmdbId.getOrElse(throw new NoSuchElementException("an is-film pin names no tmdbId")))
       case "same-film"  => PinClaim.SameFilm
-      case "never-film" => PinClaim.NeverFilm(tmdbId.get)
+      case "never-film" => PinClaim.NeverFilm(tmdbId.getOrElse(throw new NoSuchElementException("a never-film pin names no tmdbId")))
     }
     Pin(ListingKeyBson.decodeAll(doc.getArray("listings")), claim,
       doc.getString("author").getValue, doc.getString("reason").getValue, Instant.parse(doc.getString("createdAt").getValue))
-  }.toOption
+  }.toEither
 }

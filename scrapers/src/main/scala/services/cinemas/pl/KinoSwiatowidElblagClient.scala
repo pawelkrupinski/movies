@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.{LocalDate, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -123,7 +122,7 @@ object KinoSwiatowidElblagClient {
     text match {
       case MetaPat(genresPart, runtimeDigits, _) =>
         val genres = ScraperParse.commaItems(genresPart)
-        Some((genres, Try(runtimeDigits.toInt).toOption))
+        Some((genres, runtimeDigits.toIntOption))
       case _ => None
     }
 }

@@ -17,8 +17,8 @@ export interface CommandOptions {
   readonly input?: string;
   /** Called per complete line of stdout+stderr as it arrives (a live job console). */
   readonly onLine?: (line: string) => void;
-  /** Merge stderr into stdout, in arrival order (the fleet consoles want one stream). */
-  readonly mergeStderr?: boolean;
+  /** "merged": stderr goes into stdout, in arrival order (the fleet consoles want one stream); the default keeps it apart. */
+  readonly stderr?: "apart" | "merged";
   /** Added to this process's own environment for the child (secrets a build reads, never argv). */
   readonly env?: Readonly<Record<string, string>>;
 }
@@ -136,7 +136,7 @@ export const spawnExecutor: Executor = (argv, options) =>
       lines?.push("stdout", chunk);
     });
     child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
-      if (options.mergeStderr) stdout = append(stdout, chunk);
+      if (options.stderr === "merged") stdout = append(stdout, chunk);
       else stderr = append(stderr, chunk);
       lines?.push("stderr", chunk);
     });

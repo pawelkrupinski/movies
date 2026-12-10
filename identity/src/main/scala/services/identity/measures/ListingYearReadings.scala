@@ -70,14 +70,20 @@ private[identity] object ListingYearReadings {
    *  a re-release TMDB dates already agrees with (DE "Der mit dem Wolf tanzt (35-jähriges Jubiläum)" [2026], released
    *  again in 2026). */
   private def anniversaryYear(l: MeasuredListing, f: Film, m: Map[String, Measure]): Map[String, Measure] =
-    if (l.anniversary.isEmpty || l.year.isEmpty || f.year.isEmpty || !FactRelations.yearsNear(l.year.get - l.anniversary.get, f.year.get) ||
-        m("year.delta").match { case Number(d) => FactRelations.nearDelta(d); case _ => false }) m
-    else m ++ PublishedYear.map(_ -> MissingListing)
+    (l.anniversary, l.year, f.year) match {
+      case (Some(anniversary), Some(year), Some(filmYear)) if FactRelations.yearsNear(year - anniversary, filmYear) &&
+          !m("year.delta").match { case Number(d) => FactRelations.nearDelta(d); case _ => false } =>
+        m ++ PublishedYear.map(_ -> MissingListing)
+      case _ => m
+    }
   /** Is `a` dated by the screening of an anniversary it bills, `b` by the film's own year that many years before: two
    *  spellings of one re-release, neither year the other's fact (DE "Der mit dem Wolf tanzt (35-jähriges Jubiläum)" dated
    *  2026 at one venue and 1991 at another). */
   private[identity] def anniversaryDated(a: MeasuredListing, b: MeasuredListing): Boolean =
-    a.anniversary.isDefined && a.year.isDefined && b.year.exists(FactRelations.yearsNear(a.year.get - a.anniversary.get, _))
+    (a.anniversary, a.year) match {
+      case (Some(anniversary), Some(year)) => b.year.exists(FactRelations.yearsNear(year - anniversary, _))
+      case _                               => false
+    }
   /** `m` with the published year absent when it dates a screening ([[PublishedYear]]): when the
    *  listing's title is the film's title ([[TitledRelations]]) and the same director is credited, a year
    *  that denies the film is the year the venue shows it (Kinoteka's 2026 on Ken Russell's 1971

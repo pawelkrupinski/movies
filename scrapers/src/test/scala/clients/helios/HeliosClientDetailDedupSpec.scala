@@ -4,6 +4,7 @@ import org.scalatest.matchers.should.Matchers
 import clients.tools.{FakeHttpFetch, RequestLogHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
 import tools.CachingDetailFetch
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.HeliosClient
 
 import scala.concurrent.duration._

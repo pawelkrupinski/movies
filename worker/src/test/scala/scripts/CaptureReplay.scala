@@ -3,7 +3,7 @@ package scripts
 import services.identity._
 import services.identity.measures._
 import services.lookupfill.TmdbIdentityLookups
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.titles.TitleNormalizer
 import tools.UnmatchedClusters
 
@@ -22,13 +22,13 @@ final class CaptureReplay(val capture: UnmatchedClusters.Capture, live: Option[I
 
   val normalizer: TitleNormalizer = TitleNormalizer.forCountry(capture.country)
   private val queries = new ConcurrentHashMap[CandidateQuery, Seq[Hit]](capture.queries.asJava)
-  private val films   = new ConcurrentHashMap[Int, Option[Film]](capture.films.asJava)
+  private val films   = new ConcurrentHashMap[TmdbId, Option[Film]](capture.films.asJava)
 
   private def answered: UnmatchedClusters.Capture = capture.copy(queries = queries.asScala.toMap, films = films.asScala.toMap)
 
   /** `measure` over the capture as answered so far, the TMDB questions it left open asked live and the measure run again
    *  while any is (at most five times): its takes, and how many questions stayed unanswered. */
-  private def answering(measure: (UnmatchedClusters.Capture, UnmatchedClusters.Replay) => (Seq[UnmatchedClusters.Take], Set[CandidateQuery], Set[Int])):
+  private def answering(measure: (UnmatchedClusters.Capture, UnmatchedClusters.Replay) => (Seq[UnmatchedClusters.Take], Set[CandidateQuery], Set[TmdbId])):
       (Seq[UnmatchedClusters.Take], Int) = {
     var rounds = 0
     var result = (Seq.empty[UnmatchedClusters.Take], Int.MaxValue)
@@ -38,7 +38,7 @@ final class CaptureReplay(val capture: UnmatchedClusters.Capture, live: Option[I
       val lookups = new UnmatchedClusters.Replay(cap)
       val (takes, outcomeQueries, outcomeFilms) = measure(cap, lookups)
       val missingQ = lookups.queries.asScala.toSet ++ outcomeQueries
-      val missingF = lookups.films.asScala.toSet.map(_.toInt) ++ outcomeFilms
+      val missingF = lookups.films.asScala.toSet ++ outcomeFilms
       result = (takes, missingQ.size + missingF.size)
       rounds += 1
       done = result._2 == 0 || live.isEmpty || rounds > 4

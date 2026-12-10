@@ -1,6 +1,6 @@
 package tools
 
-import clients.tools.AnyMethodByUrlHttpFetch
+import clients.tools.{AnyMethodByUrlHttpFetch, FakeHttpFetch}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -74,6 +74,14 @@ class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
     seenR.toList shouldBe List(HttpOutcome.Timeout)
   }
 
+  /** A fetch that throws `failure` is counted once, as `outcome`, and still throws. */
+  private def shouldCount(failure: Throwable, outcome: String): Unit = {
+    val (fetch, seen) = recordingFetch(() => throw failure)
+    a [Throwable] should be thrownBy fetch.get("u")
+    withClue(s"$failure: ") { seen.toList shouldBe List(outcome) }
+    ()
+  }
+
   it should "classify connection-layer errors as connection_error" in {
     val cases: Seq[Throwable] = Seq(
       new java.net.ConnectException("refused"),
@@ -81,11 +89,7 @@ class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
       new java.net.SocketException("reset"),
       new javax.net.ssl.SSLHandshakeException("tls"),
       new java.io.IOException("generic io"))
-    cases.foreach { ex =>
-      val (fetch, seen) = recordingFetch(() => throw ex)
-      a [Throwable] should be thrownBy fetch.get("u")
-      withClue(s"$ex: ") { seen.toList shouldBe List(HttpOutcome.ConnectionError) }
-    }
+    cases.foreach(shouldCount(_, HttpOutcome.ConnectionError))
   }
 
   it should "classify an unrelated error as other, still re-throwing it" in {
@@ -97,11 +101,7 @@ class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
   // AdaptiveTimeoutScraper interrupts an overrun scrape, and the fetch in flight ends before the host answered
   // (CallerCancelled). Counted as `other` it read as an unexplained failure of the far side.
   it should "classify a call its caller interrupted or cancelled as cancelled, sync and async" in {
-    Seq[Throwable](new InterruptedException, new java.util.concurrent.CancellationException).foreach { ex =>
-      val (fetch, seen) = recordingFetch(() => throw ex)
-      a [Throwable] should be thrownBy fetch.get("u")
-      withClue(s"$ex: ") { seen.toList shouldBe List(HttpOutcome.Cancelled) }
-    }
+    Seq[Throwable](new InterruptedException, new java.util.concurrent.CancellationException).foreach(shouldCount(_, HttpOutcome.Cancelled))
     val seen = mutable.ListBuffer.empty[String]
     val cancelled = new java.util.concurrent.CompletableFuture[String]
     val fetch = new CountingHttpFetch(new AnyMethodByUrlHttpFetch(_ => ok()) {
@@ -146,5 +146,94 @@ class CountingHttpFetchSpec extends AnyFlatSpec with Matchers {
       "https://a.example/1" -> HttpOutcome.Success,
       "https://b.example/2" -> HttpOutcome.Success,
       "https://c.example/3" -> HttpOutcome.Success)
+  }
+
+  // Ocine Girona answered film details with a web app's HTML shell (fixture: the body worker-es logged on 2026-12-05).
+  // The wire said 200, so the attempt is a success, and the JSON read that could not parse it adds `unexpected_content`:
+  // the source's metric shows the page that was not the data, through any decorator between the read and this counter.
+  private val ocineDetail = "https://tickets.ocinegirona.es/api/v1/pelicula/11260?lang=es"
+
+  "a JSON read answered with an HTML page" should "record unexpected_content beside the wire's success" in {
+    val seen  = mutable.ListBuffer.empty[String]
+    val fetch = new MemoizedHttpFetch(new CountingHttpFetch(new FakeHttpFetch("ocine-html-shell"), (o: String) => { seen += o; () }))
+    HttpRead.jsonObject(fetch, ocineDetail)(o => ReadOutcome.Answered(o)) shouldBe a [ReadOutcome.Failed]
+    seen.toList shouldBe List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
+  }
+
+  // A note is no request: a pacer, gate, budget or breaker between the read and the counter must not take a slot (or
+  // wait, or count a call) for it -- only the GET it is about went through their hook.
+  it should "reach the counter without going through a decorator's request hook" in {
+    val seen    = mutable.ListBuffer.empty[String]
+    val hooks   = mutable.ListBuffer.empty[String]
+    val counter = new CountingHttpFetch(new FakeHttpFetch("ocine-html-shell"), (o: String) => { seen += o; () })
+    val pacer = new ForwardingHttpFetch {
+      protected def next(url: String): HttpFetch = { require(url.nonEmpty); counter }
+      protected def around[T](url: String)(call: HttpFetch => T): T = { hooks += url; call(next(url)) }
+    }
+    HttpRead.jsonObject(pacer, ocineDetail)(o => ReadOutcome.Answered(o)) shouldBe a [ReadOutcome.Failed]
+    seen.toList shouldBe List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
+    hooks.toList shouldBe List(ocineDetail)
+  }
+
+  it should "leave an HTML page read as HTML a plain success" in {
+    val seen  = mutable.ListBuffer.empty[String]
+    val fetch = new CountingHttpFetch(new FakeHttpFetch("ocine-html-shell"), (o: String) => { seen += o; () })
+    HttpRead.page(fetch, ocineDetail) should startWith ("<")
+    seen.toList shouldBe List(HttpOutcome.Success)
+  }
+
+  it should "be in `all`, so its series is seeded" in {
+    HttpOutcome.all should contain (HttpOutcome.UnexpectedContent)
+  }
+
+  // A JSON body is not what makes a reply unexpected when the server says it is a page: the content type travels with the
+  // reply (HttpFetch.getReply), and the same decision (MarkupBody) counts it.
+  private class TypedFetch(contentType: Option[String], body: String) extends GetOnlyHttpFetch {
+    override def get(url: String): String = body
+    override def getReply(url: String, headers: Map[String, String]): HttpReply = HttpReply(body, contentType)
+  }
+
+  private def jsonReadCounted(fetch: HttpFetch): List[String] = {
+    val seen = mutable.ListBuffer.empty[String]
+    val _ = HttpRead.jsonObject(new CountingHttpFetch(fetch, (o: String) => { seen += o; () }), "u")(o => ReadOutcome.Answered(o))
+    seen.toList
+  }
+
+  "a JSON read whose reply says it is HTML" should "record unexpected_content though the body is JSON" in {
+    jsonReadCounted(new TypedFetch(Some("text/html; charset=UTF-8"), """{"a":1}""")) shouldBe
+      List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
+  }
+
+  it should "leave application/json, other types and a missing type a plain success" in {
+    Seq(Some("application/json"), Some("text/plain"), Some("application/octet-stream"), None).foreach { contentType =>
+      withClue(s"$contentType: ") { jsonReadCounted(new TypedFetch(contentType, """{"a":1}""")) shouldBe List(HttpOutcome.Success) }
+    }
+  }
+
+  "a POSTed JSON read answered with a page" should "record unexpected_content" in {
+    val seen  = mutable.ListBuffer.empty[String]
+    val fetch = new CountingHttpFetch(new HtmlPost, (o: String) => { seen += o; () })
+    val _ = HttpRead.postJsonObject(fetch, "u", "{}")(o => ReadOutcome.Answered(o))
+    seen.toList shouldBe List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
+  }
+
+  /** A leaf answering every POST with JSON its content type calls a page. */
+  private class HtmlPost extends HttpFetch {
+    override def get(url: String): String = ""
+    override def post(url: String, body: String, contentType: String): String = """{"a":1}"""
+    override def postReply(url: String, body: String, contentType: String): HttpReply = HttpReply("""{"a":1}""", Some("text/html"))
+  }
+
+  // Filmweb answers an unknown film with an empty 204 (none), and its JSON through the same counted read as any other.
+  "jsonObjectUnlessEmpty" should "answer none for an empty body and count an HTML page as unexpected_content" in {
+    val seen  = mutable.ListBuffer.empty[String]
+    val count: HttpOutcomeRecorder = (o: String) => { seen += o; () }
+    val empty = HttpRead.jsonObjectUnlessEmpty(new CountingHttpFetch(new AnyMethodByUrlHttpFetch(_ => ""), count), "u", "none")(o => ReadOutcome.Answered(o))
+    empty shouldBe a [ReadOutcome.Absent]
+    seen.toList shouldBe List(HttpOutcome.Success)
+    seen.clear()
+    val page = HttpRead.jsonObjectUnlessEmpty(new CountingHttpFetch(new FakeHttpFetch("ocine-html-shell"), count), ocineDetail, "none")(o => ReadOutcome.Answered(o))
+    page shouldBe a [ReadOutcome.Failed]
+    seen.toList shouldBe List(HttpOutcome.Success, HttpOutcome.UnexpectedContent)
   }
 }

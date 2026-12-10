@@ -1,13 +1,13 @@
 package clients.wixcinema
 
 import java.time.{Instant, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{AskedHttpFetch, FakeHttpFetch}
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.KinoTeatrClient
 
 import scala.jdk.CollectionConverters.*
@@ -16,16 +16,13 @@ import scala.jdk.CollectionConverters.*
  * Replays the REAL day-to-day page of Kino-Teatr, St Leonards-on-Sea (https://www.kino-teatr.co.uk, 2026-12-06): its Wix repeater of
  * 28 event cards, class and style attributes dropped. NEVER hits the network.
  */
-class KinoTeatrClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class KinoTeatrClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val origin = "https://www.kino-teatr.co.uk"
-  private val asked  = new ConcurrentLinkedQueue[String]
-  private val http   = new FakeHttpFetch("wixcinema") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
-  private val films: Seq[CinemaMovie] = new KinoTeatrClient(http, origin, UkRoster("KinoTeatr"), () => Instant.parse("2026-12-06T10:00:00Z")).fetch()
+  private val http  = new AskedHttpFetch("wixcinema")
+  private val asked = http.asked
+  protected val films: Seq[CinemaMovie] = new KinoTeatrClient(http, origin, UkRoster("KinoTeatr"), () => Instant.parse("2026-12-06T10:00:00Z")).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "Kino-Teatr" should "read the whole programme off one request" in {
     asked.asScala.toSeq shouldBe Seq(origin)

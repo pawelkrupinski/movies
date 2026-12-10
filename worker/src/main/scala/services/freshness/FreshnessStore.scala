@@ -205,7 +205,7 @@ class MongoFreshnessStore(
     Try(Await.result(
       c.createIndex(Indexes.compoundIndex(Indexes.ascending("kind"), Indexes.ascending("_id"))).toFuture(),
       10.seconds
-    )).recover { case exception => logger.warn(s"Freshness index create failed: ${exception.getMessage}") }
+    )).recover { case exception => logger.error(s"Freshness index create failed: ${exception.getMessage}") }
     val scrapeLabel = FreshnessKind.CinemaScrape.label
     try MongoFreshnessStore.hydrateInPhases(
       loadScrape  = () => hydrateInto(c, Filters.eq("kind", scrapeLabel), 15.seconds, "scrape"),
@@ -230,9 +230,7 @@ class MongoFreshnessStore(
     var count = 0
     val complete = KeysetScan.scan[Document](
       label          = s"FreshnessStore $label hydrate",
-      batchSize      = hydrateBatchSize,
-      maxAttempts    = 3,
-      initialBackoff = 500.millis,
+      paging = tools.MongoReplies.Paging(hydrateBatchSize, 3, 500),
       keyOf          = _.getString("_id"),
       fetchPage      = (afterId, limit) => {
         val paged = afterId.fold(filter)(a => Filters.and(filter, Filters.gt("_id", a)))
@@ -296,7 +294,7 @@ object MongoFreshnessStore {
    *  (`loadRest`) off the critical path.
    *
    *  A failed/timed-out scrape read is RETRIED up to `maxScrapeAttempts` (sleeping
-   *  `retryDelay` between) before readiness is signalled. This is the boot-storm
+   *  [[ScrapeRetryDelay]] between) before readiness is signalled. This is the boot-storm
    *  fix: previously a single attempt signalled ready even when it timed out,
    *  handing the reaper an EMPTY mirror — it then saw every cinema as stale and
    *  re-scraped all ~300, which throttled the shared CPU and Mongo so the NEXT
@@ -309,6 +307,15 @@ object MongoFreshnessStore {
    *  wedge scraping forever (the reaper's per-tick cap bounds any residual burst) —
    *  and `loadRest` always runs. `sleep` is injectable so tests don't block. Pure
    *  orchestration so the retry/ordering is testable without a live Mongo. */
+  private val logger = play.api.Logger(classOf[MongoFreshnessStore])
+
+  /** One scrape-stamp load: whether it completed; one that threw is logged at WARN and retried by the caller. */
+  private def scrapeLoaded(loadScrape: () => Boolean, attempt: Int): Boolean =
+    tools.WarnedRead.option(logger, s"Freshness scrape hydrate (attempt $attempt)")(loadScrape()).getOrElse(false)
+
+  /** The wait between two scrape-stamp loads. */
+  private val ScrapeRetryDelay: FiniteDuration = 5.seconds
+
   def hydrateInPhases(
     loadScrape:        () => Boolean,
     scrapeReady:       Promise[Unit],
@@ -318,16 +325,15 @@ object MongoFreshnessStore {
     // tests that don't care about it stay terse; production always wires it.
     restReady:         Promise[Unit] = Promise[Unit](),
     maxScrapeAttempts: Int = 5,
-    retryDelay:        FiniteDuration = 5.seconds,
     sleep:             FiniteDuration => Unit
   ): Unit =
     try {
       var attempt = 1
-      var loaded  = Try(loadScrape()).getOrElse(false)
+      var loaded  = scrapeLoaded(loadScrape, attempt)
       while (!loaded && attempt < maxScrapeAttempts) {
-        sleep(retryDelay)
+        sleep(ScrapeRetryDelay)
         attempt += 1
-        loaded = Try(loadScrape()).getOrElse(false)
+        loaded = scrapeLoaded(loadScrape, attempt)
       }
     } finally { scrapeReady.trySuccess(()); try loadRest() finally restReady.trySuccess(()) }
 }

@@ -1,5 +1,6 @@
 package services.identity.measures
 
+import models.{ImdbId, TmdbId}
 import services.identity.vocabulary.ClasspathResource
 
 /** The cuts of a film cinemas bill at their own running time (`identity-film-cuts.tsv`, hand-kept, each row citing
@@ -14,15 +15,15 @@ import services.identity.vocabulary.ClasspathResource
 object FilmCuts {
 
   /** One cut of a film: its label ("Extended Edition", "Final Cut"), its running time in minutes, where it is stated. */
-  final case class Cut(tmdbId: Int, imdbId: String, label: String, runtime: Int, source: String)
+  final case class Cut(tmdbId: TmdbId, imdbId: ImdbId, label: String, runtime: Int, source: String)
 
   val Resource = "identity-film-cuts.tsv"
 
   /** Lines `<tmdbId>\t<imdbId>\t<label>\t<minutes>\t<source URL>`; `#` starts a comment. */
   def parse(lines: Iterator[String]): Map[Int, Seq[Cut]] =
     ClasspathResource.rows(lines).map(_.split("\t").map(_.trim)).collect {
-      case Array(tmdbId, imdbId, label, minutes, source) if IdentityMeasures.imdbNumber(imdbId) > 0 =>
-        Cut(tmdbId.toInt, imdbId, label, minutes.toInt, source)
+      case Array(tmdbId, imdbId, label, minutes, source) if IdentityMeasures.imdbNumber(ImdbId(imdbId)) > 0 =>
+        Cut(TmdbId(tmdbId.toInt), ImdbId(imdbId), label, minutes.toInt, source)
     }.toSeq.groupBy(cut => IdentityMeasures.imdbNumber(cut.imdbId))
 
   /** The table on the classpath, by IMDb number. */

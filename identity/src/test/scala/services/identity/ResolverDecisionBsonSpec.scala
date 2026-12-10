@@ -2,7 +2,7 @@ package services.identity
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.vocabulary.{CandidateQuery, Question, VoterFamily}
 import services.identity.measures.{DecisionTrace, ResolverDecision, TakeOutcome}
 
@@ -14,17 +14,17 @@ class ResolverDecisionBsonSpec extends AnyFlatSpec with Matchers {
 
   "a stored decision" should "read back with its fallback film, best candidate and unanswered questions, and without them when it had none" in {
     val fallen = ResolverDecision(Seq(snowLeopard), None, 0.8, ResolverDecision.Basis.BelowThreshold, Seq("falls back to imdb tt13920372"),
-      fallback = Some(ResolverDecision.Fallback("imdb", "tt13920372", 0.31)), leaning = Some(ResolverDecision.Leaning(996584, 21223152)), unanswered = 2,
-      candidate = Some(ResolverDecision.Leaning(996584, 21223152)))()
+      fallback = Some(ResolverDecision.Fallback("imdb", "tt13920372", 0.31)), leaning = Some(ResolverDecision.Leaning(TmdbId(996584), 21223152)), unanswered = 2,
+      candidate = Some(ResolverDecision.Leaning(TmdbId(996584), 21223152)))()
     ResolverDecisionBson.decode(ResolverDecisionBson.encode(fallen)) shouldBe fallen
-    val matched = ResolverDecision(Seq(snowLeopard), Some(996584), 0.9, ResolverDecision.Basis.OwnMatch, Nil)()
+    val matched = ResolverDecision(Seq(snowLeopard), Some(TmdbId(996584)), 0.9, ResolverDecision.Basis.OwnMatch, Nil)()
     ResolverDecisionBson.decode(ResolverDecisionBson.encode(matched)) shouldBe matched
     val filmweb = fallen.copy(fallback = Some(ResolverDecision.Fallback("filmweb", "10105049", 1.0, Some("Płazy. Pionierzy życia na lądzie"), Some(2023))))(DecisionTrace.Empty)
     ResolverDecisionBson.decode(ResolverDecisionBson.encode(filmweb)) shouldBe filmweb
   }
 
   it should "read back with what it awaits, each kind of question: no film yet stays Pending across a restart" in {
-    val awaits = Set[Question](Question.Candidate(CandidateQuery.Title("Snow Leopard")), Question.FilmRecord(-181874839),
+    val awaits = Set[Question](Question.Candidate(CandidateQuery.Title("Snow Leopard")), Question.FilmRecord(TmdbId(-181874839)),
       Question.VenuePage(snowLeopard), Question.Family(VoterFamily.values.head, "title|Snow Leopard"))
     val waiting = ResolverDecision(Seq(snowLeopard), None, 0.5, ResolverDecision.Basis.BelowThreshold, Nil, awaits = awaits)()
     waiting.outcome shouldBe TakeOutcome.Pending(awaits)
@@ -33,7 +33,7 @@ class ResolverDecisionBsonSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "read back with each agreeing family's own id of its film" in {
-    val agreed = ResolverDecision(Seq(snowLeopard), Some(996584), 1.0, ResolverDecision.Basis.Agreed, Seq("imdb, metacritic, rt agree on 'Snow Leopard'"),
+    val agreed = ResolverDecision(Seq(snowLeopard), Some(TmdbId(996584)), 1.0, ResolverDecision.Basis.Agreed, Seq("imdb, metacritic, rt agree on 'Snow Leopard'"),
       agreed = Map("imdb" -> "tt13920372", "metacritic" -> "snow-leopard", "rt" -> "snow_leopard_2023"))()
     ResolverDecisionBson.decode(ResolverDecisionBson.encode(agreed)) shouldBe agreed
   }

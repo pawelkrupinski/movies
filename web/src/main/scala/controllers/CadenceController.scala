@@ -20,7 +20,7 @@ class CadenceController(cc: ControllerComponents, debugCountries: DebugCountries
       implicit val ec: scala.concurrent.ExecutionContext = cc.executionContext
       val now = clock.instant()
       val (report, mirror) = CadenceSnapshots.report(debugCountries.stackFor(country), now)
-      implicit val c: City = City.all.head   // only for the shared debug navbar's city link
+      implicit val c: City = models.Poznan   // only for the shared debug navbar's city link
       Ok(views.html.cadence(report, now, current = country, sameOrigin = debugCountries.switchable, mirror = mirror))
         .withCookies(debugCountries.selectionCookie(request).toSeq*)
     }

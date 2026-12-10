@@ -1,11 +1,12 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{Candidate, EvidenceNode, IdentityMeasures, MeasuredListing, SourceReliability}
 import services.identity.vocabulary.Denial
 
 /** The denial a feed's copied original title makes in a family ([[FamilyScope]]): a film only the title a feed copied
  *  names, never the billed title, is the copy's pull, not the venue's film. */
-private[identity] final class CopiedTitleDenial(pool: FamilyPool, links: FeedLinkOverrule, recorded: Map[Int, Candidate]) {
+private[identity] final class CopiedTitleDenial(pool: FamilyPool, links: FeedLinkOverrule, recorded: Map[TmdbId, Candidate]) {
 
   /** Why `node`'s original title, a FEED's copy ([[SourceReliability.copiesOriginalTitle]]), denies it `candidate`: only that
    *  copied title names it, never the billed title. The copied title is the feed entry's, restated — the entry's claim of
@@ -29,13 +30,13 @@ private[identity] final class CopiedTitleDenial(pool: FamilyPool, links: FeedLin
    *  und ein Treffen …") — and only a copy sharing nothing with the billing: one spelling the billed title, or
    *  translating it word for word, is the venue's work restated (DE "Mein Opa der Bankräuber" copied as "Mijn Opa de
    *  Bankrover", "Kardes Türküler ile 30 yil" as "Kardeş Türküler ile 30 Yıl"). */
-  private def copiedBy(node: EvidenceNode): Option[(String, Option[Int])] =
+  private def copiedBy(node: EvidenceNode): Option[(String, Option[TmdbId])] =
     links.copyingLink(node).map { case (feed, linked) => (feed, Some(linked)) }
       .orElse(Option.when(FeedLink.linkedFilm(node.listings).isEmpty && node.listings.forall(SourceReliability.copiesOriginalTitle) &&
         links.evidenceOf(node).measured.originalSharesNothingBilled && !links.evidenceOf(node).measured.originalTranslatesBilled)(
-        SourceReliability.claimOf(node.listings.head) -> None))
+        SourceReliability.claimOf(node.first) -> None))
 
-  private def copiedTitleDenial(listing: MeasuredListing, candidate: Candidate, feed: String, linked: Option[Int]): Option[Denial] =
+  private def copiedTitleDenial(listing: MeasuredListing, candidate: Candidate, feed: String, linked: Option[TmdbId]): Option[Denial] =
     // a SHORT ([[ShortFilms.isShort]]) beside a TMDB-keyed feed's link to another film is the copy's pull whatever the
     // billed title names, and whatever year: the feed's pick is a programme's film, the year and an English title a short
     // carries too the pick's restated (DE "L`Estive" ×3: Cineamo links Lenoir's 2026 documentary, copying its English
@@ -53,7 +54,7 @@ private[identity] final class CopiedTitleDenial(pool: FamilyPool, links: FeedLin
    *  them, which a mere spelling keeps from naming it, is the billing's ("Madoka Magica - The Movie: Rebellion" is
    *  "Mahou Shoujo Madoka Magica the Movie (Part 3): The Story of the Rebellion"); one word is a namesake's chance
    *  ("Über Unterbiberger - Vom Woid in die Welt" and "Oktober 1917 – Zehn Tage, die die Welt erschütterten"). */
-  private def billsItsWords(listing: MeasuredListing, candidate: Candidate, linked: Option[Int]): Boolean =
+  private def billsItsWords(listing: MeasuredListing, candidate: Candidate, linked: Option[TmdbId]): Boolean =
     linked.isEmpty && (Seq(candidate.film.title) ++ candidate.film.originalTitle).exists(title => listing.wordsBilledOf(title) >= 2)
 
   /** A year the listing states that the film shares — the linked film's, copied — makes the two one film under two

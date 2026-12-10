@@ -4,7 +4,6 @@ import java.time.LocalDate
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -13,6 +12,7 @@ import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse}
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
 import services.titles.FormatTags
 import tools.HttpFetch
+import tools.TimeValue
 
 /**
  * Kino Narew, the cinema hall of MCKiS Pułtusk. Its `mckispultusk.pl/kino-narew/`
@@ -61,7 +61,7 @@ object KinoNarewClient {
     val slots = blocks.flatMap(parseFilm)
 
     SlotsToMovies.fold(slots, _.movie.title, s => Showtime(s.dateTime, None, format = s.format)) { (_, group, showtimes) =>
-      CinemaMovie(movie = group.head.movie, cinema = cinema, synopsis = group.head.synopsis, showtimes = showtimes)
+      CinemaMovie(movie = group.first.movie, cinema = cinema, synopsis = group.first.synopsis, showtimes = showtimes)
     }
   }
 
@@ -77,9 +77,9 @@ object KinoNarewClient {
       .flatMap { m =>
         for {
           month <- ScrapeDates.polishMonth(m.group(3))
-          year  <- Try(m.group(4).toInt).toOption
-          from  <- Try(LocalDate.of(year, month, m.group(1).toInt)).toOption
-          to     = Option(m.group(2)).flatMap(d => Try(LocalDate.of(year, month, d.toInt)).toOption).getOrElse(from)
+          year  <- m.group(4).toIntOption
+          from  <- TimeValue.of(LocalDate.of(year, month, m.group(1).toInt))
+          to     = Option(m.group(2)).flatMap(d => TimeValue.of(LocalDate.of(year, month, d.toInt))).getOrElse(from)
         } yield (from, to)
       }
 
@@ -95,7 +95,7 @@ object KinoNarewClient {
         val fields = paragraphs.find(p => p.text.contains("Gatunek")).map(fieldsOf).getOrElse(Map.empty)
         val genres = fields.get("gatunek").map(ScraperParse.commaItems).getOrElse(Seq.empty)
         val (countries, year) = fields.get("kraj").map(ScraperParse.productionMeta).getOrElse((Nil, None))
-        val runtime = fields.get("czas trwania").flatMap(v => """\d+""".r.findFirstIn(v)).flatMap(n => Try(n.toInt).toOption)
+        val runtime = fields.get("czas trwania").flatMap(v => """\d+""".r.findFirstIn(v)).flatMap(n => n.toIntOption)
 
         val synopsisIndex = paragraphs.indexWhere(_.text.trim.equalsIgnoreCase("O filmie:"))
         val synopsis = if (synopsisIndex >= 0) paragraphs.lift(synopsisIndex + 1).map(_.text.trim).filter(_.nonEmpty) else None

@@ -1,56 +1,38 @@
 # UK cinema discovery
 
-Weekly job that finds **new** UK cinemas on [flicks.co.uk](https://www.flicks.co.uk)
-and opens a PR wiring them into the catalog. Run by
-[`.github/workflows/discover-cinemas.yml`](../../.github/workflows/discover-cinemas.yml)
-every Monday 14:00 UTC (and on `workflow_dispatch`).
+Weekly job naming the UK cinemas OpenStreetMap maps that we do not list. Run by
+[`.github/workflows/discover-cinemas.yml`](../../.github/workflows/discover-cinemas.yml) every Monday 14:00 UTC (and on
+`workflow_dispatch`). It replaced the read of flicks.co.uk's sitemap, retired on 2026-12-03
+(`docs/scrape-source-policy.md`).
 
-## How it works
+1. The workflow downloads Geofabrik's extracts (United Kingdom 2.3 GB, Isle of Man, Guernsey and Jersey) and filters
+   them to `amenity=cinema` with osmium.
+2. `discover.py` drops every cinema that is one of `data/uk/venues.json`'s: a venue of ours within 150 m, or within
+   1.5 km under a shared telling word. It does not see a second branch of a chain within 1.5 km of the first.
+3. What is left is looked up in [`reviewed.tsv`](reviewed.tsv). One with no row there is **new**: the run stays green and
+   the owner-assigned issue names it until it has a row. The run's summary also lists the backlog (`to-wire`,
+   `unchecked`), with each address, coordinates and website.
 
-Every UK venue is declared once, as a row of [`data/uk/roster.json`](../../data/uk/roster.json):
-its Scala name, display and pill names, flicks.co.uk slug and primary source (none: Flicks).
-`data/uk/scripts/generate_roster.py` generates the tables `UkRoster` (the venues) and
-`UkSourcesData` (their scrapers and Flicks fallbacks) read, under `geodata/src/main/resources/generated/`.
+It reports and wires nothing: a UK venue is scraped off its own site, so a new one needs a client, or its id on a
+platform we already read. It does not look for closures.
 
-Which page LISTS a venue is not wired by hand: it is generated from the venue's
-town (`data/uk/scripts/build_pages.py` → `generated/uk-pages/`, read by `UkPages`), which the workflow
-reruns after harvesting and geocoding the new venues.
+## Wiring a cinema it found
 
-`discover.py`:
-
-1. Fetches Flicks' `sitemap-cinemas.xml` — every cinema slug Flicks knows.
-2. Diffs it against the slugs we already wire, minus [`exclude.txt`](exclude.txt).
-3. For each genuinely new slug, fetches the cinema page for its display name + coordinates and probes the sessions endpoint (today … +6d) for whether it currently lists showtimes.
-4. Appends each venue's row to the roster group of the **nearest already-wired venue** by great-circle distance (coordinates in `data/uk/venues.json`), scraped off Flicks.
-5. Reports venues wired by us but **dropped from Flicks' sitemap index**, split by session-liveness: a slug that also has **no sessions** this week is a genuine **retirement candidate**; one that **still serves sessions** is a benign Flicks index gap (the sitemap-cinemas.xml index omits some live venues — e.g. Vue Colchester, the Isle of Man cinemas — while their per-venue sessions endpoint keeps working), reported as "no action" and left wired. It never auto-deletes.
-
-### Parking (never write a row the generator would refuse)
-
-A venue is **parked** (reported, not wired) when it can't be placed safely:
-
-- nearest venue is on the **London** page — London needs a manual area assignment in `models.LondonAreas`;
-- **object-name or display-name collision** with an existing cinema (the display name is the key its slots are stored under);
-- **no coordinates** on the page — city can't be resolved;
-- **no sessions** this week — verify it is actually live before wiring.
-
-The workflow compile-gates the generated Scala (`sbt worker/compile`) before opening the PR, so a bad row fails the job instead of shipping a broken PR.
-
-## exclude.txt
-
-Flicks keeps a `/cinema/<slug>/` page (and sitemap entry) for venues long after
-they close, so a closed cinema still looks discoverable. List its Flicks slug —
-a roster row's `flicks` — with a one-line reason.
-Blank lines and `#`-comments are ignored.
+1. Add its row to `data/uk/roster.json` with a `primary` (`data/uk/README.md`), and its `cinemaObject`, `address`, `lat`
+   and `lon` to `data/uk/venues.json`.
+2. Run the commands under "Regenerating" in `data/uk/README.md`.
+3. Strike its row from `reviewed.tsv`.
 
 ## Run locally
 
 ```bash
-# report only (no edits) — hits Flicks, prints new/parked/gone
-python3 scripts/discover-cinemas/discover.py
-
-# actually wire new venues into data/uk/roster.json (then regenerate: data/uk/scripts/generate_roster.py)
-python3 scripts/discover-cinemas/discover.py --apply --report-path discovery-report.md
-
-# unit tests (stdlib only, no network)
-python3 scripts/discover-cinemas/discover_test.py
+for region in united-kingdom isle-of-man guernsey-jersey; do
+  curl -fLO "https://download.geofabrik.de/europe/$region-latest.osm.pbf"
+  osmium tags-filter -o "$region.pbf" "$region-latest.osm.pbf" nwr/amenity=cinema
+  osmium export -f geojsonseq -x print_record_separator=false --add-unique-id=type_id -o "$region.geojsonseq" "$region.pbf"
+done
+python3 scripts/discover-cinemas/discover.py --report-path report.md *.geojsonseq
+python3 scripts/discover-cinemas/discover_test.py     # no network
 ```
+
+Data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright).

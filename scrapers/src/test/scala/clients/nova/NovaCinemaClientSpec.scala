@@ -1,10 +1,12 @@
 package clients.nova
 
+import clients.tools.ListedFilms.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.OptionValues
 import clients.tools.FakeHttpFetch
 import models.UkRoster
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.NovaCinemaClient
 
 import java.time.{LocalDate, LocalDateTime}
@@ -13,12 +15,11 @@ import java.time.{LocalDate, LocalDateTime}
  *
  *  Nova Cinema Woking's seven screens never had a showtime from Flicks, their only
  *  source; the cinema's own home page carries the whole programme. */
-class NovaCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class NovaCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.ResultsByTitle {
 
   private val today   = LocalDate.of(2026, 10, 12)
   private def scrape(on: LocalDate) = new NovaCinemaClient(new FakeHttpFetch("nova"), UkRoster("NovaCinemaWoking"), on).fetch()
-  private val results = scrape(today)
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = scrape(today)
 
   "NovaCinemaClient.fetch" should "read the whole programme Flicks never listed off the home page" in {
     results.size shouldBe 40
@@ -57,7 +58,7 @@ class NovaCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   it should "drop screenings before today" in {
-    scrape(LocalDate.of(2026, 10, 14)).flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 10, 14)
+    scrape(LocalDate.of(2026, 10, 14)).firstDay shouldBe LocalDate.of(2026, 10, 14)
   }
 
   "NovaCinemaClient.parse" should "refuse a page without the films list rather than call it an empty programme" in {

@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.{CardId, ScreeningId}
+
 import models.Country
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -78,5 +80,16 @@ class FilmPageUrlsSpec extends AnyFlatSpec with Matchers {
     val before = rig.readModel.findAllMoviesCalls.get
     new FilmPageUrls(rig.readModel, Country.default, rig.clock)(retired._id) shouldBe empty
     rig.readModel.findAllMoviesCalls.get - before shouldBe 0
+  }
+
+  "FilmPageUrls.citiesScreening" should "name the country's cities among the screenings' ids, and none for no screening" in {
+    FilmPageUrls.citiesScreening(Country.default, CardId("m1"), Seq(ScreeningId("m1|poznan|a"), ScreeningId("m1|poznan|b"), ScreeningId("m1|wroclaw|c"), ScreeningId("m1|nowhere|d"))).map(_.slug) should contain theSameElementsAs Seq("poznan", "wroclaw")
+    FilmPageUrls.citiesScreening(Country.default, CardId("m1"), Nil) shouldBe Nil
+  }
+
+  "FilmPageUrls.urls" should "give each city's page sorted, and none without a slug" in {
+    val cities = FilmPageUrls.citiesScreening(Country.default, CardId("m1"), Seq(ScreeningId("m1|wroclaw|c"), ScreeningId("m1|poznan|a")))
+    FilmPageUrls.urls(cities, Some("diuna")) shouldBe Seq("https://kinowo.net/poznan/movie/diuna", "https://kinowo.net/wroclaw/movie/diuna")
+    FilmPageUrls.urls(cities, None) shouldBe Nil
   }
 }

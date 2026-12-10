@@ -6,7 +6,7 @@ import models.ListingKey
 final class InMemoryIdentityTraceStore extends IdentityTraceStore {
   private val serial = new tools.concurrent.SerialRunner
   private val held = scala.collection.mutable.LinkedHashMap.empty[ListingKey, ListingTrace]
-  def replace(removed: Set[String], added: Seq[FamilyTraces]): Unit = serial.run {
+  def replace(removed: Set[StoredFamilyId], added: Seq[FamilyTraces]): Unit = serial.run {
     held.filterInPlace((_, trace) => !removed(trace.family)); added.iterator.flatMap(_.build()).map(stored).foreach(trace => held(trace.listing) = trace)
   }
   private val stored = tools.BsonRoundTrip.via(MongoIdentityTraceStore.encode, MongoIdentityTraceStore.decode)

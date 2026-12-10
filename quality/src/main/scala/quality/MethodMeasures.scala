@@ -28,22 +28,31 @@ import scala.meta.tokens.Token
  * call graph is out of a parser's reach.
  *
  * Cyclomatic complexity: 1, plus one for each `if`, loop, `for`, `case` of a match, partial function or catch (a last
- * unguarded `case _ =>` is the default branch and adds none, as Java's `default:`), `case` or `for` guard, and `&&` /
- * `||`.
+ * unguarded `case _ =>` is the default branch and adds none, as Java's `default:`; nor does a partial function of one
+ * unguarded case with an irrefutable pattern, `{ case (a, b) => ... }`, which destructures and decides nothing, 2026-12-09),
+ * `case` or `for` guard, and `&&` / `||`.
  */
 object MethodMeasures {
 
   /** One method: where it is (`owner` its enclosing classes and objects, dotted), and what it measures. */
   final case class Method(owner: String, name: String, startLine: Int, endLine: Int, cognitive: Int, cyclomatic: Int, innerDefs: Int,
-                          dispatch: Seq[ThinDispatch.Head] = Nil) {
+                          dispatch: Seq[ThinDispatch.Head] = Nil, decisions: Seq[Decision] = Nil,
+                          swallowed: Seq[Safety.Finding] = Nil, signature: Safety.Signature = Safety.Signature.Empty) {
     def qualifiedName: String = if (owner.isEmpty) name else s"$owner.$name"
     def lines: Int = endLine - startLine + 1
   }
 
+  /** One cyclomatic decision of a method: its line and what it is (`if`, `case` -- a match's, a partial function's or a catch's --, `guard`, `loop`, `&&`, `||`) --
+   *  what scripts/ratchet-explain lists for a `mixed` row. A method's cyclomatic complexity is 1 plus their count. */
+  final case class Decision(line: Int, what: String)
+
   /** A source's methods, or why it could not be parsed. */
-  def of(path: String, text: String): Either[String, Seq[Method]] =
+  def of(path: String, text: String): Either[String, Seq[Method]] = parse(path, text).map(methods)
+
+  /** A source's tree, or why it could not be parsed. */
+  def parse(path: String, text: String): Either[String, Source] =
     Parse.parseSource(Input.VirtualFile(path, text), dialects.Scala3) match {
-      case Parsed.Success(source) => Right(methods(source))
+      case Parsed.Success(source) => Right(source)
       case error: Parsed.Error    => Left(s"$path:${error.pos.startLine + 1}: ${error.message}")
     }
 
@@ -82,7 +91,11 @@ object MethodMeasures {
     val score = new Score
     score.walk(body, 0)
     Method(owners.reverse.mkString("."), name, definition.pos.startLine + 1, definition.pos.endLine + 1,
-      score.cognitive, 1 + score.cyclomatic, score.innerDefs, ThinDispatch.of(parameters(definition), body))
+      score.cognitive, 1 + score.decisions.size, score.innerDefs, ThinDispatch.of(parameters(definition), body), score.decisions.toSeq,
+      Safety.swallowed(body), definition match {
+        case d: Defn.Def => Safety.signatureOf(d)
+        case _           => Safety.Signature.Empty
+      })
   }
 
   private def parameters(definition: Tree): Set[String] = definition match {
@@ -95,7 +108,8 @@ object MethodMeasures {
   /** The walk over one method's body: its three counts. */
   private final class Score {
     var cognitive = 0
-    var cyclomatic = 0
+    val decisions = scala.collection.mutable.ArrayBuffer.empty[Decision]
+    private def decide(at: Tree, what: String): Unit = decisions += Decision(at.pos.startLine + 1, what)
     var innerDefs = 0
     private var templateDepth = 0
 
@@ -107,7 +121,7 @@ object MethodMeasures {
         cases(m.casesBlock.cases, nesting + 1)
       case pf: Term.PartialFunction =>
         structural(nesting)
-        cases(pf.cases, nesting + 1)
+        cases(pf.cases, nesting + 1, destructuring = isDestructuring(pf.cases))
       case tr: Term.Try =>
         walk(tr.expr, nesting)
         tr.catchClause.foreach { block => structural(nesting); cases(block.cases, nesting + 1) }
@@ -118,23 +132,23 @@ object MethodMeasures {
         walk(tr.catchp, nesting + 1)
         tr.finallyp.foreach(walk(_, nesting))
       case w: Term.While =>
-        loop(nesting)
+        loop(w, nesting)
         walk(w.expr, nesting)
         walk(w.body, nesting + 1)
       case d: Term.Do =>
-        loop(nesting)
+        loop(d, nesting)
         walk(d.body, nesting + 1)
         walk(d.expr, nesting)
       case f: Term.For =>
-        loop(nesting)
+        loop(f, nesting)
         f.enumsBlock.enums.foreach(walk(_, nesting))
         walk(f.body, nesting + 1)
       case f: Term.ForYield =>
-        loop(nesting)
+        loop(f, nesting)
         f.enumsBlock.enums.foreach(walk(_, nesting))
         walk(f.body, nesting + 1)
       case g: Enumerator.Guard =>
-        cyclomatic += 1
+        decide(g, "guard")
         walk(g.cond, nesting)
       case op: Term.ApplyInfix if LogicalOperators(op.op.value) => logical(op, nesting)
       case f: Term.Function           => walk(f.body, nesting + 1)
@@ -152,11 +166,11 @@ object MethodMeasures {
     }
 
     private def structural(nesting: Int): Unit = cognitive += 1 + nesting
-    private def loop(nesting: Int): Unit = { structural(nesting); cyclomatic += 1 }
+    private def loop(at: Tree, nesting: Int): Unit = { structural(nesting); decide(at, "loop") }
 
     private def ifChain(i: Term.If, nesting: Int, elseIf: Boolean): Unit = {
       cognitive += (if (elseIf) 1 else 1 + nesting)
-      cyclomatic += 1
+      decide(i, "if")
       walk(i.cond, nesting)
       walk(i.thenp, nesting + 1)
       i.elsep match {
@@ -171,10 +185,24 @@ object MethodMeasures {
     /** Whether the `if` has an `else` in the text (scalameta gives one without it a synthetic `()`). */
     private def hasElse(i: Term.If): Boolean = i.tokens.exists(t => t.is[Token.KwElse] && t.start >= i.thenp.pos.end)
 
-    private def cases(all: Seq[Case], nesting: Int): Unit = all.zipWithIndex.foreach { case (c, index) =>
+    /** A partial-function literal of ONE unguarded case whose pattern cannot fail (`{ case (a, b) => ... }`): it takes a
+     *  value apart, it decides nothing. */
+    private def isDestructuring(all: Seq[Case]): Boolean = all match {
+      case Seq(only) => only.cond.isEmpty && irrefutable(only.pat)
+      case _         => false
+    }
+
+    private def irrefutable(pat: Pat): Boolean = pat match {
+      case _: Pat.Var | _: Pat.Wildcard => true
+      case t: Pat.Tuple                 => t.args.forall(irrefutable)
+      case t: Pat.Typed                 => irrefutable(t.lhs)
+      case _                            => false
+    }
+
+    private def cases(all: Seq[Case], nesting: Int, destructuring: Boolean = false): Unit = all.zipWithIndex.foreach { case (c, index) =>
       val isDefault = index == all.size - 1 && c.cond.isEmpty && c.pat.is[Pat.Wildcard]
-      if (!isDefault) cyclomatic += 1
-      c.cond.foreach { guard => cyclomatic += 1; walk(guard, nesting) }
+      if (!isDefault && !destructuring) decide(c, "case")
+      c.cond.foreach { guard => decide(guard, "guard"); walk(guard, nesting) }
       walk(c.body, nesting)
     }
 
@@ -185,12 +213,12 @@ object MethodMeasures {
         case op: Term.ApplyInfix if LogicalOperators(op.op.value) && op.argClause.values.size == 1 =>
           flatten(op.lhs)
           operators += op.op.value
+          decide(op.op, op.op.value)
           flatten(op.argClause.values.head)
         case operand => walk(operand, nesting)
       }
       flatten(root)
       val sequence = operators.result()
-      cyclomatic += sequence.size
       cognitive += sequence.indices.count(i => i == 0 || sequence(i) != sequence(i - 1))
     }
   }

@@ -1,5 +1,6 @@
 package services.identity
 
+import services.identity.vocabulary.RuleId
 import tools.SpecTimeouts
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -17,13 +18,13 @@ class CoalescedTraceWritesSpec extends AnyFlatSpec with Matchers {
   private def writerThread() = tools.ThreadPools.Unmanaged.singleThreadExecutor("identity-traces", CoalescedTraceWrites.Queued)
 
   private def trace(listing: Int, family: String, rule: String) =
-    ListingTrace(ListingKey.Published("Kino Muza", s"Film $listing", None, Nil), family, None, "OwnMatch", Seq(rule), None)
+    ListingTrace(ListingKey.Published("Kino Muza", s"Film $listing", None, Nil), StoredFamilyId(family), None, "OwnMatch", Seq(RuleId(rule)), None)
 
   /** Writes into `held` as `identity_traces` does: drop the removed families' documents, then upsert by listing. */
   private final class Collection {
     val held = mutable.LinkedHashMap.empty[ListingKey, ListingTrace]
     private val serial = new tools.concurrent.SerialRunner
-    def write(removed: Set[String], added: Iterator[ListingTrace]): Unit = serial.run {
+    def write(removed: Set[StoredFamilyId], added: Iterator[ListingTrace]): Unit = serial.run {
       held.filterInPlace((_, t) => !removed(t.family)); added.foreach(t => held(t.listing) = t)
     }
   }
@@ -38,12 +39,12 @@ class CoalescedTraceWritesSpec extends AnyFlatSpec with Matchers {
     started.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
     (1 to 1000).foreach { update =>
       val family = s"f${update % 10}"
-      writes.replace(Set(family), FamilyTraces.of(Seq(trace(update % 10, family, s"update $update"))))
+      writes.replace(Set(StoredFamilyId(family)), FamilyTraces.of(Seq(trace(update % 10, family, s"update $update"))))
     }
     withClue("hand-overs waiting behind the blocked write: ")(writes.waiting shouldBe 10)
     release.countDown()
     writes.flush()
-    collection.held.values.map(t => t.family -> t.rules).toMap shouldBe (991 to 1000).map(u => s"f${u % 10}" -> Seq(s"update $u")).toMap
+    collection.held.values.map(t => t.family -> t.rules).toMap shouldBe (991 to 1000).map(u => StoredFamilyId(s"f${u % 10}") -> Seq(RuleId(s"update $u"))).toMap
   }
 
   they should "land what writing every hand-over in turn would, whenever the writer catches up" in {
@@ -56,10 +57,10 @@ class CoalescedTraceWritesSpec extends AnyFlatSpec with Matchers {
       (1 to 60).foreach { update =>
         val added   = Seq.fill(random.nextInt(3))(random.nextInt(8)).distinct.map { family =>
           val traces = (0 to random.nextInt(3)).map(i => trace(family * 10 + i, s"f$family", s"u$update"))
-          FamilyTraces(s"f$family", () => traces)
+          FamilyTraces(StoredFamilyId(s"f$family"), () => traces)
         }
         // as the model hands them over: a family handed over again was re-resolved, so its earlier traces are removed
-        val removed = Seq.fill(random.nextInt(3))(s"f${random.nextInt(8)}").toSet ++ added.map(_.family)
+        val removed = Seq.fill(random.nextInt(3))(StoredFamilyId(s"f${random.nextInt(8)}")).toSet ++ added.map(_.family)
         writes.replace(removed, added)
         inTurn.write(removed, added.iterator.flatMap(_.build()))
         if (random.nextInt(10) == 0) writes.flush()
@@ -77,7 +78,7 @@ class CoalescedTraceWritesSpec extends AnyFlatSpec with Matchers {
     writes.replace(Set.empty, FamilyTraces.of(Seq(trace(1, "f1", "queued"))))
     writes.close()
     var built = false
-    writes.replace(Set.empty, Seq(FamilyTraces("f2", () => { built = true; Nil })))
+    writes.replace(Set.empty, Seq(FamilyTraces(StoredFamilyId("f2"), () => { built = true; Nil })))
     release.countDown()
     writes.flush()
     writes.waiting shouldBe 0

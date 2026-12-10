@@ -71,7 +71,7 @@ class InProcessEventBus extends EventBus with Logging {
       val pf = it.next()
       try pf.applyOrElse(event, (_: DomainEvent) => ()) catch {
         case NonFatal(exception) =>
-          logger.warn(s"Event listener failed for $event: ${exception.getMessage}")
+          logger.error(s"Event listener failed for $event: ${exception.getMessage}")
       }
     }
   }

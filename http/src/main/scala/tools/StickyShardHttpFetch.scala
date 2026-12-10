@@ -1,6 +1,5 @@
 package tools
 
-import java.net.URI
 import java.util.concurrent.CompletableFuture
 
 /**
@@ -31,6 +30,7 @@ class StickyShardHttpFetch(
   private def shardFor(url: String): HttpFetch =
     shards(Math.floorMod(keyOf(url).hashCode, shards.size))
 
+  protected def next(url: String): HttpFetch = shardFor(url)
   protected def around[T](url: String)(call: HttpFetch => T): T = call(shardFor(url))
   override def getAsync(url: String): CompletableFuture[String] = shardFor(url).getAsync(url)
 }
@@ -41,15 +41,12 @@ object StickyShardHttpFetch {
    *  session attributes. Falls back to the raw URL if it won't parse, so a weird
    *  URL still routes deterministically rather than throwing. */
   def hostAndPath(url: String): String =
-    scala.util.Try {
-      val uri = URI.create(url)
-      s"${Option(uri.getHost).getOrElse("")}${Option(uri.getPath).getOrElse("")}"
-    }.getOrElse(url)
+    UrlHost.parsed(url).fold(url)(uri => s"${Option(uri.getHost).getOrElse("")}${Option(uri.getPath).getOrElse("")}")
 
   /** Host only — every URL on a host routes to the SAME shard (IP + cookie jar),
    *  so a mint-cookie-here / spend-cookie-there flow across different paths (Vue's
    *  `/auth/token` POST then `/…/films` GET) stays on one IP. Funnels a whole host
    *  onto one IP, so only for low-volume, cookie-bound sources. */
   def hostOnly(url: String): String =
-    scala.util.Try(Option(URI.create(url).getHost).getOrElse(url)).getOrElse(url)
+    UrlHost.parsed(url).flatMap(uri => Option(uri.getHost)).getOrElse(url)
 }

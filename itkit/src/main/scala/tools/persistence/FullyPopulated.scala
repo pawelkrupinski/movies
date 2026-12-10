@@ -53,6 +53,15 @@ object FullyPopulated extends DerivedFullyPopulated {
       List(strings.make(leaves), strings.make(leaves))).withUrlPrefix(prefix)
   }
 
+  // A typed id (CLAUDE.md, "Typed ids, not strings") is a leaf: the String or Int it is written as.
+  given FullyPopulated[models.FilmId] = leaves => models.FilmId(s"value-${leaves.next()}")
+  given FullyPopulated[models.CardId] = leaves => models.CardId(s"value-${leaves.next()}")
+  given FullyPopulated[models.TmdbId] = leaves => models.TmdbId(leaves.next())
+  given FullyPopulated[models.ImdbId] = leaves => models.ImdbId(s"value-${leaves.next()}")
+  given FullyPopulated[models.WikidataId] = leaves => models.WikidataId(s"value-${leaves.next()}")
+  given FullyPopulated[models.CitySlug] = leaves => models.CitySlug(s"value-${leaves.next()}")
+  given FullyPopulated[models.ScreeningId] = leaves => models.ScreeningId(s"value-${leaves.next()}")
+
   given [A](using a: FullyPopulated[A]): FullyPopulated[Option[A]] = leaves => Some(a.make(leaves))
   given [A](using a: FullyPopulated[A]): FullyPopulated[Seq[A]]    = leaves => Seq(a.make(leaves), a.make(leaves))
   given [A](using a: FullyPopulated[A]): FullyPopulated[List[A]]   = leaves => List(a.make(leaves), a.make(leaves))

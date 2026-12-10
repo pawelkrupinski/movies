@@ -21,17 +21,17 @@ object CorpusArgs {
     CommandLine.Value("corpus-dir", "dir", "the directory holding cinema-scrapes-<cc>.json.gz (required)"),
     CommandLine.Value("fixtures", "dir", "the directory holding enrichment-<cc>/ (default: KINOWO_FIXTURE_ROOT, else the repository's)"))
 
+  /** The countries `--full` names, a code no country has stopping the tool. */
+  def countriesOf(arguments: CommandLine.Arguments): Seq[Country] =
+    arguments.required("full").split(",").toSeq.map(_.trim).filter(_.nonEmpty).map(code =>
+      Country.byCode(code).getOrElse(arguments.fail(s"--full: no country $code (one of ${Country.all.map(_.code).mkString(", ")})")))
+
   /** `arguments` read; a country `--corpus-dir` holds no corpus of is named on stderr under `tool`. */
   def of(arguments: CommandLine.Arguments, tool: String): CorpusArgs = {
-    val countries = arguments.required("full").split(",").toSeq.map(_.trim).filter(_.nonEmpty).map(code =>
-      Country.byCode(code).getOrElse(arguments.fail(s"--full: no country $code (one of ${Country.all.map(_.code).mkString(", ")})")))
+    val countries = countriesOf(arguments)
     val out           = arguments.requiredPath("out")
     val corpusDir     = arguments.requiredPath("corpus-dir")
-    val configuration = settings.ProcessConfiguration.resolve()
-    val harness       = new settings.HarnessConfiguration(configuration.env)
-    val root          = arguments.path("fixtures").map(settings.FixtureRoot(_)).getOrElse(harness.fixtureRoot)
-    val target        = IntegrationMongoTarget.from(configuration).getOrElse(arguments.fail("MONGODB_URI names no throwaway Mongo to seed the corpora into"))
-    target.requireThrowaway()
+    val ThrowawayRun(configuration, harness, root, target) = ThrowawayRun.resolve(arguments, "seed the corpora into")
     val read = CorpusArgs(countries, out, corpusDir, configuration, root, target,
       IdentityShadow.full(countries.toSet, corpusDir, root, harness.identityLiveGaps))
     read.missing.foreach(c => System.err.println(s"[$tool] no cinema-scrapes-${c.code}.json.gz in $corpusDir"))

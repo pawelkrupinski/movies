@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.{ImdbId, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{CandidateQuery, Dependency}
@@ -13,21 +14,21 @@ class TmdbReadTrackingSpec extends AnyFlatSpec with Matchers {
   "A filing" should "reach the stage once the apply that read it published, and not before" in {
     val reads = new TmdbReadTracking
     reads.begin()
-    reads.record(438631); reads.find("tt16315948"); reads.queried(lalka)
-    Seq(AgreementStage.recordReadId(438631), find, Dependency.searchId(lalka)).map(reads.reads) shouldBe Seq(false, false, false)
+    reads.record(TmdbId(438631)); reads.find(ImdbId("tt16315948")); reads.queried(lalka)
+    Seq(AgreementStage.recordReadId(TmdbId(438631)), find, Dependency.searchId(lalka)).map(reads.reads) shouldBe Seq(false, false, false)
     reads.publish()
-    Seq(AgreementStage.recordReadId(438631), find, Dependency.searchId(lalka)).map(reads.reads) shouldBe Seq(true, true, true)
-    Seq(AgreementStage.recordReadId(913760), AgreementStage.FindPrefix + "tt0000001").map(reads.reads) shouldBe Seq(false, false)
+    Seq(AgreementStage.recordReadId(TmdbId(438631)), find, Dependency.searchId(lalka)).map(reads.reads) shouldBe Seq(true, true, true)
+    Seq(AgreementStage.recordReadId(TmdbId(913760)), AgreementStage.FindPrefix + "tt0000001").map(reads.reads) shouldBe Seq(false, false)
   }
 
   it should "reach it no more once a later apply published without reading it, the later apply's reads standing until then" in {
     val reads = new TmdbReadTracking
-    reads.begin(); reads.record(438631); reads.queried(lalka); reads.publish()
+    reads.begin(); reads.record(TmdbId(438631)); reads.queried(lalka); reads.publish()
     reads.begin()
-    reads.reads(AgreementStage.recordReadId(438631)) shouldBe true   // the next apply under way: the last one's stand
-    reads.record(913760)
+    reads.reads(AgreementStage.recordReadId(TmdbId(438631))) shouldBe true   // the next apply under way: the last one's stand
+    reads.record(TmdbId(913760))
     reads.publish()
-    Seq(AgreementStage.recordReadId(438631), AgreementStage.recordReadId(913760), Dependency.searchId(lalka)).map(reads.reads) shouldBe
+    Seq(AgreementStage.recordReadId(TmdbId(438631)), AgreementStage.recordReadId(TmdbId(913760)), Dependency.searchId(lalka)).map(reads.reads) shouldBe
       Seq(false, true, false)
   }
 

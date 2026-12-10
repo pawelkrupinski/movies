@@ -2,7 +2,7 @@ package controllers
 
 import java.util.Locale
 
-import models.{CityScreening, Country, ResolvedMovie}
+import models.{CardId, CityScreening, Country, ResolvedMovie}
 import play.api.mvc.RequestHeader
 import services.readmodel.ReadModelReader
 
@@ -17,7 +17,7 @@ final case class DebugReadModel(reader: ReadModelReader, source: String,
     controllers.MirrorFreshness.describe(freshness.newestUpdate(), now)
 
   /** Every screening document of film `id`, or `None` when they could not be read. */
-  def screeningsOf(id: String): Option[Seq[CityScreening]] = reader.findCard(id) match {
+  def screeningsOf(id: CardId): Option[Seq[CityScreening]] = reader.findCard(id) match {
     case tools.ReadOutcome.Answered(card) => Some(card.screenings)
     case _                                 => None
   }
@@ -66,7 +66,7 @@ final case class ScreeningCounts(docs: Int, cinemas: Int, showtimes: Int)
 
 /** The read model as `/debug/readmodel` lists it: every `web_movies` doc sorted by
  *  title, and per film how many `web_screenings` docs, cinemas and showtimes it has. */
-final case class ReadModelDump(movies: Seq[ResolvedMovie], counts: Map[String, ScreeningCounts]) {
+final case class ReadModelDump(movies: Seq[ResolvedMovie], counts: Map[CardId, ScreeningCounts]) {
   def screeningCount: Int = counts.valuesIterator.map(_.docs).sum
   def showtimeCount:  Int = counts.valuesIterator.map(_.showtimes).sum
 }
@@ -76,9 +76,9 @@ object ReadModelDump {
    *  The screenings are counted while streamed, never held: the US read model is ~100k docs. */
   def read(reader: ReadModelReader): Option[ReadModelDump] =
     reader.findAllMoviesChecked().answered.flatMap { movies =>
-      val docs      = scala.collection.mutable.HashMap.empty[String, Int]
-      val cinemas   = scala.collection.mutable.HashMap.empty[String, Set[String]]
-      val showtimes = scala.collection.mutable.HashMap.empty[String, Int]
+      val docs      = scala.collection.mutable.HashMap.empty[CardId, Int]
+      val cinemas   = scala.collection.mutable.HashMap.empty[CardId, Set[String]]
+      val showtimes = scala.collection.mutable.HashMap.empty[CardId, Int]
       val scan = reader.foreachServedScreening { (s: CityScreening) =>
         docs.updateWith(s.filmId)(n => Some(n.getOrElse(0) + 1))
         cinemas.updateWith(s.filmId)(c => Some(c.getOrElse(Set.empty) + s.cinema))

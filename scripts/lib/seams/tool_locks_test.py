@@ -6,10 +6,12 @@ table's own boundary: a lock another PROCESS holds is busy, and is free once tha
 from __future__ import annotations
 
 import os
+import select
 import subprocess
 import sys
 import tempfile
 import unittest
+from typing import Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from seams.tool_locks import InMemoryLockTable, KernelLockFiles, LockTable, Locks  # noqa: E402
@@ -78,6 +80,36 @@ class KernelLocksTest(Contract.LocksContract):
         child.stdout.close()
         self.assertFalse(here.busy("27150"))
         self.assertTrue(here.take("27150"))
+
+    def test_a_waiting_taker_gets_the_lock_once_its_holder_lets_go(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        path = os.path.join(directory.name, "waited")
+        library = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        script = ("import sys, time; sys.path.insert(0, sys.argv[1]); from seams.tool_locks import FileLock; lock = FileLock(sys.argv[2]); "
+                  "print(lock.take(1, wait=sys.argv[3] == 'wait'), flush=True); sys.stdin.read()")
+        holder = subprocess.Popen([sys.executable, "-c", script, library, path, "no"], stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, text=True)
+        self.addCleanup(holder.kill)
+        assert holder.stdout is not None and holder.stdin is not None
+        self.assertEqual("True", holder.stdout.readline().strip())
+        waiter = subprocess.Popen([sys.executable, "-c", script, library, path, "wait"], stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, text=True)
+        self.addCleanup(waiter.kill)
+        assert waiter.stdout is not None and waiter.stdin is not None
+        self.assertIsNone(self.first_line_within(waiter, 1.0), "the waiter is still waiting")
+        holder.stdin.close()
+        holder.wait(timeout=30)
+        self.assertEqual("True", waiter.stdout.readline().strip())
+        waiter.stdin.close()
+        waiter.wait(timeout=30)
+
+    @staticmethod
+    def first_line_within(child: "subprocess.Popen[str]", seconds: float) -> Optional[str]:
+        """Whether `child` has said a line within `seconds` (None when not), by a select on its output."""
+        assert child.stdout is not None
+        ready, _, _ = select.select([child.stdout], [], [], seconds)
+        return child.stdout.readline() if ready else None
 
 
 if __name__ == "__main__":

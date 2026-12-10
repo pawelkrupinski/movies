@@ -142,7 +142,10 @@ class GrafanaMetricCoverageSpec extends AnyFlatSpec with Matchers {
     // Each web loop's last completed run and period (ScheduledTickMetrics.web), read by
     // scheduled-ticks.rules' `WebScheduledTickStale`.
     "kinowo_web_scheduled_tick_last_success_timestamp_seconds",
-    "kinowo_web_scheduled_tick_interval_seconds"
+    "kinowo_web_scheduled_tick_interval_seconds",
+    // The process's WARN and ERROR lines (services.metrics.LogLevelMetrics), read by app-errors.rules'
+    // `WebErrorLogRate`.
+    "kinowo_web_log_events"
   )
 
   /** `kinowo_*` families exported by the FLEET rather than by either application —

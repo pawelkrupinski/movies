@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 import scala.util.{Failure, Success, Try}
 
-import models.CacheKey
+import models.{CacheKey, TmdbId}
 import models.{MovieRecord, SourceData}
 import services.enrichment.SiteRatings.{Found, Page, PageRead}
 import services.movies.MovieCache
@@ -32,7 +32,7 @@ class SiteRatings[A](
   // What each row's refresh, walk step or audit reads the latest title year off: once, at its start (CLAUDE.md,
   // "Read once"), handed to every ask of the site it makes.
   clock: java.time.Clock,
-  recordBulkChange: (CacheKey, Option[Int], Option[String]) => Unit = (_, _, _) => ()
+  recordBulkChange: (CacheKey, Option[TmdbId], Option[String]) => Unit = (_, _, _) => ()
 ) extends CacheRefresher(movieCache, recordBulkChange) {
 
   override protected def sourceName: String = site.name
@@ -147,11 +147,11 @@ class SiteRatings[A](
       if (row.tmdbId.isDefined) rediscover(key, row, counts, now)
       rescore(key, row, counts)
     }
-    val message = s"tick done in ${startedAt.millis}ms — ${counts.changed.get} ${columns.plural} changed, " +
-                  s"${counts.urlDiscovered.get} URL(s) newly discovered, ${counts.failed.get} failed."
+    val message = s"tick done in ${startedAt.millis}ms — ${counts.changed.get()} ${columns.plural} changed, " +
+                  s"${counts.urlDiscovered.get()} URL(s) newly discovered, ${counts.failed.get()} failed."
     logger.info(s"${site.walkLabel}: $message")
-    BulkRefreshResult.counts(walked = rows.size, changed = counts.changed.get, discovered = counts.urlDiscovered.get,
-      failed = counts.failed.get, message = message)
+    BulkRefreshResult.counts(walked = rows.size, changed = counts.changed.get(), discovered = counts.urlDiscovered.get(),
+      failed = counts.failed.get(), message = message)
   }
 
   /** Step 1: the row's page found afresh and stored. A link counts as discovered whenever found; a page read whole
@@ -193,7 +193,7 @@ class SiteRatings[A](
   }
 
   /** The walk's re-read score `fresh` written over `stored` when it moved, and the cadence told of it. */
-  private def rescored(key: CacheKey, tmdbId: Option[Int], url: String, stored: Option[A], fresh: Option[A],
+  private def rescored(key: CacheKey, tmdbId: Option[TmdbId], url: String, stored: Option[A], fresh: Option[A],
                        counts: SiteRatings.WalkCounts): Unit =
     if (fresh != stored) {
       logger.debug(s"${site.walkLabel}: ${key.cleanTitle} $url ${stored.getOrElse("—")} → ${fresh.getOrElse("—")}")
@@ -301,6 +301,16 @@ object SiteRatings {
     def pageTaken(key: CacheKey, row: MovieRecord)(using services.evidence.LatestTitleYear): Unit = ()
   }
 
+  /** A [[Site]] whose search starts from TMDB's record of the film ([[RatingSiteFilms.search]]): `findWithTmdb` probes the site under
+   *  the titles it gives, `findWithoutTmdb` searches the cinemas' own titles for a film it has no record of. */
+  trait TmdbSearchedSite[A] extends Site[A] {
+    protected def films: RatingSiteFilms
+    protected def findWithTmdb(film: RatingSiteFilms.Film, titles: RatingSiteTitles): Option[Found[A]]
+    protected def findWithoutTmdb(film: RatingSiteFilms.Film): Option[Found[A]]
+
+    final def find(key: CacheKey, row: MovieRecord)(using services.evidence.LatestTitleYear): Option[Found[A]] =
+      films.search(key, row)(findWithTmdb)(findWithoutTmdb)
+  }
 
   /** What a search found. */
   enum Found[+A] {

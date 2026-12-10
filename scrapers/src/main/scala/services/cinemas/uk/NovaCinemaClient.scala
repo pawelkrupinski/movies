@@ -3,7 +3,6 @@ package services.cinemas.uk
 import java.time.LocalDate
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 import scala.util.matching.Regex
 
 import models.*
@@ -11,7 +10,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{AgeRating, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeImages, SingleSiteScraper, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Nova Cinema, Woking — a seven-screen independent Flicks lists with no times. It sells
@@ -73,7 +72,7 @@ object NovaCinemaClient {
    *  programme. */
   def parse(html: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, HomeUrl)
-    require(page.selectFirst(".films") != null, "no '.films' list on the Nova home page — the template changed")
+    require(Option(page.selectFirst(".films")).isDefined, "no '.films' list on the Nova home page — the template changed")
 
     val slots = for {
       show  <- page.select("section.movie").asScala.toSeq
@@ -81,7 +80,7 @@ object NovaCinemaClient {
       raw    = link.text.collapsedSpaces
       title  = Strand.replaceFirstIn(raw, "").trim if title.nonEmpty
       card  <- show.select(".screening-card[data-date]").asScala.toSeq
-      day   <- Try(LocalDate.parse(card.attr("data-date"))).toOption.toSeq if !day.isBefore(today)
+      day   <- TimeValue.of(LocalDate.parse(card.attr("data-date"))).toSeq if !day.isBefore(today)
       time  <- Option(card.selectFirst("h5")).flatMap(h => ScrapeClock.meridiemClockIn(h.text)).toSeq
     } yield Slot(show, raw, title, Showtime(
       dateTime   = day.atTime(time),
@@ -91,13 +90,13 @@ object NovaCinemaClient {
       format     = if (Option(card.selectFirst(".tags")).exists(t => Subtitled.findFirstIn(t.text).isDefined)) List("SUB") else Nil))
 
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
-      val show = group.head.show
+      val show = group.first.show
       val link = Option(show.selectFirst("h4 a"))
       CinemaMovie(
         movie = Movie(
           title          = title,
-          rawTitle       = Some(group.head.raw).filterNot(_ == title),
-          runtimeMinutes = Option(show.selectFirst("[data-rt]")).flatMap(rt => Try(rt.attr("data-rt").toInt).toOption).filter(_ > 0)
+          rawTitle       = Some(group.first.raw).filterNot(_ == title),
+          runtimeMinutes = Option(show.selectFirst("[data-rt]")).flatMap(rt => rt.attr("data-rt").toIntOption).filter(_ > 0)
             .orElse(Minutes.findFirstMatchIn(show.text).map(_.group(1).toInt))
         ),
         cinema      = cinema,

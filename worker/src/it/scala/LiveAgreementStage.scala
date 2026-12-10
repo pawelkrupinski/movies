@@ -2,7 +2,7 @@ package integration
 
 import models.Country
 import org.bson.BsonDocument
-import org.mongodb.scala.{MongoDatabase, ObservableFuture}
+import org.mongodb.scala.MongoDatabase
 import services.identity.{IdentityResolver, MirrorWorld, RefusingLookups, ResolveInputs, WhatIfAnswers, WhatIfResolve}
 import services.identity.agreement.{AgreementStage, AgreementStageComposition, InMemoryAgreementKeys, InMemoryAgreementVerdicts, SearchFilings}
 import services.identity.measures.{Listing, Resolution}
@@ -11,7 +11,6 @@ import services.identity.vocabulary.toAnswer
 import services.titles.TitleNormalizer
 import services.tmdb.{FamilyAnswerStore, FiledAnswerFeed, InMemoryTmdbDocuments, TmdbDocuments, TmdbKind, TmdbStore}
 
-import scala.concurrent.Await
 
 /**
  * The live agreement stage as the worker builds it, over a country's LOCAL prod mirror world (`MirrorWorld`, read-only):
@@ -23,9 +22,7 @@ import scala.concurrent.Await
 final class LiveAgreementStage(db: MongoDatabase, country: Country, world: MirrorWorld.Moment) {
   val normalizer: TitleNormalizer = TitleNormalizer.forCountry(country)
   private val mirror = new WhatIfAnswers.Memoised(world.documents, WhatIfResolve.Pause)
-  mirror.warm(TmdbKind.Family, Await.result(db.getCollection[BsonDocument](TmdbKind.Family.collection).find()
-    .projection(new BsonDocument("_id", new org.bson.BsonInt32(1))).batchSize(tools.MongoReplies.Default).toFuture(), tools.SpecTimeouts.Run)
-    .map(_.getString("_id").getValue))
+  mirror.warm(TmdbKind.Family, WhatIfResolve.familyAnswerIds(db, tools.SpecTimeouts.Run))
   /** The world's documents, every write kept in memory over them. */
   val docs: TmdbDocuments          = new WhatIfAnswers.Layered(mirror, new InMemoryTmdbDocuments)
   /** `kind`'s document `id` as `d` from now: a write of the world (a replayed answer), read wherever the world is -- the

@@ -183,6 +183,6 @@ class MetricsControllerSpec extends AnyFlatSpec with Matchers {
 
   private def newController(monitor: UptimeMonitor, fallbackStore: InMemoryFallbackStore = new InMemoryFallbackStore) = {
     val movieMetrics = new WebMovieMetrics(new MovieControllerService(TestReadModel.fromRecords(Seq.empty), TestCityControllers.clock), models.Country.Poland, threadPools = tools.ThreadPools.Unmanaged)
-    new MetricsController(Helpers.stubControllerComponents(), monitor, fallbackStore, movieMetrics, new WebJvmMetrics, models.Country.Poland.code, clock = _root_.tools.SpecClock.Pinned)
+    new MetricsController(Helpers.stubControllerComponents(), monitor, fallbackStore, movieMetrics, WebJvmMetrics.registered(), models.Country.Poland.code, clock = _root_.tools.SpecClock.Pinned)
   }
 }

@@ -96,7 +96,7 @@ object MongoTtlIndex extends Logging {
         }.recover { case exception =>
           // The read said there is no index, so a create that fails is a real failure: the
           // collection goes unreaped (or a concurrent writer's index conflicts with ours).
-          logger.warn(s"$label: $name has no TTL index on `$field` and one could not be created: ${exception.getMessage}")
+          logger.error(s"$label: $name has no TTL index on `$field` and one could not be created: ${exception.getMessage}")
           mismatches.record(key)
         }
     }
@@ -133,7 +133,8 @@ object MongoTtlIndex extends Logging {
       case TtlIndexDecision.Absent =>
         create(collection, field, wantedSeconds).recover { case exception =>
           // Not this process's to fix either, so it is a note rather than a mismatch: on a
-          // cold collection the owner creates the index on its own next construction.
+          // cold collection the owner creates the index on its own next construction (and its own
+          // failure to, `reconcile`'s ERROR and mismatch gauge, is where someone must act).
           logger.warn(s"$label: $name TTL index on `$field` could not be created here: ${exception.getMessage}")
         }
       ()
@@ -188,14 +189,11 @@ object MongoTtlIndex extends Logging {
                       label: String, mismatches: TtlIndexMismatches): Unit = {
     val name = collection.namespace.getCollectionName
     val key  = collection.namespace.getFullName
-    Try {
-      // By the name read: the read accepts any single-field index on `field`, and one whose key spec
-      // is not the ascending one (descending, say) is "not found" when dropped by that spec.
-      Await.result(collection.dropIndex(index).toFuture(), 10.seconds)
-      create(collection, field, wantedSeconds).get
-    } match {
+    // By the name read: the read accepts any single-field index on `field`, and one whose key spec
+    // is not the ascending one (descending, say) is "not found" when dropped by that spec.
+    Try(Await.result(collection.dropIndex(index).toFuture(), 10.seconds)).flatMap(_ => create(collection, field, wantedSeconds)) match {
       case Failure(exception) =>
-        logger.warn(s"$label: $name TTL index on `$field` could not be rebuilt to ${wantedSeconds}s: ${exception.getMessage}")
+        logger.error(s"$label: $name TTL index on `$field` could not be rebuilt to ${wantedSeconds}s: ${exception.getMessage}")
         mismatches.record(key)
       case Success(_) =>
         TtlIndexDecision.readBackMismatch(currentExpiry(collection, field), wantedSeconds) match {
@@ -203,7 +201,7 @@ object MongoTtlIndex extends Logging {
             logger.info(s"$label: $name TTL index on `$field` now expires after ${wantedSeconds}s.")
             mismatches.resolved(key)
           case Some(readBack) =>
-            logger.warn(s"$label: $name TTL index on `$field` reads back as $readBack " +
+            logger.error(s"$label: $name TTL index on `$field` reads back as $readBack " +
               s"after a rebuild to ${wantedSeconds}s — the collection may now have NO TTL index and will grow.")
             mismatches.record(key)
         }

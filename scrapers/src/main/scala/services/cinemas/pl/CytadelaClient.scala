@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.{LocalDate, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -13,7 +12,7 @@ import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
 import services.titles.FormatTags
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Kino Cytadela (Muzeum Historii Polski, Warszawa). The `/repertuar` page is a
@@ -46,12 +45,12 @@ class CytadelaClient(http: HttpFetch
 
     var date: Option[LocalDate] = None
     val slots = document.select("time.repertoire-list__title, div.repertoire-item").asScala.toSeq.flatMap { element =>
-      if (element.hasClass("repertoire-list__title")) { date = Try(LocalDate.parse(element.attr("datetime"))).toOption; Seq.empty }
+      if (element.hasClass("repertoire-list__title")) { date = TimeValue.of(LocalDate.parse(element.attr("datetime"))); Seq.empty }
       else date.toSeq.flatMap(d => rowSlot(element, d))
     }
 
     SlotsToMovies.fold(slots, _.slug, s => Showtime(s.dateTime, s.booking, None, s.version), order = SlotsToMovies.MovieOrder.asGrouped) { (slug, group, showtimes) =>
-      val primary = group.head
+      val primary = group.first
       CinemaMovie(
         movie     = Movie(title = primary.title, runtimeMinutes = primary.runtime, releaseYear = primary.year, genres = primary.genres),
         cinema    = cinema,
@@ -72,8 +71,7 @@ class CytadelaClient(http: HttpFetch
    *  A durable 404/410 escapes rather than folding into None, so a page that is
    *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
   override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map { html =>
-      val document      = Jsoup.parse(html)
+    DetailFetchOutcome.document(http, ref).map { document =>
       // The description tails into an inline venue/ticket footer — a "♦ Bilety:
       // …", a "Kino Cytadela znajduje się …" venue blurb, a "◊ sprawdź dojazd
       // TUTAJ" link, or a "W programie:" event agenda. These are plain text

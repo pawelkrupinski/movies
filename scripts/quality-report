@@ -8,11 +8,12 @@
 #   scripts/quality-report             the markdown report (the counts over each limit, the worst methods) to stdout,
 #                                      then each ratchet's verdict against its baseline (scripts/ci/quality_ratchet.py)
 #   scripts/quality-report --update    the same, then the measured rows written to each baseline
-#                                      (test/resources/{complexity,length,duplication}-baseline.tsv,
-#                                      scala-mixed-baseline.tsv): every fall recorded; a rise must be committed with its
+#                                      (test/resources/{complexity,length,duplication,test-duplication}-baseline.tsv,
+#                                      scala-mixed-baseline.tsv, scala-safety-baseline.tsv, scala-typed-ids-baseline.tsv, scala-construction-baseline.tsv): every fall recorded; a rise must be committed with its
 #                                      trailer (`Complexity: <why>`, `Length: <why>`, `Duplication: <why>`, `Design: <why>`)
-#   scripts/quality-report --out DIR   keep rows.tsv, report.md, effects.tsv and mixed-ranked.tsv (every mixed method,
-#                                      by module, most complex first) in DIR (default: a temporary directory)
+#   scripts/quality-report --out DIR   keep rows.tsv, report.md, effects.tsv, mixed-ranked.tsv (every mixed method,
+#                                      by module, most complex first), construction.tsv (the construction sites) and explain.tsv
+#                                      (why each mixed, clock-reads, repeat-reads, safety and construction-io row counts: scripts/ratchet-explain) in DIR (default: a temporary directory)
 #
 # The pre-push hook's `quality` step runs the same measure and ratchet over the pushed range.
 set -euo pipefail
@@ -23,7 +24,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --update) update=1 ;;
         --out) out="$2"; shift ;;
-        -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "quality-report: unknown argument $1" >&2; exit 2 ;;
     esac
     shift
@@ -32,7 +33,7 @@ if [ -z "$out" ]; then out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT; fi
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 cd "$root"
-"$root/scripts/sbt-warm" "effectSites $out/effects.tsv; quality/runMain quality.QualityReport --root $root --rows $out/rows.tsv --files $out/files.tsv --report $out/report.md --effects $out/effects.tsv --mixed $out/mixed-ranked.tsv" \
+"$root/scripts/sbt-warm" "effectSites $out/effects.tsv $out/construction.tsv; quality/runMain quality.QualityReport --root $root --rows $out/rows.tsv --files $out/files.tsv --report $out/report.md --effects $out/effects.tsv --construction $out/construction.tsv --mixed $out/mixed-ranked.tsv --explain $out/explain.tsv" \
     > "$out/sbt.log" 2>&1 \
     || { tail -30 "$out/sbt.log" >&2; echo "quality-report: sbt quality/runMain failed (log: $out/sbt.log)" >&2; exit 2; }
 cat "$out/report.md"
@@ -42,4 +43,4 @@ if [ -n "$update" ]; then
     exit 0
 fi
 python3 "$root/scripts/ci/quality_ratchet.py" check --current "$out/rows.tsv" \
-    && printf '%s\n' data_tables mixed_keeps | xargs -I{} python3 "$root/scripts/design-rules/{}.py" check --current "$out/rows.tsv"
+    && printf '%s\n' data_tables mixed_exceptions | xargs -I{} python3 "$root/scripts/design-rules/{}.py" check --current "$out/rows.tsv"

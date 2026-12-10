@@ -51,10 +51,10 @@ class CachingTaskQueue(
    *  round-trip per re-enqueue, so riding its ceiling means the dedup is being
    *  evicted and those round-trips are coming back. */
   def occupancy: tools.CacheOccupancy =
-    tools.CacheOccupancy.of(active, weighted = false)
+    tools.CacheOccupancy.of(active)
 
   override def enqueue(taskType: TaskType, dedupKey: String, payload: Map[String, String], submittedAt: Instant, notBefore: Option[Instant], claimAhead: FiniteDuration): EnqueueResult =
-    if (active.getIfPresent(dedupKey) != null) EnqueueResult.Duplicate // known-active: skip the Mongo round-trip
+    if (Option(active.getIfPresent(dedupKey)).isDefined) EnqueueResult.Duplicate // known-active: skip the Mongo round-trip
     else {
       delegate.enqueue(taskType, dedupKey, payload, submittedAt, notBefore, claimAhead) match {
         // Cache whether we ADDED it or found it already active in Mongo — either way a
@@ -68,13 +68,13 @@ class CachingTaskQueue(
       }
     }
 
-  override def claim(workerId: String, lease: FiniteDuration, now: Instant): Option[Task] = {
+  override def claim(workerId: WorkerId, lease: FiniteDuration, now: Instant): Option[Task] = {
     val task = delegate.claim(workerId, lease, now)
     task.foreach(t => idToKey.put(t.id, t.dedupKey))
     task
   }
 
-  override def complete(id: String, workerId: String): Unit = {
+  override def complete(id: String, workerId: WorkerId): Unit = {
     delegate.complete(id, workerId)
     // Finished — allow an immediate re-enqueue by dropping the active-key entry.
     Option(idToKey.getIfPresent(id)).foreach { key => idToKey.invalidate(id); active.invalidate(key) }

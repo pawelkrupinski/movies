@@ -4,7 +4,7 @@ import java.time.Instant
 
 import scala.util.Try
 
-import models.{MovieRecord, Source, SourceData}
+import models.{MovieRecord, Source, SourceData, TmdbId}
 
 /**
  * What `MovieRepository.upsert` writes to `movies` for one film, and whether it has to —
@@ -21,18 +21,18 @@ object MoviesUpsert {
 
   /** The identity a `movies` document holds under the two UNIQUE indexes: its stored `key`
    *  and its `tmdbId`. */
-  final case class Identity(key: Option[String], tmdbId: Option[Int])
+  final case class Identity(key: Option[String], tmdbId: Option[TmdbId])
 
   /** Whether writing `key`/`tmdbId` gives the film an identity its stored document did not
    *  already hold — a re-key or a resolution, the only writes that can newly collide with a
    *  sibling. The every-venue re-merge that is `upsert`'s normal load changes neither. */
-  def identityChanging(stored: Option[Identity], key: String, tmdbId: Option[Int]): Boolean =
+  def identityChanging(stored: Option[Identity], key: String, tmdbId: Option[TmdbId]): Boolean =
     !stored.exists(_.key.contains(key)) || (tmdbId.isDefined && !stored.exists(_.tmdbId == tmdbId))
 
   /** Whether ANOTHER document's identity already holds this write's key or tmdbId — the
    *  write the unique indexes refuse, so `upsert` refuses it whole ([[WriteOutcome.IdentityHeld]])
    *  before landing any side rows. Mongo asks it as a query; the in-memory store over its map. */
-  def heldBy(key: String, tmdbId: Option[Int])(other: Identity): Boolean =
+  def heldBy(key: String, tmdbId: Option[TmdbId])(other: Identity): Boolean =
     other.key.contains(key) || (tmdbId.isDefined && other.tmdbId == tmdbId)
 
   /** `document` is what `upsert` would write. `unchanged` says the stored row already equals
@@ -40,23 +40,23 @@ object MoviesUpsert {
    *  skipped. */
   final case class Plan(document: StoredMovieDto, unchanged: Boolean)
 
+  /** The slots `movies` carries of a record re-stitched to `restitched`: none once the `movie_slots` write (`slotsWrite`)
+   *  holds them (`Written`, or it already did), else the slot map in the repository's storage shape (`slotsForStorage`,
+   *  [[MovieRepository.slotsForStorage]]). Under the read-split `movies` carries no showtimes (they go to `screenings`),
+   *  and once the slots have landed it carries no sourceData either — which is what shrinks the document the change
+   *  stream re-decodes on every write. */
+  def embeddedSlots(restitched: Map[Source, SourceData], slotsWrite: Option[WriteOutcome],
+                    slotsForStorage: Map[Source, SourceData] => Map[Source, SourceData]): Map[Source, SourceData] =
+    if (slotsWrite.contains(WriteOutcome.Written)) Map.empty[Source, SourceData] else slotsForStorage(restitched)
+
   /**
-   * @param restitched      the record's slots after the screenings re-stitch
-   * @param slotsLanded     whether `movie_slots` now holds those slots (or already did)
-   * @param slotsForStorage the repository's [[MovieRepository.slotsForStorage]] — the slot
-   *                        map `movies` may carry when the slots have NOT landed
-   * @param stored          the `movies` row as read: `Success(None)` is "no such document",
-   *                        `Failure` is "could not look" — and the two are NOT the same thing
-   * @param now             the `updatedAt` to stamp
+   * @param record the record as `movies` is to carry it: its slots [[embeddedSlots]]
+   * @param stored the `movies` row as read: `Success(None)` is "no such document",
+   *               `Failure` is "could not look" — and the two are NOT the same thing
+   * @param now    the `updatedAt` to stamp
    */
-  def plan(id: String, key: String, record: MovieRecord, restitched: Map[Source, SourceData], slotsLanded: Boolean,
-           slotsForStorage: Map[Source, SourceData] => Map[Source, SourceData],
-           stored: Try[Option[StoredMovieDto]], now: Instant): Plan = {
-    // Under the read-split `movies` carries no showtimes (they go to `screenings`), and
-    // once the slots have landed it carries no sourceData either — which is what shrinks
-    // the document the change stream re-decodes on every write.
-    val dataForMovies = if (slotsLanded) Map.empty[Source, SourceData] else slotsForStorage(restitched)
-    val document      = StoredMovieDto.fromDomain(id, key, record.copy(data = dataForMovies), now)
+  def plan(id: String, key: String, record: MovieRecord, stored: Try[Option[StoredMovieDto]], now: Instant): Plan = {
+    val document      = StoredMovieDto.fromDomain(id, key, record, now)
     // The timestamp is normalised away before comparing: `updatedAt` is stamped
     // `Instant.now()` on every call, so comparing it would make every document differ and
     // the guard dead on arrival. (A retired `slotsUpdatedAt` marker on a legacy document is

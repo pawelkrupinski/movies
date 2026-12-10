@@ -1,10 +1,10 @@
 package services.identity
 
+import models.TmdbId
 import org.bson.{BsonDocument, BsonInt32, BsonNull, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.Film
-import services.identity.vocabulary.FilmCast
 
 /** A film's record is written in ONE format, whichever store keeps it, read back as it was by ONE reader, which never
  *  throws on a field absent, null or unparsable. */
@@ -41,6 +41,16 @@ class IdentityAnswerBsonSpec extends AnyFlatSpec with Matchers {
     IdentityAnswerBson.filmOf(nulls) shouldBe Some(Film("Klondike", popularity = Some(3.0)))
   }
 
+  // docs/design/identity-model-memory.md, stage 4: a Some per year, runtime and language and a String per country code
+  // were held by each of a corpus's ~35k records
+  it should "share its small values with every equal record: year, runtime, countries, language" in {
+    val stored = IdentityAnswerBson.film(Some(roots)).asDocument
+    val (a, b) = (IdentityAnswerBson.recordOf(stored), IdentityAnswerBson.recordOf(stored))
+    Footprint.unsharedSmallValues(a, b) shouldBe empty
+    IdentityAnswerBson.hitOf(TmdbId(1), stored, 0.0).year should be theSameInstanceAs a.year
+    Footprint.beside(a, b) should be <= 448L
+  }
+
   // FilmBson parsed `released` unguarded: one day that does not parse threw out the whole verdict store's read
   it should "read a day that does not parse as none" in {
     IdentityAnswerBson.filmOf(new BsonDocument("title", BsonString("Klondike")).append("released", BsonString("2022-02-30"))) shouldBe
@@ -49,9 +59,7 @@ class IdentityAnswerBsonSpec extends AnyFlatSpec with Matchers {
 }
 
 object IdentityAnswerBsonSpec {
-  val roots: Film = Film("Roots", Some("Raíces"), Seq("Raices", "Wurzeln"), Some(1954), Some(83), Some(Seq("Benito Alazraki")),
-    Some(Seq("MX")), Some(1.5), 47395, Some(java.time.LocalDate.of(1955, 4, 21)), Some("MXUS"), Seq(85, 80), Some("MX1955P"), 123,
-    Some("US=PG"), Some("es"), 18, FilmCast.ofPairs(Seq(Seq(1, 2), Seq(3))))
+  val roots: Film = services.identity.measures.RootsFilm.record
   val bare: Film = Film("Klondike", year = Some(2022))
 
   /** [[roots]] in the one format, but its cast under the earlier format's name, `cast`. */

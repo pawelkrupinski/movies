@@ -1,6 +1,6 @@
 package services.enrichment
 
-import models.{EmbeddedYear, MovieRecord}
+import models.{EmbeddedYear, MovieRecord, TmdbId}
 import services.evidence.LatestTitleYear
 
 /**
@@ -15,7 +15,7 @@ final case class ImdbIdQuery(
   directors:   Set[String],
   venueTitles: Seq[String],
   filmwebUrl:  Option[String],
-  tmdbId:      Option[Int]
+  tmdbId:      Option[TmdbId]
 ) {
   /** The titles the other databases are asked under: the search title first, then the venues' own. */
   def crossReferenceTitles: Seq[String] = (searchTitle +: venueTitles).distinct

@@ -8,6 +8,7 @@ import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.VeeziSessionsClient
 
 import scala.jdk.CollectionConverters.*
@@ -98,5 +99,20 @@ class VeeziSessionsClientSpec extends AnyFlatSpec with Matchers with OptionValue
     merged should have size 1
     merged.head.showtimes should have size (6 + 13)
     merged.head.showtimes.map(_.dateTime) shouldBe merged.head.showtimes.map(_.dateTime).sorted
+  }
+
+  "a Veezi page" should "be asked for in English, whatever language the fetch prefers by default" in {
+    // Veezi writes its days in the language the request prefers. The worker's fetch prefers Polish (`RealHttpFetch`), and the
+    // Polish page (captured 2026-12-08, the by-film panel only) heads its days "niedziela 20, grudnia": read as it came, all
+    // six Veezi venues went white from their first scrape (12-05 to 12-08).
+    val polishByDefault = new FakeHttpFetch("veezi-sessions") {
+      private val polish = new FakeHttpFetch("veezi-sessions-polish")
+      override def get(url: String): String = polish.get(url)
+      override def get(url: String, headers: Map[String, String]): String =
+        if (headers.get("Accept-Language").exists(_.startsWith("en"))) super.get(url) else polish.get(url)
+    }
+    val films = new VeeziSessionsClient(polishByDefault, origin, gatewayToken, UkRoster("GatewayCinemaRossOnWye"), () => at).fetch()
+    films.map(_.movie.title) shouldBe gateway.map(_.movie.title)
+    films.map(_.movie.title) should contain ("Elf")
   }
 }

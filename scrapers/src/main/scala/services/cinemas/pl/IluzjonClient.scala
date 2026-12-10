@@ -7,10 +7,10 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, ScrapeRuntime}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, ScrapeRuntime, SiteFilmId}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
+import services.cinemas.common.{SingleSiteScraper, PageDetails, FilmDetail}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -26,8 +26,8 @@ import tools.{HttpFetch, HttpRead}
  * The detail page is then fetched per unique film for the metadata the listing
  * doesn't expose — runtime, director, countries, synopsis, original title.
  */
-class IluzjonClient(http: HttpFetch, today: => LocalDate
-) extends SingleSiteScraper with DetailEnricher {
+class IluzjonClient(protected val http: HttpFetch, today: => LocalDate
+) extends SingleSiteScraper with PageDetails {
 
 
   val cinema: Cinema = KinoIluzjon
@@ -37,7 +37,7 @@ class IluzjonClient(http: HttpFetch, today: => LocalDate
   private val FilmIdPat   = """filmy/info/(\d+)/""".r
   private val TimeTitlePat = raw"""^${ScrapeClock.ClockParts}\s*-\s*(.+)$$""".r
 
-  private case class RawSlot(filmId: String, title: String, dateTime: LocalDateTime, room: Option[String],
+  private case class RawSlot(filmId: SiteFilmId, title: String, dateTime: LocalDateTime, room: Option[String],
                              booking: Option[String], poster: Option[String], detailPath: String)
 
   protected def siteUrl: String = BaseUrl
@@ -53,7 +53,7 @@ class IluzjonClient(http: HttpFetch, today: => LocalDate
     }(rowSlot)
 
     SlotsToMovies.fold(slots, _.filmId, s => Showtime(s.dateTime, s.booking, s.room, Nil), order = SlotsToMovies.MovieOrder.asGrouped) { (_, group, showtimes) =>
-      val primary = group.head
+      val primary = group.first
       CinemaMovie(
         movie     = Movie(title = primary.title),
         cinema    = cinema,
@@ -70,11 +70,8 @@ class IluzjonClient(http: HttpFetch, today: => LocalDate
    *  movie's filmUrl (e.g. `https://www.iluzjon.fn.org.pl/filmy/info/<id>/<slug>.html`).
    *  None on fetch failure so the task stays stale and is retried rather than
    *  recording an empty result as fresh.
-   *
-   *  A durable 404/410 escapes rather than folding into None, so a page that is
-   *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(IluzjonClient.parseDetail)
+   */
+  protected def detailParser: String => FilmDetail = IluzjonClient.parseDetail
 
   private def rowSlot(row: Element, date: LocalDate): Option[RawSlot] =
     Option(row.selectFirst("span.hour a")).flatMap { link =>
@@ -89,7 +86,7 @@ class IluzjonClient(http: HttpFetch, today: => LocalDate
         val booking = Option(row.selectFirst("div.info-add a[href*=bilety.iluzjon]")).map(_.attr("href")).filter(_.nonEmpty)
         val poster  = Option(row.selectFirst("div.image img[src]")).flatMap(ScrapeImages.largestImageSource).map(ScraperParse.onSite(BaseUrl))
         val detailP = ScraperParse.onSite(BaseUrl)(href.takeWhile(_ != '?'))
-        RawSlot(filmId, title, date.atTime(t), room, booking, poster, detailP)
+        RawSlot(SiteFilmId(filmId), title, date.atTime(t), room, booking, poster, detailP)
       }
     }
 }

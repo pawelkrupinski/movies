@@ -4,13 +4,12 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{ListingLedger, SingleSiteScraper, SlotsToMovies}
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Centrum 3D (Przemyśl) — the film screen run by Centrum Kulturalne w Przemyślu.
@@ -75,7 +74,7 @@ object KinoCentrum3DPrzemyslClient {
       anchor   <- Option(event.selectFirst("div.iceventlist-title a"))
       title    <- Option(anchor.text.trim).filter(_.nonEmpty)
       href      = anchor.attr("href")
-      dateTime <- DateTimePat.findFirstIn(href).flatMap(s => Try(LocalDateTime.parse(s, DateTimeFmt)).toOption)
+      dateTime <- DateTimePat.findFirstIn(href).flatMap(s => TimeValue.of(LocalDateTime.parse(s, DateTimeFmt)))
     } yield {
       val url = if (href.startsWith("http")) href else BaseUrl + href
       val synopsis = Option(event.selectFirst("span.iceventlist-desc")).map(_.text.trim).filter(_.length > 20)

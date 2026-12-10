@@ -1,7 +1,12 @@
 package services.identity.measures
 
-import services.identity.vocabulary.FilmCast
+import services.identity.vocabulary.{Answer, FilmCast, Hit}
 import services.titles.{SearchTitles, TitleContainment, TitleSeason}
+
+/** Whether TMDB dates a release of a film in a country: it does, it dates others but not there, or its release dates are unknown. */
+enum ReleaseDating {
+  case Dated, Undated, Unknown
+}
 
 /** What TMDB says about a candidate film. `directors`/`countries` are `None` when the film's
  *  details were not fetched, which is not the same as TMDB crediting nobody. `countries` are
@@ -35,8 +40,8 @@ final case class Film(title: String, originalTitle: Option[String] = None, alter
                        *  restrictive one each ("GB=18,US=R", [[Certificates.ofReleaseDates]]); `None` when none is known.
                        *  One string, as [[releases]] is. */
                       certificates: Option[String] = None,
-                      /** TMDB's `original_language`, its ISO 639-1 code ("en", "pl"), interned: every record holds one of a
-                       *  few dozen shared strings, a reference each and no copy; `None` for a record filed before records
+                      /** TMDB's `original_language`, its ISO 639-1 code ("en", "pl"), shared ([[RecordValues]]): every record
+                       *  holds one of a few dozen shared values, a reference each and no copy; `None` for a record filed before records
                        *  kept it, or one TMDB names none for. What a showing billed as subtitled into a language asks of the
                        *  film: is that language its own? */
                       originalLanguage: Option[String] = None,
@@ -48,9 +53,9 @@ final case class Film(title: String, originalTitle: Option[String] = None, alter
                        *  in other letters than a venue's. */
                       cast: Option[FilmCast] = None) {
   /** TMDB's genre ids of the film ([[genreBits]]). */
-  def genreIds: Set[Int] = Film.genreIdsOf(genreBits)
+  def genreIds: Set[TmdbGenreId] = Film.genreIdsOf(genreBits)
   /** Does TMDB file the film under the genre of TMDB id `genreId`? */
-  def hasGenre(genreId: Int): Boolean = (genreBits & Film.genreBitsOf(Seq(genreId))) != 0
+  def hasGenre(genreId: TmdbGenreId): Boolean = (genreBits & Film.genreBitsOf(Seq(genreId))) != 0
   /** The film as a line names it: `'Lalka' (1968)`, its year left out where none is known. */
   def titled: String = s"'$title'${year.fold("")(y => s" ($y)")}"
   /** Every running time TMDB states for the film, [[runtime]] first: what a listing's runtime is compared with. */
@@ -72,15 +77,19 @@ final case class Film(title: String, originalTitle: Option[String] = None, alter
    *  original year: a listing of that year screens the edition, which can run longer than any runtime TMDB states. */
   private[identity] def editionYear(stated: Int, country: Option[String]): Boolean =
     !year.contains(stated) && releasesIn(country).exists(release => release.edition && release.year == stated)
-  /** Does TMDB date a release of the film in `country` (ISO-3166-1)? `None` when its release dates are unknown. */
-  def releasedIn(country: String): Option[Boolean] = Option.when(releaseCountries.isDefined)(knownReleasedIn(country, dated = true))
+  /** Does TMDB date a release of the film in `country` (ISO-3166-1)? [[ReleaseDating.Unknown]] when its release dates are unknown. */
+  def releasedIn(country: String): ReleaseDating =
+    if (releaseCountries.isEmpty) ReleaseDating.Unknown
+    else if (knownReleasedIn(country, dated = true)) ReleaseDating.Dated
+    else ReleaseDating.Undated
   /** Are the film's release dates known, and does TMDB date (`dated`) — or not date — a release in `country`? What
-   *  [[releasedIn]] answers, read by the resolver per candidate without an option. */
-  private[identity] def knownReleasedIn(country: String, dated: Boolean): Boolean = releaseCountries.isDefined && {
-    val codes = releaseCountries.get
-    var i = 0
-    while (i + 1 < codes.length && !codes.regionMatches(i, country, 0, 2)) i += 2
-    (i + 1 < codes.length) == dated
+   *  [[releasedIn]] answers, read by the resolver per candidate without the unknown case. */
+  private[identity] def knownReleasedIn(country: String, dated: Boolean): Boolean = releaseCountries match {
+    case Some(codes) =>
+      var i = 0
+      while (i + 1 < codes.length && !codes.regionMatches(i, country, 0, 2)) i += 2
+      (i + 1 < codes.length) == dated
+    case None => false
   }
   /** Its title, original title and alternative titles, in that order: every derived form below reads these. */
   private[identity] def titles: Seq[String] = Seq(title) ++ originalTitle ++ alternativeTitles
@@ -106,8 +115,8 @@ final case class Film(title: String, originalTitle: Option[String] = None, alter
    *  concert: its country is the house's, which tells look-alike productions apart. */
   private[identity] lazy val concertRecord: Boolean =
     directors.exists(_.isEmpty) && (hasGenre(Film.Music) || titleWords.exists(w => Film.ConcertStems.exists(w.contains)))
-  private[identity] lazy val stageWorkIds: Set[String] =
-    StageRelays.stageWorks(this) ++ StageRelays.stageWorksBilled(titles, seasonNamed = true)
+  private[identity] lazy val stageWorkIds: Set[StageWorkId] =
+    StageRelays.stageWorks(this) ++ StageRelays.stageWorksBilledInSeason(titles)
   private[identity] lazy val wholeKeys: Set[String] = titles.map(StageRelays.wholeKey).toSet
   private[identity] lazy val houseNames: Seq[Seq[String]] = StageRelays.Relay.of(titles).houses
   /** Its own title's and original title's yearless tokens. */
@@ -123,8 +132,9 @@ final case class Film(title: String, originalTitle: Option[String] = None, alter
     titles.flatMap(SearchTitles.candidates(_, None)).map(IdentityMeasures.yearlessTokens).toSet.filter(_.nonEmpty)
   /** The title, original title and alternative titles, in that order, as comparison forms once
    *  per record (`titleRelation`). */
-  private[identity] lazy val forms: Seq[IdentityMeasures.TitleForm] =
-    titles.map(IdentityMeasures.TitleForm(_))
+  private[identity] lazy val forms: Seq[IdentityMeasures.TitleForm] = titleForm +: (originalTitle.toSeq ++ alternativeTitles).map(IdentityMeasures.TitleForm(_))
+  /** The comparison form of the title: the first of [[forms]]. */
+  private[identity] lazy val titleForm: IdentityMeasures.TitleForm = IdentityMeasures.TitleForm(title)
   /** The season its titles name, once per record: every node scoring it asks (`evidenceDenies`). */
   private[identity] lazy val season: Option[Int] = TitleSeason.of(titles)
   /** The credited directors, parsed once per record (`directorRelation`); `None` when not fetched. */
@@ -149,23 +159,41 @@ final case class Film(title: String, originalTitle: Option[String] = None, alter
     titles.map(_.trim).filter(_.nonEmpty).distinct.map(IdentityMeasures.numbered)
 }
 object Film {
+  /** `hits` (a film's, by the question that gave each) holding its `record`'s own title, original title and year where
+   *  they equal it -- the same instance when every one does already: a hit restates its record (both are read off one
+   *  stored document), and held beside it was a second copy of each (docs/design/identity-model-memory.md, stage 6).
+   *  The same values: what `Candidate.of` reads of them is unchanged. */
+  def sharingRecord[K](hits: Map[K, Hit], record: Answer[Option[Film]]): Map[K, Hit] = record.answered.flatten match {
+    case Some(film) if hits.valuesIterator.exists(hit => sharing(hit, film) ne hit) => hits.map { case (key, hit) => key -> sharing(hit, film) }
+    case _                                                                     => hits
+  }
+
+  private def sharing(hit: Hit, film: Film): Hit = {
+    val title    = if (hit.title == film.title) film.title else hit.title
+    val original = if (hit.originalTitle == film.originalTitle) film.originalTitle else hit.originalTitle
+    val year     = if (hit.year == film.year) film.year else hit.year
+    if ((title eq hit.title) && (original eq hit.originalTitle) && (year eq hit.year)) hit
+    else hit.copy(title = title, originalTitle = original, year = year)
+  }
+
   /** TMDB's Music genre id. */
-  private[identity] val Music = 10402
+  private[identity] val Music = TmdbGenreId(10402)
   /** The stems a concert's title carries ("Christmas Concert", "Konzert", "Koncert noworoczny"). */
   private[identity] val ConcertStems: Seq[String] = Seq("concert", "konzert", "koncert", "concierto")
   /** TMDB's movie genre ids (`/genre/movie/list`), each a bit of [[Film.genreBits]] by its place here: an id TMDB adds
    *  later is not kept until it is added (at the end — a stored record's bits name the places). */
-  val Genres: IndexedSeq[Int] = IndexedSeq(28, 12, 16, 35, 80, 99, 18, 10751, 14, 36, 27, 10402, 9648, 10749, 878, 10770, 53, 10752, 37)
+  val Genres: IndexedSeq[TmdbGenreId] =
+    IndexedSeq(28, 12, 16, 35, 80, 99, 18, 10751, 14, 36, 27, 10402, 9648, 10749, 878, 10770, 53, 10752, 37).map(TmdbGenreId(_))
   /** TMDB's English name of each of [[Genres]]: what a screen lists for a film's genres. */
-  val GenreNames: Map[Int, String] = Map(28 -> "Action", 12 -> "Adventure", 16 -> "Animation", 35 -> "Comedy", 80 -> "Crime",
+  val GenreNames: Map[TmdbGenreId, String] = Map(28 -> "Action", 12 -> "Adventure", 16 -> "Animation", 35 -> "Comedy", 80 -> "Crime",
     99 -> "Documentary", 18 -> "Drama", 10751 -> "Family", 14 -> "Fantasy", 36 -> "History", 27 -> "Horror", 10402 -> "Music",
     9648 -> "Mystery", 10749 -> "Romance", 878 -> "Science Fiction", 10770 -> "TV Movie", 53 -> "Thriller", 10752 -> "War",
-    37 -> "Western")
-  private val bitOf: Map[Int, Int] = Genres.zipWithIndex.map { case (id, place) => id -> (1 << place) }.toMap
+    37 -> "Western").map((id, name) => TmdbGenreId(id) -> name)
+  private val bitOf: Map[TmdbGenreId, Int] = Genres.zipWithIndex.map { case (id, place) => id -> (1 << place) }.toMap
   /** The bits of `ids` (an unknown id none). */
-  def genreBitsOf(ids: Iterable[Int]): Int = ids.foldLeft(0)((bits, id) => bits | bitOf.getOrElse(id, 0))
+  def genreBitsOf(ids: Iterable[TmdbGenreId]): Int = ids.foldLeft(0)((bits, id) => bits | bitOf.getOrElse(id, 0))
   /** The ids `bits` hold. */
-  def genreIdsOf(bits: Int): Set[Int] = Genres.indices.filter(place => (bits & (1 << place)) != 0).map(Genres).toSet
+  def genreIdsOf(bits: Int): Set[TmdbGenreId] = Genres.indices.filter(place => (bits & (1 << place)) != 0).map(Genres).toSet
   /** A tagline's (or a billing piece's) words as one key: [[Film.taglineKey]]; 0 for none. */
   def taglineKeyOf(text: String): Int = {
     val words = services.titles.TitleContainment.tokens(text)

@@ -1,6 +1,6 @@
 package services.identity
 
-import models.StoredMovieRecord
+import models.{FilmId, StoredMovieRecord, TmdbId}
 import models.{CinemaShowing, MovieRecord, Source, SourceData, EmbeddedYear, ListingKey}
 import services.evidence.LatestTitleYear
 import services.evidence.ListingConstraints
@@ -11,11 +11,14 @@ import services.titles.YearWindow
 
 /** A stored film a listing is on before a projection — the film it inherits its id from
  *  ([[ProjectionIndexing.index]]): its film id and TMDB id. */
-final case class StoredFilmRef(id: String, tmdbId: Option[Int])
+final case class StoredFilmRef(id: FilmId, tmdbId: Option[TmdbId])
 
 object StoredFilmRef {
+  /** The ref of a stored film row. */
+  def of(row: StoredMovieRecord): StoredFilmRef = StoredFilmRef(row.id, row.record.tmdbId)
+
   /** The order a listing's films are picked in (`StoredFilmSlots.pick`: the smallest). */
-  given Ordering[StoredFilmRef] = Ordering.by(r => (r.id, r.tmdbId.getOrElse(0)))
+  given Ordering[StoredFilmRef] = Ordering.by(r => (r.id, r.tmdbId.fold(0)(_.value)))
 
   /** The film a listing is the slot of, of the films whose slot it is: the smallest id. */
   def ownerOf(refs: Set[StoredFilmRef]): Option[StoredFilmRef] = refs.minByOption(_.id)
@@ -59,7 +62,7 @@ object StoredFilmSlots {
       val year = listing.year.orElse(EmbeddedYear.ofAll(Seq(listing.rawTitle, listing.cleanTitle), latestYear))
       val fits = several.filter { case (_, sd) =>
         val slotYear = ScrapeListing.yearOf(sd, latestYear)
-        (year.isEmpty || slotYear.isEmpty || math.abs(year.get - slotYear.get) <= YearWindow.ProductionToRelease) &&
+        ((year, slotYear) match { case (Some(stated), Some(slotted)) => math.abs(stated - slotted) <= YearWindow.ProductionToRelease; case _ => true }) &&
           ListingConstraints.venueCreditsApart(listing.directors, sd.director, normalizer).isEmpty
       }
       (if (fits.nonEmpty) fits else several).map(_._1).minOption
@@ -71,5 +74,5 @@ object StoredFilmSlots {
 
   /** Each listing's film among the pipeline's stored rows. */
   def of(listings: Seq[Listing], rows: Seq[StoredMovieRecord], normalizer: TitleNormalizer)(using LatestTitleYear): Map[ListingKey, StoredFilmRef] =
-    assign(listings, rows.map(r => StoredFilmRef(r.id.value, r.record.tmdbId) -> slotsOf(r)), normalizer)
+    assign(listings, rows.map(r => StoredFilmRef.of(r) -> slotsOf(r)), normalizer)
 }

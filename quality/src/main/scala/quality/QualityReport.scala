@@ -24,6 +24,8 @@ import scala.jdk.CollectionConverters.*
  *   copies      the copies of the clone groups spanning exactly the files `<path>|<path>...` (Clones: PMD CPD, 50
  *               tokens or more), limit 0 -- every clone group is a row; limit `clone-tokens` the shortest clone counted
  *               (a measure counting only longer ones would hide clones: the ratchet holds it like any limit)
+ *   test-copies the same measure over the Scala TEST code (TestClones: `<module>/src/{test,it,page}/scala`, testkit, itkit),
+ *               limit 0, a row `<path>|<path>...` a file set (one path: a group inside one file)
  *
  *   mixed       a method performing an effect and deciding (MixedMethods: `--effects`, `sbt effectSites`' output), its
  *               cyclomatic complexity; limit 0 -- every mixed method is a row
@@ -31,12 +33,19 @@ import scala.jdk.CollectionConverters.*
  *               many; limit 1 -- a unit of work reads the time once (CLAUDE.md, "Read once")
  *   repeat-reads a call chain reading one source (an adapter's read entry point) on two source lines or more
  *               (MixedMethods.repeatReads), how many reads repeat; limit 1 -- `// reread: <why>` marks a deliberate one
+ *   construction-io a type reaching IO while it is built (ConstructionIo: `--construction`, `sbt effectSites`' second
+ *               output), its sites; limit 0 -- CLAUDE.md, "No IO at construction"
+ *
+ *   swallowed-error / partial-call / boolean-parameter / parameters  the safety rows (SafetyRows, Safety)
+ *   string-id   a source's ids declared a bare String / Int / Long (TypedIds), limit 0
  *
  *   quality.QualityReport --root <repository> --rows <out> [--files <out>] [--report <markdown out>]
- *                         [--effects <effect sites> [--mixed <ranked out>]]
+ *                         [--effects <effect sites> [--mixed <ranked out>] [--explain <out>]] [--construction <construction sites>]
  *
  * `--files` writes one line a source -- `path<TAB>lines<TAB>cognitive` (its methods' sum) -- for scripts/hotspots;
- * `--report` the counts over each limit, the worst methods, the longest sources and every clone group.
+ * `--report` the counts over each limit, the worst methods, the longest sources and every clone group; `--explain` why each
+ * mixed, clock-reads, repeat-reads and construction-io row counts (MixedMethods.explained, ConstructionIo.explained:
+ * scripts/ratchet-explain reads it).
  */
 object QualityReport {
 
@@ -58,29 +67,38 @@ object QualityReport {
   def main(args: Array[String]): Unit = {
     val options = args.grouped(2).collect { case Array(k, v) => k -> v }.toMap
     require(args.length % 2 == 0 && options.contains("--root") && options.contains("--rows"),
-      "quality.QualityReport --root <repository> --rows <out> [--files <out>] [--report <markdown out>] [--effects <sites> [--mixed <out>]]")
+      "quality.QualityReport --root <repository> --rows <out> [--files <out>] [--report <markdown out>] [--effects <sites> [--mixed <out>] [--explain <out>]] [--construction <sites>]")
     val started = System.nanoTime
     val root    = Paths.get(options("--root"))
     val sources = productionSources(root)
     val tables  = dataTables(sources, DataTables.declared(root))
-    // CPD is one thread and the measure's longest part: it runs beside the (parallel) parse
-    val cpd = Executors.newSingleThreadExecutor()
-    val (measured, groups) =
+    // CPD is one thread and the measure's longest part: it runs beside the (parallel) parse, the test code's own CPD beside it
+    val cpd = Executors.newFixedThreadPool(2)
+    val (measurement, groups, testGroups) =
       try {
-        val clones = cpd.submit(() => Clones.of(sources.map(s => s.path -> s.text)))
-        (measure(sources), clones.get)
+        val clones     = cpd.submit(() => Clones.of(sources.map(s => s.path -> s.text)))
+        val testClones = cpd.submit(() => Clones.of(TestClones.testSources(root).map(s => s.path -> s.text)))
+        (measureAll(sources, dataTypes(root)), clones.get(), testClones.get())
       } finally cpd.shutdown()
+    val measured = measurement.methods
     val mixed = options.get("--effects").map(effects => mixedOf(root, measured, effects))
-    val clockReads = options.get("--effects").map(effects => MixedMethods.clockReads(measured, effectSites(effects)))
+    val clockReads = options.get("--effects").map(effects => MixedMethods.clockReadChains(measured, effectSites(effects)))
     val rereads = sources.flatMap(s => MixedMethods.rereadLines(s.path, s.text)).toSet
-    val repeatReads = options.get("--effects").map(effects => MixedMethods.repeatReads(measured, effectSites(effects), rereads))
-    write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups) ++ mixed.toSeq.flatMap { case (ms, _) => MixedMethods.rows(ms) } ++
-      clockReads.toSeq.flatMap(MixedMethods.clockReadRows) ++ repeatReads.toSeq.flatMap(MixedMethods.repeatReadRows))
+    val repeatReads = options.get("--effects").map(effects => MixedMethods.repeatReadChains(measured, effectSites(effects), rereads))
+    val construction = options.get("--construction").map(built => ConstructionIo.sites(linesOf(Paths.get(built))))
+    write(options("--rows"), rows(sources, measured, tables) ++ cloneRows(groups) ++ TestClones.cloneRows(testGroups) ++ mixed.toSeq.flatMap { case (ms, _) => MixedMethods.rows(ms) } ++
+      clockReads.toSeq.flatMap(c => MixedMethods.clockReadRows(c.map(_.row))) ++ repeatReads.toSeq.flatMap(r => MixedMethods.repeatReadRows(r.map(_.row))) ++
+      SafetyRows.rows(measurement) ++ TypedIds.rows(measurement.stringIds) ++
+      construction.toSeq.flatMap(ConstructionIo.rows))
     options.get("--files").foreach(write(_, fileLines(sources, measured)))
-    options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++
-      mixed.toSeq.flatMap { case (ms, limit) => MixedMethods.report(ms, limit) }))
+    options.get("--report").foreach(write(_, report(sources, measured, tables) ++ cloneReport(groups) ++ TestClones.report(testGroups) ++
+      mixed.toSeq.flatMap { case (ms, limit) => MixedMethods.report(ms, limit) } ++ construction.toSeq.flatMap(ConstructionIo.report)))
     for (out <- options.get("--mixed"); (ms, _) <- mixed) write(out, MixedMethods.ranked(ms))
-    println(s"quality: ${sources.size} sources, ${measured.values.map(_.size).sum} methods, ${groups.size} clone groups, " +
+    val mixedExplained = for ((ms, _) <- mixed; c <- clockReads; r <- repeatReads) yield MixedMethods.explained(ms, c, r)
+    options.get("--explain").foreach(write(_, mixedExplained.toSeq.flatten ++ SafetyRows.explained(measurement) ++
+      TypedIds.explained(measurement.stringIds) ++
+      construction.toSeq.flatMap(ConstructionIo.explained)))
+    println(s"quality: ${sources.size} sources, ${measured.values.map(_.size).sum} methods, ${groups.size} clone groups, ${testGroups.size} test clone groups, " +
       s"${(System.nanoTime - started) / 1000000} ms")
   }
 
@@ -88,6 +106,14 @@ object QualityReport {
   private def mixedOf(root: Path, measured: Map[String, Seq[Measured]], effects: String): (Seq[MixedMethods.Mixed], Int) = {
     val limit = MixedMethods.threshold(linesOf(root.resolve("test/resources/design-rules.tsv")))
     (MixedMethods.of(measured, effectSites(effects), limit), limit)
+  }
+
+  /** The simple names of the production types coupling-collaborators.tsv records as data, none of that name a collaborator
+   *  (what [[Safety]] reads a constructor parameter as data by). */
+  def dataTypes(root: Path): Set[String] = {
+    val verdicts = linesOf(root.resolve("test/resources/coupling-collaborators.tsv")).filterNot(_.startsWith("#"))
+      .map(_.split('\t')).collect { case Array(name, verdict) => name.split('.').last -> verdict }
+    verdicts.groupBy(_._1).collect { case (name, all) if all.forall(_._2 == "data") => name }.toSet
   }
 
   private def linesOf(p: Path): Seq[String] = Files.readAllLines(p, StandardCharsets.UTF_8).asScala.toSeq
@@ -106,14 +132,36 @@ object QualityReport {
       }.map(p => SourceFile(root.relativize(p).toString, new String(Files.readAllBytes(p), StandardCharsets.UTF_8)))
     }.sortBy(_.path)
 
+  /** What one parse of every source measures: each source's methods (keyed), constructors (keyed `<Owner.Class>.this`)
+   *  partial calls and string ids. */
+  final case class Measurement(methods: Map[String, Seq[Measured]], constructors: Map[String, Seq[(String, Safety.Constructor)]],
+                               partialCalls: Map[String, Seq[Safety.Finding]], stringIds: Map[String, Seq[Safety.Finding]])
+
   /** Each source's methods, keyed; a source scalameta cannot parse fails the measure, naming it (a source left out
    *  would be a hole in the ratchet). */
-  def measure(sources: Seq[SourceFile]): Map[String, Seq[Measured]] = {
-    val parsed = sources.par(s => s.path -> MethodMeasures.of(s.path, s.text))
-    val errors = parsed.collect { case (_, Left(error)) => error }
+  def measure(sources: Seq[SourceFile]): Map[String, Seq[Measured]] = measureAll(sources).methods
+
+  /** Every source parsed once, and measured; a source scalameta cannot parse fails the measure, naming it. */
+  def measureAll(sources: Seq[SourceFile], dataTypes: Set[String] = Set.empty): Measurement = {
+    val trees  = sources.par(s => s.path -> MethodMeasures.parse(s.path, s.text))
+    val errors = trees.collect { case (_, Left(error)) => error }
     if (errors.nonEmpty) throw new IllegalStateException(s"quality: cannot parse ${errors.size} source(s):\n${errors.mkString("\n")}")
-    parsed.collect { case (path, Right(methods)) => path -> keyed(path, methods) }.toMap
+    val parsed = trees.collect { case (path, Right(tree)) => path -> tree }
+    val data   = dataTypes ++ parsed.flatMap { case (_, tree) => Safety.dataAliases(tree, dataTypes) }
+    val measuredTrees = parsed.par { case (path, tree) =>
+      path -> (keyed(path, MethodMeasures.methods(tree)), keyedConstructors(path, Safety.constructors(tree, data)), Safety.partialCalls(tree),
+        TypedIds.of(tree))
+    }
+    val measured = measuredTrees
+    Measurement(measured.map { case (path, each) => path -> each._1 }.toMap, measured.map { case (path, each) => path -> each._2 }.toMap,
+      measured.map { case (path, each) => path -> each._3 }.toMap, measured.map { case (path, each) => path -> each._4 }.toMap)
   }
+
+  /** `<path>:<Owner.Class>.this`, a class's second constructor `#2`, ... in source order. */
+  def keyedConstructors(path: String, constructors: Seq[Safety.Constructor]): Seq[(String, Safety.Constructor)] =
+    constructors.groupBy(_.owner).toSeq.flatMap { case (owner, all) =>
+      all.sortBy(_.line).zipWithIndex.map { case (c, i) => s"$path:$owner.this${if (i == 0) "" else s"#${i + 1}"}" -> c }
+    }.sortBy(_._2.line)
 
   /** Each declared data table's verdict, read from its source; a key naming no production source is not found. */
   def dataTables(sources: Seq[SourceFile], declared: Set[String]): Seq[DataTables.Verdict] = {

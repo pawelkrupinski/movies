@@ -4,6 +4,7 @@ import org.scalatest.OptionValues
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import models.{CinemaMovie, KinoZak}
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoZakClient
 
 import java.time.{LocalDate, LocalDateTime}

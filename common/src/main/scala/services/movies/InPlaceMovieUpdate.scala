@@ -4,7 +4,7 @@ import scala.concurrent.Await
 
 import com.mongodb.client.model.UpdateOptions
 import models.{CacheKey, FilmId, StoredMovieRecord}
-import models.{MovieRecord, SourceData}
+import models.MovieRecord
 import org.mongodb.scala.model.Filters
 import org.mongodb.scala.SingleObservableFuture
 
@@ -21,48 +21,26 @@ final class InPlaceMovieUpdate(
   sides:     WholeRecordUpsert,
   readWhole: String => Option[InPlaceMovieUpdate.ReadDocument]
 ) {
-  import sides.{logger, movies, screenings, slots, slotsForStorage, stamps, writeMetrics}
+  import sides.{logger, movies, stamps, writeMetrics}
 
   /** Update the stored row of `film` from `before` to `after` — see [[MovieRepository.updateIfPresent]]. */
   def updateIfPresent(film: FilmId, cacheKey: CacheKey, before: MovieRecord, after: MovieRecord): Boolean = {
-    val update = planUpdate(before, after)
+    val update = UpdatePlan.between(sides, before, after)
+    val at     = sides.clock.instant()
     // `false` for an absent row AND for a failed write — both mean the store does not hold
     // `after`, and `MovieCache.putIfPresent` rolls its copy back on either. A side-collection
     // write that failed counts: its row is what the next identical update retries.
     update.isEmpty || RepositoryWrite.attempt(MovieRepository.Collection, "updateIfPresent",
       s"MovieRepository.updateIfPresent(${cacheKey.cleanTitle}, ${cacheKey.year})", writeMetrics, logger)(
-      writeUpdate(film.value, StoredMovieRecord.keyFor(cacheKey), update)) == WriteOutcome.Written
+      writeUpdate(film, StoredMovieRecord.keyFor(cacheKey), update, at)) == WriteOutcome.Written
   }
 
   /** The movies patch, then — once the row is known present — its side-collection deltas. Present when the movies
    *  write matched, OR a side-collection-only change (no movies write, None); false only on Some(0) — the row is
    *  absent, so the side-collection deltas are not applied (no orphan rows) and the row reports not-present. */
-  private def writeUpdate(id: String, key: String, update: InPlaceMovieUpdate.PlannedUpdate): WriteOutcome =
-    if (!patchMovies(id, key, update.patch).forall(_ > 0)) WriteOutcome.Declined("absent")
-    else applySideWrites(id, update)
-
-  /** The three writes an update from `before` to `after` makes, each from the ORIGINAL records.
-   *
-   *  Showtime deltas and listing-key restamps → `screenings` (its authority under the split), only
-   *  when a screenings repo is wired. Slot deltas → `movie_slots` (dual write): `slotsOf` drops
-   *  showtimes itself, so a showtimes-only change yields no slot write and the two side collections
-   *  stay independent.
-   *
-   *  The movies patch is diffed from the (split-stripped) records, so a showtimes-only change yields
-   *  an EMPTY movies patch — movies stays put, no fat change event. When all three are empty the row
-   *  already equals `after`: the write (and its no-op `$set` + change event) is skipped. "Present and
-   *  up to date" is still success. With the slots split on, `movies` is not where slots live, so the
-   *  patch must not carry them: `upsert` drops the embedded map once the slots land, and a later
-   *  patch that still wrote `sourceData.<slot>` would resurrect it field by field and undo exactly
-   *  the shrink this split exists for. Dropping it here means the embedded map simply goes stale —
-   *  reads prefer `movie_slots` whenever a film has rows there, and fall back to that stale copy
-   *  only for a film with none, which is the same already-correct value it had before. */
-  private def planUpdate(before: MovieRecord, after: MovieRecord): InPlaceMovieUpdate.PlannedUpdate = {
-    val ops        = if (screenings.isDefined) ScreeningsSplit.writesFor(before.data, after.data) else ScreeningsWrites.none
-    val slotWrites = if (slots.isDefined) SlotsRepository.slotOps(before.data, after.data) else Map.empty[String, Option[SourceData]]
-    val rawPatch   = MovieRecordPatch.diff(before.copy(data = slotsForStorage(before.data)), after.copy(data = slotsForStorage(after.data)))
-    InPlaceMovieUpdate.PlannedUpdate(if (slots.isDefined) rawPatch.copy(data = Map.empty) else rawPatch, ops, slotWrites)
-  }
+  private def writeUpdate(film: FilmId, key: String, update: UpdatePlan, at: java.time.Instant): WriteOutcome =
+    if (!patchMovies(film.value, key, update.patch, at).forall(_ > 0)) WriteOutcome.Declined("absent")
+    else update.applySideWrites(film, sides, at)
 
   /** Write the movies half of an update: the documents it matched, or None for a side-collection-only
    *  change, which leaves `movies` alone — `screenings` and `movie_slots` each have a cursor of their
@@ -74,10 +52,10 @@ final class InPlaceMovieUpdate(
    *  MongoDB update-operator paths treat '.' as a nesting separator, so a per-source `$set` on
    *  `sourceData.<displayName>` is rejected when a source's displayName has a dot ("Helios Ostrów
    *  Wlkp."); that patch falls back to [[dottedReplace]]. */
-  private def patchMovies(id: String, key: String, patch: MovieRecordPatch): Option[Long] =
+  private def patchMovies(id: String, key: String, patch: MovieRecordPatch, at: java.time.Instant): Option[Long] =
     Option.when(!patch.isEmpty) {
-      if (patch.data.keysIterator.exists(_.displayName.contains('.'))) dottedReplace(id, key, patch)
-      else Await.result(movies.updateOne(Filters.eq("_id", id), MovieUpdates.of(patch, stamps.next()), new UpdateOptions().upsert(false)).toFuture(), MovieRepository.WriteTimeout)
+      if (patch.data.keysIterator.exists(_.displayName.contains('.'))) dottedReplace(id, key, patch, at)
+      else Await.result(movies.updateOne(Filters.eq("_id", id), MovieUpdates.of(patch, stamps.nextAt(at)), new UpdateOptions().upsert(false)).toFuture(), MovieRepository.WriteTimeout)
         .getMatchedCount
     }
 
@@ -95,27 +73,27 @@ final class InPlaceMovieUpdate(
    *  its `updatedAt` alone — this process's stamps are strictly increasing, but another process's (a
    *  second worker mid-rollout, a script) can equal the one read, and that write would then be taken
    *  for the row as read. On a mismatch the patch is applied again to the document as it now is. */
-  private def dottedReplace(id: String, key: String, patch: MovieRecordPatch): Long =
-    tools.GuardedWrite(MovieRepository.DottedReplaceAttempts)(() => readWhole(id)) { asRead =>
+  private def dottedReplace(id: String, key: String, patch: MovieRecordPatch, at: java.time.Instant): Long = {
+    val ended = tools.GuardedWrite(MovieRepository.DottedReplaceAttempts)(() => readWhole(id)) { asRead =>
       InPlaceMovieUpdate.dottedReplaceRecord(asRead.map(_.record), patch)
     } { (asRead, merged) =>
       // An absent row decided nothing above, so only a row as read reaches here.
-      asRead.exists(read => sides.replaceIfUnchanged(id, key, merged, read.whole))
-    } match {
-      case tools.GuardedWrite.Landed(_)                 => 1L
-      case tools.GuardedWrite.Unneeded                  => 0L
-      case tools.GuardedWrite.ChangedUnderYou(attempts) =>
-        throw new IllegalStateException(s"'$id' changed between its read and its replace $attempts times in a row")
+      asRead.exists(read => sides.replaceIfUnchanged(id, key, merged, read.whole, at))
     }
-
-  /** The side-collection deltas of an update whose row is present. */
-  private def applySideWrites(id: String, update: InPlaceMovieUpdate.PlannedUpdate): WriteOutcome =
-    WriteOutcome.all(
-      screenings.toSeq.flatMap(update.screenings.applyTo(_, id)) ++
-      slots.toSeq.flatMap(s => s.upsertSlots(id, update.slotUpserts) +: update.slotDeletions.map(s.deleteSlot(id, _))))
+    InPlaceMovieUpdate.replaced(id, ended)
+  }
 }
 
 object InPlaceMovieUpdate {
+  /** The rows a dotted replace changed, from how its guarded write ended: one landed, none where the row was absent,
+   *  thrown where it changed under every attempt. */
+  def replaced(id: String, ended: tools.GuardedWrite[?]): Long = ended match {
+    case tools.GuardedWrite.Landed(_)                 => 1L
+    case tools.GuardedWrite.Unneeded                  => 0L
+    case tools.GuardedWrite.ChangedUnderYou(attempts) =>
+      throw new IllegalStateException(s"'$id' changed between its read and its replace $attempts times in a row")
+  }
+
   /** A `movies` document as the dotted-name fallback read it: its `record`, to patch, and `whole`, as
    *  stored, for the replace to be guarded on. */
   final case class ReadDocument(record: MovieRecord, whole: org.bson.BsonDocument)
@@ -130,14 +108,4 @@ object InPlaceMovieUpdate {
    *  replace → report not-present, don't upsert). Pure — no Mongo I/O. */
   def dottedReplaceRecord(persisted: Option[MovieRecord], patch: MovieRecordPatch): Option[MovieRecord] =
     persisted.map(patch.applyTo)
-
-  /** What an update writes: the `movies` patch, the showtimes deltas and the slot deltas. */
-  private final case class PlannedUpdate(patch: MovieRecordPatch, screenings: ScreeningsWrites,
-                                         slots: Map[String, Option[SourceData]]) {
-    def isEmpty: Boolean = patch.isEmpty && screenings.isEmpty && slots.isEmpty
-
-    /** The slot rows to write, and the slot keys whose rows go. */
-    def slotUpserts: Map[String, SourceData] = slots.collect { case (k, Some(sd)) => k -> sd }
-    def slotDeletions: Seq[String]           = slots.collect { case (k, None) => k }.toSeq
-  }
 }

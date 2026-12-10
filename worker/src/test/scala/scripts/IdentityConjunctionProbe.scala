@@ -3,7 +3,7 @@ package scripts
 import services.identity.agreement.{FamilyIdentification, FamilyResolveKeys, UnifiedEvidence, VenueListings}
 import services.agreementasks.PosterAnswerStore, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
 import services.identity._
-import services.identity.measures.{Evidence, FallbackIds, Listing, PosterEvidence, ResolverDecision}
+import services.identity.measures.{Evidence, Listing, PosterEvidence, ReleaseDating, ResolverDecision}
 
 import models.ListingKey
 import services.titles.TitleNormalizer
@@ -53,6 +53,11 @@ object IdentityConjunctionProbe {
   /** Where the contenders go: the path named, else `target/probe/contenders.tsv`. */
   def outOf(arguments: CommandLine.Arguments): Path = Path.of(arguments.positional("out").getOrElse("target/probe/contenders.tsv"))
 
+  /** What the labels say of each of `listings` taking `contender`. */
+  def judged(contender: UnifiedEvidence.Contender, code: String, listings: Seq[Listing], labels: Seq[UnmatchedClusters.Label]): Seq[TakeJudgements.Verdict] =
+    listings.map(x => UnmatchedClusters.verdict(UnmatchedClusters.Take(code, x.venue, x.rawTitle, contender.tmdb, contender.imdb.map(_.value), "", contender.title,
+      contender.familyIds), labels))
+
   private def contenders(out: Path): Unit = {
     val labels = tools.IdentityJudgements.labels()
     val today  = java.time.LocalDate.ofInstant(tools.SpecClock.Pinned.instant(), java.time.ZoneOffset.UTC)
@@ -89,14 +94,9 @@ object IdentityConjunctionProbe {
           }
           val distances = {
             val shown = PosterEvidence.urls(listings).flatMap(url => posterStore.venue(url).answered.flatten)
-            if (shown.isEmpty) Nil else {
-              val scored = nodes.flatMap(_.candidates).filterNot(k => k.denied || FallbackIds.isFallback(k.tmdbId)).map(_.tmdbId)
-              val named  = verdicts.flatMap(v => v.pick.map(_.record) ++ v.leaning).flatMap(r => r.crossIds.get("tmdb").flatMap(_.toIntOption)
-                .orElse(r.crossIds.get("imdb").flatMap(capture.finds.get).flatten))
-              val films  = (scored ++ named).distinct.sorted
-              val hashes = films.map(f => f -> posterStore.film(f).answered.getOrElse(Nil))
-              shown.map(poster => hashes.map { case (f, held) => f -> PosterEvidence.nearest(Seq(poster), held) }.toMap)
-            }
+            if (shown.isEmpty) Nil
+            else PosterComparisons.distances(shown, PosterComparisons.filmsReached(nodes, verdicts, showing = Nil)(capture.finds.get(_).flatten))(
+              film => posterStore.film(film).answered.getOrElse(Nil))
           }
           val contenders = UnifiedEvidence.contenders(UnifiedEvidence.ClusterEvidence(listings, model, nodes, verdicts, distances,
             imdb => capture.finds.get(imdb).flatten, today.getYear, stated, Some(x => Evidence.of(x, page(x)).measured)))
@@ -104,26 +104,27 @@ object IdentityConjunctionProbe {
           val candidates = nodes.flatMap(_.candidates).groupBy(_.tmdbId)
           val rawTitle = listings.map(_.rawTitle).groupBy(identity).toSeq.sortBy(t => (-t._2.size, t._1)).head._1
           contenders.map { k =>
-            val verdict = listings.map(x => UnmatchedClusters.verdict(UnmatchedClusters.Take(code, x.venue, x.rawTitle, k.tmdb, k.imdb, "", k.title, k.familyIds), labels))
+            val verdict = judged(k, code, listings, labels)
             val film = k.tmdb.flatMap(candidates.get).map(_.head.film).orElse(k.tmdb.flatMap(id => capture.films.get(id).flatten))
               .orElse(verdicts.flatMap(v => v.pick.map(_.record) ++ v.leaning ++ v.weighed).find(r =>
-                k.imdb.exists(r.crossIds.get("imdb").contains) || k.tmdb.exists(id => r.crossIds.get("tmdb").contains(id.toString))).map(_.film))
+                k.imdb.exists(r.imdb.contains) || k.tmdb.exists(r.tmdb.contains)).map(_.film))
             val open = k.tmdb.flatMap(candidates.get).getOrElse(Nil).filterNot(_.denied)
-            val weighedBy = verdicts.filter(v => v.weighed.exists(r => k.imdb.exists(r.crossIds.get("imdb").contains) ||
-              k.tmdb.exists(id => r.crossIds.get("tmdb").contains(id.toString)))).map(_.family.label)
+            val weighedBy = verdicts.filter(v => v.weighed.exists(r => k.imdb.exists(r.imdb.contains) ||
+              k.tmdb.exists(r.tmdb.contains))).map(_.family.label)
             val bits = k.tmdb.toSeq.flatMap(id => distances.flatMap(_.get(id).flatten)).minOption
             Seq(code, ListingKey.serialised(model.members.minBy(ListingKey.serialised)), listings.map(_.venue).distinct.size.toString,
               listings.size.toString, rawTitle, k.film, k.title,
-              verdict.count(_.contains(true)).toString, verdict.count(_.contains(false)).toString,
+              verdict.count(_ == TakeJudgements.Verdict.Confirmed).toString, verdict.count(_ == TakeJudgements.Verdict.Denied).toString,
               if (takenNow.isEmpty) "" else if (k.film == takenNow) "this" else "other", contenders.size.toString,
               film.flatMap(_.popularity).fold("")(p => f"$p%.2f"), film.flatMap(_.year).fold("")(_.toString),
               film.flatMap(_.runtime).fold("")(_.toString), film.flatMap(_.released).fold("")(_.toString),
-              film.flatMap(_.releasedIn(code.toUpperCase(java.util.Locale.ROOT) match { case "UK" => "GB"; case cc => cc })).fold("")(b => if (b) "1" else "0"),
+              film.fold("")(_.releasedIn(code.toUpperCase(java.util.Locale.ROOT) match { case "UK" => "GB"; case cc => cc }) match {
+                case ReleaseDating.Dated => "1"; case ReleaseDating.Undated => "0"; case ReleaseDating.Unknown => "" }),
               film.flatMap(_.countries).fold("")(_.mkString(",")), bits.fold("")(_.toString),
               open.map(_.probability).maxOption.fold("")(p => f"$p%.4f"), open.flatMap(_.rank).minOption.fold("")(_.toString),
               stated.flatMap(_.year).distinct.mkString(","), stated.flatMap(_.runtime).distinct.mkString(","),
               if (stated.exists(_.directors.nonEmpty)) "1" else "0", weighedBy.mkString(","),
-              listed.fold("")(r => if (k.imdb.exists(r.crossIds.get("imdb").contains) || k.tmdb.exists(id => r.crossIds.get("tmdb").contains(id.toString)) ||
+              listed.fold("")(r => if (k.imdb.exists(r.imdb.contains) || k.tmdb.exists(r.tmdb.contains) ||
                 k.familyIds.get("filmweb").exists(r.crossIds.get("filmweb").contains)) "this" else "other"),
               UnifiedEvidence.vetoes(n => k.signals.getOrElse(n, 0.0)).mkString(","),
               k.signals.toSeq.sortBy(_._1).map { case (n, x) => if (x == 1.0) n else f"$n=$x%.2f" }.mkString(";")

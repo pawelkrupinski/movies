@@ -5,7 +5,9 @@ import clients.tools.FakeHttpFetch
 import models.{KinoLuna, KinoOskard, Showtime}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.Bilety24Client
+import services.cinemas.common.SiteEventId
 
 import java.time.LocalDateTime
 import services.movies.SingleCountryNormalizer.titleNormalizer
@@ -52,7 +54,7 @@ class Bilety24ClientSpec extends AnyFlatSpec with Matchers with OptionValues {
       """<div class="title-name" title="Supergirl/dubbing">Supergirl/dubbing</div>
         |<a class="b24-button" href="/kup-bilety/?id=5" title="Kup bilet - Film: Supergirl/dubbing - 2026-07-02 18:00 - Konin">
         |<span class="b24-button__format format status"></span></a>""".stripMargin
-    val m = Bilety24Client.parseEvent(html, KinoOskard, "https://ckis-konin.bilety24.pl", "5", titleNormalizer).value
+    val m = Bilety24Client.parseEvent(html, KinoOskard, "https://ckis-konin.bilety24.pl", SiteEventId("5"), titleNormalizer).value
     m.movie.title             shouldBe "Supergirl"
     m.showtimes.map(_.format) shouldBe Seq(List("DUB"))
   }

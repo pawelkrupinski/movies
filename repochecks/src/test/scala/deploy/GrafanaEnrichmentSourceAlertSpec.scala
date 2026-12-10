@@ -46,11 +46,7 @@ class GrafanaEnrichmentSourceAlertSpec extends AnyFlatSpec with Matchers {
   private lazy val alertRules = RepoFile.read(AlertRules)
 
   /** Every `expr:` line in the provisioning file, unquoted. */
-  private lazy val expressions: Seq[String] =
-    """(?m)^\s*expr:\s*'(.*)'\s*$""".r
-      .findAllMatchIn(alertRules)
-      .map(_.group(1))
-      .toSeq
+  private lazy val expressions: Seq[String] = AlertRule.expressionsIn(alertRules)
 
   /** Expressions reading the per-service uptime health gauges. */
   private lazy val enrichmentHealthExpressions: Seq[String] =

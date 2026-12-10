@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.{ImdbId, TmdbId}
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.jdk.CollectionConverters.*
@@ -24,9 +25,9 @@ final class TmdbReadTracking {
   /** An apply starts: nothing read yet. */
   def begin(): Unit = reading.set(Reads())
   /** The apply read TMDB's record of `tmdbId`. */
-  def record(tmdbId: Int): Unit = { val _ = reading.get.records.add(tmdbId) }
+  def record(tmdbId: TmdbId): Unit = { val _ = reading.get.records.add(tmdbId) }
   /** The apply read TMDB's find of the IMDb id `imdbId`. */
-  def find(imdbId: String): Unit = { val _ = reading.get.finds.add(AgreementStage.FindPrefix + imdbId) }
+  def find(imdbId: ImdbId): Unit = { val _ = reading.get.finds.add(AgreementStage.FindPrefix + imdbId.value) }
   /** The apply read TMDB's search `query`. */
   def queried(query: CandidateQuery): Unit = { val _ = reading.get.queried.add(query) }
 
@@ -51,7 +52,7 @@ final class TmdbReadTracking {
 
 object TmdbReadTracking {
   /** The reads of one apply: concurrent sets, filled while it runs and read-only once published. */
-  private final case class Reads(records: java.util.Set[Integer] = java.util.concurrent.ConcurrentHashMap.newKeySet[Integer](),
+  private final case class Reads(records: java.util.Set[TmdbId] = java.util.concurrent.ConcurrentHashMap.newKeySet[TmdbId](),
                                   finds: java.util.Set[String] = java.util.concurrent.ConcurrentHashMap.newKeySet[String](),
                                   queried: java.util.Set[CandidateQuery] = java.util.concurrent.ConcurrentHashMap.newKeySet[CandidateQuery]())
 }

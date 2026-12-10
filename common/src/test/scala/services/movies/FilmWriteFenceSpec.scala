@@ -1,5 +1,6 @@
 package services.movies
 
+import _root_.tools.DedicatedThreads
 import models.FilmId
 
 import tools.SpecTimeouts
@@ -15,29 +16,29 @@ class FilmWriteFenceSpec extends AnyFlatSpec with Matchers {
 
   private val film = FilmId("film|2026")
 
-  private def applies(fence: FilmWriteFence, mark: Long): Boolean = fence.ifUndisturbed(film.value, mark)(())
+  private def applies(fence: FilmWriteFence, mark: Long): Boolean = fence.ifUndisturbed(film, mark)(())
 
   "FilmWriteFence" should "apply a read no write disturbed" in {
     val fence = new FilmWriteFence()
-    applies(fence, fence.mark(film.value)) shouldBe true
+    applies(fence, fence.mark(film)) shouldBe true
   }
 
   it should "apply a read taken after a write finished" in {
     val fence = new FilmWriteFence()
     fence.writing(film)(())
-    applies(fence, fence.mark(film.value)) shouldBe true
+    applies(fence, fence.mark(film)) shouldBe true
   }
 
   it should "refuse a read taken before a write that began since" in {
     val fence = new FilmWriteFence()
-    val mark  = fence.mark(film.value)
+    val mark  = fence.mark(film)
     fence.writing(film)(())
     applies(fence, mark) shouldBe false
   }
 
   it should "refuse a read taken while a write was in flight, even once the write has finished" in {
     val fence = new FilmWriteFence()
-    val mark  = fence.writing(film)(fence.mark(film.value))
+    val mark  = fence.writing(film)(fence.mark(film))
     mark shouldBe FilmWriteFence.InFlight
     applies(fence, mark) shouldBe false
   }
@@ -47,17 +48,17 @@ class FilmWriteFenceSpec extends AnyFlatSpec with Matchers {
     val other = "other|2026"
     val marks = fence.markAll()
     fence.writing(film)(())
-    fence.ifUndisturbed(film.value, marks.of(film.value))(()) shouldBe false
-    fence.ifUndisturbed(other, marks.of(other))(()) shouldBe true
-    fence.writing(film)(fence.markAll().of(film.value)) shouldBe FilmWriteFence.InFlight
+    fence.ifUndisturbed(film, marks.of(film))(()) shouldBe false
+    fence.ifUndisturbed(FilmId(other), marks.of(FilmId(other)))(()) shouldBe true
+    fence.writing(film)(fence.markAll().of(film)) shouldBe FilmWriteFence.InFlight
   }
 
   it should "not run the apply it refuses" in {
     val fence = new FilmWriteFence()
-    val mark  = fence.mark(film.value)
+    val mark  = fence.mark(film)
     fence.writing(film)(())
     var ran = false
-    fence.ifUndisturbed(film.value, mark) { ran = true }
+    fence.ifUndisturbed(film, mark) { ran = true }
     ran shouldBe false
   }
 
@@ -69,12 +70,12 @@ class FilmWriteFenceSpec extends AnyFlatSpec with Matchers {
   it should "leave another film's reads alone" in {
     val fence = new FilmWriteFence()
     val other = "other|2026"
-    val mark  = fence.mark(other)
+    val mark  = fence.mark(FilmId(other))
     fence.writing(film)(())
     // Different stripes unless the two ids collide — pick a stripe count where they don't.
     Math.floorMod(film.value.hashCode, FilmWriteFence.DefaultStripes) should not be
       Math.floorMod(other.hashCode, FilmWriteFence.DefaultStripes)
-    fence.ifUndisturbed(other, mark)(()) shouldBe true
+    fence.ifUndisturbed(FilmId(other), mark)(()) shouldBe true
   }
 
   // A stripe is shared by many films, and another film's write rings only ITS OWN event: a read
@@ -83,7 +84,7 @@ class FilmWriteFenceSpec extends AnyFlatSpec with Matchers {
   it should "apply a read whose only disturbance was another film's write on the same stripe" in {
     val fence = new FilmWriteFence(stripes = 1)
     val other = FilmId("other|2026")
-    val mark  = fence.mark(film.value)
+    val mark  = fence.mark(film)
     fence.writing(other)(())
     applies(fence, mark) shouldBe true
   }
@@ -91,15 +92,15 @@ class FilmWriteFenceSpec extends AnyFlatSpec with Matchers {
   it should "apply a read taken while only another film's write on the same stripe was in flight" in {
     val fence = new FilmWriteFence(stripes = 1)
     val other = FilmId("other|2026")
-    val mark  = fence.writing(other)(fence.mark(film.value))
+    val mark  = fence.writing(other)(fence.mark(film))
     mark should not be FilmWriteFence.InFlight
     fence.writing(other)(applies(fence, mark)) shouldBe true
-    fence.writing(other)(fence.markAll().of(film.value)) should not be FilmWriteFence.InFlight
+    fence.writing(other)(fence.markAll().of(film)) should not be FilmWriteFence.InFlight
   }
 
   it should "still refuse a read of a film written since, among other films' writes on its stripe" in {
     val fence = new FilmWriteFence(stripes = 1)
-    val mark  = fence.mark(film.value)
+    val mark  = fence.mark(film)
     fence.writing(FilmId("a|2026"))(())
     fence.writing(film)(())
     fence.writing(FilmId("b|2026"))(())
@@ -108,7 +109,7 @@ class FilmWriteFenceSpec extends AnyFlatSpec with Matchers {
 
   it should "refuse, conservatively, once more writes landed on the stripe than it remembers" in {
     val fence = new FilmWriteFence(stripes = 1)
-    val mark  = fence.mark(film.value)
+    val mark  = fence.mark(film)
     (0 to FilmWriteFence.RememberedWrites).foreach(i => fence.writing(FilmId(s"other$i|2026"))(()))
     applies(fence, mark) shouldBe false
   }
@@ -120,14 +121,13 @@ class FilmWriteFenceSpec extends AnyFlatSpec with Matchers {
     val applying = new CountDownLatch(1)
     val release  = new CountDownLatch(1)
     val order    = new java.util.concurrent.ConcurrentLinkedQueue[String]()
-    val mark     = fence.mark(film.value)
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    val apply = Thread.ofPlatform().unstarted(() => { fence.ifUndisturbed(film.value, mark) {
+    val mark     = fence.mark(film)
+    val apply = DedicatedThreads.unstarted(() => { fence.ifUndisturbed(film, mark) {
       applying.countDown(); release.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS); order.add("applied")
     }; () })
     apply.start()
     applying.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
-    val write = Thread.ofPlatform().unstarted(() => fence.writing(film) { order.add("wrote"); () })
+    val write = DedicatedThreads.unstarted(() => fence.writing(film) { order.add("wrote"); () })
     write.start()
     // The write is parked on the stripe's lock, not running. Bounded by Settle, not a few
     // seconds: on a loaded machine the write thread can sit RUNNABLE, unscheduled, past 5s.

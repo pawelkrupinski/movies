@@ -1,13 +1,13 @@
 package clients.wixcinema
 
 import java.time.{Instant, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.AskedHttpFetch
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.WixEventsCinemaClient
 import services.cinemas.uk.WixEventsCinemaParser.Programme
 
@@ -17,17 +17,14 @@ import scala.jdk.CollectionConverters.*
  * Replays the REAL events list of the New Vic, Tisbury's Wix site (https://www.newvictisbury.com/events, 2026-12-06): its six events,
  * films beside a jazz trio and a membership fee, each without its registration and calendar settings. NEVER hits the network.
  */
-class NewVicTisburyClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class NewVicTisburyClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val origin = "https://www.newvictisbury.com"
-  private val asked  = new ConcurrentLinkedQueue[String]
-  private val http   = new FakeHttpFetch("wixcinema") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
-  private val films: Seq[CinemaMovie] =
+  private val http  = new AskedHttpFetch("wixcinema")
+  private val asked = http.asked
+  protected val films: Seq[CinemaMovie] =
     new WixEventsCinemaClient(http, origin, UkRoster("TheNewVicTisburyVillageHall"), () => Instant.parse("2026-12-06T10:00:00Z"), Programme.Mixed).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "The New Vic, Tisbury" should "read the whole programme off the events page, one request" in {
     asked.asScala.toSeq shouldBe Seq(s"$origin/events")

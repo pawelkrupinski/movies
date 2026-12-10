@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.ResolvedMovie
+import models.{CardId, ResolvedMovie}
 import services.titles.TitleText
 
 /** The legacy `/{city}/movie?title=…` addressing rule, for the whole corpus at
@@ -17,13 +17,13 @@ import services.titles.TitleText
  *  miss instead, which made an old shared link the most expensive request in
  *  the app.
  */
-final class FilmTitles private(private val idsByKey: Map[String, Seq[String]]) {
+final class FilmTitles private(private val idsByKey: Map[String, Seq[CardId]]) {
 
   /** Every film whose display title folds to the same key as `title`, newest
    *  first — the order [[FilmSlugs]] hands out addresses in, so a same-title
    *  pair resolves to the film that holds the bare slug. Empty for a title the
    *  corpus does not know. */
-  def idsFor(title: String): Seq[String] = idsByKey.getOrElse(FilmTitles.key(title), Nil)
+  def idsFor(title: String): Seq[CardId] = idsByKey.getOrElse(FilmTitles.key(title), Nil)
 }
 
 object FilmTitles {

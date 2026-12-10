@@ -1,13 +1,16 @@
 package tools
 
+import services.tasks.WorkerId
+
 import services.tmdb.{TmdbKind, TmdbStore}
 import clients.tools.ScriptedByUrlHttpFetch
 import services.movies.SingleCountryNormalizer
 
-import models.Country
+import models.{Country, TmdbId}
 import org.scalatest.BeforeAndAfterEach
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.common.SiteFilmId
 import services.scrapes.InMemoryScrapeArchiveRepository
 
 /**
@@ -97,8 +100,8 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
   private class FetchOnlyStorage extends tools.ConvergenceStorage {
     override val describe = "unit-spec doubles (enrichment fetch only)"
     override lazy val connection  = new services.MongoConnection(settings.MongoConnectionSettings(None, settings.MongoDatabaseName("kinowo")), services.MongoRequirement.Optional)
-    override lazy val screenings  = new services.movies.InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)
-    override lazy val slots       = new services.movies.InMemorySlotsRepository(_root_.tools.SpecClock.Pinned)
+    override lazy val screenings  = new services.movies.InMemoryScreeningsRepository()
+    override lazy val slots       = new services.movies.InMemorySlotsRepository()
     override lazy val movies      = new services.movies.InMemoryMovieRepository(
       screenings = Some(screenings), slots = Some(slots), normalizer = SingleCountryNormalizer.titleNormalizer)
     override lazy val readModel: services.readmodel.ReadModelReader & services.readmodel.ReadModelWriter =
@@ -124,6 +127,15 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
   // ever came round, so the k-th request to a paced host waited k slots. The first recording to fetch
   // Flicks' film pages sat in that wait at 0% CPU until its 120- and 315-minute ceilings (run 37562532213),
   // pinned nothing, and every hermetic leg kept replaying a pair recorded before those pages were asked.
+  /** The poster download of `wiring`'s egress routes, its direct leg counting what it is asked and answering `Left("direct")`. */
+  private def posterDownloadVia(wiring: ProxiedAndZyteKeyedWiring): (services.sharecards.PosterDownload, java.util.concurrent.atomic.AtomicInteger) = {
+    val directPosters = new java.util.concurrent.atomic.AtomicInteger
+    (services.sharecards.PosterDownload.routed(
+      new services.sharecards.PosterDownload {
+        def fetch(url: String): Either[String, java.nio.file.Path] = { directPosters.incrementAndGet(); Left("direct") }
+      }, wiring.posterEgressRoutes), directPosters)
+  }
+
   "a recording's paced host" should "be paced one slot per request, not one more slot per request asked before" in {
     val leaf  = new CountingLeaf
     // The wall, stood in for: it moves only by the waits the pacers ask for.
@@ -175,8 +187,8 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     queue.enqueue(TaskType.EnrichDetails, "detail|film|venue", submittedAt = _root_.tools.SpecClock.Pinned.instant()) shouldBe EnqueueResult.Duplicate
     withClue("the repeat is answered from memory: ")(reachedStore.get shouldBe 1)
 
-    val task = queue.claim("replay", scala.concurrent.duration.Duration(1, "minute"), SpecClock.Pinned.instant()).getOrElse(fail("nothing to claim"))
-    queue.complete(task.id, "replay")
+    val task = queue.claim(WorkerId("replay"), scala.concurrent.duration.Duration(1, "minute"), SpecClock.Pinned.instant()).getOrElse(fail("nothing to claim"))
+    queue.complete(task.id, WorkerId("replay"))
     withClue("and completing the task lets the key be queued again, through the store: ") {
       queue.enqueue(TaskType.EnrichDetails, "detail|film|venue", submittedAt = _root_.tools.SpecClock.Pinned.instant()) shouldBe EnqueueResult.Added
       reachedStore.get shouldBe 2
@@ -322,7 +334,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
   private def seedUnidentifiedFilm(wiring: ArchiveReplayWiring): Unit = {
     stoppedAtEnd += wiring.imdbIdResolver
     wiring.movieRepository.upsert(models.FilmId.legacy("Stop Making Sense", None, wiring.movieRepository.normalizer), "Stop Making Sense", None,
-      models.MovieRecord(tmdbId = Some(24128)))
+      models.MovieRecord(tmdbId = Some(TmdbId(24128))))
     wiring.movieCache.rehydrate()
     ()
   }
@@ -358,11 +370,11 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
   "a hermetic archive replay" should "conclude a failed IMDb-id lookup in the pass, where a recording retries it" in {
     val hermetic = hermeticWiring(None, new MissingFixtures)
     stoppedAtEnd += hermetic.imdbIdResolver
-    hermetic.imdbIdResolver.retriesFailures shouldBe false
+    hermetic.imdbIdResolver.failedLookups shouldBe services.enrichment.FailedLookups.Abandoned
     useFreshTree()
     val recording = wiringWith(None, new CountingLeaf)
     stoppedAtEnd += recording.imdbIdResolver
-    recording.imdbIdResolver.retriesFailures shouldBe true
+    recording.imdbIdResolver.failedLookups shouldBe services.enrichment.FailedLookups.Retried
   }
 
   // R1 serves a waiting take its last settled film or none, and no convergence leg runs a TaskWorker to ask a question
@@ -664,11 +676,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
   "ck105's posters" should "go through the venue's Zyte route, as its scrapes do" in {
     val direct = new CountingLeaf
     val wiring = new ProxiedAndZyteKeyedWiring(direct)
-    val directPosters = new java.util.concurrent.atomic.AtomicInteger
-    val download = services.sharecards.PosterDownload.routed(
-      new services.sharecards.PosterDownload {
-        def fetch(url: String): Either[String, java.nio.file.Path] = { directPosters.incrementAndGet(); Left("direct") }
-      }, wiring.posterEgressRoutes)
+    val (download, directPosters) = posterDownloadVia(wiring)
 
     download.fetch(s"${services.cinemas.pl.venues.ZachodniopomorskieVenues.KoszalinVenues.KinoKryteriumUrl}/MSI/ImageData.ashx?id=2721&mode=thumb")
 
@@ -682,11 +690,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
   "biletyna's posters" should "go through the residential proxy its scrapes use, as every host the catalog routes" in {
     val proxied = new java.util.concurrent.ConcurrentLinkedQueue[String]
     val wiring  = new ProxiedAndZyteKeyedWiring(new CountingLeaf, proxied)
-    val directPosters = new java.util.concurrent.atomic.AtomicInteger
-    val download = services.sharecards.PosterDownload.routed(
-      new services.sharecards.PosterDownload {
-        def fetch(url: String): Either[String, java.nio.file.Path] = { directPosters.incrementAndGet(); Left("direct") }
-      }, wiring.posterEgressRoutes)
+    val (download, directPosters) = posterDownloadVia(wiring)
 
     download.fetch("https://biletyna.pl/file/get/id/394113")
 
@@ -700,12 +704,8 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
   "Odeon's posters" should "go through the residential proxy its scrapes use" in {
     val proxied = new java.util.concurrent.ConcurrentLinkedQueue[String]
     val wiring  = new ProxiedAndZyteKeyedWiring(new CountingLeaf, proxied)
-    val directPosters = new java.util.concurrent.atomic.AtomicInteger
-    val download = services.sharecards.PosterDownload.routed(
-      new services.sharecards.PosterDownload {
-        def fetch(url: String): Either[String, java.nio.file.Path] = { directPosters.incrementAndGet(); Left("direct") }
-      }, wiring.posterEgressRoutes)
-    val poster = services.cinemas.uk.OdeonParser.posterUrl("HO00008216")
+    val (download, directPosters) = posterDownloadVia(wiring)
+    val poster = services.cinemas.uk.OdeonParser.posterUrl(SiteFilmId("HO00008216"))
 
     download.fetch(poster)
 
@@ -733,7 +733,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
     val download = services.sharecards.PosterDownload.routed(
       new services.sharecards.PosterDownload { def fetch(url: String): Either[String, java.nio.file.Path] = Left("direct") },
       wiring.posterEgressRoutes)
-    (1 to 6).foreach(i => download.fetch(services.cinemas.uk.OdeonParser.posterUrl(s"HO0000000$i")))
+    (1 to 6).foreach(i => download.fetch(services.cinemas.uk.OdeonParser.posterUrl(SiteFilmId(s"HO0000000$i"))))
     proxied.clear()
 
     val showtimes = "https://vwc.odeon.co.uk/WSVistaWebClient/ocapi/v1/showtimes/by-business-date/2026-11-12?siteIds=843"
@@ -834,7 +834,7 @@ class ArchiveReplayEnrichmentWiringSpec extends AnyFlatSpec with Matchers with B
   it should "answer its model from prod's recorded TMDB store ahead of what the tree files over it" in {
     
     val question = TmdbStore.titleSearchId("pl-PL", "Dziki")
-    val dziki    = services.identity.vocabulary.Hit(1536001, "Dziki", None, Some(2026), 1.0)
+    val dziki    = services.identity.vocabulary.Hit(TmdbId(1536001), "Dziki", None, Some(2026), 1.0)
     val recorded = ProdLookupInputs.Captured(answers = Map(
       TmdbKind.Query -> Map(question -> new org.bson.BsonDocument("ids", new org.bson.BsonArray(java.util.List.of(new org.bson.BsonInt32(1536001))))),
       TmdbKind.Film  -> Map("1536001" -> new org.bson.BsonDocument("hit", TmdbStore.hitDoc(dziki)))), whole = Map.empty, pages = Nil)

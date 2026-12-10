@@ -5,6 +5,7 @@ import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch}
 import models.KinoSwiatowidElblag
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoSwiatowidElblagClient
 import services.cinemas.common.ScrapeHorizon
 import tools.GetOnlyHttpFetch

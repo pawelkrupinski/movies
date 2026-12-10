@@ -1,5 +1,6 @@
 package clients.tmdb
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import clients.{HttpTmdbClient, TmdbResponses}
@@ -43,7 +44,7 @@ class TmdbReleaseDatesClientSpec extends AnyFlatSpec with Matchers {
 
   "the release-dates endpoint" should "yield the DEPLOYMENT country's certification from a real payload" in {
     val gb = recording(Map(((_: String).contains("/release_dates")) -> releaseDates))
-    client(gb, Locale.UK).fullDetails(27205)   // the detail call throws (no fixture) → None overall
+    client(gb, Locale.UK).fullDetails(TmdbId(27205))   // the detail call throws (no fixture) → None overall
     // …but the certification selection ran against the real body, which is what this pins.
     TmdbResponses.certificationFor(Json.parse(releaseDates), "GB") shouldBe Some("12A")
     TmdbResponses.certificationFor(Json.parse(releaseDates), "DE") shouldBe Some("12")
@@ -80,7 +81,7 @@ class TmdbReleaseDatesClientSpec extends AnyFlatSpec with Matchers {
     // that bought a per-resolve round-trip and, worse, left the endpoint with no fixture in
     // the committed corpus, so CI resolved every film with no age rating at all.
     val fetch = recording(Map(((_: String).contains("/movie/27205")) -> detailWithAppend))
-    client(fetch, Locale.UK).fullDetails(27205)
+    client(fetch, Locale.UK).fullDetails(TmdbId(27205))
 
     val detailCalls = fetch.gets.filter(_.contains("/movie/27205"))
     withClue(s"calls were ${detailCalls.mkString(", ")}: ") {
@@ -91,7 +92,7 @@ class TmdbReleaseDatesClientSpec extends AnyFlatSpec with Matchers {
 
   it should "read the appended block, so the film carries its certification" in {
     val fetch = recording(Map(((_: String).contains("/movie/27205")) -> detailWithAppend))
-    client(fetch, Locale.UK).fullDetails(27205).flatMap(_.ageRating) shouldBe Some("12A")
+    client(fetch, Locale.UK).fullDetails(TmdbId(27205)).flatMap(_.ageRating) shouldBe Some("12A")
   }
 
   it should "carry no rating when the body has no appended block, rather than throwing" in {
@@ -99,6 +100,6 @@ class TmdbReleaseDatesClientSpec extends AnyFlatSpec with Matchers {
     // has no TMDB-sourced rating, exactly as before the feature existed.
     val fetch = recording(Map(((_: String).contains("/movie/27205")) ->
       """{"title":"Inception","genres":[],"production_countries":[]}"""))
-    client(fetch, Locale.UK).fullDetails(27205).flatMap(_.ageRating) shouldBe None
+    client(fetch, Locale.UK).fullDetails(TmdbId(27205)).flatMap(_.ageRating) shouldBe None
   }
 }

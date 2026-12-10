@@ -19,12 +19,10 @@ class CacheWritesSpec extends AnyFlatSpec with Matchers {
     CacheWrites.heldByAnother(None, one) shouldBe None
   }
 
-  "patchable" should "need the storage split and an unchanged TMDB id" in {
-    val same = row(); val moved = same.copy(tmdbId = Some(9))
-    CacheWrites.patchable(hasScreenings = true, hasSlots = true, same, same) shouldBe true
-    CacheWrites.patchable(hasScreenings = false, hasSlots = true, same, same) shouldBe false
-    CacheWrites.patchable(hasScreenings = true, hasSlots = false, same, same) shouldBe false
-    CacheWrites.patchable(hasScreenings = true, hasSlots = true, same, moved) shouldBe false
+  "patchable" should "need an unchanged TMDB id" in {
+    val same = row(); val moved = same.copy(tmdbId = Some(TmdbId(9)))
+    CacheWrites.patchable(same, same) shouldBe true
+    CacheWrites.patchable(same, moved) shouldBe false
   }
 
   "guarded" should "skip a write that changes nothing and narrow one that moves a slot" in {

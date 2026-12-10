@@ -1,13 +1,14 @@
 package clients.drayton
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.AskedHttpFetch
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.FestivalDraytonClient
 
 import scala.jdk.CollectionConverters.*
@@ -16,16 +17,13 @@ import scala.jdk.CollectionConverters.*
  * The Festival Drayton Centre moved off the retired flicks.co.uk onto its own site, replayed from REAL captures (2026-12-07: the cinema page
  * and each film it links) with scripts, styles and comments removed. NEVER hits the network.
  */
-class FestivalDraytonSpec extends AnyFlatSpec with Matchers with OptionValues {
+class FestivalDraytonSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://www.festivaldraytoncentre.com"
-  private val asked = new ConcurrentLinkedQueue[String]
-  private val http  = new FakeHttpFetch("festival-drayton") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("festival-drayton")
+  private val asked = http.asked
   private def client(now: String) = new FestivalDraytonClient(http, base, UkRoster("FestivalDraytonCentre"), () => Instant.parse(now))
-  private val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
 
   "The Festival Drayton Centre's scrape" should "be the cinema page and one request for each film it links, never one for a day" in {
     val requests = asked.asScala.toSeq
@@ -62,13 +60,12 @@ class FestivalDraytonSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   it should "carry no production year: the pages print none" in {
-    films.map(_.movie.releaseYear).distinct shouldBe Seq(None)
-    films.map(_.movie.releaseYearUpperBound).distinct shouldBe Seq(None)
+    films.productionYears shouldBe Seq(None -> None)
   }
 
   it should "leave out a film whose last day is before the day it is asked on" in {
     val later = client("2026-12-22T10:00:00Z").fetch()
     later.map(_.movie.title) should not contain "Arthur Christmas"
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 23)
+    later.firstDay shouldBe LocalDate.of(2026, 12, 23)
   }
 }

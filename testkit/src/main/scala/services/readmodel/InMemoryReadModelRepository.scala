@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReferenc
 
 import scala.collection.mutable
 
-import models.{CityScreening, ResolvedMovie}
+import models.{CardId, CityScreening, ResolvedMovie, ScreeningId}
 
 /**
  * In-memory [[ReadModelReader]] + [[ReadModelWriter]] for tests — full
@@ -70,18 +70,18 @@ class InMemoryReadModelRepository extends ReadModelReader with ReadModelWriter {
   // reconcile prune's lightweight path is faithfully exercised — a test can assert
   // the prune never triggers a full `findAll*`.
   /** For specs: the store cannot fail, so the checked reads' answers, unwrapped. */
-  def findAllMovieIds(): Seq[String]             = findAllMovieIdsChecked().required
+  def findAllMovieIds(): Seq[CardId]             = findAllMovieIdsChecked().required
   def findAllScreeningRefs(): Seq[ScreeningRef] = findAllScreeningRefsChecked().required
 
-  override def findAllMovieIdsChecked(): tools.ReadOutcome[Seq[String]] =
-    tools.ReadOutcome.Answered(serial.run(moviesStore.keys.toSeq))
+  override def findAllMovieIdsChecked(): tools.ReadOutcome[Seq[CardId]] =
+    tools.ReadOutcome.Answered(serial.run(moviesStore.keys.map(CardId(_)).toSeq))
   override def findAllScreeningRefsChecked(): tools.ReadOutcome[Seq[ScreeningRef]] =
     tools.ReadOutcome.Answered(serial.run(screeningsStore.values.map(s => ScreeningRef(s._id, s.filmId)).toSeq))
 
   // Two reads by id, like Mongo's — not the whole-collection reads the trait's default derives
   // it from, which would count as full reloads.
-  override def findCard(id: String): tools.ReadOutcome[StoredCard] = serial.run {
-    tools.ReadOutcome.Answered(StoredCard(moviesStore.get(id), screeningsStore.values.filter(_.filmId == id).toSeq))
+  override def findCard(id: CardId): tools.ReadOutcome[StoredCard] = serial.run {
+    tools.ReadOutcome.Answered(StoredCard(moviesStore.get(id.value), screeningsStore.values.filter(_.filmId == id).toSeq))
   }
 
   def countMovies():     tools.ReadOutcome[Long] = tools.ReadOutcome.Answered(serial.run(moviesStore.size.toLong))
@@ -94,22 +94,24 @@ class InMemoryReadModelRepository extends ReadModelReader with ReadModelWriter {
 
   def upsertMovie(written: ResolvedMovie): Unit = {
     val m = storedMovie(written)
-    serial.run { moviesStore.put(m._id, m); movieUpserts += written; writeOrder += s"movie:${m._id}"; history += Change(movies = true, m._id, deleted = false) }
+    serial.run { moviesStore.put(m._id.value, m); movieUpserts += written; writeOrder += s"movie:${m._id}"; history += Change(movies = true, m._id.value, deleted = false) }
     movieWatcher.get.foreach { case (onUpsert, _) => onUpsert(m) }
   }
 
-  def deleteMovie(id: String): Unit = {
+  def deleteMovie(card: CardId): Unit = {
+    val id = card.value
     serial.run { moviesStore.remove(id); movieDeletes += id; writeOrder += s"del-movie:$id"; history += Change(movies = true, id, deleted = true) }
     movieWatcher.get.foreach { case (_, onDelete) => onDelete(id) }
   }
 
   def upsertScreening(written: CityScreening): Unit = {
     val s = storedScreening(written)
-    serial.run { screeningsStore.put(s._id, s); screeningUpserts += written; writeOrder += s"screening:${s._id}"; history += Change(movies = false, s._id, deleted = false) }
+    serial.run { screeningsStore.put(s._id.value, s); screeningUpserts += written; writeOrder += s"screening:${s._id}"; history += Change(movies = false, s._id.value, deleted = false) }
     screeningWatcher.get.foreach { case (onUpsert, _) => onUpsert(s) }
   }
 
-  def deleteScreening(id: String): Unit = {
+  def deleteScreening(screening: ScreeningId): Unit = {
+    val id = screening.value
     serial.run { screeningsStore.remove(id); screeningDeletes += id; writeOrder += s"del-screening:$id"; history += Change(movies = false, id, deleted = true) }
     screeningWatcher.get.foreach { case (_, onDelete) => onDelete(id) }
   }
@@ -117,20 +119,22 @@ class InMemoryReadModelRepository extends ReadModelReader with ReadModelWriter {
   def streamCheckpoint(): tools.ReadOutcome[StreamCheckpoint] =
     tools.ReadOutcome.Answered(StreamCheckpoint(serial.run(history.size.toLong)))
 
-  def watchMovies(onUpsert: ResolvedMovie => Unit, onDelete: String => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] = {
+  def watchMovies(onUpsert: ResolvedMovie => Unit, onDelete: CardId => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] = {
     movieWatchesOpened.incrementAndGet()
-    replay(from, movies = true, moviesStore, onUpsert, onDelete)
-    movieWatcher.set(Some((onUpsert, onDelete)))
+    val onDeleteId = (id: String) => onDelete(CardId(id))
+    replay(from, movies = true, moviesStore, onUpsert, onDeleteId)
+    movieWatcher.set(Some((onUpsert, onDeleteId)))
     movieStreamLive.set(true)
     Some(subscription(movieStreamLive, { movieWatcher.set(None) }))
   }
 
-  def watchScreenings(onUpsert: CityScreening => Unit, onDelete: String => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] = {
+  def watchScreenings(onUpsert: CityScreening => Unit, onDelete: ScreeningId => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] = {
     screeningWatchesOpened.incrementAndGet()
+    val onDeleteId = (id: String) => onDelete(ScreeningId(id))
     // Served rows, as the Mongo stream's server-side projection delivers them.
     val onServedUpsert = (row: CityScreening) => onUpsert(ServedScreening(row))
-    replay(from, movies = false, screeningsStore, onServedUpsert, onDelete)
-    screeningWatcher.set(Some((onServedUpsert, onDelete)))
+    replay(from, movies = false, screeningsStore, onServedUpsert, onDeleteId)
+    screeningWatcher.set(Some((onServedUpsert, onDeleteId)))
     screeningStreamLive.set(true)
     Some(subscription(screeningStreamLive, { screeningWatcher.set(None) }))
   }

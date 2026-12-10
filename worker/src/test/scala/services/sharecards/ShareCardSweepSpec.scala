@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import java.time.Instant
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -11,28 +13,28 @@ import ShareCardBackfill.{Disk, Tracked}
 class ShareCardSweepSpec extends AnyFlatSpec with Matchers {
   private val t0 = Instant.parse("2026-12-01T10:00:00Z")
   private def inputs(id: String, posters: Seq[String] = Seq("p")) =
-    ShareCardInputs(id, "pl", id, None, Nil, posters, None, None, None, None, None, None, "h")
+    ShareCardInputs(CardId(id), "pl", id, None, Nil, posters, None, None, None, None, None, None, "h")
 
   "The films tracked after a sweep" should "be those on screen, stamped with the sweep's time" in {
-    val kept = ShareCardBackfill.retained(Seq("a" -> inputs("a"), "b" -> inputs("b")), Map.empty, Map.empty, t0)
-    kept shouldBe Map("a" -> Tracked(inputs("a"), t0), "b" -> Tracked(inputs("b"), t0))
+    val kept = ShareCardBackfill.retained(Seq(CardId("a") -> inputs("a"), CardId("b") -> inputs("b")), Map.empty, Map.empty, t0)
+    kept shouldBe Map(CardId("a") -> Tracked(inputs("a"), t0), CardId("b") -> Tracked(inputs("b"), t0))
   }
 
   it should "leave out a film that left after the read began, and keep one the projection tracked after it" in {
     val newer = Tracked(inputs("c"), t0.plusSeconds(5))
     val older = Tracked(inputs("d"), t0.minusSeconds(5))
-    val kept  = ShareCardBackfill.retained(Seq("a" -> inputs("a"), "b" -> inputs("b")), Map("c" -> newer, "d" -> older),
-      Map("a" -> t0.plusSeconds(1), "b" -> t0.minusSeconds(1)), t0)
-    kept.keySet shouldBe Set("b", "c")
-    kept("c") shouldBe newer
+    val kept  = ShareCardBackfill.retained(Seq(CardId("a") -> inputs("a"), CardId("b") -> inputs("b")), Map(CardId("c") -> newer, CardId("d") -> older),
+      Map(CardId("a") -> t0.plusSeconds(1), CardId("b") -> t0.minusSeconds(1)), t0)
+    kept.keySet shouldBe Set(CardId("b"), CardId("c"))
+    kept(CardId("c")) shouldBe newer
   }
 
   "A sweep" should "leave uncovered the films with no card, pending in screen order, and list the posterless ones" in {
-    val kept = Map("a" -> Tracked(inputs("a"), t0), "b" -> Tracked(inputs("b"), t0), "c" -> Tracked(inputs("c"), t0))
-    val disk = Map("a" -> Disk(covered = false, posterless = false), "b" -> Disk(covered = true, posterless = true), "c" -> Disk(covered = false, posterless = false))
-    val plan = ShareCardBackfill.sweepOf(Seq("c", "a", "b"), kept, disk)
-    plan.uncovered shouldBe Set("a", "c")
-    plan.pending shouldBe Vector("c", "a")
+    val kept = Map(CardId("a") -> Tracked(inputs("a"), t0), CardId("b") -> Tracked(inputs("b"), t0), CardId("c") -> Tracked(inputs("c"), t0))
+    val disk = Map(CardId("a") -> Disk(covered = false, posterless = false), CardId("b") -> Disk(covered = true, posterless = true), CardId("c") -> Disk(covered = false, posterless = false))
+    val plan = ShareCardBackfill.sweepOf(Seq(CardId("c"), CardId("a"), CardId("b")), kept, disk)
+    plan.uncovered shouldBe Set(CardId("a"), CardId("c"))
+    plan.pending shouldBe Vector(CardId("c"), CardId("a"))
     plan.posterless shouldBe List(inputs("b"))
   }
 

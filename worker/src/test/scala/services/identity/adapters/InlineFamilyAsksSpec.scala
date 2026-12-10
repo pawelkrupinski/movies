@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import _root_.tools.DedicatedThreads
 import services.agreementasks.{AgreementQuestionMetrics, FamilySource, InlineFamilyAsks}
 import services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, QuestionMemory}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -82,8 +83,7 @@ class InlineFamilyAsksSpec extends AnyFlatSpec with Matchers {
       override def inlineAsk(family: String, queuedSeconds: Double, askingSeconds: Double): Unit = { timed.add((family, queuedSeconds, askingSeconds)); () }
     }
     val slow  = source(VoterFamily.RottenTomatoes, { clock.advanceSeconds(3); Seq(hit) })   // 3 s on the wire
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    val asker = Thread.ofPlatform().unstarted(() => asks(store, Map(VoterFamily.RottenTomatoes -> slow), pool, stopwatch = _root_.tools.SpecStopwatch.of(clock),
+    val asker = DedicatedThreads.unstarted(() => asks(store, Map(VoterFamily.RottenTomatoes -> slow), pool, stopwatch = _root_.tools.SpecStopwatch.of(clock),
       metrics = metrics)(Set(Question.Family(VoterFamily.RottenTomatoes, "title|Klondike")), SpecTimeouts.Io))
     asker.start()
     val task = submitted.poll(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)                // the ask, submitted and waiting

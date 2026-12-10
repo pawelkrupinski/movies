@@ -26,6 +26,15 @@ class CitySynopsisSpec extends AnyFlatSpec with Matchers {
   private def screensNoBlurb: SourceData =
     SourceData(title = Some("Dwa Miasta"), showtimes = Seq(Showtime(showAt, bookingUrl = None)))
 
+  /** The record shown in Poznań and in Wrocław: each city's page carries its own cinemas' blurb, never the other's. */
+  private def synopsisOfEachCity(record: MovieRecord): Unit = {
+    val service = new MovieControllerService(
+      TestReadModel.fromRecords(Seq(("Dwa Miasta", Some(2026), record))), clock = TestCityControllers.clock)
+
+    service.toSchedules(Poznan, now).head.synopsis.get  should (include ("Poznański")  and not include ("Wrocławski"))
+    service.toSchedules(Wroclaw, now).head.synopsis.get should (include ("Wrocławski") and not include ("Poznański"))
+  }
+
   "toSchedules" should "show each city its own cinema's synopsis, not another city's" in {
     val poznanText  = "Poznański opis z kina, akapit pierwszy.\n\nAkapit drugi."
     val wroclawText = "Wrocławski opis z kina, akapit pierwszy.\n\nAkapit drugi."
@@ -34,11 +43,7 @@ class CitySynopsisSpec extends AnyFlatSpec with Matchers {
       HeliosMagnolia -> slot(wroclawText),
       Tmdb           -> SourceData(title = Some("Dwa Miasta"), synopsis = Some("Krótki opis z TMDB."))
     ))
-    val service = new MovieControllerService(
-      TestReadModel.fromRecords(Seq(("Dwa Miasta", Some(2026), record))), clock = TestCityControllers.clock)
-
-    service.toSchedules(Poznan, now).head.synopsis.get  should (include ("Poznański")  and not include ("Wrocławski"))
-    service.toSchedules(Wroclaw, now).head.synopsis.get should (include ("Wrocławski") and not include ("Poznański"))
+    synopsisOfEachCity(record)
   }
 
   it should "fall back to TMDB in a city whose cinemas carry no blurb of their own" in {
@@ -64,10 +69,6 @@ class CitySynopsisSpec extends AnyFlatSpec with Matchers {
       CinemaShowing(HeliosMagnolia, "dwamiastateleskop") -> slot("Wrocławski opis z kina, akapit.\n\nAkapit drugi."),
       Tmdb -> SourceData(title = Some("Dwa Miasta"), synopsis = Some("Krótki opis z TMDB."))
     ))
-    val service = new MovieControllerService(
-      TestReadModel.fromRecords(Seq(("Dwa Miasta", Some(2026), record))), clock = TestCityControllers.clock)
-
-    service.toSchedules(Poznan, now).head.synopsis.get  should (include ("Poznański")  and not include ("Wrocławski"))
-    service.toSchedules(Wroclaw, now).head.synopsis.get should (include ("Wrocławski") and not include ("Poznański"))
+    synopsisOfEachCity(record)
   }
 }

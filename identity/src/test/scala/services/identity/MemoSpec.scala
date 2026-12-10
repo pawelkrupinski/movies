@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{Dependency, Memo, Question, VoterFamily}
@@ -9,7 +10,7 @@ import services.identity.vocabulary.{Dependency, Memo, Question, VoterFamily}
 class MemoSpec extends AnyFlatSpec with Matchers {
 
   private val title  = Dependency.Answer(Question.Family(VoterFamily.Imdb, "title|Lalka"))
-  private val record = Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.FilmRecord(913760))
+  private val record = Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.FilmRecord(TmdbId(913760)))
   private final case class Cached(film: Int, reads: Map[Dependency, Long])
 
   private final class World {

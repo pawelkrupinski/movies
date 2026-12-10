@@ -4,6 +4,8 @@ import java.nio.charset.StandardCharsets.US_ASCII
 import java.time.{Clock, Duration, Instant}
 import java.util.UUID
 
+import models.UserId
+
 /**
  * A one-shot code that stands in for a signed-in `userId` just long enough to
  * carry it somewhere a session cookie cannot go.
@@ -34,7 +36,7 @@ import java.util.UUID
  */
 final case class PendingExchangeCode(
   code:      String,
-  userId:    String,
+  userId:    UserId,
   issuedAt:  Instant,
   binding:   Option[String] = None,
   challenge: Option[String] = None
@@ -77,9 +79,10 @@ class AuthExchangeCodes(
 
   /** A fresh single-use code standing in for `userId`, spendable only by a
    *  redeemer presenting the same `binding`, and — when minted with a
-   *  `challenge` — the verifier behind it. */
-  def mint(userId: String, binding: Option[String] = None, challenge: Option[String] = None): String = {
-    val pending = PendingExchangeCode(UUID.randomUUID().toString, userId, clock.instant(), binding, challenge)
+   *  `challenge` — the verifier behind it. `now` is the instant its caller read once for the whole unit
+   *  of work (CLAUDE.md, "Read once"). */
+  def mint(userId: UserId, now: Instant, binding: Option[String] = None, challenge: Option[String] = None): String = {
+    val pending = PendingExchangeCode(UUID.randomUUID().toString, userId, now, binding, challenge)
     store.put(pending)
     pending.code
   }
@@ -93,7 +96,7 @@ class AuthExchangeCodes(
    *  An EXPIRED code is still removed rather than left to the store's own
    *  housekeeping: it is spent either way, and leaving it would let a caller keep
    *  retrying a code that can never work again. */
-  def redeem(code: String, binding: Option[String] = None, verifier: Option[String] = None): Option[String] =
+  def redeem(code: String, binding: Option[String] = None, verifier: Option[String] = None): Option[UserId] =
     store.remove(code)
       .filter(pending => !pending.issuedAt.plus(ttl).isBefore(clock.instant()))
       .filter(_.binding == binding)
@@ -106,7 +109,7 @@ class AuthExchangeCodes(
    *  can mint an unbound code for their own account through the native apps'
    *  deep-link sign-in. The code is spent whatever the outcome, as `redeem`
    *  spends it — a refused attempt is not a reason to leave it lying around. */
-  def redeemHandoff(code: String, binding: Option[String]): Option[String] =
+  def redeemHandoff(code: String, binding: Option[String]): Option[UserId] =
     redeem(code, binding).filter(_ => binding.isDefined)
 }
 

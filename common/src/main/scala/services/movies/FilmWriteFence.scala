@@ -45,34 +45,34 @@ final class FilmWriteFence(stripes: Int = FilmWriteFence.DefaultStripes) {
   private final class Stripe {
     val serial   = new tools.concurrent.SerialRunner
     var started  = 0L
-    val recent   = new Array[String](FilmWriteFence.RememberedWrites)
-    val inFlight = scala.collection.mutable.ArrayBuffer.empty[String]
+    val recent   = new Array[FilmId](FilmWriteFence.RememberedWrites)
+    val inFlight = scala.collection.mutable.ArrayBuffer.empty[FilmId]
 
-    def markOf(id: String): Long = if (inFlight.contains(id)) FilmWriteFence.InFlight else started
+    def markOf(id: FilmId): Long = if (inFlight.contains(id)) FilmWriteFence.InFlight else started
 
     /** No write of `id` in flight, none begun since `mark` — false too when more writes began
      *  since than `recent` remembers, so whose they were is unknown. */
-    def undisturbed(id: String, mark: Long): Boolean =
+    def undisturbed(id: FilmId, mark: Long): Boolean =
       mark != FilmWriteFence.InFlight && !inFlight.contains(id) && started - mark <= FilmWriteFence.RememberedWrites &&
         !(mark + 1 to started).exists(n => recent((n % FilmWriteFence.RememberedWrites).toInt) == id)
   }
   private val table = Array.fill(stripes)(new Stripe)
-  private def stripeOf(id: String): Stripe = table(Math.floorMod(id.hashCode, stripes))
+  private def stripeOf(id: FilmId): Stripe = table(Math.floorMod(id.value.hashCode, stripes))
 
   /** Run a local write of `id` — the resident row's change AND the store write behind it. */
   def writing[A](id: FilmId)(write: => A): A = {
-    val stripe = stripeOf(id.value)
+    val stripe = stripeOf(id)
     stripe.serial.run {
       stripe.started += 1
-      stripe.recent((stripe.started % FilmWriteFence.RememberedWrites).toInt) = id.value
-      stripe.inFlight += id.value
+      stripe.recent((stripe.started % FilmWriteFence.RememberedWrites).toInt) = id
+      stripe.inFlight += id
     }
-    try write finally stripe.serial.run { stripe.inFlight -= id.value; () }
+    try write finally stripe.serial.run { stripe.inFlight -= id; () }
   }
 
   /** Taken BEFORE re-reading `id`: what [[ifUndisturbed]] later compares against.
    *  [[FilmWriteFence.InFlight]] when a local write of it is under way right now. */
-  def mark(id: String): Long = {
+  def mark(id: FilmId): Long = {
     val stripe = stripeOf(id)
     stripe.serial.run(stripe.markOf(id))
   }
@@ -90,7 +90,7 @@ final class FilmWriteFence(stripes: Int = FilmWriteFence.DefaultStripes) {
   /** Run `apply` — atomically with any local write's start — only if no local write of `id`
    *  was in flight at `mark` or has begun since. [[FilmWriteFence.Unfenced]] always applies.
    *  True when `apply` ran. */
-  def ifUndisturbed(id: String, mark: Long)(apply: => Unit): Boolean =
+  def ifUndisturbed(id: FilmId, mark: Long)(apply: => Unit): Boolean =
     if (mark == FilmWriteFence.Unfenced) { apply; true }
     else {
       val stripe = stripeOf(id)
@@ -113,7 +113,7 @@ object FilmWriteFence {
   val Unfenced: Long = -2L
 
   /** Every film's mark as of one instant — see [[FilmWriteFence.markAll]]. */
-  final class Marks private[FilmWriteFence] (markOf: String => Long) {
-    def of(id: String): Long = markOf(id)
+  final class Marks private[FilmWriteFence] (markOf: FilmId => Long) {
+    def of(id: FilmId): Long = markOf(id)
   }
 }

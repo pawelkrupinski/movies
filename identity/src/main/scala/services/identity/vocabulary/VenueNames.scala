@@ -26,8 +26,8 @@ object VenueNames {
   /** The names `texts` (a synopsis, a description) and `cast` (a cast field's entries) hold. */
   def of(texts: Iterable[String], cast: Iterable[String] = Nil): VenueNames = {
     val found = scala.collection.mutable.ArrayBuilder.make[Int]
-    texts.foreach(text => collect(text, capitalisedOnly = true, found))
-    cast.foreach(name => collect(name, capitalisedOnly = false, found))
+    texts.foreach(text => collect(text, Words.Capitalised, found))
+    cast.foreach(name => collect(name, Words.All, found))
     val all = found.result()
     if (all.isEmpty) None else new VenueNames(SortedHashes.sortedDistinct(all, all.length))
   }
@@ -38,7 +38,7 @@ object VenueNames {
   /** The hashed pairs of `name`'s neighbouring words, case aside: a name of one word has none. */
   private[identity] def pairsOf(name: String): Array[Int] = {
     val found = scala.collection.mutable.ArrayBuilder.make[Int]
-    collect(name, capitalisedOnly = false, found)
+    collect(name, Words.All, found)
     found.result()
   }
 
@@ -55,9 +55,12 @@ object VenueNames {
   /** Characters a run of words goes on over: a name's spaces, hyphens, apostrophes and an initial's full stop. */
   private def joins(c: Char): Boolean = Character.isWhitespace(c) && c != '\n' && c != '\r' || c == '-' || c == '\'' || c == '’' || c == '.'
 
-  /** Every pair of neighbouring words of each run of `text`, by hash — of capitalised words only when `capitalisedOnly`. */
-  private def collect(text: String, capitalisedOnly: Boolean, into: scala.collection.mutable.ArrayBuilder[Int]): Unit =
-    new Runs(capitalisedOnly, into).read(text)
+  /** Which words of a text its runs are read over. */
+  private enum Words { case All, Capitalised }
+
+  /** Every pair of neighbouring words of each run of `text`, by hash — of the `words` asked for. */
+  private def collect(text: String, words: Words, into: scala.collection.mutable.ArrayBuilder[Int]): Unit =
+    new Runs(words, into).read(text)
 
   /** The end of the word of letters and digits starting at `from` in `text`. */
   private[identity] def wordEnd(text: String, from: Int): Int = {
@@ -75,7 +78,7 @@ object VenueNames {
   }
 
   /** A walk along a text's runs of words ([[collect]]), the pairs of neighbouring words put `into` as it goes. */
-  private final class Runs(capitalisedOnly: Boolean, into: scala.collection.mutable.ArrayBuilder[Int]) {
+  private final class Runs(words: Words, into: scala.collection.mutable.ArrayBuilder[Int]) {
     private var previous = 0          // the previous word's hash, while it stands beside the next in one run
     private var inRun    = false
     private var hyphened = false      // the run's last word ended at a hyphen: a name's lower-case part follows it ("Bong Joon-ho")
@@ -93,7 +96,7 @@ object VenueNames {
     private def word(text: String, from: Int): Int = {
       val end = wordEnd(text, from)
       // prose: skipped unread, and it ends the run
-      if (capitalisedOnly && !Character.isUpperCase(text.charAt(from)) && !(inRun && hyphened)) inRun = false
+      if (words == Words.Capitalised && !Character.isUpperCase(text.charAt(from)) && !(inRun && hyphened)) inRun = false
       else {
         val h = foldedHash(text, from, end)
         if (inRun) into += pairHash(previous, h)

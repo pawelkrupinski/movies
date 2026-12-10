@@ -53,7 +53,7 @@ final class ScrapeLanding(
 
   /** `offer` landed in `cinema`'s documents, `at` and `now` read once by the caller whatever the retries. */
   def land(cinema: Cinema, offer: ListingIntake.Offer, at: Instant, now: LocalDateTime): ScrapeLanding.Landed = {
-    val landed = ScrapeLanding.Landed.of(Try(GuardedWrite(ScrapeLanding.Attempts)(() => readFor(cinema).get)(
+    val landed = ScrapeLanding.Landed.of(Try(GuardedWrite(ScrapeLanding.Attempts)(() => readFor(cinema).fold(failure => throw failure, identity))(
       read => Some(ListingLanding.of(cinema, read, offer, now, maxRejections, normalizer)))(
       (_, landing) => filed(cinema, at, landing))))
     report(cinema, landed)
@@ -107,7 +107,10 @@ object ScrapeLanding {
     }
 
     /** Was the venue's scrape judged (or its documents moved meanwhile): its row is to be read again. */
-    def decided: Boolean = !this.isInstanceOf[Unread]
+    def decided: Boolean = this match {
+      case Unread(_) => false
+      case _         => true
+    }
   }
 
   object Landed {

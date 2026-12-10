@@ -34,7 +34,7 @@ import play.api.libs.json.{JsArray, JsObject, JsValue, Json}
  *      else ReadOutcome.Answered(parse(o))
  *    }.toOptionOrThrow   // the bridge for an Option-returning client: Failed throws
  *    }}}
- *  - a body some other transport already fetched: `checkJsonObject`;
+ *  - a JSON object whose empty body means "none" (Filmweb's 204): `jsonObjectUnlessEmpty`;
  *  - a venue detail page: `DetailFetchOutcome.page`, not this.
  *
  * Do NOT wrap a read or its parse in `Try(…).toOption` / `.getOrElse(Nil)`: `NoSwallowedFailureSpec`
@@ -65,14 +65,10 @@ object HttpRead {
     text(fetch, url, headers)(ReadOutcome.Answered(_)).required
 
   /** [[page]] for a site whose first read may be refused until a session exists: on any failure `warmup` runs
-   *  against the same fetch (best effort -- its own failure is ignored, the second read tells) and the page is read
-   *  once more. */
+   *  against the same fetch and the page is read once more ([[WarmedRetry]]: a second failure carries the first read's
+   *  and the warm-up's). */
   def pageAfterWarmup(fetch: HttpFetch, url: String)(warmup: HttpFetch => Any): String =
-    try page(fetch, url)
-    catch { case _: Exception =>
-      BestEffort(warmup(fetch))
-      page(fetch, url)
-    }
+    WarmedRetry(page(fetch, url))(_ => warmup(fetch))
 
   /** [[page]] for a page served in reply to a POST (a WordPress admin-ajax day, a GraphQL
    *  listing query): its body, and a throw for anything else, a challenge page included. */
@@ -122,16 +118,33 @@ object HttpRead {
   /** A JSON endpoint queried by POST (GraphQL) whose root is an object. */
   def postJsonObject[A](fetch: HttpFetch, url: String, body: String, contentType: String = "application/json")
                        (parse: JsObject => ReadOutcome[A]): ReadOutcome[A] =
-    ReadOutcome.of(fetch.post(url, body, contentType)).flatMap(checkJsonObject(url, _)(parse))
+    ReadOutcome.of(fetch.postReply(url, body, contentType)).flatMap(checked(url, _)(jsonOf(fetch, url, _, "an object")(ObjectRoot)(parse)))
 
-  /** Check an already-fetched body as JSON of the expected root — for clients whose
-   *  transport is not a plain `HttpFetch.get` (a POST, a cached detail fetch). */
-  def checkJsonObject[A](url: String, body: String)(parse: JsObject => ReadOutcome[A]): ReadOutcome[A] =
-    guarded(url, body)(asJson[JsObject, A](url, _, "an object") { case o: JsObject => o } (parse))
+  /** A JSON endpoint whose root is an object, and which answers an EMPTY body when it has nothing (Filmweb: 204 for an
+   *  unknown film): that is [[ReadOutcome.none]] with `whenEmpty`, never an unexpected body. */
+  def jsonObjectUnlessEmpty[A](fetch: HttpFetch, url: String, whenEmpty: String)
+                              (parse: JsObject => ReadOutcome[A]): ReadOutcome[A] =
+    readReply(fetch, url, Map.empty) { reply =>
+      if (reply.body.isEmpty) ReadOutcome.none(whenEmpty) else jsonOf(fetch, url, reply, "an object")(ObjectRoot)(parse)
+    }
+
+  private val ObjectRoot: PartialFunction[JsValue, JsObject] = { case o: JsObject => o }
 
   private def json[R <: JsValue, A](fetch: HttpFetch, url: String, headers: Map[String, String], rootName: String)
                                    (root: PartialFunction[JsValue, R])(parse: R => ReadOutcome[A]): ReadOutcome[A] =
-    read(fetch, url, headers)(asJson(url, _, rootName)(root)(parse))
+    readReply(fetch, url, headers)(jsonOf(fetch, url, _, rootName)(root)(parse))
+
+  /** A reply that is not JSON by its content type or its leading markup is told to the fetch chain
+   *  ([[HttpFetch.noteUnexpectedContent]]), which counts it as the source's `unexpected_content`; the read itself then
+   *  fails as before. */
+  private def jsonOf[R <: JsValue, A](fetch: HttpFetch, url: String, reply: HttpReply, rootName: String)
+                                     (root: PartialFunction[JsValue, R])(parse: R => ReadOutcome[A]): ReadOutcome[A] = {
+    MarkupBody.unexpectedForJson(reply) match {
+      case true  => fetch.noteUnexpectedContent(url, reply.answeredBy)
+      case false => ()
+    }
+    asJson(url, reply.body, rootName)(root)(parse)
+  }
 
   private def asJson[R <: JsValue, A](url: String, body: String, rootName: String)
                                      (root: PartialFunction[JsValue, R])(parse: R => ReadOutcome[A]): ReadOutcome[A] =
@@ -149,7 +162,15 @@ object HttpRead {
   /** Fetch, then run `check` on the body; a parser that throws is an unexpected body. */
   private def read[A](fetch: HttpFetch, url: String, headers: Map[String, String])
                      (check: String => ReadOutcome[A]): ReadOutcome[A] =
-    ReadOutcome.of(if (headers.isEmpty) fetch.get(url) else fetch.get(url, headers)).flatMap(guarded(url, _)(check))
+    readReply(fetch, url, headers)(reply => check(reply.body))
+
+  /** [[read]] for a check that also reads what the reply said about itself. */
+  private def readReply[A](fetch: HttpFetch, url: String, headers: Map[String, String])
+                          (check: HttpReply => ReadOutcome[A]): ReadOutcome[A] =
+    ReadOutcome.of(fetch.getReply(url, headers)).flatMap(checked(url, _)(check))
+
+  private def checked[A](url: String, reply: HttpReply)(check: HttpReply => ReadOutcome[A]): ReadOutcome[A] =
+    guarded(url, reply.body)(_ => check(reply))
 
   private def guarded[A](url: String, body: String)(check: String => ReadOutcome[A]): ReadOutcome[A] =
     try check(body)
@@ -208,4 +229,19 @@ object ChallengePage {
    *  API-style request with a JSON block. Each search reads at most [[SearchedChars]], so a body read twice (by
    *  `FallbackHttpFetch` choosing its route, then by the `HttpRead` helper parsing it) costs little. */
   def detect(body: String): Option[String] = Signatures.collectFirst { case (matches, v) if matches(body) => v }
+}
+
+/** The pure decision behind [[HttpFetch.noteUnexpectedContent]]: is a reply markup, by its content type or by its body leading with `<` (after blanks and a BOM)? */
+object MarkupBody {
+  def leads(body: String): Boolean = body.dropWhile(c => c.isWhitespace || c == '\uFEFF').startsWith("<")
+
+  private val MarkupTypes = Set("text/html", "application/xhtml+xml", "text/xml", "application/xml")
+
+  /** A markup content type (`text/html; charset=utf-8` included). Any other, `text/plain` and `application/octet-stream`
+   *  too, is how many JSON APIs answer, so it is not held against the body; a missing one is fine. */
+  def markupType(contentType: Option[String]): Boolean =
+    contentType.exists(t => MarkupTypes.contains(t.takeWhile(_ != ';').trim.toLowerCase(java.util.Locale.ROOT)))
+
+  /** Is this reply NOT what a JSON read asked for: it says it is markup, or its body leads with markup? */
+  def unexpectedForJson(reply: HttpReply): Boolean = markupType(reply.contentType) || leads(reply.body)
 }

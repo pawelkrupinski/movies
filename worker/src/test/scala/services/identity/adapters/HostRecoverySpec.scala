@@ -49,6 +49,25 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
     override def post(url: String, body: String, contentType: String): String = respond.get.apply(url)
   }
 
+  /** A fetch whose every request times out, as a dead connection does: no status, no host in the failure. */
+  private def timingOut(): Switching = {
+    val fetch = new Switching
+    fetch.respond.set(_ => throw new java.net.http.HttpTimeoutException("request timed out"))
+    fetch
+  }
+
+  /** The agreement asker over `world`'s memory, IMDb its one source: `search` is what its title search does. */
+  private def imdbAsker(world: World)(search: => Seq[SourceHit]) = {
+    val source = new FamilySource {
+      val family: VoterFamily = VoterFamily.Imdb
+      def titled(text: String): Seq[SourceHit] = search
+      def directedBy(name: String): Seq[SourceHit] = Nil
+      def record(id: String): Option[SourceRecord] = None
+    }
+    AgreementAskers.over(new FamilyAnswerStore(new InMemoryTmdbDocuments, world.clock), world.clock)(
+      sources = Map(VoterFamily.Imdb -> source), memory = world.memory)
+  }
+
   "a host back" should "queue again, at once, the open questions whose last ask failed against it, and ask for a fill round" in {
     val world = new World
     world.failedAgainstHosts()
@@ -115,18 +134,10 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
   // breaker notes as the request goes out, so the host's recovery releases it like any other.
   "a timed-out ask" should "be marked against the host it went to, and asked again when that host is back" in {
     val world   = new World
-    val timeout = new Switching
-    timeout.respond.set(_ => throw new java.net.http.HttpTimeoutException("request timed out"))
+    val timeout = timingOut()
     val breaker = new HostCircuitBreakerHttpFetch(timeout, failureThreshold = 4, openDuration = 60.seconds, clock = world.clock,
       onTransition = world.recovery.heard)
-    val source = new FamilySource {
-      val family: VoterFamily = VoterFamily.Imdb
-      def titled(text: String): Seq[SourceHit] = { breaker.get(imdbUrl); Nil }
-      def directedBy(name: String): Seq[SourceHit] = Nil
-      def record(id: String): Option[SourceRecord] = None
-    }
-    val asker = AgreementAskers.over(new FamilyAnswerStore(new InMemoryTmdbDocuments, world.clock), world.clock)(
-      sources = Map(VoterFamily.Imdb -> source), memory = world.memory)
+    val asker = imdbAsker(world)(search = { breaker.get(imdbUrl); Nil })
     asker.handle(AgreementAskers.task(imdb)()) shouldBe HandlerOutcome.Done
     world.memory.outcome(imdb).collect { case QuestionMemory.Outcome.Failed(1, _, host) => host } shouldBe Some(Some(imdbHost))
     world.open = Set(imdb)
@@ -141,20 +152,12 @@ class HostRecoverySpec extends AnyFlatSpec with Matchers {
   // (a fan-out, an async read) still has its timed-out ask marked against the host it went to.
   "a timed-out ask whose request ran on another thread" should "be marked against the host it went to" in {
     val world   = new World
-    val timeout = new Switching
-    timeout.respond.set(_ => throw new java.net.http.HttpTimeoutException("request timed out"))
+    val timeout = timingOut()
     val breaker = new HostCircuitBreakerHttpFetch(timeout, failureThreshold = 4, openDuration = 60.seconds, clock = world.clock)
     val pool    = java.util.concurrent.Executors.newSingleThreadExecutor()
-    val source = new FamilySource {
-      val family: VoterFamily = VoterFamily.Imdb
-      def titled(text: String): Seq[SourceHit] =
-        try { pool.submit(() => breaker.get(imdbUrl)).get(); Nil }
-        catch { case e: java.util.concurrent.ExecutionException => throw e.getCause }
-      def directedBy(name: String): Seq[SourceHit] = Nil
-      def record(id: String): Option[SourceRecord] = None
-    }
-    val asker = AgreementAskers.over(new FamilyAnswerStore(new InMemoryTmdbDocuments, world.clock), world.clock)(
-      sources = Map(VoterFamily.Imdb -> source), memory = world.memory)
+    val asker = imdbAsker(world)(search =
+      try { pool.submit(() => breaker.get(imdbUrl)).get(); Nil }
+      catch { case e: java.util.concurrent.ExecutionException => throw e.getCause })
     try asker.handle(AgreementAskers.task(imdb)()) shouldBe HandlerOutcome.Done
     finally { pool.shutdown(); pool.awaitTermination(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) }
     world.memory.outcome(imdb).collect { case QuestionMemory.Outcome.Failed(1, _, host) => host } shouldBe Some(Some(imdbHost))

@@ -90,8 +90,6 @@ class SourceTreeWalksLintSpec extends AnyFlatSpec with Matchers {
       ("a file committed in the spec's own scratch repository", Set("worker/src/main/Change$n.scala")),
     "worker/src/it/scala/deploy/ConvergenceDispatchGateSpec.scala" ->
       ("a probe path fed to the workflow's path filter, never opened", Set("$dir/src/main/Probe.scala", "$dir/src/fixtures/Probe.scala")),
-    "repochecks/src/test/scala/deploy/DiscoveryPullRequestArtefactsSpec.scala" ->
-      ("a path the discovery workflow's `git add` names, compared as text", Set("geodata/src/main/resources/generated")),
     "repochecks/src/test/scala/deploy/SharedMachineStateLintSpec.scala" ->
       ("a prefix that classifies a walked path as test code; the walk itself is declared", Set("testkit/src/")),
     "worker/src/test/scala/scripts/IdentityCapture.scala" ->

@@ -105,7 +105,7 @@ object IksorisBookingClient {
     val slots    = programmeSlots(document) ++ tableSlots(document) ++ termsListSlots(document)
 
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
-      val head = group.head
+      val head = group.first
       CinemaMovie(
         movie     = Movie(title, runtimeMinutes = head.runtime, releaseYear = group.flatMap(_.year).headOption,
                           countries = head.countries, genres = head.genres),
@@ -158,7 +158,7 @@ object IksorisBookingClient {
    *  "Wydarzenie") and the legend carry none. Its date-time is the first cell
    *  text that parses as one; the title is the row's `<b>`. */
   private def tableSlots(document: Document): Seq[RawSlot] =
-    document.select("#termin div.row").asScala.toSeq.filter(_.selectFirst(BookingLink) != null).flatMap { row =>
+    document.select("#termin div.row").asScala.toSeq.filter(element => Option(element.selectFirst(BookingLink)).isDefined).flatMap { row =>
       for {
         dateTime <- row.children.asScala.iterator.map(_.ownText).flatMap(ScrapeDates.parseDateTime).nextOption()
         (title, format) <- Option(row.selectFirst("b")).map(b => FormatTags.extractFormatTags(b.text)).filter(_._1.nonEmpty)

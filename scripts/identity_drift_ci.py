@@ -137,7 +137,7 @@ class DriftCi:
         try:
             run = self.ci.dispatch(WORKFLOW, self.branch, push, purpose, self.inputs(push))
         except identity_dispatch.DispatchFailed as e:
-            if not str(e).startswith("dispatched"):
+            if not e.run_may_exist:
                 self.delete_branch()
             raise Die(str(e)) from None
         say(f"run {run} on {self.branch}: drift-only, {len(expected)} row(s) ({','.join(expected)})")

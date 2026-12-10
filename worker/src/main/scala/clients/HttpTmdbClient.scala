@@ -1,8 +1,7 @@
 package clients
 
+import models.{ImdbId, TmdbId, TmdbPersonId, WikidataId}
 import java.util.Locale
-
-import scala.util.Try
 
 import _root_.tools.{HttpFetch, HttpStatusException}
 import play.api.libs.json.*
@@ -47,7 +46,7 @@ class HttpTmdbClient(
   // the identity store's normalizer, which parsed the same bodies a moment before on this thread
   // (`tools.JsonBodies`) — every reader of them takes that parse, so none stays on the thread.
   bodies: _root_.tools.JsonBodies = new _root_.tools.JsonBodies,
-) extends TmdbClient {
+) extends TmdbClient with play.api.Logging {
 
   import TmdbClient.{ApiBase, urlEncode}
 
@@ -147,12 +146,12 @@ class HttpTmdbClient(
    *  call. Besides the IMDb id we capture `wikidata_id` — a resolved tmdbId then
    *  gives a Wikidata entity directly (no Filmweb id needed), from which
    *  [[WikidataClient]] can harvest the remaining film-database ids. */
-  def externalIds(tmdbId: Int): TmdbClient.ExternalIds = authHeader.map { auth =>
+  def externalIds(tmdbId: TmdbId): TmdbClient.ExternalIds = authHeader.map { auth =>
     val body = httpGet(s"$ApiBase/movie/$tmdbId/external_ids${apiKeyParameter("?")}", auth)
     val js   = Json.parse(body)
     TmdbClient.ExternalIds(
-      imdbId     = (js \ "imdb_id").asOpt[String].filter(_.startsWith("tt")),
-      wikidataId = (js \ "wikidata_id").asOpt[String].filter(_.startsWith("Q"))
+      imdbId     = (js \ "imdb_id").asOpt[String].filter(_.startsWith("tt")).map(ImdbId(_)),
+      wikidataId = (js \ "wikidata_id").asOpt[String].filter(_.startsWith("Q")).map(WikidataId(_))
     )
   }.getOrElse(TmdbClient.ExternalIds(None, None))
 
@@ -162,7 +161,7 @@ class HttpTmdbClient(
    *  right IMDb id — we still want TMDB's `tmdbId` and `originalTitle` for
    *  the rest of the enrichment row.
    */
-  def findByImdbId(imdbId: String): Option[TmdbClient.SearchResult] = authHeader.flatMap { auth =>
+  def findByImdbId(imdbId: ImdbId): Option[TmdbClient.SearchResult] = authHeader.flatMap { auth =>
     val body = httpGet(s"$ApiBase/find/$imdbId?external_source=imdb_id&language=$languageTag${apiKeyParameter("&")}", auth)
     TmdbResponses.findMovieResults(body).headOption
   }
@@ -172,7 +171,7 @@ class HttpTmdbClient(
    *  drift for non-English films). Hits `/movie/{id}` with no language so the
    *  field comes back in the production language.
    */
-  def originalTitle(tmdbId: Int): Option[String] = authHeader.flatMap { auth =>
+  def originalTitle(tmdbId: TmdbId): Option[String] = authHeader.flatMap { auth =>
     val body = httpGet(s"$ApiBase/movie/$tmdbId${apiKeyParameter("?")}", auth)
     (Json.parse(body) \ "original_title").asOpt[String].filter(_.nonEmpty)
   }
@@ -189,9 +188,9 @@ class HttpTmdbClient(
    *      "Philosopher's" → "Sorcerer's" Stone, where TMDB keeps the British
    *      title in `title` even for en-US).
    *  Single HTTP for all three fields via `append_to_response`. */
-  private def detailsUrl(tmdbId: Int): String =
+  private def detailsUrl(tmdbId: TmdbId): String =
     s"$ApiBase/movie/$tmdbId?language=en-US&append_to_response=alternative_titles${apiKeyParameter("&")}"
-  private def fullDetailsUrl(tmdbId: Int): String =
+  private def fullDetailsUrl(tmdbId: TmdbId): String =
     s"$ApiBase/movie/$tmdbId?language=$languageTag&append_to_response=credits,release_dates${apiKeyParameter("&")}"
 
   /** The film's two answers this client asks about it — [[fullDetails]]' localized record and [[details]]' en-US
@@ -199,22 +198,22 @@ class HttpTmdbClient(
    *  own reading off both (the identity lookups' `services.lookupfill.TmdbIdentityReads`), so a tree recorded
    *  for either serves it. `None` without a key; a failed read THROWS, so a reader can tell "no film" from "not
    *  answered". */
-  def filmAnswers(tmdbId: Int): Option[Seq[JsValue]] = authHeader.map { auth =>
+  def filmAnswers(tmdbId: TmdbId): Option[Seq[JsValue]] = authHeader.map { auth =>
     Seq(fullDetailsUrl(tmdbId), detailsUrl(tmdbId)).map(url => bodies.parse(orEmptyWhenUnknown(httpGet(url, auth))))
   }
 
   /** The localized answer alone ([[fullDetails]]' request), parsed as [[filmAnswers]] parses it. */
-  def localizedAnswer(tmdbId: Int): Option[JsValue] =
+  def localizedAnswer(tmdbId: TmdbId): Option[JsValue] =
     authHeader.map(auth => bodies.parse(orEmptyWhenUnknown(httpGet(fullDetailsUrl(tmdbId), auth))))
 
   /** Asks TMDB for the film's localized record again ([[fullDetails]]' request, no poster call): what the identity
    *  store files as the record's localized response — a record filed with only its release year gains its day
    *  (`services.identity.agreement.AgreementStage.wanted`, its `Question.Record`s). A 404 is TMDB's answer; any other failure THROWS. */
-  def readRecordAgain(tmdbId: Int): Unit = authHeader.foreach(auth => orEmptyWhenUnknown(httpGet(fullDetailsUrl(tmdbId), auth)))
+  def readRecordAgain(tmdbId: TmdbId): Unit = authHeader.foreach(auth => orEmptyWhenUnknown(httpGet(fullDetailsUrl(tmdbId), auth)))
 
   /** The film's details, None for an id TMDB does not know; THROWS when the read fails — a failed read is not
    *  "no film", and the rating sites would search without its year and English title. */
-  def details(tmdbId: Int): Option[TmdbClient.Details] = authHeader.flatMap { auth =>
+  def details(tmdbId: TmdbId): Option[TmdbClient.Details] = authHeader.flatMap { auth =>
     try Some(TmdbResponses.details(bodies.parse(httpGet(detailsUrl(tmdbId), auth))))
     catch { case e: HttpStatusException if e.code == 404 => None }
   }
@@ -225,10 +224,10 @@ class HttpTmdbClient(
    *  Freund shot the 1931 "Dracula" and is widely credited as co-directing it), and
    *  by ID rather than name so a pseudonym resolves to the same person. Empty when
    *  TMDB has no credits; THROWS when the call fails — a failed read is not "nobody". */
-  def crewIds(tmdbId: Int): Set[Int] = authHeader.map { auth =>
+  def crewIds(tmdbId: TmdbId): Set[TmdbPersonId] = authHeader.map { auth =>
     val body = orEmptyWhenUnknown(httpGet(s"$ApiBase/movie/$tmdbId/credits${apiKeyParameter("?")}", auth))
     TmdbResponses.arrayAt(Json.parse(body) \ "crew")
-      .flatMap(c => (c \ "id").asOpt[Int])
+      .flatMap(c => (c \ "id").asOpt[Int].map(TmdbPersonId(_)))
       .toSet
   }.getOrElse(Set.empty)
 
@@ -237,7 +236,7 @@ class HttpTmdbClient(
    *  against the cinema-reported director — when a film's title and a
    *  cinema's title happen to collide (Polish "Niedźwiedzica" matches both
    *  Grizzly Falls 1999 and the 2026 Helgestad document) the directors disagree. */
-  def directorsFor(tmdbId: Int): Set[String] = authHeader.map { auth =>
+  def directorsFor(tmdbId: TmdbId): Set[String] = authHeader.map { auth =>
     val body = orEmptyWhenUnknown(httpGet(s"$ApiBase/movie/$tmdbId/credits${apiKeyParameter("?")}", auth))
     TmdbJson.crewWith(TmdbResponses.arrayAt(Json.parse(body) \ "crew"), TmdbJson.Director)
       .flatMap { c =>
@@ -277,9 +276,9 @@ class HttpTmdbClient(
    *  rating while a developer holding a locally-recorded tree saw them appear. Folding
    *  it in costs one fixture migration and removes both problems: same request count as
    *  before the feature, and the rating now arrives in the body every test already replays. */
-  def fullDetails(tmdbId: Int): Option[TmdbClient.FullDetails] = authHeader.flatMap { auth =>
-    Try(httpGet(fullDetailsUrl(tmdbId), auth))
-      .toOption.map { body =>
+  def fullDetails(tmdbId: TmdbId): Option[TmdbClient.FullDetails] = authHeader.flatMap { auth =>
+    _root_.tools.WarnedRead.option(logger, s"TMDB full details of $tmdbId")(httpGet(fullDetailsUrl(tmdbId), auth))
+      .map { body =>
         // Prefer the best deployment-language portrait poster from `/images` over the
         // default `poster_path` (which is whatever TMDB flags primary,
         // regardless of language or shape). This poster only ever surfaces
@@ -289,7 +288,7 @@ class HttpTmdbClient(
         // A failed `/images` read falls back to `poster_path` — the poster TMDB flags
         // primary is a real answer, so a poster hiccup never breaks the resolve.
         TmdbResponses.fullDetails(bodies.parse(body), language,
-          Try(posters(tmdbId)).toOption.flatMap(TmdbResponses.bestPortraitPosterUrl(_, language.getLanguage)))
+          _root_.tools.WarnedRead.option(logger, s"TMDB posters of $tmdbId")(posters(tmdbId)).flatMap(TmdbResponses.bestPortraitPosterUrl(_, language.getLanguage)))
       }
   }
 
@@ -304,19 +303,19 @@ class HttpTmdbClient(
    *  identity's poster evidence reads English artwork too: a venue bills the international poster as
    *  often as its own country's). THROWS when the call fails; [[fullDetails]] then falls back to
    *  `poster_path`, by its own explicit choice. */
-  def posters(tmdbId: Int, also: Seq[String]): Seq[TmdbClient.PosterImage] = authHeader.map { auth =>
+  def posters(tmdbId: TmdbId, also: Seq[String]): Seq[TmdbClient.PosterImage] = authHeader.map { auth =>
     val languages = if (also.isEmpty) imageLanguages else (language.getLanguage +: also :+ "null").distinct.mkString(",")
     val body = httpGet(s"$ApiBase/movie/$tmdbId/images?include_image_language=$languages${apiKeyParameter("&")}", auth)
     TmdbResponses.posters(body)
   }.getOrElse(Seq.empty)
 
   /** The films TMDB edited between `start` and `end` (at most 14 days apart), one page. */
-  def changedMovies(start: java.time.LocalDate, end: java.time.LocalDate, page: Int): (Seq[Int], Int) = authHeader.map { auth =>
+  def changedMovies(start: java.time.LocalDate, end: java.time.LocalDate, page: Int): (Seq[TmdbId], Int) = authHeader.map { auth =>
     TmdbResponses.changedIds(httpGet(s"$ApiBase/movie/changes?start_date=$start&end_date=$end&page=$page${apiKeyParameter("&")}", auth))
   }.getOrElse((Nil, 1))
 
   /** What TMDB edited about one film between `start` and `end`: each key and its items' languages. */
-  def movieChanges(tmdbId: Int, start: java.time.LocalDate, end: java.time.LocalDate): Seq[TmdbClient.MovieEdit] = authHeader.map { auth =>
+  def movieChanges(tmdbId: TmdbId, start: java.time.LocalDate, end: java.time.LocalDate): Seq[TmdbClient.MovieEdit] = authHeader.map { auth =>
     TmdbResponses.movieEdits(httpGet(s"$ApiBase/movie/$tmdbId/changes?start_date=$start&end_date=$end${apiKeyParameter("&")}", auth))
   }.getOrElse(Nil)
 
@@ -336,7 +335,7 @@ class HttpTmdbClient(
    *  than they can plausibly recover. Directing-known first keeps the common case
    *  at one round-trip — an actor sharing a director's name is still skipped, just
    *  no longer fatally when TMDB ranks a credit-less stub above the real one. */
-  def findPersonCandidates(name: String): Seq[Int] = authHeader.map { auth =>
+  def findPersonCandidates(name: String): Seq[TmdbPersonId] = authHeader.map { auth =>
     TmdbResponses.personCandidates(httpGet(s"$ApiBase/search/person?query=${urlEncode(name)}${apiKeyParameter("&")}", auth))
       .take(TmdbClient.MaxPersonCandidates)
   }.getOrElse(Seq.empty)
@@ -344,7 +343,7 @@ class HttpTmdbClient(
   /** A person's movies as a director — the films they're credited for in the
    *  Directing department. Returns the same `SearchResult` shape so the
    *  caller can reuse picking / sorting logic. */
-  def personDirectorCredits(personId: Int): Seq[TmdbClient.SearchResult] =
+  def personDirectorCredits(personId: TmdbPersonId): Seq[TmdbClient.SearchResult] =
     personCredits(personId, "Directing")
 
   /** The films this person is credited on as a WRITER.
@@ -354,11 +353,11 @@ class HttpTmdbClient(
    *  walk over directing credits alone finds nothing for them and the film goes
    *  unresolved. Same response, same round-trip (TMDB returns the whole crew), just
    *  the other department. */
-  def personWriterCredits(personId: Int): Seq[TmdbClient.SearchResult] =
+  def personWriterCredits(personId: TmdbPersonId): Seq[TmdbClient.SearchResult] =
     personCredits(personId, "Writing")
 
 
-  private def personCredits(personId: Int, department: String): Seq[TmdbClient.SearchResult] = authHeader.map { auth =>
+  private def personCredits(personId: TmdbPersonId, department: String): Seq[TmdbClient.SearchResult] = authHeader.map { auth =>
     TmdbResponses.creditsIn(orEmptyWhenUnknown(httpGet(s"$ApiBase/person/$personId/movie_credits?language=$languageTag${apiKeyParameter("&")}", auth)), department)
   }.getOrElse(Seq.empty)
 

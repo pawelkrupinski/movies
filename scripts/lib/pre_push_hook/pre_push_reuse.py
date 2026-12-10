@@ -3,6 +3,7 @@ tree, base, changed paths, hook, red-gate state, known-red baseline and PREPUSH_
 vouches for answers for the commit it checked. The key is `git hash-object` of the same text the shell hook hashed."""
 from __future__ import annotations
 
+import enum
 import re
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
@@ -83,20 +84,27 @@ def remote_pass(repo: Repo, run: str, head: str, seconds: float) -> bool:
     return code == 0 and jobs_pass(jobs, globs)
 
 
-def job_says(line: str, globs: List[str]) -> Optional[bool]:
-    """A job's word: False when it failed, or is a verdict job not (yet) passed; True for a passed verdict job; None
-    for any other."""
+class JobWord(enum.Enum):
+    """What one job line says of a run's verdict."""
+    VOUCHES = "a verdict job that passed"
+    REJECTS = "a job that failed, or a verdict job not (yet) passed"
+    SILENT = "any other job"
+
+
+def job_says(line: str, globs: List[str]) -> JobWord:
+    """A job's word: REJECTS when it failed, or is a verdict job not (yet) passed; VOUCHES for a passed verdict job;
+    SILENT for any other."""
     status, _, rest = line.partition("\t")
     conclusion, _, name = rest.partition("\t")
     if not status:
-        return None
+        return JobWord.SILENT
     if conclusion in FAILED:
-        return False
+        return JobWord.REJECTS
     if not any(g and fnmatchcase(name, g) for g in globs):
-        return None
-    return status == "completed" and conclusion in PASSED
+        return JobWord.SILENT
+    return JobWord.VOUCHES if status == "completed" and conclusion in PASSED else JobWord.REJECTS
 
 
 def jobs_pass(jobs: str, globs: List[str]) -> bool:
     said = [job_says(line, globs) for line in jobs.split("\n")]
-    return False not in said and True in said
+    return JobWord.REJECTS not in said and JobWord.VOUCHES in said

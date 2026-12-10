@@ -1,5 +1,6 @@
 package services.identity
 
+import services.identity.vocabulary.NodeId
 import services.evidence.ListingConstraints
 import services.identity.measures.{EvidenceNode, IdentityMeasures, Measure, MeasuredListing, MultiFilmBill, RelayStage}
 
@@ -14,7 +15,7 @@ private[identity] final class ListingCannotLinks(scoring: CandidateScoring, fami
   // "listing-listing" scope when they compare a fact both published.
   // A pair's own evidence apart reads neither film nor round: asked by the first round over every pair and again by
   // each family's, it is weighed once per resolve.
-  private val apart = scala.collection.mutable.HashMap.empty[(String, String), Option[String]]
+  private val apart = scala.collection.mutable.HashMap.empty[(NodeId, NodeId), Option[String]]
   def of(first: EvidenceNode, second: EvidenceNode): Option[String] =
     apart.getOrElseUpdate((first.id, second.id), weighApart(first, second))
 
@@ -35,7 +36,7 @@ private[identity] final class ListingCannotLinks(scoring: CandidateScoring, fami
     def titled(l: MeasuredListing) = sameForm.fold(l)(form => l.copy(title = form, rawTitle = None))
     // as each node's scope reads its facts: an overruled feed link's copied facts keep no listing apart ([[FeedLink]])
     val (firstListing, secondListing) = (titled(families.evidenceOf(first).published), titled(families.evidenceOf(second).published))
-    lazy val measures = IdentityMeasures.listingListing(firstListing, secondListing, sameVenue = (first.venues intersect second.venues).nonEmpty, sharedChainId = None)
+    lazy val measures = IdentityMeasures.listingListing(firstListing, secondListing, if ((first.venues intersect second.venues).nonEmpty) IdentityMeasures.Venues.Same else IdentityMeasures.Venues.Different, sharedChainId = IdentityMeasures.SharedChainId.Unshared)
     ListingConstraints.seasonsApart(firstListing.seasonYear, secondListing.seasonYear, secondListing.year)
       .orElse(ListingConstraints.seasonsApart(secondListing.seasonYear, firstListing.seasonYear, firstListing.year))
       // Two billings of one film-less event ([[oneEvent]]) are kept apart, as one relay's are, by a fact a film would be
@@ -50,7 +51,7 @@ private[identity] final class ListingCannotLinks(scoring: CandidateScoring, fami
 
   /** The event each node's listings bill ([[NonFilmEvents.facts]]), read beside what the node's own searches
    *  found ([[CandidateGeneration.hitsOf]]: a film titled as the marathon it seems to bill), once a node. */
-  private val eventOfNode = scala.collection.mutable.HashMap.empty[String, Option[NonFilmEvents.Facts]]
+  private val eventOfNode = scala.collection.mutable.HashMap.empty[NodeId, Option[NonFilmEvents.Facts]]
   private def eventOf(node: EvidenceNode) =
     eventOfNode.getOrElseUpdate(node.id, NonFilmEvents.facts(node.listings, NonFilmEvents.titledBy(scoring.generation.hitsOf(node.id))))
   /** Do both nodes name their event alike ([[NonFilmEvents.Facts.name]])? */

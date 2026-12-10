@@ -1,9 +1,5 @@
 package tools
 
-import java.util.concurrent.{CompletableFuture, ConcurrentHashMap}
-
-import scala.util.Try
-
 /**
  * A short-lived decorator that fetches each URL at most once: the first `get`
  * for a URL runs the underlying fetch, and every later `get` for the SAME URL
@@ -23,18 +19,18 @@ import scala.util.Try
  * unaffected: the next attempt builds a new instance.
  */
 class MemoizedHttpFetch(underlying: HttpFetch) extends ForwardingHttpFetch {
-  private val outcomes = new ConcurrentHashMap[String, CompletableFuture[Try[String]]]()
+  private val replies = new RememberedOutcomes[String, HttpReply]
 
-  // Single flight: the first caller of a URL fetches OUTSIDE the map (an HTTP call inside `computeIfAbsent` held the
-  // bin for the whole request, so other URLs hashing to it waited); a rival of the same URL waits on its future.
-  override def get(url: String): String = {
-    val mine   = new CompletableFuture[Try[String]]
-    val winner = outcomes.putIfAbsent(url, mine)
-    if (winner == null) { mine.complete(Try(underlying.get(url))); mine.join().get }
-    else winner.join().get
-  }
+  override def get(url: String): String = reply(url).body
+
+  private def reply(url: String): HttpReply = replies.once(url)(underlying.getReply(url, Map.empty))
+
+  /** A header-less reply is the memoised one, content type and answering legs with it; one with headers is forwarded. */
+  override def getReply(url: String, headers: Map[String, String]): HttpReply =
+    if (headers.isEmpty) reply(url) else super.getReply(url, headers)
 
   /** Every other member is forwarded, not memoised: headers can change what comes back (the URL alone is the wrong
    *  key for that), and no resolution ladder fetches bytes or posts. */
+  protected def next(url: String): HttpFetch = underlying
   protected def around[T](url: String)(call: HttpFetch => T): T = call(underlying)
 }

@@ -1,6 +1,6 @@
 package services.identitystaging
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.*
 import services.identity.measures.Film
 import services.identity.measures.{Resolution, ResolverDecision}
@@ -8,11 +8,11 @@ import services.identity.staging.{StagedFact, StagedListing, StagedTake}
 
 /** What one publish reads its takes against: the films of the model's resolution, else of the TMDB store
  *  (`storedFilm`), and each listing's facts (`factsOf`, none when it is not known). */
-final class StagingReading(resolution: Resolution, storedFilm: Int => Option[Film],
+final class StagingReading(resolution: Resolution, storedFilm: TmdbId => Option[Film],
                             factsOf: ListingKey => Seq[StagedFact]) {
-  def film(id: Int): Option[Film] = resolution.films.get(id).orElse(storedFilm(id))
-  def title(id: Int): Option[String]                = film(id).map(_.title)
-  def filmFacts(id: Option[Int]): Seq[StagedFact]   = id.flatMap(i => film(i).map(StagedEvidence.film(i, _))).getOrElse(Nil)
+  def film(id: TmdbId): Option[Film] = resolution.films.get(id).orElse(storedFilm(id))
+  def title(id: TmdbId): Option[String]                = film(id).map(_.title)
+  def filmFacts(id: Option[TmdbId]): Seq[StagedFact]   = id.flatMap(i => film(i).map(StagedEvidence.film(i, _))).getOrElse(Nil)
 
   /** The listings a cluster lists of `keys`: one per venue and title, the first [[StagingSnapshots.ListingsShown]]. */
   def shown(keys: Seq[ListingKey]): Seq[ListingKey] =
@@ -34,7 +34,7 @@ final class StagingReading(resolution: Resolution, storedFilm: Int => Option[Fil
    *  projection saw it) — its basis and confidence; as why its last reason, the rule that decided it and the runner-up
    *  it weighed beside it, said to be the film taken `now` when that one is; that film's facts, and each listing's
    *  trace against it. */
-  def prior(was: Option[Int], priors: Seq[(ListingKey, TakeChange.Prior)], now: Option[Int]): StagedTake = {
+  def prior(was: Option[TmdbId], priors: Seq[(ListingKey, TakeChange.Prior)], now: Option[TmdbId]): StagedTake = {
     val first    = priors.headOption.map(_._2)
     val runnerUp = first.flatMap(_.runnerUp).map { id =>
       s"runner-up then: tmdb $id${title(id).fold("")(" " + _)}" + (if (now.contains(id)) " — the film taken now" else "")

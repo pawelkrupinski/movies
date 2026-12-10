@@ -12,24 +12,12 @@ object RepositoryReadSwallows {
     ("web/src/main/scala/controllers/MirrorFreshness.scala", "newestIn",
       "Try(Await.result(") ->
       "a dev /debug label's freshness stamp: None reads as 'freshness unknown', which is what a failed read is; logged",
-    ("common/src/main/scala/services/MongoCachingDetailFetch.scala", "cached",
-      "Try(Await.result(c.find(Filters.and(Filters.eq(\"_id\", idOf(url)), Filters.gt(\"expireAt\", java.util.Date.from(clock.instant())))).headOption(), 10.seconds))") ->
-      "a CACHE read: a miss refetches from the source, the safe direction, and costs one fetch",
-    ("common/src/main/scala/tools/MongoIndex.scala", "uniqueNow",
-      "Try(Await.result(database.getCollection[Document](collection).listIndexes().toFuture(), Timeout)).toOption.exists(_.exists { spec =>") ->
-      "asked only after a conversion attempt failed, as 'did a sibling pod convert it meanwhile?': false retries the conversion, which is idempotent",
     ("common/src/main/scala/services/ServiceTags.scala", "load",
       "def load(c: MongoCollection[Document]): tools.TickRun = Try {") ->
       "a periodic refresh of an in-memory map: a failed read leaves every entry as it was and the next cycle retries; logged, and the run is TickRun.Incomplete",
     ("common/src/main/scala/services/UptimeSync.scala", "poll",
       "def poll(c: MongoCollection[Document]): tools.TickRun = Try {") ->
       "a periodic refresh of an in-memory map: a failed read leaves every entry as it was and the next cycle retries; logged, and the run is TickRun.Incomplete",
-    ("common/src/main/scala/services/movies/MongoSlotKeyedRows.scala", "storedRow",
-      "Try(Await.result(c.find(Filters.eq(\"_id\", SlotKeyed.idOf(filmId, slotKey))).first().toFuture(), 10.seconds)).toOption.flatMap(Option(_))") ->
-      "absent and unreadable are both 'cannot prove this write redundant': either way the row is written, the safe direction",
-    ("worker/src/main/scala/services/resolution/ResolutionStore.scala", "stored",
-      "Try(Await.result(c.find(Filters.and(Filters.eq(\"_id\", hintKey), Filters.gte(\"at\", cutoff))).headOption(), 5.seconds))") ->
-      "a CACHE read: a miss re-resolves from the source, the safe direction",
     ("worker/src/main/scala/services/resolution/ResolutionStore.scala", "removeForFilm",
       "Try {") ->
       "a forget: 0 entries forgotten is what a failed read-then-delete did; logged, and the next re-resolve asks the source again",
@@ -37,7 +25,7 @@ object RepositoryReadSwallows {
       "Try(codes.take(code)).recover { case exception =>") ->
       "a single-use code whose take outcome is unknown: answered as unredeemable, the visitor signs in again; a retry could not be honoured safely anyway; logged at WARN",
     ("web/src/main/scala/services/users/UserRepository.scala", "revokeSessions",
-      "Try(Option(Await.result(c.findOneAndUpdate(Filters.eq(\"id\", id), Updates.inc(\"sessionVersion\", 1),") ->
+      "Try(Option(Await.result(c.findOneAndUpdate(Filters.eq(\"id\", id.value), Updates.inc(\"sessionVersion\", 1),") ->
       "None is answered 503 'retry' by AuthController.revokeSessions — never read as 'no such user'",
     ("worker/src/main/scala/services/tasks/MongoChunkScrapeStore.scala", "startRun",
       "Try {") ->

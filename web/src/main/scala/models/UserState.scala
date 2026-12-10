@@ -19,7 +19,7 @@ import java.time.Instant
 // note). Both new fields are defaulted so every existing 4-arg call site
 // (tests, mostly) keeps compiling.
 case class UserState(
-  userId:               String,
+  userId:               UserId,
   // Both legacy global sets are FROZEN: nothing writes them since `PUT /api/me/state` became
   // language-only. They stay on the row (and in `GET /api/me/state`) because the pre-2.0.9 iOS
   // decoder required `hiddenFilms`; dropping them is a schema change for a later cleanup.
@@ -37,7 +37,7 @@ case class UserState(
 // field orders, and asserts the retired names are never written back.
 
 object UserState {
-  def empty(userId: String, now: Instant): UserState =
+  def empty(userId: UserId, now: Instant): UserState =
     UserState(userId, Set.empty, Set.empty, now)
 
   /** The `updatedAt` a write stamps over a row last stamped `previous` — the

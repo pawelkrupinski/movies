@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.{ImdbId, TmdbId}
 import scala.collection.mutable
 
 import services.identity.measures.SourceReliability.Trust
@@ -29,14 +30,14 @@ object Catalogue {
 
   /** A catalogue take: the TMDB film, else the fallback film it stands on (IMDb's title, else Wikidata's item), and the
    *  explanation line naming the id and the mapping. */
-  final case class Taken(film: Option[Int], fallback: Option[(String, String)], title: Option[String], year: Option[Int], line: String)
+  final case class Taken(film: Option[TmdbId], fallback: Option[(String, String)], title: Option[String], year: Option[Int], line: String)
 
   /** The one film the listings' catalogue ids name, as the id it is named by (the one stating its Wikidata item, where
    *  one does), whether a venue page linked it, and every hit. */
   final case class Named(id: CatalogueId, linked: Boolean, hit: CatalogueHit, hits: Seq[CatalogueHit]) {
     def item: Option[String] = hits.flatMap(_.item).headOption
-    def tmdb: Option[Int]    = hits.flatMap(_.tmdb).headOption
-    def imdb: Option[String] = hits.flatMap(_.imdb).headOption
+    def tmdb: Option[TmdbId]    = hits.flatMap(_.tmdb).headOption
+    def imdb: Option[ImdbId] = hits.flatMap(_.imdb).headOption
   }
 
   /** The one film the listings' catalogue ids name — `Known(None)` when they carry no mappable id, or their ids name two
@@ -60,7 +61,7 @@ object Catalogue {
       known(held.linked(page), Question.Catalogue(CatalogueQuestion.Page(page))).getOrElse(Nil).map(_ -> true)
     }).filter { case (id, _) => CatalogueSources.mappable(id) }.distinctBy(_._1)
     val hits: Seq[(CatalogueId, Boolean, CatalogueHit)] = ids.flatMap { case (id, linked) =>
-      if (id.source == CatalogueSources.Imdb) Seq((id, linked, CatalogueHit(None, None, Some(id.id), "TMDB's find")))
+      if (id.source == CatalogueSources.Imdb) Seq((id, linked, CatalogueHit(None, None, Some(ImdbId(id.id)), "TMDB's find")))
       else known(held.mapped(id), Question.Catalogue(CatalogueQuestion.Id(id))).getOrElse(Nil).map(hit => (id, linked, hit))
     }
     if (open) Answer.Unknown else Answer.Known(namedBy(hits))
@@ -68,12 +69,11 @@ object Catalogue {
 
   /** The one film `hits` name, by the hit naming its item where one does; none where they name none, or two. */
   private def namedBy(hits: Seq[(CatalogueId, Boolean, CatalogueHit)]): Option[Named] =
-    if (hits.isEmpty || !oneFilm(hits.map(_._3))) None
-    else {
+    hits.headOption.filter(_ => oneFilm(hits.map(_._3))).map { first =>
       val all  = hits.map(_._3)
       val item = all.flatMap(_.item).headOption
-      val (id, linked, hit) = hits.find(_._3.item == item).getOrElse(hits.head)
-      Some(Named(id, linked, hit, all))
+      val (id, linked, hit) = hits.find(_._3.item == item).getOrElse(first)
+      Named(id, linked, hit, all)
     }
 
   /** What the cluster's catalogue ids name, to take: `Known(None)` for no take, `Unknown` while a question is open — each
@@ -82,7 +82,7 @@ object Catalogue {
    *  `titlePicks`: the films the listings' own titles pick, each search's most popular hit ([[AgreementStage]]), read
    *  only for a feed's id ([[fedOnly]]). A question `attempted` and not answered is read as none, and still asked. Over the
    *  catalogue's, the `families`' and TMDB's finds' answers `held`, read before it decides ([[CatalogueKeys.decidedOver]]). */
-  def take(listings: Seq[Listing], stated: Seq[Listing], held: CatalogueKeys.Held, families: Set[VoterFamily], titlePicks: () => Set[Int],
+  def take(listings: Seq[Listing], stated: Seq[Listing], held: CatalogueKeys.Held, families: Set[VoterFamily], titlePicks: () => Set[TmdbId],
            asked: mutable.Set[Question], attempted: Question => Boolean): Answer[Option[Taken]] =
     // a feed's ids alone, and nothing that could corroborate the film they name: no question worth asking
     if (uncorroborable(listings, stated, titlePicks)) Answer.Known(None)
@@ -92,7 +92,7 @@ object Catalogue {
       case Some(film) =>
         // the record whose facts the listings must not contradict: Wikidata's item, else IMDb's title
         val record: Option[Answer[Option[SourceRecord]]] = film.item.filter(_ => families(VoterFamily.Wiki)).map(q => noted(VoterFamily.Wiki, q, held, asked, attempted))
-          .orElse(film.imdb.filter(_ => families(VoterFamily.Imdb)).map(tt => noted(VoterFamily.Imdb, tt, held, asked, attempted)))
+          .orElse(film.imdb.filter(_ => families(VoterFamily.Imdb)).map(tt => noted(VoterFamily.Imdb, tt.value, held, asked, attempted)))
         record.fold[Answer[Option[Taken]]](Answer.Known(None))(_.flatMap {
           case None => Answer.Known(None)   // no film item, no IMDb title: nothing a card can stand on
           case Some(facts) if Agreement.contradictedByTheListing(stated, facts) => Answer.Known(None)
@@ -102,19 +102,19 @@ object Catalogue {
 
   /** What the catalogue's `film` takes on the record whose `facts` the listings do not contradict: its TMDB film, else the
    *  record it stands on. */
-  private def takenOn(film: Named, facts: SourceRecord, listings: Seq[Listing], stated: Seq[Listing], tmdbOf: String => Answer[Option[Int]],
-                      titlePicks: () => Set[Int], finding: mutable.Set[Question], attempted: Question => Boolean): Answer[Option[Taken]] = {
-    val imdb = film.imdb.orElse(facts.crossIds.get("imdb"))
+  private def takenOn(film: Named, facts: SourceRecord, listings: Seq[Listing], stated: Seq[Listing], tmdbOf: ImdbId => Answer[Option[TmdbId]],
+                      titlePicks: () => Set[TmdbId], finding: mutable.Set[Question], attempted: Question => Boolean): Answer[Option[Taken]] = {
+    val imdb = film.imdb.orElse(facts.imdb)
     // TMDB's own find of the IMDb id first: Wikidata's TMDB id can name a record TMDB since deleted or merged (DE
     // "Dann passiert das Leben": P4947 1517080, gone; TMDB finds its IMDb id as 1445025)
-    val tmdb: Answer[Option[Int]] = imdb match {
+    val tmdb: Answer[Option[TmdbId]] = imdb match {
       case Some(tt) => Agreement.tmdbFound(tmdbOf, tt, finding, attempted).failedAs(None)
-      case None     => Answer.Known(film.tmdb.orElse(facts.crossIds.get("tmdb").flatMap(_.toIntOption)))
+      case None     => Answer.Known(film.tmdb.orElse(facts.tmdb))
     }
     tmdb.map {
       case tmdbFilm if fedOnly(film, listings) && !corroborated(stated, facts, tmdbFilm, titlePicks) => None
       case tmdbFilm =>
-        val stands = tmdbFilm.fold(imdb.map(VoterFamily.Imdb.database -> _).orElse(film.item.map(VoterFamily.Wiki.database -> _)))(_ => None)
+        val stands = tmdbFilm.fold(imdb.map(VoterFamily.Imdb.database -> _.value).orElse(film.item.map(VoterFamily.Wiki.database -> _)))(_ => None)
         val as     = tmdbFilm.fold(stands.fold("no film")((source, at) => s"$source $at"))(tmdbId => s"TMDB $tmdbId")
         val line   = s"catalogue id ${film.id.source}:${film.id.id}${if (film.linked) " (linked from the venue's page)" else ""} → $as via ${film.hit.via}" +
           film.hit.item.fold("")(q => s" ($q)") + s" ${facts.film.titled}"
@@ -131,7 +131,7 @@ object Catalogue {
 
   /** Could nothing corroborate what the listings' ids name ([[corroborated]]): every id they carry a feed's, no venue page
    *  to link another, no listing whose venue states a year, and no title search picking a film? */
-  private def uncorroborable(listings: Seq[Listing], stated: Seq[Listing], titlePicks: () => Set[Int]): Boolean = {
+  private def uncorroborable(listings: Seq[Listing], stated: Seq[Listing], titlePicks: () => Set[TmdbId]): Boolean = {
     val ids = listings.flatMap(_.catalogueIds).filter(CatalogueSources.mappable)
     ids.nonEmpty && ids.forall(id => !SourceReliability.linkDecides(id)) && listings.forall(_.page.isEmpty) &&
       stated.forall(listing => SourceReliability.stated(listing, Trust.Decide).year.isEmpty) && titlePicks().isEmpty
@@ -144,7 +144,7 @@ object Catalogue {
    *  pick over Reinl's 1966 one and kept; "To The Bone", whose feed links Erin Li's 2014 short, is not — the title
    *  picks Noxon's 2017 feature. The model's own lean is no corroboration: it reads the feed's facts (it leans to the
    *  short). */
-  private def corroborated(stated: Seq[Listing], facts: SourceRecord, tmdbFilm: Option[Int], titlePicks: () => Set[Int]): Boolean =
+  private def corroborated(stated: Seq[Listing], facts: SourceRecord, tmdbFilm: Option[TmdbId], titlePicks: () => Set[TmdbId]): Boolean =
     Agreement.listingVotes(stated.map(SourceReliability.stated(_, Trust.Decide)), Seq(facts)).nonEmpty || tmdbFilm.exists(titlePicks().contains)
 
   /** Do the hits name one film: at most one Wikidata item, one TMDB id and one IMDb id among them? */

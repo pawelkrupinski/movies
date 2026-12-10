@@ -1,6 +1,6 @@
 package controllers
 
-import models.{Helios, HeliosMagnolia, KinoApollo, MovieRecord, Rialto, Showtime, Source, SourceData}
+import models.{CitySlug, Helios, HeliosMagnolia, KinoApollo, MovieRecord, Rialto, Showtime, Source, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.readmodel.TestReadModel
@@ -68,8 +68,8 @@ class WebMovieMetricsSpec extends AnyFlatSpec with Matchers {
 
   "render" should "emit one HELP and TYPE header and be sorted by city slug" in {
     val out = WebMovieMetrics.render(Seq(
-      WebMovieMetrics.CityCounts("wroclaw", all = 5, tomorrow = 2),
-      WebMovieMetrics.CityCounts("krakow",  all = 3, tomorrow = 1),
+      WebMovieMetrics.CityCounts(CitySlug("wroclaw"), all = 5, tomorrow = 2),
+      WebMovieMetrics.CityCounts(CitySlug("krakow"),  all = 3, tomorrow = 1),
     ), "pl")
 
     out should include ("# TYPE kinowo_web_movies_served gauge")

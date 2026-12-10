@@ -4,7 +4,6 @@ import java.time.{LocalDate, LocalDateTime, LocalTime}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -12,7 +11,7 @@ import org.jsoup.nodes.{Element, Node, TextNode}
 import org.jsoup.select.NodeVisitor
 import services.cinemas.common.{ScrapeClock, ScrapeDates, ScraperParse}
 import services.cinemas.common.{ListingPageScraper, ScrapedSlot, SlotsToMovies}
-import tools.HttpFetch
+import tools.{HttpFetch, TimeValue}
 
 /**
  * artKino — the cinema of Regionalne Centrum Kultur Pogranicza in Krosno. Its
@@ -84,7 +83,7 @@ object ArtKinoKrosnoClient {
           val title = ScraperParse.sentenceCase(link.text.trim)
           for {
             time <- pending if title.nonEmpty
-            dt   <- Try(LocalDateTime.of(date, time)).toOption
+            dt   <- TimeValue.of(LocalDateTime.of(date, time))
           } {
             val page = Option(link.attr("abs:href")).filter(_.nonEmpty)
             slots += ScrapedSlot(title, dt, bookingUrl = page, filmUrl = page)

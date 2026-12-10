@@ -112,7 +112,7 @@
    {"object": "AtriumEastGrinstead", "displayName": "Atrium East Grinstead", "pillName": "Atrium East Grinstead", "flicks": "atrium-east-grinstead", "primary": ["spektrix", "electricbirmingham"]},
    {"object": "CapitolHorsham", "displayName": "Capitol Horsham", "pillName": "Capitol Horsham", "flicks": "capitol-horsham", "primary": ["capitolHorsham", "https://www.thecapitolhorsham.com"]},
    {"object": "CineworldCrawley", "displayName": "Cineworld Crawley", "pillName": "Cineworld Crawley", "flicks": "cineworld-crawley", "primary": ["cineworld", "x079c-cineworld-cinema-crawley"]},
-   {"object": "ConnaughtTheatreStudioWorthing", "displayName": "Connaught Theatre & Studio Worthing", "pillName": "Connaught Theatre & Studio Worthing", "flicks": "connaught-theatre-studio-worthing", "primary": ["spektrixCinema", "worthingtheatres"]},
+   {"object": "ConnaughtTheatreStudioWorthing", "displayName": "Connaught Theatre & Studio Worthing", "pillName": "Connaught Theatre & Studio Worthing", "flicks": "connaught-theatre-studio-worthing", "primary": ["spektrix", "worthingtheatres"]},
    {"object": "DomeWorthing", "displayName": "Dome Worthing", "pillName": "Dome Worthing", "flicks": "dome-worthing", "primary": ["admitOneAllFilms", "https://www.domecinema.co.uk/whatson/all"]},
    {"object": "EverymanCinemaHorsham", "displayName": "Everyman Cinema Horsham", "pillName": "Everyman Horsham", "flicks": "everyman-cinema-horsham", "primary": ["everyman", "X11LP"]},
    {"object": "OrionBurgessHill", "displayName": "Orion Burgess Hill", "pillName": "Orion Burgess Hill", "flicks": "orion-burgess-hill", "primary": ["admitOneLatinPanels", "https://orioncinema.com/whatson"]},
@@ -161,7 +161,7 @@
   ]},
   {"group": "roxburgh-ettrick-and-lauderdale", "venues": [
    {"object": "PavilionCinemaGalashiels", "displayName": "Pavilion Cinema Galashiels", "pillName": "Pavilion Galashiels", "flicks": "pavilion-galashiels", "primary": ["admitOneSchedule", "https://galashiels.merlincinemas.co.uk/"]},
-   {"object": "TowerMillHeartOfHawick", "displayName": "Tower Mill (Heart of Hawick)", "pillName": "Tower Mill (Heart of Hawick)", "flicks": "tower-mill-cinema-hawick"}
+   {"object": "TowerMillHeartOfHawick", "displayName": "Tower Mill (Heart of Hawick)", "pillName": "Tower Mill (Heart of Hawick)", "flicks": "tower-mill-cinema-hawick", "primary": ["digiticketsCinema", "https://liveborders.digitickets.co.uk", "/category/62476?branches.branchID=3567"]}
   ]},
   {"group": "essex", "venues": [
    {"object": "CenturyCinemaClacton", "displayName": "Century Cinema Clacton", "pillName": "Century Clacton", "flicks": "century-clacton", "primary": ["admitOnePanels", "https://clacton-on-sea.picturedromecinemas.co.uk/whatson"]},
@@ -253,7 +253,7 @@
    {"object": "VueCinemasPortsmouth", "displayName": "Vue Cinemas Portsmouth", "pillName": "Vue Portsmouth", "flicks": "vue-cinemas-portsmouth", "primary": ["vue", "10021"]}
   ]},
   {"group": "guernsey", "venues": [
-   {"object": "BeauSejourLeisureCentreGuernsey", "displayName": "Beau Séjour Leisure Centre, ​Guernsey", "pillName": "Beau Séjour Leisure Centre, ​Guernsey", "flicks": "beau-sejour-cinema-st-peter-port-guernsey"},
+   {"object": "BeauSejourLeisureCentreGuernsey", "displayName": "Beau Séjour Leisure Centre, ​Guernsey", "pillName": "Beau Séjour Leisure Centre, ​Guernsey", "flicks": "beau-sejour-cinema-st-peter-port-guernsey", "primary": ["stellar3Cinema", "https://sogscuba.gov.gg/stellar3", "Beau Cinema"]},
    {"object": "TheMallardCinemaGuernsey", "displayName": "The Mallard Cinema, Guernsey", "pillName": "The Mallard , Guernsey", "flicks": "the-mallard-cinema-guernsey", "primary": ["admitOneTimes", "https://mallardcinema.admit-one.co.uk/whatson/all"]}
   ]},
   {"group": "leicestershire", "venues": [
@@ -512,7 +512,7 @@
   {"group": "norwich", "venues": [
    {"object": "ArcCinemaGreatYarmouth", "displayName": "Arc Cinema Great Yarmouth", "pillName": "Arc Great Yarmouth", "flicks": "arc-cinema-at-the-royalty-great-yarmouth", "primary": ["admitOnePanels", "https://greatyarmouth.arccinema.co.uk/"]},
    {"object": "CentralCinemaFakenham", "displayName": "Central Cinema Fakenham", "pillName": "Central Fakenham", "flicks": "central-fakenham", "primary": ["cinesync", "https://www.fakenhamcinema.co.uk"]},
-   {"object": "CornExchangeCinemaKingSLynn", "displayName": "Corn Exchange Cinema King's Lynn", "pillName": "Corn Exchange King's Lynn", "flicks": "corn-exchange-cinema-king-s-lynn"},
+   {"object": "CornExchangeCinemaKingSLynn", "displayName": "Corn Exchange Cinema King's Lynn", "pillName": "Corn Exchange King's Lynn", "flicks": "corn-exchange-cinema-king-s-lynn", "primary": ["kingsLynnCornExchange", "https://kingslynncornexchange.co.uk"]},
    {"object": "EastCoastCinemaLowestoft", "displayName": "East Coast Cinema Lowestoft", "pillName": "East Coast Lowestoft", "flicks": "east-coast-cinema-lowestoft", "primary": ["jacroSite", "https://eastcoastcinema.co.uk"]},
    {"object": "LittleTheatreSheringham", "displayName": "Little Theatre Sheringham", "pillName": "Little Theatre Sheringham", "flicks": "little-theatre-sheringham", "primary": ["ticketsolve", "sheringhamlittletheatre"]},
    {"object": "MajesticKingSLynn", "displayName": "Majestic King's Lynn", "pillName": "Majestic King's Lynn", "flicks": "majestic-king-s-lynn", "primary": ["admitOneAllFilms", "https://www.majestic-cinema.co.uk/whatson/all"]},
@@ -603,7 +603,7 @@
    {"object": "EdenCourtTheatreInverness", "displayName": "Eden Court Theatre Inverness", "pillName": "Eden Court Theatre Inverness", "flicks": "eden-court-theatre-inverness"},
    {"object": "HighlandCinemaFortWilliam", "displayName": "Highland Cinema Fort William", "pillName": "Highland Fort William", "flicks": "highland-cinema-fort-william", "primary": ["indy", "25", "https://tickets.highlandcinema.co.uk"]},
    {"object": "LASPortRighArosCinemaPortree", "displayName": "LAS Port Righ (Aros Cinema Portree)", "pillName": "LAS Port Righ (Aros Portree)", "flicks": "aros-portree", "primary": ["indy", "26", "https://tickets.lasportrigh.co.uk"]},
-   {"object": "MareelLerwickShetlandIslands", "displayName": "Mareel Lerwick, Shetland Islands", "pillName": "Mareel Lerwick, Shetland Islands", "flicks": "mareel-lerwick-shetland-islands", "primary": ["mareelLerwick", "https://tickets.shetlandarts.org"]},
+   {"object": "MareelLerwickShetlandIslands", "displayName": "Mareel Lerwick, Shetland Islands", "pillName": "Mareel Lerwick, Shetland Islands", "flicks": "mareel-lerwick-shetland-islands", "primary": ["monadBoxOffice", "https://tickets.shetlandarts.org", "/sales/categories/film"]},
    {"object": "MerlinCinemaThurso", "displayName": "Merlin Cinema Thurso", "pillName": "Merlin Thurso", "flicks": "merlin-thurso", "primary": ["admitOneSchedule", "https://thurso.merlincinemas.co.uk/"]},
    {"object": "PhoenixKirkwallOkneyIslands", "displayName": "Phoenix Kirkwall, Okney Islands", "pillName": "Phoenix Kirkwall, Okney Islands", "flicks": "phoenix-kirkwall-okney-islands", "primary": ["pickaquoyKirkwall", "https://www.pickaquoy.co.uk"]},
    {"object": "SpeyValleyCinemaAviemore", "displayName": "Spey Valley Cinema Aviemore", "pillName": "Spey Valley Aviemore", "flicks": "spey-valley-aviemore"},
@@ -717,7 +717,6 @@
    {"object": "VueCinemasNorthampton", "displayName": "Vue Cinemas Northampton", "pillName": "Vue Northampton", "flicks": "vue-cinemas-northampton", "primary": ["vue", "10005"]}
   ]},
   {"group": "central-scotland", "venues": [
-   {"object": "ChalmersAlloaCinema", "displayName": "Chalmers Alloa Cinema", "pillName": "Chalmers Alloa", "flicks": "chalmers-alloa-cinema"},
    {"object": "CineworldFalkirk", "displayName": "Cineworld Falkirk", "pillName": "Cineworld Falkirk", "flicks": "cineworld-falkirk", "primary": ["cineworld", "x06xa-cineworld-cinema-falkirk"]},
    {"object": "HippodromeBoNess", "displayName": "Hippodrome Bo'ness", "pillName": "Hippodrome Bo'ness", "flicks": "hippodrome-bo-ness", "primary": ["spektrix", "falkirkcommunitytrust", "Hippodrome"]},
    {"object": "MacrobertArtCentreStirling", "displayName": "Macrobert Art Centre Stirling", "pillName": "Macrobert Art Centre Stirling", "flicks": "macrobert-art-centre-stirling", "primary": ["spektrix", "macrobert"]},
@@ -854,7 +853,7 @@
   ]},
   {"group": "fife", "venues": [
    {"object": "AdamSmithTheatreKirkcaldy", "displayName": "Adam Smith Theatre Kirkcaldy", "pillName": "Adam Smith Theatre Kirkcaldy", "flicks": "adam-smith-theatre-kirkcaldy", "primary": ["spektrix", "onfife", "Adam Smith Theatre"]},
-   {"object": "KinoGlenrothes", "displayName": "Kino Glenrothes", "pillName": "Kino Glenrothes", "flicks": "kino-glenrothes"},
+   {"object": "KinoGlenrothes", "displayName": "Kino Glenrothes", "pillName": "Kino Glenrothes", "flicks": "kino-glenrothes", "primary": ["veeziSessions", "https://ticketing.eu.veezi.com", "v4aqhfweg8a2b2d6wkn88y3a6g"]},
    {"object": "OdeonCinemaDunfermline", "displayName": "Odeon Cinema Dunfermline", "pillName": "Odeon Dunfermline", "flicks": "odeon-cinema-dunfermline", "primary": ["odeon", "508"]}
   ]},
   {"group": "north-yorkshire", "venues": [
@@ -939,7 +938,7 @@
   ]},
   {"group": "berkshire", "venues": [
    {"object": "CineworldBracknell", "displayName": "Cineworld Bracknell", "pillName": "Cineworld Bracknell", "flicks": "cineworld-bracknell", "primary": ["cineworld", "x104v-cineworld-cinema-bracknell"]},
-   {"object": "CornExchangeNewburyScreenOne", "displayName": "Corn Exchange Newbury (Screen One)", "pillName": "Corn Exchange Newbury (Screen One)", "flicks": "screen-one-newbury", "primary": ["spektrixCinema", "newburycornexchange"]},
+   {"object": "CornExchangeNewburyScreenOne", "displayName": "Corn Exchange Newbury (Screen One)", "pillName": "Corn Exchange Newbury (Screen One)", "flicks": "screen-one-newbury", "primary": ["spektrix", "newburycornexchange"]},
    {"object": "EverymanCinemaWokingham", "displayName": "Everyman Cinema Wokingham", "pillName": "Everyman Wokingham", "flicks": "everyman-cinema-wokingham", "primary": ["everyman", "X11NV"]},
    {"object": "OdeonLuxeMaidenhead", "displayName": "Odeon Luxe Maidenhead", "pillName": "Odeon Luxe Maidenhead", "flicks": "odeon-cinema-luxe-maidenhead", "primary": ["odeon", "962"]},
    {"object": "ReadingBiscuitFactory", "displayName": "Reading Biscuit Factory", "pillName": "Reading Biscuit Factory", "flicks": "reading-biscuit-factory", "primary": ["indy", "89", "https://www.readingbiscuitfactory.co.uk"]},
@@ -954,7 +953,7 @@
    {"object": "CineworldAldershot", "displayName": "Cineworld Aldershot", "pillName": "Cineworld Aldershot", "flicks": "cineworld-aldershot", "primary": ["cineworld", "x0njx-cineworld-cinema-aldershot"]},
    {"object": "EverymanCinemaOxted", "displayName": "Everyman Cinema Oxted", "pillName": "Everyman Oxted", "flicks": "everyman-cinema-oxted", "primary": ["everyman", "X070Y"]},
    {"object": "EverymanCinemaReigate", "displayName": "Everyman Cinema Reigate", "pillName": "Everyman Reigate", "flicks": "everyman-cinema-reigate", "primary": ["everyman", "X070X"]},
-   {"object": "HaslemereHallCinema", "displayName": "Haslemere Hall Cinema", "pillName": "Haslemere Hall", "flicks": "haslemere-hall-cinema"},
+   {"object": "HaslemereHallCinema", "displayName": "Haslemere Hall Cinema", "pillName": "Haslemere Hall", "flicks": "haslemere-hall-cinema", "primary": ["monadBoxOffice", "https://www.haslemerehall.co.uk", "/sales/genres/cinema"]},
    {"object": "OdeonCinemaGuildford", "displayName": "Odeon Cinema Guildford", "pillName": "Odeon Guildford", "flicks": "odeon-cinema-guildford", "primary": ["odeon", "510"]},
    {"object": "ReelCinemasFarnham", "displayName": "Reel Cinemas Farnham", "pillName": "Reel Farnham", "flicks": "reel-cinemas-farnham", "primary": ["reelJacro", "https://reelcinemas.co.uk/farnham-surrey"]},
    {"object": "TheLightRedhill", "displayName": "The Light Redhill", "pillName": "The Light Redhill", "flicks": "the-light-redhill", "primary": ["glitterfish", "https://redhill.thelight.co.uk"]},

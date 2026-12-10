@@ -74,7 +74,7 @@ class McswElektrowniaCinemaClient(
     // Group by normalised title and merge showtimes across days.
     SlotsToMovies.fold(slots, _.normTitle, s => Showtime(s.dateTime, Some(BookingBase + s.eventPath), format = s.parts.format)) {
       (_, group, showtimes) =>
-        val head = group.head
+        val head = group.first
         CinemaMovie(
           movie     = Movie(head.displayTitle, releaseYear = head.parts.year, countries = head.parts.countries,
             genres = head.parts.genres),
@@ -159,7 +159,7 @@ object McswElektrowniaCinemaClient {
     }
     val (title, fromDash) = dashed.getOrElse(head.trim -> Nil)
     val pieces = fromDash ++ rest.flatMap(_.split("/")).flatMap(piece(_).getOrElse(Nil))
-    val version = code.flatMap(m => Option(m.group(2)).orElse(Option(m.group(5)))).flatMap(l => VersionOf.get(l.head))
+    val version = code.flatMap(m => Option(m.group(2)).orElse(Option(m.group(5)))).flatMap(l => l.headOption.flatMap(VersionOf.get))
     val dim     = code.flatMap(m => Option(m.group(3)).orElse(Option(m.group(4))))
     TitleParts(
       title     = title,
@@ -198,11 +198,7 @@ object McswElektrowniaCinemaClient {
           val timeOpt  = ScrapeClock.parseHHmm(timeStr)
           val path     = anchor.attr("href").trim
           val key      = (path, timeStr)
-          if (timeOpt.isEmpty || !seenKeys.add(key)) Nil
-          else {
-            val dateTime = LocalDateTime.of(date, timeOpt.get)
-            Seq(RawSlot(displayTitle, parts, normTitle, posterUrl, dateTime, path))
-          }
+          timeOpt.filter(_ => seenKeys.add(key)).toSeq.map(time => RawSlot(displayTitle, parts, normTitle, posterUrl, LocalDateTime.of(date, time), path))
         }
       }
     }

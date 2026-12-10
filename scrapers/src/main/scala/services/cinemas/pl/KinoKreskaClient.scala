@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.{LocalDate, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -12,7 +11,7 @@ import play.api.libs.json.JsObject
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeImages, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, SlotsToMovies, VenueCredits}
 import services.titles.FormatTags
-import tools.{HttpFetch, HttpRead, ReadOutcome}
+import tools.{HttpFetch, HttpRead, ReadOutcome, TimeValue}
 
 /**
  * Kino Kreska — the cinema run by Studio Filmów Rysunkowych in Bielsko-Biała.
@@ -101,7 +100,7 @@ object KinoKreskaClient {
         timeStr <- timeDivs.headOption.map(_.text.trim)
         dateStr <- timeDivs.drop(1).headOption.map(_.text.trim)
         time    <- ScrapeClock.parseHHmm(timeStr)
-        date    <- Try(LocalDate.parse(dateStr)).toOption
+        date    <- TimeValue.of(LocalDate.parse(dateStr))
         titleEl <- Option(li.selectFirst("a.std-link.std-link--hudge"))
         title    = titleEl.text.trim if title.nonEmpty
       } yield RawSlot(

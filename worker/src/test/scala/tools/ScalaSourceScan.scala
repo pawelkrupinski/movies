@@ -87,6 +87,9 @@ object ScalaSourceScan {
     if (lines.isEmpty) Nil
     else { val raw = read(p).linesIterator.toIndexedSeq; lines.map(n => s"$p:$n: ${raw(n - 1).trim}") }
 
+  /** The comment-free code of every file under `roots`, its runnable programs aside. */
+  def specCode(roots: SourceTrees): Seq[(Path, String)] = scalaFiles(roots).filterNot(isProgram).map(p => p -> codeOf(p))
+
   /** The lines `lines` flags in `sources` (each file's path and comment-free code), quoted, but in no file `allow` lists. */
   def offenders(sources: Seq[(Path, String)], lines: String => Seq[Int], allow: Map[String, String]): Seq[String] =
     sources.filterNot { case (p, _) => allow.contains(p.toString) }.flatMap { case (p, src) => quoted(p, lines(src)) }

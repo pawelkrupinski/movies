@@ -23,7 +23,7 @@ reuse_push() {
   local range=$1; shift
   (cd "$grepo" && all_green env PREPUSH_NO_REUSE= PREPUSH_REUSE_DIR="$reuse/cache" PREPUSH_SKIP="${pathchecks/scripttests/}" \
     STUB_RUNS="$reuse/runs" PREPUSH_FLOOR_BASH="$gate/no-such-bash" "$@" \
-    bash "${HOOK:-$REPO_ROOT/scripts/hooks/pre-push}" --range "$range" >/dev/null 2>"$gate/err"); echo "$? $(cat "$reuse/runs" 2>/dev/null | wc -l | tr -d ' ')"; }
+    "${HOOK:-$REPO_ROOT/scripts/hooks/pre-push}" --range "$range" >/dev/null 2>"$gate/err"); echo "$? $(cat "$reuse/runs" 2>/dev/null | wc -l | tr -d ' ')"; }
 check "a first push runs the checks" "0 1" "$(reuse_push "$rbase..$rhead")"
 check "the same push again reuses the pass: nothing runs, said once" "0 1 1" \
   "$(reuse_push "$rbase..$rhead") $(grep -c 'reused, not run again' "$gate/err")"
@@ -43,7 +43,7 @@ check "another PREPUSH_SKIP runs everything" "0 7" "$(reuse_push "$rbase..$docs_
 # with PREPUSH_REUSE_FAST=1 (agentctl's batch push) of that tree on that base reuses its pass after the gate
 fast_head="$(commit_paths "a batch of script changes" -- scripts/z.sh)"
 fast_run() { (cd "$grepo" && env PREPUSH_NO_REUSE= PREPUSH_REUSE_DIR="$reuse/cache" PREPUSH_SKIP="${pathchecks/scripttests/}" \
-  STUB_RUNS="$reuse/runs" GH_IMC="[$red]" bash "$REPO_ROOT/scripts/hooks/pre-push" --fast-only "$rbase..$fast_head" >/dev/null 2>"$gate/err")
+  STUB_RUNS="$reuse/runs" GH_IMC="[$red]" "$REPO_ROOT/scripts/hooks/pre-push" --fast-only "$rbase..$fast_head" >/dev/null 2>"$gate/err")
   echo "$? $(cat "$reuse/runs" 2>/dev/null | wc -l | tr -d ' ')"; }
 check "--fast-only judges no red gate and runs no path check but sbt (scripttests not run)" "0 7 1" \
   "$(fast_run) $(grep -c 'fast-only: the red gate is not judged' "$gate/err")"
@@ -53,7 +53,7 @@ mkdir -p "$reuse/sc"
 printf '#!/bin/sh\nfor a; do f=$a; done\ngrep -q BAD "$f" && echo "$f:1:1: warning: stub [SC0000]"\nexit 0\n' > "$reuse/sc/shellcheck"
 chmod +x "$reuse/sc/shellcheck"
 fast_lint() { (cd "$grepo" && env PREPUSH_NO_REUSE=1 PREPUSH_SKIP="${pathchecks/shellcheck/}" PATH="$reuse/sc:$PATH" \
-  STUB_RUNS="$reuse/lint-runs" GH_IMC="[$red]" bash "$REPO_ROOT/scripts/hooks/pre-push" --fast-only "$rbase..$1" >/dev/null 2>"$gate/err"); echo "$? $(grep -c 'shellcheck warnings 0 → 1' "$gate/err")"; }
+  STUB_RUNS="$reuse/lint-runs" GH_IMC="[$red]" "$REPO_ROOT/scripts/hooks/pre-push" --fast-only "$rbase..$1" >/dev/null 2>"$gate/err"); echo "$? $(grep -c 'shellcheck warnings 0 → 1' "$gate/err")"; }
 check "--fast-only shellchecks the scripts the batch touches: a warning it adds fails the batch" "1 1" \
   "$(printf '#!/bin/sh\necho BAD\n' > "$grepo/scripts/bad.sh"; scratch_git "$grepo" add scripts/bad.sh
      scratch_git "$grepo" commit -qm "a script with a warning"; fast_lint "$(scratch_git "$grepo" rev-parse HEAD)")"
@@ -137,7 +137,7 @@ greens() { GH_MAIN="[$green]" GH_IMC="[$green]" GH_REC="[$green]" "$@"; }
 check "a dry run of or/main..HEAD runs the checks" "0 13" "$(greens reuse_push "or/main..$checkfirst")"
 out="$(cd "$grepo" && printf 'refs/heads/main %s refs/heads/main %s\n' "$checkfirst" "$rbase" \
         | greens env PREPUSH_NO_REUSE= PREPUSH_REUSE_DIR="$reuse/cache" PREPUSH_SKIP="${pathchecks/scripttests/}" \
-          STUB_RUNS="$reuse/runs" PREPUSH_FLOOR_BASH="$gate/no-such-bash" bash "$REPO_ROOT/scripts/hooks/pre-push" or "$ghremote" 2>&1)"; code=$?
+          STUB_RUNS="$reuse/runs" PREPUSH_FLOOR_BASH="$gate/no-such-bash" "$REPO_ROOT/scripts/hooks/pre-push" or "$ghremote" 2>&1)"; code=$?
 check "...and the push to or that follows reuses that pass: nothing runs again" "0 13 1" \
   "$code $(cat "$reuse/runs" | wc -l | tr -d ' ') $(printf '%s\n' "$out" | grep -c 'reused, not run again')"
 # A hook that ran long says the connection git opened before it may be gone, and how to re-push cheaply; a quick one,
@@ -145,7 +145,7 @@ check "...and the push to or that follows reuses that pass: nothing runs again" 
 long_push() { # <threshold seconds> <local sha> -> the warning's count
   (cd "$grepo" && printf 'refs/heads/main %s refs/heads/main %s\n' "$2" "$rbase" \
     | greens env PREPUSH_LONG_SECONDS="$1" PREPUSH_SKIP="${pathchecks/scripttests/}" STUB_RUNS="$reuse/runs" \
-      PREPUSH_FLOOR_BASH="$gate/no-such-bash" bash "$REPO_ROOT/scripts/hooks/pre-push" or "$ghremote" 2>&1) \
+      PREPUSH_FLOOR_BASH="$gate/no-such-bash" "$REPO_ROOT/scripts/hooks/pre-push" or "$ghremote" 2>&1) \
     | grep -c 'with the push.s connection open .*run the same git push again.*scripts/hooks/pre-push --range or/main..HEAD'; }
 check "a push whose hook ran past PREPUSH_LONG_SECONDS says to re-push, and to check first next time" "1" "$(long_push 0 "$checkfirst")"
 check "...a quick one does not" "0" "$(long_push 3600 "$checkfirst")"
@@ -171,7 +171,7 @@ jdup="$(scratch_git "$grepo" commit -qam "the batch's rebase keeps both members'
 fast_judge() { # <range> [<env>...] -> "<exit> <lint runs>"; the lint's arguments in $gate/lint-args
   local range=$1; shift
   (cd "$grepo" && env PREPUSH_NO_REUSE= PREPUSH_REUSE_DIR="$reuse/cache" PREPUSH_SKIP="${pathchecks/judgements/}" \
-    STUB_LINT_ARGS="$gate/lint-args" GH_IMC="[$red]" "$@" bash "$REPO_ROOT/scripts/hooks/pre-push" --fast-only "$range" \
+    STUB_LINT_ARGS="$gate/lint-args" GH_IMC="[$red]" "$@" "$REPO_ROOT/scripts/hooks/pre-push" --fast-only "$range" \
     >/dev/null 2>"$gate/err"); echo "$? $(cat "$gate/lint-args" 2>/dev/null | wc -l | tr -d ' ')"; }
 check "--fast-only lints a union-merged file the batch touches: a second row its rebase kept fails the batch" "1 1" \
   "$(fast_judge "$jbase..$jdup")"
@@ -183,7 +183,7 @@ jfixed="$(scratch_git "$grepo" reset -q --hard "$jbase" && printf 'uk\tLowther\t
 check "...a sound batch passes it" "0 2" "$(fast_judge "$jbase..$jfixed")"
 check "...and the batch push with PREPUSH_REUSE_FAST=1 reuses that pass (the same selection keys it)" "0 2 1" \
   "$(cd "$grepo" && all_green env PREPUSH_NO_REUSE= PREPUSH_REUSE_DIR="$reuse/cache" PREPUSH_SKIP="${pathchecks/judgements/}" \
-       STUB_LINT_ARGS="$gate/lint-args" PREPUSH_REUSE_FAST=1 bash "$REPO_ROOT/scripts/hooks/pre-push" --range "$jbase..$jfixed" \
+       STUB_LINT_ARGS="$gate/lint-args" PREPUSH_REUSE_FAST=1 "$REPO_ROOT/scripts/hooks/pre-push" --range "$jbase..$jfixed" \
        >/dev/null 2>"$gate/err"; echo "$? $(wc -l < "$gate/lint-args" | tr -d ' ') $(grep -c "the waiting batch's fast check passed" "$gate/err")")"
 rm -rf "$gate"
 

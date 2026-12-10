@@ -142,8 +142,11 @@ object ProdCoverage {
       .sortBy(_.id)
   }
 
-  /** Whether the model took a film's TMDB id `tmdbId`, given its decisions at the film's listings it holds: unknown
+  /** Whether the model took a film's TMDB id `tmdbId`, given its decisions at the film's listings it holds: not recorded
    *  without an id or without a decision the model holds. */
-  def modelTookOf(tmdbId: Option[Int], decided: Seq[Option[Int]]): Option[Boolean] =
-    tmdbId.filter(_ => decided.nonEmpty).map(id => decided.contains(Some(id)))
+  def modelTookOf(tmdbId: Option[Int], decided: Seq[Option[Int]]): ProdFilm.ModelTake = tmdbId.filter(_ => decided.nonEmpty) match {
+    case Some(id) if decided.contains(Some(id)) => ProdFilm.ModelTake.NamedByModel
+    case Some(_)                                => ProdFilm.ModelTake.TakenPastModel
+    case None                                   => ProdFilm.ModelTake.NotRecorded
+  }
 }

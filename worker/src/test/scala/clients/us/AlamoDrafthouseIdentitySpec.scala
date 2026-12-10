@@ -6,7 +6,7 @@ import models.{CinemaMovie, UsRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.us.AlamoDrafthouseClient
+import services.cinemas.us.{AlamoDrafthouseClient, AlamoVenueSlug}
 import services.identity.measures.Listing
 import services.identity.vocabulary.CatalogueId
 
@@ -25,7 +25,7 @@ class AlamoDrafthouseIdentitySpec extends AnyFlatSpec with Matchers with OptionV
 
   private def client = {
     val fixtures = new FakeHttpFetch("alamo-drafthouse")
-    new AlamoDrafthouseClient(fixtures, fixtures, "lakeline", Lakeline, today = Today)
+    new AlamoDrafthouseClient(fixtures, fixtures, AlamoVenueSlug("lakeline"), Lakeline, today = Today)
   }
 
   private def listing(title: String, slug: String): Listing = Listing.of(Lakeline,

@@ -1,9 +1,8 @@
 package services.enrichment.scraping
 
-import scala.util.Try
 
-import play.api.libs.json.{JsValue, Json}
-import tools.{HtmlScripts, JsonScalars}
+import play.api.libs.json.JsValue
+import tools.{HtmlScripts, JsonScalars, JsonText}
 
 /**
  * Extract the Tomatometer (critics) percentage from RT's `media-scorecard-json`
@@ -28,7 +27,7 @@ object RottenTomatoesScorecard {
   def criticsScore(html: String): Option[Int] =
     blocks(html).iterator
       .flatMap { raw =>
-        Try(Json.parse(raw)).toOption.toSeq.flatMap { js =>
+        JsonText.parsed(raw).toSeq.flatMap { js =>
           (js \ "criticsScore" \ "score").asOpt[JsValue].flatMap(JsonScalars.intValue)
         }
       }

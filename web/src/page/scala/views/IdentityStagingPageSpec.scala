@@ -1,14 +1,14 @@
 package views
 
+import models.TmdbId
 import com.sun.net.httpserver.HttpExchange
 import controllers.IdentityStagingController
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.Helpers.{contentAsString, defaultAwaitTimeout, status}
 import play.api.test.{FakeRequest, Helpers}
 import services.identity.staging.{IdentityStaging, InMemoryStagingDocuments, StagedCluster, StagedFact, StagedListing, StagedNode, StagedQuestion, StagedTake, StagingBeat}
-import tools.{CdpPage, Chrome, MutableClock, TestHttpServer}
+import tools.{CdpPage, MutableClock, ServedPageSuite, TestHttpServer}
 
 import java.nio.charset.StandardCharsets
 import java.time.Instant
@@ -20,10 +20,10 @@ import java.time.Instant
  *
  * Skips gracefully when Chrome isn't installed, same as the other PageTest specs.
  */
-class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.SuiteConfiguration {
+class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with ServedPageSuite {
 
   private val clock   = new MutableClock(Instant.parse("2026-10-24T12:00:00Z"))
-  private val staging = new IdentityStaging(new InMemoryStagingDocuments, clock)
+  private val staging = new IdentityStaging(new InMemoryStagingDocuments)
   private val controller = new IdentityStagingController(Helpers.stubControllerComponents(), play.api.Mode.Dev, Seq(staging),
     models.Country.Poland, clock, pollMillis = 100)
   private def admin(path: String) = FakeRequest("GET", path)
@@ -51,25 +51,11 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAf
     true
   }
 
-  private var chrome: Option[Chrome] = None
-  private var server: TestHttpServer = _
+  protected def servePages(): TestHttpServer = new TestHttpServer(
+    { case "/debug/identity/staging" => contentAsString(controller.index(admin("/debug/identity/staging"))) },
+    dynamicRoute = data)
 
-  override def beforeAll(): Unit = {
-    chrome = Chrome.tryStart(harness.cdpBrowserBinary)
-    if (chrome.nonEmpty) server = new TestHttpServer(
-      { case "/debug/identity/staging" => contentAsString(controller.index(admin("/debug/identity/staging"))) },
-      dynamicRoute = data)
-  }
-
-  override def afterAll(): Unit = {
-    if (server != null) server.close()
-    chrome.foreach(_.close())
-  }
-
-  private def onPage(body: CdpPage => Any): Unit = chrome match {
-    case Some(c) => c.openPage(server.baseUrl + "/debug/identity/staging")(body)
-    case None    => cancel("Chrome not installed — skipping /debug/identity/staging page test")
-  }
+  private def onPage(body: CdpPage => Any): Unit = openPage("/debug/identity/staging")(body)
 
   "the staging page" should "show every country at once, open a cluster onto its questions, and follow the next publish live" in {
     staging.publish("pl", Seq(diuna), Nil, beat(1))
@@ -99,7 +85,7 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAf
   // resolver's last explanation line names its cluster's first listing by the key's case-class text.
   it should "name a listing key's fields one per line where a why line ends with one" in {
     val page = "https://southseacinema.savoysystems.co.uk/SouthseaCinema.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_687.TcsWebTab_688.TcsProgramme_174366"
-    val take = StagedTake(Some(1), Some("Legend"), "OwnMatch", 0.9, explanation = Seq("own match 1 at 90.0%",
+    val take = StagedTake(Some(TmdbId(1)), Some("Legend"), "OwnMatch", 0.9, explanation = Seq("own match 1 at 90.0%",
       s"node Native(Southsea Cinema & Arts Centre,$page,Legend)", "node Published(Kino Muza,Belle, the film,Some(2013),List(Amma Asante))"))
     staging.publish("es", Nil, Nil, beat(0), resolved = Seq(cluster("k1", "Southsea Cinema & Arts Centre", "Legend", Nil, resolvedAt = Some(clock.millis()))
       .copy(take = take, resolution = Some(StagedCluster.Decided))), keptFor = java.time.Duration.ofDays(7))
@@ -122,7 +108,7 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAf
   }
 
   it should "show why a decided cluster was matched, and no question counts when it asked none" in {
-    val take = StagedTake(Some(1234), Some("Groundswell"), "OwnMatch", 0.96,
+    val take = StagedTake(Some(TmdbId(1234)), Some("Groundswell"), "OwnMatch", 0.96,
       explanation = Seq("Ojai Playhouse/Groundswell: best tmdb 1234 at 96.0%", "kept apart: tmdb 99 (year 1987)", "… and 3 more"))
     staging.publish("us", Nil, Nil, beat(0), resolved = Seq(cluster("c1", "Ojai Playhouse", "Groundswell", Nil, resolvedAt = Some(clock.millis()))
       .copy(take = take, resolution = Some(StagedCluster.Decided))), keptFor = java.time.Duration.ofDays(7))
@@ -141,7 +127,7 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAf
   // The US saw "settled · Royal Ballet & Opera 2026/27: Swan Lake · Broadcast 91%" and nothing before it: the take's
   // unshrinkable line took the whole row, squeezing the listing's title to nothing.
   it should "keep a resolved row's listing in view beside a long take, and name a row with no listing by its take" in {
-    val take = StagedTake(Some(1702782), Some("Royal Ballet & Opera 2026/27: Swan Lake"), "Broadcast", 0.91)
+    val take = StagedTake(Some(TmdbId(1702782)), Some("Royal Ballet & Opera 2026/27: Swan Lake"), "Broadcast", 0.91)
     val swan = cluster("d1", "Galaxy Theatres Gig Harbour", "Royal Ballet: Swan Lake", Nil, resolvedAt = Some(clock.millis()))
       .copy(take = take, listingCount = 2)
     staging.publish("es", Nil, Nil, beat(0), resolved = Seq(swan, swan.copy(key = "d2", listings = Nil, listingCount = 0)),
@@ -161,12 +147,12 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAf
     val listing = StagedListing("Kino Amok", "Belle", facts("year" -> "2021", "directors" -> "Mamoru Hosoda", "poster" -> "https://kino.example/belle.jpg"),
       formerly = facts("year" -> "2021", "poster" -> "https://kino.example/belle.jpg"))
     val other   = StagedListing("Rialto", "Belle", facts("year" -> "2021"))
-    val before  = StagedTake(Some(1), Some("Belle"), "OwnMatch", 0.71, filmFacts = facts("tmdb" -> "1", "year" -> "2013", "directors" -> "Amma Asante"),
+    val before  = StagedTake(Some(TmdbId(1)), Some("Belle"), "OwnMatch", 0.71, filmFacts = facts("tmdb" -> "1", "year" -> "2013", "directors" -> "Amma Asante"),
       nodes = Seq(StagedNode("Kino Amok", "Belle", facts("decided by" -> "resolver:title", "score" -> "71.0%", "measure year.gap" -> "8"))))
-    val after   = StagedTake(Some(2), Some("Belle"), "Agreed", 0.92, filmFacts = facts("tmdb" -> "2", "year" -> "2021", "directors" -> "Mamoru Hosoda"),
+    val after   = StagedTake(Some(TmdbId(2)), Some("Belle"), "Agreed", 0.92, filmFacts = facts("tmdb" -> "2", "year" -> "2021", "directors" -> "Mamoru Hosoda"),
       nodes = Seq(StagedNode("Kino Amok", "Belle", facts("decided by" -> "agreement:director", "score" -> "92.0%", "measure year.gap" -> "0"))))
     val moved   = cluster("f1@4/changed/1", "Kino Amok", "Belle", Nil, resolvedAt = Some(clock.millis()))
-      .copy(listings = Seq(listing, other), listingCount = 2, take = after, resolution = Some(StagedCluster.Changed), was = Some(1), before = Some(before),
+      .copy(listings = Seq(listing, other), listingCount = 2, take = after, resolution = Some(StagedCluster.Changed), was = Some(TmdbId(1)), before = Some(before),
         trigger = Some("scrape"))
     staging.publish("pl", Nil, Nil, beat(0), resolved = Seq(moved), keptFor = java.time.Duration.ofDays(7))
     onPage { page =>
@@ -194,13 +180,13 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAf
   }
 
   it should "list only the picked types, each saying on hover what it means, and say what a moved take was before and why, beside what it is now and why" in {
-    val before = StagedTake(Some(1), Some("Belle (2013)"), "OwnMatch", 0.71,
+    val before = StagedTake(Some(TmdbId(1)), Some("Belle (2013)"), "OwnMatch", 0.71,
       explanation = Seq("best tmdb 1 at 71.0%", "decided by resolver:title-year", "runner-up then: tmdb 2 Belle (2021) — the film taken now"))
-    val after  = StagedTake(Some(2), Some("Belle (2021)"), "Agreed", 0.92, explanation = Seq("agreed: imdb, wiki name tmdb 2"))
+    val after  = StagedTake(Some(TmdbId(2)), Some("Belle (2021)"), "Agreed", 0.92, explanation = Seq("agreed: imdb, wiki name tmdb 2"))
     val moved  = cluster("e1@3/changed/1", "Kino Amok", "Belle", Nil, resolvedAt = Some(clock.millis()))
-      .copy(take = after, resolution = Some(StagedCluster.Changed), was = Some(1), before = Some(before))
+      .copy(take = after, resolution = Some(StagedCluster.Changed), was = Some(TmdbId(1)), before = Some(before))
     val decided = cluster("e2@3/decided", "Babylon", "Oppenheimer", Nil, resolvedAt = Some(clock.millis()))
-      .copy(take = StagedTake(Some(872585), Some("Oppenheimer"), "OwnMatch", 0.97), resolution = Some(StagedCluster.Decided))
+      .copy(take = StagedTake(Some(TmdbId(872585)), Some("Oppenheimer"), "OwnMatch", 0.97), resolution = Some(StagedCluster.Decided))
     staging.publish("de", Seq(cluster("e3", "Babylon", "Der Pate", Seq(question("imdb|title|Der Pate", StagedQuestion.NotAttempted)))), Nil,
       beat(1), resolved = Seq(moved, decided), keptFor = java.time.Duration.ofDays(7))
     onPage { page =>
@@ -296,7 +282,7 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAf
     val line = "'Ladies Night - Przepis na święta' [2026] {Magdalena Nieć} ×23: own match 1601776 at 94.6% by favoured-calibrated " +
       "(venues.corroborating=29(+5.06) director=same_person(+4.22) search.rank=1(+3.48) year.delta=0(+3.40) popularity.log2=-1(-2.04))"
     val page = "https://kino.example/ladies-night"
-    val take = StagedTake(Some(1601776), Some("Ladies Night"), "OwnMatch", 0.946, explanation = Seq(line),
+    val take = StagedTake(Some(TmdbId(1601776)), Some("Ladies Night"), "OwnMatch", 0.946, explanation = Seq(line),
       filmFacts = Seq(StagedFact("tmdb", "1601776"), StagedFact("imdb", "tt3456789")))
     val ladies = cluster("l1", "Kino Muza", "Ladies Night - Przepis na święta",
       Seq(question("imdb|record|tt3456789", StagedQuestion.Answered), question("filmweb|title|Ladies Night", StagedQuestion.Answered)),
@@ -326,9 +312,9 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAf
 
   it should "list only the rows whose title, or a spelling of it, holds what the search box says, as the city page searches" in {
     val leviathan = cluster("q1", "Kino Muza", "Lewiatan", Nil, resolvedAt = Some(clock.millis())).copy(resolution = Some(StagedCluster.Decided),
-      take = StagedTake(Some(265180), Some("Leviathan"), "OwnMatch", 0.9, filmFacts = Seq(StagedFact("original title", "Левиафан"))))
+      take = StagedTake(Some(TmdbId(265180)), Some("Leviathan"), "OwnMatch", 0.9, filmFacts = Seq(StagedFact("original title", "Левиафан"))))
     val amelie = cluster("q2", "Kino Muza", "Amelia", Nil, resolvedAt = Some(clock.millis())).copy(resolution = Some(StagedCluster.Decided),
-      take = StagedTake(Some(194), Some("Amélie"), "OwnMatch", 0.9, filmFacts = Seq(StagedFact("original title", "Le Fabuleux Destin d'Amélie Poulain"))))
+      take = StagedTake(Some(TmdbId(194)), Some("Amélie"), "OwnMatch", 0.9, filmFacts = Seq(StagedFact("original title", "Le Fabuleux Destin d'Amélie Poulain"))))
     staging.publish("es", Nil, Nil, beat(0), resolved = Seq(leviathan, amelie), keptFor = java.time.Duration.ofDays(7))
     onPage { p =>
       val section = "section[data-country=es]"

@@ -5,6 +5,7 @@ import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch}
 import models.{KinoCKZambrow, KinoSokolNisko}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.{ModernEventsCalendarClient, ModernEventsCalendarPage}
 
 import java.time.{LocalDate, LocalDateTime}

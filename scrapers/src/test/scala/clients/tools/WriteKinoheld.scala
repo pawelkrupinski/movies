@@ -1,10 +1,9 @@
 package clients.tools
 
 import models.GermanCinema
-import services.cinemas.common.{KinoheldClient, KinoheldVenue}
-import tools.{HostWait, PacedHttpFetch, RealHttpFetch, Sleep}
+import services.cinemas.UnreadLedger.unreadLedger
+import services.cinemas.common.{KinoheldCinemaId, KinoheldClient, KinoheldVenue}
 
-import java.time.{Clock, LocalDate}
 import scala.concurrent.duration._
 
 /** Record a handful of venues' kinoheld.de programmes — every `programShows` page the
@@ -26,22 +25,19 @@ import scala.concurrent.duration._
  *  Pass the recording day, which the spec pins. */
 object WriteKinoheld {
   val Venues: Seq[(String, KinoheldVenue)] = Seq(
-    "Capitol Kino Bochum"            -> KinoheldVenue("88", "/kino/bochum/capitol"),
-    "UCI Kinowelt Ruhr Park"         -> KinoheldVenue("1237", "/kino/bochum/uci-kinowelt-ruhr-park"),
-    "Casablanca Filmtheater Bochum"  -> KinoheldVenue("149", "/kino/bochum/casablanca-filmtheater"),
-    "Das Lumen Filmtheater Solingen" -> KinoheldVenue("224", "/kino/solingen/das-lumen-filmtheater-solingen"),
-    "nestkino Hamburg"               -> KinoheldVenue("1853", "/kino/hamburg/schanzenkino-73"),
-    "Arthaus-Kino Bonn"              -> KinoheldVenue("1461", "/kino/bonn/arthaus-kino-im-rheinischen-landesmuseum"),
-    "Filmwerk Gütersloh"             -> KinoheldVenue("369", "/kino/guetersloh/cinestar"))
+    "Capitol Kino Bochum"            -> KinoheldVenue(KinoheldCinemaId("88"), "/kino/bochum/capitol"),
+    "UCI Kinowelt Ruhr Park"         -> KinoheldVenue(KinoheldCinemaId("1237"), "/kino/bochum/uci-kinowelt-ruhr-park"),
+    "Casablanca Filmtheater Bochum"  -> KinoheldVenue(KinoheldCinemaId("149"), "/kino/bochum/casablanca-filmtheater"),
+    "Das Lumen Filmtheater Solingen" -> KinoheldVenue(KinoheldCinemaId("224"), "/kino/solingen/das-lumen-filmtheater-solingen"),
+    "nestkino Hamburg"               -> KinoheldVenue(KinoheldCinemaId("1853"), "/kino/hamburg/schanzenkino-73"),
+    "Arthaus-Kino Bonn"              -> KinoheldVenue(KinoheldCinemaId("1461"), "/kino/bonn/arthaus-kino-im-rheinischen-landesmuseum"),
+    "Filmwerk Gütersloh"             -> KinoheldVenue(KinoheldCinemaId("369"), "/kino/guetersloh/cinestar"))
 
   def main(args: Array[String]): Unit = {
-    val today = LocalDate.parse(args.headOption.getOrElse(sys.error("usage: WriteKinoheld <yyyy-MM-dd>")))
-    val live  = PacedHttpFetch.perProcess(new RealHttpFetch(), _ => Some(500.millis), Clock.systemUTC(), HostWait.parked(Sleep.BlockingMillis))
-    val fetch = new RecordMissingFetch("kinoheld", Set("kinoheld.de"), live)
+    val today = RecordingRun.dayOf(args, "WriteKinoheld")
+    val fetch = RecordingRun.gapFillingFetch(new _root_.tools.RealHttpFetch(), "kinoheld", Set("kinoheld.de"), 500.millis, java.time.Clock.systemUTC())
     Venues.foreach { case (name, venue) =>
-      val movies = new KinoheldClient(fetch, venue, new GermanCinema(name, name), today = today).fetch()
-      println(s"$name: ${movies.size} films, ${movies.flatMap(_.showtimes).size} showtimes, " +
-        s"${movies.flatMap(_.showtimes).map(_.dateTime.toLocalDate).maxOption.getOrElse("-")} last day")
+      RecordingRun.report(name, new KinoheldClient(fetch, venue, new GermanCinema(name, name), today = today).fetch())
     }
   }
 }

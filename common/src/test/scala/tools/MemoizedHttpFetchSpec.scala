@@ -60,8 +60,7 @@ class MemoizedHttpFetchSpec extends AnyFlatSpec with Matchers {
     val underlying = recordingFetch
     val fetch = new MemoizedHttpFetch(underlying)
 
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    val threads = (1 to 8).map(_ => Thread.ofPlatform().unstarted(() => { fetch.get("a"); () }))
+    val threads = (1 to 8).map(_ => DedicatedThreads.unstarted(() => { fetch.get("a"); () }))
     threads.foreach(_.start())
     threads.foreach(_.join())
 
@@ -76,5 +75,16 @@ class MemoizedHttpFetchSpec extends AnyFlatSpec with Matchers {
     fetch = new MemoizedHttpFetch(underlying)
 
     fetch.get("Aa") shouldBe "body of BB"
+  }
+
+  // An interrupt says nothing about the URL: it is no outcome to replay, and whoever asks next must not wait for it.
+  it should "ask again for a URL whose first fetch was interrupted, instead of waiting for it for ever" in {
+    val asked = new java.util.concurrent.atomic.AtomicInteger
+    val fetch = new MemoizedHttpFetch(new RequestLoggingHttpFetch(url =>
+      if (asked.incrementAndGet() == 1) throw new InterruptedException("stopped") else s"body of $url"))
+
+    an[InterruptedException] should be thrownBy fetch.get("a")
+    scala.concurrent.Await.result(DedicatedThreads.future(fetch.get("a")), SpecTimeouts.Io) shouldBe "body of a"
+    asked.get shouldBe 2
   }
 }

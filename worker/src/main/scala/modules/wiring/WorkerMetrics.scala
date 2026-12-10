@@ -53,7 +53,7 @@ class WorkerMetrics(countryCodes: Seq[String], poolSize: settings.WorkerPoolSize
   val mongoWriteErrors: tools.MongoWriteErrors.Series = tools.MongoWriteErrors.Series.worker(registry)
 
   // Native-memory + vitals sampler — one JVM, so a single process-level sampler.
-  val jvmVitals: JvmVitalsSampler = new JvmVitalsSampler(registry, threadPools = threadPools)
+  val jvmVitals: JvmVitalsSampler = new JvmVitalsSampler(registry, scheduler = threadPools.scheduler("worker-jvm-vitals"))
 
   // The intern pool every country's movie cache interns its slot strings into — one per
   // process, so a string Poland interned is the instance Germany gets back — and its
@@ -120,6 +120,9 @@ class WorkerMetrics(countryCodes: Seq[String], poolSize: settings.WorkerPoolSize
   // Every periodic loop's pulse (kinowo_worker_scheduled_tick_*) — see ScheduledTickMetrics.
   val scheduledTicks: ScheduledTickMetrics = ScheduledTickMetrics.worker(registry)
 
+  // WARN and ERROR lines the process logged (kinowo_worker_log_events_total), alerted on by WorkerErrorLogRate — see LogLevelMetrics.
+  val logLevels: LogLevelMetrics = LogLevelMetrics.worker(registry).attach()
+
   // Listings landed incomplete, and venues stuck incomplete — see ListingIncompleteMetrics.
   val listingIncomplete: ListingIncompleteMetrics = new ListingIncompleteMetrics(countryCodes, registry)
 
@@ -168,9 +171,9 @@ class WorkerMetrics(countryCodes: Seq[String], poolSize: settings.WorkerPoolSize
     val c = country.code
     WorkerCorpusMetrics.Subset.all.foreach(subset => corpusGauge.labelValues(c, subset).set(Double.NaN))
     country.cities.foreach { city =>
-      WorkerSourceFilmsMetrics.Scope.all.foreach(scope => servedGauge.labelValues(c, city.slug, scope).set(0.0))
-      showtimesGauge.labelValues(c, city.slug).set(0.0)
-      cityOffSeasonGauge.labelValues(c, city.slug).set(0.0)
+      WorkerSourceFilmsMetrics.Scope.all.foreach(scope => servedGauge.labelValues(c, city.slug.value, scope).set(0.0))
+      showtimesGauge.labelValues(c, city.slug.value).set(0.0)
+      cityOffSeasonGauge.labelValues(c, city.slug.value).set(0.0)
     }
     widestSlotsGauge.labelValues(c).set(0.0)
     services.tasks.RatingSources.forCountry(country).foreach { source =>

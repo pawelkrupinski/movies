@@ -4,7 +4,7 @@ import services.identity.FilmTable
 import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.measures.Film
 import services.identity.vocabulary.{CatalogueId, CatalogueSources}
-import models.{Cinema, Helios, KinoApollo, KinoMuza, Multikino, Rialto}
+import models.{Cinema, Helios, KinoApollo, KinoMuza, Multikino, Rialto, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.agreement.SuspectTakes.{Billings, Signal, Take}
@@ -19,7 +19,7 @@ class SuspectTakesSpec extends AnyFlatSpec with Matchers {
     Film(title, year = Some(year), runtime = runtime, directors = Some(directors))
   private def take(l: Listing, f: Film, basis: ResolverDecision.Basis = ResolverDecision.Basis.OwnMatch,
                    tmdb: Int = 1, explanation: Seq[String] = Nil) =
-    Take(l, s"tmdb:$tmdb", Some(tmdb), f, ResolverDecision(Seq(l.key), Some(tmdb), 0.9, basis, explanation)())
+    Take(l, s"tmdb:$tmdb", Some(TmdbId(tmdb)), f, ResolverDecision(Seq(l.key), Some(TmdbId(tmdb)), 0.9, basis, explanation)())
   private def signals(t: Take, billings: Billings = Billings.None): Set[Signal] = SuspectTakes.of(t, Year, billings).map(_.signal).toSet
   /** A corpus of `takes`. */
   private def corpus(takes: Take*): Billings = Billings.of(takes.map(_.listing), takes)
@@ -123,12 +123,12 @@ class SuspectTakesSpec extends AnyFlatSpec with Matchers {
 
   "a take" should "be every listing of a decision with a film, its record, or a fallback's title and year" in {
     val a = listing(KinoMuza, "Lalka"); val b = listing(KinoMuza, "Lalka 2D")
-    val took = ResolverDecision(Seq(a.key, b.key), Some(7), 0.9, ResolverDecision.Basis.OwnMatch, Nil)()
+    val took = ResolverDecision(Seq(a.key, b.key), Some(TmdbId(7)), 0.9, ResolverDecision.Basis.OwnMatch, Nil)()
     val fell = ResolverDecision(Seq(listing(KinoMuza, "Inna").key), None, 0.9, ResolverDecision.Basis.BelowThreshold, Nil,
       fallback = Some(ResolverDecision.Fallback("imdb", "tt0064570", 0.9, Some("Lalka"), Some(1968))))()
     val none = ResolverDecision(Seq(listing(KinoMuza, "Nic").key), None, 0.9, ResolverDecision.Basis.NoCandidate, Nil)()
     val byKey = Seq(a, b, listing(KinoMuza, "Inna"), listing(KinoMuza, "Nic")).map(l => l.key -> l).toMap
-    val takes = SuspectTakes.takes(Seq(took, fell, none), byKey.get, id => Option.when(id == 7)(film("Lalka", 2026)))
+    val takes = SuspectTakes.takes(Seq(took, fell, none), byKey.get, id => Option.when(id == TmdbId(7))(film("Lalka", 2026)))
     takes.map(t => (t.listing.rawTitle, t.film, t.record.year)) shouldBe Seq(("Lalka", "tmdb:7", Some(2026)), ("Lalka 2D", "tmdb:7", Some(2026)),
       ("Inna", "imdb:tt0064570", Some(1968)))
   }

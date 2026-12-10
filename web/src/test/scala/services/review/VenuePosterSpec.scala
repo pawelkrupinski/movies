@@ -43,7 +43,7 @@ class VenuePosterSpec extends AnyFlatSpec with Matchers {
   "the real prod sample" should "give a venue poster to every card some venue source has one for" in {
     val cards = ProdReviewSample.Databases.toSeq.flatMap { case (db, country) =>
       val source = ProdReviewSample.source(db)
-      ReviewCards.build(source, source.decisions(unmatchedOnly = false).map(d => ReviewCluster.of(country, d) -> None), Nil,
+      ReviewCards.build(source, source.decisions(services.review.DecisionScope.Every).map(d => ReviewCluster.of(country, d) -> None), Nil,
         new ReviewAnswers.Index(Nil))
     }
     cards.size shouldBe 49

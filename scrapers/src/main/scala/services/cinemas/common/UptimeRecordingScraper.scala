@@ -5,7 +5,7 @@ import java.time.Clock
 import scala.util.control.NonFatal
 
 import models.{CinemaMovie, VenueClock}
-import services.UptimeRecorder
+import services.{ListingThinness, UptimeRecorder}
 
 /**
  * Decorator that records a scrape's *outcome* against the `UptimeMonitor`
@@ -32,13 +32,13 @@ class UptimeRecordingScraper(
   monitor:  UptimeRecorder,
   listener: ScrapeOutcomeListener = ScrapeOutcomeListener.NoOp,
   clock:    Clock
-) extends DelegatingCinemaScraper(delegate) {
+) extends DelegatingCinemaScraper(delegate) with play.api.Logging {
 
   // Forward the tick's outcome to the listener alongside the monitor stamp,
   // defensively — a cross-cutting watcher must never drop a cinema from the cache.
   private def notifyOutcome(outcome: ScrapeOutcome): Unit =
     try listener.onOutcome(cinema, outcome)
-    catch { case NonFatal(_) => () }
+    catch { case NonFatal(e) => logger.warn(s"the outcome listener for ${cinema.displayName} failed: ${e.getMessage}", e) }
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val t0 = tools.Stopwatch.start()
@@ -50,13 +50,13 @@ class UptimeRecordingScraper(
           notifyOutcome(ScrapeOutcome.Failure)
           throw t
       }
-    recorded(UptimeRecordingScraper.outcomeOf(result), t0.millis, NearTermProgramme.isThin(result, new VenueClock(clock).nowAt(cinema, clock.getZone)))
+    recorded(UptimeRecordingScraper.outcomeOf(result), t0.millis, NearTermProgramme.thinness(result, new VenueClock(clock).nowAt(cinema, clock.getZone)))
     result
   }
 
   /** The answered tick's `outcome` stamped on the monitor -- a success marked `thin` when it held nothing near -- and
    *  told the listener. */
-  private def recorded(outcome: ScrapeOutcome, ms: Long, thin: Boolean): Unit = {
+  private def recorded(outcome: ScrapeOutcome, ms: Long, thin: ListingThinness): Unit = {
     if (outcome == ScrapeOutcome.Empty) monitor.recordEmpty(cinema.displayName, ms)
     else monitor.recordSuccess(cinema.displayName, ms, thin = thin)
     notifyOutcome(outcome)

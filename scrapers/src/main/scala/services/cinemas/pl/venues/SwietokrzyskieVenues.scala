@@ -9,7 +9,7 @@ object SwietokrzyskieVenues {
   object KielceVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
       helios(HeliosVenues.Kielce),
-      multikino("0029", MultikinoKielce),
+      multikino(MultikinoCinemaId("0029"), MultikinoKielce),
       // iframe639.biletyna.pl 403s our Fly datacenter IP (Cloudflare) on the
       // per-film /artist/view/id detail pages, so route through the biletyna seam
       // (residential proxy → direct) like every other biletyna venue — else the

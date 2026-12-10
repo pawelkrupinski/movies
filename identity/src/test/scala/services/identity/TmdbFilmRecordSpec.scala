@@ -20,6 +20,11 @@ class TmdbFilmRecordSpec extends AnyFlatSpec with Matchers {
     film.directors.get should contain theSameElementsAs Seq("Reza Memari", "Pavel Hrubos", "Steven Majaury")
   }
 
+  it should "share its small values with every equal record: year, runtime, countries, language" in {
+    val answers = Seq(recorded("movie-677558-credits-pl.json"))
+    Footprint.unsharedSmallValues(TmdbFilmRecord.parse(answers).get._1, TmdbFilmRecord.parse(answers).get._1) shouldBe empty
+  }
+
   it should "name a filmed stage production's stage director among its directors" in {
     // "Fallen Angels by Noël Coward" (US ×365, UK ×287): the venues credit Scott Ellis, TMDB's
     // Stage Director; its Director is Annette Jolles, who directed the filming.

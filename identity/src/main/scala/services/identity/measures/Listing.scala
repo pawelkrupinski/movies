@@ -89,6 +89,9 @@ final case class Listing(
 ) {
   def venue: String = key.venue
 
+  /** The listing as a departed one kept for its facts alone ([[kept]], [[services.identity.ListingRetention.kept]]). */
+  def asKept: Listing = copy(kept = true)
+
   /** The listing as its venue's own detail `page` states it: the page's facts merged in where the listing states none
    *  ([[Evidence.of]]), marked as the page's ([[pageFacts]]) — what the agreement stage and the suspect-take audit read. */
   def withPage(page: DetailFacts): Listing = {
@@ -126,7 +129,7 @@ final case class Listing(
     else {
       val titles = Seq(title, rawTitle)
       Option.when(TitleSeason.of(titles, screenings.season).isEmpty && IdentityMeasures.titleYearOf(titles).isEmpty &&
-        StageRelays.stageWorksBilled(titles, seasonNamed = false).nonEmpty)(()).flatMap(_ => screenings.season)
+        StageRelays.stageWorksBilled(titles).nonEmpty)(()).flatMap(_ => screenings.season)
         .filter(season => year.forall(_ < season))
     }
 
@@ -157,7 +160,7 @@ final case class Listing(
   private def titleDatesItsStaging: Option[Int] = {
     val titles = Seq(title, rawTitle)
     screenings.season.filter(season => year.isEmpty && IdentityMeasures.titleYearOf(titles).exists(_ < season) &&
-      StageRelays.stageWorksBilled(titles, seasonNamed = false).nonEmpty)
+      StageRelays.stageWorksBilled(titles).nonEmpty)
   }
   /** The season it screens in, when its title bills a stage work under a season more than [[MeasuredListing.SeasonEncoreLag]]
    *  before it: a season's record is encored the next season at most, so a venue billing an older one may screen its
@@ -168,7 +171,7 @@ final case class Listing(
   private[identity] lazy val namesAStaleSeason: Option[Int] = {
     val titles = Seq(title, rawTitle)
     screenings.season.filter(season => TitleSeason.of(titles, Some(season)).exists(named => season - named > MeasuredListing.SeasonEncoreLag) &&
-      StageRelays.stageWorksBilled(titles, seasonNamed = true).nonEmpty)
+      StageRelays.stageWorksBilledInSeason(titles).nonEmpty)
   }
 
   override def equals(other: Any): Boolean = other match {
@@ -322,7 +325,7 @@ object Listing {
 
   /** Are the names `cm`'s text gives the venue's own, not a feed's copy of its catalogue entry ([[SourceReliability]])? */
   private def namesAreVenues(cinema: Cinema, cm: CinemaMovie): Boolean =
-    SourceReliability.factsOf(CatalogueId.of(cinema, cm), cm.filmUrl.map(_.trim), pageFacts = false).decides(SourceReliability.Fact.Names)
+    SourceReliability.linkedBy(CatalogueId.of(cinema, cm), cm.filmUrl.map(_.trim)).decides(SourceReliability.Fact.Names)
 
   /** The people one director credit names — the listing's own, or its detail page's: PL venues join two in one ("Arash T. Riahi & Verena Soltiz", "Joel Crawford
    *  i Januel Mercado", "Natasha Merkulova, Aleksey Chupov"), which searched as one person found no film. Split only

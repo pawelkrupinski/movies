@@ -2,7 +2,7 @@ package tools
 
 import java.time.{Duration as JDuration, Instant}
 import java.util.concurrent.atomic.AtomicReference
-import java.util.concurrent.{CompletableFuture, CompletionException, ConcurrentHashMap}
+import java.util.concurrent.{CompletableFuture, ConcurrentHashMap}
 
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
@@ -109,13 +109,13 @@ class HostCircuitBreakerHttpFetch(
         breakers.put(h.host, Breaker(failureThreshold, Some(at), h.lastFailure, openDuration.toMillis))
       else keep(_.recovered(h.host))
     }
-    catch { case scala.util.control.NonFatal(e) => logger.warn("breaker: could not read the hosts left unrecovered; starting with none", e) }
+    catch { case scala.util.control.NonFatal(e) => logger.error("breaker: could not read the hosts left unrecovered; starting with none", e) }
   }
 
   /** Tell [[remembered]]; its failure is logged, never the request's. */
   private def keep(change: UnrecoveredHosts => Unit): Unit =
     try change(remembered)
-    catch { case scala.util.control.NonFatal(e) => logger.warn("breaker: could not keep a host's state", e) }
+    catch { case scala.util.control.NonFatal(e) => logger.error("breaker: could not keep a host's state", e) }
 
   /** How many hosts are open right now: skipped outright, their cooldown still running. A host
    *  whose cooldown has run out with no call since is half-open, not open. */
@@ -162,7 +162,7 @@ class HostCircuitBreakerHttpFetch(
   /** Hand `transition` to the listener. Its failure is logged, never the request's: the request itself went fine. */
   private def tell(host: String, transition: Transition): Unit =
     try onTransition(host, transition)
-    catch { case scala.util.control.NonFatal(e) => logger.warn(s"breaker listener failed on $transition for $host", e) }
+    catch { case scala.util.control.NonFatal(e) => logger.error(s"breaker listener failed on $transition for $host", e) }
 
   /** A trip-worthy failure of a request to `url` — count it; open (or re-open) at the threshold, and say
    *  which of the two it was. A server error from a page already counted since the host last answered is not
@@ -213,11 +213,6 @@ class HostCircuitBreakerHttpFetch(
     }
   }
 
-  private def unwrap(e: Throwable): Throwable = e match {
-    case ce: CompletionException if ce.getCause != null => ce.getCause
-    case other                                          => other
-  }
-
   /** Claim the right to hit the wire for `host` — or, while its breaker is open, the refusal to fail the call with
    *  instead, carrying the millis left on its open window. Admitting the half-open probe RE-ARMS that window in the
    *  same atomic step ([[Breaker.admitting]]), so exactly one caller probes per `openDuration` — without it, the open
@@ -250,6 +245,7 @@ class HostCircuitBreakerHttpFetch(
     }
   }
 
+  protected def next(url: String): HttpFetch = delegate
   protected def around[T](url: String)(call: HttpFetch => T): T = hostOf(url) match {
     case None => call(delegate) // unparseable host — nothing to key a breaker on
     case Some(host) =>
@@ -267,8 +263,12 @@ class HostCircuitBreakerHttpFetch(
         case Some(refusal) => CompletableFuture.failedFuture(refusal)
         case None =>
           delegate.getAsync(url).handle[String]((result, throwable) => {
-            settle(host, url, Option(throwable).map(unwrap))
-            if (throwable == null) result else throw throwable
+            val failure = Option(throwable)
+            settle(host, url, failure.map(HttpTransport.unwrap))
+            failure match {
+              case None         => result
+              case Some(thrown) => throw thrown
+            }
           })
       }
   }

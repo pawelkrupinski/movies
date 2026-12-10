@@ -77,8 +77,10 @@ object ListingIntake {
         Verdict(known, guard.copy(depthRejections = consecutive), Outcome.Kept, Seq(Guarded.DepthReject))
       case depth =>
         val deep = depth match { case ScrapeHealth.Depth.AcceptDegraded(_) => Seq(Guarded.DepthAccept); case _ => Nil }
-        ScrapeHealth.breadth(slotCount(cinema, known, normalizer), slotCount(cinema, offer.films, normalizer), offer.listingIsComplete,
-            guard.breadthRejections, maxRejections, depth) match {
+        val breadth =
+          if (offer.listingIsComplete) ScrapeHealth.breadth(slotCount(cinema, known, normalizer), slotCount(cinema, offer.films, normalizer), guard.breadthRejections, maxRejections, depth)
+          else ScrapeHealth.shortListing(guard.breadthRejections)
+        breadth match {
           case ScrapeHealth.Breadth.Reject(consecutive) =>
             Verdict(union(cinema, known, offer.films), landed.copy(breadthRejections = consecutive), Outcome.Added, deep :+ Guarded.BreadthReject)
           case ScrapeHealth.Breadth.AcceptDegraded(_) => Verdict(offer.films, landed, Outcome.Replaced, deep :+ Guarded.BreadthAccept)

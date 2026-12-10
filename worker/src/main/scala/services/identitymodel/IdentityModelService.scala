@@ -1,7 +1,7 @@
 package services.identitymodel
 
 import services.tmdb.{IdentityHistory, ListingHistoryEntries}
-import java.util.concurrent.{ConcurrentHashMap, ScheduledExecutorService, TimeUnit}
+import java.util.concurrent.{ConcurrentHashMap, ExecutionException, RejectedExecutionException, ScheduledExecutorService, TimeUnit, TimeoutException}
 
 import scala.concurrent.duration.FiniteDuration
 import scala.jdk.CollectionConverters.*
@@ -32,18 +32,21 @@ trait IdentityModelMetrics {
   def takeUpFailed(): Unit
   /** The input gate holds `count` listings, the oldest waiting `oldestSeconds` (0 with none): after every drain and take-up. */
   def held(count: Int, oldestSeconds: Double): Unit = ()
-  /** Held listings taken in, each after waiting so many seconds; `atBoot`: by a take-up, its answers filed while down. */
-  def promoted(heldSeconds: Seq[Double], atBoot: Boolean): Unit = ()
+  /** Held listings taken in, each after waiting so many seconds; `Boot`: by a take-up, its answers filed while down. */
+  def promoted(heldSeconds: Seq[Double], phase: IdentityModelMetrics.Phase): Unit = ()
   /** Held listings taken in past the hold's bound, its questions still open: the backstop, never the rule. */
   def bounded(heldSeconds: Seq[Double]): Unit = ()
   /** After every drain and take-up: the listings billed (`present`), the departed ones the model holds as kept, and the
    *  departed ones the store holds as inputs ([[ListingRetention]]): the retention window's cost, watched before it bites. */
   def retention(present: Int, kept: Int, departed: Int): Unit = ()
   /** Departed listings deleted from the store as twins of a listing billed again under another key
-   *  ([[ListingRetention.returnedUnderAnotherKey]]): `atBoot` by a take-up, else by a drain. */
-  def twinsDeleted(count: Int, atBoot: Boolean): Unit = ()
+   *  ([[ListingRetention.returnedUnderAnotherKey]]): `Boot` by a take-up, else by a drain. */
+  def twinsDeleted(count: Int, phase: IdentityModelMetrics.Phase): Unit = ()
 }
 object IdentityModelMetrics {
+  /** What moved a listing: a take-up at boot, or a drain. */
+  enum Phase(val label: String) { case Boot extends Phase("boot"); case Drain extends Phase("drain") }
+
   val Silent: IdentityModelMetrics = new IdentityModelMetrics {
     def batch(batch: ModelBatch): Unit = (); def rebuilt(): Unit = (); def takeUpFailed(): Unit = ()
   }
@@ -149,7 +152,7 @@ final class IdentityModelService(
     if (plan.replace) {
       wakeDue.foreach(_._1.cancel(false))
       val run: Runnable = () => { waking { wakeDue = scala.None }; drainAndReschedule() }
-      wakeDue = scala.util.Try(scheduler.schedule(run, math.max(0L, plan.due - now), TimeUnit.MILLISECONDS)).toOption.map(_ -> plan.due)
+      wakeDue = accepted(scheduler.schedule(run, math.max(0L, plan.due - now), TimeUnit.MILLISECONDS)).map(_ -> plan.due)
     }
   }
 
@@ -200,10 +203,20 @@ final class IdentityModelService(
   // A request its reader gave up on is cancelled: one the model's thread has not reached yet never runs
   // (a take-up and a snapshot for nobody, delaying the next reader), one it is running finishes.
   private def onModel[A](timeout: FiniteDuration)(body: => Option[A]): Option[A] =
-    scala.util.Try(scheduler.submit[Option[A]](() => body)).toOption.flatMap { request =>
-      try request.get(timeout.toMillis, TimeUnit.MILLISECONDS)
-      catch { case NonFatal(_) => request.cancel(false); scala.None }
+    accepted(scheduler.submit[Option[A]](() => body)).flatMap(answered(_, timeout))
+
+  /** A request's answer within `timeout`; none for one that ran out of time (cancelled) or failed (logged at ERROR). */
+  private def answered[A](request: java.util.concurrent.Future[Option[A]], timeout: FiniteDuration): Option[A] =
+    try request.get(timeout.toMillis, TimeUnit.MILLISECONDS)
+    catch {
+      case _: TimeoutException => request.cancel(false); scala.None
+      case failed: ExecutionException =>
+        logger.error(s"identity model: a reader's request failed: ${failed.getCause}", failed.getCause); scala.None
     }
+
+  /** A task the model's scheduler took; none once it is shut down (it refuses every task then). */
+  private def accepted[A](submit: => A): Option[A] =
+    try Some(submit) catch { case _: RejectedExecutionException => scala.None }
 
   private val tookUp = new java.util.concurrent.atomic.AtomicBoolean(false)
   /** Whether the take-up [[start]] scheduled has finished — taken up, or failed and left to [[tick]]

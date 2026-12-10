@@ -2,7 +2,6 @@ package integration
 
 import org.mongodb.scala.bson.collection.immutable.Document
 import org.mongodb.scala.{MongoDatabase, ObservableFuture, documentToUntypedDocument}
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.attempts.MongoEnrichmentAttemptStore
@@ -24,11 +23,10 @@ import scala.concurrent.Await
  *
  * Runs in a database of its own, dropped in `afterAll`.
  */
-class KeyedStoreDocumentShapeIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.IntegrationMongoSuite {
+class KeyedStoreDocumentShapeIntegrationSpec extends AnyFlatSpec with Matchers with tools.IsolatedDatabaseSuite {
 
-  private val isolated        = tools.IsolatedMongoDatabase.open(mongoTarget, "keyed-store-shapes")
+  protected def databasePurpose: String = "keyed-store-shapes"
   private val db: MongoDatabase = isolated.database
-  override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
 
   private val at   = tools.MongoTtlSpecClock.Pinned.instant()
   /** `at` as the documents' JSON spells a date. */

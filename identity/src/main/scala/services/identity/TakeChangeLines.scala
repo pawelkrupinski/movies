@@ -1,6 +1,6 @@
 package services.identity
 
-import models.Country
+import models.{Country, TmdbId}
 import services.identity.measures.{Listing, ResolverDecision}
 import settings.CommitSha
 
@@ -43,11 +43,10 @@ final class TakeChangeLines(country: Country, build: CommitSha, titleRules: List
                             reads: Listing => Seq[String] = _ => Nil) {
   import TakeChangeLines.*
 
-  /** The line of `take`: the stored film it was on titled `was`, the film it is on now (`now`: id and title), the
-   *  decision that took it, the listing as published and the take before. */
-  def of(take: TakeChange, was: Option[String], now: Option[(String, String)], decision: Option[ResolverDecision],
-         listing: Option[Listing], prior: Option[TakeChange.Prior], trigger: Option[String] = None): Line = {
-    val key    = take.listing
+  /** The line of `take`: the stored film it was on titled `was`, the film it is on now (`now`: id and title) and the
+   *  decision that took it; the listing as published, the take before and the trigger are the take's own. */
+  def of(take: TakeChange, was: Option[String], now: Option[(String, String)], decision: Option[ResolverDecision]): Line = {
+    import take.{listing as key, prior, published}
     // The last explanation first: a stage that took or corrected the film after the resolver appends its own why.
     val reason = decision.fold("no decision")(d => (d.basis.toString +: (d.explanation.lastOption.toSeq ++ d.explanation.headOption).distinct).mkString(": "))
     val repro  = reproOf(key)
@@ -56,11 +55,11 @@ final class TakeChangeLines(country: Country, build: CommitSha, titleRules: List
       s"${film(take.before, was)} -> ${film(take.after, now.map(_._2))} (${take.previousFilm.getOrElse("new")}); reason $reason" +
       prior.fold("")(p => s"; before ${p.basis} (${ResolverDecision.percent(p.confidence)})${p.reason.fold("")(r => s": $r")}") +
       take.cause.fold("")(c => s"; cause ${c.label}") + s"; explain: $repro"
-    Line(message, moveFields(take, was, now) ++ decisionFields(key, decision, listing) ++
-      historyFields(take, prior, if (pinned) Some("review") else trigger) ++ listingFields(listing) ++ Seq(
+    Line(message, moveFields(take, was, now) ++ decisionFields(key, decision, published) ++
+      historyFields(take, if (pinned) Some("review") else take.trigger) ++ listingFields(published) ++ Seq(
       "repro"                  -> repro,
       "members"                -> decision.map(_.members.size),
-      "reads"                  -> listing.map(reads).filter(_.nonEmpty).map(_.take(ReadsLogged).mkString("; "))))
+      "reads"                  -> published.map(reads).filter(_.nonEmpty).map(_.take(ReadsLogged).mkString("; "))))
   }
 
   /** The line of a listing still published that the writes left on no film ([[TakeChange.Unplaced]]): ONE event naming
@@ -115,16 +114,16 @@ final class TakeChangeLines(country: Country, build: CommitSha, titleRules: List
       "margin"                 -> score.zip(rival).map { case (s, r) => rounded(s - r.score) })
   }
 
-  /** What set it off and why, and the take before it. */
-  private def historyFields(take: TakeChange, prior: Option[TakeChange.Prior], trigger: Option[String]): Seq[(String, Any)] = Seq(
+  /** What set it off (`trigger`) and why, and the take before it. */
+  private def historyFields(take: TakeChange, trigger: Option[String]): Seq[(String, Any)] = Seq(
     "trigger"                -> trigger,
     "cause"                  -> take.cause.map(_.label),
-    "previous_basis"         -> prior.map(_.basis.toString),
-    "previous_confidence"    -> prior.map(p => rounded(p.confidence)),
-    "previous_reason"        -> prior.flatMap(_.reason),
-    "previous_decided_by"    -> prior.flatMap(_.decidedBy),
-    "previous_runner_up_tmdb" -> prior.flatMap(_.runnerUp),
-    "runner_up_won"          -> prior.flatMap(_.runnerUp).map(was => take.after.contains(was)))
+    "previous_basis"         -> take.prior.map(_.basis.toString),
+    "previous_confidence"    -> take.prior.map(p => rounded(p.confidence)),
+    "previous_reason"        -> take.prior.flatMap(_.reason),
+    "previous_decided_by"    -> take.prior.flatMap(_.decidedBy),
+    "previous_runner_up_tmdb" -> take.prior.flatMap(_.runnerUp),
+    "runner_up_won"          -> take.prior.flatMap(_.runnerUp).map(was => take.after.contains(was)))
 
   /** The listing's own facts. */
   private def listingFields(listing: Option[Listing]): Seq[(String, Any)] = Seq(
@@ -159,7 +158,7 @@ object TakeChangeLines {
   /** A log line: its text and its fields (a `None` value leaves its field out). */
   final case class Line(message: String, fields: Seq[(String, Any)])
 
-  private def film(tmdb: Option[Int], title: Option[String]) = tmdb.fold("none")(id => s"tmdb $id") + title.fold("")(t => s" ($t)")
+  private def film(tmdb: Option[TmdbId], title: Option[String]) = tmdb.fold("none")(id => s"tmdb $id") + title.fold("")(t => s" ($t)")
   private def rounded(p: Double): Double = math.round(p * 1000) / 1000.0
   /** `text` as one single-quoted shell word. */
   private def quoted(text: String): String = "'" + text.replace("'", "'\\''") + "'"

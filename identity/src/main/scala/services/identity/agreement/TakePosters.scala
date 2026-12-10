@@ -17,7 +17,7 @@ private[agreement] final class TakePosters(evidence: AgreementEvidence, candidat
    *  (ModelInputGate's askLedTo). */
   def postersOf(listing: Listing, asked: mutable.Set[Question], alone: AgreementSnapshot): Unit =
     asked ++= HeldAnswers.rounds(KeySource.read(evidence.over(alone))) { held =>
-      PosterReading.distancesOver(held, evidence.hasTmdb, Seq(listing).filter(PosterEvidence.shows), also = None)(
+      PosterReading.distancesOver(held, evidence.tmdb, Seq(listing).filter(PosterEvidence.shows), also = None)(
         HeldLookups.knownIn(held)(tmdb => ClusterCandidates.filmsOf(evidence.nodesOf(Seq(listing), tmdb))).value.getOrElse(Nil))._2
     }._1
 
@@ -33,7 +33,7 @@ private[agreement] final class TakePosters(evidence: AgreementEvidence, candidat
       decide: (HeldAnswers, Take.Noting) => R): R =
     HeldAnswers.rounds(KeySource.read(takeKeys)) { held =>
       decide(held, (also, asked) => {
-        val (distances, asking) = PosterReading.distancesOver(held, evidence.hasTmdb, showing, also)(held(CorrectionKeySource.Candidates(cluster)).films)
+        val (distances, asking) = PosterReading.distancesOver(held, evidence.tmdb, showing, also)(held(CorrectionKeySource.Candidates(cluster)).films)
         asked ++= asking
         distances
       })

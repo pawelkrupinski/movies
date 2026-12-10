@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.facebook.{FacebookFetches, FacebookGraph, FacebookReply, FacebookScrape, InMemoryFacebookFetches}
@@ -22,7 +24,7 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
   import RescrapePacing.*
 
   /** One country's drain as the wiring builds it. */
-  private def drainOf(store: FacebookRescrapeStore, graph: FacebookGraph, pages: String => Seq[String], fetches: FacebookFetches,
+  private def drainOf(store: FacebookRescrapeStore, graph: FacebookGraph, pages: CardId => Seq[String], fetches: FacebookFetches,
                       country: String, metrics: ShareCardMetrics, clock: java.time.Clock): FacebookRescrapeDrain =
     new FacebookRescrapeDrain(new RescrapeFilmExpansion(store, pages, fetches, country),
       new RescrapePageSender(store, graph, new RescrapeReplies(store, new services.facebook.FacebookUsageBrake(store, clock), metrics), country, metrics), country, _root_.tools.SpecStopwatch.Frozen, clock,
@@ -55,11 +57,11 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     val graph = new RecordingGraph(clock, answer, latency, usage)
     val series = new ShareCardMetrics.Series(Seq("us", "uk"), new io.prometheus.metrics.model.registry.PrometheusRegistry)
     val drains: Map[String, FacebookRescrapeDrain] = Seq("us", "uk").map(cc =>
-      cc -> drainOf(store, graph, pagesOf(_, cities, cc), fetches, cc, series.forCountry(cc), clock)).toMap
+      cc -> drainOf(store, graph, id => pagesOf(id.value, cities, cc), fetches, cc, series.forCountry(cc), clock)).toMap
     /** A re-scrape of a film whose every page Facebook has fetched — shared, so holding a preview. */
     def request(country: String, filmId: String): Unit = {
       fetches.record(pagesOf(filmId, cities, country).map(_ -> clock.instant()).toMap)
-      new FacebookRescrapeQueue(store, country).request(filmId, clock.instant())
+      new FacebookRescrapeQueue(store, country).request(CardId(filmId), clock.instant())
     }
     /** Every worker ticks every [[TickEvery]] for `span`. */
     def run(span: FiniteDuration): Unit =
@@ -133,8 +135,8 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     val fleet = new Fleet(cities = 1)
     fleet.fetches.record(Map(pagesOf("film", 1).head -> T0))
     val queue = new FacebookRescrapeQueue(fleet.store, "us")
-    queue.request("film", T0.plusSeconds(60))
-    queue.request("film", T0.plusSeconds(110))
+    queue.request(CardId("film"), T0.plusSeconds(60))
+    queue.request(CardId("film"), T0.plusSeconds(110))
     fleet.run(100.seconds)
     fleet.graph.sent shouldBe empty
     fleet.run(30.seconds)
@@ -224,9 +226,9 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     val fetches = new InMemoryFacebookFetches
     fetches.record(Map(pagesOf("film", 1).head -> T0))
     val drain = drainOf(store, graph,
-      id => if (readable) pagesOf(id, 1) else throw new IllegalStateException("read-model card unreadable"),
+      id => if (readable) pagesOf(id.value, 1) else throw new IllegalStateException("read-model card unreadable"),
       fetches, "us", ShareCardMetrics.noop, clock)
-    new FacebookRescrapeQueue(store, "us").request("film", clock.instant())
+    new FacebookRescrapeQueue(store, "us").request(CardId("film"), clock.instant())
     // A tick whose film pages could not be read caught that and completed facebook-rescrape-drain all the same, so a
     // read model unreadable for hours never went stale. It is not a completed run now.
     val ticks = new _root_.tools.RecordingTickRecorder
@@ -250,7 +252,7 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     val graph = new RecordingGraph(clock)
     val drain = drainOf(store, graph,
       _ => { reads += 1; throw new IllegalStateException("read-model card unreadable") }, new InMemoryFacebookFetches, "us", ShareCardMetrics.noop, clock)
-    new FacebookRescrapeQueue(store, "us").request("film", clock.instant())
+    new FacebookRescrapeQueue(store, "us").request(CardId("film"), clock.instant())
     (1 to MaxAttempts + 3).foreach { attempt =>
       drain.tick(clock.instant())
       clock.advance(java.time.Duration.ofMillis(backoff(attempt).toMillis + Lease.toMillis))
@@ -268,7 +270,7 @@ class FacebookRescrapeDrainSpec extends AnyFlatSpec with Matchers {
     val fleet = new Fleet(cities = 4)
     val pages = pagesOf("film", 4)
     fleet.fetches.record(Map(pages(0) -> T0, pages(2) -> T0.minusSeconds(29L * 86400), pages(1) -> T0.minusSeconds(31L * 86400)))
-    new FacebookRescrapeQueue(fleet.store, "us").request("film", T0)
+    new FacebookRescrapeQueue(fleet.store, "us").request(CardId("film"), T0)
     fleet.run(5.minutes)
     val sent = fleet.graph.sent.map(_._2).toSeq
     sent.take(2).toSet shouldBe Set(pages(0), pages(2))

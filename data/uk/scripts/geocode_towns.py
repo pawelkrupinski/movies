@@ -4,7 +4,7 @@
 The page rule (`build_pages.py`) works on TOWNS, not venues: a town's population
 decides whether it is a major city, its venue count whether it is a page of its
 own, and its centre is what every distance is measured from. `venues.json` gives
-each venue the postal town Flicks' address names (`harvest_towns.py`) and its
+each venue the postal town its address names (`postal_towns.py`) and its
 coordinates; this matches that to a GeoNames place (`cities1000.txt`, every place
 of 1,000+ people, in Great Britain, Northern Ireland, the Isle of Man, Jersey and
 Guernsey):

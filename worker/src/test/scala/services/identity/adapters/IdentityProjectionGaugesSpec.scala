@@ -1,5 +1,6 @@
 package services.identity.adapters
 
+import services.identity.vocabulary.RuleId
 import services.identityprojection.IdentityProjectionGauges
 import services.metrics.{ExpositionSamples, PrometheusExposition}
 import io.prometheus.metrics.model.registry.PrometheusRegistry
@@ -7,7 +8,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.{TakeChange, TakeReversals}
 import services.identity.measures.ResolverDecision
-import models.ListingKey
+import models.{FilmId, ListingKey, TmdbId}
 
 /** The take changes by basis and change, and the take reversals per country and per billing: what the take alerts read. */
 class IdentityProjectionGaugesSpec extends AnyFlatSpec with Matchers {
@@ -15,13 +16,13 @@ class IdentityProjectionGaugesSpec extends AnyFlatSpec with Matchers {
   import ExpositionSamples.sample
 
   private def change(venue: String, title: String, before: Option[Int], after: Option[Int]) =
-    TakeChange(ListingKey.Published(venue, title, None, Nil), Some(s"film-$title"), before, after)
+    TakeChange(ListingKey.Published(venue, title, None, Nil), Some(FilmId(s"film-$title")), before.map(TmdbId(_)), after.map(TmdbId(_)))
 
   /** The reversals each projection's changes make, 6 s apart, each listing held by a decision of the round's basis, as
    *  the projection hands them over ([[TakeReversals]]). */
   private def reversing(rounds: (Seq[TakeChange], ResolverDecision.Basis)*): Seq[Seq[TakeReversals.Reversal]] = {
     val clock     = new tools.MutableClock(java.time.Instant.parse("2026-11-05T10:00:00Z"))
-    val reversals = new TakeReversals(clock)
+    val reversals = new TakeReversals()
     rounds.map { case (changes, basis) =>
       clock.advanceSeconds(6)
       reversals.note(changes, k => Some(ResolverDecision(Seq(k), None, 0.9, basis, Nil)()), clock.millis())
@@ -70,8 +71,8 @@ class IdentityProjectionGaugesSpec extends AnyFlatSpec with Matchers {
     val agreed   = Some(ResolverDecision.Basis.Agreed)
     metrics.takesChanged(Seq(change("Kino Muza", "Diuna", Some(1), None).copy(basisAfter = Some(ResolverDecision.Basis.Vetoed)),
       change("Rialto", "Diuna", Some(1), Some(2)).copy(basisAfter = agreed),
-      TakeChange(ListingKey.Published("Helios", "Diuna", None, Nil), None, None, Some(2), basisAfter = agreed),
-      TakeChange(ListingKey.Published("Amok", "Diuna", None, Nil), None, None, Some(2), basisAfter = agreed)))
+      TakeChange(ListingKey.Published("Helios", "Diuna", None, Nil), None, None, Some(TmdbId(2)), basisAfter = agreed),
+      TakeChange(ListingKey.Published("Amok", "Diuna", None, Nil), None, None, Some(TmdbId(2)), basisAfter = agreed)))
     val text = render(registry)
     sample(text, "kinowo_worker_identity_take_changes_total", """basis="Vetoed",country="pl",kind="lost"""") shouldBe Some(1.0)
     sample(text, "kinowo_worker_identity_take_changes_total", """basis="Agreed",country="pl",kind="changed"""") shouldBe Some(1.0)
@@ -86,7 +87,7 @@ class IdentityProjectionGaugesSpec extends AnyFlatSpec with Matchers {
     metrics.takesChanged(Seq(change("Kino Muza", "Diuna", Some(1), None).copy(cause = Some(TakeChange.Cause.Evidence)),
       change("Rialto", "Diuna", Some(1), None).copy(cause = Some(TakeChange.Cause.Evidence)),
       change("Helios", "Lalka", Some(3), None).copy(cause = Some(TakeChange.Cause.Code)),
-      TakeChange(ListingKey.Published("Amok", "Diuna", None, Nil), None, None, Some(2))))
+      TakeChange(ListingKey.Published("Amok", "Diuna", None, Nil), None, None, Some(TmdbId(2)))))
     val text = render(registry)
     sample(text, "kinowo_worker_identity_take_causes_total", """cause="evidence",country="pl",kind="lost"""") shouldBe Some(2.0)
     sample(text, "kinowo_worker_identity_take_causes_total", """cause="code",country="pl",kind="lost"""") shouldBe Some(1.0)
@@ -98,8 +99,8 @@ class IdentityProjectionGaugesSpec extends AnyFlatSpec with Matchers {
   "the rule firings" should "add each rule's listings and the listings counted, a series per rule id" in {
     val registry = new PrometheusRegistry()
     val report   = new IdentityProjectionGauges(Nil, registry).ruleFirings("pl")
-    report(Map("title:search-programme-prefix" -> 3, "accept:sole-work" -> 40), 120)
-    report(Map("title:search-programme-prefix" -> 2), 118)
+    report(Map(RuleId("title:search-programme-prefix") -> 3, RuleId("accept:sole-work") -> 40), 120)
+    report(Map(RuleId("title:search-programme-prefix") -> 2), 118)
     val text = render(registry)
     sample(text, "kinowo_worker_identity_rule_fires_total", """country="pl",rule="title:search-programme-prefix"""") shouldBe Some(5.0)
     sample(text, "kinowo_worker_identity_rule_fires_total", """country="pl",rule="accept:sole-work"""") shouldBe Some(40.0)

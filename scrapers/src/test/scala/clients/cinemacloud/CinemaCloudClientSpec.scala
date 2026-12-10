@@ -1,14 +1,16 @@
 package clients.cinemacloud
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
 import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{AskedHttpFetch, FakeHttpFetch}
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.CinemaScraperCatalog
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.CinemaCloudClient
 import models.VenueClock
 
@@ -23,10 +25,8 @@ class CinemaCloudClientSpec extends AnyFlatSpec with Matchers with OptionValues 
   private val at       = Instant.parse("2026-12-06T10:00:00Z")
   private val barnes   = "https://www.olympiccinema.com"
   private val station  = "https://www.thecinemainthepowerstation.com"
-  private val asked    = new ConcurrentLinkedQueue[String]
-  private val http     = new FakeHttpFetch("cinemacloud") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("cinemacloud")
+  private val asked = http.asked
   private def client(origin: String, venue: String, now: Instant = at) = new CinemaCloudClient(http, origin, UkRoster(venue), () => now, http)
   private val olympic: Seq[CinemaMovie] = client(barnes, "OlympicCinemaBarnes").fetch()
 
@@ -77,7 +77,7 @@ class CinemaCloudClientSpec extends AnyFlatSpec with Matchers with OptionValues 
 
   it should "leave out days before the day it is asked on" in {
     val later = client(barnes, "OlympicCinemaBarnes", Instant.parse("2026-12-20T10:00:00Z")).fetch()
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 20)
+    later.firstDay shouldBe LocalDate.of(2026, 12, 20)
   }
 
   "The same template on the other two sites" should "read each venue's own page" in {

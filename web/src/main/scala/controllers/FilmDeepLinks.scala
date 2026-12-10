@@ -3,7 +3,7 @@ package controllers
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
-import models.{City, ResolvedMovie}
+import models.{CardId, City, ResolvedMovie}
 import services.readmodel.WebReadModel
 
 /** A film page's address resolved to its film's schedule in a city ([[FilmPageController]]): by title (`?title=`,
@@ -62,7 +62,7 @@ final class FilmDeepLinks(readModel: WebReadModel, schedules: MovieControllerSer
         // The one fallback that is a fault, not traffic: the address names a film with
         // nothing here while a namesake under another id plays in this city — a re-key
         // or an identity split left the link on the dead row.
-        def namesakeHere(id: String): Option[FilmSchedule] =
+        def namesakeHere(id: CardId): Option[FilmSchedule] =
           schedules.toSchedules(city).filter(s => s.resolved._id != id && reslugged(s.movie.title)).minByOption(_.movie.title)
         readModelFallback(
           city,
@@ -102,22 +102,22 @@ final class FilmDeepLinks(readModel: WebReadModel, schedules: MovieControllerSer
    *  read model's copy of the movie with no showings. `reference` names whichever
    *  key the caller looked up, so the log line stays actionable. An ended run is
    *  INFO; a `namesake` — another film answering the same address that DOES play in
-   *  this city — is a WARN, because the link landed on a row a re-key or an identity
+   *  this city — is an ERROR, because the link landed on a row a re-key or an identity
    *  split left behind. */
   private def readModelFallback(city: City, resolved: Option[ResolvedMovie], reference: String,
                                 namesake: Option[FilmSchedule] = None): Option[FilmSchedule] =
     resolved.map { movie =>
       val note = FilmDeepLinks.fallbackNote(city, reference, movie._id, namesake.map(_.resolved._id))
-      if (note.fault) logger.warn(note.message) else logger.info(note.message)
+      if (note.fault) logger.error(note.message) else logger.info(note.message)
       schedules.filmSchedule(movie, cinemaFilmUrls = Seq.empty, showings = Seq.empty, city, schedules.nowIn(city).toLocalDate)
     }
 }
 
 object FilmDeepLinks {
-  /** What serving a film with no live schedule says: a `fault` (WARN) when a namesake plays in the city, else traffic (INFO). */
+  /** What serving a film with no live schedule says: a `fault` (ERROR) when a namesake plays in the city, else traffic (INFO). */
   final case class FallbackNote(fault: Boolean, message: String)
 
-  def fallbackNote(city: City, reference: String, filmId: String, namesakeId: Option[String]): FallbackNote =
+  def fallbackNote(city: City, reference: String, filmId: CardId, namesakeId: Option[CardId]): FallbackNote =
     namesakeId.fold(FallbackNote(fault = false,
       s"film deep-link to a film with no live ${city.slug} schedule (ended run), served without showtimes: $reference filmId=$filmId"))(live =>
       FallbackNote(fault = true,

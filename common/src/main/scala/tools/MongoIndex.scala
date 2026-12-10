@@ -62,35 +62,43 @@ object MongoIndex extends Logging {
   private[tools] val RaceBackoffMillis = 200L
   private val Timeout                    = 30.seconds
 
+  /** The collection an [[ensure]] call works on and the call's own parts: who asked (`label`, named in its log lines) and the
+   *  `pause` between two attempts of a raced conversion. */
+  private final case class Target(database: MongoDatabase, collection: String, label: String, pause: Long => Unit) {
+    def ns: String = s"${database.name}.$collection"
+  }
+
   /** Ensure `collection` in `database` carries an index on `keys` with `options`.
    *  `label` names the caller in the log lines; `pause` (millis) is the wait between two attempts of a conversion another
    *  pod raced ([[retryRaced]]): the process's one sleep, [[Sleep]]. Never throws. */
   def ensure(database: MongoDatabase, collection: String, keys: Bson, options: IndexOptions, label: String,
              pause: Long => Unit): Outcome = {
-    val ns = s"${database.name}.$collection"
+    val target = Target(database, collection, label, pause)
+    val ns     = target.ns
     Try(Await.result(database.getCollection[Document](collection).createIndex(keys, options).toFuture(), Timeout)) match {
       case Success(_) => Outcome.Present
       case Failure(conflict: MongoCommandException)
           if conflict.getErrorCode == IndexKeySpecsConflict || conflict.getErrorCode == IndexOptionsConflict =>
-        reconcile(database, collection, ns, keys.toBsonDocument, options, label, pause)
+        reconcile(target, keys.toBsonDocument, options)
       case Failure(exception) =>
-        logger.warn(s"$label: index on $ns ${keys.toBsonDocument.toJson} could not be created: ${exception.getMessage}")
+        logger.error(s"$label: index on $ns ${keys.toBsonDocument.toJson} could not be created: ${exception.getMessage}")
         Outcome.NotInPlace(exception.getMessage)
     }
   }
 
   /** `createIndex` refused the wanted index for one already there: find the index on the same keys (the one named as
    *  wanted, else the first) and settle the wanted one against it. */
-  private def reconcile(database: MongoDatabase, collection: String, ns: String,
-                        keys: BsonDocument, options: IndexOptions, label: String, pause: Long => Unit): Outcome = {
+  private def reconcile(target: Target, keys: BsonDocument, options: IndexOptions): Outcome = {
+    val Target(database, collection, label, _) = target
+    val ns         = target.ns
     val wantedName = Option(options.getName).getOrElse(IndexSettlement.defaultName(keys))
     Try(Await.result(database.getCollection[Document](collection).listIndexes().toFuture(), Timeout).map(_.toBsonDocument)) match {
       case Failure(exception) =>
-        logger.warn(s"$label: index `$wantedName` on $ns conflicts with an existing one, which could not be read: ${exception.getMessage}")
+        logger.error(s"$label: index `$wantedName` on $ns conflicts with an existing one, which could not be read: ${exception.getMessage}")
         Outcome.NotInPlace(exception.getMessage)
       case Success(indexes) =>
         IndexSettlement.onSameKeys(indexes, keys, wantedName) match {
-          case Some(existing) => settleAgainst(existing, database, collection, ns, wantedName, options, label, pause)
+          case Some(existing) => settleAgainst(target, existing, wantedName, options)
           case None =>
             val reason = s"an index named `$wantedName` exists on other keys"
             logger.error(s"$label: cannot build `$wantedName` ${keys.toJson} on $ns — $reason; it is left as it is.")
@@ -101,11 +109,10 @@ object MongoIndex extends Logging {
 
   /** The wanted index against the `existing` one on its keys ([[IndexSettlement.settle]]): the same spec under another name is
    *  present (85), a plain one where unique is wanted is converted in place, and anything else is left serving for an operator. */
-  private def settleAgainst(existing: BsonDocument, database: MongoDatabase, collection: String, ns: String,
-                            wantedName: String, options: IndexOptions, label: String, pause: Long => Unit): Outcome =
-    IndexSettlement.settle(existing, wantedName, options, ns, label) match {
+  private def settleAgainst(target: Target, existing: BsonDocument, wantedName: String, options: IndexOptions): Outcome =
+    IndexSettlement.settle(existing, wantedName, options, target.ns, target.label) match {
       case IndexSettlement.Keep                 => Outcome.Present
-      case IndexSettlement.Convert(index)       => convertToUnique(database, collection, ns, index, label, pause)
+      case IndexSettlement.Convert(index)       => convertToUnique(target, index)
       case IndexSettlement.Refuse(reason, line) => logger.error(line); Outcome.NotInPlace(reason)
     }
 
@@ -154,15 +161,21 @@ object MongoIndex extends Logging {
           "until `collMod` sets prepareUnique back to false"
     }
 
-  private def convertToUnique(database: MongoDatabase, collection: String, ns: String, index: String, label: String,
-                              pause: Long => Unit): Outcome = {
+  private def convertToUnique(target: Target, index: String): Outcome = {
+    val Target(database, collection, label, pause) = target
+    val ns = target.ns
     def collMod(flag: String, value: Boolean) =
       Await.result(database.runCommand(ImmutableDocument(
         "collMod" -> collection, "index" -> ImmutableDocument("name" -> index, flag -> value))).toFuture(), Timeout)
     def uniqueNow: Boolean =
-      Try(Await.result(database.getCollection[Document](collection).listIndexes().toFuture(), Timeout)).toOption.exists(_.exists { spec =>
-        spec.get("name").exists(_.asString.getValue == index) && spec.get("unique").exists(_.asBoolean.getValue)
-      })
+      MongoRead(Timeout)(database.getCollection[Document](collection).listIndexes().toFuture()) match {
+        case ReadOutcome.Answered(specs) => specs.exists { spec =>
+          spec.get("name").exists(_.asString.getValue == index) && spec.get("unique").exists(_.asBoolean.getValue)
+        }
+        case other =>
+          logger.warn(s"$label: whether `$index` on $ns is unique ${other.explain} — read as not unique yet")
+          false
+      }
     retryRaced(ConversionAttempts, pause)(
       () => { collMod("prepareUnique", value = true); collMod("unique", value = true) }, () => uniqueNow) match {
       case Success(_) =>

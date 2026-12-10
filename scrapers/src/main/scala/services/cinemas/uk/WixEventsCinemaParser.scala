@@ -74,10 +74,10 @@ object WixEventsCinemaParser {
     } yield Slot(title, raw, event, when, booked.orElse(eventPage(event, origin, programme).filter(_ => programme == Programme.Mixed)))
   }
 
-  private def movie(title: String, group: Seq[Slot], origin: String, showtimes: Seq[Showtime], cinema: Cinema, programme: Programme): CinemaMovie = {
-    val event       = group.head.event
+  private def movie(title: String, group: SlotsToMovies.SlotGroup[Slot], origin: String, showtimes: Seq[Showtime], cinema: Cinema, programme: Programme): CinemaMovie = {
+    val event       = group.first.event
     val description = jsonText(event \ "description").getOrElse("")
-    val raw         = group.head.raw
+    val raw         = group.first.raw
     CinemaMovie(
       movie     = Movie(title = title, runtimeMinutes = Runtime.findFirstIn(description).flatMap(_.hoursAndMinutes), rawTitle = Some(raw).filter(_ != title)),
       cinema    = cinema,

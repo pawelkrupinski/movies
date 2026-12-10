@@ -21,12 +21,12 @@ import java.nio.charset.StandardCharsets
  *  cap and rolled all proxied traffic to Zyte on 2026-06-16. See the
  *  `reference_decodo_isp_proxy` memory. */
 case class ProxyConfig(host: String, ports: Seq[Int], user: tools.ProxyUser, password: tools.ProxyPassword) {
-  require(ports.nonEmpty, "ProxyConfig needs at least one port")
 
   /** This config's sticky egress: the sole port of a [[pinnedTo]] config, or
    *  `ports.head` for the full pool (whose selector is unused — clients always
    *  pin first). */
-  val port: Int = ports.head
+  val port: Int =
+    ports.headOption.getOrElse(throw new IllegalArgumentException("requirement failed: ProxyConfig needs at least one port"))
   val selector: ProxySelector =
     ProxySelector.of(new InetSocketAddress(host, port))
 

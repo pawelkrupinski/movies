@@ -19,7 +19,7 @@ trait MongoReviewReads {
 
   /** A keyset scan of `name` under `filter`, projected — every page bounded, retried, `_id`-ordered. */
   protected def scan(name: String, filter: Bson, projection: Bson, batch: Int)(onBatch: Seq[Document] => Unit): Unit = {
-    val outcome = KeysetScan.scan[Document](s"review $name", batch, maxAttempts = 3, initialBackoff = 200.millis,
+    val outcome = KeysetScan.scan[Document](s"review $name", tools.MongoReplies.Paging(batch, 3, 200),
       keyOf = _.get("_id").map(ReviewBson.idText).getOrElse(""),
       fetchPage = (after, limit) => await(collection(name)
         .find(after.fold(filter)(id => Filters.and(filter, Filters.gt("_id", id)))).projection(projection)

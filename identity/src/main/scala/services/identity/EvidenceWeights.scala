@@ -35,7 +35,7 @@ private[identity] final class EvidenceWeights(val calibration: IdentityCalibrati
     calibration.contributionSumWhere(ListingFilm, scored.measures, (name, weight) => weight > 0 && published(name, weight), (_, _) => 1.0) > 0 &&
       calibration.contributionSumWhere(ListingFilm, scored.measures, published) > 0
   }
-  private def missing(scored: Scored, name: String): Boolean = scored.measures.getOrElse(name, null).isInstanceOf[Measure.Missing]
+  private def missing(scored: Scored, name: String): Boolean = scored.measures.get(name).exists(_.isMissing)
   /** The calibrated probability on the listing's own facts alone — what a cannot-link reads. A
    *  film the listing's facts do not contradict is never vetoed merely for ranking second in
    *  TMDB's search or for having same-titled rivals: that is ambiguity, not evidence of a
@@ -62,7 +62,7 @@ private[identity] final class EvidenceWeights(val calibration: IdentityCalibrati
   /** The published facts weighing against `scored` — what [[speaksAgainst]] finds — rendered as the trace's evidence is. */
   def against(scored: Scored): Seq[String] = {
     val names = calibration.contributions(ListingFilm, scored.measures).collect { case (name, weight)
-      if !NotOwn(name) && weight < 0 && !scored.measures.get(name).exists(_.isInstanceOf[Measure.Missing]) => name }.toSet
+      if !NotOwn(name) && weight < 0 && !scored.measures.get(name).exists(_.isMissing) => name }.toSet
     if (names.isEmpty) Nil else calibration.evidence(ListingFilm, scored.measures).filter(line => names(line.takeWhile(_ != '=')))
   }
 
@@ -98,7 +98,8 @@ private[identity] final class EvidenceWeights(val calibration: IdentityCalibrati
   /** The measures `record`'s film leaves unanswered: a credit or a running time it does not state. */
   private def unansweredBy(record: Scored): Set[String] =
     // By key, not by entry: no tuple per measure per rival compared (worker-pl's identity model, JFR 2026-10-05).
-    record.measures.keysIterator.filter(name => record.measures.getOrElse(name, null) == IdentityMeasures.MissingFilm).toSet
+    record.measures.keysIterator.filter(name =>
+      record.measures.getOrElse(name, throw new NoSuchElementException("a measure under one of its map's own keys")) == IdentityMeasures.MissingFilm).toSet
 
   /** `scored`'s published [[facts]] on the measures `record`'s film answers — what may tell a
    *  record the title names less closely apart from `record`, without counting what `record` merely

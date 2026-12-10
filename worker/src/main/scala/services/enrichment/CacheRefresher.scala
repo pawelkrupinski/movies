@@ -2,7 +2,7 @@ package services.enrichment
 
 import scala.util.Try
 
-import models.CacheKey
+import models.{CacheKey, TmdbId}
 import models.MovieRecord
 import play.api.Logging
 import services.movies.MovieCache
@@ -32,14 +32,14 @@ abstract class CacheRefresher(
   // row's `CacheKey` + tmdbId. Without it an operator's corpus refresh would move
   // a rating without telling the cadence, leaving a gap a later per-row refresh
   // mis-reads as a fresh change. No-op by default (scripts/tests).
-  recordBulkChange: (CacheKey, Option[Int], Option[String]) => Unit = (_, _, _) => ()
+  recordBulkChange: (CacheKey, Option[TmdbId], Option[String]) => Unit = (_, _, _) => ()
 ) extends Logging {
 
   /** Record a displayed-value change the full-corpus walk just made, so the
    *  adaptive cadence's change history stays complete across an operator bulk
    *  refresh. Subclasses call this from `refreshAll` at each write site; the
    *  cadence itself dedups a value equal to the last recorded one. */
-  protected def recordCadenceChange(key: CacheKey, tmdbId: Option[Int], displayValue: Option[String]): Unit =
+  protected def recordCadenceChange(key: CacheKey, tmdbId: Option[TmdbId], displayValue: Option[String]): Unit =
     recordBulkChange(key, tmdbId, displayValue)
 
   /** Short name of the source this refresher owns (`"IMDb"`, `"Metacritic"`,

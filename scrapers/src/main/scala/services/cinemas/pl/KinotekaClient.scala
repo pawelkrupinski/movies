@@ -59,7 +59,7 @@ class KinotekaClient(http: HttpFetch, titles: TitleNormalizer
   override def reduceChunks(chunks: Map[String, Seq[CinemaMovie]]): Seq[CinemaMovie] =
     SlotsToMovies.foldBlocks(chunks.toSeq.sortBy(_._1).flatMap(_._2), _.filmUrl, _.showtimes,
       order = SlotsToMovies.MovieOrder.byKey(using Ordering.by(_.getOrElse("")))) { (_, group, showtimes) =>
-      Some(group.head.copy(showtimes = showtimes, posterUrl = group.flatMap(_.posterUrl).headOption))
+      Some(group.first.copy(showtimes = showtimes, posterUrl = group.flatMap(_.posterUrl).headOption))
     }
 
   /** This day's slots → one film per slug, with that day's showtimes. */
@@ -106,8 +106,7 @@ class KinotekaClient(http: HttpFetch, titles: TitleNormalizer
 
   private def parsePage(html: String): Seq[SluggedScreening] =
     Jsoup.parse(html).select("article.e-movie").asScala.toSeq.flatMap { art =>
-      val genres = Option(art.selectFirst("p.e-movie__category")).toSeq.flatMap(c => ScraperParse.commaItems(c.text))
-        .map(tools.TextNormalization.titleCaseIfAllLower)
+      val genres = Option(art.selectFirst("p.e-movie__category")).toSeq.flatMap(c => ScraperParse.genreNames(ScraperParse.commaItems(c.text)))
       for {
         link  <- Option(art.selectFirst("h3.e-movie__heading a[href]")).toSeq
         slug  <- SlugPat.findFirstMatchIn(link.attr("href")).map(_.group(1)).toSeq

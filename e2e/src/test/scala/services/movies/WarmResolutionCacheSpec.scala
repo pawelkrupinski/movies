@@ -1,5 +1,7 @@
 package services.movies
 
+import models.{CardId, CitySlug}
+
 import models.{FilmId, StoredMovieRecord}
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -39,7 +41,7 @@ class WarmResolutionCacheSpec extends AnyFlatSpec with Matchers with StopsItsWir
    *  budget, so the two runs may land concurrent resolutions in different orders; `corpus`
    *  and `readModel` compare films by key rather than id for exactly that reason. */
   private class CitySlice extends FixtureTestWiring(Fixture) {
-    override def scrapeCities: Set[String] = Set("poznan")
+    override def scrapeCities: Set[CitySlug] = Set(CitySlug("poznan"))
   }
 
   /** Production's cache, with an in-memory store where production keeps a Mongo collection.
@@ -73,8 +75,8 @@ class WarmResolutionCacheSpec extends AnyFlatSpec with Matchers with StopsItsWir
   private def readModel(w: FixtureTestWiring) = {
     val keyOf = w.movieRepository.findAll().map(r => r.id.value -> r.key(w.movieRepository.normalizer)).toMap
     w.readModelRepository.findAllMovies().map { m =>
-      val (film, variant) = m._id.span(_ != '~')
-      m.copy(_id = keyOf.getOrElse(film, film) + variant)
+      val (film, variant) = m._id.value.span(_ != '~')
+      m.copy(_id = CardId(keyOf.getOrElse(film, film) + variant))
     }.sortBy(_._id)
   }
 

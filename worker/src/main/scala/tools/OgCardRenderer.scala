@@ -107,9 +107,15 @@ object OgCardRenderer {
     ).flatten
   }
 
+  /** `node` as a DOM element: the JPEG metadata tree is built of them, anything else is a changed JDK. */
+  private def element(node: org.w3c.dom.Node): org.w3c.dom.Element = node match {
+    case found: org.w3c.dom.Element => found
+    case other                      => throw new IllegalStateException(s"JPEG metadata: expected a DOM element, found $other")
+  }
+
   private def loadFont(resource: String): Font = {
-    val is = getClass.getResourceAsStream(resource)
-    if (is == null) throw new IllegalStateException(s"Bundled font not found on classpath: $resource")
+    val is = Option(getClass.getResourceAsStream(resource))
+      .getOrElse(throw new IllegalStateException(s"Bundled font not found on classpath: $resource"))
     try Font.createFont(Font.TRUETYPE_FONT, is)
     catch { case e: Exception => throw new IllegalStateException(s"Failed to load bundled font $resource", e) }
     finally is.close()
@@ -119,27 +125,13 @@ object OgCardRenderer {
   private[tools] val regular = loadFont("/fonts/DejaVuSans.ttf")
   private[tools] val bold    = loadFont("/fonts/DejaVuSans-Bold.ttf")
 
-  /** Compose the card. `subtitle` is the year · genres line; `badges` are the
-   *  rating pills from [[ratingBadges]]; `poster` is the decoded poster image or
-   *  None (text-only card for films with no poster). `host` is the bare domain
-   *  drawn in the footer — passed in rather than hardcoded so a UK card says
-   *  `showtimes.cc/uk`, which the literal it replaced did not. `directorLine`
-   *  (the caller's finished "Regie: Name, Name" — label included, because this
-   *  renderer has no `Messages` and a literal here printed Polish onto every
-   *  country's card) and `synopsis` fill the space below the ratings — both
-   *  optional, each omitted when absent. */
-  def render(title: String, subtitle: String, badges: Seq[Badge], poster: Option[BufferedImage],
-             host: String, directorLine: Option[String] = None, synopsis: Option[String] = None): Array[Byte] =
-    encodeCard(renderImage(title, subtitle, badges, poster, host, directorLine, synopsis))
+  /** Whether a card's text sits beside a poster or from the margin. */
+  enum CardLayout {
+    case WithPoster, WithoutPoster
+  }
 
-  /** The film card as a raster, before it is encoded — its base ([[renderBase]]) with the badges
-   *  drawn into their slot ([[withBadges]]). Separate from [[render]] so what the card LOOKS like
-   *  and what it is ENCODED as are two questions with two answers: the specs that sample pixels
-   *  assert on this, and only the format test goes through the lossy encoder. */
-  def renderImage(title: String, subtitle: String, badges: Seq[Badge], poster: Option[BufferedImage],
-                  host: String, directorLine: Option[String] = None, synopsis: Option[String] = None): BufferedImage =
-    withBadges(renderBase(title, subtitle, poster, host, directorLine, synopsis),
-               badgeSlot(title, subtitle, poster.isDefined), badges)
+  /** The layout a card drawn with `poster` (or none) has. */
+  def layoutFor(poster: Option[?]): CardLayout = if (poster.isDefined) CardLayout.WithPoster else CardLayout.WithoutPoster
 
   /** Where the rating badges go: left edge, top, right edge and the height reserved for them. */
   final case class BadgeSlot(x: Int, y: Int, right: Int, height: Int)
@@ -148,15 +140,15 @@ object OgCardRenderer {
    *  inputs — never of the ratings — and it always reserves room for the widest set of badges the
    *  card can carry (all four, widest values), so the director and synopsis below never move when a
    *  rating does. That is what lets a card's base be cached and reused across rating changes. */
-  def badgeSlot(title: String, subtitle: String, hasPoster: Boolean): BadgeSlot = {
+  def badgeSlot(title: String, subtitle: String, layout: CardLayout): BadgeSlot = {
     val scratch = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB)
     val g = scratch.createGraphics()
     try {
       applyHints(g)
-      val textLeft  = if (hasPoster) PosterTextX else Margin
+      val textLeft  = if (layout == CardLayout.WithPoster) PosterTextX else Margin
       val textRight = Width - Margin
       val top = titleBlockBottom(g, title, subtitle, textLeft, textRight - textLeft, draw = false) + 36
-      BadgeSlot(textLeft, top, textRight, drawBadges(g, WidestBadges, textLeft, top, textRight, paint = false) - top)
+      BadgeSlot(textLeft, top, textRight, badgesHeight(g, WidestBadges, textRight - textLeft))
     } finally g.dispose()
   }
 
@@ -164,7 +156,12 @@ object OgCardRenderer {
   private val WidestBadges: Seq[Badge] = ratingBadges(imdb = Some(10.0), metascore = Some(100), rottenTomatoes = Some(100), filmweb = Some(10.0))
 
   /** The card WITHOUT its rating badges: background, poster, title, subtitle, director, synopsis and
-   *  footer, with the badge rows ([[badgeSlot]]) left as background. */
+   *  footer, with the badge rows ([[badgeSlot]]) left as background. `subtitle` is the year · genres line;
+   *  `poster` the decoded poster image, or None (a text-only card, for films with no poster). `host` is the bare
+   *  domain drawn in the footer — passed in rather than hardcoded so a UK card says `showtimes.cc/uk`, which the
+   *  literal it replaced did not. `directorLine` (the caller's finished "Regie: Name, Name" — label included, because
+   *  this renderer has no `Messages` and a literal here printed Polish onto every country's card) and `synopsis` fill
+   *  the space below the ratings — both optional, each omitted when absent. */
   def renderBase(title: String, subtitle: String, poster: Option[BufferedImage], host: String,
                  directorLine: Option[String] = None, synopsis: Option[String] = None): BufferedImage = {
     val img = new BufferedImage(Width, Height, BufferedImage.TYPE_INT_RGB)
@@ -183,7 +180,7 @@ object OgCardRenderer {
       val textW     = textRight - textLeft
 
       titleBlockBottom(g, title, subtitle, textLeft, textW, draw = true)
-      val slot = badgeSlot(title, subtitle, poster.isDefined)
+      val slot = badgeSlot(title, subtitle, layoutFor(poster))
       var yPosition = slot.y + slot.height
 
       val footerBaseline = Height - Margin
@@ -238,7 +235,7 @@ object OgCardRenderer {
   /** `badges` drawn into `slot` on `base` (in place), which is returned. */
   def withBadges(base: BufferedImage, slot: BadgeSlot, badges: Seq[Badge]): BufferedImage = {
     val g = base.createGraphics()
-    try { applyHints(g); drawBadges(g, badges, slot.x, slot.y, slot.right) }
+    try { applyHints(g); drawBadges(g, badges, slot.x, slot.y, slot.right - slot.x) }
     finally g.dispose()
     base
   }
@@ -324,10 +321,10 @@ object OgCardRenderer {
       if (fullChroma) {
         // Every component at 1×1 sampling: the encoder's default halves chroma both ways (4:2:0).
         val tree = metadata.getAsTree("javax_imageio_jpeg_image_1.0")
-        val sof  = tree.asInstanceOf[org.w3c.dom.Element].getElementsByTagName("sof").item(0).asInstanceOf[org.w3c.dom.Element]
+        val sof  = element(element(tree).getElementsByTagName("sof").item(0))
         val specs = sof.getElementsByTagName("componentSpec")
         for (k <- 0 until specs.getLength) {
-          val spec = specs.item(k).asInstanceOf[org.w3c.dom.Element]
+          val spec = element(specs.item(k))
           spec.setAttribute("HsamplingFactor", "1"); spec.setAttribute("VsamplingFactor", "1")
         }
         metadata.setFromTree("javax_imageio_jpeg_image_1.0", tree)
@@ -380,7 +377,7 @@ object OgCardRenderer {
   private def drawPoster(g: Graphics2D, p: BufferedImage): Unit =
     drawCover(g, p, 0, 0, PosterW, PosterH)
 
-  /** A row (wrapping to a second row if needed) of two-segment rating badges.
+  /** A row (wrapping to a second row if needed) of two-segment rating badges, from (`x`, `y`), at most `width` wide.
    *  Each badge is filled segment-by-segment while clipped to its rounded outer
    *  rect, so the outer corners are rounded (radius like the web's 3px, scaled)
    *  and the label/value seam stays square — exactly the web pill.
@@ -388,20 +385,35 @@ object OgCardRenderer {
    *  Returns the y of the bottom edge of the last badge row, so the caller can
    *  place the director/synopsis directly beneath however many rows wrapped. `scale` sizes the
    *  pills: the city card draws them at the site's 25px, five sixths of the film card's. */
-  private[tools] def drawBadges(g: Graphics2D, badges: Seq[Badge], x0: Int, top: Int, xMax: Int, paint: Boolean = true,
-                                scale: Float = 1f): Int = {
+  private[tools] def drawBadges(g: Graphics2D, badges: Seq[Badge], x: Int, y: Int, width: Int, scale: Float = 1f): Int = {
     val pill   = new PillMetrics(g, scale)
-    var xPosition = x0
-    var yPosition = top
-    for (b <- badges) {
-      val segmentWidths = b.segs.map(pill.width)
-      val width         = segmentWidths.sum
-      if (xPosition + width > xMax && xPosition > x0) { xPosition = x0; yPosition += pill.height + 12 }
-      if (paint) paintBadge(g, pill, b, segmentWidths, xPosition, yPosition)
-      xPosition += width + pill.gap
-    }
-    yPosition + pill.height
+    val placed = placedBadges(pill, badges, width)
+    placed.foreach { case (badge, segmentWidths, dx, dy) => paintBadge(g, pill, badge, segmentWidths, x + dx, y + dy) }
+    y + rowsHeight(pill, placed)
   }
+
+  /** How tall the rows of `badges` [[drawBadges]] draws `width` wide are. */
+  private[tools] def badgesHeight(g: Graphics2D, badges: Seq[Badge], width: Int, scale: Float = 1f): Int = {
+    val pill = new PillMetrics(g, scale)
+    rowsHeight(pill, placedBadges(pill, badges, width))
+  }
+
+  /** Each of `badges` with its segments' widths and its place in rows at most `width` wide, from the first row's left. */
+  private def placedBadges(pill: PillMetrics, badges: Seq[Badge], width: Int): Seq[(Badge, Seq[Int], Int, Int)] = {
+    var dx = 0
+    var dy = 0
+    badges.map { b =>
+      val segmentWidths = b.segs.map(pill.width)
+      val badgeWidth    = segmentWidths.sum
+      if (dx + badgeWidth > width && dx > 0) { dx = 0; dy += pill.height + 12 }
+      val placed = (b, segmentWidths, dx, dy)
+      dx += badgeWidth + pill.gap
+      placed
+    }
+  }
+
+  /** The height of the rows `placed` fill: down to the last badge's bottom edge (one row's, for none). */
+  private def rowsHeight(pill: PillMetrics, placed: Seq[(Badge, Seq[Int], Int, Int)]): Int = placed.lastOption.fold(0)(_._4) + pill.height
 
   /** A rating pill's fonts and spacing at `scale`, measured on `g`; every pill is as tall as the bold metrics. */
   private final class PillMetrics(g: Graphics2D, scale: Float) {

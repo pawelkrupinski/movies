@@ -1,5 +1,8 @@
 package services.sharecards
 
+import models.CardId
+
+import _root_.tools.DedicatedThreads
 import tools.{ScratchDirectories, TempDirectories}
 import tools.SpecTimeouts
 
@@ -29,8 +32,7 @@ class PosterMemoryCapSpec extends AnyFlatSpec with Matchers with ScratchDirector
    *  `body` giving up, not by the holder letting go in time. */
   private def whileShrinking(gate: tools.PosterDecodeGate)(body: => Unit): Unit = {
     val holding = new CountDownLatch(1); val release = new CountDownLatch(1)
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    val holder  = Thread.ofPlatform().unstarted(() => gate.withPermit { holding.countDown(); release.await() })
+    val holder  = DedicatedThreads.unstarted(() => gate.withPermit { holding.countDown(); release.await() })
     holder.start()
     try {
       holding.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
@@ -44,7 +46,7 @@ class PosterMemoryCapSpec extends AnyFlatSpec with Matchers with ScratchDirector
   private def shrinking(shrinker: VipsPosterShrinker): Future[Either[String, (Int, Int)]] = {
     val poster = Files.write(tempFile("poster-", ".jpg"), posterJpeg)
     val result = Promise[Either[String, (Int, Int)]]()
-    Thread.ofPlatform().unstarted(() => { result.complete(Try(shrinker.coverSlot(poster).map(i => (i.getWidth, i.getHeight)))); () }).start()
+    DedicatedThreads.unstarted(() => { result.complete(Try(shrinker.coverSlot(poster).map(i => (i.getWidth, i.getHeight)))); () }).start()
     result.future
   }
 
@@ -117,7 +119,7 @@ class PosterMemoryCapSpec extends AnyFlatSpec with Matchers with ScratchDirector
     }
     val store = tempStore(tempDirectory)
     val posters = new ShareCardPosters(store, download, new VipsPosterShrinker(binary = None), ShareCardMetrics.noop, _root_.tools.SpecStopwatch.Frozen)
-    posters.load("f1", Seq("https://m.media-amazon.com/images/M/abc@._V1_.jpg")) shouldBe None
+    posters.load(CardId("f1"), Seq("https://m.media-amazon.com/images/M/abc@._V1_.jpg")) shouldBe None
     tried.toSeq shouldBe Seq(
       "https://m.media-amazon.com/images/M/abc@._V1_SX780.jpg",
       "https://m.media-amazon.com/images/M/abc@._V1_SX500.jpg",

@@ -1,17 +1,16 @@
 package integration
 
 import com.mongodb.event.{CommandListener, CommandStartedEvent, CommandSucceededEvent}
-import models.{CityScreening, ResolvedMovie, ResolvedRatings, Showtime}
+import models.{CardId, CityScreening, CitySlug, ResolvedMovie, ResolvedRatings, ScreeningId, Showtime}
 import org.bson.{BsonArray, BsonDocument}
-import org.mongodb.scala.{MongoDatabase, SingleObservableFuture}
+import org.mongodb.scala.MongoDatabase
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.readmodel.{MongoReadModelRepository, TestReadModel}
-import tools.{Eventually, SpecTimeouts}
+import tools.Eventually
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
-import scala.concurrent.Await
 
 /**
  * A web pod reads `web_screenings` without the fields only the worker reads. `listingKeys` (the
@@ -53,22 +52,19 @@ class WebReadModelServedFieldsIntegrationSpec extends AnyFlatSpec with Matchers 
   }
 
   private def withDatabase(body: (MongoDatabase, ScreeningRows) => Unit): Unit = {
-    val rows   = new ScreeningRows
-    val client = tools.ListeningMongo.client(mongoTarget, rows)
-    val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "web_served_fields"))
-    try body(db, rows)
-    finally { Await.result(db.drop().toFuture(), SpecTimeouts.Io); client.close() }
+    val rows = new ScreeningRows
+    withListener("web_served_fields", rows)(body(_, rows))
   }
 
   private val ratings = ResolvedRatings(None, None, None, "", None, "", None, "")
-  private val film    = ResolvedMovie("dune|2021", "Dune", None, None, Nil, None, None, Nil, Nil, Nil, Nil, None, Nil, ratings, 0.0)
-  private def row(cinema: String) = CityScreening(s"dune|2021|wroclaw|$cinema", "dune|2021", "wroclaw", cinema, None,
+  private val film    = ResolvedMovie(CardId("dune|2021"), "Dune", None, None, Nil, None, None, Nil, Nil, Nil, Nil, None, Nil, ratings, 0.0)
+  private def row(cinema: String) = CityScreening(ScreeningId(s"dune|2021|wroclaw|$cinema"), CardId("dune|2021"), CitySlug("wroclaw"), cinema, None,
     Seq(Showtime(java.time.LocalDateTime.parse("2031-06-12T18:00"), bookingUrl = Some(s"https://book/$cinema/1"))),
     listingKeys = Seq(s"""{"venue":"$cinema","title":"Dune: Part One | klasyka"}"""))
 
   "a web pod" should "read web_screenings without the worker-only listingKeys — at boot and from the change stream" in
     withDatabase { (db, rows) =>
-      val repository = new MongoReadModelRepository(Some(db), findAllBatchSize = 2, stopwatch = _root_.tools.Stopwatch.System)
+      val repository = new MongoReadModelRepository(Some(db), paging = _root_.tools.MongoReplies.Paging(2), stopwatch = _root_.tools.Stopwatch.System)
       repository.upsertMovie(film)
       Seq("Kino A", "Kino B", "Kino C").map(row).foreach(repository.upsertScreening)
 
@@ -82,14 +78,14 @@ class WebReadModelServedFieldsIntegrationSpec extends AnyFlatSpec with Matchers 
       try {
         model.hydrated shouldBe true
         repository.upsertScreening(row("Kino D"))
-        Eventually.eventually(model.screeningsForCity("wroclaw").map(_.cinema) should contain("Kino D"))
+        Eventually.eventually(model.screeningsForCity(CitySlug("wroclaw")).map(_.cinema) should contain("Kino D"))
 
         info(s"web_screenings rows read: ${rows.rows.get} (${rows.bytes.get} bytes), with listingKeys: ${rows.withListingKeys.get}")
         rows.rows.get should be >= 4L
         rows.withListingKeys.get shouldBe 0L
         model.allScreenings().flatMap(_.listingKeys) shouldBe empty
         // Everything the web DOES serve still arrives.
-        model.screeningsForCity("wroclaw").map(_.showtimes.size) shouldBe Seq(1, 1, 1, 1)
+        model.screeningsForCity(CitySlug("wroclaw")).map(_.showtimes.size) shouldBe Seq(1, 1, 1, 1)
       } finally model.stop()
 
       // The worker's own read keeps them: its projector compares the rows it holds whole.

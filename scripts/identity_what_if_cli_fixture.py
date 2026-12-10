@@ -23,7 +23,8 @@ JUDGEMENTS = os.path.join(ROOT, "test/resources/fixtures/identity-judgements.tsv
 # the files the tool keys its kept sides by (its TOOL_FILES), copied in as the checkout holds them
 TOOL_FILES = (
     "worker/src/test/scala/services/identity/OlderRefs.scala", "worker/src/test/scala/services/identity/WhatIfResolve.scala",
-    "worker/src/test/scala/services/identity/WhatIfAnswers.scala", "worker/src/test/scala/scripts/StageAnswers.scala",
+    "worker/src/test/scala/services/identity/WhatIfAnswers.scala", "worker/src/test/scala/services/identity/MirrorToolArgs.scala",
+    "worker/src/test/scala/scripts/StageAnswers.scala",
     "worker/src/fixtures/scala/tools/MemoLookups.scala", "worker/src/fixtures/scala/tools/OlderRefTypes.scala",
     "worker/src/fixtures/scala/services/identity/vocabulary/OlderRefsPackage.scala",
     "worker/src/fixtures/scala/services/identity/measures/OlderRefsPackage.scala",

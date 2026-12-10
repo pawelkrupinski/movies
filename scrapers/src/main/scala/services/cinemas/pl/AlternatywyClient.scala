@@ -5,14 +5,14 @@ import java.util.Locale
 
 import scala.collection.mutable
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{OnlyMovieEventsFilter, DetailEnricher, DetailFetchOutcome, FilmDetail, SlotsToMovies}
+import services.cinemas.common.{OnlyMovieEventsFilter, PageDetails, FilmDetail, SlotsToMovies}
+import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
 
@@ -39,10 +39,10 @@ import tools.{HttpFetch, HttpRead}
  * only the title, poster, detail-page URL, and showtimes (with room).
  */
 class AlternatywyClient(
-  http:  HttpFetch,
+  protected val http:  HttpFetch,
   today: => LocalDate,
   titles: TitleNormalizer
-) extends SingleSiteScraper with OnlyMovieEventsFilter with DetailEnricher {
+) extends SingleSiteScraper with OnlyMovieEventsFilter with PageDetails {
   import AlternatywyClient._
 
   val cinema: Cinema = KinoAlternatywy
@@ -58,18 +58,8 @@ class AlternatywyClient(
   /** Deferred per-film detail — the EnrichDetails task calls this with the slot's
    *  `/<slug>/` filmUrl (UTF-8 WordPress/Elementor). None when nothing useful
    *  parsed, so the task stays stale and retries.
-   *
-   *  A durable 404/410 escapes rather than folding into None, so a page that is
-   *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]].
-   *
-   *  A page that LOADED is a detail even when it carries no fields. Filtering the
-   *  empty ones out folded them into `Failed`, which is never stamped — so
-   *  `DueWindow.isDue` stayed true and `DetailReaper` re-enqueued the film every
-   *  tick, forever (Kino Bulgarska: 1,438 failures to 56 successes in 24h on one
-   *  film). An empty `FilmDetail` merges as a no-op, so keeping it costs nothing
-   *  and stamps the film back onto the normal refresh window. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(parseDetail)
+   */
+  protected def detailParser: String => FilmDetail = parseDetail
 
   protected def fetchUnfiltered()(using ListingLedger): Seq[CinemaMovie] =
     SlotsToMovies.fold(
@@ -113,13 +103,13 @@ class AlternatywyClient(
     val title    = cleanTitle(rawTitle, titles)
     if (title.isEmpty) return None
     for {
-      day        <- Try(dayStr.toInt).toOption
+      day        <- dayStr.toIntOption
       month      <- ScrapeDates.PolishMonths.get(monthStr.trim.toLowerCase(Locale.ROOT))
       time       <- TimePat.findFirstMatchIn(timeStr.trim).flatMap(ScrapeClock.clockAt(_, 1))
       date       <- ScrapeDates.monthDay(day, month).flatMap(ScrapeDates.upcomingDate(_, today, Period.ofWeeks(1)))
       dateTime    = date.atTime(time)
     } yield {
-      val room      = Some(roomStr.split(":", 2).last.trim).filter(_.nonEmpty)
+      val room      = roomStr.split(":", 2).lastOption.map(_.trim).filter(_.nonEmpty)
       val posterUrl = Some(img.attr("data-src")).map(_.trim).filter(_.nonEmpty).map(ResizedPoster.fullSize)
       val filmUrl   = img.parents().asScala.find(_.tagName == "a").map(_.attr("href")).filter(_.nonEmpty)
       Screening(title, rawTitle, Showtime(dateTime, bookingUrl = None, room = room), posterUrl, filmUrl)
@@ -138,7 +128,7 @@ object AlternatywyClient {
    *  "kino-alternatywy" rules (see TitleRules); this delegates so it stays
    *  unit-testable here. */
   def cleanTitle(alt: String, titles: TitleNormalizer): String =
-    titles.cinemaClean("kino-alternatywy", alt)
+    titles.cinemaClean(TitleRuleKey("kino-alternatywy"), alt)
 
   /** Parse a `/<slug>/` detail page into a [[FilmDetail]]. The synopsis prose is
    *  the post-content widget; the director + production countries/year sit in a

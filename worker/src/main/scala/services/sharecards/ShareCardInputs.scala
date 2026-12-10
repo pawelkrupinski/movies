@@ -1,6 +1,6 @@
 package services.sharecards
 
-import models.{Country, ResolvedMovie}
+import models.{CardId, Country, ResolvedMovie}
 import tools.{Digest, OgCardRenderer, ShareCardText, SynopsisMarkdown}
 
 /**
@@ -25,7 +25,7 @@ import tools.{Digest, OgCardRenderer, ShareCardText, SynopsisMarkdown}
  * being one of [[candidateVersions]], and the base's own version is the layout and poster parts.
  */
 final case class ShareCardInputs(
-  filmId:     String,
+  filmId:     CardId,
   lang:       String,
   title:      String,
   year:       Option[Int],
@@ -96,7 +96,7 @@ final case class ShareCardInputs(
    *  whichever replica claims it, and for a card the first-publish gate holds (which is in no
    *  `web_movies` document yet). [[ShareCardInputs.fromPayload]] reads it back. */
   def toPayload: Map[String, String] = Map(
-    "filmId" -> filmId, "lang" -> lang, "title" -> title, "host" -> host, "template" -> template.toString,
+    "filmId" -> filmId.value, "lang" -> lang, "title" -> title, "host" -> host, "template" -> template.toString,
     "genres" -> genres.mkString(ShareCardInputs.ListSeparator),
     "posterUrls" -> posterUrls.mkString(ShareCardInputs.ListSeparator)
   ) ++ Seq(
@@ -167,7 +167,7 @@ object ShareCardInputs {
   def fromPayload(p: Map[String, String]): Option[ShareCardInputs] = {
     def list(key: String) = p.get(key).filter(_.nonEmpty).fold(Seq.empty[String])(_.split(ListSeparator).toSeq)
     for {
-      filmId   <- p.get("filmId")
+      filmId   <- p.get("filmId").map(CardId(_))
       lang     <- p.get("lang")
       title    <- p.get("title")
       host     <- p.get("host")
@@ -235,15 +235,16 @@ object ShareCardFile {
   /** A film id as it may appear in a file name and a URL path: the id itself when it is already
    *  plain lower-case alphanumerics (every `FilmId.fresh` id — `f` + hex), else `h` + a digest of
    *  it (a legacy `title|year` id, or a `~variant` card id). Always `[a-z0-9]+`. */
-  def token(filmId: String): String =
-    if (filmId.nonEmpty && filmId.forall(c => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))) filmId
-    else "h" + Digest.sha256Hex(filmId).take(20)
+  def token(filmId: CardId): String =
+    val raw = filmId.value
+    if (raw.nonEmpty && raw.forall(c => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))) raw
+    else "h" + Digest.sha256Hex(raw).take(20)
 
   /** The film's file name in every one of the store's directories. */
-  def name(filmId: String): String = s"${token(filmId)}.jpg"
+  def name(filmId: CardId): String = s"${token(filmId)}.jpg"
 
   /** What `web_movies.shareCard` holds: the card's path under `/share-cards/<cc>/`, with its version. */
-  def url(filmId: String, version: String): String = s"${name(filmId)}?v=$version"
+  def url(filmId: CardId, version: String): String = s"${name(filmId)}?v=$version"
 
   /** The version a `shareCard` value names. */
   def versionOf(shareCard: String): Option[ShareCardVersion] =

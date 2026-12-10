@@ -8,8 +8,8 @@ object LodzkieVenues {
   /** The Polish venues wired near Lodz: see [[PolishVenueRegistry]]. */
   object LodzVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      cinemaCity("1080", CinemaCityManufaktura),
-      multikino("0023", MultikinoLodz),
+      cinemaCity(CinemaCityId("1080"), CinemaCityManufaktura),
+      multikino(MultikinoCinemaId("0023"), MultikinoLodz),
       helios(HeliosVenues.Lodz),
       // Charlie's homepage (the old CharlieClient) renders today only; its portal lists
       // every booked day. The portal also sells Kino Spójnia's screenings, which
@@ -66,7 +66,7 @@ object LodzkieVenues {
   /** The Polish venues wired near Wielun: see [[PolishVenueRegistry]]. */
   object WielunVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      filmweb(2034, KinoSyrena),   // Wieluń
+      filmweb(FilmwebCinemaId(2034), KinoSyrena),   // Wieluń
       msi(KinoTeatrSieradz, "https://bilety.scksieradz.pl", filmLabel = Some("FILM")),   // Sieradz
       msi(KinoSlonce, "https://kinoslonce.pl"),   // Wieruszów
       own(kit => new IksorisRepertoireClient(kit.http, IksorisOrigin("https://kinosokolnia.org"), KinoSokolniaKepno, kit.today)),   // Kępno

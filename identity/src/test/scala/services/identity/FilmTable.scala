@@ -1,7 +1,7 @@
 package services.identity
 
 import services.identity.measures.{FallbackIds, Film, IdentityMeasures, Listing}
-import models.Cinema
+import models.{Cinema, TmdbId}
 import models.ListingKey
 import services.titles.TitleNormalizer
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit}
@@ -12,7 +12,7 @@ import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit}
 final class FilmTable(films: Seq[FilmTable.F], normalizer: TitleNormalizer, tmdbNumbered: Boolean = true) extends IdentityLookups {
   import FilmTable.F
   private def words(s: String) = services.titles.TitleContainment.tokens(normalizer.searchQuery(s)).toSet
-  private def hit(f: F) = Hit(f.id, f.title, None, Some(f.year), f.popularity)
+  private def hit(f: F) = Hit(TmdbId(f.id), f.title, None, Some(f.year), f.popularity)
   override def hasDetail(l: Listing): Boolean = false
   /** `tmdbNumbered` false: the table's ids are a family's own numbers, as `agreement.FamilyLookups`' are. */
   override def numbersFilmsByTmdbId: Boolean = tmdbNumbered
@@ -34,8 +34,8 @@ final class FilmTable(films: Seq[FilmTable.F], normalizer: TitleNormalizer, tmdb
       films.filter(f => f.imdbOnly && titledIn(f, t)).flatMap(f => FallbackIds.of(FallbackIds.Source.Imdb, f.id).map(id => hit(f).copy(tmdbId = id, popularity = 0.0)))
   })
   // A record crediting nobody (an empty director) and with no runtime (0), as a broadcast's is.
-  override def film(id: Int): Answer[Option[Film]] = {
-    val found = FallbackIds.unapply(id).fold(inTmdb.find(_.id == id)) { case (_, number) => films.find(f => f.imdbOnly && f.id == number) }
+  override def film(id: TmdbId): Answer[Option[Film]] = {
+    val found = FallbackIds.unapply(id).fold(inTmdb.find(f => TmdbId(f.id) == id)) { case (_, number) => films.find(f => f.imdbOnly && f.id == number) }
     Answer.Known(found.map(f =>
       Film(f.title, f.original, f.alternatives ++ (if (f.imdbOnly) f.imdbTitles else Nil), Some(f.year), Some(f.runtime).filter(_ > 0),
         Some(Seq(f.director).filter(_.nonEmpty)), Some(f.countries).filter(_.nonEmpty), if (f.imdbOnly) None else Some(f.popularity),
@@ -44,6 +44,15 @@ final class FilmTable(films: Seq[FilmTable.F], normalizer: TitleNormalizer, tmdb
 }
 
 object FilmTable {
+
+  /** `table`, but every listing has a detail page crediting what `credits` holds for it, read afresh at each ask. */
+  def withCredits(table: FilmTable, credits: => Map[ListingKey, Seq[String]]): IdentityLookups = new IdentityLookups {
+    def hasDetail(l: Listing): Boolean = true
+    def detail(l: Listing): Answer[Option[DetailFacts]] = Answer.Known(credits.get(l.key).map(ds => DetailFacts(None, ds, None, None)))
+    def candidates(q: CandidateQuery): Answer[Seq[Hit]] = table.candidates(q)
+    def film(id: TmdbId): Answer[Option[Film]] = table.film(id)
+  }
+
   /** `searched`: TMDB's search returns the film (a record its index misses is reached only by the
    *  IMDb id IMDb lists under its title). `directorAliases`: the other names TMDB's person search finds its
    *  director by — a Latin spelling of one its credits write in another script. `imdbTitles`: the titles IMDb lists it

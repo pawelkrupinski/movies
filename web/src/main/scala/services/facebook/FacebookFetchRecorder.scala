@@ -29,16 +29,24 @@ final class FacebookFetchRecorder(store: FacebookFetches, clock: Clock, stopwatc
   private val pending  = new ConcurrentHashMap[String, Instant]()
   private val failures = new LogThrottle(10.minutes.toNanos, stopwatch)
 
-  private val scheduler = threadPools.scheduler("facebook-fetches")
-  ticks.started("facebook-fetch-flush", FlushEvery, FlushEvery)
-  scheduler.scheduleWithFixedDelay(() => ScheduledTick.recorded("facebook-fetch-flush", FlushEvery, logger, ticks)(flush()),
-    FlushEvery.toMillis, FlushEvery.toMillis, TimeUnit.MILLISECONDS)
+  // lazy: the pool is made when the recorder starts (or stops), never by building it (CLAUDE.md, "No IO at construction")
+  private lazy val scheduler = threadPools.scheduler("facebook-fetches")
+
+  /** Begins writing the batch every [[FlushEvery]]; a fetch served before it only joins the batch. */
+  def start(): Unit = {
+    ticks.started("facebook-fetch-flush", FlushEvery, FlushEvery)
+    scheduler.scheduleWithFixedDelay(() => ScheduledTick.recorded("facebook-fetch-flush", FlushEvery, logger, ticks)(flush()),
+      FlushEvery.toMillis, FlushEvery.toMillis, TimeUnit.MILLISECONDS)
+    ()
+  }
 
   /** A film page served at `url` to a client naming itself `userAgent`: joins the batch when that
    *  is Facebook's crawler. */
-  def served(userAgent: Option[String], url: String): Unit =
-    if (userAgent.exists(FacebookFetches.isFacebookCrawler) && (pending.size < MaxPending || pending.containsKey(url)))
-      pending.put(url, clock.instant())
+  def served(userAgent: Option[String], url: String): Unit = { if (joinsBatch(userAgent, url)) pending.put(url, clock.instant()); () }
+
+  /** Whether a fetch of `url` by `userAgent` is Facebook's, and the batch has room for it (or already holds the page). */
+  private def joinsBatch(userAgent: Option[String], url: String): Boolean =
+    userAgent.exists(FacebookFetches.isFacebookCrawler) && (pending.size < MaxPending || pending.containsKey(url))
 
   /** Write the batch held so far: [[TickRun.Incomplete]] when the write failed (logged, throttled). */
   def flush(): TickRun = {

@@ -1,8 +1,9 @@
 package services.identity.agreement
 
+import models.{ImdbId, TmdbId}
 import play.api.libs.json.{Json, OFormat}
 import services.identity.measures.{CastEvidence, FallbackIds, Listing, ListingShape, PosterEvidence, ResolverDecision, SourceReliability}
-import services.identity.measures.{FactRelations, Film, IdentityMeasures, Measure, MeasuredListing}
+import services.identity.measures.{FactRelations, Film, IdentityMeasures, MeasuredListing}
 import services.identity.vocabulary.{Answer, ClasspathResource, VenueNames, VoterFamily}
 import services.identity.{BilledPiece, FeedLink, IdentityResolver}
 
@@ -127,19 +128,19 @@ object UnifiedEvidence {
    *  (empty where none), the TMDB film an IMDb id finds, and the year it is now — and, for the broadcast join
    *  ([[Broadcast.take]]), the film databases' house productions and which records still wait on their day. */
   final case class ClusterEvidence(listings: Seq[Listing], decision: ResolverDecision, nodes: Seq[IdentityResolver.NodeEvidence],
-                                   verdicts: Seq[FamilyVerdict], posters: Seq[Map[Int, Option[Int]]], tmdbOf: String => Option[Int],
+                                   verdicts: Seq[FamilyVerdict], posters: Seq[Map[TmdbId, Option[Int]]], tmdbOf: ImdbId => Option[TmdbId],
                                    thisYear: Int, stated: Seq[Listing] = Nil, measured: Option[Listing => MeasuredListing] = None,
-                                   venueNames: VenueNames = VenueNames.None, cast: Int => Option[Seq[String]] = _ => None,
+                                   venueNames: VenueNames = VenueNames.None, cast: TmdbId => Option[Seq[String]] = _ => None,
                                    productions: () => Answer[Seq[Film]] = () => Answer.Known(Nil),
-                                   undated: Int => Boolean = _ => false)
+                                   undated: TmdbId => Boolean = _ => false)
 
   /** One film the evidence reaches: `tmdb:<id>` or, a film only other databases hold, `imdb:<tt>`; its title, each family
    *  that took it with its own id of it (`"rt" -> "dune_2021"`, an id only, never read as evidence), every signal that
    *  is not 0, and the names of its cast the venue's own text names (`cast.venue`'s). */
-  final case class Contender(film: String, tmdb: Option[Int], imdb: Option[String], title: String, familyIds: Map[String, String],
+  final case class Contender(film: String, tmdb: Option[TmdbId], imdb: Option[ImdbId], title: String, familyIds: Map[String, String],
                              signals: Map[String, Double], castNamed: Seq[String] = Nil)
 
-  private final class Building(val tmdb: Option[Int], val imdb: Option[String], val record: SourceRecord) {
+  private final class Building(val tmdb: Option[TmdbId], val imdb: Option[ImdbId], val record: SourceRecord) {
     val records = scala.collection.mutable.ArrayBuffer(record)
     val ids     = scala.collection.mutable.Map.empty[String, String]
     def film: String = tmdb.fold(imdb.fold("")(id => s"imdb:$id"))(id => s"tmdb:$id")
@@ -155,8 +156,10 @@ object UnifiedEvidence {
   private final class Contending(c: ClusterEvidence) {
     private val scored   = c.nodes.flatMap(_.candidates).filterNot(candidate => FallbackIds.isFallback(candidate.tmdbId)).groupBy(_.tmdbId)
     private val eligible = scored.filter(_._2.exists(!_.denied)).toSeq.sortBy(_._1)
-    private val built = scala.collection.mutable.ArrayBuffer.from(eligible.map { case (id, candidates) =>
-      val film = candidates.head.film
+    /** Each scored film's TMDB film, as its first candidate carries it: a group of candidates is never empty. */
+    private val filmOf: Map[TmdbId, Film] = scored.collect { case (id, first +: _) => id -> first.film }
+    private val eligibleFilms: Seq[(TmdbId, Film)] = eligible.flatMap { case (id, _) => filmOf.get(id).map(id -> _) }
+    private val built = scala.collection.mutable.ArrayBuffer.from(eligibleFilms.map { case (id, film) =>
       new Building(Some(id), IdentityMeasures.imdbId(film.imdbNumber), SourceRecord.ofTmdb(id, film))
     })
     familyFilms.foreach(joinFamilyFilm)
@@ -175,10 +178,10 @@ object UnifiedEvidence {
      *  contender of its own where an id names it. */
     private def joinFamilyFilm(members: Vector[(SourceRecord, Option[FamilyPick])]): Unit = {
       val records = members.map(_._1)
-      val imdb = records.flatMap(_.crossIds.get("imdb")).headOption
-      val tmdb = records.flatMap(_.crossIds.get("tmdb").flatMap(_.toIntOption)).headOption.orElse(records.flatMap(_.crossIds.get("imdb")).flatMap(c.tmdbOf).headOption)
+      val imdb = records.flatMap(_.imdb).headOption
+      val tmdb = records.flatMap(_.tmdb).headOption.orElse(records.flatMap(_.imdb).flatMap(c.tmdbOf).headOption)
       built.find(b => records.exists(b.is)).orElse(tmdb.flatMap(id => built.find(_.tmdb.contains(id)))).orElse(
-        Option.when(tmdb.isDefined || imdb.isDefined)(new Building(tmdb, imdb, records.head)).map { fresh => built += fresh; fresh }
+        records.headOption.filter(_ => tmdb.isDefined || imdb.isDefined).map(first => new Building(tmdb, imdb, first)).map { fresh => built += fresh; fresh }
       ).foreach { film =>
         records.filterNot(record => film.records.exists(_ eq record)).foreach(film.records += _)
         members.flatMap(_._2).foreach(pick => film.ids(pick.family.label) = pick.id)
@@ -187,7 +190,7 @@ object UnifiedEvidence {
 
     // the agreement's own verdict and the posters' vote, as the stage reaches them: signals beside the evidence they rest on
     private val modelVote = c.decision.leaning.orElse(c.decision.candidate).map(lean =>
-      scored.get(lean.film).map(cs => SourceRecord.ofTmdb(lean.film, cs.head.film)).getOrElse(SourceRecord.ofLeaning(lean)))
+      filmOf.get(lean.film).map(film => SourceRecord.ofTmdb(lean.film, film)).getOrElse(SourceRecord.ofLeaning(lean)))
     // as the stage reads it: the listings as their venues' own pages state them, and a film only review sites take is none
     private val agreed    = (if (c.decision.film.isDefined) None else Agreement.agreed(c.listings, c.verdicts, modelVote, Some(c.thisYear), c.stated))
       .filter(_.families.exists(_.namesFilms))
@@ -195,11 +198,11 @@ object UnifiedEvidence {
     // the stage relay's broadcast date: the one record of the cluster's undenied candidates its screening days name, as
     // the stage's take reads it (the productions credited, none while it waits on a record's day)
     private val broadcastTake = c.measured.filter(_ => c.listings.exists(!_.screenings.isEmpty)).flatMap(measured =>
-      Broadcast.take(c.listings, measured, eligible.map { case (id, candidates) => id -> candidates.head.film }, c.productions)(c.undated)
+      Broadcast.take(c.listings, measured, eligibleFilms, c.productions)(c.undated)
         .toOption.flatten).map(_.film)
     private val posterVote = PosterEvidence.vote(c.posters).map(_._1)
-    private val agreedImdb = agreed.flatMap(_.crossId("imdb"))
-    private val agreedTmdb = agreed.flatMap(film => film.crossId("tmdb").flatMap(_.toIntOption).orElse(agreedImdb.flatMap(c.tmdbOf)))
+    private val agreedImdb = agreed.flatMap(_.record.imdb)
+    private val agreedTmdb = agreed.flatMap(film => film.record.tmdb.orElse(agreedImdb.flatMap(c.tmdbOf)))
     private val venues      = c.listings.map(_.venue).distinct.size
     private val stageWork   = c.listings.exists(ListingShape.stagesAWork)
     // the rules the model's nodes accepted a film by alone — none where the model decided its members apart as none of
@@ -216,8 +219,8 @@ object UnifiedEvidence {
     // over an older namesake (DE Gröben-Lichtspiele's "Camouflage OmU": Cineamo and Filmweb on the 2026 Ukrainian film).
     private val copiedYearDenied = if (c.listings.isEmpty || c.listings.exists(SourceReliability.decides(_, SourceReliability.Fact.Year))) Map.empty[Int, Int]
       else c.nodes.flatMap(_.candidates).filter(first => first.rank.contains(1) && first.denied && first.titleNamesIt &&
-        first.film.year.exists(_ >= c.thisYear - 1) && first.measures.get("year.delta").exists(!_.isInstanceOf[Measure.Missing]))
-        .map(first => first.tmdbId -> first.film.year.get).toMap
+        first.film.year.exists(_ >= c.thisYear - 1) && first.measures.get("year.delta").exists(!_.isMissing))
+        .flatMap(first => first.film.year.map(first.tmdbId -> _)).toMap
     // the listings whose venue credits a director ([[PinnedSignals]]' family.director): a feed's credit is its entry's
     private val credited   = asStated.filter(listing => SourceReliability.decides(listing, SourceReliability.Fact.Directors) && listing.directors.nonEmpty)
     // the namesakes the release veto kept beside one it took out ([[PinnedSignals]]' family.releaseKept)
@@ -232,7 +235,7 @@ object UnifiedEvidence {
       else {
         def billed(films: Seq[Film]) = c.listings.forall(Agreement.namesIt(_, films))
         val denied = scored.toSeq.filterNot { case (id, _) => eligible.exists(_._1 == id) }.sortBy(_._1)
-          .collect { case (id, candidates) if billed(Seq(candidates.head.film)) => Option.empty[Building] -> c.cast(id) }
+          .collect { case (id, _) if filmOf.get(id).exists(film => billed(Seq(film))) => Option.empty[Building] -> c.cast(id) }
         val sameTitled = built.toSeq.filter(b => billed(b.records.toSeq.map(_.film))).map(b => Option(b) -> b.tmdb.flatMap(c.cast))
         CastEvidence.tieBreak(c.venueNames, sameTitled ++ denied).collect { case (Some(b), named) => b -> named }
       }
@@ -240,7 +243,7 @@ object UnifiedEvidence {
     // candidate's too: the billing naming it more fully names another film than one it names only in part, whatever
     // ruled that one out (DE CineStar's "Herr der Ringe - Rückkehr des Königs (ext.)")
     private lazy val candidateFilms = built.toSeq.map(_.records.toSeq.map(_.film)) ++
-      scored.collect { case (id, candidates) if !eligible.exists(_._1 == id) => Seq(candidates.head.film) }
+      scored.keys.flatMap(id => filmOf.get(id).filter(_ => !eligible.exists(_._1 == id)).map(Seq(_)))
     private lazy val candidateSpans = candidateFilms.map(Agreement.billedSpans(c.listings, _))
     // and as each listing bills it alone: a cluster can join a billing under two names to its neighbours billing one
     private lazy val listingSpans = c.listings.distinctBy(_.rawTitle).map(listing => listing -> candidateFilms.map(Agreement.billedSpans(Seq(listing), _)))

@@ -4,14 +4,13 @@ import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.ScrapeClock
 import services.cinemas.common.{ListingLedger, OnlyMovieEventsFilter, ScrapedSlot, SingleSiteScraper, SlotsToMovies}
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Generic client for any cinema running on the visualTicket platform by
@@ -44,7 +43,7 @@ class VisualTicketClient(
   http:       HttpFetch,
   baseUrl:    String,
   override val cinema: Cinema,
-  locationId: Int = VisualTicketClient.AnyLocation
+  locationId: VisualTicketLocationId = VisualTicketClient.AnyLocation
 ) extends SingleSiteScraper with OnlyMovieEventsFilter {
 
   protected def siteUrl: String = baseUrl
@@ -56,11 +55,11 @@ class VisualTicketClient(
 object VisualTicketClient {
 
   /** Sentinel value meaning "accept any location-id" — for single-venue portals. */
-  val AnyLocation: Int = -1
+  val AnyLocation: VisualTicketLocationId = VisualTicketLocationId(-1)
 
   private val SeansFimowyRe = """(?i)\s*-\s*seans filmowy.*$""".r
 
-  private[cinemas] def parse(html: String, cinema: Cinema, locationId: Int, baseUrl: String = ""): Seq[CinemaMovie] = {
+  private[cinemas] def parse(html: String, cinema: Cinema, locationId: VisualTicketLocationId, baseUrl: String = ""): Seq[CinemaMovie] = {
     if (html.isEmpty) return Seq.empty
 
     val doc = Jsoup.parse(html, if (baseUrl.nonEmpty) baseUrl else "https://bilety.palac.art.pl")
@@ -77,8 +76,8 @@ object VisualTicketClient {
     SlotsToMovies.basic(slots, cinema)
   }
 
-  private def isFilmAt(item: Element, locationId: Int): Boolean = {
-    val loc = Try(item.attr("data-location-id").toInt).getOrElse(-1)
+  private def isFilmAt(item: Element, locationId: VisualTicketLocationId): Boolean = {
+    val loc = item.attr("data-location-id").toIntOption.fold(AnyLocation)(VisualTicketLocationId(_))
     (locationId == AnyLocation || loc == locationId) &&
       Option(item.selectFirst("div.event-group-label")).map(_.text.trim.toLowerCase(Locale.ROOT)).getOrElse("").contains("film")
   }
@@ -87,7 +86,7 @@ object VisualTicketClient {
     for {
       rawDate  <- Option(item.attr("data-date")).filter(_.nonEmpty)
       rawTime  <- Option(item.attr("data-time")).filter(_.nonEmpty)
-      date     <- Try(LocalDate.parse(rawDate)).toOption
+      date     <- TimeValue.of(LocalDate.parse(rawDate))
       time     <- ScrapeClock.parseHHmm(rawTime)
       h3       <- Option(item.selectFirst("h3.event-title"))
       span     <- Option(h3.selectFirst("span[aria-hidden=true]"))

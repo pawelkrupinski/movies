@@ -2,9 +2,8 @@
 # workflow, tab-separated, `#` comments and blank lines ignored:
 #
 #   workflow         the workflow's `name:`
-#   verify_dispatch  yes | no -- may agentctl dispatch the workflow to verify a landed fix (no: it costs money --
-#                    over ~60 runner-minutes a run -- or needs a service only the schedule may call; the fix is
-#                    verified by the next scheduled run)
+#   verify_dispatch  yes | no -- may agentctl dispatch the workflow to verify a landed fix (no: the fix is verified by
+#                    the next scheduled run)
 #   replay           a command template, or `-`. A fixer for a red of this workflow runs it at base (origin/main)
 #                    and at head (the fix) BEFORE landing and lands only on base=FAIL head=PASS. `{run}` is replaced
 #                    by the red's failing run id. The command ends with a `Fix-Replay: ... base=X head=Y` line.
@@ -15,11 +14,12 @@
 #                    such red. Read by agentctl's redmissingdata.py; an absent column reads as `-`.
 #
 # A workflow with no row has no replay and IS dispatched to verify, as its fix lands (agentctl, VERIFY PROMPTLY BY
-# DEFAULT, the owner 2026-11-21): a costly one opts out here with `no` and why.
+# DEFAULT, the owner 2026-11-21), a costly one too (the owner, 2026-12-10: "never wait, kick it off right away"): `no` is
+# only for a workflow whose dispatch could not prove the fix, and says why.
 workflow	verify_dispatch	replay	why	on_missing_data
 Alert backtest	yes	infra/bin/backtest-alerts-replay --local --from-run {run}	scoped to the alerts the red run named, replayed on the laptop over its cached copy of ci-runner's nightly Prometheus blocks (infra/bin/backtest-alerts-local; minutes once warm), no paid service
-Record scrape fixtures	no	-	scrapes every cinema through paid proxies: wait for the nightly
-Nightly stress	no	-	~76 runner-minutes a run (median of 3, 2026-11-21): wait for the night
-Identity drift explorer	no	-	~225 runner-minutes a full run (2026-11-21): wait for the nightly
-Identity family explorer	no	-	~254 runner-minutes a full run (2026-11-21): wait for the nightly
+Record scrape fixtures	yes	-	the owner, 2026-12-10: "never wait, kick it off right away" (#247's fix sat waiting for the nightly); no replay: a run scrapes every cinema through paid proxies
+Nightly stress	yes	-	the owner, 2026-12-10: "never wait, kick it off right away"; no replay: ~76 runner-minutes a run (median of 3, 2026-11-21)
+Identity drift explorer	yes	-	the owner, 2026-12-10: "never wait, kick it off right away"; no replay: ~225 runner-minutes a full run (2026-11-21)
+Identity family explorer	yes	-	the owner, 2026-12-10: "never wait, kick it off right away"; no replay: ~254 runner-minutes a full run (2026-11-21)
 Verify scrape recording	no	-	the owner, 2026-12-05 (decision bf6a6cd2728f): "just kick off the recording whenever we're missing data, make it automatic if possible" -- a missing-data verify red is answered by a fresh recording (its chained verify proves the fix), never by replaying the same recording (#71 on re-verified one broken recording 47441897331 and failed identically each time) -- verify_dispatch=no (2026-12-06): a verify red is proved by the chained verify of the next Record scrape fixtures run; agentctl 845c2823 also refuses to replay the failing recording, so a dispatch here could only repeat a pinned replay (22 cancelled runs on 12-05)	Record scrape fixtures

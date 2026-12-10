@@ -1,13 +1,14 @@
 package clients.imc
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{AskedHttpFetch, FakeHttpFetch}
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.ImcCinemasClient
 
 import scala.jdk.CollectionConverters.*
@@ -21,26 +22,21 @@ class ImcCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   private val at = Instant.parse("2026-12-04T10:00:00Z")
 
   private def read(town: String, cinema: String): (Seq[CinemaMovie], Seq[String]) = {
-    val asked = new ConcurrentLinkedQueue[String]
-    val http = new FakeHttpFetch("imc") {
-      override def get(url: String): String = { asked.add(url); super.get(url) }
-    }
-    (new ImcCinemasClient(http, s"https://imc.ie/Schedule/$town", UkRoster(cinema), () => at).fetch(), asked.asScala.toSeq)
+    val http = new AskedHttpFetch("imc")
+    (new ImcCinemasClient(http, s"https://imc.ie/Schedule/$town", UkRoster(cinema), () => at).fetch(), http.asked.asScala.toSeq)
   }
 
   private val (ballymena, ballymenaAsked) = read("Ballymena", "IMCCinemaBallymena")
   private val (banbridge, _)              = read("Banbridge", "IveaghMovieStudioIMCBanbridge")
-
-  private def days(films: Seq[CinemaMovie]): Seq[LocalDate] = films.flatMap(_.showtimes).map(_.dateTime.toLocalDate).distinct.sorted
 
   "an IMC venue" should "be one request: its full-schedule page, never a request a day" in {
     ballymenaAsked shouldBe Seq("https://imc.ie/Schedule/Ballymena/")
   }
 
   it should "cover every day the page prints, to the end of the booking window" in {
-    days(ballymena).head shouldBe LocalDate.of(2026, 12, 4)
-    days(ballymena).last shouldBe LocalDate.of(2026, 12, 31)
-    days(banbridge).last shouldBe LocalDate.of(2026, 12, 23)
+    ballymena.days.head shouldBe LocalDate.of(2026, 12, 4)
+    ballymena.days.last shouldBe LocalDate.of(2026, 12, 31)
+    banbridge.days.last shouldBe LocalDate.of(2026, 12, 23)
     ballymena should have size 20
   }
 

@@ -9,7 +9,10 @@ java.util.concurrent structures, a queue drained by one writer, or at the very l
 `sleep-use` is THE ONE SLEEP RULE for every JVM source (main, test, it, page, fixtures, testkit, Android, the build):
 `Thread.sleep` called or passed (`sleep: Long => Unit = Thread.sleep` hides one), `TimeUnit.X.sleep(…)` and a bare
 `MILLISECONDS.sleep(…)`. It is held by exception rows (test/resources/sleep-exceptions.tsv, nosync_report.py), not a
-frozen count: production waits on the one adapter, tools.Sleep, which the roots hand down."""
+frozen count: production waits on the one adapter, tools.Sleep, which the roots hand down.
+
+`unexplained-suppression` (2026-12-09) counts the `@unused` / `@nowarn` sites of production Scala (`*/src/main/scala`) with no
+why beside them: a comment of 3+ words on the same line or the line above. Limit 0, no row, no trailer."""
 from __future__ import annotations
 
 import re
@@ -24,7 +27,11 @@ SLEEP_KIND = "sleep-use"
 THREAD_KIND = "thread-new"
 THREAD_LOCAL_KIND = "thread-local"
 DESIGN_KINDS = (LOCK_KIND, VOLATILE_KIND, SLEEP_KIND, THREAD_KIND, THREAD_LOCAL_KIND)  # what a `Design: <why>` trailer may add; sync-use nothing
-KINDS = (KIND,) + DESIGN_KINDS
+UNEXPLAINED_KIND = "unexplained-suppression"  # no trailer admits one: the why is a comment at the site (below)
+KINDS = (KIND,) + DESIGN_KINDS + (UNEXPLAINED_KIND,)
+SUPPRESSION = re.compile(r"(?<![\w$])@(?:annotation\.)?(?:unused|nowarn)\b")  # `@unused` / `@nowarn`: a warning silenced at its site
+PRODUCTION_SCALA = re.compile(r"^[^/]+/src/main/scala/.*\.scala$")
+WHY_WORDS = 3  # a why is a sentence, not a tag: `// TODO` explains nothing
 VOLATILE = re.compile(r"(?<![\w$])@?[Vv]olatile\b")                                    # @volatile, @Volatile, Java's modifier: hand-rolled coordination
 SLEEP = re.compile(r"(?<![\w$])Thread\s*\.\s*sleep\b"                                    # Thread.sleep, called or passed
                    r"|(?<![\w$])(?:TimeUnit\s*\.\s*)?(?:NANOSECONDS|MICROSECONDS|MILLISECONDS|SECONDS|MINUTES)\s*\.\s*sleep\s*\(")
@@ -116,8 +123,35 @@ def uses(text: str) -> int:
     return len(USE.findall(blanked(text)))
 
 
+def _comment_text(line: str) -> str:
+    """The prose of a comment line (`// why`, `/** why */`, ` * why`), "" for a code line."""
+    stripped = line.strip()
+    if stripped.startswith(("//", "/*", "*")):
+        return stripped.lstrip("/*").rstrip("*/").strip()
+    return ""
+
+
+def _explained(lines: List[str], index: int, column: int) -> bool:
+    """A suppression (line `index`, at `column`) carries its why: a comment after it on its line, or a comment line above."""
+    line = lines[index]
+    trailing = line[column:].split("//", 1)[1] if "//" in line[column:] else ""
+    above = _comment_text(lines[index - 1]) if index > 0 else ""
+    return any(len(why.split()) >= WHY_WORDS for why in (trailing, above))
+
+
+def unexplained_suppressions(path: str, text: str) -> int:
+    """Production Scala only: how many `@unused` / `@nowarn` sites have no why comment beside them (CLAUDE.md, 2026-12-09)."""
+    if not PRODUCTION_SCALA.match(path):
+        return 0
+    lines = text.split("\n")
+    starts = [m.start() for m in SUPPRESSION.finditer(blanked(text))]
+    return sum(not _explained(lines, text.count("\n", 0, at), at - (text.rfind("\n", 0, at) + 1)) for at in starts)
+
+
 def count_of(kind: str, path: str, text: str) -> int:
     """How many `kind` uses the file holds (comments and literals blanked)."""
+    if kind == UNEXPLAINED_KIND:
+        return unexplained_suppressions(path, text)
     return len((USE if kind == KIND else PATTERNS[kind]).findall(blanked(text)))
 
 

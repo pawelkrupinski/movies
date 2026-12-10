@@ -1,5 +1,6 @@
 package services.sharecards
 
+import models.CitySlug
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 
@@ -12,13 +13,13 @@ import java.util.concurrent.ConcurrentHashMap
 final class CityCardBackoff {
   import CityCardService.{FirstFailureRetry, MaxFailureRetry}
   private final case class Miss(at: Instant, waitMillis: Long)
-  private val misses = new ConcurrentHashMap[String, Miss]()
+  private val misses = new ConcurrentHashMap[CitySlug, Miss]()
 
   /** True while the city's latest miss is inside its wait. */
-  def holds(slug: String, now: Instant): Boolean =
+  def holds(slug: CitySlug, now: Instant): Boolean =
     Option(misses.get(slug)).exists(miss => now.isBefore(miss.at.plusMillis(miss.waitMillis)))
 
-  def missed(slug: String, now: Instant): Unit = {
+  def missed(slug: CitySlug, now: Instant): Unit = {
     misses.compute(slug, (_, previous) => {
       val waitMillis = Option(previous).fold(FirstFailureRetry.toMillis)(p => (p.waitMillis * 2).min(MaxFailureRetry.toMillis))
       Miss(now, waitMillis)
@@ -26,5 +27,5 @@ final class CityCardBackoff {
     ()
   }
 
-  def drawn(slug: String): Unit = { misses.remove(slug); () }
+  def drawn(slug: CitySlug): Unit = { misses.remove(slug); () }
 }

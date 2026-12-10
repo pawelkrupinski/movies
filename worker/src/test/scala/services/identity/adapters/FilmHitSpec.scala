@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import models.TmdbId
 import org.bson.{BsonArray, BsonDocument, BsonInt32, BsonNull, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -16,8 +17,8 @@ class FilmHitSpec extends AnyFlatSpec with Matchers {
   /** The reading before a hit read only its fields, frozen. */
   private def frozen(id: Int, film: BsonDocument): Option[Hit] =
     Option(film.get("record")).filter(_.isDocument).flatMap(IdentityAnswerBson.filmOf)
-      .map(f => Hit(id, f.title, f.originalTitle, f.year, f.popularity.getOrElse(PopularityBucket.rounded(0.0))))
-      .orElse(Option(film.get("hit")).map(h => TmdbStore.hitOf(id, h.asDocument)))
+      .map(f => Hit(TmdbId(id), f.title, f.originalTitle, f.year, f.popularity.getOrElse(PopularityBucket.rounded(0.0))))
+      .orElse(Option(film.get("hit")).map(h => TmdbStore.hitOf(TmdbId(id), h.asDocument)))
 
   private def recorded(film: Film) = new BsonDocument("record", IdentityAnswerBson.film(Some(film)))
   private val rich = Film("Once Upon a Time in America", Some("C'era una volta in America"),
@@ -39,17 +40,17 @@ class FilmHitSpec extends AnyFlatSpec with Matchers {
     new BsonDocument())
 
   "filmHit" should "read every film's hit as the frozen reading did" in {
-    films.zipWithIndex.foreach { case (film, n) => withClue(s"film $n ($film): ")(TmdbStore.filmHit(1018, film) shouldBe frozen(1018, film)) }
+    films.zipWithIndex.foreach { case (film, n) => withClue(s"film $n ($film): ")(TmdbStore.filmHit(TmdbId(1018), film) shouldBe frozen(1018, film)) }
   }
 
   it should "read a record's hit without decoding the whole record" in {
     assume(tools.ThreadAllocation.supported, "this JVM cannot say what a thread allocates")
     val film = recorded(rich)
-    def allocated(hit: (Int, BsonDocument) => Option[Hit]): Long = {
-      (1 to 2000).foreach(id => hit(id, film))
-      tools.ThreadAllocation.of((1 to 20000).foreach(id => hit(id, film)))._2
+    def allocated(hit: (TmdbId, BsonDocument) => Option[Hit]): Long = {
+      (1 to 2000).foreach(id => hit(TmdbId(id), film))
+      tools.ThreadAllocation.of((1 to 20000).foreach(id => hit(TmdbId(id), film)))._2
     }
-    val before = allocated(frozen)
+    val before = allocated((id, film) => frozen(id.value, film))
     val now    = allocated(TmdbStore.filmHit)
     info(s"20000 hits allocated ${now / 1000} kB, the frozen reading ${before / 1000} kB")
     now should be < before / 5

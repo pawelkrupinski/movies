@@ -1,13 +1,13 @@
 package clients.wixcinema
 
 import java.time.{Instant, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{AskedHttpFetch, FakeHttpFetch}
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.ChiddingfoldCinemaClient
 
 import scala.jdk.CollectionConverters.*
@@ -17,16 +17,13 @@ import scala.jdk.CollectionConverters.*
  * "What's On" cards, and the two films' Wix event pages cut to their `wix-warmup-data` event (without registration and calendar
  * settings). NEVER hits the network.
  */
-class ChiddingfoldCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class ChiddingfoldCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val origin = "https://www.chiddingfoldcinema.com"
-  private val asked  = new ConcurrentLinkedQueue[String]
-  private val http   = new FakeHttpFetch("wixcinema") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
-  private val films: Seq[CinemaMovie] = new ChiddingfoldCinemaClient(http, origin, UkRoster("ChiddingfoldVillageHallCinema"), () => Instant.parse("2026-12-06T10:00:00Z")).fetch()
+  private val http  = new AskedHttpFetch("wixcinema")
+  private val asked = http.asked
+  protected val films: Seq[CinemaMovie] = new ChiddingfoldCinemaClient(http, origin, UkRoster("ChiddingfoldVillageHallCinema"), () => Instant.parse("2026-12-06T10:00:00Z")).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "Chiddingfold Village Hall Cinema" should "read the home page once and each film's event page once" in {
     asked.asScala.toSeq shouldBe Seq(origin, s"$origin/events/pressure", s"$origin/events/truth-treason")

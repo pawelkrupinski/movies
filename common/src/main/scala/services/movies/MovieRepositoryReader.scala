@@ -144,7 +144,7 @@ trait MovieRepositoryReader {
    *  display-title variants included — must use [[foreachRecordWithSlots]], or it will
    *  compute its answer from a film that appears to screen nowhere. Default delegates to
    *  the (fully stitched, safe) [[foreachRecord]]. */
-  def foreachRecordWithoutShowtimes(f: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome = foreachRecord(f)
+  def foreachRecordWithoutShowtimes(f: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome = foreachRecord(f) // default over-approximates: a store with no timestamp reads every row
 
   /** Like [[foreachRecord]] but WITHOUT re-injecting showtimes from `screenings` — the
    *  cinema slots ARE stitched, so `.data` is complete and everything derived from it is

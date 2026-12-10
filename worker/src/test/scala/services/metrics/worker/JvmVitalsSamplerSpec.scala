@@ -14,6 +14,25 @@ import org.scalatest.matchers.should.Matchers
  */
 class JvmVitalsSamplerSpec extends AnyFlatSpec with Matchers {
 
+  /** A scheduler no test steps: a sampler built over it samples only when a test calls `sample`. */
+  private def idle = new tools.ManualScheduler(new tools.MutableClock(java.time.Instant.EPOCH))
+
+  // Boot order (CLAUDE.md, "No IO at construction"): the root builds the sampler with the metrics, and only its
+  // `start()` -- a boot step -- reads the process and arms the tick, on the scheduler the root handed it.
+  "a JvmVitalsSampler" should "read nothing and arm nothing until it is started, then sample on its scheduler's ticks" in {
+    val clock     = new tools.MutableClock(java.time.Instant.EPOCH)
+    val scheduler = new tools.ManualScheduler(clock)
+    val reads     = new java.util.concurrent.atomic.AtomicInteger
+    val sampler   = new JvmVitalsSampler(new PrometheusRegistry(), readNmtSummary = () => { reads.incrementAndGet(); "" },
+      readProcStatus = () => "", scheduler = scheduler)
+    scheduler.advance(java.time.Duration.ofMinutes(3))
+    reads.get shouldBe 0
+    sampler.start()
+    reads.get shouldBe 1
+    scheduler.advance(java.time.Duration.ofMinutes(1))
+    reads.get shouldBe 2
+  }
+
   // A real `jcmd VM.native_memory summary` dump (trimmed), incl. a multi-word
   // category (Native Memory Tracking) and the extra ", readonly=…KB" field
   // (Shared class space) — the two shapes most likely to trip a naive parser.
@@ -78,7 +97,7 @@ class JvmVitalsSamplerSpec extends AnyFlatSpec with Matchers {
   "JvmVitalsSampler.sample" should "publish per-category committed bytes onto the registry" in {
     val registry = new PrometheusRegistry()
     val sampler  = new JvmVitalsSampler(
-      registry, readNmtSummary = () => nmtSummary, readProcStatus = () => procStatus, threadPools = tools.ThreadPools.Unmanaged)
+      registry, readNmtSummary = () => nmtSummary, readProcStatus = () => procStatus, scheduler = idle)
 
     sampler.sample()
     val text = PrometheusExposition.render(registry)
@@ -92,7 +111,7 @@ class JvmVitalsSamplerSpec extends AnyFlatSpec with Matchers {
   it should "publish RSS and the RSS − NMT-committed off-book gap" in {
     val registry = new PrometheusRegistry()
     val sampler  = new JvmVitalsSampler(
-      registry, readNmtSummary = () => nmtSummary, readProcStatus = () => procStatus, threadPools = tools.ThreadPools.Unmanaged)
+      registry, readNmtSummary = () => nmtSummary, readProcStatus = () => procStatus, scheduler = idle)
 
     sampler.sample()
     val text = PrometheusExposition.render(registry)
@@ -109,7 +128,7 @@ class JvmVitalsSamplerSpec extends AnyFlatSpec with Matchers {
     val registry = new PrometheusRegistry()
     val sampler  = new JvmVitalsSampler(
       registry, readNmtSummary = () => "Native memory tracking is not enabled", readProcStatus = () => procStatus,
-      threadPools = tools.ThreadPools.Unmanaged)
+      scheduler = idle)
 
     sampler.sample()
     val text = PrometheusExposition.render(registry)
@@ -118,9 +137,20 @@ class JvmVitalsSamplerSpec extends AnyFlatSpec with Matchers {
     ExpositionSamples.value(text, JvmVitalsSampler.GapName) shouldBe Some(0.0)
   }
 
+  it should "publish what could be read, then raise the failure of the NMT read it could not make" in {
+    val registry = new PrometheusRegistry()
+    val sampler  = new JvmVitalsSampler(
+      registry, readNmtSummary = () => throw new IllegalStateException("nmt down"), readProcStatus = () => procStatus, scheduler = idle)
+
+    val failure = the[IllegalStateException] thrownBy sampler.sample()
+
+    failure.getMessage shouldBe "nmt down"
+    ExpositionSamples.value(PrometheusExposition.render(registry), JvmVitalsSampler.RssName) shouldBe Some(812345.0 * 1024)
+  }
+
   it should "seed the common categories at 0 before the first sample" in {
     val registry = new PrometheusRegistry()
-    new JvmVitalsSampler(registry, readNmtSummary = () => "", threadPools = tools.ThreadPools.Unmanaged) // constructed, not sampled
+    new JvmVitalsSampler(registry, readNmtSummary = () => "", scheduler = idle) // constructed, not sampled
     val text = PrometheusExposition.render(registry)
 
     JvmVitalsSampler.SeedCategories.foreach { c =>

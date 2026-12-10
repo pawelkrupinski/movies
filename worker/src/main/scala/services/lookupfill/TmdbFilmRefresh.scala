@@ -1,5 +1,6 @@
 package services.lookupfill
 
+import models.TmdbId
 import play.api.Logging
 import services.identity.*
 import services.identity.measures.{Film, Listing, ResolverDecision}
@@ -32,17 +33,17 @@ final class TmdbFilmRefresh(fetch: HttpFetch, lookupsOver: HttpFetch => Identity
   val name: String = RefreshableSources.TmdbFilms
   val keys: String = "TMDB film ids"
 
-  def refresh(keys: Seq[String]): BulkRefreshResult = refreshFilms(keys.flatMap(_.toIntOption)).result
+  def refresh(keys: Seq[String]): BulkRefreshResult = refreshFilms(keys.flatMap(_.toIntOption.map(TmdbId(_)))).result
 
-  def refreshFilms(films: Seq[Int]): Refreshed = {
+  def refreshFilms(films: Seq[TmdbId]): Refreshed = {
     val lookups  = lookupsOver(fetch)
     val distinct = films.distinct
     val records  = distinct.map(lookups.film)
     val held     = families()
     val reach    = Reach.decide(distinct, records, held, fold)
     val asked    = reach.queries.map(lookups.candidates)
-    val result   = Refreshed(distinct.size, records.count(_.isAnswered), held.isDefined, reach.families, reach.queries.size,
-      asked.count(_.isAnswered))
+    val result   = Refreshed(distinct.size, records.count(_.isAnswered),
+      held.map(_ => Reached(reach.families, reach.queries.size, asked.count(_.isAnswered))))
     logger.info(s"identity: TMDB films ${distinct.mkString(",")} refreshed — ${result.message}")
     result
   }
@@ -55,7 +56,7 @@ object TmdbFilmRefresh {
   object Reach {
     /** The families `films` reach (one of their films, or a title the records carry, folded by `fold`), and those families'
      *  questions, each once in sort order. */
-    def decide(films: Seq[Int], records: Seq[Answer[Option[Film]]], held: Option[Seq[Family]], fold: String => String): Reach = {
+    def decide(films: Seq[TmdbId], records: Seq[Answer[Option[Film]]], held: Option[Seq[Family]], fold: String => String): Reach = {
       val titles = records.flatMap {
         case Answer.Known(Some(record)) => (record.title +: (record.originalTitle.toSeq ++ record.alternativeTitles)).map(fold)
         case _                          => Nil
@@ -74,7 +75,7 @@ object TmdbFilmRefresh {
 
   /** One family as a refresh reads it: its questions, the films its decisions take, lean to or name as candidate, and
    *  its listings' titles, raw and as the model reads them. */
-  final case class Family(queries: Set[CandidateQuery], films: Set[Int], titles: Set[String])
+  final case class Family(queries: Set[CandidateQuery], films: Set[TmdbId], titles: Set[String])
 
   object Family {
     /** Each family of `questions` (the model's `familyQuestions`), its listings' titles read off `listings`. */
@@ -87,13 +88,15 @@ object TmdbFilmRefresh {
     }
   }
 
-  /** What a refresh did: films asked and answered, whether the model was up, families reached, questions asked and
-   *  answered. */
-  final case class Refreshed(films: Int, records: Int, modelUp: Boolean, families: Int, questions: Int, answered: Int) {
+  /** What a refresh of a model that was up reached: families, questions asked and answered. */
+  final case class Reached(families: Int, questions: Int, answered: Int)
+
+  /** What a refresh did: films asked and answered, and what it reached (none: the model was not up). */
+  final case class Refreshed(films: Int, records: Int, reached: Option[Reached]) {
     def message: String =
       s"$records of $films records fetched; " +
-        (if (modelUp) s"$families families reached, $answered of $questions questions answered"
-         else "no model taken up, so no family reached")
+        reached.fold("no model taken up, so no family reached")(r =>
+          s"${r.families} families reached, ${r.answered} of ${r.questions} questions answered")
     def result: BulkRefreshResult = BulkRefreshResult.message(message)
   }
 }

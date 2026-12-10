@@ -33,8 +33,8 @@ object AppleJwt {
   }
 
   /** Whether the cached keys must be fetched again: they are older than `ttlMillis`, or lack the key `kid` asks for. */
-  def keysStale(nowMillis: Long, loadedAtMillis: Long, ttlMillis: Long, kidKnown: Boolean): Boolean =
-    nowMillis - loadedAtMillis > ttlMillis || !kidKnown
+  def keysStale(nowMillis: Long, loadedAtMillis: Long, ttlMillis: Long, cachedKids: Set[String], kid: String): Boolean =
+    nowMillis - loadedAtMillis > ttlMillis || !cachedKids.contains(kid)
 
   /** The signing keys of an Apple `/auth/keys` answer, by `kid`. */
   def keysIn(body: String): Map[String, PublicKey] = {
@@ -64,14 +64,14 @@ object AppleJwt {
   }
 
   /** The profile `token`'s claims describe, for this app's `bundleId` at `nowMillis`; throws for the wrong issuer or audience, an expired token, or no `sub`. */
-  def profile(token: Token, bundleId: String, nowMillis: Long, fullName: Option[String]): OauthProfile = {
+  def profile(token: Token, bundleId: settings.AppleBundleId, nowMillis: Long, fullName: Option[String]): OauthProfile = {
     val claimsJson: JsValue = Json.parse(Base64.getUrlDecoder.decode(token.claims))
     val iss = (claimsJson \ "iss").asOpt[String].getOrElse("")
     if (iss != Issuer)
       throw new RuntimeException(s"Apple JWT iss mismatch: $iss")
     val aud = (claimsJson \ "aud").asOpt[String].getOrElse("")
-    if (aud != bundleId)
-      throw new RuntimeException(s"Apple JWT aud mismatch: expected $bundleId, got $aud")
+    if (aud != bundleId.value)
+      throw new RuntimeException(s"Apple JWT aud mismatch: expected ${bundleId.value}, got $aud")
     val exp = (claimsJson \ "exp").asOpt[Long].getOrElse(0L)
     if (exp * 1000 < nowMillis)
       throw new RuntimeException("Apple JWT expired")

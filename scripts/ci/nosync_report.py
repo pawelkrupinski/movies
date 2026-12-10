@@ -36,6 +36,7 @@ HEADER = """# THE NO-synchronized BASELINE (scripts/nosync-report --update write
 # compareAndSet), a queue drained by one writer, or at the very least a ReentrantLock held for compute only.
 #   sync-use <file> <n>   the file's monitor uses: `synchronized`, `@Synchronized`, wait / notify / notifyAll
 #   lock-use <file> <n>   the locks it constructs: ReentrantLock, ReentrantReadWriteLock, StampedLock
+#   unexplained-suppression <file> <n>   an `@unused` / `@nowarn` in production Scala with no why comment beside it (2026-12-09; limit 0, no row, no trailer)
 #   volatile-use, thread-new (new Thread( or Thread.ofPlatform / ofVirtual / startVirtualThread), thread-local (ThreadLocal, InheritableThreadLocal, DynamicVariable: pass the value down)   likewise, one row per file (sleep-use: test/resources/sleep-exceptions.tsv)
 # The limit is 0, so every row is a use to migrate. A row only falls, and a fall is recorded in the push making it
 # (`scripts/nosync-report --update`). A sync-use or thread-local rise is refused whatever the commit says (no trailer
@@ -45,7 +46,7 @@ HINT = ("Use an atomic contract (AtomicReference updateAndGet / compareAndSet ov
         " fits>` (CLAUDE.md, \"No `synchronized`\").")
 SPEC = baseline_ratchet.Spec(
     title="NO-SYNCHRONIZED", tool="nosync", baseline=BASELINE, header=HEADER, hint=HINT, update_command=UPDATE,
-    held_rows="files still using a monitor", trailers={"Design": FROZEN_KINDS}, unadmitted=(measure.KIND, measure.THREAD_LOCAL_KIND),  # no trailer admits a sync-use or a thread-local
+    held_rows="files still using a monitor", trailers={"Design": FROZEN_KINDS}, unadmitted=(measure.KIND, measure.THREAD_LOCAL_KIND, measure.UNEXPLAINED_KIND),  # no trailer admits a sync-use, a thread-local or an unexplained suppression
     held=lambda part: True)
 LIMIT: Dict[str, float] = {kind: 0.0 for kind in measure.KINDS}
 

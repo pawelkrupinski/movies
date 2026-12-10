@@ -3,6 +3,8 @@ package services
 import scala.compiletime.erasedValue
 
 import org.bson.codecs.configuration.{CodecProvider, CodecRegistry}
+import org.bson.codecs.{Codec, DecoderContext, EncoderContext, IntegerCodec}
+import org.bson.{BsonReader, BsonWriter}
 import org.mongodb.scala.bson.codecs.Macros
 
 /**
@@ -29,6 +31,15 @@ trait PersistedCodecs {
 }
 
 object PersistedCodecs {
+
+  /** An opaque id over Int ([[models.TmdbId]]) as a field: the macro looks its codec up under the primitive class `int`,
+   *  where the driver files none (an `Int` field it looks up under `Integer`). Written and read exactly as an `Int` field. */
+  object OpaqueInt extends Codec[Int] {
+    private val integers = new IntegerCodec
+    override def getEncoderClass: Class[Int] = classOf[Int]
+    override def encode(writer: BsonWriter, value: Int, context: EncoderContext): Unit = integers.encode(writer, value, context)
+    override def decode(reader: BsonReader, context: DecoderContext): Int = integers.decode(reader, context)
+  }
 
   /** One `createCodecProviderIgnoreNone` per type in `T`, in order. */
   inline def omittingNone[T <: Tuple]: List[CodecProvider] = inline erasedValue[T] match {

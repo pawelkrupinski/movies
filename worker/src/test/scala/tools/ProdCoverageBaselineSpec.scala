@@ -176,10 +176,10 @@ class ProdCoverageBaselineSpec extends AnyFlatSpec with Matchers with ScratchDir
    * one population both can take.
    */
   "The band over production's takes a stage after its model made" should "leave them out of both sides" in {
-    def film(n: Int, modelTook: Option[Boolean]) =
+    def film(n: Int, modelTook: ProdFilm.ModelTake) =
       ProdFilm(s"p$n", s"film$n|", Some(n), None, None, Set("tmdbId"), Seq(s"Kino␟film$n"), modelTook)
-    val modelTakes = (1 to 260).map(film(_, Some(true)))
-    val pastModel  = (261 to 280).map(film(_, Some(false)))
+    val modelTakes = (1 to 260).map(film(_, ProdFilm.ModelTake.NamedByModel))
+    val pastModel  = (261 to 280).map(film(_, ProdFilm.ModelTake.TakenPastModel))
     val untaken    = (281 to 400).map(n => ProdFilm(s"p$n", s"film$n|", None, None, None, Set.empty, Seq(s"Kino␟film$n")))
     val prod       = modelTakes ++ pastModel ++ untaken
     // the replay takes every model take and two of the untaken, but none of the agreement's
@@ -200,7 +200,7 @@ class ProdCoverageBaselineSpec extends AnyFlatSpec with Matchers with ScratchDir
 
   it should "keep a run film that bills another production film's slot too, and withdraw a split's every part" in {
     val agreed = ProdFilm("p-zniknięcie", "znikniecie|1988", Some(8740), None, None, Set("tmdbId"),
-      Seq("Kino Amondo␟znikniecie", "Kino Muza␟znikniecie"), modelTook = Some(false))
+      Seq("Kino Amondo␟znikniecie", "Kino Muza␟znikniecie"), modelTook = ProdFilm.ModelTake.TakenPastModel)
     def runFilm(id: String, slots: String*) = RunFilm(id, id, None, None, Set.empty, slots.map(slot => RunListing(slot, "", "")))
     ProdFilms.runSideOf(Seq(agreed), Seq(
       runFilm("amondo", "Kino Amondo␟znikniecie"), runFilm("muza", "Kino Muza␟znikniecie"),
@@ -208,17 +208,25 @@ class ProdCoverageBaselineSpec extends AnyFlatSpec with Matchers with ScratchDir
   }
 
   "Whether production's model took a film" should "be told from its decisions at the film's listings, unknown without one" in {
-    ProdCoverage.modelTookOf(Some(8740), Seq(None, Some(8740))) shouldBe Some(true)
-    ProdCoverage.modelTookOf(Some(8740), Seq(None, Some(1)))    shouldBe Some(false)
-    ProdCoverage.modelTookOf(Some(8740), Nil)                   shouldBe None
-    ProdCoverage.modelTookOf(None, Seq(Some(1)))                shouldBe None
+    ProdCoverage.modelTookOf(Some(8740), Seq(None, Some(8740))) shouldBe ProdFilm.ModelTake.NamedByModel
+    ProdCoverage.modelTookOf(Some(8740), Seq(None, Some(1)))    shouldBe ProdFilm.ModelTake.TakenPastModel
+    ProdCoverage.modelTookOf(Some(8740), Nil)                   shouldBe ProdFilm.ModelTake.NotRecorded
+    ProdCoverage.modelTookOf(None, Seq(Some(1)))                shouldBe ProdFilm.ModelTake.NotRecorded
     ProdFilms.takenPastTheModel(Seq(ProdFilm("p", "p|", Some(1), None, None, Set("tmdbId"), Nil))) shouldBe empty
   }
 
   "A production film recorded before its take's stage was" should "read with none, and so be withdrawn from nothing" in {
     import play.api.libs.json.Json
-    val film = ProdFilm("p", "p|", Some(1), None, None, Set("tmdbId"), Seq("Kino␟p"), modelTook = Some(false))
+    val film = ProdFilm("p", "p|", Some(1), None, None, Set("tmdbId"), Seq("Kino␟p"), modelTook = ProdFilm.ModelTake.TakenPastModel)
     Json.toJson(film).as[ProdFilm] shouldBe film
-    (Json.toJson(film).as[play.api.libs.json.JsObject] - "modelTook").as[ProdFilm].modelTook shouldBe None
+    (Json.toJson(film) \ "modelTook").get shouldBe play.api.libs.json.JsBoolean(false)
+    (Json.toJson(film).as[play.api.libs.json.JsObject] - "modelTook").as[ProdFilm].modelTook shouldBe ProdFilm.ModelTake.NotRecorded
+  }
+
+  "A production film whose take's stage was not recorded" should "write no modelTook field, as a recording before it has none" in {
+    import play.api.libs.json.Json
+    val film = ProdFilm("p", "p|", Some(1), None, None, Set("tmdbId"), Seq("Kino␟p"))
+    Json.toJson(film).as[play.api.libs.json.JsObject].keys should not contain "modelTook"
+    Json.toJson(film).as[ProdFilm] shouldBe film
   }
 }

@@ -9,10 +9,7 @@ import services.identity.vocabulary.StableNames
 
 /** Stable names by overlap — the rule behind the projection's film ids and the agreement stage's cluster keys: the laws,
  *  invariance under input order on random histories, and the input-order tie-break mutant caught. */
-class StableNamesSpec extends AnyFlatSpec with Matchers {
-
-  private def l(i: Int): ListingKey = ListingKey.Native("Kino", s"page-$i", s"title $i")
-  private def set(is: Int*): Set[ListingKey] = is.map(l).toSet
+class StableNamesSpec extends AnyFlatSpec with Matchers with NumberedListings {
 
   "a cluster seen before" should "keep its name, whatever order the clusters come in" in {
     StableNames.assign(Seq(1L -> set(1, 2), 2L -> set(3)), Vector(set(3), set(1, 2)), 3L) shouldBe

@@ -890,13 +890,78 @@ incidents:
       Ballet & Opera Alice, King, Gruffalo's Child, Met Fanciulla, Rieu Let It Snow; 12-04 02:40Z), build 895d1038 lost the Met
       "Silent Night" (12-05 13:50Z), us Royal Ballet "Alice" lost 12-05 09:30Z (c321c5f6), listings moved back to a film
       in uk 12-04 07:05Z and 12-05 10:05Z, and the uk drift check has found 5+ differing listings every night since
-      12-04 12:00Z (pl too from 12-05 00:45Z). The Met-relay takes were recorded as an accepted trade in
-      identity-judgements.tsv (2be0eb99b6). Still firing at the snapshot's end: set the end to the recovery.
-    source: ALERTS{alertname=~"Identity(BuildNetLosses|FilmListingsLost|IncrementalDrift|SuspectTakesRising|TakeOscillating)",country=~"uk|us|pl"} 12-03T20:10Z..12-05T20:00Z; commits df70ba7c0d, 15c9f04c9f, 641b65f555, 895d103887, c321c5f671 (Alert backtest #57)
+      12-04 12:00Z. The Met-relay takes were recorded as an accepted trade in identity-judgements.tsv (2be0eb99b6).
+      uk suspect takes rose again 12-05 20:11Z..12-06 13:29Z, and the 12-06 drift check still found the same
+      listings (Rieu "Let it Snow" at 6 venues, Met "Samson et Dalila" at 4). The moves went on: build 17b6e9f7
+      (12-06 19:01Z) and 33a4fc0c lost the film from 7 UK films' listings (Hunger Games: Sunrise on the Reaping,
+      Muppet Christmas Carol, Your Mother x3, You Can See Everything, Paper Tiger, Aubrey Flint, Royal Ballet & Opera
+      Alice) until 12-07 06:25Z, and the 12-07 drift check found 625 differing uk listings, 12-08's 12 (Frozen at 5
+      venues off the BFI Southbank node, Met "Samson et Dalila" at 3). The drift alert kept firing to 12-08 20:00Z,
+      and the 12-09 check found 361 differing uk listings (350 "Festive Fun with Peppa" event screenings, Frozen at 5).
+      No newer recording was compared before the 12-10 snapshot (its end, 12-10 01:30Z, is this end), so the alert
+      still fired there: set the end to the recovery.
+    source: ALERTS{alertname=~"Identity(BuildNetLosses|FilmListingsLost|IncrementalDrift|SuspectTakesRising|TakeOscillating)",country=~"uk|us"} 12-03T20:10Z..12-05T20:00Z; commits df70ba7c0d, 15c9f04c9f, 641b65f555, 895d103887, c321c5f671 (Alert backtest #57); ALERTS{alertname=~"IdentityIncrementalDrift|IdentitySuspectTakesRising",country="uk"} 12-05T20:11Z..12-06T18:00Z; live-drift-uk.tsv of Identity live drift run 47606934876 (12-06 04:11Z) (Alert backtest #61); ALERTS{alertname="IdentityFilmListingsLost",country="uk"} 12-06T19:01Z..12-07T06:25Z (builds 17b6e9f7dd, 33a4fc0cc3), ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-06T18:11Z..12-07T20:00Z; live-drift-uk.tsv of Identity live drift runs 47749534182 (12-07 04:28Z, 625 rows) and 47953410478 (12-08 00:24Z, 12 rows) (Alert backtest #65); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-08T01:41Z..12-08T20:00Z; live-drift-uk.tsv of run 48203417696 (12-09 01:16Z, 361 rows) (Alert backtest #69); ALERTS{alertname="IdentityIncrementalDrift",country="uk"} 12-09T01:44Z..12-09T20:00Z; run 48255387028 (12-09 07:50Z) compared the same recording (12-08 23:49Z), the same rows (Alert backtest #72)
     start: 2026-12-03T20:10:00Z
-    end: 2026-12-05T20:00:00Z
+    end: 2026-12-10T01:30:00Z
     grace: 10m
     expect_firing: [IdentityBuildNetLosses, IdentityFilmListingsLost, IdentityIncrementalDrift, IdentitySuspectTakesRising, IdentityTakeOscillating]
+
+  - id: identity-pl-szpony-swietego-mikolaja-drift-2026-12-05
+    description: >-
+      The pl drift check has found the same 10 listings of "Szpony Świętego Mikołaja" (Santa Claws, a "Najlepsze z
+      Najgorszych" screening at Dolnośląskie Centrum Filmowe, Kino Kosmos, Kino Muza, Kinoteka, Kino Pionier 1907 and
+      five more) every night since 12-05 00:45Z: prod's live take is tmdb 27766, a whole resolve takes none (OwnMatch,
+      the Dolnośląskie Centrum Filmowe node). Not in identity-flip-backlog.tsv. The 12-08 check found them again,
+      with 4 "Bing i opowieści o zwierzątkach" listings a whole resolve takes (Poster) and prod does not; the 12-09
+      check found the same Szpony and Bing listings and "Diuna" at 5 venues a whole resolve takes (Agreed), 21 rows. No
+      newer recording was compared before the 12-10 snapshot (its end, 12-10 01:30Z, is this end), so the alert still
+      fired there: set the end to the recovery.
+    source: ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-05T00:45Z..12-06T18:00Z; live-drift-pl.tsv of Identity live drift runs 47587118941 (12-06 00:19Z), 47606934876 (12-06 04:11Z) and 47749534182 (12-07 04:28Z), 10 "lost" rows each, liveFilm tmdb:27766, wholeFilm none (Alert backtest #61); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-06T18:11Z..12-07T20:00Z; live-drift-pl.tsv of run 47953410478 (12-08 00:24Z): the same 10 lost rows + 4 Bing gained + Kino Lot "Maiden" lost, 15 rows (Alert backtest #65); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-08T01:41Z..12-08T20:00Z; live-drift-pl.tsv of run 48203417696 (12-09 01:16Z, 21 rows) (Alert backtest #69); ALERTS{alertname="IdentityIncrementalDrift",country="pl"} 12-09T01:44Z..12-09T20:00Z; run 48255387028 (12-09 07:50Z) compared the same recording (12-08 23:49Z), the same rows (Alert backtest #72)
+    start: 2026-12-05T00:45:00Z
+    end: 2026-12-10T01:30:00Z
+    grace: 10m
+    expect_firing: [IdentityIncrementalDrift]
+
+  - id: identity-de-heimsuchung-drift-2026-12-07
+    description: >-
+      The 12-07 de drift check found 6 listings of "Heimsuchung" (Babylon Hagen, Central Theater Ludwigsburg,
+      Endstation Kino, Kino am Raschplatz, Kommunales Kino im mon ami, Union-Theater Ludwigsburg) whose live take was
+      tmdb 16699 while a whole resolve takes none (BelowThreshold, the Babylon Hagen node), with Toni und Tonino's
+      "Jakob der Lügner" (tmdb 2290 vs none) and two more: 9 rows. The 12-08 check found none in de, so the alert
+      ended with the 12-07 reading.
+    source: ALERTS{alertname="IdentityIncrementalDrift",country="de"} 12-07T04:53Z..12-07T20:00Z; live-drift-de.tsv of Identity live drift run 47749534182 (12-07 04:28Z, 9 rows) and 47953410478 (12-08 00:24Z, 0 rows) (Alert backtest #65)
+    start: 2026-12-07T04:28:00Z
+    end: 2026-12-07T20:00:00Z
+    grace: 10m
+    expect_firing: [IdentityIncrementalDrift]
+
+  - id: identity-de-zwischen-den-welten-lost-2026-12-08
+    description: >-
+      Build e9b91c7499 (Curzon's ocapi answers held gzipped, committed 12-07 23:22Z, and the HTTP/detail-cache
+      commits before it) lost the film from the de listings of "Zwischen den Welten" (tmdb 256108):
+      kinowo_identity_film_net_lost named it, and IdentityFilmListingsLost fired for it until 12-08 06:36Z, when the
+      listings had their film again.
+    source: ALERTS{alertname="IdentityFilmListingsLost",country="de"} ..12-08T06:36Z, series kinowo_identity_film_net_lost{country="de",title="Zwischen den Welten",tmdb="256108",build="e9b91c7499f5de4994176bc95d9465d7fcbc33d1"} (Alert backtest #69)
+    start: 2026-12-07T23:22:00Z
+    end: 2026-12-08T06:36:00Z
+    grace: 10m
+    expect_firing: [IdentityFilmListingsLost]
+
+  - id: worker-uk-live-set-outgrew-old-gen-after-flicks-moves-2026-12-04
+    description: >-
+      The uk worker restarted at 12-04 02:11:53Z on the build that moved ~59 more UK venues off retired Flicks onto
+      their own sites (Admit One 8 + 23, Savoy 5, Spektrix 9, Ticketsolve 14: 8e15094255..e8fcc7a51b) and kept the
+      moved venues reading the Flicks film pages their held listings name (99a243d6fd). Its PS Old Gen after a full
+      collection went from 350-415 MB (11-24..12-03) to 458 MB at 02:30Z and 500-576 MB of the 576 MB old gen from
+      12-04 06:00Z on, and its full collections from 13-71 per 6 h to 62-295. JvmFullGcRateHigh fired 18 times
+      12-04 02:47Z..12-07 18:01Z: the shape it was written for, a live set grown into the cap (as 11-04..11-15).
+      Still 477-524 MB at the snapshot's end (12-08 00:00Z): set the end to the recovery (a heap sized for the new
+      live set, or the live set cut back).
+    source: max_over_time(jvm_memory_pool_collection_used_bytes{job="kinowo-worker",country="uk",pool="PS Old Gen"}[6h]) 375-414 MiB 11-24..12-03, 485-576 MiB 12-04T06:00Z..12-07T18:00Z, jvm_memory_pool_max_bytes 576 MiB; sum(increase(jvm_gc_collection_seconds_count{country="uk",gc="PS MarkSweep"}[6h])) 13-71 -> 62-295 12-04..12-07; process_start_time_seconds{country="uk"} 12-04T02:11:53Z; ALERTS{alertname="JvmFullGcRateHigh",country="uk"} 18 episodes 12-04T02:47Z..12-07T18:01Z (Alert backtest #65)
+    start: 2026-12-04T02:11:00Z
+    end: 2026-12-08T01:30:00Z
+    grace: 20m
+    expect_firing: [JvmFullGcRateHigh]
 
   - id: fleet-reboot-owed-after-weekly-nixpkgs-2026-12-01
     description: >-
@@ -930,9 +995,10 @@ incidents:
       sent the whole 136-character title, so every Filmweb rating fetch for it failed and it never had a first rating
       run: one film in the pl fw backlog, its wait climbing to 245 h by the window's end. Each worker deploy's boot
       census published a single 0, which restarted the alert's hour hold, so it fired 51 times. Fixed by cutting the
-      query at a word within 120 characters (FilmwebClient.withinQueryLimit); still firing at the snapshot's end.
-    source: kinowo_worker_rating_resolved_not_run{country="pl",site="fw"} == 1 and _oldest_age_seconds climbing from 11-25 ~14:00Z to 245 h at 12-05T20:00Z; ALERTS{alertname="RatingFetchNeverRuns",country="pl",site="fw"} 51 episodes 11-25T16:30Z..12-05T20:00Z; enrichment_attempts "fw|tmdb:8316" failed "HTTP 400 for GET .../live/search?query=female+landscape..." (pl mirror, 12-06); live/search probed 120 chars -> 200, 121 -> 400 (2026-12-06) (Alert backtest #57)
+      query at a word within 120 characters (FilmwebClient.withinQueryLimit, 58f0e7e3a4, landed 12-06 14:28Z); the
+      film's first Filmweb rating landed 12-06 15:21Z, which ended it.
+    source: kinowo_worker_rating_resolved_not_run{country="pl",site="fw"} == 1 and _oldest_age_seconds climbing from 11-25 ~14:00Z to 245 h at 12-05T20:00Z; ALERTS{alertname="RatingFetchNeverRuns",country="pl",site="fw"} 51 episodes 11-25T16:30Z..12-05T20:00Z (Alert backtest #57) and 4 more 12-05T20:11Z..12-06T07:29Z (Alert backtest #61); enrichment_attempts "fw|tmdb:8316" failed "HTTP 400 for GET .../live/search?query=female+landscape..." (pl mirror, 12-06); live/search probed 120 chars -> 200, 121 -> 400 (2026-12-06); rating_cadence "fw|tmdb:8316" lastChange '' -> 6.5 at 2026-12-06T15:21:46Z (pl mirror, 12-07)
     start: 2026-11-25T14:00:00Z
-    end: 2026-12-05T20:00:00Z
+    end: 2026-12-06T15:22:00Z
     grace: 10m
     expect_firing: [RatingFetchNeverRuns]

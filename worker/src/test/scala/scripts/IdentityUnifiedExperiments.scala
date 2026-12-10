@@ -39,7 +39,7 @@ object IdentityUnifiedExperiments {
   final case class Boosted(kept: Set[String], handWeight: Double, depth: Int, rounds: Int = 60, rate: Double = 0.3, label: String) extends Learner {
     def name = s"boosted depth $depth $label hand×$handWeight"
     private val columns = names.zipWithIndex.collect { case (n, i) if kept(n) => i }
-    def model(rows: Seq[Row]): Trees = Trees.fit(rows.flatMap(r => r.label.map(y => (r.x, if (y) 1.0 else 0.0, if (r.hand) handWeight else 1.0))),
+    def model(rows: Seq[Row]): Trees = Trees.fit(rows.flatMap(r => r.label.observed(y => (r.x, if (y) 1.0 else 0.0, if (r.hand) handWeight else 1.0))),
       columns, depth, rounds, rate)
     def train(rows: Seq[Row]): Row => Double = { val m = model(rows); row => m.probability(row.x) }
   }

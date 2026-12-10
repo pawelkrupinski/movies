@@ -9,11 +9,12 @@ import json
 import os
 import shlex
 import shutil
-from typing import Optional
+from typing import List, Optional
 
-from cli import tool_countries
 from processes import tool_shell
 from identity_measure_cli_context import JUDGEMENTS, TAKES_ROW_JQ, Context, Die, say
+from identity_measure_cli_collect_values import (JudgementsFrom, first_line_or_none, judgements_source, phases_text,
+                                                 takes_conclusions, timings_report)
 from identity_measure_cli_results import read_stripped
 
 # Run under the lock (scripts/tool-conventions's gh-download: bounded, a failed read asked again; absent, its 3, a
@@ -48,33 +49,32 @@ class Collector:
         scratch = self.c.scratch_dir()
         rows, judgements, table = (os.path.join(scratch, n) for n in ("rows.json", "identity-judgements.tsv", "table.txt"))
         os.makedirs(self.c.measured(run), exist_ok=True)
-        url = self.c.gh(["run", "view", run, "--json", "url", "--jq", ".url"])
-        if url is None:
-            raise Die(f"could not read run {run}")
+        url = self.run_url(run)
         self.write_rows(run, rows)
         if not self.download(run):
             raise Die(f"run {run}'s takes could not be downloaded (above)")
         self.judgements(commit, judgements, checkout)
         dl = self.c.measured(run, "artifacts")
         verdict = self.c.classify(dl, judgements, rows, table, [
-            "--run-url", url.strip(), "--moved-out", self.c.measured(run, "moved"),
+            "--run-url", url, "--moved-out", self.c.measured(run, "moved"),
             "--transient-out", self.c.measured(run, "transient"), "--kind", "full"])
         self.c.state.collected_table, self.c.state.collected_judgements = table, judgements
         self.timings(run, dl)
         return verdict
+
+    def run_url(self, run: str) -> str:
+        url = self.c.gh(["run", "view", run, "--json", "url", "--jq", ".url"])
+        if url is None:
+            raise Die(f"could not read run {run}")
+        return url.strip()
 
     def write_rows(self, run: str, rows: str) -> None:
         jobs = self.c.gh(["run", "view", run, "--json", "jobs", "--jq",
                           TAKES_ROW_JQ + '(.jobs // [])[] | (.name | takes_country) as $c | [$c, .conclusion] | @tsv'])
         if jobs is None:
             raise Die(f"could not read run {run}'s jobs")
-        conclusions = {}
-        for line in jobs.splitlines():
-            name, _, conclusion = line.partition("\t")
-            if name:
-                conclusions[tool_countries.code(name)] = conclusion or "unfinished"
         with open(rows, "w") as f:
-            json.dump(conclusions, f)
+            json.dump(takes_conclusions(jobs), f)
 
     def download(self, run: str) -> bool:
         script = DOWNLOAD.format(cache=shlex.quote(self.c.measured(run)), timeout=int(self.c.gh_timeout), run=run,
@@ -82,12 +82,18 @@ class Collector:
         return self.c.identity("locked", [f"measure-{run}", "bash", "-c", script]).code == 0
 
     def judgements(self, commit: str, path: str, checkout: bool) -> None:
-        top = (self.c.git.out("rev-parse", "--show-toplevel", quiet=True) or "").strip()
-        own = os.path.join(top, JUDGEMENTS)
-        if checkout and os.path.isfile(own):
+        own = self.own_judgements()
+        if judgements_source(checkout, os.path.isfile(own)) is JudgementsFrom.CHECKOUT:
             shutil.copyfile(own, path)
             say(f"classifying with this checkout's judgements ({own})")
-        elif not self.c.judgements_into(commit, path):
+        else:
+            self.committed_judgements(commit, path)
+
+    def own_judgements(self) -> str:
+        return os.path.join(str(self.c.git.out("rev-parse", "--show-toplevel", quiet=True) or "").strip(), JUDGEMENTS)
+
+    def committed_judgements(self, commit: str, path: str) -> None:
+        if not self.c.judgements_into(commit, path):
             raise Die("no judgements to classify with")
 
     def timings(self, run: str, dl: str) -> None:
@@ -97,22 +103,24 @@ class Collector:
         if times is None:
             say(f"run {run}: could not read its timings")
             return
-        say(f"timings of run {run}")
-        for line in times.rstrip("\n").split("\n"):
-            say(f"  {line}")
-        for path in sorted(glob.glob(os.path.join(dl, "identity-takes-*", "timings.tsv"))):
-            cc = os.path.basename(os.path.dirname(path))[len("identity-takes-"):]
-            say(f"  {cc} phases: {phases(path)}")
+        say_lines(timings_report(run, times, phase_lines(dl)))
 
 
-def phases(path: str) -> str:
+def say_lines(lines: List[str]) -> None:
+    for line in lines:
+        say(line)
+
+
+def phase_lines(dl: str) -> List[str]:
+    return [phases_line(path) for path in sorted(glob.glob(os.path.join(dl, "identity-takes-*", "timings.tsv")))]
+
+
+def phases_line(path: str) -> str:
     with open(path) as f:
-        rows = [line.rstrip("\n").split("\t") for line in f.readlines()[1:]]
-    return ", ".join(f"{r[0]} {r[1]}s ({r[2]})" for r in rows if len(r) >= 3)
+        return phases_text(os.path.basename(os.path.dirname(path)), f.read())
 
 
 def first_base(c: Context, run: str) -> Optional[str]:
     """The base a run's takes rows resolved, from its first artifact's base.txt."""
-    for path in sorted(glob.glob(c.measured(run, "artifacts", "identity-takes-*", "base.txt"))):
-        return read_stripped(path).split("\n", 1)[0] or None
-    return None
+    paths = sorted(glob.glob(c.measured(run, "artifacts", "identity-takes-*", "base.txt")))
+    return first_line_or_none(read_stripped(paths[0])) if paths else None

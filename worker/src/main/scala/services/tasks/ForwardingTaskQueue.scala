@@ -19,10 +19,10 @@ abstract class ForwardingTaskQueue(delegate: TaskQueue) extends TaskQueue {
     delegate.enqueue(taskType, dedupKey, payload, submittedAt, notBefore, claimAhead)
   override def amendWaiting(dedupKey: String, fields: Map[String, String]): Boolean = delegate.amendWaiting(dedupKey, fields)
   override def raise(dedupKey: String, claimFrom: Instant): Boolean = delegate.raise(dedupKey, claimFrom)
-  override def claim(workerId: String, lease: FiniteDuration, now: Instant): Option[Task] = delegate.claim(workerId, lease, now)
-  override def complete(id: String, workerId: String): Unit = delegate.complete(id, workerId)
-  override def release(id: String, workerId: String, error: Option[String], notBefore: Option[Instant],
-                       refundAttempt: Boolean): Unit =
+  override def claim(workerId: WorkerId, lease: FiniteDuration, now: Instant): Option[Task] = delegate.claim(workerId, lease, now)
+  override def complete(id: String, workerId: WorkerId): Unit = delegate.complete(id, workerId)
+  override def release(id: String, workerId: WorkerId, error: Option[String], notBefore: Option[Instant],
+                       refundAttempt: AttemptRefund): Unit =
     delegate.release(id, workerId, error, notBefore, refundAttempt)
   override def reapExpiredLeases(now: Instant): Int = delegate.reapExpiredLeases(now)
   override def countByState(): Map[String, Long] = delegate.countByState()

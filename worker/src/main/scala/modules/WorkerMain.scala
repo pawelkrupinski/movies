@@ -65,15 +65,15 @@ object WorkerMain extends Logging {
       readiness.becomes(() => wirings.forall(_.bootSettled))
       // Process-wide config (KINOWO_HEAP_DUMP_DIR), so it reads the same on every
       // wiring — one dump dir per machine, not per country.
-      val heapDumpDir = wirings.head.heapDumpDirectory
-      endpointStops.add(addOperatorEndpoints(health, port, shared.metrics, wirings, heapDumpDir))
+      val primary = wirings.headOption.getOrElse(throw new IllegalStateException("no country booted"))
+      endpointStops.add(addOperatorEndpoints(health, port, shared.metrics, wirings, primary))
 
       // Now that the heartbeat + watchdog are running, let /health report real
       // liveness: it goes 503 (and the watchdog restarts the process) only once a
       // heartbeat pulse has been stale for minutes — a wedged JVM, not a slow boot.
       // ANY country going stale wedges the machine they share.
       liveness.becomes(() => fleet.isAlive)
-      ensureHeapDumpDirectory(heapDumpDir)
+      ensureHeapDumpDirectory(primary.heapDumpDirectory)
     }
     done.await()
   }
@@ -194,11 +194,11 @@ object WorkerMain extends Logging {
    *  shared registry with all countries' series — and the on-demand /heapdump and /profile. What stops /metrics'
    *  refresh. */
   private def addOperatorEndpoints(health: HttpServer, port: Int, metrics: modules.wiring.WorkerMetrics,
-                                   wirings: Seq[WorkerWiring], heapDumpDir: HeapDumpDirectory): () => Unit = {
-    val stopMetrics = addMetricsEndpoint(health, metrics, wirings)
+                                   wirings: Seq[WorkerWiring], primary: WorkerWiring): () => Unit = {
+    val stopMetrics = addMetricsEndpoint(health, metrics, wirings, primary)
     logger.info(s"Worker metrics up on :$port/metrics")
-    addHeapDumpEndpoint(health, heapDumpDir, (directory, reason) => tools.HeapDumper.dump(directory.value, reason, wirings.head.clock))
-    addProfileEndpoint(health, new JfrFlightRecorder(heapDumpDir, clock = wirings.head.clock))
+    addHeapDumpEndpoint(health, primary.heapDumpDirectory, (directory, reason) => tools.HeapDumper.dump(directory.value, reason, primary.clock))
+    addProfileEndpoint(health, new JfrFlightRecorder(primary.heapDumpDirectory, clock = primary.clock))
     stopMetrics
   }
 
@@ -361,7 +361,8 @@ object WorkerMain extends Logging {
    *  WorkerWiring is up since it reads the live queue + metrics. Served from a
    *  [[services.metrics.worker.MetricsSnapshotCache]] so the scrape never blocks on the
    *  Mongo reads taskMetrics.scrape performs — see that class for why. What stops its refresh. */
-  private def addMetricsEndpoint(server: HttpServer, workerMetrics: modules.wiring.WorkerMetrics, wirings: Seq[WorkerWiring]): () => Unit = {
+  private def addMetricsEndpoint(server: HttpServer, workerMetrics: modules.wiring.WorkerMetrics, wirings: Seq[WorkerWiring],
+                                 primary: WorkerWiring): () => Unit = {
     // Render the exposition OFF the scrape request path. The per-country scrape
     // reads each country's queue depth + staging counts from Mongo (a find + three
     // countDocuments + a full staging scan, each a 10s Await); doing that inside the
@@ -371,13 +372,13 @@ object WorkerMain extends Logging {
     //
     // One render over the SHARED registry covers every country (each wiring supplies
     // its own country-tagged queue sample) plus the process-level JVM/native series.
-    val clock    = wirings.head.clock
-    val snapshot = new services.metrics.worker.MetricsSnapshotCache(render = () =>
+    val clock    = primary.clock
+    val snapshot = new services.metrics.worker.MetricsSnapshotCache(render = now =>
       workerMetrics.taskSeries.scrape(
         wirings.map(w => services.tasks.WorkerTaskMetrics.CountryQueueSample.read(
           w.country.code, w.taskQueue.monitor(MetricsActiveLimit),
           w.movieRepository.changeStreamLiveness)),
-        clock.instant()), clock = clock, scheduler = tools.DaemonExecutors.scheduler("worker-metrics-refresh"))
+        now), clock = clock, scheduler = tools.DaemonExecutors.scheduler("worker-metrics-refresh"))
     snapshot.start()
     server.createContext("/metrics", exchange => {
       val body = snapshot.serve()

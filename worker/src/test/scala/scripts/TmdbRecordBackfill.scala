@@ -2,7 +2,7 @@ package scripts
 
 import services.lookupfill.{NormalizingHttpFetch, TmdbNormalizer}, services.tmdb.{MongoTmdbDocuments, TmdbKind, TmdbStore}
 import clients.HttpTmdbClient
-import models.Country
+import models.{Country, TmdbId}
 import org.bson.{BsonDocument, BsonValue}
 import org.mongodb.scala.model.{Filters, Projections, Sorts}
 import org.mongodb.scala.{MongoDatabase, ObservableFuture}
@@ -65,7 +65,7 @@ object TmdbRecordBackfill {
   // ── what is stored, and what is current ─────────────────────────────────────────────────────
 
   /** One stored record's localized partial: whether it carries a cast, an `original_language` and `genres`. */
-  final case class RecordState(id: Int, hasCast: Boolean, hasLanguage: Boolean, hasGenres: Boolean) {
+  final case class RecordState(id: TmdbId, hasCast: Boolean, hasLanguage: Boolean, hasGenres: Boolean) {
     /** Filed by code that keeps all three: read again, it would file nothing new. */
     def current: Boolean = hasLanguage && hasGenres
   }
@@ -76,7 +76,7 @@ object TmdbRecordBackfill {
     def of(id: String, document: BsonDocument): Option[RecordState] =
       id.toIntOption.zip(Option(document.get(TmdbStore.Partial.Local.field)).filter(_.isDocument).map(_.asDocument)).map { case (film, local) =>
         val cast = Option(local.get("credits")).filter(_.isDocument).flatMap(c => Option(c.asDocument.get("cast"))).filter(_.isArray)
-        RecordState(film, hasCast = cast.exists(!_.asArray.isEmpty), hasLanguage = local.containsKey("original_language"),
+        RecordState(TmdbId(film), hasCast = cast.exists(!_.asArray.isEmpty), hasLanguage = local.containsKey("original_language"),
           hasGenres = local.containsKey("genres"))
       }
   }
@@ -85,13 +85,13 @@ object TmdbRecordBackfill {
   trait StoredRecords { def all(): Seq[RecordState] }
 
   /** The TMDB films current listings and screenings read. */
-  trait CurrentFilms { def ids(): Set[Int] }
+  trait CurrentFilms { def ids(): Set[TmdbId] }
 
   /** What a run reads, and the counts it prints. */
-  final case class Selection(records: Int, lackingCast: Int, lackingLanguage: Int, lackingGenres: Int, inScope: Int, toRead: Seq[Int])
+  final case class Selection(records: Int, lackingCast: Int, lackingLanguage: Int, lackingGenres: Int, inScope: Int, toRead: Seq[TmdbId])
 
   /** The records to read again: those `scope` holds (every one without it) whose partial is not [[RecordState.current]]. */
-  def select(records: Seq[RecordState], scope: Option[Set[Int]]): Selection = {
+  def select(records: Seq[RecordState], scope: Option[Set[TmdbId]]): Selection = {
     val scoped = scope.fold(records)(current => records.filter(r => current.contains(r.id)))
     Selection(records.size, records.count(!_.hasCast), records.count(!_.hasLanguage), records.count(!_.hasGenres), scoped.size,
       scoped.filterNot(_.current).map(_.id).sorted)
@@ -129,18 +129,18 @@ object TmdbRecordBackfill {
   }
 
   /** What a run did: records read, refused reads (each asked again), records given up on, the final concurrency. */
-  final case class Outcome(read: Int, refusals: Int, failed: Seq[(Int, String)], finalConcurrency: Int)
+  final case class Outcome(read: Int, refusals: Int, failed: Seq[(TmdbId, String)], finalConcurrency: Int)
 
   /** Reads `ids` again through `read`, on `workers` threads, paced and backed off as above. */
-  def readAll(ids: Seq[Int], read: Int => Unit, clock: Clock, sleep: Long => Unit,
+  def readAll(ids: Seq[TmdbId], read: TmdbId => Unit, clock: Clock, sleep: Long => Unit,
               workers: Int = Workers, perSecond: Double = PerSecond, progress: Int => Unit = _ => ()): Outcome = {
-    val queue       = new ConcurrentLinkedQueue[Int](ids.asJava)
-    val attempts    = new java.util.concurrent.ConcurrentHashMap[Int, Int]()
+    val queue       = new ConcurrentLinkedQueue[TmdbId](ids.asJava)
+    val attempts    = new java.util.concurrent.ConcurrentHashMap[TmdbId, Int]()
     val concurrency = new Concurrency(workers, clock, Backoff)
     val pace        = new Pace(perSecond, clock, sleep)
     val done        = new AtomicInteger
     val refusals    = new AtomicInteger
-    val failed      = new ConcurrentLinkedQueue[(Int, String)]()
+    val failed      = new ConcurrentLinkedQueue[(TmdbId, String)]()
     def work(): Unit = {
       var next = Option(queue.poll())
       while (next.isDefined) {
@@ -173,7 +173,7 @@ object TmdbRecordBackfill {
       val films = db.getCollection[BsonDocument](TmdbKind.Film.collection)
       val out   = Seq.newBuilder[RecordState]
       val local = TmdbStore.Partial.Local.field
-      tools.KeysetScan.scan[BsonDocument]("tmdb_films scan", Page, maxAttempts = 3, initialBackoff = 1.second,
+      tools.KeysetScan.scan[BsonDocument]("tmdb_films scan", tools.MongoReplies.Paging(Page, 3, 1000),
         keyOf = _.getString("_id").getValue,
         fetchPage = (after, size) => Await.result(films
           .find(Filters.and((Seq(Filters.exists(local)) ++ after.map(Filters.gt("_id", _)))*))
@@ -191,14 +191,14 @@ object TmdbRecordBackfill {
       case v if v.isInt32 => v.asInt32.getValue
       case v if v.isInt64 => v.asInt64.getValue.toInt
     }
-    def ids(): Set[Int] = {
+    def ids(): Set[TmdbId] = {
       val families = db.getCollection[BsonDocument]("identity_model_families")
       val named    = Seq("films", "reads.films").flatMap(field => ints(Await.result(families.distinct[BsonValue](field).toFuture(), Timeout)))
       val screened = Await.result(db.getCollection[BsonDocument]("screenings").distinct[String]("filmId").toFuture(), Timeout)
       val movies   = db.getCollection[BsonDocument]("movies")
       val tmdbIds  = screened.grouped(1000).flatMap(batch => Await.result(movies.find(Filters.in("_id", batch*))
         .projection(Projections.include("tmdbId")).toFuture(), Timeout).flatMap(d => Option(d.get("tmdbId")).toSeq)).toSeq
-      (named ++ ints(tmdbIds)).toSet
+      ((named ++ ints(tmdbIds)).toSet).map(TmdbId(_))
     }
   }
 

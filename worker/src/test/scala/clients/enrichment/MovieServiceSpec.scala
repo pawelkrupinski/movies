@@ -1,11 +1,13 @@
 package clients.enrichment
 
 
+import models.{ImdbId, TmdbId}
 import clients.HttpTmdbClient
 import org.scalatest.flatspec.AnyFlatSpec
-import clients.tools.{FailingHttpFetch, FixtureFile, PatchedHttpFetch}
+import clients.tools.{FixtureFile, PatchedHttpFetch}
 import org.scalatest.matchers.should.Matchers
 import services.corpus.MovieService
+import services.enrichment.SiteRatingsOf
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 class MovieServiceSpec extends AnyFlatSpec with Matchers {
@@ -16,6 +18,11 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
   // "Gwiezdne Wojny:" prefix, then collapses every non-alphanumeric char.
   // Output is lowercased, diacritic-stripped, Polish ł → l, and contains no
   // whitespace or punctuation.
+
+  /** A movie service over an empty cache, reading TMDB through `fetch`. */
+  private def serviceOver(fetch: tools.HttpFetch): MovieService =
+    new MovieService(services.movies.HydratedMovieCache.over(new services.movies.InMemoryMovieRepository(normalizer = titleNormalizer)), new services.events.InProcessEventBus(),
+      new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("test-key"))), freshness = new services.freshness.InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
 
   "normalize" should "lowercase the input and remove whitespace/punctuation" in {
     titleNormalizer.sanitize("Drzewo Magii") shouldBe "drzewomagii"
@@ -62,13 +69,13 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
   // `getForMerge` fallback that existed in phase 1 is no longer necessary —
   // a plain `get` with any variant finds the row.
 
-  import services.movies.{CaffeineMovieCache, InMemoryMovieRepository}
+  import services.movies.{InMemoryMovieRepository, HydratedMovieCache}
   import services.events.InProcessEventBus
   import models.{MovieRecord, Source, SourceData, Tmdb}
 
   private def service(seed: (String, Option[Int], MovieRecord)*): MovieService = {
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(seed, normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-    new MovieService(cache, new InProcessEventBus(), new HttpTmdbClient(FailingHttpFetch.Unexpected, apiKey = None), freshness = new services.freshness.InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
+    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(seed, normalizer = titleNormalizer))
+    new MovieService(cache, new InProcessEventBus(), SiteRatingsOf.noTmdb, freshness = new services.freshness.InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
   }
 
   // The projection fetches a film's TMDB details once — while its record lacks them. A 5xx on the
@@ -80,12 +87,10 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
     val fetch = new PatchedHttpFetch(fixture)({
       case url if failing.get && url.contains("/external_ids") => throw new tools.HttpStatusException(503, "GET", url, retryAfter = None)
     })
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-    val svc = new MovieService(cache, new InProcessEventBus(),
-      new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("test-key"))), freshness = new services.freshness.InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
-    svc.withFilmDetails(MovieRecord(), 1018) shouldBe None
+    val svc = serviceOver(fetch)
+    svc.withFilmDetails(MovieRecord(), TmdbId(1018)) shouldBe None
     failing.set(false)
-    svc.withFilmDetails(MovieRecord(), 1018).flatMap(_.imdbId) shouldBe Some("tt0166924")
+    svc.withFilmDetails(MovieRecord(), TmdbId(1018)).flatMap(_.imdbId) shouldBe Some("tt0166924")
   }
 
   // TMDB keeps a runtime per translation: "Once Upon a Time in America" is 229 minutes in pl-PL — the cut Polish cinemas
@@ -97,10 +102,8 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
       "/movie/311/images"           -> """{"posters":[]}""",
       "/movie/311?language=pl-PL"   -> recorded("movie_311_pl.json"),
       "/movie/311?language=en-US"   -> recorded("movie_311_en.json")))
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-    val svc = new MovieService(cache, new InProcessEventBus(),
-      new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("test-key"))), freshness = new services.freshness.InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
-    svc.withFilmDetails(MovieRecord(), 311).flatMap(_.runtimeMinutes) shouldBe Some(229)
+    val svc = serviceOver(fetch)
+    svc.withFilmDetails(MovieRecord(), TmdbId(311)).flatMap(_.runtimeMinutes) shouldBe Some(229)
   }
 
   // A re-resolve whose answer lacks a field keeps the slot's own -- but its LOCALIZED text (title, synopsis, countries,
@@ -112,25 +115,23 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
       "/movie/311/images"         -> """{"posters":[]}""",
       "/movie/311?language=pl-PL" -> """{"id":311}""",
       "/movie/311?language=en-US" -> """{"id":311}"""))
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-    val svc = new MovieService(cache, new InProcessEventBus(),
-      new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("test-key"))), freshness = new services.freshness.InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
+    val svc = serviceOver(fetch)
     def slotIn(language: String) = SourceData(title = Some("Dawno temu w Ameryce"), originalTitle = Some("Once Upon a Time in America"),
       synopsis = Some("Opis"), cast = Seq("Robert De Niro"), director = Seq("Sergio Leone"), runtimeMinutes = Some(229),
       releaseYear = Some(1984), countries = Seq("USA"), genres = Seq("Dramat"), posterUrl = Some("https://img/p.jpg"),
       ageRating = Some("16"), language = Some(language))
     def resolvedOver(language: String) =
-      svc.withFilmDetails(MovieRecord(tmdbId = Some(311), data = Map[Source, SourceData](Tmdb -> slotIn(language))), 311).get.data(Tmdb)
+      svc.withFilmDetails(MovieRecord(tmdbId = Some(TmdbId(311)), data = Map[Source, SourceData](Tmdb -> slotIn(language))), TmdbId(311)).get.data(Tmdb)
     resolvedOver("pl-PL").copy(englishTitle = None, titleSearches = Nil) shouldBe slotIn("pl-PL")
     resolvedOver("en-US").copy(englishTitle = None, titleSearches = Nil) shouldBe
       slotIn("pl-PL").copy(title = None, synopsis = None, countries = Nil, genres = Nil, posterUrl = None)
   }
 
   private val pradyEnrichment = MovieRecord(
-    imdbId        = Some("tt33612209"),
+    imdbId        = Some(ImdbId("tt33612209")),
     imdbRating    = Some(6.7),
     metascore     = Some(62),
-    tmdbId        = Some(1314481),
+    tmdbId        = Some(TmdbId(1314481)),
     data          = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("The Devil Wears Prada 2")))
   )
 
@@ -145,7 +146,7 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "find a row regardless of colon-or-not punctuation" in {
-    val s = service(("Top Gun Maverick", Some(2022), pradyEnrichment.copy(imdbId = Some("tt1745960"))))
+    val s = service(("Top Gun Maverick", Some(2022), pradyEnrichment.copy(imdbId = Some(ImdbId("tt1745960")))))
     s.get("Top Gun: Maverick", Some(2022)).flatMap(_.imdbId) shouldBe Some("tt1745960")
     s.get("Top Gun Maverick",  Some(2022)).flatMap(_.imdbId) shouldBe Some("tt1745960")
   }

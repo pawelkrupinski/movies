@@ -35,5 +35,5 @@ abstract class DelegatingCinemaScraper(delegate: CinemaScraper) extends CinemaSc
   override def sourceUrlResolving: Option[SourceUrlResolving] = delegate.sourceUrlResolving
   override def sourceUrl: Option[String]  = delegate.sourceUrl
   override def sourceKey: Option[String]  = delegate.sourceKey
-  override def chainVenueId: Option[String] = delegate.chainVenueId
+  override def chainVenueId: Option[ChainVenueId] = delegate.chainVenueId
 }

@@ -74,17 +74,18 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
     MongoConnection.isTransient(security).shouldBe(false)
   }
 
+  // Port 1 is reserved and refuses/blackholes immediately, so the probe fails fast without touching a real cluster.
+  private val unreachable = MongoConnectionSettings(
+    uri                    = Some(settings.MongoUri("mongodb://127.0.0.1:1/?connectTimeoutMS=150&socketTimeoutMS=150")),
+    database               = settings.MongoDatabaseName("kinowo"),
+    tuning                 = MongoTuning.Default.copy(probeTimeout = settings.MongoProbeTimeout(3.seconds)),
+    serverSelectionTimeout = Some(settings.MongoServerSelectionTimeout(200.millis)))
+
   // The behavioural gate: an unreachable-but-well-formed Mongo must NOT abort boot
-  // even when `required`. Port 1 is reserved and refuses/blackholes immediately, so
-  // the probe fails fast without touching a real cluster.
+  // even when `required`.
   "MongoConnection with required = services.MongoRequirement.Required against an UNREACHABLE server" should
     "start degraded rather than refuse to boot" in {
-    val connection = new MongoConnection(
-      MongoConnectionSettings(
-        uri                    = Some(settings.MongoUri("mongodb://127.0.0.1:1/?connectTimeoutMS=150&socketTimeoutMS=150")),
-        database               = settings.MongoDatabaseName("kinowo"),
-        tuning                 = MongoTuning.Default.copy(probeTimeout = settings.MongoProbeTimeout(3.seconds)),
-        serverSelectionTimeout = Some(settings.MongoServerSelectionTimeout(200.millis))), services.MongoRequirement.Required)
+    val connection = new MongoConnection(unreachable, services.MongoRequirement.Required)
     withClue("an unreachable Mongo must leave the app bootable (port bound, degraded) — not crash-loop: ") {
       connection.database shouldBe None
     }
@@ -97,13 +98,7 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
   it should "retry on a scheduler at doubling waits, and stop it on close" in {
     val clock     = new MutableClock(java.time.Instant.EPOCH)
     val scheduler = new ManualScheduler(clock)
-    val connection = new MongoConnection(
-      MongoConnectionSettings(
-        uri                    = Some(settings.MongoUri("mongodb://127.0.0.1:1/?connectTimeoutMS=150&socketTimeoutMS=150")),
-        database               = settings.MongoDatabaseName("kinowo"),
-        tuning                 = MongoTuning.Default.copy(probeTimeout = settings.MongoProbeTimeout(3.seconds)),
-        serverSelectionTimeout = Some(settings.MongoServerSelectionTimeout(200.millis))), services.MongoRequirement.Required,
-      threadPools = SpecThreadPools.scheduling(scheduler))
+    val connection = new MongoConnection(unreachable, services.MongoRequirement.Required, threadPools = SpecThreadPools.scheduling(scheduler))
     try {
       connection.database shouldBe None
       scheduler.isShutdown shouldBe false
@@ -292,15 +287,15 @@ class MongoConnectionSpec extends AnyFlatSpec with Matchers {
 
   // The mode/opt-out → required policy used by Wiring.
   "MongoRequirement.of" should "require Mongo outside test mode by default" in {
-    MongoRequirement.of(testMode = false, optedOut = settings.MongoOptional(false)) shouldBe MongoRequirement.Required
+    MongoRequirement.of(mode = settings.ApplicationMode.Production, optedOut = settings.MongoOptional(false)) shouldBe MongoRequirement.Required
   }
 
   it should "never require Mongo in test mode" in {
-    MongoRequirement.of(testMode = true, optedOut = settings.MongoOptional(false)) shouldBe MongoRequirement.Optional
+    MongoRequirement.of(mode = settings.ApplicationMode.Test, optedOut = settings.MongoOptional(false)) shouldBe MongoRequirement.Optional
   }
 
   it should "let a local opt-out disable the requirement outside tests" in {
-    MongoRequirement.of(testMode = false, optedOut = settings.MongoOptional(true)) shouldBe MongoRequirement.Optional
+    MongoRequirement.of(mode = settings.ApplicationMode.Production, optedOut = settings.MongoOptional(true)) shouldBe MongoRequirement.Optional
   }
 
   // Boot-probe timeout. The old value was a hard-coded 10s; a slow/recovering

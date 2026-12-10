@@ -23,7 +23,7 @@ private[identity] object RelayStage {
   /** A relay as its billing reads: the houses it names in particular (none: a banner of the art form alone, "OPERA-
    *  PARSIFAL"), its stage works, the seasons its performance can fall in (a season by the year it opens), which records
    *  name its house ([[StageRelays.bannerNamesItsHouse]]), and the year it dates them by, when no season. */
-  final case class Billed(houses: Seq[Seq[String]], works: Set[String], seasons: Set[Int], itsHouse: Film => Boolean, year: Option[Int],
+  final case class Billed(houses: Seq[Seq[String]], works: Set[StageWorkId], seasons: Set[Int], itsHouse: Film => Boolean, year: Option[Int],
                           screeningsSeason: Option[Int] = None, airDays: Seq[java.time.LocalDate] = Nil) {
     /** Does it name a house in particular — what lifts the learned vetoes off its record? */
     def particular: Boolean = houses.nonEmpty
@@ -73,7 +73,7 @@ private[identity] object RelayStage {
    *  @param live   whether it bills the relay as live ("Royal Ballet & Opera LIVE:", "Live from the Met")
    *  One house, one work, one season is one production (one film, [[oneRelay]]); another season of the work is another
    *  production. Encore and live are how the venue screens it, no part of which production it is. */
-  final case class Production(houses: Seq[Seq[String]], works: Set[String], season: Int, encore: Boolean, live: Boolean) {
+  final case class Production(houses: Seq[Seq[String]], works: Set[StageWorkId], season: Int, encore: Boolean, live: Boolean) {
     /** Its keys, `r:<stage work>:<season>`: what joins its billings' families, whatever banner each venue spells. */
     def keys: Set[String] = works.map(work => s"r:$work:$season")
   }
@@ -88,9 +88,9 @@ private[identity] object RelayStage {
     val houses = particularHouses(l)
     val season = l.seasonYear.orElse(l.dating.screeningsSeason).filter(season => l.relayBilled.forall(_.seasons(season)))
     // a work the house's own fragment carries ("Jezioro łabędzie z opéra national de paris") is billed all the same
-    lazy val works = l.relay.workIds ++ StageRelays.stageWorksBilled(l.ownTitles, seasonNamed = true)
-    Option.when(houses.nonEmpty && season.nonEmpty && !namesTwoHouses(l) && works.nonEmpty)(
-      Production(houses, works, season.get, billsAnEncore(l), l.ownTitles.exists(title => services.titles.TitleContainment.tokens(title).contains("live"))))
+    lazy val works = l.relay.workIds ++ StageRelays.stageWorksBilledInSeason(l.ownTitles)
+    season.filter(_ => houses.nonEmpty && !namesTwoHouses(l) && works.nonEmpty).map(
+      Production(houses, works, _, billsAnEncore(l), l.ownTitles.exists(title => services.titles.TitleContainment.tokens(title).contains("live"))))
   }
 
   /** The keys of the production `l` bills ([[Production.keys]]), none when it bills none. */
@@ -143,7 +143,7 @@ private[identity] object RelayStage {
    *  a house and its art. Read for the relay alone: the search and every other rule read the billing as billed. */
   private def camelSplit(l: MeasuredListing): MeasuredListing = {
     def split(title: String) = CamelSeam.replaceAllIn(title, " ")
-    if (l.ownTitles.forall(title => split(title) == title)) l else l.copy(title = split(l.title), rawTitle = l.rawTitle.map(split))
+    if (l.ownTitles.forall(title => split(title) == title)) l else l.retitled(split)
   }
 
   /** Is `f` the record of the relay `l` bills ([[of]]), naming a house in particular: what no learned veto denies, and no
@@ -174,7 +174,7 @@ private[identity] object RelayStage {
    *  NUTCRACKER". */
   private def unclosed(l: MeasuredListing): MeasuredListing = {
     def cut(title: String) = ClosingYear.replaceFirstIn(title.trim, "").trim
-    if (closingYear(l).isEmpty) l else l.copy(title = cut(l.title), rawTitle = l.rawTitle.map(cut))
+    if (closingYear(l).isEmpty) l else l.retitled(cut)
   }
   /** The titles of a relay ([[of]]) closing on a year shortened to two digits, searched without it: UK The Beehive
    *  Honiton's "The Met: La Fanciulla del West 27" reaches the Met's 2026/27 record, which TMDB titles with no season, only
@@ -206,7 +206,7 @@ private[identity] object RelayStage {
    *  "Samson et Dalila". */
   private def unencored(l: MeasuredListing): MeasuredListing = {
     def cut(title: String) = Encore.replaceAllIn(title, " ").replaceAll("""\s+""", " ").trim
-    if (!billsAnEncore(l)) l else l.copy(title = cut(l.title), rawTitle = l.rawTitle.map(cut))
+    if (!billsAnEncore(l)) l else l.retitled(cut)
   }
   /** Does the billing bill an ENCORE ("… ENCORE (2026)", "(2026 ENCORE)")? Its year is the encore's. */
   private[identity] def billsAnEncore(l: MeasuredListing): Boolean = l.ownTitles.exists(Encore.findFirstIn(_).isDefined)

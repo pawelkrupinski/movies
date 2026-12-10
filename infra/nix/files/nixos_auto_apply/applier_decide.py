@@ -205,7 +205,7 @@ def classify_and_apply(args: argparse.Namespace, metrics: Metrics) -> Verdict:
     reason = refusal(units, chain, dry, args.reloadable, args.never)
     if reason is not None:
         return blocked_verdict(facts, reason, refusal_detail(reason, units, chain, dry),
-                               reboot_owed=True if reason == "reboot_owed" else None)
+                               owed_regardless=reason == "reboot_owed")
     if args.dry_run:
         return dry_run_verdict(facts, forgiven)
     return apply_candidate(args, metrics, facts, forgiven)

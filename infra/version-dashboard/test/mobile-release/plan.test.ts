@@ -20,6 +20,7 @@ function input(overrides: Partial<PlanInput> = {}): PlanInput {
       ["mobile-android-2.0.9", RELEASED_SHA],
     ]),
     appUnchangedSince: (sha) => sha === RELEASED_SHA,
+    force: false,
     ...overrides,
   };
 }

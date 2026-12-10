@@ -42,7 +42,7 @@ abstract class VistaClient(
   // Exposed so a venue-map spec can hold the wired ids against the checked-in
   // roster of the chain's ocapi `sites` — a site the chain retires from
   // its estate then fails the build rather than 400ing in production unnoticed.
-  val siteId:          String,
+  val siteId:          VistaSiteId,
   override val cinema: Cinema,
   today:               => LocalDate
 ) extends ChunkedCinemaScraper {

@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import tools.ScratchDirectories
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -81,7 +83,7 @@ class ShareCardSupersessionSpec extends AnyFlatSpec with Matchers with org.scala
     val rig     = new Rig(download = gate)
     val blocked = film(id = "fblocked")
     val stripe  = (id: String) => Math.floorMod(id.hashCode, 64)
-    val other   = Iterator.from(0).map(i => s"fother$i").find(id => stripe(id) == stripe(blocked._id)).get
+    val other   = Iterator.from(0).map(i => s"fother$i").find(id => stripe(id) == stripe(blocked._id.value)).get
     val pool    = java.util.concurrent.Executors.newSingleThreadExecutor()
     try {
       pool.submit(() => rig.service.renderIfLatest(rig.service.inputs(blocked), Seq(ShareCardReason.NewFilm)))
@@ -95,7 +97,7 @@ class ShareCardSupersessionSpec extends AnyFlatSpec with Matchers with org.scala
 
   "A superseded first card" should "not end the film's first-publish hold: the newer render will" in {
     val rig = new Rig
-    val released = collection.mutable.Buffer.empty[String]
+    val released = collection.mutable.Buffer.empty[CardId]
     val followUp = new ShareCardFollowUp(rig.store, rig.service.superseded, _ => (), released += _)
     rig.service.enqueueRender(rig.service.inputs(older), Seq(ShareCardReason.NewFilm), RenderMode.FirstCard)
     rig.service.enqueueRender(rig.service.inputs(newer), Seq(ShareCardReason.NewFilm), RenderMode.FirstCard)

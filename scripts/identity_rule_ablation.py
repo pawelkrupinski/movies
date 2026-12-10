@@ -28,6 +28,7 @@ import subprocess
 import sys
 import time
 from collections import Counter, defaultdict
+from itertools import filterfalse
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -42,9 +43,11 @@ import identity_measure as measure  # noqa: E402
 from identity_judgements import read as read_judgements  # noqa: E402
 from seams.tool_files import Files  # noqa: E402
 from identity_ablation_shards import merge, shard_of, shard_states  # noqa: E402
+from identity_rule_ablation_values import (  # noqa: E402
+    GroupWait, countries_in, gate_argv, group_wait, moves_paths, noisy_labels, parse_fired, parse_moves,
+    parse_title_rules, progress_text, reach, report_text, total)
 
 IDENTITY_KINDS = ("accept:", "veto:", "join:", "apart:")
-HARMFUL = ("right-lost", "right->wrong", "new-wrong")
 
 
 # ── which rules ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -71,24 +74,15 @@ def identity_rules(fired):
 
 def read_title_rules(path):
     """{"title:<id>": set of country codes, or None for every country} from title-rules.tsv."""
-    out = {}
     with open(path, encoding="utf-8") as f:
-        for line in f:
-            if line.strip():
-                rid, _scope, countries = line.rstrip("\n").split("\t")
-                out["title:" + rid] = None if countries == "*" else set(countries.split(","))
-    return out
+        return parse_title_rules(f)
 
 
 def read_fired(path):
-    out = {}
-    if os.path.exists(path):
-        with open(path, encoding="utf-8") as f:
-            for line in f:
-                if line.strip():
-                    rule, n = line.rstrip("\n").rsplit("\t", 1)
-                    out[rule] = int(n)
-    return out
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return parse_fired(f)
 
 
 # ── batches and bisection ────────────────────────────────────────────────────────────────────────────────────────────
@@ -147,10 +141,6 @@ def empty_outcome():
     return {b: 0 for b in measure.BUCKETS} | {"moved": 0, "where": {}, "examples": []}
 
 
-def total(outcome):
-    return outcome["moved"]
-
-
 def add(outcome, cc_label, buckets):
     n = sum(len(ms) for ms in buckets.values())
     outcome["moved"] += n
@@ -165,27 +155,15 @@ def add(outcome, cc_label, buckets):
 
 def judge_moves(path, cc, rows):
     """identity_measure's buckets for one moves-<cc>.jsonl: each move's baseline and head take, judged."""
-    base, head = [], []
     with open(path, encoding="utf-8") as f:
-        for line in f:
-            if not line.strip():
-                continue
-            m = json.loads(line)
-            for side, out in (("base", base), ("head", head)):
-                out.append({"key": m["key"], "venue": m["venue"], "rawTitle": m["rawTitle"], "film": m[side]["film"],
-                            "filmTitle": m[side]["filmTitle"], "basis": m[side]["basis"]})
+        base, head = parse_moves(f)
     return measure.classify(cc, base, head, rows)
-
-
-def harm_only(outcome):
-    """Does switching the rule off fix wrong takes and cost no right one: the rule only ever does harm?"""
-    return outcome["cure"] > 0 and all(outcome[b] == 0 for b in HARMFUL) and outcome["right->right"] == 0
 
 
 # ── running ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def recording_countries(pair):
-    return sorted(d[len("enrichment-"):] for d in os.listdir(pair) if d.startswith("enrichment-"))
+    return countries_in(os.listdir(pair))
 
 
 class Deadline(Exception):
@@ -236,9 +214,6 @@ def _write_plan(out: str, i: int, part: List[Dict[str, Any]]) -> str:
     return plan
 
 
-PROGRESS = re.compile(r"^(?:\[(?:info|error)\] )?(\[ablation [^\]]*\] .*|\[[^\]]+\] FAILED: .*)$")
-
-
 def relay(argv, cwd, log, now=lambda: datetime.now(timezone.utc).strftime("%H:%M:%SZ"), past_deadline=lambda: False):
     """Run `argv`, its whole output appended to `log` and its progress -- IdentityRuleAblation's `[ablation <cc>] ...`
     line per configuration and `[<cc>] FAILED: ...` -- printed as it comes, timed: a row cut off mid-run still shows in
@@ -247,15 +222,22 @@ def relay(argv, cwd, log, now=lambda: datetime.now(timezone.utc).strftime("%H:%M
     with open(log, "a", encoding="utf-8") as f, subprocess.Popen(argv, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                                                   text=True, errors="replace", start_new_session=True) as p:
         assert p.stdout is not None  # stdout=PIPE
-        for line in p.stdout:
-            f.write(line)
-            m = PROGRESS.match(line.rstrip("\n"))
-            if m:
-                print(f"{now()} {m.group(1)}", flush=True)
-            if past_deadline():
-                end_group(p)
-                raise Deadline()
+        if follow(p.stdout, f, now, past_deadline):
+            end_group(p)
+            raise Deadline()
         return p.wait()
+
+
+def follow(lines, log, now, past_deadline):
+    """Each line of the run to `log`, its progress printed timed; whether the deadline passed (read at each line) first."""
+    for line in lines:
+        log.write(line)
+        shown = progress_text(line)
+        if shown:
+            print(f"{now()} {shown}", flush=True)
+        if past_deadline():
+            return True
+    return False
 
 
 def end_group(p: "subprocess.Popen[str]", grace: float = 30) -> None:
@@ -281,13 +263,14 @@ def send_to_group(p: "subprocess.Popen[str]", sig: int) -> bool:
 def group_gone(p: "subprocess.Popen[str]", seconds: float) -> bool:
     """Whether the process group `p` leads has no member left within `seconds` (`p` itself reaped)."""
     until = machine.monotonic() + seconds
-    while True:
-        p.poll()
-        if not group_alive(p.pid):
-            return True
-        if machine.monotonic() > until:
-            return False
+    while (state := group_state(p, until)) is GroupWait.KEEP_WAITING:
         time.sleep(0.05)
+    return state is GroupWait.GONE
+
+
+def group_state(p: "subprocess.Popen[str]", until: float) -> GroupWait:
+    p.poll()
+    return group_wait(group_alive(p.pid), machine.monotonic(), until)
 
 
 def sbt_argv(repo, command):
@@ -306,40 +289,35 @@ def run_recordings(repo, recordings, configs, round_dir, lock, chunk, out, past_
 
 
 def gate(lock):
-    """What an sbt run is wrapped in: an executable --lock is a slot runner (`<runner> <command...>`), any other path a
-    lockf(1) file, none nothing."""
-    if not lock:
-        return []
-    return [lock] if os.path.isfile(lock) and os.access(lock, os.X_OK) else ["lockf", "-t", "7200", lock]
-
-
-def reach(config, ccs):
-    return [cc for cc in ccs if not config.get("countries") or cc in config["countries"]]
+    """What an sbt run is wrapped in (`gate_argv`): the --lock path, an executable file or not, is read here."""
+    return gate_argv(lock, os.path.isfile(lock) and os.access(lock, os.X_OK))
 
 
 def outcomes(configs, round_dir, recordings, rows):
     """{config id: outcome} summed over every recording and the countries each configuration reaches."""
     out = {c["id"]: empty_outcome() for c in configs}
-    for rec, pair in recordings.items():
-        ccs = recording_countries(pair)
-        for c in configs:
-            for cc in reach(c, ccs):
-                path = os.path.join(round_dir, rec, c["id"], f"moves-{cc}.jsonl")
-                if not os.path.exists(path):
-                    raise SystemExit(f"[ablation] {path} missing: the run did not finish")
-                add(out[c["id"]], f"{rec}/{cc}", judge_moves(path, cc, rows))
+    countries = {rec: recording_countries(pair) for rec, pair in recordings.items()}
+    expected = moves_paths(configs, round_dir, countries)
+    require_present([path for _config, _label, _cc, path in expected])
+    for config_id, label, cc, path in expected:
+        add(out[config_id], label, judge_moves(path, cc, rows))
     return out
+
+
+def require_present(paths):
+    missing = next(filterfalse(os.path.exists, paths), None)
+    if missing:
+        raise SystemExit(f"[ablation] {missing} missing: the run did not finish")
 
 
 def determinism(round_dir, recordings):
     """Moves of the second baseline: any is noise the whole ablation would read as moves."""
-    noisy = []
-    for rec, pair in recordings.items():
-        for cc in recording_countries(pair):
-            path = os.path.join(round_dir, rec, "base-again", f"moves-{cc}.jsonl")
-            if os.path.exists(path) and os.path.getsize(path) > 0:
-                noisy.append(f"{rec}/{cc}")
-    return noisy
+    countries = {rec: recording_countries(pair) for rec, pair in recordings.items()}
+    return noisy_labels(round_dir, countries, nonempty)
+
+
+def nonempty(path):
+    return os.path.exists(path) and os.path.getsize(path) > 0
 
 
 DOCSTRING = __doc__ or ""  # None under python -OO
@@ -468,32 +446,9 @@ def resolve_rounds(a: argparse.Namespace, repo: str, recordings: Dict[str, str],
         save()
 
 
-REPORT_COLUMNS = ["moved", "cure", "gained-right", "right-lost", "right->wrong", "new-wrong", "to-right", "unjudged", "gained-unjudged"]
-
-
 def write_report(state: Dict[str, Any], path: str) -> None:
-    settled = state["settled"]
-    movers = sorted((r for r, o in settled.items() if total(o)), key=lambda r: -settled[r]["moved"])
-    zero = sorted(set(settled) - set(movers))
-    harm = [r for r in movers if harm_only(settled[r])]
-    lines = [f"rules settled: {len(settled)}; move takes: {len(movers)}; move none: {len(zero)}; only harm: {len(harm)}", "",
-             "| rule | fired | " + " | ".join(REPORT_COLUMNS) + " |", "|" + "---|" * (len(REPORT_COLUMNS) + 2)]
-    lines += _report_rows(settled, state.get("fired", {}), movers)
-    lines += _report_sections(state, harm, zero)
     with open(path, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines) + "\n")
-
-
-def _report_rows(settled: Dict[str, Any], fired: Dict[str, int], movers: List[str]) -> List[str]:
-    return [f"| `{r}` | {fired.get(r, 0)} | " + " | ".join(str(settled[r][c]) for c in REPORT_COLUMNS) + " |" for r in movers]
-
-
-def _report_sections(state: Dict[str, Any], harm: List[str], zero: List[str]) -> List[str]:
-    settled, fired = state["settled"], state.get("fired", {})
-    return (["", "## Only harm", ""] + [f"- `{r}`: " + "; ".join(settled[r]["examples"][:3]) for r in harm]
-            + ["", "## Interactions", ""] + [f"- {', '.join('`' + r + '`' for r in i['rules'])}: moved {i['outcome']['moved']}"
-                                             for i in state["interactions"]]
-            + ["", "## Move nothing", ""] + [f"- `{r}` (fired {fired.get(r, 0)})" for r in zero])
+        f.write(report_text(state))
 
 
 if __name__ == "__main__":

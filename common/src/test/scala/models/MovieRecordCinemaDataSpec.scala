@@ -22,6 +22,13 @@ class MovieRecordCinemaDataSpec extends AnyFlatSpec with Matchers {
     CinemaShowing(KinoSfinks, "taniwtorekrobinhoodkonieclegendy")                -> slot("Tani wtorek: Robin hood. Koniec legendy", "promo", 120)
   ))
 
+  "tmdbDetailsOwed" should "name the TMDB film a row is matched to until its TMDB slot arrives" in {
+    val matched = MovieRecord(tmdbId = Some(TmdbId(7)))
+    matched.tmdbDetailsOwed shouldBe Some(7)
+    matched.copy(data = Map[Source, SourceData](Tmdb -> SourceData(title = Some("Dune")))).tmdbDetailsOwed shouldBe None
+    MovieRecord().tmdbDetailsOwed shouldBe None
+  }
+
   "cinemaData" should "represent a venue by its least-decorated listing, not its alphabetically last" in {
     sfinks.cinemaData(KinoSfinks).filmUrl shouldBe Some("plain")
   }

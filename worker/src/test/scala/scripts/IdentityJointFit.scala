@@ -54,27 +54,11 @@ object IdentityJointFit {
       }
       (1 until k).foreach { j => g(j) += Ridge * theta(j); h(j)(j) += Ridge }
       (0 until k).foreach(j => h(j)(j) += 1e-9)
-      val delta = gauss(h, g)
+      val delta = services.identity.LogisticFit.solve(h, g)
       (0 until k).foreach(j => theta(j) -= delta(j))
       step = delta.map(math.abs).max; iteration += 1
     }
     (theta(0), ties.zipWithIndex.flatMap { case (cs, g) => cs.map(_ -> theta(g + 1)) }.toMap)
-  }
-
-  /** `a x = b` by Gaussian elimination with partial pivoting (a is small and positive definite). */
-  private def gauss(a0: Array[Array[Double]], b0: Array[Double]): Array[Double] = {
-    val n = b0.length; val a = a0.map(_.clone); val b = b0.clone
-    (0 until n).foreach { c =>
-      val p = (c until n).maxBy(r => math.abs(a(r)(c)))
-      val tr = a(c); a(c) = a(p); a(p) = tr; val tb = b(c); b(c) = b(p); b(p) = tb
-      (c + 1 until n).foreach { r =>
-        val f = a(r)(c) / a(c)(c)
-        if (f != 0) { (c until n).foreach(j => a(r)(j) -= f * a(c)(j)); b(r) -= f * b(c) }
-      }
-    }
-    val x = new Array[Double](n)
-    (n - 1 to 0 by -1).foreach { r => x(r) = (b(r) - (r + 1 until n).map(j => a(r)(j) * x(j)).sum) / a(r)(r) }
-    x
   }
 
   /** The joint fit under the evidence orders: fit, tie the first adjacent pair of groups an order
@@ -98,7 +82,7 @@ object IdentityJointFit {
           order: Map[String, Seq[String]]): IdentityCalibrate.Fitted = {
     val tables = nb.tables.filter(t => free(t.signal))
     val fixed  = nb.tables.filterNot(t => free(t.signal))
-    val units = rows.iterator.filter(_.split == "train").flatMap(r => r.label(Set.empty).map(y => (r.unit, r.measures, y)))
+    val units = rows.iterator.filter(_.split == "train").flatMap(r => r.label(Set.empty).observed(y => (r.unit, r.measures, y)))
       .toSeq.distinct.map { case (_, m, y) =>
         Unit(fixed.map(t => t.weights.weight(m.get(t.signal))).sum, tables.flatMap(t => cellOf(t.signal, t.weights, m.get(t.signal))), y)
       }

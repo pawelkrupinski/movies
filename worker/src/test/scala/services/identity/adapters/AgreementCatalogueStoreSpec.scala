@@ -1,11 +1,12 @@
 package services.identity
 package adapters
 
+import models.{ImdbId, TmdbId}
 import services.agreementasks.{AgreementCatalogueQuestions, AgreementQuestions, CatalogueAnswerStore, CatalogueLinkReader, WikidataCatalogueMapping}
 import services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, QuestionMemory, QuestionPolicies}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.common.FlicksClient
+import services.cinemas.common.FlicksFilmPages
 import services.cinemas.pl.KinotekaClient
 import services.enrichment.{LetterboxdClient, WikidataClient}
 import services.tasks.{HandlerOutcome, InMemoryTaskQueue}
@@ -27,7 +28,7 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
   private val empire   = "https://www.flicks.co.uk/movie/empire-of-the-sun/"
   private val goldenBoy = "https://www.flicks.co.uk/movie/nt-live-golden-boy/"
   private val wongKarWai = "https://kinoteka.pl/film/2046/"
-  private val pages = Seq(FlicksClient.CatalogueLinkPages, KinotekaClient.CatalogueLinkPages)
+  private val pages = Seq(FlicksFilmPages.CatalogueLinkPages, KinotekaClient.CatalogueLinkPages)
 
   private def venues = new RoutingHttpFetch(Seq(
     "/movie/empire-of-the-sun/" -> recorded("flicks/www.flicks.co.uk/movie/empire-of-the-sun.html"),
@@ -49,7 +50,7 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
 
   it should "read a Flicks page from the store as evidence, and answer one not stored with no links and no request" in {
     val network = new RoutingHttpFetch(Nil)
-    def flicksOver(stored: tools.HttpFetch) = new CatalogueLinkReader(Seq(FlicksClient.CatalogueLinkPages -> stored, KinotekaClient.CatalogueLinkPages -> network))
+    def flicksOver(stored: tools.HttpFetch) = new CatalogueLinkReader(Seq(FlicksFilmPages.CatalogueLinkPages -> stored, KinotekaClient.CatalogueLinkPages -> network))
     flicksOver(venues).links(empire) shouldBe Seq(CatalogueId("letterboxd", "empire-of-the-sun"), CatalogueId("rt", "empire_of_the_sun"))
     flicksOver(tools.StoredOnlyFetch).links(empire) shouldBe Nil
     network.calls shouldBe Nil
@@ -60,7 +61,7 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
 
   it should "still fetch a page of a host that is not a stored-only one" in {
     val network = new RoutingHttpFetch(Seq("/film/2046/" -> recorded("kinoteka/kinoteka.pl/film/2046")))
-    new CatalogueLinkReader(Seq(FlicksClient.CatalogueLinkPages -> tools.StoredOnlyFetch, KinotekaClient.CatalogueLinkPages -> network))
+    new CatalogueLinkReader(Seq(FlicksFilmPages.CatalogueLinkPages -> tools.StoredOnlyFetch, KinotekaClient.CatalogueLinkPages -> network))
       .links(wongKarWai) shouldBe Seq(CatalogueId("imdb", "tt0212712"))
     network.calls shouldBe Seq("GET" -> wongKarWai)
   }
@@ -74,12 +75,12 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
 
   "a catalogue id" should "map to the item Wikidata states it on, by which property, a Letterboxd slug on none by its own page" in {
     mapping().map(Seq(CatalogueId("webedia", "325279"), CatalogueId("webedia", "1000032825"), CatalogueId("webedia", "144766"))) shouldBe Map(
-      CatalogueId("webedia", "325279")     -> Seq(CatalogueHit(Some("Q135441923"), Some(1318829), Some("tt36112899"), "Wikidata P1265")),
+      CatalogueId("webedia", "325279")     -> Seq(CatalogueHit(Some("Q135441923"), Some(TmdbId(1318829)), Some(ImdbId("tt36112899")), "Wikidata P1265")),
       CatalogueId("webedia", "1000032825") -> Seq(CatalogueHit(Some("Q138644118"), None, None, "Wikidata P8531")))
     val lb = mapping(Seq("/film/kinowo-no-such-slug/" -> recorded("letterboxd/film_inception.html")))
       .map(Seq(CatalogueId("letterboxd", "empire-of-the-sun"), CatalogueId("letterboxd", "kinowo-no-such-slug")))
     lb(CatalogueId("letterboxd", "empire-of-the-sun")).map(_.via) shouldBe Seq("Wikidata P6127")
-    lb(CatalogueId("letterboxd", "kinowo-no-such-slug")) shouldBe Seq(CatalogueHit(None, Some(27205), Some("tt1375666"), "Letterboxd"))
+    lb(CatalogueId("letterboxd", "kinowo-no-such-slug")) shouldBe Seq(CatalogueHit(None, Some(TmdbId(27205)), Some(ImdbId("tt1375666")), "Letterboxd"))
   }
 
   "the catalogue store" should "be a gap until filed, hold what was filed, and count among the families' answers" in {
@@ -87,9 +88,9 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
     val s        = new CatalogueAnswerStore(families, clock, pages)
     val fantasy  = CatalogueId("webedia", "325279")
     s.mapped(fantasy) shouldBe Answer.Unknown
-    s.fileMapped(fantasy, Seq(CatalogueHit(Some("Q135441923"), Some(1318829), Some("tt36112899"), "Wikidata P1265")))
+    s.fileMapped(fantasy, Seq(CatalogueHit(Some("Q135441923"), Some(TmdbId(1318829)), Some(ImdbId("tt36112899")), "Wikidata P1265")))
     s.filePage(empire, Seq(CatalogueId("letterboxd", "empire-of-the-sun")))
-    s.mapped(fantasy) shouldBe Answer.Known(Seq(CatalogueHit(Some("Q135441923"), Some(1318829), Some("tt36112899"), "Wikidata P1265")))
+    s.mapped(fantasy) shouldBe Answer.Known(Seq(CatalogueHit(Some("Q135441923"), Some(TmdbId(1318829)), Some(ImdbId("tt36112899")), "Wikidata P1265")))
     s.linked(empire) shouldBe Answer.Known(Seq(CatalogueId("letterboxd", "empire-of-the-sun")))
     families.version shouldBe 2
   }
@@ -97,7 +98,7 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
   it should "ask an id no item states again after a month, a mapped one after a year" in {
     val s = store()
     val (mapped, unmapped) = (CatalogueId("webedia", "1"), CatalogueId("webedia", "2"))
-    s.fileMapped(mapped, Seq(CatalogueHit(Some("Q1"), Some(1), None, "Wikidata P1265")))
+    s.fileMapped(mapped, Seq(CatalogueHit(Some("Q1"), Some(TmdbId(1)), None, "Wikidata P1265")))
     s.fileMapped(unmapped, Nil)
     Seq(mapped, unmapped).map(id => s.wanted(CatalogueQuestion.Id(id))) shouldBe Seq(false, false)
     clock.advanceSeconds(QuestionPolicies.CatalogueUnmappedAge.toSeconds + 1)
@@ -130,5 +131,14 @@ class AgreementCatalogueStoreSpec extends AnyFlatSpec with Matchers {
     handler.handle(page) shouldBe HandlerOutcome.Skipped
     fetch.calls.size shouldBe 1
     projections.get shouldBe 2
+  }
+
+  "the hits of a mapped id" should "come from the items Wikidata states, else a Letterboxd page that carries an id" in {
+    WikidataCatalogueMapping.statedHits(Nil) shouldBe None
+    WikidataCatalogueMapping.statedHits(Seq(WikidataClient.StatingItem("Q1", "P6127", Some(TmdbId(42)), None))) shouldBe
+      Some(Seq(CatalogueHit(Some("Q1"), Some(TmdbId(42)), None, "Wikidata P6127")))
+    WikidataCatalogueMapping.letterboxdHits(LetterboxdClient.FilmIds(None, None)) shouldBe None
+    WikidataCatalogueMapping.letterboxdHits(LetterboxdClient.FilmIds(None, Some(ImdbId("tt1")))) shouldBe
+      Some(Seq(CatalogueHit(None, None, Some(ImdbId("tt1")), "Letterboxd")))
   }
 }

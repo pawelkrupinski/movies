@@ -64,6 +64,14 @@ object ToolCallers {
     }.toSeq
   }
 
+  /** The calls whose tool has a command line, each with it. */
+  def withCommandLines(calls: Seq[Call]): Seq[(Call, CommandLine.Grammar)] =
+    calls.flatMap(call => commandLineOf(call.tool).map(call -> _))
+
+  /** Every call its tool's command line does not accept, as `file: tool args`. */
+  def refused(checked: Seq[(Call, CommandLine.Grammar)]): Seq[String] =
+    checked.collect { case (call, line) if line.accepts(call.args).isLeft => s"${call.file}: ${call.tool} ${call.args.mkString(" ")}" }
+
   /** The tool's declared command line (or commands), if it reads its arguments through one. */
   def commandLineOf(tool: String): Option[CommandLine.Grammar] = for {
     module <- Try(Class.forName(s"$tool$$")).toOption

@@ -10,7 +10,8 @@
 #                that many types or more without a distance row (or an exemption) has at most this D
 #                distance-measure: how a package is counted (2: one of three or more segments with a layer-table
 #                row of its own apart from its parent)
-#   module-edge  <from>-><to>, the class references across it: a new pair is a new cross-module edge kind
+#   module-edge  <from>-><to>, the class references across it: a new pair is a new cross-module edge kind (the baseline
+#                holds the pair alone, at 1: scripts/ci/coupling_ratchet.py update writes no count, which nothing holds)
 #   cycle-edge   <from>-><to>, a package edge inside a package cycle (a strongly connected component): never held here --
 #                the package graph has no cycle, and the ratchet fails on any such row, in the code or in this file
 #   ce           <package>, its efferent coupling in packages (distinct outside packages its classes use): it may not rise
@@ -19,7 +20,8 @@
 #                (test/resources/coupling-exemptions.tsv, with `Coupling: <why>`) lets a new class past the limit
 #   distance     <package>, its D in hundredths past the limit: frozen the same way
 #   datafanout   <class>, the DATA types a collaborator class uses (distinct types no fan-out counts) past the limit: frozen
-#                like fanout -- it may only fall, a new class past it fails
+#                like fanout -- it may only fall, a new class past it fails; an opaque alias of a String, Int or Long (a
+#                typed id) is a primitive, counted neither here nor in a databag
 #   databag      <type>, the other types (any kind) a DATA type references past the limit: frozen the same way; a data type
 #                with more logic than a data type may hold is a collaborator instead (Coupling.Collaborators.withLogic)
 #   distance-cap <package>, its frozen distance row's CEILING (hundredths): its value on 2026-11-19 + 2; a split's
@@ -39,28 +41,28 @@ limit	distance-min-types	8
 limit	distance-measure	2
 limit	datafanout	15
 limit	databag	9
-module-edge	common->base	72
-module-edge	common->geodata	14
-module-edge	common->http	68
-module-edge	http->base	10
-module-edge	identity->base	33
-module-edge	identity->common	575
-module-edge	identity->http	4
-module-edge	scrapers->base	91
-module-edge	scrapers->common	1816
-module-edge	scrapers->geodata	4
-module-edge	scrapers->http	414
-module-edge	scrapers->identity	10
-module-edge	web->base	36
-module-edge	web->common	649
+module-edge	common->base	1
+module-edge	common->geodata	1
+module-edge	common->http	1
+module-edge	http->base	1
+module-edge	identity->base	1
+module-edge	identity->common	1
+module-edge	identity->http	1
+module-edge	scrapers->base	1
+module-edge	scrapers->common	1
+module-edge	scrapers->geodata	1
+module-edge	scrapers->http	1
+module-edge	scrapers->identity	1
+module-edge	web->base	1
+module-edge	web->common	1
 module-edge	web->geodata	1
-module-edge	web->http	21
-module-edge	web->identity	42
-module-edge	worker->base	95
-module-edge	worker->common	1805
-module-edge	worker->http	191
-module-edge	worker->identity	567
-module-edge	worker->scrapers	162
+module-edge	web->http	1
+module-edge	web->identity	1
+module-edge	worker->base	1
+module-edge	worker->common	1
+module-edge	worker->http	1
+module-edge	worker->identity	1
+module-edge	worker->scrapers	1
 ce	clients	3
 ce	controllers	25
 ce	diagnostics	5
@@ -73,10 +75,10 @@ ce	modules.wiring	45
 ce	services	3
 ce	services.agreementasks	12
 ce	services.alerts	7
-ce	services.attempts	3
+ce	services.attempts	2
 ce	services.auth	6
 ce	services.cadence	2
-ce	services.cinemas	12
+ce	services.cinemas	13
 ce	services.closure	5
 ce	services.config	2
 ce	services.corpus	17
@@ -85,15 +87,15 @@ ce	services.events	1
 ce	services.evidence	3
 ce	services.facebook	2
 ce	services.fallback	2
-ce	services.freshness	2
+ce	services.freshness	3
 ce	services.identity	11
 ce	services.identity.agreement	8
 ce	services.identity.measures	7
-ce	services.identity.staging	3
+ce	services.identity.staging	4
 ce	services.identity.vocabulary	6
 ce	services.identitymodel	8
 ce	services.identityprojection	10
-ce	services.identitystaging	8
+ce	services.identitystaging	7
 ce	services.identityvenuepages	13
 ce	services.lookupfill	14
 ce	services.metrics	6
@@ -114,15 +116,7 @@ ce	services.venuepages	12
 ce	settings	2
 ce	tools	1
 ce	tools.concurrent	0
-fanout	services.agreementasks.AgreementAsker	10
-fanout	services.cinemas.common.FlicksClient	10
-fanout	services.cinemas.pl.Bilety24Client	10
-fanout	services.cinemas.pl.CinemaCityClient	10
-fanout	services.cinemas.pl.KinotekaClient	10
-fanout	services.cinemas.pl.NoveKinoClient	10
 fanout	services.cinemas.pl.UjazdowskiClient	10
-fanout	services.corpus.CorpusCensus	10
-fanout	services.corpus.MovieService	13
 fanout	services.identity.BilledPiece	10
 fanout	services.identity.CandidateScoring	10
 fanout	services.identity.ClusterVoting	15
@@ -134,14 +128,14 @@ fanout	services.identity.FamilyAnatomy	12
 fanout	services.identity.FamilyIndex	16
 fanout	services.identity.FamilyScope	13
 fanout	services.identity.FeedLinkOverrule	13
-fanout	services.identity.IdentityResolver	15
+fanout	services.identity.IdentityResolver	14
 fanout	services.identity.IncrementalResolver	17
 fanout	services.identity.ListingCannotLinks	11
 fanout	services.identity.ListingExplanation	11
 fanout	services.identity.ListingScoring	15
 fanout	services.identity.LiveCorpus	13
 fanout	services.identity.LiveProjectionIndex	10
-fanout	services.identity.NodeCandidates	13
+fanout	services.identity.NodeCandidates	11
 fanout	services.identity.PopulationMonotonicity	14
 fanout	services.identity.ResolveStages	12
 fanout	services.identity.ResolverDecisions	14
@@ -171,28 +165,18 @@ fanout	services.identity.measures.TitleShapeMeasures	13
 fanout	services.identity.measures.TitleTextMeasures	11
 fanout	services.identitymodel.IdentityModelService	12
 fanout	services.identityprojection.IdentityProjection	18
-fanout	services.identityprojection.ProjectionDrafter	12
+fanout	services.identityprojection.ProjectionDrafter	11
 fanout	services.identityprojection.ProjectionTakeReports	10
 fanout	services.identityprojection.ProjectionWrite	14
 fanout	services.identitystaging.StagedChanges	10
-fanout	services.identitystaging.StagingSnapshots	13
-fanout	services.lookupfill.LookupFill	11
+fanout	services.identitystaging.StagingSnapshots	12
 fanout	services.lookupfill.StoredTmdbLookups	10
 fanout	services.movies.CaffeineMovieCache	16
-fanout	services.movies.CorpusHydrate	12
-fanout	services.movies.InPlaceMovieUpdate	11
 fanout	services.movies.MongoScreeningsRepository	13
 fanout	services.movies.MovieChangeStream	14
-fanout	services.readmodel.WebReadModel	10
-fanout	services.tmdb.FamilyAnswerStore	12
-datafanout	models.City	62
-datafanout	modules.wiring.IdentityModelWiring	17
-datafanout	modules.wiring.ScrapeWiring	23
-datafanout	modules.wiring.ShareCardWiring	19
-datafanout	modules.wiring.WorkerWiring	18
-datafanout	services.identity.FilmRecordDrafts	17
-datafanout	services.identity.ScopeDrafting	17
-datafanout	settings.ProcessConfiguration	84
+datafanout	models.City	61
+datafanout	modules.wiring.ScrapeWiring	18
+datafanout	settings.ProcessConfiguration	37
 databag	controllers.ApiFilm	13
 databag	controllers.TuneSamples	15
 databag	controllers.UptimeTriage	10
@@ -203,7 +187,6 @@ databag	modules.webwiring.MovieControllerWiring	11
 databag	services.agreementasks.AgreementQuestions	29
 databag	services.cinemas.pl.HeliosVenues	54
 databag	services.cinemas.pl.MsiScraper	10
-databag	services.cinemas.pl.MultikinoParser	10
 databag	services.cinemas.pl.venues.DolnoslaskieVenues	52
 databag	services.cinemas.pl.venues.KujawskoPomorskieVenues	31
 databag	services.cinemas.pl.venues.LodzkieVenues	45
@@ -222,26 +205,20 @@ databag	services.cinemas.pl.venues.WarminskoMazurskieVenues	30
 databag	services.cinemas.pl.venues.WielkopolskieVenues	61
 databag	services.cinemas.pl.venues.ZachodniopomorskieVenues	37
 databag	services.cinemas.roster.RosterSourceReader	12
-databag	services.corpus.CinemaCorroboration	10
 databag	services.enrichment.TmdbLessRatingLinks	10
 databag	services.evidence.MixedFilmDetector	10
 databag	services.identity.Authority	12
 databag	services.identity.BilledPiece	25
 databag	services.identity.Corroboration	17
-databag	services.identity.FamilyAnatomy	15
-databag	services.identity.FilmKeys	16
-databag	services.identity.IdentityProjectionPlan	14
+databag	services.identity.FamilyAnatomy	14
+databag	services.identity.FilmKeys	15
 databag	services.identity.IdentityResolver	27
 databag	services.identity.ListingBson	10
 databag	services.identity.ListingExplanation	18
-databag	services.identity.ListingRetention	10
-databag	services.identity.NodeCandidates	22
-databag	services.identity.ProjectionDraft	18
-databag	services.identity.ProjectionGuard	10
-databag	services.identity.ProjectionIndexing	17
-databag	services.identity.ProjectionScope	11
-databag	services.identity.StoredFilmListings	11
-databag	services.identity.StoredFilmSlots	16
+databag	services.identity.NodeCandidates	21
+databag	services.identity.ProjectionDraft	16
+databag	services.identity.ProjectionIndexing	16
+databag	services.identity.StoredFilmSlots	15
 databag	services.identity.StoredIdentityConfidence	15
 databag	services.identity.TitleRelation	12
 databag	services.identity.VenueSlots	23
@@ -254,7 +231,6 @@ databag	services.identity.agreement.UnifiedEvidence	30
 databag	services.identity.measures.IdentityMeasures	23
 databag	services.identity.measures.ListingShape	21
 databag	services.identity.measures.PinnedGateMeasures	15
-databag	services.identity.measures.RelayStage	10
 databag	services.identity.measures.SearchMeasures	18
 databag	services.identity.measures.StageRelays	15
 databag	services.identity.measures.TitleRelationMeasures	17
@@ -265,5 +241,5 @@ databag	services.identity.vocabulary.ListingIntake	10
 databag	services.identitystaging.StagedClusters	13
 databag	services.identitystaging.StagedEvidence	12
 databag	services.movies.ScrapeListing	15
-databag	services.readmodel.ReadModelContentAudit	13
-databag	services.readmodel.ReadModelProjection	22
+databag	services.readmodel.ReadModelContentAudit	12
+databag	services.readmodel.ReadModelProjection	21

@@ -1,7 +1,7 @@
 package services.identity
 package adapters
 
-import models.{ListingKey, MovieRecord, Tmdb}
+import models.{ListingKey, MovieRecord, Tmdb, TmdbId}
 import org.bson.{BsonDocument, BsonInt64, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -39,7 +39,7 @@ class IdentityReadSwallowsSpec extends AnyFlatSpec with Matchers {
   }
 
   "a film whose TMDB details fail" should "be drafted without them, and say so" in {
-    val draft  = FilmDraft(1L, None, Nil, MovieRecord(tmdbId = Some(42)), "anchor")
+    val draft  = FilmDraft(1L, None, Nil, MovieRecord(tmdbId = Some(TmdbId(42))), "anchor")
     var drafted: Seq[FilmDraft] = Nil
     val lines = warnings("services.identityprojection.ProjectionDrafter") {
       drafted = ProjectionDrafter.detailed(Seq(draft), (_, _) => throw new IllegalStateException("TMDB down"))

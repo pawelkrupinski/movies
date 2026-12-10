@@ -2,13 +2,13 @@ package services.review
 
 import java.time.Instant
 
-import models.Country
+import models.{Country, TmdbId}
 import models.ListingKey
 import services.identity.measures.ResolverDecision
 
 /** A film the resolver weighed for a cluster: its probability where the explanation states one, and
  *  whether a member's own evidence denied it (and why). */
-final case class ReviewCandidate(film: Int, probability: Option[Double], vetoed: Boolean = false, denial: Option[String] = None) {
+final case class ReviewCandidate(film: TmdbId, probability: Option[Double], vetoed: Boolean = false, denial: Option[String] = None) {
   def survives: Boolean = !vetoed && denial.isEmpty
 }
 
@@ -17,13 +17,13 @@ final case class ReviewCandidate(film: Int, probability: Option[Double], vetoed:
  * `candidates` are the films the decision names, best first: the best rejected or vetoed candidate of
  * its pooled scoring, the members' own matches and their pooled vote, and the `candidate` / `leaning` it stored.
  */
-final case class ReviewCluster(country: Country, members: Seq[ListingKey], film: Option[Int], confidence: Double,
+final case class ReviewCluster(country: Country, members: Seq[ListingKey], film: Option[TmdbId], confidence: Double,
                                basis: ResolverDecision.Basis, explanation: Seq[String], fallback: Boolean,
                                candidates: Seq[ReviewCandidate], reasons: ReviewReasons = ReviewReasons(),
                                // an answer's key when it is not the members' own: the Agent-judged tab answers one listing AND film
-                               answerKey: Option[String] = None) {
+                               answerKey: Option[ReviewClusterId] = None) {
   lazy val reviewMembers: Seq[ReviewMember] = members.map(ReviewMember.of)
-  lazy val id: String = answerKey.getOrElse(ReviewClusterId.of(reviewMembers))
+  lazy val id: ReviewClusterId = answerKey.getOrElse(ReviewClusterId.of(reviewMembers))
   /** The members as `movie_slots.listingKey` writes them ([[ListingKey.serialised]]). */
   lazy val memberKeys: Seq[String] = members.map(ListingKey.serialised)
   def title: String = members.headOption.fold("")(_.rawTitle)
@@ -31,7 +31,7 @@ final case class ReviewCluster(country: Country, members: Seq[ListingKey], film:
   def best: Option[ReviewCandidate] = candidates.headOption
 
   /** The films the model weighed, in its order. */
-  def candidateFilms: Seq[Int] = candidates.map(_.film)
+  def candidateFilms: Seq[TmdbId] = candidates.map(_.film)
   /** The best candidate's probability, 0 when none is stated. */
   def bestProbability: Double = best.flatMap(_.probability).getOrElse(0.0)
   def unmatched: Boolean = film.isEmpty && !fallback
@@ -40,9 +40,9 @@ final case class ReviewCluster(country: Country, members: Seq[ListingKey], film:
   /** The candidates a member's own evidence denied, best first. */
   def vetoedCandidates: Seq[ReviewCandidate] = candidates.filterNot(_.survives)
   /** The film the card puts forward: the match, else the best candidate that survived its vetoes. */
-  def shown: Option[Int] = film.orElse(lead.map(_.film))
+  def shown: Option[TmdbId] = film.orElse(lead.map(_.film))
   /** With `films` — what prod serves its listings as — among its candidates, after those the resolver weighed. */
-  def withCandidates(films: Seq[Int]): ReviewCluster =
+  def withCandidates(films: Seq[TmdbId]): ReviewCluster =
     copy(candidates = (candidates ++ films.filterNot(film.contains).map(ReviewCandidate(_, None))).distinctBy(_.film))
 }
 
@@ -57,10 +57,10 @@ object ReviewCluster {
 
   def of(country: Country, decision: ResolverDecision): ReviewCluster = {
     val best = decision.explanation.collectFirst { case Best(kind, film, pct, denial) =>
-      ReviewCandidate(film.toInt, fraction(pct), vetoed = kind == "vetoed", Option(denial)) }
+      ReviewCandidate(TmdbId(film.toInt), fraction(pct), vetoed = kind == "vetoed", Option(denial)) }
     val own = decision.explanation.collect {
-      case Own(film, pct)    => ReviewCandidate(film.toInt, fraction(pct))
-      case Pooled(film, pct) => ReviewCandidate(film.toInt, fraction(pct))
+      case Own(film, pct)    => ReviewCandidate(TmdbId(film.toInt), fraction(pct))
+      case Pooled(film, pct) => ReviewCandidate(TmdbId(film.toInt), fraction(pct))
     }
     val stored = (decision.candidate.toSeq ++ decision.leaning.toSeq).map(lean => ReviewCandidate(lean.film, None))
     val candidates = (best.toSeq ++ own.sortBy(-_.probability.getOrElse(0.0)) ++ stored)
@@ -77,7 +77,7 @@ object ReviewSelection {
    *  listing of otherwise than it was decided — those an answer settles the most listings of first
    *  ([[ReviewPriority.score]]: listings no label settles yet × the probability the resolver is wrong on them), then
    *  the most such listings, then by title. */
-  def queue(clusters: Seq[ReviewCluster], served: Map[String, Option[Int]], judged: JudgedListings): Seq[(ReviewCluster, ReviewPriority)] =
+  def queue(clusters: Seq[ReviewCluster], served: Map[String, Option[TmdbId]], judged: JudgedListings): Seq[(ReviewCluster, ReviewPriority)] =
     clusters.map(c => c -> ReviewPriority.of(c, served, judged)).map { case (c, p) => c.withCandidates(p.served.flatten) -> p }
       .filter { case (c, p) => c.unmatched || p.stagesDisagree || (c.film.isDefined && c.basis == ResolverDecision.Basis.PooledMatch) }
       .sortBy { case (c, p) => (-p.score, -p.listings, c.title) }

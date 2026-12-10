@@ -1,7 +1,7 @@
 package tools
 
 import services.agreementasks.{CatalogueAnswerStore, PosterAnswerStore}, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbDocuments, TmdbKind}
-import models.Country
+import models.{Country, ImdbId, TmdbId}
 import org.bson.{BsonArray, BsonDocument, BsonDouble, BsonInt32, BsonNull, BsonString, BsonValue}
 import org.bson.json.{JsonMode, JsonWriterSettings}
 
@@ -36,18 +36,18 @@ object UnmatchedClusters {
 
   /** The venue film pages whose catalogue links the catalogue take reads, as the worker declares them. */
   val CataloguePages: Seq[CatalogueLinkPages] =
-    Seq(services.cinemas.common.FlicksClient.CatalogueLinkPages, services.cinemas.pl.KinotekaClient.CatalogueLinkPages)
+    Seq(services.cinemas.common.FlicksFilmPages.CatalogueLinkPages, services.cinemas.pl.KinotekaClient.CatalogueLinkPages)
 
   /** A country's unmatched clusters — the model's decisions on them over the whole corpus, and their listings — and
    *  every answer the agreement stage read for them. The decisions are the whole corpus's, never a re-resolve of the
    *  clusters alone: alone, a cluster loses the neighbours that hold it apart from a namesake (a Met relay alone took
    *  the Royal Opera's record of the same opera). */
   final case class Capture(country: Country, listings: Seq[Listing], decisions: Seq[ResolverDecision], queries: Map[CandidateQuery, Seq[Hit]],
-                           films: Map[Int, Option[Film]], details: Map[String, Option[DetailFacts]],
-                           withDetail: Set[String], families: Map[String, BsonDocument], finds: Map[String, Option[Int]],
+                           films: Map[TmdbId, Option[Film]], details: Map[String, Option[DetailFacts]],
+                           withDetail: Set[String], families: Map[String, BsonDocument], finds: Map[ImdbId, Option[TmdbId]],
                            /** Each candidate's top-billed cast the fill read ([[IdentityLookups.cast]]): none in a capture
                             *  recorded before the cast evidence, whose replay knows no cast. */
-                           casts: Map[Int, Option[Seq[String]]] = Map.empty,
+                           casts: Map[TmdbId, Option[Seq[String]]] = Map.empty,
                            /** The family questions the capture asked and never got answered ([[AgreementQuestionRounds]]: a
                             *  host that blackholed every attempt) — held no answer, so the replay leaves them open as
                             *  production leaves a failed fetch's, and the next capture asks them again. */
@@ -60,7 +60,7 @@ object UnmatchedClusters {
                            live: Map[String, String] = Map.empty,
                            /** The words each candidate's TMDB overviews capitalise, as the synopsis evidence read them
                             *  ([[IdentityLookups.overview]]): none in a capture recorded before it, whose replay knows none. */
-                           overviews: Map[Int, Option[ProseWords]] = Map.empty)
+                           overviews: Map[TmdbId, Option[ProseWords]] = Map.empty)
 
   /** `capture` with what a recording's TMDB tree answers that it was taken without: the cast of every candidate the
    *  evidence asked one of (`asked`, beside the ones it already noted) and holds none for, and each held record's original
@@ -68,8 +68,8 @@ object UnmatchedClusters {
    *  cast it asked as unknown, and a record parsed before the store kept `original_language` or `genres` holds none:
    *  answered off the tree, as the store's re-read record would be. What the tree states none of stays none; neither
    *  changes a model decision the capture holds. */
-  def withRecorded(capture: Capture, asked: Iterable[Int], castOf: Int => Option[Seq[String]],
-                   recordOf: Int => Option[Film]): Capture = {
+  def withRecorded(capture: Capture, asked: Iterable[TmdbId], castOf: TmdbId => Option[Seq[String]],
+                   recordOf: TmdbId => Option[Film]): Capture = {
     val casts = (capture.casts.keys ++ asked).toSeq.distinct.filter(id => capture.casts.get(id).flatten.isEmpty)
       .flatMap(id => castOf(id).map(cast => id -> Option(cast)))
     val films = capture.films.collect { case (id, Some(film)) if film.originalLanguage.isEmpty || film.genreBits == 0 =>
@@ -109,7 +109,7 @@ object UnmatchedClusters {
    *  corpus's never did, and finds no evidence where the fixture is stale; `missingQueries` and `missingFilms` are those
    *  questions as asked, for a measure to answer live). */
   final case class Outcome(model: Resolution, agreed: Resolution, stage: AgreementStage, unanswered: Set[String] = Set.empty,
-                           missingQueries: Set[CandidateQuery] = Set.empty, missingFilms: Set[Int] = Set.empty)
+                           missingQueries: Set[CandidateQuery] = Set.empty, missingFilms: Set[TmdbId] = Set.empty)
 
   /** The families each country asks, as the worker wires them (`AgreementWiring.agreementFamilies`). */
   def familiesOf(country: Country): Seq[VoterFamily] =
@@ -123,7 +123,7 @@ object UnmatchedClusters {
 
   /** The agreement stage over the model's decisions, as the worker runs it on the way to the projection. */
   def agree(decisions: Seq[ResolverDecision], listings: Seq[Listing], lookups: IdentityLookups, families: Map[VoterFamily, FamilyAnswers],
-            version: Long, tmdbOf: String => Answer[Option[Int]], normalizer: TitleNormalizer, posters: PosterAnswers,
+            version: Long, tmdbOf: ImdbId => Answer[Option[TmdbId]], normalizer: TitleNormalizer, posters: PosterAnswers,
             identities: Seq[VoterFamily], catalogue: CatalogueAnswers, listedOn: Option[VoterFamily] = None,
             calibration: IdentityCalibration = IdentityCalibration.resolver): Outcome = {
     val model = resolutionOf(decisions)
@@ -152,10 +152,10 @@ object UnmatchedClusters {
     val lookups = new Replay(capture)
     agree(if (decisions.isEmpty) capture.decisions else decisions, capture.listings, lookups,
       familiesOf(capture.country).map(f => f -> families(store.answers(f))).toMap, version = 1,
-      imdb => capture.finds.get(imdb).fold[Answer[Option[Int]]](Answer.Unknown)(Answer.Known(_)), normalizer.getOrElse(TitleNormalizer.forCountry(capture.country)),
+      imdb => capture.finds.get(imdb).fold[Answer[Option[TmdbId]]](Answer.Unknown)(Answer.Known(_)), normalizer.getOrElse(TitleNormalizer.forCountry(capture.country)),
       posters(new PosterAnswerStore(store, SpecClock.Pinned)), modules.wiring.AgreementWiring.identities(capture.country.code),
       new CatalogueAnswerStore(store, SpecClock.Pinned, CataloguePages), modules.wiring.AgreementWiring.listedOn(capture.country.code), calibration)
-      .copy(unanswered = lookups.unanswered, missingQueries = lookups.queries.asScala.toSet, missingFilms = lookups.films.asScala.toSet.map(_.toInt))
+      .copy(unanswered = lookups.unanswered, missingQueries = lookups.queries.asScala.toSet, missingFilms = lookups.films.asScala.toSet)
   }
 
   // ── the capture's gaps ─────────────────────────────────────────────────────────────────────
@@ -173,7 +173,7 @@ object UnmatchedClusters {
         .collect { case (n, what) if n > 0 => s"$n $what unanswered" }) ++
       // a question the capture gave up on as unreachable is left open as production leaves a failed fetch's
       all("family", unasked(capture, Question.families(outcome.stage.wanted)).map { case (family, key) => s"($family, $key)" }) ++
-      all("imdb-find", outcome.stage.wanted.collect { case Question.Find(imdb) => imdb }) ++
+      all("imdb-find", outcome.stage.wanted.collect { case Question.Find(imdb) => imdb.value }) ++
       all("poster", outcome.stage.wanted.collect { case Question.Poster(poster) => poster.toString }) ++
       all("catalogue", outcome.stage.wanted.collect { case Question.Catalogue(question) => question.toString }) ++
       all("record", outcome.stage.wanted.collect { case Question.Record(id) => s"tmdb $id" }) ++
@@ -192,7 +192,7 @@ object UnmatchedClusters {
 
   /** One listing's take: the film its cluster took (TMDB's, or a fallback film), the IMDb id it is known by, and the
    *  fallback film's id where another database's stands for it ("filmweb:10105049", "wikidata:Q141180912"). */
-  final case class Take(country: String, venue: String, rawTitle: String, tmdb: Option[Int], imdb: Option[String], basis: String, title: String,
+  final case class Take(country: String, venue: String, rawTitle: String, tmdb: Option[TmdbId], imdb: Option[String], basis: String, title: String,
                         agreed: Map[String, String] = Map.empty, standsOn: Option[String] = None,
                         /** The decision's explanation — the rule or fill that took the film, the guards it passed, its signals. */
                         explanation: Seq[String] = Nil) {
@@ -236,11 +236,11 @@ object UnmatchedClusters {
     def of(status: String, take: Take, was: String = "") =
       Finding(status, take.country, take.venue, take.rawTitle, take.film, take.title, take.basis, take.ids.toSeq.sorted, was, take.explanation)
     val now = takes.map(take => take -> verdict(take, labels)).map {
-      case (take, Some(false)) => of("WRONG", take)
-      case (take, None)        => of("UNJUDGED", take)
-      case (take, _)           => of(if (expected(line(take))) "RIGHT" else "NEW", take)
+      case (take, TakeJudgements.Verdict.Denied)    => of("WRONG", take)
+      case (take, TakeJudgements.Verdict.Unjudged)  => of("UNJUDGED", take)
+      case (take, TakeJudgements.Verdict.Confirmed) => of(if (expected(line(take))) "RIGHT" else "NEW", take)
     }
-    val right  = takes.filter(take => verdict(take, labels).contains(true)).map(line).toSet
+    val right  = takes.filter(take => verdict(take, labels) == TakeJudgements.Verdict.Confirmed).map(line).toSet
     val byLine = takes.groupBy(take => (take.country, take.venue, take.rawTitle))
     val gone = (expected -- right).toSeq.sorted.map { case (cc, venue, raw, film) =>
       byLine.getOrElse((cc, venue, raw), Nil).find(_.film != film) match {
@@ -278,13 +278,14 @@ object UnmatchedClusters {
   /** A billing as every judgement keys it ([[IdentityJudgements.normalise]]). */
   def singleSpaced(raw: String): String = IdentityJudgements.normalise(raw)
 
-  /** A take's verdict by the labels: `Some(true)` right, `Some(false)` wrong — a label denies its film, or the labels
-   *  name its listing's right film in a database the take has an id in and this is not it — `None` unjudged. The take's
-   *  own venue's label calling a film right overrules every venue's ("*") calling it wrong: PL Kino Iluzjon's "Lalka" is
-   *  Has' 1968 film, the bare "Lalka" everywhere else Kawalski's 2026 one. */
-  def verdict(take: Take, labels: Seq[Label]): Option[Boolean] =
-    services.identity.TakeJudgements.decide(take.ids,
-      labels.filter(_.covers(take)).map(l => services.identity.TakeJudgements.Judgement(l.country, l.venue, l.rawTitle, l.film, l.right)))
+  /** A take's verdict by the labels ([[TakeJudgements.decide]]): [[TakeJudgements.Verdict.Denied]] — a label denies its
+   *  film, or the labels name its listing's right film in a database the take has an id in and this is not it —,
+   *  [[TakeJudgements.Verdict.Confirmed]], or [[TakeJudgements.Verdict.Unjudged]]. The take's own venue's label calling a
+   *  film right overrules every venue's ("*") calling it wrong: PL Kino Iluzjon's "Lalka" is Has' 1968 film, the bare
+   *  "Lalka" everywhere else Kawalski's 2026 one. */
+  def verdict(take: Take, labels: Seq[Label]): TakeJudgements.Verdict =
+    TakeJudgements.decide(take.ids,
+      labels.filter(_.covers(take)).map(l => TakeJudgements.Judgement(l.country, l.venue, l.rawTitle, l.film, l.right)))
 
   def takeLine(take: Take): String = Seq(take.country, take.venue, take.rawTitle, take.film, take.title).mkString("\t")
   def readTakeLines(path: Path): Set[(String, String, String, String)] =
@@ -317,23 +318,23 @@ object UnmatchedClusters {
                          *  [[MemoLookups]], which, dropped into refs older than the overview, passes none through. */
                         described: Option[IdentityLookups] = None) extends IdentityLookups {
     val queries    = new ConcurrentHashMap[CandidateQuery, Seq[Hit]]()
-    val films      = new ConcurrentHashMap[Int, Option[Film]]()
+    val films      = new ConcurrentHashMap[TmdbId, Option[Film]]()
     val details    = new ConcurrentHashMap[String, Option[DetailFacts]]()
     val withDetail = ConcurrentHashMap.newKeySet[String]()
-    val casts      = new ConcurrentHashMap[Int, Option[Seq[String]]]()
-    val overviews  = new ConcurrentHashMap[Int, Option[ProseWords]]()
+    val casts      = new ConcurrentHashMap[TmdbId, Option[Seq[String]]]()
+    val overviews  = new ConcurrentHashMap[TmdbId, Option[ProseWords]]()
     override def hasDetail(listing: Listing): Boolean = {
       val has = inner.hasDetail(listing)
       if (has) withDetail.add(ListingKey.serialised(listing.key))
       has
     }
-    override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[Int], details: Iterable[Listing]): Unit = inner.prefetch(queries, films, details)
+    override def prefetch(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], details: Iterable[Listing]): Unit = inner.prefetch(queries, films, details)
     override def prefetchAnswered(): Unit = inner.prefetchAnswered()
     override def detail(listing: Listing): Answer[Option[DetailFacts]] = noted(details, ListingKey.serialised(listing.key))(inner.detail(listing))
     override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = noted(queries, query)(inner.candidates(query))
-    override def film(tmdbId: Int): Answer[Option[Film]] = noted(films, tmdbId)(inner.film(tmdbId))
-    override def cast(tmdbId: Int): Answer[Option[Seq[String]]] = noted(casts, tmdbId)(inner.cast(tmdbId))
-    override def overview(tmdbId: Int): Answer[Option[ProseWords]] = noted(overviews, tmdbId)(described.getOrElse(inner).overview(tmdbId))
+    override def film(tmdbId: TmdbId): Answer[Option[Film]] = noted(films, tmdbId)(inner.film(tmdbId))
+    override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]] = noted(casts, tmdbId)(inner.cast(tmdbId))
+    override def overview(tmdbId: TmdbId): Answer[Option[ProseWords]] = noted(overviews, tmdbId)(described.getOrElse(inner).overview(tmdbId))
     private def noted[K, A](held: ConcurrentHashMap[K, A], key: K)(ask: => Answer[A]): Answer[A] =
       Option(held.get(key)).fold { val answer = ask; answer.answered.foreach(held.put(key, _)); answer }(Answer.Known(_))
   }
@@ -343,22 +344,22 @@ object UnmatchedClusters {
    *  is no TMDB question: only a re-capture reads it. */
   final class Replay(capture: Capture) extends IdentityLookups {
     val queries = ConcurrentHashMap.newKeySet[CandidateQuery]()
-    val films   = ConcurrentHashMap.newKeySet[Int]()
+    val films   = ConcurrentHashMap.newKeySet[TmdbId]()
     /** The films whose overview the synopsis evidence asked and the capture holds none of: a fill answers them. */
-    val overviews = ConcurrentHashMap.newKeySet[Int]()
+    val overviews = ConcurrentHashMap.newKeySet[TmdbId]()
     /** The films whose cast the cast evidence asked and the capture holds none of: a fill answers them. */
-    val casts = ConcurrentHashMap.newKeySet[Int]()
+    val casts = ConcurrentHashMap.newKeySet[TmdbId]()
     def unanswered: Set[String] = queries.asScala.map(DecisionTrace.renderQuery).toSet ++ films.asScala.map(id => s"tmdb $id")
     override def hasDetail(listing: Listing): Boolean = capture.withDetail(ListingKey.serialised(listing.key))
     override def detail(listing: Listing): Answer[Option[DetailFacts]] = known(capture.details.get(ListingKey.serialised(listing.key)))(())
     override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = known(capture.queries.get(query))(queries.add(query))
-    override def film(tmdbId: Int): Answer[Option[Film]] = known(capture.films.get(tmdbId))(films.add(tmdbId))
+    override def film(tmdbId: TmdbId): Answer[Option[Film]] = known(capture.films.get(tmdbId))(films.add(tmdbId))
     // a cast the capture did not record is not known — what the cast evidence reads as nothing to go on, never a gap —
     // noted for a fill to answer
-    override def cast(tmdbId: Int): Answer[Option[Seq[String]]] =
+    override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]] =
       Answer.Known(capture.casts.get(tmdbId).fold { casts.add(tmdbId); Option.empty[Seq[String]] }(identity))
     // nor is an overview: not known, the evidence reads nothing — noted for a fill to answer
-    override def overview(tmdbId: Int): Answer[Option[ProseWords]] =
+    override def overview(tmdbId: TmdbId): Answer[Option[ProseWords]] =
       Answer.Known(capture.overviews.get(tmdbId).fold { overviews.add(tmdbId); Option.empty[ProseWords] }(identity))
     private def known[A](held: Option[A])(missing: => Any): Answer[A] = held.fold[Answer[A]] { missing; Answer.Unknown }(Answer.Known(_))
   }
@@ -375,16 +376,16 @@ object UnmatchedClusters {
       .append("queries", answered(older))
       // apart from "queries", which a ref predating the title-credit question reads whole and fails on a kind it lacks
       .append("titleCredits", answered(credits))
-      .append("films", array(capture.films.toSeq.sortBy(_._1).map { case (id, f) => new BsonDocument("id", new BsonInt32(id)).append("film", IdentityAnswerBson.film(f)) }))
+      .append("films", array(capture.films.toSeq.sortBy(_._1).map { case (id, f) => new BsonDocument("id", new BsonInt32(id.value)).append("film", IdentityAnswerBson.film(f)) }))
       .append("details", array(capture.details.toSeq.sortBy(_._1).map { case (k, f) => new BsonDocument("key", new BsonString(k)).append("detail", f.fold[BsonValue](new BsonNull)(detailDoc)) }))
       .append("withDetail", array(capture.withDetail.toSeq.sorted.map(new BsonString(_))))
       .append("families", array(capture.families.toSeq.sortBy(_._1).map { case (id, doc) => new BsonDocument("_id", new BsonString(id)).append("doc", doc) }))
-      .append("finds", array(capture.finds.toSeq.sortBy(_._1).map { case (imdb, tmdb) => new BsonDocument("imdb", new BsonString(imdb)).append("tmdb", tmdb.fold[BsonValue](new BsonNull)(new BsonInt32(_))) }))
+      .append("finds", array(capture.finds.toSeq.sortBy(_._1).map { case (imdb, tmdb) => new BsonDocument("imdb", new BsonString(imdb.value)).append("tmdb", tmdb.fold[BsonValue](new BsonNull)(id => new BsonInt32(id.value))) }))
       .append("unreachable", array(capture.unreachable.toSeq.sortBy { case (family, question) => (family.ordinal, question) }.map { case (family, question) =>
         new BsonDocument("family", new BsonString(family.label)).append("question", new BsonString(question)) }))
-      .append("casts", array(capture.casts.toSeq.sortBy(_._1).map { case (id, cast) => new BsonDocument("id", new BsonInt32(id)).append("cast", cast.fold[BsonValue](new BsonNull)(strings)) }))
+      .append("casts", array(capture.casts.toSeq.sortBy(_._1).map { case (id, cast) => new BsonDocument("id", new BsonInt32(id.value)).append("cast", cast.fold[BsonValue](new BsonNull)(strings)) }))
       .append("overviews", array(capture.overviews.toSeq.sortBy(_._1).map { case (id, words) =>
-        new BsonDocument("id", new BsonInt32(id)).append("words", words.fold[BsonValue](new BsonNull)(w => array(w.hashes.map(new BsonInt32(_))))) }))
+        new BsonDocument("id", new BsonInt32(id.value)).append("words", words.fold[BsonValue](new BsonNull)(w => array(w.hashes.map(new BsonInt32(_))))) }))
       .append("live", array(capture.live.toSeq.sortBy(_._1).map { case (request, body) => new BsonDocument("request", new BsonString(request)).append("body", new BsonString(body)) }))
     Files.createDirectories(path.getParent)
     val out = new GZIPOutputStream(Files.newOutputStream(path))
@@ -410,18 +411,18 @@ object UnmatchedClusters {
       docs("decisions").map(ResolverDecisionBson.decode),
       (docs("queries") ++ (if (d.containsKey("titleCredits")) docs("titleCredits") else Nil))
         .map(q => queryOf(q) -> q.getArray("hits").getValues.asScala.toSeq.map(h => hitOf(h.asDocument))).toMap,
-      docs("films").map(f => f.getInt32("id").getValue -> IdentityAnswerBson.filmOf(f.get("film"))).toMap,
+      docs("films").map(f => TmdbId(f.getInt32("id").getValue) -> IdentityAnswerBson.filmOf(f.get("film"))).toMap,
       docs("details").map(x => x.getString("key").getValue -> Option(x.get("detail")).filterNot(_.isNull).map(v => detailOf(v.asDocument))).toMap,
       d.getArray("withDetail").getValues.asScala.map(_.asString.getValue).toSet,
       docs("families").map(f => f.getString("_id").getValue -> f.getDocument("doc")).toMap,
-      docs("finds").map(f => f.getString("imdb").getValue -> Option(f.get("tmdb")).filterNot(_.isNull).map(_.asNumber.intValue)).toMap,
-      (if (d.containsKey("casts")) docs("casts") else Nil).map(f => f.getInt32("id").getValue -> Option(f.get("cast")).filterNot(_.isNull).map(_ => stringsOf(f, "cast"))).toMap,
+      docs("finds").map(f => ImdbId(f.getString("imdb").getValue) -> Option(f.get("tmdb")).filterNot(_.isNull).map(id => TmdbId(id.asNumber.intValue))).toMap,
+      (if (d.containsKey("casts")) docs("casts") else Nil).map(f => TmdbId(f.getInt32("id").getValue) -> Option(f.get("cast")).filterNot(_.isNull).map(_ => stringsOf(f, "cast"))).toMap,
       (if (d.containsKey("unreachable")) docs("unreachable") else Nil).map { u =>
         val label = u.getString("family").getValue
         VoterFamily.values.find(_.label == label).getOrElse(sys.error(s"no family $label in $path")) -> u.getString("question").getValue
       }.toSet,
       (if (d.containsKey("live")) docs("live") else Nil).map(l => l.getString("request").getValue -> l.getString("body").getValue).toMap,
-      (if (d.containsKey("overviews")) docs("overviews") else Nil).map(f => f.getInt32("id").getValue ->
+      (if (d.containsKey("overviews")) docs("overviews") else Nil).map(f => TmdbId(f.getInt32("id").getValue) ->
         Option(f.get("words")).filterNot(_.isNull).map(w => ProseWords.ofHashes(w.asArray.getValues.asScala.toSeq.map(_.asNumber.intValue)))).toMap)
   }
 
@@ -447,11 +448,11 @@ object UnmatchedClusters {
       .orElse(opt(d, "titleCredit").map(CandidateQuery.TitleCredit(_)))
       .getOrElse(sys.error(s"no query in ${d.toJson}"))
   private def hitDoc(h: Hit): BsonDocument = {
-    val d = new BsonDocument("id", new BsonInt32(h.tmdbId)).append("title", new BsonString(h.title)).append("popularity", new BsonDouble(h.popularity))
+    val d = new BsonDocument("id", new BsonInt32(h.tmdbId.value)).append("title", new BsonString(h.title)).append("popularity", new BsonDouble(h.popularity))
     put(d, "originalTitle", h.originalTitle); putInt(d, "year", h.year)
   }
   private def hitOf(d: BsonDocument): Hit =
-    Hit(d.getInt32("id").getValue, d.getString("title").getValue, opt(d, "originalTitle"), optInt(d, "year"), d.getNumber("popularity").doubleValue)
+    Hit(TmdbId(d.getInt32("id").getValue), d.getString("title").getValue, opt(d, "originalTitle"), optInt(d, "year"), d.getNumber("popularity").doubleValue)
   private def detailDoc(f: DetailFacts): BsonDocument = {
     val d = new BsonDocument("directors", strings(f.directors)).append("countries", strings(f.countries))
     if (f.cast.nonEmpty) d.append("cast", strings(f.cast))

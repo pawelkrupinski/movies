@@ -43,6 +43,21 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
     def changed(venues: Seq[Cinema] = live): (Seq[ProjectedListing], Int) = {
       val before = reads; val p = intake.projectedChanged(venues).flatMap(_._2); (p, reads - before)
     }
+    /** Multikino's Lalka (showings at hours 0 and 1) and Helios's Diuna (hour 2) in the archive. */
+    def archiveLalkaAndDiuna(): Unit = {
+      archive.store(Multikino, clock.instant(), film(Multikino, "Lalka", 0, 1))
+      archive.store(Helios, clock.instant(), film(Helios, "Diuna", 2))
+    }
+    /** `project` once Helios's archived Diuna shows at hour 4 too, a minute on. */
+    def projectAfterHeliosMoves(): (Seq[ProjectedListing], Int) = {
+      archive.store(Helios, clock.instant().plusSeconds(60), film(Helios, "Diuna", 2, 4))
+      project()
+    }
+    /** Multikino's Lalka archived and read once (`project`). */
+    def projectedLalka(): Unit = {
+      archive.store(Multikino, clock.instant(), film(Multikino, "Lalka", 0, 1))
+      project()
+    }
     /** What a whole read gives, through a reader that holds nothing. */
     def whole: Seq[ProjectedListing] =
       intake.listings(live).flatMap { case (c, films) => films.map(cm => ProjectedListing.of(Listing.of(c, cm, normalizer), cm)) }
@@ -85,26 +100,22 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
 
   "the projection's listing read" should "read again only the venues whose listing moved, and give what a whole read gives" in {
     val w = new World
-    w.archive.store(Multikino, clock.instant(), film(Multikino, "Lalka", 0, 1))
-    w.archive.store(Helios, clock.instant(), film(Helios, "Diuna", 2))
+    w.archiveLalkaAndDiuna()
     w.archive.store(KinoApollo, clock.instant(), film(KinoApollo, "Obcy", 3))
     w.project() shouldBe ((w.whole, 3))                        // the first read is whole
     w.project() shouldBe ((w.whole, 0))                        // nothing moved: no row read
-    w.archive.store(Helios, clock.instant().plusSeconds(60), film(Helios, "Diuna", 2, 4))
-    w.project() shouldBe ((w.whole, 1))                        // Helios, and Helios alone
+    w.projectAfterHeliosMoves() shouldBe ((w.whole, 1))        // Helios, and Helios alone
   }
 
   // A boot's take-up reads every venue's listing (`identities`) seconds before the first projection reads them whole:
   // the same rows decoded twice (worker-us: ~100k listings each time). The take-up's read is the projection's first.
   it should "take its first read from the model's take-up, reading again only what moved since" in {
     val w = new World
-    w.archive.store(Multikino, clock.instant(), film(Multikino, "Lalka", 0, 1))
-    w.archive.store(Helios, clock.instant(), film(Helios, "Diuna", 2))
+    w.archiveLalkaAndDiuna()
     w.accepted.store(KinoApollo, clock.instant(), film(KinoApollo, "Obcy", 3))
     w.intake.identities(live).map(_._1).toSet shouldBe Set(Multikino, Helios, KinoApollo)
     w.project() shouldBe ((w.whole, 0))                        // nothing moved since the take-up: no row read
-    w.archive.store(Helios, clock.instant().plusSeconds(60), film(Helios, "Diuna", 2, 4))
-    w.project() shouldBe ((w.whole, 1))                        // Helios, and Helios alone
+    w.projectAfterHeliosMoves() shouldBe ((w.whole, 1))        // Helios, and Helios alone
   }
 
   it should "keep its own read when the model is taken up again later" in {
@@ -171,8 +182,7 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
   // archive for them: ~11 CPU-s of `ShowtimeCodec.read` at take-up (JFR). The projection wants only their digest.
   "the identity model's take-up and the projection's listing read" should "read the archives without their showtimes, each film's season kept" in {
     val w = new World
-    w.archive.store(Multikino, clock.instant(), film(Multikino, "Lalka", 0, 1))
-    w.archive.store(Helios, clock.instant(), film(Helios, "Diuna", 2))
+    w.archiveLalkaAndDiuna()
     w.intake.recordCinemaScrape(Helios, Seq(film(Helios, "Diuna", 2, 3)), listingIsComplete = true, sourceKey = None, viaFallback = false)
     val taken = w.intake.identities(live)
     // no showtime of a film billing no stage work: its first day as the season alone (`LeanListing.seasonOnly`)
@@ -217,8 +227,7 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
   it should "keep a re-published poster over the model's object holding the old one" in {
     // The listing's equality leaves its poster out: adopted as "the same", the model's object put the old poster back
     val w = new World
-    w.archive.store(Multikino, clock.instant(), film(Multikino, "Lalka", 0, 1))
-    w.project()
+    w.projectedLalka()
     val modelled = w.whole.map(_.listing).map(_.copy(poster = Some("https://kino.example/old.jpg")))
     w.intake.adopt(modelled)
     w.project()._1.map(_.listing.poster) shouldBe w.whole.map(_.listing.poster)
@@ -228,8 +237,7 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
     // Each projection hands the intake the model's 100k listings; built into a map and looked up venue by venue every
     // time, that was ~5% of a US projection's CPU (JFR) for venues that had long taken them.
     val w = new World
-    w.archive.store(Multikino, clock.instant(), film(Multikino, "Lalka", 0, 1))
-    w.project()
+    w.projectedLalka()
     val modelled = w.whole.map(_.listing)
     w.intake.adopt(modelled)
     var looked = 0
@@ -298,8 +306,7 @@ class IdentityListingIntakeProjectedSpec extends AnyFlatSpec with Matchers with 
     // A projection run on the intake's own scrapes reads its listings by `projectedChanged`: no archive's stamps, only
     // the venues the intake took since. A row another process filed is read by the next stamped read.
     val w = new World
-    w.archive.store(Multikino, clock.instant(), film(Multikino, "Lalka", 0, 1))
-    w.archive.store(Helios, clock.instant(), film(Helios, "Diuna", 2))
+    w.archiveLalkaAndDiuna()
     w.project()
     w.changed() shouldBe ((w.whole, 0))                        // nothing taken: nothing read
     w.intake.recordCinemaScrape(Helios, Seq(film(Helios, "Diuna", 2, 4)), listingIsComplete = true, sourceKey = None, viaFallback = false)

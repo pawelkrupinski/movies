@@ -1,5 +1,7 @@
 package controllers
 
+import models.UserId
+
 import models.User
 import org.scalatest.OptionValues.*
 import org.scalatest.flatspec.AnyFlatSpec
@@ -12,7 +14,7 @@ import java.time.Instant
 class SsoHandoffSpec extends AnyFlatSpec with Matchers {
 
   private val UkBase = models.Country.UnitedKingdom.webUrl.value
-  private val user   = User("u1", "google", "sub", Some("a@b.c"), Some("A"), None, Instant.EPOCH, Instant.EPOCH)
+  private val user   = User(UserId("u1"), "google", "sub", Some("a@b.c"), Some("A"), None, Instant.EPOCH, Instant.EPOCH)
 
   private def ask(city: Option[String] = None, picksCity: Boolean = false, next: Option[String] = None,
                   bind: Option[String] = None, sameOrigin: Boolean = false, user: Option[User] = Some(user)) =
@@ -29,7 +31,7 @@ class SsoHandoffSpec extends AnyFlatSpec with Matchers {
 
   it should "land on the city a valid slug names" in {
     val slug = models.Country.UnitedKingdom.cities.head.slug
-    SsoHandoff.leg(ask(user = None, city = Some(slug))) shouldBe SsoHandoff.Leg.Go(s"$UkBase/$slug/")
+    SsoHandoff.leg(ask(user = None, city = Some(slug.value))) shouldBe SsoHandoff.Leg.Go(s"$UkBase/$slug/")
   }
 
   it should "land without a handoff when the origin is shared" in {

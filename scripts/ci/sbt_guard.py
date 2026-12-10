@@ -6,7 +6,8 @@ run-page-test or a job's own step) puts scripts/ci/sbt-guard first on PATH, so e
 script comes here, and it runs the real sbt with the same arguments, output and exit status. (OneSbtPathSpec)
 
 WHY. A compile can read a STALE TASTy file: `-Wsafe-init` follows a constructor into another file's compiled body,
-and in zinc's first cycle that body can predate a signature change (project/StaleTastyRetry.scala). The build's
+and in zinc's first cycle that body can predate a signature change, as can the type an unchanged source gave a field
+(an opaque type since become a class: Verify scrape recording #107; project/StaleTastyRetry.scala). The build's
 plugin recovers a batch run by dropping the configuration's classes and running the batch again, but only while it is
 armed, and a batch could disarm it: Identity live drift #2001 (run 3141) began `set worker / Test / run / fork :=
 false`, whose reload armed the plugin a second time, and failed every country. So the recovery is here too, outside
@@ -44,7 +45,7 @@ import ci_machine  # noqa: E402
 HERE = os.path.dirname(os.path.realpath(__file__))
 GUARD_DIR = os.path.join(HERE, "sbt-guard")
 FORGET_ERRORS = os.path.join(HERE, "coursier-forget-errors.sh")
-STALE_READ = "due to error in reading TASTy"
+STALE_READ = re.compile(r"due to error in reading TASTy|is not a member of [\w.]+\$package\.")  # the plugin's Signature
 PLUGIN_RETRIED = "[stale TASTy] running the batch again"
 REMOTE_FAILURE = re.compile(r"(not found|forbidden|download error)[^:]*: .*https?://")
 RATE_LIMITED = re.compile(r"HTTP response code: 429 for URL: (https?://[^ )]+)")
@@ -161,7 +162,7 @@ def main(args: List[str], env: Mapping[str, str]) -> int:
         say(f"sbt-guard: no sbt on PATH besides {GUARD_DIR}")
         return 127
     status, log = retried_after_download_failures(real, args, env)
-    if status == 0 or STALE_READ not in log or PLUGIN_RETRIED in log:
+    if status == 0 or not STALE_READ.search(log) or PLUGIN_RETRIED in log:
         return status
     # The drop goes the way the run went: a `--client` run's to its server (whose build never arms the plugin), any
     # other as a batch of its own.

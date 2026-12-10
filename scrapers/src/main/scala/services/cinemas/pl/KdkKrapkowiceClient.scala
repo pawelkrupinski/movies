@@ -3,14 +3,13 @@ package services.cinemas.pl
 import java.time.{LocalDate, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.ScrapeClock
 import services.cinemas.common.{ListingPageScraper, ScrapedSlot, SlotsToMovies}
 import services.titles.FormatTags
-import tools.HttpFetch
+import tools.{HttpFetch, TimeValue}
 
 /**
  * Kino Krapkowice — the cinema run by the Krapkowicki Dom Kultury. Its
@@ -57,7 +56,7 @@ object KdkKrapkowiceClient {
         (title, tokens) = FormatTags.extractFormatTags(rawTitle) if title.nonEmpty
         date <- Option(item.selectFirst("div.kino-date time[datetime]"))
                   .map(_.attr("datetime").take(10))
-                  .flatMap(d => Try(LocalDate.parse(d)).toOption)
+                  .flatMap(d => TimeValue.of(LocalDate.parse(d)))
         time <- Option(item.selectFirst("div.kino-godziny")).flatMap(g => ScrapeClock.parseHHmm(g.text))
       } yield ScrapedSlot(title, LocalDateTime.of(date, time), format = tokens)
     }

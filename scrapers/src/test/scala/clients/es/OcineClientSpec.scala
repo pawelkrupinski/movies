@@ -1,8 +1,9 @@
 package clients.es
 
-import services.cinemas.common.ListingFeed
-import clients.tools.FakeHttpFetch
-import models.{Cinema, CinemaMovie, SpanishRoster}
+import services.cinemas.UnreadLedger.unreadLedger
+import services.cinemas.common.{ChainVenueId, ListingFeed}
+import clients.tools.{FakeHttpFetch, WebediaVenues}
+import models.{Cinema, CinemaMovie, SpanishRoster, WebediaTheaterId}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -19,17 +20,16 @@ import java.time.{LocalDate, LocalDateTime}
  * which blanks only the inlined base64 poster JPEGs. `today` is pinned to the
  * capture date because the client's far-date bound is relative to it.
  */
-class OcineClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class OcineClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val Today = LocalDate.of(2026, 9, 25)
   private val Girona: Cinema =
-    SpanishRoster.theaterIdByCinema.collectFirst { case (c, "E0362") => c }.value
+    WebediaVenues.at(SpanishRoster.theaterIdByCinema, WebediaTheaterId("E0362"))
 
   private def clientOn(fixtures: HttpFetch) = new OcineClient(fixtures, "tickets.ocinegirona.es", Girona, today = Today)
 
-  private val films: Seq[CinemaMovie] = clientOn(new FakeHttpFetch("ocine")).fetch()
+  protected val films: Seq[CinemaMovie] = clientOn(new FakeHttpFetch("ocine")).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "fetch" should "turn every film with a screening on sale into one row" in {
     // 28 films on the cartelera; the 6 announced releases with nothing on sale
@@ -130,6 +130,23 @@ class OcineClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     an [Exception] should be thrownBy clientOn(new FakeHttpFetch("does-not-exist")).planChunks()
   }
 
+  // What the server answered every film's detail with in morning bursts on 2026-11-26, 12-03 and 12-05: a web app's
+  // HTML shell where the JSON belongs, which threw 1,644 chunks as "Unexpected character '<'". Not re-fetchable (the
+  // server answers JSON again), so the fixture is the body's first 500 characters exactly as worker-es logged them on
+  // 2026-12-05T08:17:50Z (chunk 11260; the parse error truncated the rest).
+  "a film detail answered with an HTML page" should "be counted on the ledger as an unread page, not thrown" in {
+    val (rows, reads) = services.cinemas.common.ListingReads.during(
+      clientOn(new FakeHttpFetch("ocine-html-shell")).fetchChunk("11260"))
+    rows shouldBe empty
+    reads.complete shouldBe false
+    reads.failed.map(_.getClass.getSimpleName) shouldBe Seq("UnexpectedBodyException")
+  }
+
+  it should "still throw a fetch that failed on the wire, so the film's chunk is retried" in {
+    an [Exception] should be thrownBy services.cinemas.common.ListingReads.during(
+      clientOn(new FakeHttpFetch("ocine-html-shell")).fetchChunk("10311"))
+  }
+
   "a 200 that is not a cartelera" should "fail the scrape too" in {
     OcineParser.filmIds("""{"error":"TOKENCADUCATOINVALID"}""") shouldBe None
     OcineParser.filmIds("<html>maintenance</html>") shouldBe None
@@ -147,7 +164,7 @@ class OcineClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     val client = clientOn(new FakeHttpFetch("ocine"))
     client.scrapeHosts shouldBe Set("tickets.ocinegirona.es")
     client.sourceUrl.value shouldBe "https://tickets.ocinegirona.es/"
-    client.chainVenueId.value shouldBe "tickets.ocinegirona.es"
+    client.chainVenueId.value shouldBe ChainVenueId("tickets.ocinegirona.es")
     client.listingFeed shouldBe ListingFeed.Chain
   }
 

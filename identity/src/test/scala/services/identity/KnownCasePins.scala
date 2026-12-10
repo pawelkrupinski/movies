@@ -1,6 +1,6 @@
 package services.identity
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 
 import java.time.Instant
 import services.identity.vocabulary.{Pin, PinClaim}
@@ -24,13 +24,13 @@ object KnownCasePins {
    *  publishes nothing else — undecidable from the evidence, so a human says which. */
   val Possession1981 = 21484
   val opetanie: ListingKey = ListingKey.Published("Kino 1410", "Opętanie | klasyka w 4k", None, Nil)
-  val opetaniePin: Pin = pin(Seq(opetanie), PinClaim.IsFilm(Possession1981), "the 4K classics strand is Żuławski's 1981 film")
+  val opetaniePin: Pin = pin(Seq(opetanie), PinClaim.IsFilm(TmdbId(Possession1981)), "the 4K classics strand is Żuławski's 1981 film")
 
   /** The Met's 2026 "Samson i Dalila" broadcast is never DeMille's 1949 film. */
   val DeMilleSamson = 22683
   val metSamson: ListingKey = ListingKey.Native("Helios Blue City", "https://helios.pl/met-opera/samson-i-dalila",
     "The Met: Live in HD – Samson i Dalila")
-  val metSamsonPin: Pin = pin(Seq(metSamson), PinClaim.NeverFilm(DeMilleSamson), "an opera broadcast, not the 1949 film")
+  val metSamsonPin: Pin = pin(Seq(metSamson), PinClaim.NeverFilm(TmdbId(DeMilleSamson)), "an opera broadcast, not the 1949 film")
 
   /** UK "(2026)" rerelease of Mockingjay – Part 2: a bracketed rerelease year cannot-links it
    *  from the 2015 film, so the resolver splits it off. */

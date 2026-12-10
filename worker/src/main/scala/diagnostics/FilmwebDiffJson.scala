@@ -3,6 +3,7 @@ package diagnostics
 import java.time.LocalDateTime
 
 import play.api.libs.json.*
+import services.cinemas.pl.FilmwebCinemaId
 
 /**
  * Deterministic JSON rendering for [[FilmwebDiff]]: a third output alongside the
@@ -35,7 +36,7 @@ object FilmwebDiffJson {
   final case class CinemaResult(
     city:        String,
     cinema:      String,
-    filmwebId:   Option[Int],
+    filmwebId:   Option[FilmwebCinemaId],
     resolvedVia: String, // "fuzzy" | "override" | "none"
     verdict:     String,
     oursByFilm:  Map[String, Seq[LocalDateTime]],
@@ -78,7 +79,7 @@ object FilmwebDiffJson {
     Json.obj(
       "city"          -> r.city,
       "cinema"        -> r.cinema,
-      "filmwebId"     -> r.filmwebId,
+      "filmwebId"     -> r.filmwebId.map(_.value),
       "resolvedVia"   -> r.resolvedVia,
       "ours"          -> r.oursCount,
       "fw"            -> r.fwCount,

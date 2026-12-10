@@ -1,5 +1,7 @@
 package controllers
 
+import models.{CardId, CitySlug, ImdbId, ScreeningId}
+
 import models.{Helios, MovieRecord, Source, SourceData, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.OptionValues._
@@ -24,7 +26,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
   private def buildControllers(clock: java.time.Clock = TestCityControllers.clock): TestCityControllers = {
     val now = TestCityControllers.now
     val record = MovieRecord(
-      imdbId = Some("tt999"),
+      imdbId = Some(ImdbId("tt999")),
       data = Map[Source, SourceData](
         Helios -> SourceData(
           title       = Some("Test Film"),
@@ -41,12 +43,14 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
     TestCityControllers.build(rows, readModel = Some(services.readmodel.TestReadModel.fromRecords(rows, clock)))
   }
 
+  /** The first film of a listing's json array. */
+  private def firstFilmOf(json: String): play.api.libs.json.JsValue = play.api.libs.json.Json.parse(json).as[Seq[play.api.libs.json.JsValue]].head
+
   it should "keep the lean listing free of detail-only fields" in {
     val (ctrl, _) = buildController()
     val result = ctrl.apiRepertoire("poznan")(FakeRequest())
     status(result) shouldBe OK
-    val film = play.api.libs.json.Json.parse(contentAsString(result))
-      .as[Seq[play.api.libs.json.JsValue]].head
+    val film = firstFilmOf(contentAsString(result))
     (film \ "title").as[String] shouldBe "Test Film"
     (film \ "synopsis").toOption shouldBe None
     (film \ "trailerURLs").toOption shouldBe None
@@ -54,8 +58,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
 
   it should "link a Polish film to Filmweb (its search page while no direct one is known)" in {
     val (ctrl, _) = buildController()
-    val film = play.api.libs.json.Json.parse(contentAsString(ctrl.apiRepertoire("poznan")(FakeRequest())))
-      .as[Seq[play.api.libs.json.JsValue]].head
+    val film = firstFilmOf(contentAsString(ctrl.apiRepertoire("poznan")(FakeRequest())))
     (film \ "ratings" \ "filmwebURL").as[String] should startWith ("https://www.filmweb.pl/search?query=")
   }
 
@@ -63,8 +66,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
     val (ctrl, _) = buildController()
     val result = ctrl.apiRepertoire("poznan")(FakeRequest())
     status(result) shouldBe OK
-    val film = play.api.libs.json.Json.parse(contentAsString(result))
-      .as[Seq[play.api.libs.json.JsValue]].head
+    val film = firstFilmOf(contentAsString(result))
     (film \ "releaseYear").as[Int] shouldBe 2024
     (film \ "genres").as[Seq[String]] shouldBe Seq("Dramat", "Komedia")
   }
@@ -87,8 +89,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
 
   it should "keep the original title off the lean listing (detail-only field)" in {
     val (ctrl, _) = buildController()
-    val film = play.api.libs.json.Json.parse(contentAsString(ctrl.apiRepertoire("poznan")(FakeRequest())))
-      .as[Seq[play.api.libs.json.JsValue]].head
+    val film = firstFilmOf(contentAsString(ctrl.apiRepertoire("poznan")(FakeRequest())))
     (film \ "originalTitle").toOption shouldBe None
   }
 
@@ -96,8 +97,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
   // another script, its romanisation), computed once here so Swift and Kotlin need no ICU.
   it should "carry the original title's search spellings on the lean listing" in {
     val (ctrl, _) = buildController()
-    val film = play.api.libs.json.Json.parse(contentAsString(ctrl.apiRepertoire("poznan")(FakeRequest())))
-      .as[Seq[play.api.libs.json.JsValue]].head
+    val film = firstFilmOf(contentAsString(ctrl.apiRepertoire("poznan")(FakeRequest())))
     (film \ "searchTitles").as[Seq[String]] shouldBe Seq("The Test Movie")
   }
 
@@ -107,8 +107,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
   // would ship a broken share link to both stores with every test still green.
   it should "serve each film's assigned slug for the apps' deep links" in {
     val (ctrl, _) = buildController()
-    val film = play.api.libs.json.Json.parse(contentAsString(ctrl.apiRepertoire("poznan")(FakeRequest())))
-      .as[Seq[play.api.libs.json.JsValue]].head
+    val film = firstFilmOf(contentAsString(ctrl.apiRepertoire("poznan")(FakeRequest())))
     (film \ "slug").as[String] shouldBe "test-film"
   }
 
@@ -305,7 +304,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
   private def windowController() = {
     val today = TestCityControllers.now
     def rec(title: String, when: LocalDateTime) = MovieRecord(
-      imdbId = Some("tt" + title.hashCode.abs),
+      imdbId = Some(ImdbId("tt" + title.hashCode.abs)),
       data = Map[Source, SourceData](Helios -> SourceData(
         title = Some(title), releaseYear = Some(2024),
         showtimes = Seq(models.Showtime(when, None, None, Nil)))))
@@ -430,7 +429,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
   // benefit actually lands.
 
   private def resolved(id: String, title: String) =
-    models.ResolvedMovie(id, title, None, None, Nil, None, Some(2021), Nil, Nil, Nil, Nil, None, Nil,
+    models.ResolvedMovie(CardId(id), title, None, None, Nil, None, Some(2021), Nil, Nil, Nil, Nil, None, Nil,
       models.ResolvedRatings(None, None, None, "", None, "", None, ""), 0.0)
 
   /** Two Polish cities screening the same film, wired straight to the store so
@@ -438,8 +437,8 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
   private def twoCities(): (MovieApiController, services.readmodel.InMemoryReadModelRepository, services.readmodel.KeptReadModel) = {
     val store = new services.readmodel.InMemoryReadModelRepository
     store.upsertMovie(resolved("belle|2021", "Belle"))
-    store.upsertScreening(models.CityScreening("s-waw", "belle|2021", "warszawa", "Muranow", None, Nil))
-    store.upsertScreening(models.CityScreening("s-poz", "belle|2021", "poznan", "Malta", None, Nil))
+    store.upsertScreening(models.CityScreening(ScreeningId("s-waw"), CardId("belle|2021"), CitySlug("warszawa"), "Muranow", None, Nil))
+    store.upsertScreening(models.CityScreening(ScreeningId("s-poz"), CardId("belle|2021"), CitySlug("poznan"), "Malta", None, Nil))
     val readModel = services.readmodel.TestReadModel.kept(store, clock = _root_.tools.SpecClock.Pinned)
     readModel.start()
     (TestCityControllers.build(Seq.empty, readModel = Some(readModel.model)).api, store, readModel)
@@ -455,7 +454,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
     // The ETag carries the stamp at full precision, so a model-wide stamp would
     // move Warsaw's ETag even inside one second: a 304 here can only mean the
     // validator is scoped to the city.
-    store.upsertScreening(models.CityScreening("s-poz-2", "belle|2021", "poznan", "Palacowe", None, Nil))
+    store.upsertScreening(models.CityScreening(ScreeningId("s-poz-2"), CardId("belle|2021"), CitySlug("poznan"), "Palacowe", None, Nil))
 
     val revalidated = ctrl.apiRepertoire("warszawa")(FakeRequest().withHeaders(IF_NONE_MATCH -> warsawEtag))
     status(revalidated) shouldBe NOT_MODIFIED
@@ -468,7 +467,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
 
     // No second need pass: the ETag carries the stamp at full precision (only
     // `Last-Modified` is second-grained, and If-None-Match decides alone).
-    store.upsertScreening(models.CityScreening("s-waw-2", "belle|2021", "warszawa", "Atlantic", None, Nil))
+    store.upsertScreening(models.CityScreening(ScreeningId("s-waw-2"), CardId("belle|2021"), CitySlug("warszawa"), "Atlantic", None, Nil))
 
     val revalidated = ctrl.apiRepertoire("warszawa")(FakeRequest().withHeaders(IF_NONE_MATCH -> warsawEtag))
     status(revalidated) shouldBe OK

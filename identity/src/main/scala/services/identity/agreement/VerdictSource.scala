@@ -66,14 +66,14 @@ private[agreement] object VerdictSource {
     val venues = Dependency.Via.Venues
     held.hold(listings.map(HasPage(venues, _)))
     held.hold(listings.filter(listing => held(HasPage(venues, listing))).map(Page(venues, _)))
-    listings.map(listing => AgreementEvidence.statedBy(listing, held(HasPage(venues, listing)), held(Page(venues, listing))))
+    listings.map(listing => AgreementEvidence.statedBy(listing, Option.when(held(HasPage(venues, listing)))(held(Page(venues, listing)))))
   }
 
   /** TMDB's own vote on the no-match `decision` ([[HeldLookups.voteOn]]), its record read through TMDB's lookups as `held`
    *  holds them (`tmdb`), else the venues' (which know no film), as the verdict's receipt notes it. */
-  def voted(held: HeldAnswers, decision: ResolverDecision, tmdb: Boolean): Noted[Option[SourceRecord]] = {
+  def voted(held: HeldAnswers, decision: ResolverDecision, tmdb: AgreementEvidence.Tmdb): Noted[Option[SourceRecord]] = {
     val receipt = mutable.Map.empty[Dependency, Long]
-    val vote    = new HeldLookups(held, if (tmdb) Dependency.Via.Tmdb else Dependency.Via.Venues, receipt).voteOn(decision)
+    val vote    = new HeldLookups(held, if (tmdb == AgreementEvidence.Tmdb.Present) Dependency.Via.Tmdb else Dependency.Via.Venues, receipt).voteOn(decision)
     Noted(vote, reads = receipt.toMap)
   }
 

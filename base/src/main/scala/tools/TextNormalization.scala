@@ -141,7 +141,7 @@ object TextNormalization {
     s.foreach { ch =>
       CyrillicToLatin.get(ch.toLower) match {
         case Some(latin) if ch.isUpper && latin.nonEmpty =>
-          sb.append(latin.head.toUpper).append(latin.tail)
+          sb.append(latin.take(1).map(_.toUpper)).append(latin.drop(1))
         case Some(latin) => sb.append(latin)
         case None        => sb.append(ch)
       }

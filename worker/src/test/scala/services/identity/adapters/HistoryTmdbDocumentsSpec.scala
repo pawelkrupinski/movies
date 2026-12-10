@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import models.TmdbPersonId
 import services.tmdb.HistoryVenuePageStore
 import services.tmdb.{HistoryTmdbDocuments, IdentityHistoryReplay, InMemoryIdentityHistory, InMemoryTmdbDocuments, TmdbKind, TmdbStore}
 import org.bson.{BsonDocument, BsonInt64, BsonString}
@@ -30,9 +31,9 @@ class HistoryTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
   "an answer the TMDB store files" should "be kept when its value moves, before and after, and not when only its stamp does" in {
     val w     = new World
     val store = new TmdbStore(w.docs, w.clock, history = w.history, build = "b1")
-    store.people("q", Seq(1, 2))
-    w.clock.advance(java.time.Duration.ofDays(2)); store.people("q", Seq(1, 2))   // re-stamped, the same value
-    w.later(); store.people("q", Seq(3, 1, 2))
+    store.people("q", Seq(TmdbPersonId(1), TmdbPersonId(2)))
+    w.clock.advance(java.time.Duration.ofDays(2)); store.people("q", Seq(TmdbPersonId(1), TmdbPersonId(2)))   // re-stamped, the same value
+    w.later(); store.people("q", Seq(TmdbPersonId(3), TmdbPersonId(1), TmdbPersonId(2)))
     val kept = w.history.all
     kept.map(e => (e.kind, e.id, ids(e.before), ids(e.after), e.build)) shouldBe Seq(
       ("answer:tmdb_queries", "q", None, Some(Seq(1, 2)), "b1"), ("answer:tmdb_queries", "q", Some(Seq(1, 2)), Some(Seq(3, 1, 2)), "b1"))
@@ -65,9 +66,9 @@ class HistoryTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
   it should "read at a moment as the first change after it found it, else as it is now" in {
     val w     = new World
     val store = new TmdbStore(w.docs, w.clock, history = w.history, build = "b1")
-    store.people("q", Seq(1))
+    store.people("q", Seq(TmdbPersonId(1)))
     val first = w.clock.millis()
-    w.later(); store.people("q", Seq(2))
+    w.later(); store.people("q", Seq(TmdbPersonId(2)))
     val second = w.clock.millis()
     def at(t: Long) = new IdentityHistoryReplay(w.history.all, t).documents(w.inner).get(TmdbKind.Query, Seq("q")).get("q").map(d => BsonFields.intsOf(d.get("ids")))
     at(first) shouldBe Some(Seq(1))

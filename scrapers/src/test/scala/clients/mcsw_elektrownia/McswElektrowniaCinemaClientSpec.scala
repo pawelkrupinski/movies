@@ -5,6 +5,7 @@ import models.McswElektrowniaCinema
 import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.McswElektrowniaCinemaClient
 import services.cinemas.common.ScrapeHorizon
 

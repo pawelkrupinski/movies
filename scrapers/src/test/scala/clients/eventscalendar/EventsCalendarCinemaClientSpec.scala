@@ -1,16 +1,12 @@
 package clients.eventscalendar
 
 import java.time.{Instant, LocalDate, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
 import models.UkRoster
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.uk.EventsCalendarCinemaClient
 
-import scala.jdk.CollectionConverters.*
 
 /**
  * Replays REAL captures (2026-12-05) of Totnes Cinema's Events Calendar REST list,
@@ -23,14 +19,10 @@ class EventsCalendarCinemaClientSpec extends AnyFlatSpec with Matchers with Opti
   private val at   = Instant.parse("2026-12-05T09:00:00Z")
   private val base = "https://totnescinema.co.uk/03"
 
-  private val (films, asked) = {
-    val log  = new ConcurrentLinkedQueue[String]
-    val http = new FakeHttpFetch("events-calendar") {
-      override def get(url: String): String = { log.add(url); super.get(url) }
-    }
-    (new EventsCalendarCinemaClient(http, base, UkRoster("TotnesCinema"), () => at).fetch(), log.asScala.toSeq)
-  }
-  private val byTitle = films.map(f => f.movie.title -> f).toMap
+  private val scraped = EventsCalendarReplay.scrape(base, UkRoster("TotnesCinema"), at)
+  private val films    = scraped.films
+  private val asked    = scraped.asked
+  private val byTitle  = scraped.byTitle
 
   "EventsCalendarCinemaClient.fetch" should "read the calendar a page at a time from the first, never a request for a day" in {
     asked shouldBe Seq(

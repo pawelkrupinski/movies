@@ -6,7 +6,7 @@ import tools.SpecClock.given
 
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-import models.{Filmweb, MovieRecord, Source, SourceData, Tmdb}
+import models.{Filmweb, ImdbId, MovieRecord, Source, SourceData, Tmdb, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.RetriggerKind._
@@ -20,7 +20,7 @@ class MergeRetriggerSpec extends AnyFlatSpec with Matchers {
     tmdbAttempt: Option[models.TmdbAttempt] = None,
     original:    Option[String] = None
   ): MovieRecord =
-    MovieRecord(tmdbId = tmdbId, imdbId = imdbId, searchTitle = searchTitle, tmdbAttempt = tmdbAttempt,
+    MovieRecord(tmdbId = tmdbId.map(TmdbId(_)), imdbId = imdbId.map(ImdbId(_)), searchTitle = searchTitle, tmdbAttempt = tmdbAttempt,
       data = original.map(o => Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some(o)))).getOrElse(Map.empty))
 
   private def k(title: String, year: Option[Int] = Some(2026)) = CacheKey(title, year, titleNormalizer)

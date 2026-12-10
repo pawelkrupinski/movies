@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.measures.{BannerHouses, Candidate, Film, IdentityMeasures, Measure, MeasuredListing}
@@ -18,7 +19,7 @@ private[identity] final class FamilyPool(val candidates: Seq[Candidate], houses:
   // decorations — never its facts, beside the film and this pool's houses and qualifiers. Every node and
   // cluster of the family is related to the whole pool, so the nodes billing one title, and a cluster read
   // under its lead's titles, share the pool's relations instead of reading them again.
-  private val relations = mutable.HashMap.empty[(MeasuredListing.TitleInputs, Int), Measure.Category]
+  private val relations = mutable.HashMap.empty[(MeasuredListing.TitleInputs, TmdbId), Measure.Category]
 
   /** How `listing`'s titles relate to `candidate`, once per title and candidate for this pool's life. */
   def titleRelation(listing: MeasuredListing, candidate: Candidate): Measure.Category =

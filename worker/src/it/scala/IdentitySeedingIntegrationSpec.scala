@@ -1,7 +1,7 @@
 package integration
 
 
-import models.ListingKey
+import models.{FilmId, ListingKey}
 import tools.SpecClock.given
 
 import org.scalatest.BeforeAndAfterAll
@@ -9,7 +9,6 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.Json
 import services.identity._
-import services.lookupfill.TmdbIdentityLookups
 import services.movies.{ScrapeListing, ScreeningTokens}
 import tools._
 
@@ -52,7 +51,7 @@ class IdentitySeedingIntegrationSpec extends AnyFlatSpec with Matchers with Befo
 
   private def filmsFrom(file: java.nio.file.Path): Seq[IdSeeding.Film] =
     (Json.parse(Files.readString(file)) \ "films").as[Map[String, Seq[String]]].toSeq.map { case (id, keys) =>
-      IdSeeding.Film(id, keys.flatMap(ListingKey.parse).toSet)
+      IdSeeding.Film(FilmId(id), keys.flatMap(ListingKey.parse).toSet)
     }
 
   private def show(k: ListingKey): String = k match {
@@ -66,8 +65,7 @@ class IdentitySeedingIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       val films = filmsFrom(file)
       val w = wiring(mongoTarget, c, storages, harness.fixtureRoot, configuration.env)
       val listings = listingsOf(w, c.normalizer)
-      val source = new TmdbIdentityLookups(new clients.HttpTmdbClient(c.fetch, apiKey = Some(settings.TmdbApiKey(StubTmdbKey)),
-        language = c.country.language), new services.enrichment.ImdbClient(c.fetch), w.identityPageReaders, RecordedCorpus.CountedGaps(c.misses))
+      val source = lookupsOf(c, w, RecordedCorpus.CountedGaps(c.misses))
       val (resolution, seconds) = timed(IdentityResolver.resolve(listings, new Memo(source), c.normalizer, ResolveInputs.Unpinned))
       val clusters = resolution.decisions.map(_.listings)
       val review   = IdSeeding.review(films, clusters)

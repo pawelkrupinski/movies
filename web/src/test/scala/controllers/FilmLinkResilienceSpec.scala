@@ -61,12 +61,12 @@ class FilmLinkResilienceSpec extends AnyFlatSpec with Matchers {
     log.head._2 should include("slug='drugie-zycie'")
   }
 
-  "an address whose film has nothing here while a namesake plays here" should "WARN, naming both films" in {
+  "an address whose film has nothing here while a namesake plays here" should "ERROR, naming both films: a broken invariant, a link left on a dead row" in {
     // One of a same-title pair holds the bare slug (`FilmSlugs`' order puts `padasnieg|2025`
     // first); it ended here, its namesake is live here — a link left on the dead row.
     val service = serviceOver(showing("Pada śnieg", 2025, past), showing("Pada śnieg", 2026, future))
     val log     = fallbackLog(service.filmBySlug(Poznan, "pada-snieg").map(_.showings) shouldBe Some(Seq.empty))
-    log.map(_._1) shouldBe Seq(Level.WARN)
+    log.map(_._1) shouldBe Seq(Level.ERROR)
     log.head._2 should (include("slug='pada-snieg'") and include("filmId=padasnieg|2025") and include("namesake=padasnieg|2026"))
   }
 }

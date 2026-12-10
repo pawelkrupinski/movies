@@ -100,7 +100,7 @@ class FilmScheduleEndToEndSpec extends AnyFlatSpec with Matchers with StopsItsWi
   // tmdbId/imdbId live on the worker's `MovieRecord`. Join back to it by film
   // id so this spec can still assert the full pipeline (worker merge + web
   // render) end to end.
-  private lazy val recordByFilmId: Map[String, MovieRecord] = ScheduleCorpusText.recordsByFilmId(wiring)
+  private lazy val recordByFilmId: Map[CardId, MovieRecord] = ScheduleCorpusText.recordsByFilmId(wiring)
   private def recordFor(s: FilmSchedule): Option[MovieRecord] = recordByFilmId.get(s.resolved._id)
 
   "the full enrichment pipeline" should

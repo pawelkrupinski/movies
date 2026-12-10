@@ -61,27 +61,20 @@ object ParallelDetailFetch extends Logging {
     timeout:       FiniteDuration,
     maxConcurrent: Int = 2
   )(urlOf: K => String)(fetch: String => T): Map[K, T] =
-    timed(label, keys, timeout, maxConcurrent, FetchClock.System)(urlOf)(fetch)
+    timed(Batch(label, timeout, maxConcurrent, FetchClock.System), keys)(urlOf)(fetch)
 
-  /** [[keyed]] on `clock`, which tests replace to run the per-fetch timeout on virtual time. */
-  private[tools] def timed[K, T](
-    label:         String,
-    keys:          Seq[K],
-    timeout:       FiniteDuration,
-    maxConcurrent: Int,
-    clock:         FetchClock
-  )(urlOf: K => String)(fetch: String => T): Map[K, T] = {
+  /** What one batch is run with: its log label, the per-fetch `timeout`, the concurrency cap and the clock the timeout
+   *  is read from (tests replace it to run the timeout on virtual time). */
+  private[tools] final case class Batch(label: String, timeout: FiniteDuration, maxConcurrent: Int, clock: FetchClock)
+
+  /** [[keyed]] on `batch`'s clock. */
+  private[tools] def timed[K, T](batch: Batch, keys: Seq[K])(urlOf: K => String)(fetch: String => T): Map[K, T] = {
     val distinct = keys.distinct
-    if (distinct.isEmpty) Map.empty else drain(label, distinct, timeout, maxConcurrent, clock)(urlOf)(fetch)
+    if (distinct.isEmpty) Map.empty else drain(batch, distinct)(urlOf)(fetch)
   }
 
-  private def drain[K, T](
-    label:         String,
-    distinct:      Seq[K],
-    timeout:       FiniteDuration,
-    maxConcurrent: Int,
-    clock:         FetchClock
-  )(urlOf: K => String)(fetch: String => T): Map[K, T] = {
+  private def drain[K, T](batch: Batch, distinct: Seq[K])(urlOf: K => String)(fetch: String => T): Map[K, T] = {
+    val Batch(label, timeout, maxConcurrent, clock) = batch
     logger.debug(s"$label: fetching ${distinct.size} detail pages (≤$maxConcurrent at once)")
     val executionContext = DaemonExecutors.boundedEC(label, maxConcurrent)
     // The fetch itself runs on a second, uncapped virtual thread so the capped
@@ -93,7 +86,7 @@ object ParallelDetailFetch extends Logging {
     try {
       val futures = distinct.map { key =>
         val url = urlOf(key)
-        Future(boundedFetch(key, url, timeout, clock, fetchThreads, timedOut)(fetch))(using executionContext)
+        Future(boundedFetch(key, url, batch, fetchThreads, timedOut)(fetch))(using executionContext)
       }
       // Every fetch is bounded by `timeout` from its own start, so the batch
       // settles within ceil(n / maxConcurrent) × timeout — no batch deadline needed.
@@ -105,9 +98,10 @@ object ParallelDetailFetch extends Logging {
 
   /** One fetch on its own thread, within `timeout` of ITS start (not the batch's); an overrun is cancelled and its
    *  `url` recorded in `timedOut`, its key absent from the answer. */
-  private def boundedFetch[K, T](key: K, url: String, timeout: FiniteDuration, clock: FetchClock,
-                                 fetchThreads: ExecutorService, timedOut: java.util.Set[String])(fetch: String => T): Option[(K, T)] = {
-    val deadline = clock.nowMillis() + timeout.toMillis
+  private def boundedFetch[K, T](key: K, url: String, batch: Batch, fetchThreads: ExecutorService,
+                                 timedOut: java.util.Set[String])(fetch: String => T): Option[(K, T)] = {
+    val clock    = batch.clock
+    val deadline = clock.nowMillis() + batch.timeout.toMillis
     val attempt  = fetchThreads.submit((() => fetch(url)): Callable[T])
     val answered = clock.await(attempt, deadline).map(key -> _)
     if (answered.isEmpty) { attempt.cancel(true); timedOut.add(url) }

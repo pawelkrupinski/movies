@@ -455,7 +455,7 @@ NodePort by number (the Caddy PATH UPSTREAM and the Prometheus target), and the
    `Country.switchable`, so no separate edits. Then update the CountrySpec /
    CatalogSpec / PageSnapshot assertions that asserted the country was excluded, and
    **regenerate the page snapshots** (the switcher gains an option) + the **mobile
-   catalog seeds** (`CatalogSeedSpec` rewrites `ios/…/catalog-seed.json` +
+   catalog seeds** (`sbt "web/Test/runMain tools.CatalogSeed"` rewrites `ios/…/catalog-seed.json` +
    `android/…/catalog-seed.json` — mobile then picks up the country + cities
    automatically).
 7. **Secrets need nothing new.** All five Deployments `envFrom` the one
@@ -817,9 +817,9 @@ convergence band. There is no second place to remember for any of them.
 
 5. **Regenerate what derives from the above** — both are guarded, so CI tells you
    if you forget:
-   - mobile catalog seeds — `sbt "web/testOnly tools.CatalogSeedSpec"` rewrites
-     `ios/Kinowo/catalog-seed.json` and `android/app/src/main/assets/catalog-seed.json`;
-     run it twice (the first run fails by design after rewriting).
+   - mobile catalog seeds — `sbt "web/Test/runMain tools.CatalogSeed"` rewrites
+     `ios/Kinowo/catalog-seed.json` and `android/app/src/main/assets/catalog-seed.json`
+     (`CatalogSeedSpec` only compares and fails naming that command).
    - page snapshots — the navbar `<select>` reappears in all four
      `test/resources/fixtures/08-06-2026/expected-*.html`. See the
      `regenerate-snapshots` skill.

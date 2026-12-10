@@ -3,7 +3,6 @@ package services.cinemas.uk
 import java.time.LocalDate
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -34,8 +33,9 @@ object ScottCinemasParser {
   def films(html: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page   = Jsoup.parse(html, base)
     val panels = page.select("div.schedule_day").asScala.toSeq
-    require(panels.nonEmpty && page.select("div.schedule_nav_bar li").last().text.startsWith("All Films"), s"no 'All Films' panel on the Scott Cinemas page $base — the template changed")
-    val cards = panels.last.select("div.film_card").asScala.toSeq.flatMap(card(_, base, cinema, today))
+    val allFilms = panels.lastOption.filter(_ => page.select("div.schedule_nav_bar li").asScala.lastOption.exists(_.text.startsWith("All Films")))
+      .getOrElse(throw new IllegalArgumentException(s"no 'All Films' panel on the Scott Cinemas page $base — the template changed"))
+    val cards = allFilms.select("div.film_card").asScala.toSeq.flatMap(card(_, base, cinema, today))
     SlotsToMovies.mergeMovies(cards, _.movie.title)
   }
 
@@ -69,7 +69,7 @@ object ScottCinemasParser {
         format     = link.select(".perf_icons img[data-key]").asScala.toSeq.flatMap(icon => Formats.get(icon.attr("data-key"))).toList))
 
   private def runtime(link: Element): Option[Int] =
-    fact(link, "Running Time").flatMap(Minutes.findFirstMatchIn(_)).flatMap(m => Try(m.group(1).toInt).toOption).filter(_ > 0)
+    fact(link, "Running Time").flatMap(Minutes.findFirstMatchIn(_)).flatMap(m => m.group(1).toIntOption).filter(_ > 0)
 
   /** A tooltip fact ("Screen: 2"). */
   private def fact(link: Element, label: String): Option[String] =

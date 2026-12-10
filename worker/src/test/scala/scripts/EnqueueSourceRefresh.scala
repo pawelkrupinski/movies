@@ -1,6 +1,5 @@
 package scripts
 
-import services.MongoConnection
 import services.tasks.RefreshableSources
 import services.tasks.{EnqueueResult, MongoTaskQueue}
 import services.tasktypes.TaskType
@@ -46,8 +45,7 @@ object EnqueueSourceRefresh {
     val keys      = arguments.positionalsFrom("keys").distinct
     if (!RefreshableSources.Names.contains(source)) arguments.fail(s"no source '$source': ${RefreshableSources.Names.mkString(", ")}")
     if (keys.isEmpty) arguments.fail("name at least one key")
-    val conn = new MongoConnection(configuration.toolMongoConnection, services.MongoRequirement.Required)
-    val db   = conn.database.getOrElse { println("Could not open the database — is MONGODB_URI set?"); sys.exit(1) }
+    val (conn, db) = ScriptDatabase.open(configuration)
     try {
       val batches = keys.grouped(RefreshableSources.MaxKeys).toSeq
       println(s"database ${db.name}: refresh $source for ${keys.size} keys in ${batches.size} task(s): ${keys.mkString(" ")}")

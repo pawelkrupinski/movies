@@ -1,13 +1,14 @@
 package clients.markethall
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{AskedHttpFetch, FakeHttpFetch}
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.MarketHallBrynmawrClient
 
 import scala.jdk.CollectionConverters.*
@@ -16,17 +17,14 @@ import scala.jdk.CollectionConverters.*
  * The Market Hall Cinema, Brynmawr, moved off the retired flicks.co.uk onto its own Show Times page, replayed from a REAL capture
  * (2026-12-07) with its scripts and styles removed, and one event's page (Hexed). NEVER hits the network.
  */
-class MarketHallBrynmawrSpec extends AnyFlatSpec with Matchers with OptionValues {
+class MarketHallBrynmawrSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://markethallcinema.co.uk"
-  private val asked = new ConcurrentLinkedQueue[String]
-  private val http  = new FakeHttpFetch("market-hall-brynmawr") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("market-hall-brynmawr")
+  private val asked = http.asked
   private def client(now: String) = new MarketHallBrynmawrClient(http, base, UkRoster("MarketHallCinemaBrynmawr"), () => Instant.parse(now))
   private val scraper = client("2026-12-07T10:00:00Z")
-  private val films: Seq[CinemaMovie] = scraper.fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = scraper.fetch()
 
   "The Market Hall's Show Times page" should "be one request for the whole programme" in {
     asked.asScala.toSeq shouldBe Seq(s"$base/show-times")
@@ -53,13 +51,12 @@ class MarketHallBrynmawrSpec extends AnyFlatSpec with Matchers with OptionValues
   }
 
   it should "carry no production year: the site prints none" in {
-    films.map(_.movie.releaseYear).distinct shouldBe Seq(None)
-    films.map(_.movie.releaseYearUpperBound).distinct shouldBe Seq(None)
+    films.productionYears shouldBe Seq(None -> None)
   }
 
   it should "leave out days before the day it is asked on" in {
     val later = client("2026-12-09T10:00:00Z").fetch()
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 9)
+    later.firstDay shouldBe LocalDate.of(2026, 12, 9)
   }
 
   it should "fail the scrape on a page with no days" in {

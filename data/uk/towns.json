@@ -90,15 +90,6 @@
    "population": 40160,
    "landmass": "Great Britain"
   },
-  "Alloa, Central Scotland": {
-   "name": "Alloa",
-   "nation": "Scotland",
-   "county": "Central Scotland",
-   "lat": 56.11586,
-   "lon": -3.78997,
-   "population": 20390,
-   "landmass": "Great Britain"
-  },
   "Altrincham, Greater Manchester": {
    "name": "Altrincham",
    "nation": "England",
@@ -4544,7 +4535,6 @@
   "CentralCinemaBarnstaple": "Barnstaple, Devon",
   "CentralCinemaFakenham": "Fakenham, Norfolk",
   "CenturyCinemaClacton": "Clacton-on-Sea, Essex",
-  "ChalmersAlloaCinema": "Alloa, Central Scotland",
   "ChalmersFilmhouseArbroath": "Arbroath, Tayside",
   "ChapterCardiff": "Cardiff, Glamorgan",
   "ChichesterCinemaAtNewPark": "Chichester, West Sussex",

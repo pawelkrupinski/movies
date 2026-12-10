@@ -10,23 +10,17 @@ expected-matches.tsv is the ratchet's output, regenerated from the judgements)."
 from __future__ import annotations
 
 import os
-import re
 import tempfile
 from typing import Dict, List, Optional, Tuple
 
 from cli import tool_countries
 import tool_process
 from identity_measure_cli_context import HERE, Context
+from identity_measure_cli_path_values import (PathMatch, footprint_countries, holds_countries, lines_of, names_recording,
+                                              parse_entry, patch_id, path_match, patterns_text, present, reuse_hours,
+                                              visible)
 
 MATCHES = os.path.join(os.path.dirname(HERE), ".github", "actions", "changed-paths", "matches.sh")
-PLUMBING = re.compile(r"^\s*(\.github/|scripts/)")
-TAKES_CHECK = re.compile(r"^scripts/ci/(identity-takes-check\.sh|identity_takes[a-z_]*\.py|corpus_shape_diff\.py)$")
-READ_BY_THE_CHECK = ("worker/src/it/**", "worker/src/test/scala/services/identity/UnmatchedClustersRatchetSpec.scala",
-                     "test/resources/fixtures/identity-unmatched/**",
-                     "!test/resources/fixtures/identity-unmatched/expected-matches.tsv",
-                     "!test/resources/fixtures/identity-judgements.tsv")
-
-
 class TakePaths:
     def __init__(self, c: Context) -> None:
         self.c = c
@@ -39,22 +33,18 @@ class TakePaths:
         return self.files[ref]
 
     def _write(self, ref: str) -> Optional[str]:
-        listed = self.c.git.out("show", f"{ref}:.github/convergence-paths.txt", quiet=True)
-        lines = (listed or "").splitlines()
-        kept = [line for line in lines if not PLUMBING.match(line)]
-        if listed is None or not kept:
+        text = patterns_text(self.c.git.out("show", f"{ref}:.github/convergence-paths.txt", quiet=True))
+        if text is None:
             return None
-        kept += [line for line in lines if TAKES_CHECK.match(line)] + list(READ_BY_THE_CHECK)
         handle, path = tempfile.mkstemp(dir=self.c.scratch)
         with os.fdopen(handle, "w") as f:
-            f.write("".join(line + "\n" for line in kept))
+            f.write(text)
         return path
 
-    def matches(self, patterns: str, paths: List[str]) -> Optional[bool]:
-        """Whether any of `paths` is a take-moving path; None when matches.sh failed."""
-        done = self.c.runner.capture(tool_process.Command([MATCHES, patterns], self.c.env,
-                                                          input="".join(p + "\n" for p in paths)))
-        return None if done.code != 0 else done.stdout.strip() == "true"
+    def matches(self, patterns: str, paths: List[str]) -> PathMatch:
+        """Whether any of `paths` is a take-moving path; UNKNOWN when matches.sh failed."""
+        done = self.c.runner.capture(tool_process.Command([MATCHES, patterns], self.c.env, input=lines_of(paths)))
+        return path_match(done.code, done.stdout)
 
     def changed(self, a: str, b: str) -> Optional[List[str]]:
         out = self.c.git.out("diff", "--name-only", "--no-renames", a, b, quiet=True)
@@ -62,45 +52,44 @@ class TakePaths:
 
     def moving(self, a: str, b: str, patterns: str) -> List[str]:
         """The files a..b changed that can move a take."""
-        return [f for f in self.changed(a, b) or [] if self.matches(patterns, [f])]
+        return [f for f in self.changed(a, b) or [] if self.matches(patterns, [f]) is PathMatch.MOVES]
 
     def change_id(self, base: str, head: str, patterns: str) -> str:
         """base..head as one patch-id over its take-moving files; "empty" when it touches none; "" when none is made."""
         files = self.moving(base, head, patterns)
         if not files:
             return "empty"
-        diff = self.c.git.out("diff", "--no-renames", base, head, "--", *files, quiet=True) or ""
+        diff = present(self.c.git.out("diff", "--no-renames", base, head, "--", *files, quiet=True))
         done = self.c.runner.capture(tool_process.Command(["git", "patch-id", "--stable"], self.c.env, input=diff))
-        return done.stdout.split(" ", 1)[0].strip() if done.code == 0 else ""
+        return patch_id(done.code, done.stdout)
 
     def reuse_root(self) -> str:
         return os.path.join(self.c.cache, "measure", "reuse")
 
     def store(self, base: str, head: str, run: str, dispatched: int) -> None:
         """The run answers this change from this base, written whole."""
+        downloaded = os.path.isfile(self.c.measured(run, "downloaded"))
+        change = self.storable_change(base, head, downloaded)
+        if change:
+            write_entry(os.path.join(self.reuse_root(), change), base, f"{run}\t{head}\t{dispatched}\n")
+
+    def storable_change(self, base: str, head: str, downloaded: bool) -> str:
+        """The change id a downloaded run can answer, "" when it answers nothing."""
         patterns = self.patterns(base)
-        if not os.path.isfile(self.c.measured(run, "downloaded")) or patterns is None:
-            return
-        change = self.change_id(base, head, patterns)
-        if not change:
-            return
-        directory = os.path.join(self.reuse_root(), change)
-        os.makedirs(directory, exist_ok=True)
-        handle, part = tempfile.mkstemp(prefix=f".{base}.", dir=directory)
-        with os.fdopen(handle, "w") as f:
-            f.write(f"{run}\t{head}\t{dispatched}\n")
-        os.replace(part, os.path.join(directory, base))
+        return self.change_id(base, head, patterns) if downloaded and patterns is not None else ""
 
     def find(self, base: str, head: str) -> Optional[Tuple[str, str]]:
         """(run, stored base) of a stored measurement answering base..head; None when none does."""
         patterns = self.patterns(base)
         change = self.change_id(base, head, patterns) if patterns else ""
-        directory = os.path.join(self.reuse_root(), change)
-        if not patterns or not change or not os.path.isdir(directory):
+        if not patterns or not change:
             return None
-        entries = sorted((e for e in os.listdir(directory) if not e.startswith(".")),
-                         key=lambda e: os.path.getmtime(os.path.join(directory, e)), reverse=True)
-        for b0 in entries:
+        directory = os.path.join(self.reuse_root(), change)
+        return self.first_answer(directory, stored_bases(directory), base, head, patterns)
+
+    def first_answer(self, directory: str, bases: List[str], base: str, head: str, patterns: str) -> Optional[Tuple[str, str]]:
+        """(run, stored base) of the newest stored measurement (`bases`, newest first) that answers base..head."""
+        for b0 in bases:
             stored = read_entry(os.path.join(directory, b0))
             if stored and self.answers(b0, stored, base, head, patterns):
                 return stored[0], b0
@@ -108,7 +97,7 @@ class TakePaths:
 
     def answers(self, b0: str, stored: Tuple[str, str, int], base: str, head: str, patterns: str) -> bool:
         run, h0, at = stored
-        max_age = int(self.c.env.get("IDENTITY_MEASURE_REUSE_HOURS") or 24) * 3600
+        max_age = reuse_hours(self.c.env.get("IDENTITY_MEASURE_REUSE_HOURS")) * 3600
         if int(self.c.now()) - at > max_age or not self.holds_every_country(run):
             return False
         if not all(self.c.git.ok("cat-file", "-e", f"{sha}^{{commit}}", quiet=True) for sha in (b0, h0)):
@@ -120,39 +109,59 @@ class TakePaths:
         artifacts = self.c.measured(run, "artifacts")
         if not os.path.isfile(self.c.measured(run, "downloaded")):
             return False
-        if not all(os.path.isdir(os.path.join(artifacts, f"identity-takes-{cc}"))
-                   for cc in self.c.state.countries.split(",")):
-            return False
-        return not any(named_recording(os.path.join(artifacts, d, "recording.txt")) for d in sorted(os.listdir(artifacts)))
+        directories = artifact_directories(artifacts)
+        named = list(map(lambda d: named_recording(os.path.join(artifacts, d, "recording.txt")), directories))
+        return holds_countries(self.c.state.countries, set(directories), named)
 
     def unmoved(self, a: str, b: str, patterns: str) -> bool:
         files = self.changed(a, b)
-        return files is not None and self.matches(patterns, files) is False
+        return files is not None and self.matches(patterns, files) is PathMatch.NONE_MOVE
 
     def footprint(self, base: str, head: str) -> str:
         """The countries the change can move a take in, in the tools' order; empty when none."""
         patterns = self.patterns(base)
         if patterns is None:
             return ",".join(tool_countries.CODES)
-        top = (self.c.git.out("rev-parse", "--show-toplevel", quiet=True) or "").strip()
+        top = present(self.c.git.out("rev-parse", "--show-toplevel", quiet=True)).strip()
         done = self.c.runner.capture(tool_process.Command(
             ["python3", os.path.join(HERE, "ci", "identity_impact.py"), "countries", base, head, "--tree", top],
-            self.c.env, input="".join(f + "\n" for f in self.moving(base, head, patterns))))
-        reach = done.stdout.strip().split(",") if done.code == 0 else ["all"]
-        return ",".join(cc for cc in tool_countries.CODES if "all" in reach or cc in reach)
+            self.c.env, input=lines_of(self.moving(base, head, patterns))))
+        return footprint_countries(done.code, done.stdout)
+
+
+def write_entry(directory: str, base: str, text: str) -> None:
+    """A stored measurement, written whole under its base's name."""
+    os.makedirs(directory, exist_ok=True)
+    handle, part = tempfile.mkstemp(prefix=f".{base}.", dir=directory)
+    with os.fdopen(handle, "w") as f:
+        f.write(text)
+    os.replace(part, os.path.join(directory, base))
+
+
+def stored_bases(directory: str) -> List[str]:
+    """The bases stored under a change, newest first; none when it has no directory."""
+    if not os.path.isdir(directory):
+        return []
+    return sorted(visible(os.listdir(directory)), key=lambda e: os.path.getmtime(os.path.join(directory, e)), reverse=True)
+
+
+def artifact_directories(artifacts: str) -> List[str]:
+    """The directories a run's artifacts hold (the countries' takes, each with its recording note), sorted."""
+    try:
+        names = sorted(os.listdir(artifacts))
+    except OSError:
+        return []
+    return list(filter(lambda d: os.path.isdir(os.path.join(artifacts, d)), names))
 
 
 def read_entry(path: str) -> Optional[Tuple[str, str, int]]:
     with open(path) as f:
-        fields = f.readline().rstrip("\n").split("\t")
-    if len(fields) < 3 or not fields[2].lstrip("-").isdigit():
-        return None
-    return fields[0], fields[1], int(fields[2])
+        return parse_entry(f.readline())
 
 
 def named_recording(path: str) -> bool:
     try:
         with open(path) as f:
-            return any(line.startswith("named") for line in f)
+            return names_recording(f)
     except OSError:
         return False

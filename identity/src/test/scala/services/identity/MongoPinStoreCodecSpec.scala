@@ -11,7 +11,7 @@ class MongoPinStoreCodecSpec extends AnyFlatSpec with Matchers {
     KnownCasePins.all.foreach { pin =>
       val doc = MongoPinStore.encode(pin)
       doc.get("_id").map(_.asString.getValue) shouldBe Some(pin.id)
-      MongoPinStore.decode(doc) shouldBe Some(pin)
+      MongoPinStore.decode(doc) shouldBe Right(pin)
     }
   }
 
@@ -20,11 +20,12 @@ class MongoPinStoreCodecSpec extends AnyFlatSpec with Matchers {
     // collection's toString ("List()" stored, "Vector()" read) refused nothing and removed nothing (CI run 37758508401).
     KnownCasePins.all.foreach { pin =>
       val doc = MongoPinStore.encode(pin)
-      MongoPinStore.decode(doc).map(_.id) shouldBe doc.get("_id").map(_.asString.getValue)
+      MongoPinStore.decode(doc).toOption.map(_.id) shouldBe doc.get("_id").map(_.asString.getValue)
     }
   }
 
-  it should "decode an unreadable document as nothing rather than throwing" in {
-    MongoPinStore.decode(org.mongodb.scala.bson.collection.immutable.Document("_id" -> "x", "kind" -> "is-film")) shouldBe None
+  it should "decode an unreadable document as its failure rather than throwing" in {
+    val failure = MongoPinStore.decode(org.mongodb.scala.bson.collection.immutable.Document("_id" -> "x", "kind" -> "is-film"))
+    failure.left.map(_.getMessage) shouldBe Left("an is-film pin names no tmdbId")
   }
 }

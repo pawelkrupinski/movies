@@ -1,15 +1,12 @@
 package integration
 
-import tools.SpecTimeouts
 
 import org.mongodb.scala.{Document, ObservableFuture}
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cadence.{MongoRatingCadenceReader, MongoRatingCadenceStore, RatingCadenceReader}
 
 import java.time.Instant
-import scala.concurrent.Await
 
 /**
  * The cadence page's whole-collection read against real MongoDB: an incomplete keyset scan must
@@ -20,15 +17,11 @@ import scala.concurrent.Await
  *
  * Runs in a database of its own, dropped in `afterAll`.
  */
-class RatingCadenceReaderIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.IntegrationMongoSuite {
+class RatingCadenceReaderIntegrationSpec extends AnyFlatSpec with Matchers with tools.IsolatedDatabaseSuite {
 
-  private val isolated = tools.IsolatedMongoDatabase.open(mongoTarget, "rating-cadence-reader")
+  protected def databasePurpose: String = "rating-cadence-reader"
   private val reader   = new MongoRatingCadenceReader(Some(isolated.database))
   private lazy val collection = isolated.database.getCollection[Document](RatingCadenceReader.Collection)
-
-  override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
-
-  private def await[A](f: scala.concurrent.Future[A]): A = Await.result(f, SpecTimeouts.Io)
 
   "MongoRatingCadenceReader.all" should "read every stored row" in {
     val store = new MongoRatingCadenceStore(Some(isolated.database))

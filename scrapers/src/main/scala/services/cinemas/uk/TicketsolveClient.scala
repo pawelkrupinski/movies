@@ -4,16 +4,15 @@ import java.time.{LocalDate, OffsetDateTime}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
-import services.cinemas.common.{AgeRating, ListingLedger, OnlyMovieEventsFilter, ScraperParse, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{AgeRating, ListingLedger, OnlyMovieEventsFilter, ScraperParse, SingleSiteScraper, SlotsToMovies, VenueCategory}
 import services.titles.BbfcCertificate
 import tools.Whitespace.collapsedSpaces
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Ticketsolve — the box office of arts centres in Wales, Northern Ireland and the
@@ -94,23 +93,13 @@ object TicketsolveClient {
     final case class InLayout(layout: String) extends Programme
   }
 
-  /** A category naming film or a relay, word-bounded: "Film", "Cinema 2D / Sinema 2D",
-   *  "Event Cinema", "Access - Cinema Subtitled", "Live Broadcast Events", "Recorded Live",
-   *  "Satellite Live". "Live" alone is no relay: it files the gigs too ("Live TM / TM Byw"). */
-  private val FilmWord =
-    """(?i)\b(films?|cinema|sinema|screens?|screenings?|movies?|broadcasts?|relays?|satellite|recorded\s+live)\b""".r
-
   /** A film society's acronym, which names no film word: "TMFS" in "TMFS / CFFTM". Upper
    *  case only, so it reads an acronym, not a word ending in "fs". */
   private val FilmSocietyAcronym = """\b[A-Z]{0,4}FS\b""".r
 
-  /** …unless it files teaching about film rather than a screening ("BFI Film Academy"), or
-   *  a stage show the film word only describes ("Movie musicals": a live cast singing film songs). */
-  private val NotAScreening = """(?i)\b(academy|courses?|workshops?|masterclass(es)?|talks?|musicals?)\b""".r
-
   private def isFilmCategory(category: String): Boolean =
-    (FilmWord.findFirstIn(category).isDefined || FilmSocietyAcronym.findFirstIn(category).isDefined) &&
-      NotAScreening.findFirstIn(category).isEmpty
+    VenueCategory.namesFilmOrRelay(category) ||
+      (FilmSocietyAcronym.findFirstIn(category).isDefined && !VenueCategory.isTeaching(category))
 
   /** A tag reporting the show's admissions to Comscore: "comscore", "reports_comscorefilm". */
   private def reportsToComscore(show: Element): Boolean =
@@ -147,7 +136,7 @@ object TicketsolveClient {
    *  without its `<venues>` root throws: that is an error page, not an empty programme. */
   def parse(xml: String, cinema: Cinema, today: LocalDate, programme: Programme = Programme.Filed): Seq[CinemaMovie] = {
     val feed = Jsoup.parse(xml, "", Parser.xmlParser())
-    require(feed.selectFirst("venues") != null, "no <venues> root in the Ticketsolve feed")
+    require(Option(feed.selectFirst("venues")).isDefined, "no <venues> root in the Ticketsolve feed")
 
     val slots = for {
       show  <- feed.select("show").asScala.toSeq if isFilm(show, programme)
@@ -156,7 +145,7 @@ object TicketsolveClient {
       event <- show.select("events > event").asScala.toSeq
       if isScreening(event, programme)
       if !child(event, "status").map(_.toLowerCase(Locale.ROOT)).exists(Cancelled)
-      start <- child(event, "date_time_iso").flatMap(s => Try(OffsetDateTime.parse(s).toLocalDateTime).toOption).toSeq
+      start <- child(event, "date_time_iso").flatMap(s => TimeValue.of(OffsetDateTime.parse(s).toLocalDateTime)).toSeq
       if !start.toLocalDate.isBefore(today)
       title  = TitleCertificate.replaceFirstIn(name, "").collapsedSpaces if title.nonEmpty
     } yield Slot(show, title, TitleCertificate.findFirstMatchIn(name).map(_.group(1)), Showtime(
@@ -166,7 +155,7 @@ object TicketsolveClient {
       format     = if (isSubtitled(category, event)) List("SUB") else Nil))
 
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
-      val show        = group.head.show
+      val show        = group.first.show
       val name        = child(show, "name")
       val description = child(show, "description").map(Description.read(_, name.getOrElse(title)))
       val credit      = description.flatMap(_.credit)

@@ -33,17 +33,16 @@ class QueueEnrichmentRetrigger(
 
   override def retrigger(key: CacheKey, record: MovieRecord, kinds: Set[RetriggerKind], submittedAt: java.time.Instant): Unit = {
     val (applicable, dropped) = kinds.partition(RetriggerTask.of(_).appliesWith(sources))
-    if (dropped.nonEmpty)
-      logger.info(s"Dropping ${dropped.map(_.toString).toSeq.sorted.mkString(", ")} retrigger for " +
-        s"'${key.cleanTitle}' — source not enabled in this country")
-    applicable.foreach(kind => enqueuer.enqueue(RetriggerTask.of(kind), key, record.tmdbId, searchTitleOf(key, record), submittedAt))
-    if (applicable.nonEmpty)
-      logger.info(s"Merge retrigger for '${key.cleanTitle}' (${key.year.getOrElse("—")}): ${applicable.map(_.toString).toSeq.sorted.mkString(", ")}")
+    QueueEnrichmentRetrigger.notes(key, applicable, dropped).foreach(note => logger.info(note))
+    applicable.foreach(kind => enqueuer.enqueue(RetriggerTask.of(kind), key, record.tmdbId, RatingTasks.searchTitleOf(key, record, normalizer), submittedAt))
   }
+}
 
-  /** The title the IMDb-id lookup queries with — same derivation as
-   *  `MovieService.publishTmdbOutcome`: the row's stable searchTitle, else its
-   *  TMDB original title, else the api-query form of the clean title. */
-  private def searchTitleOf(key: CacheKey, record: MovieRecord): String =
-    record.searchTitle.orElse(record.originalTitle).getOrElse(normalizer.searchQuery(key.cleanTitle))
+object QueueEnrichmentRetrigger {
+  /** What a retrigger says: the kinds dropped for a source this country lacks, then the ones enqueued. */
+  private[tasks] def notes(key: CacheKey, applicable: Set[RetriggerKind], dropped: Set[RetriggerKind]): Seq[String] = {
+    def listed(kinds: Set[RetriggerKind]) = kinds.map(_.toString).toSeq.sorted.mkString(", ")
+    Option.when(dropped.nonEmpty)(s"Dropping ${listed(dropped)} retrigger for '${key.cleanTitle}' — source not enabled in this country").toSeq ++
+      Option.when(applicable.nonEmpty)(s"Merge retrigger for '${key.cleanTitle}' (${key.year.getOrElse("—")}): ${listed(applicable)}")
+  }
 }

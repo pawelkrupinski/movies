@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{Evidence, EvidenceNode, Film, IdentityMeasures, Listing, ListingShape, Measure}
 import services.identity.vocabulary.{CandidateQuery, Hit, ScreeningDays}
 import services.titles.billing.BillingPieces
@@ -57,7 +58,7 @@ private[identity] object BilledPiece {
    *  frei mit Seebrücke Würzburg e.V.", the 2026 film with free entry from a charity). */
   enum Keeps { case All, Facts, FactsOrCurrent }
 
-  def of(evidence: Evidence, listings: Seq[Listing], country: Option[String], film: Film, tmdbId: Option[Int],
+  def of(evidence: Evidence, listings: Seq[Listing], country: Option[String], film: Film, tmdbId: Option[TmdbId],
          measures: Map[String, Measure], corroborated: Double, recurs: String => Boolean,
          answered: CandidateQuery => Seq[Hit], keeps: Keeps = Keeps.All): Option[Piece] = {
     val read = new Reading(evidence, listings, country, film, tmdbId, measures, recurs, answered)
@@ -73,11 +74,12 @@ private[identity] object BilledPiece {
   /** One billing read against `film`, each question [[of]] asks of it a method: read only when asked, as [[of]]'s
    *  branches ask them. */
   private final class Reading(evidence: Evidence, listings: Seq[Listing], country: Option[String], film: Film,
-                              tmdbId: Option[Int], measures: Map[String, Measure], recurs: String => Boolean,
+                              tmdbId: Option[TmdbId], measures: Map[String, Measure], recurs: String => Boolean,
                               answered: CandidateQuery => Seq[Hit]) {
     import services.titles.TitleContainment.tokens
 
-    private val listing = listings.head.copy(rawTitle = evidence.rawTitle, title = evidence.title, originalTitle = evidence.originalTitle)
+    private val listing = listings.headOption.map(_.copy(rawTitle = evidence.rawTitle, title = evidence.title, originalTitle = evidence.originalTitle))
+      .getOrElse(throw new IllegalStateException("a billed piece is read over the listings of a node or family: at least one"))
 
     // a staged show ([[ListingShape.ShowWords]]) dates itself by its season, which its work's film of the next year stays a
     // year off: only its film's exact year is a fact of the film's (UK "CBeebies Panto 2026: Treasure Island", Hyde Park
@@ -138,7 +140,7 @@ private[identity] object BilledPiece {
     /** The piece beside the film naming a staging of its work, if one does. */
     lazy val staged: Option[Piece] = Option.when(staging(tokens(evidence.rawTitle).filterNot(filmWords)))(
       ListingShape.billedBeside(listing, Seq(film), piece => !staging(piece),
-        bannerSlot = !tokens(evidence.rawTitle).exists(ListingShape.ShowWords))).flatten
+        if (tokens(evidence.rawTitle).exists(ListingShape.ShowWords)) ListingShape.BannerSlot.AsItReads else ListingShape.BannerSlot.TheVenues)).flatten
       .map(Piece(_, staging = true))
 
     /** The piece billed beside the film ([[ListingShape.billedBeside]]); for [[Keeps.All]], none the venue's own
@@ -155,7 +157,7 @@ private[identity] object BilledPiece {
       piece.exists(word => dated(word) || venueNamed(word)) || acronym(piece) || tags.contains(piece) || banners.contains(piece) || titles(piece)
 
     // one word of consonants alone: a programme's initials ("Kopnięci w czasie|Fks", a seniors' film club)
-    private def acronym(piece: Seq[String]) = piece.sizeIs == 1 && !piece.head.exists(c => "aeiouy".contains(c) || c.isDigit)
+    private def acronym(piece: Seq[String]) = piece match { case Seq(word) => !word.exists(c => "aeiouy".contains(c) || c.isDigit); case _ => false }
     private def dated(word: String) = word.length == 4 && word.forall(_.isDigit) && film.year.exists(_ < word.toInt)
     // another title of the film itself: its search's first film, or one IMDb lists under it in some language (DE
     // "Épines du Sahel - Die Dornen der Sahelzone", the German release title TMDB's record does not carry)
@@ -168,7 +170,7 @@ private[identity] object BilledPiece {
    *  ([[Keeps.FactsOrCurrent]]). The families' best match for a billing is their best namesake of the
    *  piece it names, whichever stage takes it (UK "Song Sung Blue- The Music of Neil Diamond", a tribute concert, filled as
    *  the 2025 film from the families' leans). */
-  def ofFamilies(listings: Seq[Listing], film: Film, tmdbId: Option[Int], keeps: Keeps = Keeps.Facts): Option[Piece] = {
+  def ofFamilies(listings: Seq[Listing], film: Film, tmdbId: Option[TmdbId], keeps: Keeps = Keeps.Facts): Option[Piece] = {
     val read = listings.map { listing =>
       val evidence = Evidence.of(listing, None)
       val country  = EvidenceNode.countryOf(listing.cinema)

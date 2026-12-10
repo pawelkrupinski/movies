@@ -1,10 +1,11 @@
 package clients.own_sites_de
 
-import clients.tools.FakeHttpFetch
-import models.{Cinema, GermanRoster}
+import clients.tools.{FakeHttpFetch, WebediaVenues}
+import models.{Cinema, GermanRoster, WebediaTheaterId}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.de.{ArsenalBerlinClient, GermanFeed, GermanSources}
 
 import java.time.{LocalDate, LocalDateTime}
@@ -15,7 +16,7 @@ import java.time.{LocalDate, LocalDateTime}
  *  (no year, director or runtime); the house's own calendar is what tells "Ogin-sama" (Tanaka, 1962)
  *  from its 1978 namesake. */
 class ArsenalBerlinClientSpec extends AnyFlatSpec with Matchers with OptionValues {
-  private val arsenal: Cinema = GermanRoster.theaterIdByCinema.collectFirst { case (c, "A0050") => c }.value
+  private val arsenal: Cinema = WebediaVenues.at(GermanRoster.theaterIdByCinema, WebediaTheaterId("A0050"))
 
   private def client(today: LocalDate) =
     new ArsenalBerlinClient(new FakeHttpFetch("arsenal-berlin", strict = true), arsenal, today)

@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.ResolvedMovie
+import models.{CardId, FilmId, ResolvedMovie, ScreeningId}
 import models.StoredMovieRecord
 import play.api.Logging
 import services.evidence.LatestTitleYear
@@ -88,10 +88,14 @@ class ReadModelProjector private[readmodel] (
    *  and its memo. The composition root builds the sweeper over it; a projector constructs none. */
   val projection: SweptProjection = new SweptProjection {
     def movieRepository: MovieRepositoryReader & MovieChangeFeed = ReadModelProjector.this.movieRepository
-    def scan(withShowtimes: Boolean)(row: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome =
-      if (withShowtimes) movieRepository.foreachRecord(row) else movieRepository.foreachRecordWithSlots(row)
-    def read(id: models.FilmId, withShowtimes: Boolean)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] =
-      if (withShowtimes) movieRepository.findByIdChecked(id) else movieRepository.findByIdWithSlotsChecked(id)
+    def scan(showtimes: models.ShowtimeReading)(row: StoredMovieRecord => Unit)(using LatestTitleYear): tools.ScanOutcome = showtimes match {
+      case models.ShowtimeReading.Included => movieRepository.foreachRecord(row)
+      case models.ShowtimeReading.Skipped  => movieRepository.foreachRecordWithSlots(row)
+    }
+    def read(id: models.FilmId, showtimes: models.ShowtimeReading)(using LatestTitleYear): tools.ReadOutcome[StoredMovieRecord] = showtimes match {
+      case models.ShowtimeReading.Included => movieRepository.findByIdChecked(id)
+      case models.ShowtimeReading.Skipped  => movieRepository.findByIdWithSlotsChecked(id)
+    }
     def reader: ReadModelReader = ReadModelProjector.this.reader
     def metrics: ReadModelProjectionMetrics = ReadModelProjector.this.metrics
     def clock: java.time.Clock = ReadModelProjector.this.clock
@@ -101,14 +105,14 @@ class ReadModelProjector private[readmodel] (
     def project(partition: ReadModelProjection.Partition, trigger: ProjectTrigger)(using LatestTitleYear): Int = ReadModelProjector.this.project(partition, trigger)
     def projectRow(row: StoredMovieRecord, trigger: ProjectTrigger)(using LatestTitleYear): Int = ReadModelProjector.this.projectRow(row, trigger)
     def projectCards(partition: ReadModelProjection.Partition)(using LatestTitleYear): Int = ReadModelProjector.this.projectCards(partition)
-    def heal(id: models.FilmId, metadataHash: Int, absentCards: Seq[String], absentVenues: Seq[String])(using LatestTitleYear): Option[Boolean] =
+    def heal(id: models.FilmId, metadataHash: Int, absentCards: Seq[CardId], absentVenues: Seq[ScreeningId])(using LatestTitleYear): HealOutcome =
       ReadModelProjector.this.heal(id, metadataHash, absentCards, absentVenues)
-    def phantomsOf(rowId: String, metadataHash: Int): Set[String] = memo.phantomsOf(rowId, metadataHash)
-    def noteRowCards(rowId: String, cards: Set[String]): Unit =
+    def phantomsOf(rowId: FilmId, metadataHash: Int): Set[ScreeningId] = memo.phantomsOf(rowId, metadataHash)
+    def noteRowCards(rowId: FilmId, cards: Set[CardId]): Unit =
       if (!lastCardsByRow.contains(rowId)) lastCardsByRow.update(rowId, cards)
-    def recordRowCards(rowId: String, cards: Set[String]): Unit = lastCardsByRow.update(rowId, cards)
-    def retainRows(live: String => Boolean): Unit = memo.retainRows(live)
-    def removeCard(filmId: String, audit: String): Unit = cardStore.remove(filmId, audit)
+    def recordRowCards(rowId: FilmId, cards: Set[CardId]): Unit = lastCardsByRow.update(rowId, cards)
+    def retainRows(live: FilmId => Boolean): Unit = memo.retainRows(live)
+    def removeCard(filmId: CardId, audit: String): Unit = cardStore.remove(filmId, audit)
     def removeScreening(ref: ScreeningRef): Unit = cardStore.removeScreening(ref)
   }
 
@@ -119,7 +123,7 @@ class ReadModelProjector private[readmodel] (
     exclusively {
       val latestYear = LatestTitleYear.of(clock) // the change's one read of the year (CLAUDE.md, "Read once")
       given LatestTitleYear = latestYear
-      sweep.noteApplied(stored.id.value)
+      sweep.noteApplied(stored.id)
       projectRow(stored, ProjectTrigger.Stream)
       // A second way out of a first-publish hold besides the task scheduled for its end: that
       // task may be claimed by a replica other than the one holding the card.
@@ -141,7 +145,7 @@ class ReadModelProjector private[readmodel] (
    *  Card metadata never reads showtimes ([[ReadModelProjection.metadataHash]]), so a showtime-only
    *  change leaves every card as it is. */
   def onVenueSlots(venues: services.movies.VenueSlots): services.movies.VenueVerdict = exclusively {
-    val rowId = venues.filmId.value
+    val rowId = venues.filmId
     VenuePlans.plan(lastGroups.get(rowId), venues, normalizer.sanitize, lastScreenings.contains,
                     held = shareCardGate.holds, published = lastMovie.contains) match {
       case Left(reason) => services.movies.VenueVerdict.Declined(reason)
@@ -157,12 +161,12 @@ class ReadModelProjector private[readmodel] (
    *  next prune. The cards are what this process remembers producing for the row, plus
    *  anything in the read model under the row's id (a card a previous process wrote). */
   def onMovieDelete(id: models.FilmId): Unit = exclusively {
-    sweep.noteApplied(id.value)
-    val remembered = lastCardsByRow.getOrElse(id.value, Set.empty)
-    val underId    = lastMovie.keysIterator.filter(card => card == id.value || card.startsWith(id.value + "~")).toSet
+    sweep.noteApplied(id)
+    val remembered = lastCardsByRow.getOrElse(id, Set.empty)
+    val underId    = lastMovie.keysIterator.filter(_.film == id).toSet
     (remembered ++ underId).foreach(retireCard(_, RetireReason.RowDeleted))
-    lastCardsByRow.remove(id.value)
-    lastGroups.remove(id.value)
+    lastCardsByRow.remove(id)
+    lastGroups.remove(id)
     ()
   }
 
@@ -180,7 +184,7 @@ class ReadModelProjector private[readmodel] (
    *  reconcile sweep sums this to know whether a full re-projection caught
    *  anything the change stream missed. */
   private def project(partition: ReadModelProjection.Partition, trigger: ProjectTrigger)(using LatestTitleYear): Int = {
-    val rowId = partition.stored.id.value
+    val rowId = partition.stored.id
     if (!partition.stored.readyToProject) { retireUnready(rowId); return 0 }
     // A row fans out into one card per display-title variant (Cyrillic / English
     // / banner-prefixed listings of one film); the common single-title row yields
@@ -197,7 +201,8 @@ class ReadModelProjector private[readmodel] (
     val drift   = Option.when(trigger == ProjectTrigger.Content)(new RowDriftLog)
     val now     = clock.millis()
     val publish = variants.flatMap { case (projected, screenings) =>
-      shareCardGate.admit(rowId, projected, screened = screenings.nonEmpty, served = memo.served(projected._id), now).map(_ -> screenings)
+      val admitted = if (screenings.nonEmpty && !memo.served(projected._id)) shareCardGate.admitFirst(rowId, projected, now) else Some(shareCardGate.admit(projected))
+      admitted.map(_ -> screenings)
     }
     val written = publish.map { case (movie, screenings) => cardStore.write(movie, screenings, drift) }.sum
     retireVariantsGone(rowId, publish.map(_._1._id).toSet)
@@ -207,7 +212,7 @@ class ReadModelProjector private[readmodel] (
   }
 
   /** On the memo's `writer`. A row that lost its readiness takes its cards with it (the prune would, later). */
-  private def retireUnready(rowId: String): Unit = {
+  private def retireUnready(rowId: FilmId): Unit = {
     lastGroups.remove(rowId)
     healedClean.remove(rowId)
     lastCardsByRow.remove(rowId).foreach(_.foreach(retireCard(_, RetireReason.RowUnready)))
@@ -217,7 +222,7 @@ class ReadModelProjector private[readmodel] (
   /** On the memo's `writer`. Project a ready row's cards and plan their screenings rows, remembering its
    *  title groups and dropping the holds on cards it no longer produces. */
   private def planRow(partition: ReadModelProjection.Partition, trigger: ProjectTrigger)(using LatestTitleYear): Seq[(ResolvedMovie, Seq[PlannedScreening])] = {
-    val rowId     = partition.stored.id.value
+    val rowId     = partition.stored.id
     val cards     = cardProjection.plan(partition, trigger)
     lastGroups.update(rowId, RowGroups(partition.anchorKey, partition.cardByGroup,
       cards.iterator.flatMap(_.venues).filter(_.slotCount > 1).map(_._id).toSet))
@@ -230,7 +235,7 @@ class ReadModelProjector private[readmodel] (
    *  decorated listing vanished — is retired here, by the path that knows, not by the prune. A card
    *  still held by the first-publish gate was never produced. A card held back while its unserved
    *  document stands (see [[ShareCardGate.admit]]) is not gone either. */
-  private def retireVariantsGone(rowId: String, produced: Set[String]): Unit = {
+  private def retireVariantsGone(rowId: FilmId, produced: Set[CardId]): Unit = {
     val before   = lastCardsByRow.getOrElse(rowId, Set.empty)
     val kept     = produced ++ before.filter(shareCardGate.holds)
     (before -- kept).foreach(retireCard(_, RetireReason.VariantGone))
@@ -244,23 +249,23 @@ class ReadModelProjector private[readmodel] (
   /** Re-project the row behind card `filmId` so its document picks up the share-card store's
    *  current state — what the renderer calls once a card is written, which is also what
    *  publishes a card the first-publish gate was holding. */
-  def refreshShareCard(filmId: String): Unit = exclusively {
+  def refreshShareCard(filmId: CardId): Unit = exclusively {
     val latestYear = LatestTitleYear.of(clock)
     given LatestTitleYear = latestYear
-    val row = shareCardGate.heldRow(filmId).getOrElse(filmId.takeWhile(_ != '~'))
+    val row = shareCardGate.heldRow(filmId).getOrElse(filmId.film)
     // A card held for its share card and published by the render landing is in flight like a
     // stream event: a sweep between the two found it absent (see [[SweepVerdict]]).
     sweep.noteApplied(row)
-    movieRepository.findById(models.FilmId(row)).foreach(projectRow(_, ProjectTrigger.ShareCard))
+    movieRepository.findById(row).foreach(projectRow(_, ProjectTrigger.ShareCard))
   }
 
   /** End the hold on card `filmId` now — its card can't be made (every poster failed for good) —
    *  and publish it with the fallback. */
-  def releaseShareCardHold(filmId: String): Unit = exclusively {
+  def releaseShareCardHold(filmId: CardId): Unit = exclusively {
     val now = clock.instant()
     given LatestTitleYear = LatestTitleYear.at(now)
     shareCardGate.expireNow(filmId, now.toEpochMilli).foreach { row =>
-      movieRepository.findById(models.FilmId(row)).foreach(projectRow(_, ProjectTrigger.HoldRelease))
+      movieRepository.findById(row).foreach(projectRow(_, ProjectTrigger.HoldRelease))
     }
   }
 
@@ -277,11 +282,11 @@ class ReadModelProjector private[readmodel] (
   /** Publish every expired hold whose row reads, drop the ones whose row is GONE, and keep —
    *  returning — the ones whose row could not be READ. That last case used to count as gone:
    *  the hold was dropped, and the card was never published. */
-  private def releaseExpired()(using LatestTitleYear): Set[String] = exclusively {
+  private def releaseExpired()(using LatestTitleYear): Set[FilmId] = exclusively {
     val now  = clock.millis()
     val rows = shareCardGate.expiredRows(now)
     rows.filter { row =>
-      movieRepository.findByIdChecked(models.FilmId(row)).fold(
+      movieRepository.findByIdChecked(row).fold(
         answered = whole => { projectRow(whole, ProjectTrigger.HoldRelease); false },
         absent   = { shareCardGate.dropHoldsNotProducedBy(row, Set.empty); false },   // gone: nothing to publish
         failed   = true)                                                              // unreadable: keep the hold
@@ -289,10 +294,10 @@ class ReadModelProjector private[readmodel] (
   }
 
   /** Test seam: the cards the first-publish gate is holding. */
-  private[readmodel] def heldCards: Set[String] = exclusively(shareCardGate.heldCards)
+  private[readmodel] def heldCards: Set[CardId] = exclusively(shareCardGate.heldCards)
 
   /** On the memo's `writer`. Remove one card and its screenings on the change-stream path. */
-  private def retireCard(cardId: String, reason: String): Unit = {
+  private def retireCard(cardId: CardId, reason: String): Unit = {
     cardStore.remove(cardId, audit = s"stream-$reason")
     metrics.recordCardRetired(reason)
   }
@@ -331,19 +336,19 @@ class ReadModelProjector private[readmodel] (
    *  minutes later re-projected every spent-slot row a second time — ~260 of them per PL
    *  worker start.
    *
-   *  `None` when nothing was projected -- the row is gone by the time it is read whole, or no
+   *  [[HealOutcome.NotProjected]] when nothing was projected -- the row is gone by the time it is read whole, or no
    *  longer ready; otherwise whether the absence was repaired. */
-  private def heal(id: models.FilmId, metadataHash: Int, absentCards: Seq[String], absentVenues: Seq[String])(using LatestTitleYear): Option[Boolean] = {
+  private def heal(id: models.FilmId, metadataHash: Int, absentCards: Seq[CardId], absentVenues: Seq[ScreeningId])(using LatestTitleYear): HealOutcome = {
     absentCards.foreach(cardStore.forget)
     absentVenues.foreach(cardStore.forgetScreening)
-    movieRepository.findById(id).flatMap { whole =>
+    movieRepository.findById(id).fold(HealOutcome.NotProjected) { whole =>
       projectRow(whole, ProjectTrigger.Heal)
       // Forgotten above, so remembered now only if this projection produced and wrote it.
-      val written  = (venue: String) => lastScreenings.holds(venue)
-      val repaired = absentCards.exists(lastMovie.contains) || absentVenues.exists(written)
+      val written  = (venue: ScreeningId) => lastScreenings.holds(venue)
+      val repaired = absentCards.count(lastMovie.contains) + absentVenues.count(written)
       val phantoms = absentVenues.filterNot(written).toSet
-      if (phantoms.nonEmpty) healedClean.update(id.value, (metadataHash, memo.phantomsOf(id.value, metadataHash) ++ phantoms))
-      Option.when(whole.readyToProject)(repaired)
+      if (phantoms.nonEmpty) healedClean.update(id, (metadataHash, memo.phantomsOf(id, metadataHash) ++ phantoms))
+      HealOutcome.of(whole, repaired)
     }
   }
 }

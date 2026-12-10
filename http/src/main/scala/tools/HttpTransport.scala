@@ -114,8 +114,8 @@ private[tools] final class HttpTransport(proxy: Option[ProxyConfig], tls: javax.
     withinDeadline(url, clientFor(url).sendAsync(request, HttpResponse.BodyHandlers.ofByteArray()))
       .exceptionallyCompose { failure =>
         val cause   = unwrap(failure)
-        val curable = HttpTransport.curableByNextAddress(cause, viaProxy = proxy.nonEmpty, tried)   // decide
-        if (addresses.retryNext(curable, request.uri().getHost, started)) {
+        val cure = HttpTransport.cureOf(cause, proxy, tried)   // decide
+        if (addresses.retryNext(cure, request.uri().getHost, started)) {
           logger.info(s"${RedactedUrl(url)}: connect to one of its host's addresses failed (${cause.getClass.getSimpleName}), trying the next")
           toNextAddress(request, tried + 1)
         } else CompletableFuture.failedFuture[HttpResponse[Array[Byte]]](cause)
@@ -133,7 +133,10 @@ private[tools] final class HttpTransport(proxy: Option[ProxyConfig], tls: javax.
     val deadline = exchangeDeadline(url)
     val bounded  = new CompletableFuture[A]
     exchange.whenComplete { (value, failure) =>
-      if (failure == null) bounded.complete(value) else bounded.completeExceptionally(unwrap(failure))
+      Option(failure) match {
+        case None         => bounded.complete(value)
+        case Some(thrown) => bounded.completeExceptionally(unwrap(thrown))
+      }
     }
     bounded.orTimeout(deadline.toMillis, TimeUnit.MILLISECONDS).exceptionallyCompose { failure =>
       unwrap(failure) match {
@@ -153,18 +156,19 @@ private[tools] final class HttpTransport(proxy: Option[ProxyConfig], tls: javax.
 }
 
 object HttpTransport {
-  /** Whether `failure` is a connect failure the next address may cure: no proxy (it resolves the host itself) and
+  /** Whether `failure` is a connect failure the next address may cure ([[ConnectCure.Curable]]): no proxy (it resolves the host itself) and
    *  fewer than [[AddressFailover.MostAddressesTried]] addresses tried so far. */
-  def curableByNextAddress(failure: Throwable, viaProxy: Boolean, tried: Int): Boolean = failure match {
-    case _: java.net.ConnectException | _: HttpConnectTimeoutException => !viaProxy && tried < AddressFailover.MostAddressesTried
-    case _ => false
+  def cureOf(failure: Throwable, proxy: Option[ProxyConfig], tried: Int): ConnectCure = failure match {
+    case _: java.net.ConnectException | _: HttpConnectTimeoutException =>
+      if (proxy.isEmpty && tried < AddressFailover.MostAddressesTried) ConnectCure.Curable else ConnectCure.Incurable
+    case _ => ConnectCure.Incurable
   }
 
   // Async failures come wrapped in `CompletionException`; unwrap so the
   // log line names the real cause (`HttpTimeoutException`, …) rather than
   // the framework wrapper.
   def unwrap(exception: Throwable): Throwable = exception match {
-    case ce: java.util.concurrent.CompletionException if ce.getCause != null => ce.getCause
+    case ce: java.util.concurrent.CompletionException => Option(ce.getCause).getOrElse(ce)
     case other => other
   }
 

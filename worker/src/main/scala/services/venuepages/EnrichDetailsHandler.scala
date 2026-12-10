@@ -91,7 +91,7 @@ class EnrichDetailsHandler(
     if (!schedule.isDue(key, now)) Skipped
     else enrichersByGroup.get(task.payload.getOrElse(EnrichDetailsTasks.GroupKey, "")) match {
       case None =>
-        logger.warn(s"No detail enricher for task $key; dropping.")
+        logger.error(s"No detail enricher for task $key; dropping.")
         Done
       case Some(enricher) => readPage(task, enricher, now)(using LatestTitleYear.at(now))
     }

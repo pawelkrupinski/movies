@@ -4,15 +4,15 @@ import models.{KinoKepa, Showtime}
 import org.scalatest.matchers.should.Matchers
 import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.PromKepaClient
 
 import java.time.LocalDateTime
 
-class PromKepaClientSpec extends AnyFlatSpec with Matchers {
+class PromKepaClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new PromKepaClient(new FakeHttpFetch("kino-kepa"))
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   "PromKepaClient.fetch" should "return 4 films and 5 showtimes" in {
     results.size shouldBe 4

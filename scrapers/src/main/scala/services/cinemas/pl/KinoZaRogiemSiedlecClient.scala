@@ -8,7 +8,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
-import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, SlotsToMovies}
+import services.cinemas.common.{PageDetails, FilmDetail, SlotsToMovies}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -38,25 +38,23 @@ import tools.{HttpFetch, HttpRead}
  * was the 1952 Zeman film to every catalogue; the venue's is Radek Beran's 2024 one.
  */
 class KinoZaRogiemSiedlecClient(
-  http:             HttpFetch,
+  protected val http:             HttpFetch,
   override val cinema: Cinema = KinoZaRogiemSiedlec,
   today:            => LocalDate
-) extends SingleSiteScraper with DetailEnricher {
+) extends SingleSiteScraper with PageDetails {
 
   import KinoZaRogiemSiedlecClient._
 
   override val detailGroup: String = "kzr-siedlec"
 
-  /** The product page's catalogue facts; None on a transient failure, a durable 404/410 escaping. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(parseDetail)
+  protected def detailParser: String => FilmDetail = parseDetail
 
   protected def siteUrl: String = RepertoireUrl
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val slots = fetchPages(http).flatMap(parsePage(_, today))
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.bookingUrl)) { (title, group, showtimes) =>
-      val head = group.head
+      val head = group.first
       CinemaMovie(
         movie     = Movie(title),
         cinema    = cinema,

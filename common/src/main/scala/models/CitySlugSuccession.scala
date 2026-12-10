@@ -11,14 +11,14 @@ private[models] object CitySlugSuccession {
    *  the three folded into a neighbour before that among them: `/antrim/` → the
    *  Lisburn area (Antrim's cluster), `/west-yorkshire/` → Leeds. A region whose
    *  slug is a page now (`/manchester/`, `/dudley/`) simply IS that town's page. */
-  lazy val ukSuccession: Map[String, String] = UkPages.retired
+  lazy val ukSuccession: Map[CitySlug, CitySlug] = CitySlug.table(UkPages.retired)
 
   /** A retired page's URLs → the page it redirects to: under its own name AND
    *  under its qualified name, which is the one it answered at while another
    *  country held its name (until 2026-10, when every country came to own its
    *  slugs) — both are published. Neither may be a live page's slug. */
-  private def succession(retired: Seq[(String, String, String)], live: Set[String]): Map[String, String] =
-    retired.flatMap { case (preferred, qualified, page) => Seq(preferred -> page, qualified -> page) }
+  private def succession(retired: Seq[(String, String, String)], live: Set[CitySlug]): Map[CitySlug, CitySlug] =
+    retired.flatMap { case (preferred, qualified, page) => Seq(CitySlug(preferred) -> CitySlug(page), CitySlug(qualified) -> CitySlug(page)) }
       .filter { case (from, to) => from != to && !live(from) }
       .toMap
 
@@ -28,7 +28,7 @@ private[models] object CitySlugSuccession {
    *  slug when Germany went from regions to towns (2026-10) among them: `/vechta/`
    *  → Cloppenburg (Vechta's cluster), `/itzehoe/` → Elmshorn. A region whose slug is a page now
    *  (`/koeln/`, `/freiburg/`) simply IS that town's page. */
-  lazy val germanSuccession: Map[String, String] =
+  lazy val germanSuccession: Map[CitySlug, CitySlug] =
     succession(GermanRosterData.retired, City.germanPages.map(_.slug).toSet)
 
   /** US pages that no longer exist → the page holding the town each was named
@@ -38,7 +38,7 @@ private[models] object CitySlugSuccession {
    *  → Philadelphia, `/inland-empire/` → Chino. A metro whose slug is a page now
    *  (`/los-angeles/`, `/springfield/`) simply IS that town's page. Plus
    *  [[FormerlyQualified]]'s US pages. */
-  lazy val usSuccession: Map[String, String] =
+  lazy val usSuccession: Map[CitySlug, CitySlug] =
     succession(UsRosterData.retired, City.usCities.map(_.slug).toSet) ++ FormerlyQualified.us
 
   /** The pages that answered at a slug qualified with their state or community
@@ -47,15 +47,15 @@ private[models] object CitySlugSuccession {
    *  at now. Ten US pages yielded to the UK, Germany and Spain; Spain's Toledo and
    *  Laredo yielded to the US. (The UK's qualified slugs never shipped.) */
   object FormerlyQualified {
-    val us: Map[String, String] = Map(
+    val us: Map[CitySlug, CitySlug] = CitySlug.table(Map(
       "birmingham-alabama" -> "birmingham", "bristol-tennessee" -> "bristol", "glasgow-kentucky" -> "glasgow",
       "kent-washington" -> "kent", "london-kentucky" -> "london", "manchester-new-hampshire" -> "manchester",
       "potsdam-new-york" -> "potsdam", "somerset-kentucky" -> "somerset", "stuttgart-arkansas" -> "stuttgart",
       "suffolk-virginia" -> "suffolk",
-    )
-    val es: Map[String, String] = Map("toledo-castilla-la-mancha" -> "toledo", "laredo-cantabria" -> "laredo")
+    ))
+    val es: Map[CitySlug, CitySlug] = CitySlug.table(Map("toledo-castilla-la-mancha" -> "toledo", "laredo-cantabria" -> "laredo"))
 
-    def of(country: Country): Map[String, String] = country match {
+    def of(country: Country): Map[CitySlug, CitySlug] = country match {
       case Country.UnitedStates => us
       case Country.Spain        => es
       case _                    => Map.empty
@@ -68,6 +68,6 @@ private[models] object CitySlugSuccession {
    *  Gijón, `/islas-baleares/` → Palma de Mallorca. A province whose slug is a
    *  town page now (`/madrid/`, `/barcelona/`) simply IS that town's page. Plus
    *  [[FormerlyQualified]]'s Spanish pages. */
-  lazy val spanishSuccession: Map[String, String] =
+  lazy val spanishSuccession: Map[CitySlug, CitySlug] =
     succession(SpanishRosterData.retired, City.spanishPages.map(_.slug).toSet) ++ FormerlyQualified.es
 }

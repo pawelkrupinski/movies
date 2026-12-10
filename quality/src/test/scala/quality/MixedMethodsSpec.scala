@@ -58,6 +58,12 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
     MixedMethods.of(measured, Nil, threshold = 3) shouldBe empty
   }
 
+  it should "be none for a site whose path only runs into a task it arms: the task's body is the effect, charged at its lambda, never twice" in {
+    val arming = Seq(site(5).copy(task = "through"), site(10).copy(task = "through"))
+    MixedMethods.of(measured, arming, threshold = 3) shouldBe empty
+    MixedMethods.of(measured, Seq(site(5).copy(task = "body")), threshold = 3).map(_.key) shouldBe Seq(s"$path:MixedRefresher.refresh")
+  }
+
   "a task handed to an executor" should "make a mixed row only through the IO in its lambda, charged once; a pure task and its hand-over none" in {
     val handed = "worker/src/main/scala/a/Handing.scala"
     val text =
@@ -91,6 +97,23 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
       s"worker\t1\t$path:MixedRefresher.each\t$path:8\t4\ta.Stamps#now -> java.time.Clock#instant (line 10)",
       s"worker\t2\t$path:MixedRefresher.refresh\t$path:4\t3\ta.Stamps#now -> java.time.Clock#instant (line 5)")
     MixedMethods.shortened("a -> b -> c -> d") shouldBe "a -> b -> ... -> d"
+  }
+
+  "the explanation" should "list a mixed method's sites, its decisions and the dispatch left out of its count, and each chain's reads with their frames" in {
+    val refresh = mixed.find(_.key.endsWith("MixedRefresher.refresh")).get
+    val chain = MixedMethods.ChainRoot("k", 2, Seq("k" -> site(5), "c" -> site(10)))
+    MixedMethods.explained(Seq(refresh), Seq(chain), Nil) shouldBe Seq(
+      s"mixed\t${refresh.key}\tsite\t$path:5\ta.Stamps#now -> java.time.Clock#instant\t",
+      s"mixed\t${refresh.key}\tdecision\t$path:6\tif", s"mixed\t${refresh.key}\tdecision\t$path:6\tif",
+      s"clock-reads\tk\tread\t$path:5\tk\t\ta.Stamps#now -> java.time.Clock#instant\t",
+      s"clock-reads\tk\tread\t$path:10\tc\t\ta.Stamps#now -> java.time.Clock#instant\t")
+  }
+
+  it should "name each read's frame in a chain: the callee's own read under the callee" in {
+    val found = MixedMethods.clockReadChains(QualityReport.measure(Seq(QualityReport.SourceFile(chainPath, chainSource))),
+      Seq(read("caller own", "caller"), read("caller calls", "caller", "a.Chains#callee -> java.time.Clock#instant"), read("callee own", "callee")))
+    found.map(r => r.key -> r.reads.map { case (frame, s) => frame -> s.line }) shouldBe
+      Seq(s"$chainPath:Chains.caller" -> Seq(s"$chainPath:Chains.callee" -> chainLine("callee own"), s"$chainPath:Chains.caller" -> chainLine("caller own")))
   }
 
   "a double clock read" should "be a method reading the wall clock on two lines, whatever its complexity; a duration's reads none" in {
@@ -249,6 +272,20 @@ class MixedMethodsSpec extends AnyFlatSpec with Matchers {
   "a repeated read" should "be one row at the root of a chain fetching one source twice; two different reads none" in {
     repeats(access("twice first", "twice", find), access("twice second", "twice", find)) shouldBe Seq(s"$repeatPath:Repeats.twice" -> 2)
     repeats(access("different find", "different", find), access("different list", "different", "a.MongoRepo#list")) shouldBe empty
+  }
+
+  it should "ignore a by-name wrapper's blocking marker: its five wrapped reads are no repeat, a true repeat inside it still is" in {
+    val wrapper = "a.Repeats#reading$1"
+    val marker = s"$wrapper -> a.Repeats#reading$$1$$$$anonfun$$1 -> scala.concurrent.package$$#blocking"
+    repeats(access("twice first", "twice", wrapper, marker), access("twice second", "twice", wrapper, marker)) shouldBe empty
+    repeats(access("twice first", "twice", find), access("twice second", "twice", find),
+      access("twice first", "twice", wrapper, marker), access("twice second", "twice", wrapper, marker)) shouldBe Seq(s"$repeatPath:Repeats.twice" -> 2)
+  }
+
+  it should "ignore a wait on a future: `Await.result` behind a helper named like a read is no read of a source" in {
+    val waiting = "a.Repeats#read$2"
+    val path = s"$waiting -> scala.concurrent.Await$$#result"
+    repeats(access("twice first", "twice", waiting, path), access("twice second", "twice", waiting, path)) shouldBe empty
   }
 
   /** The `twice` shapes' two reads of one entry, each reading `first` / `second` as its operands (`?`: not resolved). */

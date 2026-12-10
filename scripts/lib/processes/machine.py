@@ -14,6 +14,8 @@ signal and wait for processes only through it; their tests hand in fakes where t
   forward_signals(pid, signums)    the signals this process gets passed on to `pid`
   home() / working_directory()     the user's home / this process's current directory
   own_pid() / waited(proc, s)      this process's pid / whether a spawned command ended within s seconds
+  signals_into(signums)            a queue the signals this process gets are put on (a main loop reads them)
+  group_alive(pgid) / group_of(pid) / environments()   whether a process group has a member / a process's group / every readable process's environment (/proc)
   replace(argv)                    this process becomes the command (exec)
   spawn_group(argv, env, tty[, mask]) a command leading a process group of its own, handed the terminal (tool_bounded)
   piped(producer, consumer, how)   one command's stdout the next one's stdin (`a | b`): the consumer's status
@@ -24,7 +26,7 @@ from __future__ import annotations
 
 import errno
 import os
-import shutil
+import queue
 import signal
 import subprocess
 import time
@@ -150,6 +152,21 @@ class Ran:
     timeout: Optional[float] = None
 
 
+def appended_to(argv: Sequence[str], log: str, timeout: Optional[float] = None, cwd: Optional[str] = None,
+                env: Optional[MutableMapping[str, str]] = None) -> int:
+    """A command's status, its stdout and stderr appended to the file `log`; 124 past `timeout`, 127 when it cannot be run."""
+    with open(log, "ab") as sink:
+        return status(argv, cwd=cwd, env=env, out=sink, err=subprocess.STDOUT, timeout=timeout)
+
+
+def is_file(path: str) -> bool:
+    return os.path.isfile(path)
+
+
+def is_executable(path: str) -> bool:
+    return os.access(path, os.X_OK) and os.path.isfile(path)
+
+
 def run(argv: Sequence[str], how: Ran, text_in: Optional[str] = None) -> Tuple[int, str]:
     """(status, stdout when piped) of a command: 124 past its bound, 127 when it cannot be run."""
     try:
@@ -223,6 +240,14 @@ def send(pid: int, signum: int, group: bool = False) -> bool:
     return True
 
 
+def signals_into(signums: Sequence[int]) -> "queue.SimpleQueue[int]":
+    """A queue each of `signums` this process gets is put on, for its main loop to read: nothing runs in the handler but the put."""
+    received: "queue.SimpleQueue[int]" = queue.SimpleQueue()
+    for signum in signums:
+        signal.signal(signum, lambda got, _frame: received.put(got))
+    return received
+
+
 def forward_signals(pid: int, signums: Sequence[int]) -> None:
     """Each of `signums` this process gets is passed on to `pid` (a shell's `trap "kill -TERM $child" TERM INT HUP`)."""
     for signum in signums:
@@ -239,6 +264,10 @@ def working_directory() -> str:
 
 def own_pid() -> int:
     return os.getpid()
+
+
+def parent_pid() -> int:
+    return os.getppid()
 
 
 def waited(proc: "subprocess.Popen[bytes]", seconds: Optional[float]) -> bool:
@@ -258,6 +287,39 @@ def alive(pid: int) -> bool:
     except PermissionError:
         return True
     return True
+
+
+def group_of(pid: int) -> Optional[int]:
+    """The process group a process is in; None when there is no such process."""
+    try:
+        return os.getpgid(pid)
+    except OSError:
+        return None
+
+
+def group_alive(pgid: int) -> bool:
+    """Whether a process group still has a member."""
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def environments() -> Dict[int, bytes]:
+    """Every readable process's environment block (NUL-separated `NAME=value`s), off /proc: Linux only, nothing elsewhere."""
+    if not os.path.exists("/proc/self/environ"):
+        return {}
+    found: Dict[int, bytes] = {}
+    for name in os.listdir("/proc"):
+        try:
+            with open(f"/proc/{name}/environ", "rb") as block:
+                found[int(name)] = block.read()
+        except (OSError, ValueError):
+            continue  # gone since the listing, another user's, or no pid
+    return found
 
 
 def listing() -> List[Tuple[int, str, str]]:
@@ -296,6 +358,7 @@ def replace(argv: Sequence[str], cwd: Optional[str] = None) -> NoReturn:
 
 def on_path(program: str, path: str) -> Optional[str]:
     """Where `program` is found on the search path `path` (a PATH value), None when nowhere."""
+    import shutil  # here, not at the top: it costs 11 ms to load, which every tool importing this module (the git hooks, per commit) would pay
     return shutil.which(program, path=path)
 
 

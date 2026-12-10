@@ -1,6 +1,6 @@
 package services.identity
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.measures.ResolverDecision
 
 /** A family the size of a US wide release's: one film listed by ~3,000 venues under one page and title, one decision
@@ -18,10 +18,10 @@ object LargeIdentityFamily {
     val keys = venues.map(venue => ListingKey.Native(venue, Page, "Verity")).sorted(using ListingKey.ordering)
     StoredFamily(StoredFamily.idOf(keys), IdentityResolver.RegionFamily(
       listings  = keys.toSet,
-      decisions = Seq(ResolverDecision(keys, Some(1283515), 0.99, ResolverDecision.Basis.OwnMatch,
+      decisions = Seq(ResolverDecision(keys, Some(TmdbId(1283515)), 0.99, ResolverDecision.Basis.OwnMatch,
         Seq(s"'Verity' [2026] ×${keys.size}: own match 1283515 by venues.corroborating=${keys.size}"))()),
-      blockKeys = Set("verity"), queries = Set.empty, films = Set(1283515),
-      reads     = CorpusContext.Reads(Set("verity"), Set.empty, Set.empty, Set.empty, Set(1283515), Set.empty),
+      blockKeys = Set("verity"), queries = Set.empty, films = Set(TmdbId(1283515)),
+      reads     = CorpusContext.Reads(Set("verity"), Set.empty, Set.empty, Set.empty, Set(TmdbId(1283515)), Set.empty),
       nodeKeys  = keys.map(key => key -> Nodes(Math.floorMod(key.venue.hashCode, Nodes.size))).toMap), digest)
   }
 }

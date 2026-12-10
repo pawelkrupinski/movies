@@ -1,6 +1,6 @@
 package services.identity
 
-import models.{CacheKey, StringPool}
+import models.{CacheKey, StringPool, TmdbId}
 
 import services.identityprojection.{IdentityProjection, IdentityProjectionMetrics}
 
@@ -20,7 +20,7 @@ private[identity] final class ProjectionWorld(
   venues:            Seq[Cinema],
   clock:             Clock,
   resolve:           (() => Seq[Listing]) => Option[IdentityProjection.Resolved] = ProjectionWorld.unmatched,
-  details:           (MovieRecord, Int) => Option[MovieRecord] = (_, _) => None,
+  details:           (MovieRecord, TmdbId) => Option[MovieRecord] = (_, _) => None,
   listingsRead:      () => Unit = () => (),
   announceFails:     Boolean = false,
   val archive:       InMemoryScrapeArchiveRepository = new InMemoryScrapeArchiveRepository,
@@ -59,7 +59,7 @@ private[identity] final class ProjectionWorld(
   /** Every enrichment the cache re-asked, by film title, in order: what a write changed that a lookup reads. */
   val retriggered = scala.collection.mutable.ListBuffer.empty[(String, Set[services.movies.RetriggerKind])]
   val cache      = new CaffeineMovieCache(repository, normalizer = normalizer, clock = _root_.tools.SpecClock.Pinned,
-    retrigger = (key, _, kinds, _) => { retriggered += ((key.cleanTitle, kinds)); () })
+    retrigger = (key, _, kinds, _) => { retriggered += ((key.cleanTitle, kinds)); () }).bootHydrated()
   val intake     = new IdentityListingIntake(accepted, archive, new services.identity.ScrapeLanding(accepted, archive, new InMemoryScrapeGuardLedger, normalizer, 3, services.movies.ListingIntakeMetrics.noop), normalizer, clock)
   val announced  = scala.collection.mutable.ListBuffer.empty[CacheKey]
   /** Every venue whose rows the projection read back, showtimes and all, to build its slots. */
@@ -88,7 +88,7 @@ private[identity] final class ProjectionWorld(
     changedListings = () => { listingsRead(); intake.projectedChanged(venues) },
     resolve = resolve,
     cache = cache, filmIds = filmIds,
-    scoping = new services.identityprojection.ProjectionScoping(normalizer, pagesMoved),
+    scoping = new services.identityprojection.ProjectionScoping(normalizer, pagesMoved, unsettledSinceBoot),
     drafter = drafter,
     writer = new services.identityprojection.ProjectionWrite(cache, filmIds,
       (k, _) => { if (announceFails) throw new IllegalStateException(s"bus down for ${k.cleanTitle}"); announced += k; () },
@@ -99,10 +99,9 @@ private[identity] final class ProjectionWorld(
     takeReports = new services.identityprojection.ProjectionTakeReports(metrics, (_, _) => (),
       new TakeChangeLines(Country.Poland, settings.CommitSha("0e41a4812")),
       new services.tmdb.TakeHistory(history, _ => Nil, "0e41a4812"),
-      new TakeReversals(clock, seed = services.tmdb.TakeHistory.reversalsHeld(history, clock.millis())), logger),
+      { val now = clock.millis(); new TakeReversals(seed = TakeReversals.Seed(services.tmdb.TakeHistory.reversalsHeld(history, now), now)) }, logger),
     metrics = metrics, clock = clock,
     scopedBetweenWhole = scopedBetweenWhole,
-    unsettledSinceBoot = unsettledSinceBoot,
     suspects = (resolution, listings) => { suspected += ((resolution.decisions.size, listings.size)); () },
     // on the caller's thread: the specs read what a projection logs on their own thread (LogCapture.thisThread)
     runner = tools.DaemonExecutors.directExecutor())
@@ -126,5 +125,16 @@ private[identity] object ProjectionWorld {
   val unmatched: (() => Seq[Listing]) => Option[IdentityProjection.Resolved] = read => {
     val listings = read()
     Some(IdentityProjection.Resolved(IdentityResolver.resolve(listings, NoFilmLookups, normalizer, ResolveInputs.of(new InMemoryPinStore().all())), listings.map(_.key).toSet))
+  }
+
+  /** The unmatched resolve with each cluster's decision replaced by what `decide` makes of it (`read` the listings the projection read). */
+  def decidedBy(decide: (() => Seq[Listing], services.identity.measures.ResolverDecision) => services.identity.measures.ResolverDecision)
+      : (() => Seq[Listing]) => Option[IdentityProjection.Resolved] =
+    read => unmatched(read).map { r => r.copy(resolution = r.resolution.copy(decisions = r.resolution.decisions.map(decide(read, _)))) }
+
+  /** Every cluster matched to a film numbered from 500 by its place, on its own match. */
+  val numbered: (() => Seq[Listing]) => Option[IdentityProjection.Resolved] = read => unmatched(read).map { r =>
+    r.copy(resolution = r.resolution.copy(decisions = r.resolution.decisions.zipWithIndex.map { case (d, i) =>
+      services.identity.measures.ResolverDecision(d.members, Some(TmdbId(500 + i)), 0.9, services.identity.measures.ResolverDecision.Basis.OwnMatch, Nil)() }))
   }
 }

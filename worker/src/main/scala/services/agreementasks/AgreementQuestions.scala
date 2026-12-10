@@ -44,12 +44,17 @@ object AgreementQuestions {
       // an ask ahead of the agreement's own, its question already queued behind them: the queued task moved up to this
       // ask's place -- else it kept its place 7 days behind, and a listing the model's input gate held on it waited for an
       // idle queue (prod, 2026-11-06: held 1.6-2.8 h)
-      if (queued == services.tasks.EnqueueResult.Duplicate && claimAhead > -Behind)
-        queue.raise(key, now.minusMillis(claimAhead.toMillis))
+      raisedTo(queued, claimAhead, now).foreach(queue.raise(key, _))
       val result  = Enqueued.of(queued)
-      metrics.enqueued(labelOf(asked.head), result.added > 0)
+      asked.headOption.foreach(first => metrics.enqueued(labelOf(first), result.added > 0))
       sum + result
     }
+
+  /** Where an ask `claimAhead` of the agreement's own moves the task its enqueue `queued`: up to its own place when the
+   *  question was queued already (a duplicate) behind it; none for an ask claimed as far [[Behind]] as the queued one is,
+   *  or for a task the enqueue added itself. */
+  def raisedTo(queued: services.tasks.EnqueueResult, claimAhead: scala.concurrent.duration.FiniteDuration, now: Instant): Option[Instant] =
+    Option.when(queued == services.tasks.EnqueueResult.Duplicate && claimAhead > -Behind)(now.minusMillis(claimAhead.toMillis))
 
   /** The payload of the [[TaskType.AskQuestion]] task asking `questions`: their ids. */
   def payloadOf(questions: Seq[Question]): Map[String, String] = Map(QuestionsKey -> questions.flatMap(_.id).mkString(Separator))
@@ -78,14 +83,13 @@ object AgreementQuestions {
   def hostOf(failure: Throwable, requested: Option[String] = None): Option[String] = {
     def urlHost(url: String) = tools.UrlHost.of(url)
     def named(e: Throwable, depth: Int): Option[String] = e match {
-      case null                          => None
       case status: HttpStatusException   => urlHost(status.url)
       case open: CircuitOpenException    => Some(open.host)
       case body: UnexpectedBodyException => urlHost(body.url)
       case other                         =>
-        tools.RequestedHost.of(other).orElse(if (depth < 4) named(other.getCause, depth + 1) else None)
+        tools.RequestedHost.of(other).orElse(if (depth < 4) Option(other.getCause).flatMap(named(_, depth + 1)) else None)
     }
-    named(failure, 0).orElse(requested).map(_.toLowerCase(java.util.Locale.ROOT))
+    Option(failure).flatMap(named(_, 0)).orElse(requested).map(_.toLowerCase(java.util.Locale.ROOT))
   }
 
   /** What a question is counted under ([[AgreementQuestionMetrics]]): its family's label, else its kind's. */
@@ -111,17 +115,22 @@ object AgreementQuestions {
 
   /** `family`'s answer to `question` (`title|<text>`, `director|<name>`, `record|<id>`, `showing|<venue>`), asked of
    *  `source` and filed — saying whether the family answered or said there was nothing there. */
-  def file(store: FamilyAnswerStore, family: VoterFamily, source: FamilySource, question: String): String = {
-    var outcome = AgreementQuestionMetrics.Answered
-    def answer[A](read: => A, nothing: A): A =
-      try read catch { case e: HttpStatusException if NothingThere(e.code) => outcome = AgreementQuestionMetrics.Nothing; nothing }
+  def file(store: FamilyAnswerStore, family: VoterFamily, source: FamilySource, question: String): String =
     question.split("\\|", 2) match {
-      case Array("title", text)    => store.fileTitled(family, text, answer(source.titled(text), Nil))
-      case Array("director", name) => store.fileDirected(family, name, answer(source.directedBy(name), Nil))
-      case Array("record", id)     => store.fileRecord(family, id, answer(source.record(id), None))
-      case Array("showing", venue) => store.fileShowing(family, venue, answer(source.showing(venue), Nil))
+      case Array("title", text)    => filed(source.titled(text), Nil)(store.fileTitled(family, text, _))
+      case Array("director", name) => filed(source.directedBy(name), Nil)(store.fileDirected(family, name, _))
+      case Array("record", id)     => filed(source.record(id), None)(store.fileRecord(family, id, _))
+      case Array("showing", venue) => filed(source.showing(venue), Nil)(store.fileShowing(family, venue, _))
       case _                       => throw new IllegalArgumentException(s"no such question: $question")
     }
+
+  /** `read`'s answer filed by `store`, or `nothing` when the source says there is nothing there ([[NothingThere]]); which
+   *  of the two it was is what is reported. */
+  private def filed[A](read: => A, nothing: A)(store: A => Unit): String = {
+    val (answer, outcome) =
+      try (read, AgreementQuestionMetrics.Answered)
+      catch { case e: HttpStatusException if NothingThere(e.code) => (nothing, AgreementQuestionMetrics.Nothing) }
+    store(answer)
     outcome
   }
 }

@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.{ImdbId, TmdbId}
 import scala.collection.mutable
 
 import services.identity.{AnswerSource, IdentityLookups}
@@ -31,20 +32,20 @@ private[agreement] final class HeldLookups(held: HeldAnswers, via: Dependency.Vi
     answer
   }
   /** `id`'s record, release day and cast as held: what a decision reads of them, by name ([[film]], [[releaseDay]], [[cast]]). */
-  def record(id: Int): Answer[Option[Film]]                   = gapNoted(Record(via, id))
-  def dayOf(id: Int): Answer[Option[java.time.LocalDate]]     = noted(Release(via, id))
-  def castOf(id: Int): Answer[Option[Seq[String]]]            = noted(Cast(via, id))
+  def record(id: TmdbId): Answer[Option[Film]]                   = gapNoted(Record(via, id))
+  def dayOf(id: TmdbId): Answer[Option[java.time.LocalDate]]     = noted(Release(via, id))
+  def castOf(id: TmdbId): Answer[Option[Seq[String]]]            = noted(Cast(via, id))
 
   def hasDetail(listing: Listing): Boolean                    = held(HasPage(via, listing))
   def detail(listing: Listing): Answer[Option[DetailFacts]]   = gapNoted(Page(via, listing))
   def candidates(query: CandidateQuery): Answer[Seq[Hit]]     = gapNoted(Search(via, query))
-  def film(tmdbId: Int): Answer[Option[Film]]                 = record(tmdbId)
-  override def releaseDay(tmdbId: Int): Answer[Option[java.time.LocalDate]] = dayOf(tmdbId)
-  override def cast(tmdbId: Int): Answer[Option[Seq[String]]]                = castOf(tmdbId)
-  override def overview(tmdbId: Int): Answer[Option[ProseWords]]             = noted(Overview(via, tmdbId))
+  def film(tmdbId: TmdbId): Answer[Option[Film]]                 = record(tmdbId)
+  override def releaseDay(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] = dayOf(tmdbId)
+  override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]]                = castOf(tmdbId)
+  override def overview(tmdbId: TmdbId): Answer[Option[ProseWords]]             = noted(Overview(via, tmdbId))
 
   protected def presenceOf(listing: Listing): HeldAnswers.Key[?] = HasPage(via, listing)
-  protected def roundOf(queries: Iterable[CandidateQuery], films: Iterable[Int], details: Iterable[Listing]): Iterable[HeldAnswers.Key[?]] =
+  protected def roundOf(queries: Iterable[CandidateQuery], films: Iterable[TmdbId], details: Iterable[Listing]): Iterable[HeldAnswers.Key[?]] =
     details.map(Page(via, _)) ++ queries.map(Search(via, _)) ++ films.map(Record(via, _))
 
   /** TMDB's own vote on the no-match `decision`: the film it leans to, else the best-ranked candidate it weighed -- its
@@ -53,7 +54,7 @@ private[agreement] final class HeldLookups(held: HeldAnswers, via: Dependency.Vi
     decision.leaning.orElse(decision.candidate).map { vote =>
       val ids = SourceRecord.ofLeaning(vote)
       record(vote.film).answered.flatten.fold(ids)(film => SourceRecord(film,
-        ids.crossIds ++ IdentityMeasures.imdbId(film.imdbNumber).map("imdb" -> _)))
+        ids.crossIds ++ IdentityMeasures.imdbId(film.imdbNumber).map("imdb" -> _.value)))
     }
 }
 
@@ -78,7 +79,7 @@ private[agreement] object HeldLookups {
   }
   /** A film record's aspect, `id`'s: what the apply's TMDB reads track ([[TmdbReadTracking.record]]). */
   sealed trait RecordKey[A] extends NotedKey[A] {
-    def id: Int
+    def id: TmdbId
     final def question: Question = Question.FilmRecord(id)
   }
 
@@ -96,19 +97,19 @@ private[agreement] object HeldLookups {
     def question: Question        = Question.Candidate(query)
     def readFrom(lookups: IdentityLookups): Answer[Seq[Hit]] = lookups.candidates(query)
   }
-  final case class Record(via: Dependency.Via, id: Int) extends RecordKey[Option[Film]] {
+  final case class Record(via: Dependency.Via, id: TmdbId) extends RecordKey[Option[Film]] {
     def aspect: Dependency.Aspect = Dependency.Aspect.Answer
     def readFrom(lookups: IdentityLookups): Answer[Option[Film]] = lookups.film(id)
   }
-  final case class Release(via: Dependency.Via, id: Int) extends RecordKey[Option[java.time.LocalDate]] {
+  final case class Release(via: Dependency.Via, id: TmdbId) extends RecordKey[Option[java.time.LocalDate]] {
     def aspect: Dependency.Aspect = Dependency.Aspect.Release
     def readFrom(lookups: IdentityLookups): Answer[Option[java.time.LocalDate]] = lookups.releaseDay(id)
   }
-  final case class Cast(via: Dependency.Via, id: Int) extends RecordKey[Option[Seq[String]]] {
+  final case class Cast(via: Dependency.Via, id: TmdbId) extends RecordKey[Option[Seq[String]]] {
     def aspect: Dependency.Aspect = Dependency.Aspect.Cast
     def readFrom(lookups: IdentityLookups): Answer[Option[Seq[String]]] = lookups.cast(id)
   }
-  final case class Overview(via: Dependency.Via, id: Int) extends RecordKey[Option[ProseWords]] {
+  final case class Overview(via: Dependency.Via, id: TmdbId) extends RecordKey[Option[ProseWords]] {
     def aspect: Dependency.Aspect = Dependency.Aspect.Overview
     def readFrom(lookups: IdentityLookups): Answer[Option[ProseWords]] = lookups.overview(id)
   }
@@ -143,8 +144,8 @@ private[agreement] object HeldLookups {
     HeldAnswers.rounds(KeySource.read(source))(knownIn(_)(read))._1
 
   /** A round's lookups: the questions TMDB is asked, and the searches, records and finds of IMDb ids it reads. */
-  private[agreement] final case class Round(tmdb: AnswerSource.Questions, searches: Seq[CandidateQuery], records: Seq[Int],
-                                           finds: Seq[String] = Nil)
+  private[agreement] final case class Round(tmdb: AnswerSource.Questions, searches: Seq[CandidateQuery], records: Seq[TmdbId],
+                                           finds: Seq[ImdbId] = Nil)
   private[agreement] object Round {
     /** Is `key` a lookup or a find a round of lookups reads? */
     private def reads(key: HeldAnswers.Key[?]): Boolean = key match {

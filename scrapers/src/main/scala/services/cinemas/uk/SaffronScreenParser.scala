@@ -6,7 +6,8 @@ import java.time.format.DateTimeFormatter
 import models.*
 import org.jsoup.Jsoup
 import play.api.libs.json.*
-import services.cinemas.common.{AgeRating, BookedScreening, ScrapeHorizon, ScraperParse, SlotsToMovies}
+import services.cinemas.common.{AgeRating, BookedScreening, ScrapeHorizon, ScraperParse, SiteFilmId, SlotsToMovies}
+import tools.TimeValue
 
 /**
  * Pure reading of Saffron Screen's two WordPress REST collections (`saffronscreen.com/wp-json/wp/v2/screening` and `/film`,
@@ -22,7 +23,7 @@ import services.cinemas.common.{AgeRating, BookedScreening, ScrapeHorizon, Scrap
  */
 object SaffronScreenParser {
 
-  private final case class Slot(filmId: String, dateTime: LocalDateTime, booking: Option[String]) extends BookedScreening {
+  private final case class Slot(filmId: SiteFilmId, dateTime: LocalDateTime, booking: Option[String]) extends BookedScreening {
     override def format: List[String] = Nil
   }
 
@@ -35,11 +36,11 @@ object SaffronScreenParser {
   /** The venue's films with their screenings within the horizon of `today`, joined by `film_id`; a film nothing is on sale for is no listing. */
   def films(screenings: Seq[JsValue], films: Seq[JsValue], cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     require(screenings.nonEmpty && films.nonEmpty, "Saffron Screen's screening or film collection is empty — the site changed")
-    val catalogue = films.flatMap(film => text(film \ "film_id").map(_ -> film)).toMap
+    val catalogue = films.flatMap(film => text(film \ "film_id").map(id => SiteFilmId(id) -> film)).toMap
     val slots = for {
       screening <- screenings
-      id        <- text(screening \ "film_id").toSeq if catalogue.contains(id)
-      start     <- text(screening \ "time").flatMap(time => scala.util.Try(LocalDateTime.parse(time, TimeFormat)).toOption).toSeq
+      id        <- text(screening \ "film_id").map(SiteFilmId(_)).toSeq if catalogue.contains(id)
+      start     <- text(screening \ "time").flatMap(time => TimeValue.of(LocalDateTime.parse(time, TimeFormat))).toSeq
       if ScrapeHorizon.includes(today)(start.toLocalDate)
     } yield Slot(id, start, text(screening \ "booking_url"))
     SlotsToMovies.fold(slots, _.filmId, _.showtime)((id, _, showtimes) => movie(catalogue(id), showtimes, cinema))

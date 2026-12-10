@@ -2,7 +2,7 @@ package controllers
 
 import java.util.Locale
 
-import models.Country
+import models.{Country, TmdbId}
 import models.StoredMovieRecord
 import play.api.mvc.{Cookie, RequestHeader}
 import services.attempts.EnrichmentAttemptReader
@@ -50,7 +50,7 @@ final class DebugStack(
     ratingCadenceSnapshot.getOrElse(DebugSnapshot.readNow(mirrorFreshness)(ratingCadenceReader.all()))
 
   /** A film's per-source enrichment log, read from this stack's attempt and cadence stores ([[FilmAttemptReport]]). */
-  def attemptReport(tmdbId: Option[Int])(using scala.concurrent.ExecutionContext): Seq[SourceAttemptStatus] =
+  def attemptReport(tmdbId: Option[TmdbId])(using scala.concurrent.ExecutionContext): Seq[SourceAttemptStatus] =
     FilmAttemptReport.buildFrom(tmdbId, attemptReader, ratingCadenceReader)
 }
 
@@ -69,7 +69,7 @@ object DebugCorpusTable {
 }
 
 /** One read of the corpus, in the two shapes the debug pages use it. */
-final case class CorpusListing(table: DebugCorpusTable, titleByTmdb: Map[Int, String])
+final case class CorpusListing(table: DebugCorpusTable, titleByTmdb: Map[TmdbId, String])
 
 object CorpusListing {
   /** The listing of `movieRepository`, its showtimes stripped in-process ([[MovieListingReader.stripping]]): a store
@@ -82,7 +82,7 @@ object CorpusListing {
     val records = listing.findAllForListing()
     // The table is the global corpus; its only use for a city is the /movie fallback
     // link on a row with no live showtimes anywhere — the default city, as before.
-    CorpusListing(DebugCorpusTable.of(records, normalizer)(using models.City.all.head, latestYear),
+    CorpusListing(DebugCorpusTable.of(records, normalizer)(using models.Poznan, latestYear),
       records.flatMap(r => r.record.tmdbId.map(_ -> r.title)).toMap)
   }
 }
@@ -105,12 +105,12 @@ object CorpusListing {
 final class DebugCountries private (
   bootCountry: Country,
   stacks:      Map[Country, DebugStack],
-  devMode:     Boolean,
+  environment: play.api.Mode,
 ) {
   /** Whether the Dev-only same-origin switch is live: Dev mode AND more than one
    *  country wired. The debug navbar renders the `?country=` switcher only then;
    *  otherwise it keeps the prod cross-deployment links. */
-  val switchable: Boolean = devMode && stacks.sizeIs > 1
+  val switchable: Boolean = DevMode.enabled(environment) && stacks.sizeIs > 1
 
   /** The country this request's `/debug` view should read. Always the boot
    *  country when the switch is off. */
@@ -141,10 +141,10 @@ object DebugCountries {
   /** The single-country holder — prod and every controller test. One stack, no
    *  switching: a `?country=` param is ignored. */
   def single(bootStack: DebugStack): DebugCountries =
-    new DebugCountries(bootStack.country, Map(bootStack.country -> bootStack), devMode = false)
+    new DebugCountries(bootStack.country, Map(bootStack.country -> bootStack), play.api.Mode.Prod)
 
-  /** The boot stack plus any Dev-only extra per-country stacks. `devMode` gates
+  /** The boot stack plus any Dev-only extra per-country stacks. `environment` gates
    *  the switch; when false only the boot stack is ever selected. */
-  def of(bootStack: DebugStack, extras: Map[Country, DebugStack], devMode: Boolean): DebugCountries =
-    new DebugCountries(bootStack.country, extras + (bootStack.country -> bootStack), devMode)
+  def of(bootStack: DebugStack, extras: Map[Country, DebugStack], environment: play.api.Mode): DebugCountries =
+    new DebugCountries(bootStack.country, extras + (bootStack.country -> bootStack), environment)
 }

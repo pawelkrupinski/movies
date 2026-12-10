@@ -103,14 +103,14 @@ final class MongoIdentityHistory(db: MongoDatabase, ttlMismatches: tools.TtlInde
     tools.MongoTtlIndex.reconcile(coll, "at", IdentityHistory.Kept.toSeconds, "MongoIdentityHistory", ttlMismatches)
     Seq(Indexes.ascending("kind", "id", "at"), Indexes.ascending("kind", "at")).foreach { index =>
       scala.util.Try(Await.result(coll.createIndex(index).toFuture(), Timeout))
-        .failed.foreach(e => logger.warn(s"identity_history: index ${index.toBsonDocument} not made: $e"))
+        .failed.foreach(e => logger.error(s"identity_history: index ${index.toBsonDocument} not made: $e"))
     }
     coll
   }
 
   def append(entries: Seq[HistoryEntry]): Unit = if (entries.nonEmpty) {
     try { Await.result(indexed.insertMany(entries.map(e => Document(docOf(e))), InsertManyOptions().ordered(false)).toFuture(), Timeout); () }
-    catch { case scala.util.control.NonFatal(e) => logger.warn(s"identity_history: ${entries.size} entr(ies) not kept: $e") }
+    catch { case scala.util.control.NonFatal(e) => logger.error(s"identity_history: ${entries.size} entr(ies) not kept: $e") }
   }
 
   def since(kinds: Seq[String], from: Long): Seq[HistoryEntry] =

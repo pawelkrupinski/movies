@@ -112,7 +112,7 @@ function deps(events: string[], ran: Ran[], gradleExit = 0): ReleaseDeps & { asc
   };
 }
 
-const options = { dryRun: false, notes: notesFrom(new Map()), overwriteNotes: false };
+const options = { dryRun: false, force: false, notes: notesFrom(new Map()), overwriteNotes: false };
 
 describe("the decisions a release makes before it builds", () => {
   it("takes over a lock whose holder is gone or unreadable, never a live one", () => {

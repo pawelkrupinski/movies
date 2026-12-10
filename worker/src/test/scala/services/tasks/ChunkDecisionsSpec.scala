@@ -38,4 +38,10 @@ class ChunkDecisionsSpec extends AnyFlatSpec with Matchers {
     ChunkFanOut.eligibility(now, 0L, 3) shouldBe Seq(None, None, None)
     ChunkFanOut.eligibility(now, 1000L, 1) shouldBe Seq(None)
   }
+
+  it should "note the spread only when chunks are staggered" in {
+    ChunkFanOut.spreadNote(90000L, 4) shouldBe ", spread over 90s"
+    ChunkFanOut.spreadNote(0L, 4) shouldBe ""
+    ChunkFanOut.spreadNote(90000L, 1) shouldBe ""
+  }
 }

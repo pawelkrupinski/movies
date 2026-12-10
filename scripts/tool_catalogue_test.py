@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # script-test-reads: *.sh *.py scripts/* .github/workflows/* .github/actions/* .github/scripts/* infra/bin/* infra/nix/bin/* android/scripts/* ios/scripts/* tools/* CLAUDE.md .claude/skills/* docs/tools.md
 """tool_catalogue.py: every tool states its purpose, the catalogue is rendered from those lines and the repository's
-callers, and --check fails on a tool without one or a stale docs/tools.md -- here and on this repository."""
+callers, and --check fails on a tool without one or a stale docs/tools.md -- here; this repository's own page is held by the
+pre-push `catalogue` check, its purposes by the last test."""
 
 from __future__ import annotations
 
@@ -81,6 +82,14 @@ class CheckTest(cli_harness.ToolCase):
         self.scratch.write("scripts/new.sh", "#!/bin/bash\n# Purpose: A new tool.\n")
         self.assertIn("docs/tools.md is stale", " ".join(tc.problems(self.scratch.root)))
 
+    def test_the_purpose_problems_leave_out_a_stale_page_a_land_regenerates(self) -> None:
+        """A stale page is `agentctl land`'s to regenerate (scripts/land-before-queue), so a self-test over a tree must
+        not refuse it; a tool without a purpose is nobody's to regenerate and stays."""
+        self.assertIn("docs/tools.md is stale", " ".join(tc.problems(self.scratch.root)))
+        self.assertEqual(tc.purpose_problems(self.scratch.root), [])
+        self.scratch.write("scripts/bare.sh", "#!/bin/bash\necho\n")
+        self.assertEqual([p.split(":")[0] for p in tc.purpose_problems(self.scratch.root)], ["scripts/bare.sh"])
+
     def test_the_catalogue_names_a_tool_s_workflow_caller_how_it_runs_and_its_class(self) -> None:
         self.scratch.write(tc.MIGRATION_CLASSES, "# path\tclass\nscripts/tool.sh\tKEEP\n")
         row = [t for t in tc.catalogue(self.scratch.root) if t.path == "scripts/tool.sh"][0]
@@ -106,8 +115,10 @@ class AreaAndAgentctlTest(unittest.TestCase):
 
 
 class ThisRepositoryTest(unittest.TestCase):
-    def test_every_tool_here_has_a_purpose_and_docs_tools_md_is_current(self) -> None:
-        self.assertEqual(tc.problems(REPO), [])
+    def test_every_tool_here_has_a_purpose(self) -> None:
+        # not the page's currency: `agentctl land` regenerates a stale docs/tools.md after its rebase, and the pre-push
+        # `catalogue` check (scripts/tool_catalogue.py --check) holds it on a hand push and on land's own dry run
+        self.assertEqual(tc.purpose_problems(REPO), [])
 
 
 if __name__ == "__main__":

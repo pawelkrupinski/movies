@@ -1,5 +1,6 @@
 package tools
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -140,7 +141,7 @@ class FilmCoverageDiffSpec extends AnyFlatSpec with Matchers {
     import services.identity.TakeJudgements
     import services.identity.measures.{ResolverDecision, Resolution}
     val sława    = models.ListingKey.Published("Kino Sława", "Przemytnicy", None, Nil)
-    val taken    = ResolverDecision(Seq(sława), Some(581674), 0.99, ResolverDecision.Basis.OwnMatch, Nil)()
+    val taken    = ResolverDecision(Seq(sława), Some(TmdbId(581674)), 0.99, ResolverDecision.Basis.OwnMatch, Nil)()
     val resolved = Resolution(Seq(taken), 1, Map.empty, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
     val judged   = new TakeJudgements.Index(Seq(TakeJudgements.Judgement("pl", "*", "Przemytnicy", "tmdb:581674", right = false)))
     IdentityVerdict.of(TakeJudgements.withdraw(resolved, judged).decisions.head).cause shouldBe "withdrawn: a hand judgement calls it wrong"

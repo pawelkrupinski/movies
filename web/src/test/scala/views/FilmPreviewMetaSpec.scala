@@ -4,7 +4,7 @@ import controllers.FilmSchedules
 import testsupport.TestMessages.given
 
 import controllers.{CinemaShowtimes, FilmSchedule}
-import models.{Helios, London, Movie, MovieRecord, Poznan, Showtime, Source, SourceData, Tmdb}
+import models.{Helios, ImdbId, London, Movie, MovieRecord, Poznan, Showtime, Source, SourceData, Tmdb}
 import services.readmodel.TestReadModel
 import testsupport.TestMessages
 import org.scalatest.flatspec.AnyFlatSpec
@@ -33,7 +33,7 @@ class FilmPreviewMetaSpec extends AnyFlatSpec with Matchers {
       showings       = Seq(LocalDate.of(2026, 6, 4) -> Seq(CinemaShowtimes(Helios, Seq(
         Showtime(LocalDateTime.of(2026, 6, 4, 18, 0), Some("https://example.test/book"), Some("Sala 1"), List("2D"))
       )))),
-      record         = MovieRecord(imdbId = Some("tt1375666"), imdbRating = Some(8.8), rottenTomatoes = Some(87)))
+      record         = MovieRecord(imdbId = Some(ImdbId("tt1375666")), imdbRating = Some(8.8), rottenTomatoes = Some(87)))
 
   private def render(film: FilmSchedule, imageUrl: String = ogImageUrl): String =
     views.html.film(film, "https://kinowo.net/poznan/movie?title=Incepcja",

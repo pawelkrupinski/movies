@@ -179,7 +179,7 @@ class ThrottledHttpFetch(
             val pause = backoff(e.retryAfter, n)
             gate(host, pause)
             if (n >= maxAttempts) {
-              logger.warn(s"HTTP ${e.code} from $host — exhausted $maxAttempts attempts; propagating.")
+              logger.error(s"HTTP ${e.code} from $host — exhausted $maxAttempts attempts; propagating.")
               throw e
             }
             logger.warn(s"HTTP ${e.code} from $host — pausing all calls to it for ${pause.toMillis}ms " +
@@ -210,6 +210,9 @@ class ThrottledHttpFetch(
 
   // Async = cinema-scrape fan-out, not a rate-limited TMDB path — bypass the gate.
   override def getAsync(url: String): java.util.concurrent.CompletableFuture[String] = delegate.getAsync(url)
+
+  /** Where a note about a reply goes: the delegate, never through the gate (it is no request). */
+  protected def next(url: String): HttpFetch = delegate
 }
 
 /** One host's call tally between summaries. Mutable and thread-safe by design —

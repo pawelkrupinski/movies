@@ -1,10 +1,12 @@
 package clients.bfi
 
+import clients.tools.ListedFilms.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.OptionValues
 import clients.tools.{FakeHttpFetch, FixtureFile}
 import models.UkRoster
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.{BfiCinemasClient, BfiProgramme}
 
 import java.time.{LocalDate, LocalDateTime}
@@ -19,15 +21,14 @@ import tools.SpecTimeouts
  *  the client reads.
  *
  *  BFI Southbank never had a showtime from Flicks, its only source. */
-class BfiCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class BfiCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.ResultsByTitle {
 
   private val today   = LocalDate.of(2026, 10, 12)
   private val noon    = java.time.Instant.parse("2026-10-12T11:00:00Z")
   private def bfi(programme: BfiProgramme, venue: String, site: BfiCinemasClient.Site, on: LocalDate) =
     new BfiCinemasClient(programme, UkRoster(venue), site, () => noon, on)
   private def scrape(on: LocalDate) = bfi(new BfiProgramme(new FakeHttpFetch("bfi")), "BfiLondonSouthbank", BfiCinemasClient.Site.Southbank, on).fetch()
-  private val results = scrape(today)
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = scrape(today)
 
   "BfiCinemasClient.fetch" should "read the Southbank programme Flicks never listed off the BFI's cinemas site" in {
     results.size shouldBe 118
@@ -75,7 +76,7 @@ class BfiCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   it should "drop performances before today" in {
-    scrape(LocalDate.of(2026, 10, 24)).flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 10, 24)
+    scrape(LocalDate.of(2026, 10, 24)).firstDay shouldBe LocalDate.of(2026, 10, 24)
   }
 
   it should "read the film pages eight at a time, so the whole programme lands inside the 45s scrape ceiling" in {
@@ -163,7 +164,6 @@ class BfiCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
   it should "read the programme anew once it is older than its time to live, or for another day" in {
     val asked     = new java.util.concurrent.atomic.AtomicInteger
     val programme = new BfiProgramme(new FakeHttpFetch("bfi") { override def get(url: String): String = { asked.incrementAndGet(); super.get(url) } })
-    given services.cinemas.common.ListingLedger = services.cinemas.common.ListingLedger.Unread
     programme.read(noon, today)
     val once = asked.get
     programme.read(noon.plusSeconds(60), today)
@@ -200,6 +200,17 @@ class BfiCinemasClientSpec extends AnyFlatSpec with Matchers with OptionValues {
     // performance was dropped and the venue rode its Flicks fallback, which has no times (2026-11-10..18).
     BfiCinemasClient.performances(shows("screen-labelled-a-man-for-all-seasons"), LocalDate.of(2026, 11, 18), BfiCinemasClient.Site.Southbank).map(s => (s.dateTime, s.room)) shouldBe
       Seq(LocalDateTime.of(2026, 12, 19, 12, 0) -> Some("NFT1"))
+  }
+
+  it should "read an IMAX block whose only screen line is its venue's, as the site has drawn it since 2026-12" in {
+    // Captured 2026-12-08 (https://cinemas.bfi.org.uk/whats-on/dune-part-two): an IMAX block no longer carries a
+    // "BFI IMAX" line of its own, only "BFI IMAX, Waterloo"; reading only the former, the venue went white from its
+    // first scrape (2026-12-06..08).
+    BfiCinemasClient.performances(shows("imax-no-screen-line-dune-part-two"), LocalDate.of(2026, 12, 8), BfiCinemasClient.Site.Imax)
+      .map(s => (s.dateTime, s.room)) shouldBe Seq(
+        LocalDateTime.of(2026, 12, 11, 13, 30), LocalDateTime.of(2026, 12, 11, 20, 45), LocalDateTime.of(2026, 12, 12, 14, 45),
+        LocalDateTime.of(2026, 12, 12, 22, 0), LocalDateTime.of(2026, 12, 13, 20, 20), LocalDateTime.of(2026, 12, 14, 13, 30)
+      ).map(_ -> Some("BFI IMAX"))
   }
 
   it should "leave out the talks the site sells in the BFI Reuben Library" in {

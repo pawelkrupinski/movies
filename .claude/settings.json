@@ -34,6 +34,11 @@
         ]
       }
     ],
+    "SubagentStop": [
+      {
+        "hooks": [{ "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/handback_guard.py\"", "timeout": 10 }]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Bash",

@@ -1,42 +1,18 @@
-# Purpose: Weekly discovery of new UK cinemas on flicks.co.uk, wired into the catalog as a PR for a human to review
+# Purpose: Weekly discovery of UK cinemas on OpenStreetMap that we do not list, named in an owner-assigned issue
 name: Discover UK cinemas
 
-# Weekly discovery of NEW UK cinemas on flicks.co.uk, wired into the catalog as a
-# PR for a human to review.
+# Which UK cinemas does OpenStreetMap map that data/uk/venues.json does not hold?
+# scripts/discover-cinemas/discover.py answers over Geofabrik's extracts (its README: the matching, reviewed.tsv, how a
+# found cinema is wired). Until 2026-12-10 this job read flicks.co.uk's sitemap and opened a PR wiring what it found;
+# Flicks is retired (docs/scrape-source-policy.md) and a UK venue is now scraped off its own site, so it reports.
 #
-# Every UK venue is one row of data/uk/roster.json (its name, display and pill names,
-# Flicks slug and primary source), generated into the Scala by
-# data/uk/scripts/generate_roster.py. Flicks lists every cinema in
-# sitemap-cinemas.xml; scripts/discover-cinemas/discover.py diffs that against the
-# slugs we already wire (minus scripts/discover-cinemas/exclude.txt, the known-
-# defunct venues) and appends a row for each genuinely new venue, beside the
-# nearest already-wired UK venue. "Already wired" spans every row's `flicks` slug,
-# whether Flicks is the venue's primary or the fallback of its own-site client.
-#
-# Venues it can't wire safely — London (needs a manual area-group), name
-# collisions, no coordinates, or no sessions this week — are PARKED into the PR
-# body, never written as a row the generator would refuse. It also lists GONE venues (wired by us but
-# dropped from Flicks' sitemap) as retirement candidates; it never auto-deletes.
-#
-# A newly wired venue then needs its TOWN, or it is on no page: which page lists
-# a UK venue is generated from its town. So the same job tops up data/uk/venues.json
-# (`harvest_towns.py --sync`: only the venues the file lacks, a handful at most),
-# places the new towns on GeoNames (`geocode_towns.py`, which refuses a town it
-# cannot place — the run fails rather than guess), rebuilds the pages and
-# regenerates the Scala, the apps' city lists and their catalog seeds, in the same
-# PR as the wiring that needs it.
-#
-# On github.com, like scala-steward.yml, the PR is opened via the
-# "Kinowo Sync Bot" GitHub App (secrets SYNC_PR_APP_ID + SYNC_PR_APP_PRIVATE_KEY)
-# so Branch CI runs on it — a PR opened with the default GITHUB_TOKEN never fires
-# `pull_request`. A fixed branch means a rerun replaces the open PR; a week with no
-# new venues produces no diff and therefore no PR (the report still lands in the
-# run summary so retirement candidates stay visible).
+# A NEW CINEMA IS AN ALERT, NOT A RED RUN (exit 3, scripts/ci/alert-step.sh): one issue, closed by the next run that
+# finds every cinema listed or reviewed. An extract too thin to judge is red.
 
 on:
     workflow_dispatch:
 
-    # Monday 14:00 UTC — off on its own slot (06:xx is the daily Scala Steward's), after the 13:00 roster audit.
+    # Monday 14:00 UTC, after the 13:00 roster audit.
     schedule:
         - cron: '0 14 * * 1'
     # The external scheduler's run of a cron slot (infra/nix/files/scheduled_dispatch.py; GitHub's own
@@ -45,10 +21,7 @@ on:
         types: [scheduled-discover-cinemas]
 
 permissions:
-    contents: write
-    pull-requests: write
-    issues: write
-
+    contents: read
 
 env:
     # ci-runner's job image sets no locale where a hosted VM sets C.UTF-8 (SelfHostedRunnersSpec).
@@ -57,135 +30,43 @@ env:
 jobs:
     discover-cinemas:
         runs-on: ${{ vars.MOVIES_CI_RUNNERS == 'self-hosted' && 'movies-measure' || 'ubuntu-26.04' }}
-        timeout-minutes: 30
+        # The United Kingdom's extract is 2.3 GB, and took 20 minutes at Geofabrik's slowest (2026-12-10).
+        timeout-minutes: 60
+        outputs:
+            alert: ${{ steps.discover.outputs.alert }}
+            found: ${{ steps.discover.outputs.found }}
         steps:
-            # Short-lived installation token for the "Kinowo Sync Bot" GitHub App,
-            # so the PR fires `pull_request` and Branch CI runs on it. Same secrets
-            # as scala-steward.yml — see that file's header.
-            - uses: actions/create-github-app-token@v3
-              id: app-token
-              with:
-                  client-id: ${{ secrets.SYNC_PR_APP_ID }}
-                  private-key: ${{ secrets.SYNC_PR_APP_PRIVATE_KEY }}
-
-            # main's tip, not the triggering commit: a long run can see main gain a
-            # workflow change, and a branch built on the older commit would revert it
-            # (refused for the App). See BotPullRequestBranchSpec.
             - uses: actions/checkout@v5
-              with:
-                  ref: main
             # The job's measurements (machine, CPU, memory, GC, tests) for ci-timings and VictoriaLogs; never fails it.
             - uses: ./.github/actions/job-telemetry
               with:
                   phase: start
                   token: ${{ github.token }}
 
-            - uses: actions/setup-python@v5
-              with:
-                  python-version: '3.12'
+            - name: Self-test the discovery
+              run: python3 scripts/discover-cinemas/discover_test.py
 
-            # Guard the tool itself before trusting its edits.
-            - name: Unit-test the discovery tool
-              working-directory: scripts/discover-cinemas
-              run: python3 discover_test.py
+            - name: Install osmium
+              run: command -v osmium > /dev/null || scripts/ci/install-apt-package.sh osmium-tool
 
-            # Guard the town parser before trusting the towns it derives. Scores
-            # itself against the 87 UK venues whose recorded Cineworld fixture
-            # carries the chain's own city beside the address.
-            - name: Unit-test the town parser
-              run: python3 data/uk/scripts/harvest_towns_test.py
-
-            # Enumerate Flicks, diff, and splice new venues into the two source
-            # files (--apply). Stdlib only — no pip install. Writes the markdown
-            # report used for the PR body and the run summary.
-            - name: Discover + wire new cinemas
+            - name: Read the mapped cinemas
               run: |
-                  python3 scripts/discover-cinemas/discover.py --apply --report-path discovery-report.md
-                  cat discovery-report.md >> "$GITHUB_STEP_SUMMARY"
+                  mkdir -p "$RUNNER_TEMP/osm" && cd "$RUNNER_TEMP/osm"
+                  for region in united-kingdom isle-of-man guernsey-jersey; do
+                      curl -fsSL --retry 5 --retry-all-errors -o all.osm.pbf \
+                          "https://download.geofabrik.de/europe/$region-latest.osm.pbf"
+                      osmium tags-filter --overwrite -o cinemas.osm.pbf all.osm.pbf nwr/amenity=cinema
+                      osmium export -f geojsonseq -x print_record_separator=false --add-unique-id=type_id \
+                          -o "$region.geojsonseq" cinemas.osm.pbf
+                  done
+                  rm all.osm.pbf
 
-            # Give the venues it just wired their town. Incremental: --sync fetches
-            # only the ones venues.json does not already hold, forgets any that are
-            # no longer wired, and re-reads the display names it is keyed on (a
-            # rename in roster.json would otherwise orphan a row in silence). A
-            # week with no new venues fetches nothing and changes no file.
-            - name: Harvest towns for the newly wired venues
+            - name: Name the cinemas we do not list
+              id: discover
               run: |
-                  python3 data/uk/scripts/harvest_towns.py --sync
-                  python3 data/scripts/generate_venue_towns.py
-
-            # …and put them on pages. GeoNames' gazetteer is fetched for the run and
-            # never committed; towns.json is what the build reads.
-            - name: Place the new venues on pages
-              run: |
-                  mkdir -p "$RUNNER_TEMP/geonames"
-                  curl -fsSL --retry 5 --retry-all-errors https://download.geonames.org/export/dump/cities1000.zip \
-                      -o "$RUNNER_TEMP/geonames/cities1000.zip"
-                  unzip -oq "$RUNNER_TEMP/geonames/cities1000.zip" -d "$RUNNER_TEMP/geonames"
-                  python3 data/uk/scripts/geocode_towns.py "$RUNNER_TEMP/geonames/cities1000.txt"
-                  python3 data/uk/scripts/build_pages.py
-                  python3 data/uk/scripts/generate_roster.py
-
-            # Only compile when the discovery actually changed the wiring — a bad
-            # splice must fail the job here, BEFORE a broken PR is opened. Weeks
-            # with no new venues skip the (slow) compile entirely.
-            - name: Check for wiring changes
-              id: changed
-              run: |
-                  if git diff --quiet -- geodata/src/main/resources/generated data/uk; then
-                      echo "wired=false" >> "$GITHUB_OUTPUT"
-                  else
-                      echo "wired=true" >> "$GITHUB_OUTPUT"
-                  fi
-
-            # The JDK, sbt and the shared `sbt-target-` build cache (the action's default key).
-            - uses: ./.github/actions/setup-sbt-build
-              if: steps.changed.outputs.wired == 'true'
-
-            # Gate: the code must compile (common + worker) or the job fails and no PR
-            # is opened. The generated tables themselves load in CatalogSeedSpec below,
-            # which fails on a page naming a venue the roster lacks.
-            - name: Compile-gate the generated wiring
-              if: steps.changed.outputs.wired == 'true'
-              run: sbt "worker/compile"
-
-            # A new venue in a new town is a new page, so the apps' bundled catalog
-            # seeds move with it — and CatalogSeedSpec (with tree-unchanged.sh) would
-            # turn the PR red without them. The spec rewrites stale seeds and fails;
-            # the second run must pass on what it wrote.
-            - name: Regenerate the apps' catalog seeds
-              if: steps.changed.outputs.wired == 'true'
-              run: |
-                  sbt "web/Test/testOnly tools.CatalogSeedSpec" || sbt "web/Test/testOnly tools.CatalogSeedSpec"
-
-            # A fresh branch off main every run, never a force-push over a stale one --
-            # see .github/actions/drop-bot-branch.
-            - uses: ./.github/actions/drop-bot-branch
-              with:
-                  branch: chore/discover-cinemas
-                  token: ${{ steps.app-token.outputs.token || github.token }}
-
-            # Open (or replace) the PR with the newly wired venues. `add-paths` scopes
-            # the commit to the regenerated artefacts; the report is the body only (not
-            # committed). No diff ⇒ no PR.
-            - name: Open discovery PR
-              uses: peter-evans/create-pull-request@v6
-              with:
-                  token: ${{ steps.app-token.outputs.token }}
-                  branch: chore/discover-cinemas
-                  delete-branch: true
-                  add-paths: |
-                      data/uk/roster.json
-                      geodata/src/main/resources/generated
-                      data/uk/venues.json
-                      data/uk/towns.json
-                      data/uk/pages.json
-                      android/app/src/main/java/pl/kinowo/model/City.kt
-                      ios/Kinowo/Models/City.swift
-                      android/app/src/main/assets/catalog-seed.json
-                      ios/Kinowo/catalog-seed.json
-                  commit-message: 'chore: wire newly-discovered UK cinemas from Flicks'
-                  title: 'chore: wire newly-discovered UK cinemas'
-                  body-path: discovery-report.md
+                  scripts/ci/alert-step.sh 3 -- python3 scripts/discover-cinemas/discover.py \
+                      --report-path "$RUNNER_TEMP/discovery-report.md" "$RUNNER_TEMP"/osm/*.geojsonseq
+                  cat "$RUNNER_TEMP/discovery-report.md" >> "$GITHUB_STEP_SUMMARY"
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:
@@ -214,6 +95,8 @@ jobs:
             - uses: ./.github/actions/report-scheduled-run
               with:
                   failed: ${{ contains(needs.*.result, 'failure') }}
+                  alert: ${{ needs.discover-cinemas.outputs.alert }}
+                  found: ${{ needs.discover-cinemas.outputs.found }}
             - uses: ./.github/actions/job-telemetry
               if: ${{ !cancelled() }}
               with:

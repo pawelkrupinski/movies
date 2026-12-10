@@ -4,19 +4,19 @@ import models.{KinoBulgarska, Showtime}
 import clients.tools.FakeHttpFetch
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{DetailFetchOutcome, FilmDetail}
 import services.cinemas.pl.KinoBulgarskaClient
 
 import java.time.LocalDateTime
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-class KinoBulgarskaClientSpec extends AnyFlatSpec with Matchers {
+class KinoBulgarskaClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new KinoBulgarskaClient(new FakeHttpFetch("kino-bulgarska"), today = _root_.tools.SpecClock.PinnedDay)
   // casing is applied centrally now (TitleNormalizer.recase); apply it here so assertions read display titles
-  private val results = client.fetch()
+  protected val results = client.fetch()
     .map(cm => cm.copy(movie = cm.movie.copy(title = titleNormalizer.recase(cm.movie.title))))
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
 
   // ── Totals ────────────────────────────────────────────────────────────────
 

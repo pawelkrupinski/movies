@@ -103,7 +103,7 @@ object CoalescedTmdbDocuments {
     // Every request the batch took is answered whatever `run` throws: an interrupt (a shutdown) or a
     // fatal error fails them all, then goes on up the runner's own stack.
     private def runBatch(): Unit = {
-      val batch = Iterator.continually(queued.poll()).takeWhile(_ != null).take(maxBatch).toSeq
+      val batch = Iterator.continually(Option(queued.poll())).takeWhile(_.isDefined).flatten.take(maxBatch).toSeq
       if (batch.nonEmpty) {
         val outcomes = tools.AnyThrowable.rethrownAfter(
           try run(batch.map(_._1)) catch { case NonFatal(failed) => batch.map(_ => Failure(failed)) }

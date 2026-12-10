@@ -21,20 +21,20 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
   private def at(d: String): Showtime = Showtime(LocalDateTime.parse(d), bookingUrl = None)
 
   private val canonical = MovieRecord(
-    imdbId        = Some("tt1"),
+    imdbId        = Some(ImdbId("tt1")),
     imdbRating    = Some(8.0),
     metascore     = Some(75),
-    tmdbId        = Some(42),
+    tmdbId        = Some(TmdbId(42)),
     data = Map[Source, SourceData](
       Multikino -> slot("m.jpg").copy(title = Some("Foo"), releaseYear = Some(2024)),
       Tmdb      -> SourceData(originalTitle = Some("Canonical"))
     )
   )
   private val victim = MovieRecord(
-    imdbId        = Some("tt-stale"),
+    imdbId        = Some(ImdbId("tt-stale")),
     imdbRating    = Some(1.0),
     metascore     = None,
-    tmdbId        = Some(42),
+    tmdbId        = Some(TmdbId(42)),
     data = Map[Source, SourceData](
       Helios -> slot("h.jpg").copy(title = Some("Foo")),
       Tmdb   -> SourceData(originalTitle = Some("Stale"))
@@ -57,14 +57,14 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
   // enrichment field must fall back to the victim when the canonical lacks it.
   it should "fall back to the victim's enrichment fields when the canonical lacks them" in {
     val unratedBase = MovieRecord(
-      tmdbId = Some(42),
+      tmdbId = Some(TmdbId(42)),
       data = Map[Source, SourceData](Helios -> slot("h.jpg").copy(title = Some("Disclosure Day")))
     )
     val rated = MovieRecord(
-      imdbId = Some("tt15047880"), imdbRating = Some(6.8), metascore = Some(74),
+      imdbId = Some(ImdbId("tt15047880")), imdbRating = Some(6.8), metascore = Some(74),
       rottenTomatoes = Some(80), filmwebRating = Some(5.9),
       filmwebUrl = Some("fw"), metacriticUrl = Some("mc"), rottenTomatoesUrl = Some("rt"),
-      tmdbId = Some(42), wikidataId = Some("Q117736936"),
+      tmdbId = Some(TmdbId(42)), wikidataId = Some(WikidataId("Q117736936")),
       data = Map[Source, SourceData](Multikino -> slot("m.jpg").copy(title = Some("Dzień objawienia")))
     )
     val merged = MovieRecordMerge.union(unratedBase, rated)
@@ -269,18 +269,19 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
   private def chainSlot(genre: String, title: String) =
     SourceData(title = Some(title), genres = Seq(genre))
 
-  private def foldedGenres(first: SourceData, second: SourceData): Seq[String] =
+  /** The slot two rows of one film fold to, each holding its own under the chain. */
+  private def foldedSlot(first: SourceData, second: SourceData): SourceData =
     MovieRecordMerge.unionAll(Seq(
-      MovieRecord(tmdbId = Some(7), data = Map[Source, SourceData](CinemaCityChain -> first)),
-      MovieRecord(tmdbId = Some(7), data = Map[Source, SourceData](CinemaCityChain -> second))
-    )).data(CinemaCityChain).genres
+      MovieRecord(tmdbId = Some(TmdbId(7)), data = Map[Source, SourceData](CinemaCityChain -> first)),
+      MovieRecord(tmdbId = Some(TmdbId(7)), data = Map[Source, SourceData](CinemaCityChain -> second))
+    )).data(CinemaCityChain)
 
   private val horror   = chainSlot("Horror", "Backrooms. Bez wyjścia")
   private val thriller = chainSlot("Thriller", "Backrooms. Bez wyjścia - wersja rozszerzona")
 
   "two rows owning a slot under the same source" should
     "fold to the same slot whichever row the merge starts from" in {
-    foldedGenres(horror, thriller) shouldBe foldedGenres(thriller, horror)
+    foldedSlot(horror, thriller).genres shouldBe foldedSlot(thriller, horror).genres
   }
 
   it should "keep every field either side published, not just the starting row's" in {
@@ -293,11 +294,6 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
     }
   }
 
-  private def foldedSlot(first: SourceData, second: SourceData): SourceData =
-    MovieRecordMerge.unionAll(Seq(
-      MovieRecord(tmdbId = Some(7), data = Map[Source, SourceData](CinemaCityChain -> first)),
-      MovieRecord(tmdbId = Some(7), data = Map[Source, SourceData](CinemaCityChain -> second))
-    )).data(CinemaCityChain)
   // Found by the e2e re-scrape idempotency guard after the slots were settled across
   // all rows at once: a source held by ONE row was rebuilt through the slot merge,
   // whose showtime dedup re-sorts, so an identical re-scrape read as a changed slot
@@ -306,7 +302,7 @@ class MovieRecordMergeSpec extends AnyFlatSpec with Matchers {
     val later   = models.Showtime(java.time.LocalDateTime.of(2026, 9, 8, 21, 0), None)
     val earlier = models.Showtime(java.time.LocalDateTime.of(2026, 9, 8, 18, 0), None)
     val slot    = SourceData(title = Some("Diuna"), showtimes = Seq(later, earlier))
-    val row     = MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](Helios -> slot))
+    val row     = MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](Helios -> slot))
     val other   = MovieRecord(data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Diuna"))))
     MovieRecordMerge.unionAll(Seq(row, other)).data(Helios).showtimes shouldBe Seq(later, earlier)
     MovieRecordMerge.unionAll(Seq(row)).data(Helios) should be theSameInstanceAs slot

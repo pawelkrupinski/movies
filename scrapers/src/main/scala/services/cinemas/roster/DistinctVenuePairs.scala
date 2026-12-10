@@ -1,7 +1,6 @@
 package services.cinemas.roster
 
 import models.{Cinema, KinoMikro, MikroBronowice, UkRoster}
-import play.api.Logging
 
 /**
  * Pairs of roster venues that LOOK like one venue listed twice — by name (the offline roster
@@ -17,10 +16,10 @@ import play.api.Logging
  * programme alike. The session detector never flags such a pair — their sessions differ — so a new
  * entry is needed only for two venues that genuinely sell each other's sessions. Generated-roster venues
  * (Germany, Spain, the US) have no case object, so they are named by the display name they are
- * stored under — and a name a roster regeneration dropped is logged and skipped, never a failed
- * load.
+ * stored under — and a name a roster regeneration dropped is skipped (and said at boot, [[unresolvedNote]]), never a
+ * failed load.
  */
-object DistinctVenuePairs extends Logging {
+object DistinctVenuePairs {
   private val cased: Set[Set[Cinema]] = Set(
     Set(KinoMikro, MikroBronowice),   // Kino Mikro (Juliusza Lea) and its second screen in Bronowice
     // Merlin Cinemas, Helston and St Ives: admit-one merlinhelston vs merlinstives
@@ -78,10 +77,14 @@ object DistinctVenuePairs extends Logging {
   /** Names in [[byName]] the roster no longer holds — a regeneration renamed or dropped the
    *  venue. Their pairs are left out rather than failing the worker's load; the detector may
    *  then flag that pair again, and `CopiedFeedDetectorSpec` fails until the entry is fixed. */
-  private val resolved: (Set[Set[Cinema]], Seq[String]) = resolve(byName, Cinema.byDisplayName.get)
+  private val resolved: (Set[Set[Cinema]], Seq[String]) = resolve(byName, Cinema.byDisplayName.get(_))
   val unresolved: Seq[String] = resolved._2
-  if (unresolved.nonEmpty)
-    logger.warn(s"DistinctVenuePairs: ${unresolved.size} venue name(s) on no roster, their pairs ignored: ${unresolved.mkString(", ")}")
+
+  /** What to tell an operator of `names` on no roster (none when every name resolved): said at the worker's boot, when
+   *  [[CopiedFeedDetector.start]] arms the detector reading these pairs -- never while this object loads (CLAUDE.md, "No IO at
+   *  construction"). */
+  def unresolvedNote(names: Seq[String] = unresolved): Option[String] =
+    Option.when(names.nonEmpty)(s"DistinctVenuePairs: ${names.size} venue name(s) on no roster, their pairs ignored: ${names.mkString(", ")}")
 
   val all: Set[Set[Cinema]] = cased ++ resolved._1
 

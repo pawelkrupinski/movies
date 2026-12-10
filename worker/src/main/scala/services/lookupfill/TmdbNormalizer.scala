@@ -1,5 +1,6 @@
 package services.lookupfill
 
+import models.TmdbId
 import services.tmdb.{FailureHistory, TmdbKind, TmdbStore}
 import scala.util.control.NonFatal
 import scala.util.Try
@@ -9,7 +10,7 @@ import play.api.Logging
 import play.api.libs.json.{JsArray, JsObject, JsValue, Json}
 import services.identity.measures.*
 import services.identity.vocabulary.{PopularityBucket, ProseWords}
-import tools.{ForwardingHttpFetch, HttpFetch}
+import tools.{ForwardingHttpFetch, HttpFetch, HttpReply}
 
 /**
  * Each identity response, as it arrives, into [[TmdbStore]]'s normalized documents — read through
@@ -44,7 +45,7 @@ final class TmdbNormalizer(store: TmdbStore, bodies: tools.JsonBodies = new tool
    *  pending -- the record of the response that did answer, or `Known(None)` if neither did. A response held is never
    *  overwritten (the review of 082bc97ed: a good localized response was replaced by "absent" when only the English one
    *  kept failing). */
-  def recordAbsent(id: Int): Unit = {
+  def recordAbsent(id: TmdbId): Unit = {
     val held = store.get(TmdbKind.Film, Seq(id.toString)).get(id.toString)
     Partial.values.filterNot(p => held.exists(_.containsKey(p.field))).foreach(p => store.filmPartial(id, p, Json.obj("crew" -> JsArray())))
   }
@@ -96,18 +97,28 @@ object TmdbNormalizer {
  *  pipeline's and the fill's clients fetch is filed as the model reads it, and never kept raw. */
 final class NormalizingHttpFetch(underlying: HttpFetch, normalizer: TmdbNormalizer) extends ForwardingHttpFetch {
   /** What is not filed — bytes — passes straight through. */
+  protected def next(url: String): HttpFetch = underlying
   protected def around[T](url: String)(call: HttpFetch => T): T = call(underlying)
   override def get(url: String): String                              = filed(url)(underlying.get(url))
   override def get(url: String, headers: Map[String, String]): String = filed(url)(underlying.get(url, headers))
-  override def post(url: String, body: String, contentType: String): String = {
-    val outcome = Try(underlying.post(url, body, contentType))
-    normalizer.filedPost(url, body, outcome)
-    outcome.get
+  override def getReply(url: String, headers: Map[String, String]): HttpReply =
+    filedReply(url)(underlying.getReply(url, headers))
+  override def postReply(url: String, body: String, contentType: String): HttpReply =
+    filedPost(url, body)(underlying.postReply(url, body, contentType))
+  override def post(url: String, body: String, contentType: String): String =
+    filedPost(url, body)(HttpReply(underlying.post(url, body, contentType))).body
+
+  private def filed(url: String)(call: => String): String = filedReply(url)(HttpReply(call)).body
+
+  private def filedReply(url: String)(call: => HttpReply): HttpReply = {
+    val outcome = Try(call)
+    normalizer.filed("GET", url, outcome.map(_.body))
+    outcome.fold(throw _, identity)
   }
 
-  private def filed(url: String)(call: => String): String = {
+  private def filedPost(url: String, body: String)(call: => HttpReply): HttpReply = {
     val outcome = Try(call)
-    normalizer.filed("GET", url, outcome)
-    outcome.get
+    normalizer.filedPost(url, body, outcome.map(_.body))
+    outcome.fold(throw _, identity)
   }
 }

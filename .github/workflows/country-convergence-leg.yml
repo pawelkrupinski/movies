@@ -1273,6 +1273,18 @@ jobs:
                   if-no-files-found: ignore
                   retention-days: 7
 
+            # A resolve that died in HotSpot left its crash report and compiler-replay data beside its log
+            # (identity_jvm.crash_report_options), kept from every takes row: the A/A row uploads nothing else
+            # (Identity takes #768: takes-aa's resolve exited 134 and its report went with the runner).
+            - uses: actions/upload-artifact@v6
+              if: ${{ failure() && inputs.mode == 'hermetic' && (matrix.phase == 'takes' || matrix.phase == 'takes-aa') }}
+              with:
+                  overwrite: true
+                  name: jvm-crash-${{ inputs.code }}-${{ matrix.phase }}
+                  path: ${{ runner.temp }}/identity-takes/*.hs_err.log*
+                  if-no-files-found: ignore
+                  retention-days: 7
+
             # The capture this leg just spent an hour building back to the release it was restored from.
             #
             # ONE writing row, and the phase test is what makes it one. Both rows finish

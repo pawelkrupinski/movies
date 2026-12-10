@@ -97,14 +97,15 @@ object ScrapeListing {
    *  yearless "Sinn und Sinnlichkeit (OV)" represented its dated "(OmU)" print of Oakley's 2026
    *  film, and a slot naming no year could not be told from Ang Lee's film beside it. */
   def folded(group: Seq[CinemaMovie])(using LatestTitleYear): CinemaMovie =
-    if (group.lengthCompare(1) == 0) group.head
-    else {
-      val representative = MovieRecordMerge.slotRepresentative(group)
-      val dated = if (yearOf(representative).isDefined) representative else group.flatMap(yearOf).distinct match {
-        case Seq(year) => representative.copy(movie = representative.movie.copy(releaseYear = Some(year)))
-        case _         => representative
-      }
-      dated.copy(showtimes = MovieRecordMerge.dedupShowtimes(group.flatMap(_.showtimes)))
+    group match {
+      case Seq(only) => only
+      case _ =>
+        val representative = MovieRecordMerge.slotRepresentative(group)
+        val dated = if (yearOf(representative).isDefined) representative else group.flatMap(yearOf).distinct match {
+          case Seq(year) => representative.copy(movie = representative.movie.copy(releaseYear = Some(year)))
+          case _         => representative
+        }
+        dated.copy(showtimes = MovieRecordMerge.dedupShowtimes(group.flatMap(_.showtimes)))
     }
 
   /** The films a venue's same-title rows name, told apart only by what the venue itself

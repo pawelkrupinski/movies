@@ -1,5 +1,6 @@
 package services.identity.measures
 
+import models.TmdbId
 import services.identity.vocabulary.PosterHash
 import services.titles.TitleContainment
 import services.titles.billing.BillingPieces
@@ -58,7 +59,7 @@ object PosterEvidence {
 
   /** The film the venue posters vote for, with its distance: the one candidate any poster matches within [[VoteBits]],
    *  no poster vetoing it. `posters`: each venue poster's nearest distance to each candidate. */
-  def vote(posters: Seq[Map[Int, Option[Int]]]): Option[(Int, Int)] =
+  def vote(posters: Seq[Map[TmdbId, Option[Int]]]): Option[(TmdbId, Int)] =
     posters.flatMap(_.collect { case (film, Some(bits)) if bits <= VoteBits => film -> bits }).groupMapReduce(_._1)(_._2)(math.min).toSeq match {
       case Seq(only) if veto(Some(only._1), posters).isEmpty => Some(only)
       case _                                                 => None
@@ -66,7 +67,7 @@ object PosterEvidence {
 
   /** The candidate a venue poster names against the TMDB film `taken` (`None`: a film TMDB holds no record of), with its
    *  distance: one within [[VetoMatchBits]] of a poster `taken` stays beyond [[VetoBits]] of, or shows no poster at all. */
-  def veto(taken: Option[Int], posters: Seq[Map[Int, Option[Int]]]): Option[(Int, Int)] =
+  def veto(taken: Option[TmdbId], posters: Seq[Map[TmdbId, Option[Int]]]): Option[(TmdbId, Int)] =
     posters.flatMap { distances =>
       Option.when(taken.flatMap(distances.get).flatten.forall(_ > VetoBits))(())
         .flatMap(_ => distances.toSeq.collect { case (film, Some(bits)) if !taken.contains(film) && bits <= VetoMatchBits => film -> bits }

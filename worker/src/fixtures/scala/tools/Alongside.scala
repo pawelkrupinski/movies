@@ -2,11 +2,10 @@ package tools
 
 import scala.concurrent.duration.{Duration, FiniteDuration}
 import scala.concurrent.{Await, Promise}
-import scala.util.Try
 
 /**
  * Work a harness runs BESIDE its critical path rather than on it: a read or a sweep that depends on
- * nothing the path is doing, started on a daemon thread of its own and joined where its result is
+ * nothing the path is doing, started on a thread of its own and joined where its result is
  * first needed. A failure surfaces at the join, as it would have where the work used to run.
  *
  * On a dedicated thread, not the global pool: the work blocks on I/O for tens of seconds, which the
@@ -21,8 +20,8 @@ object Alongside {
 
   def start[A](label: String)(body: => A): Started[A] = {
     val result = Promise[A]()
-    // A named daemon thread per unit of beside-work is this adapter's contract (the label names it in a thread dump).
-    Thread.ofPlatform().daemon().name(label).start(() => { result.complete(Try(body)); () })
+    // A thread per unit of beside-work, named for the label in a thread dump (`label-0`).
+    OffThreadInit.start(label) { result.complete(AnyThrowable.captured(body).toTry); () }
     new Started(result)
   }
 

@@ -79,7 +79,7 @@ class SitemapBuilderSpec extends AnyFlatSpec with Matchers {
     // One build per country, because a sitemap is always single-country: the
     // controller feeds it `servingCountry.cities`, and each `<loc>` picks that
     // country's mount point up from its city.
-    val losAngeles = City.all.find(_.slug == "los-angeles").get
+    val losAngeles = City.all.find(_.slug == CitySlug("los-angeles")).get
     val Brand      = "https://showtimes.cc"
 
     val us = SitemapBuilder.build(Brand, Country.UnitedStates, Seq(losAngeles -> Nil))
@@ -175,8 +175,8 @@ class SitemapBuilderSpec extends AnyFlatSpec with Matchers {
     xml.linesIterator.find(_.contains(s"<loc>$Origin/wroclaw/</loc>")).get should include("<lastmod>2026-06-15</lastmod>")
   }
 
-  it should "omit the landing URL entirely when includeLanding is false" in {
-    val xml = SitemapBuilder.build(Origin, Country.Poland, entries, includeLanding = false)
+  it should "omit the landing URL entirely when the landing is omitted" in {
+    val xml = SitemapBuilder.build(Origin, Country.Poland, entries, landing = Landing.Omitted)
     xml should not include s"<loc>$Origin/</loc>"
     xml should include(s"<loc>$Origin/poznan/</loc>")
   }

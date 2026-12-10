@@ -38,8 +38,8 @@ object CatalogueSplits {
   private def splitsOf(id: CatalogueId, carrying: Seq[Take]): Seq[Split] = {
     val byFilm = carrying.groupBy(_.film)
     if (byFilm.sizeIs < 2) Nil
-    else byFilm.toSeq.sortBy { case (film, ts) => (-ts.size, film) }.map { case (film, ts) =>
-      Split(id, film, ts.head.record.title + ts.head.record.year.fold("")(y => s" ($y)"), ts,
+    else byFilm.toSeq.sortBy { case (film, ts) => (-ts.size, film) }.collect { case (film, ts @ (first +: _)) =>
+      Split(id, film, first.record.title + first.record.year.fold("")(y => s" ($y)"), ts,
         byFilm.removed(film).toSeq.map((f, o) => f -> o.size).sortBy { case (f, n) => (-n, f) })
     }
   }

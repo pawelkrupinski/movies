@@ -1,7 +1,6 @@
 package services.movies
 
-import models.TmdbAttempt
-import models.{MovieRecord, Source, SourceData}
+import models.{ImdbId, MovieRecord, Source, SourceData, TmdbAttempt, TmdbId, WikidataId}
 
 /**
  * Field-level diff between two `MovieRecord` snapshots — the minimal set of
@@ -23,16 +22,16 @@ import models.{MovieRecord, Source, SourceData}
  * land in the wire update.
  */
 final case class MovieRecordPatch(
-  imdbId:            FieldUpdate[String]                    = FieldUpdate.NoChange,
+  imdbId:            FieldUpdate[ImdbId]                    = FieldUpdate.NoChange,
   imdbRating:        FieldUpdate[Double]                    = FieldUpdate.NoChange,
   metascore:         FieldUpdate[Int]                       = FieldUpdate.NoChange,
   filmwebUrl:        FieldUpdate[String]                    = FieldUpdate.NoChange,
   filmwebRating:     FieldUpdate[Double]                    = FieldUpdate.NoChange,
   rottenTomatoes:    FieldUpdate[Int]                       = FieldUpdate.NoChange,
-  tmdbId:            FieldUpdate[Int]                       = FieldUpdate.NoChange,
+  tmdbId:            FieldUpdate[TmdbId]                    = FieldUpdate.NoChange,
   tmdbBasis:         FieldUpdate[String]                    = FieldUpdate.NoChange,
   tmdbProvisional:   FieldUpdate[Boolean]                   = FieldUpdate.NoChange,
-  wikidataId:        FieldUpdate[String]                    = FieldUpdate.NoChange,
+  wikidataId:        FieldUpdate[WikidataId]                = FieldUpdate.NoChange,
   metacriticUrl:     FieldUpdate[String]                    = FieldUpdate.NoChange,
   rottenTomatoesUrl: FieldUpdate[String]                    = FieldUpdate.NoChange,
   searchTitle:       FieldUpdate[String]                    = FieldUpdate.NoChange,
@@ -52,6 +51,13 @@ final case class MovieRecordPatch(
         tmdbProvisional, wikidataId, metacriticUrl, rottenTomatoesUrl, searchTitle, tmdbAttempt, metacriticShellSeenAt,
         retainedSynopses)
       .forall(_ == FieldUpdate.NoChange) && data.isEmpty
+
+  /** A field that is never absent in the record (a flag, a map): the update's value, `absent` for an unset, `existing` untouched. */
+  private def replaced[A](u: FieldUpdate[A], existing: A, absent: A): A = u match {
+    case FieldUpdate.SetTo(v)  => v
+    case FieldUpdate.Unset     => absent
+    case FieldUpdate.NoChange  => existing
+  }
 
   /** Apply the patch to `current`, returning a new `MovieRecord` with the
    *  changed fields overwritten and everything else preserved. Used by
@@ -77,18 +83,14 @@ final case class MovieRecordPatch(
       rottenTomatoes    = merge(rottenTomatoes,    current.rottenTomatoes),
       tmdbId            = merge(tmdbId,            current.tmdbId),
       tmdbBasis         = merge(tmdbBasis,         current.tmdbBasis),
-      tmdbProvisional   = merge(tmdbProvisional,   current.tmdbProvisional),
+      tmdbProvisional   = replaced(tmdbProvisional, current.tmdbProvisional, absent = false),
       wikidataId        = merge(wikidataId,        current.wikidataId),
       metacriticUrl     = merge(metacriticUrl,     current.metacriticUrl),
       rottenTomatoesUrl = merge(rottenTomatoesUrl, current.rottenTomatoesUrl),
       searchTitle       = merge(searchTitle,       current.searchTitle),
       tmdbAttempt       = merge(tmdbAttempt,       current.tmdbAttempt),
       metacriticShellSeenAt = merge(metacriticShellSeenAt, current.metacriticShellSeenAt),
-      retainedSynopses  = retainedSynopses match {
-                            case FieldUpdate.SetTo(v) => v
-                            case FieldUpdate.Unset    => Map.empty
-                            case FieldUpdate.NoChange => current.retainedSynopses
-                          },
+      retainedSynopses  = replaced(retainedSynopses, current.retainedSynopses, absent = Map.empty),
       data              = mergedData
     )
   }
@@ -107,7 +109,7 @@ object MovieRecordPatch {
       rottenTomatoes    = diffOpt(before.rottenTomatoes,    after.rottenTomatoes),
       tmdbId            = diffOpt(before.tmdbId,            after.tmdbId),
       tmdbBasis         = diffOpt(before.tmdbBasis,         after.tmdbBasis),
-      tmdbProvisional   = diffOpt(before.tmdbProvisional,   after.tmdbProvisional),
+      tmdbProvisional   = diffFlag(before.tmdbProvisional,   after.tmdbProvisional),
       wikidataId        = diffOpt(before.wikidataId,        after.wikidataId),
       metacriticUrl     = diffOpt(before.metacriticUrl,     after.metacriticUrl),
       rottenTomatoesUrl = diffOpt(before.rottenTomatoesUrl, after.rottenTomatoesUrl),
@@ -124,6 +126,12 @@ object MovieRecordPatch {
     if (before == after) FieldUpdate.NoChange
     else if (after.isEmpty) FieldUpdate.Unset
     else FieldUpdate.SetTo(after)
+
+  /** A flag's absence is false (`fromDomain` omits it), so clearing it is an `$unset`, like [[diffMap]]'s empty map. */
+  private def diffFlag(before: Boolean, after: Boolean): FieldUpdate[Boolean] =
+    if (before == after) FieldUpdate.NoChange
+    else if (after) FieldUpdate.SetTo(true)
+    else FieldUpdate.Unset
 
   private def diffOpt[A](before: Option[A], after: Option[A]): FieldUpdate[A] =
     if (before == after) FieldUpdate.NoChange

@@ -13,6 +13,8 @@ import tools.{HttpFetch, HttpRead}
  * flicks.co.uk, this venue's only source until now, is retired. A failure throws, the scrape fails and the venue keeps its last
  * listing.
  */
+// Kept duplication group (LewesDepotClient | TaposProgrammeClient): the clone is the 5-line constructor header (source, origin, venue,
+// clock) that about 48 OriginSiteClient subclasses share; removing it is one data-driven client, a redesign of its own.
 class LewesDepotClient(
   source: HttpFetch,
   origin: String,

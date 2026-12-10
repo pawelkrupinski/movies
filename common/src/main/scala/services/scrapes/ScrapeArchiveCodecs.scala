@@ -162,5 +162,5 @@ object ScrapeArchiveCodecs extends PersistedCodecs {
   /** [[registry]] reading every film WITHOUT its showtimes (`Nil`, their digest kept): for a read that projects
    *  `films.showtimes` out on the server, and wants a venue's listing, not its screenings. */
   val leanRegistry: CodecRegistry =
-    fromRegistries(fromCodecs(new StreamingArchivedFilmCodec(registry.get(classOf[Movie]), withShowtimes = false)), registry)
+    fromRegistries(fromCodecs(new StreamingArchivedFilmCodec(registry.get(classOf[Movie]), models.ShowtimeReading.Skipped)), registry)
 }

@@ -16,33 +16,29 @@ import services.titles.TitleNormalizer
  * ([[RatingSiteFilms]]) only when a row needs its page found.
  */
 final class RottenTomatoesRatings(
-  films:      RatingSiteFilms,
+  protected val films: RatingSiteFilms,
   rt:         RottenTomatoesClient,
   normalizer: TitleNormalizer,
   // Caches the RT url discovery keyed by (title, fallback, year), so the same
   // film's slug probe runs once for 24h. Passthrough by default (tests).
   rtLinkCache: ResolutionCache = ResolutionCache.passthrough
-) extends SiteRatings.Site[Int] {
+) extends SiteRatings.TmdbSearchedSite[Int] {
 
   val name      = "RT"
   val walkLabel = "RT refresh"
 
-  def find(key: CacheKey, row: MovieRecord)(using LatestTitleYear): Option[Found[Int]] = {
-    val film = films.of(key, row)
-    film.tmdbTitles.fold(findWithoutTmdb(film)) { titles =>
-      // Cache the whole slug-probe chain keyed by the primary identity, so a cache hit skips the RT HTTP probes
-      // entirely. One attempt across all the candidate titles rather than one each: same ladder, same order, but the
-      // titles share a fetch memo so a slug an earlier title already probed isn't probed again ("The Sting" and
-      // "Sting" both end at /m/sting).
-      rtLinkCache.getOrResolve(ResolutionKeys.rt(titles.linkTitle, titles.fallback, titles.year, normalizer)) {
-        rt.urlForAny(titles.candidates, titles.fallback, titles.year, film.probeDirectors)
-      }.map(Found.Link(_))
-    }
-  }
+  // Cache the whole slug-probe chain keyed by the primary identity, so a cache hit skips the RT HTTP probes
+  // entirely. One attempt across all the candidate titles rather than one each: same ladder, same order, but the
+  // titles share a fetch memo so a slug an earlier title already probed isn't probed again ("The Sting" and
+  // "Sting" both end at /m/sting).
+  protected def findWithTmdb(film: RatingSiteFilms.Film, titles: RatingSiteTitles): Option[Found[Int]] =
+    rtLinkCache.getOrResolve(ResolutionKeys.rt(titles.linkTitle, titles.fallback, titles.year, normalizer)) {
+      rt.urlForAny(titles.candidates, titles.fallback, titles.year, film.probeDirectors)
+    }.map(Found.Link(_))
 
   // A film TMDB has no record of: searched under its stripped cinema titles and taken only when
   // the page positively agrees with what the cinemas publish (`TmdbLessRatingLinks`).
-  private def findWithoutTmdb(film: RatingSiteFilms.Film): Option[Found[Int]] =
+  protected def findWithoutTmdb(film: RatingSiteFilms.Film): Option[Found[Int]] =
     film.withoutTmdb(rt.urlForAny(_, None, _, _))(url =>
       Option.when(rt.pageFor(url).exists(page => film.corroboratedBy(page.year, page.directors)))(
         Found.Link(url, how = " without TMDB")))

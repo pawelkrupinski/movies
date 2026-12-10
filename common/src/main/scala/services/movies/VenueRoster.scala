@@ -1,6 +1,6 @@
 package services.movies
 
-import models.{Cinema, CinemaShowing, Country, Source}
+import models.{Cinema, CinemaShowing, Country, FilmId, Source}
 import play.api.Logger
 
 /**
@@ -34,7 +34,7 @@ sealed trait VenueRoster {
   /** The payload a film-wide `replaceFilm` may write: every admitted row as given, every
    *  refused row that is already `stored` kept exactly as stored (see the class doc), and
    *  every refused row that is not stored dropped. Refusals are logged. */
-  def writable[A](store: String, filmId: String, stored: Map[String, A], payload: Map[String, A]): Map[String, A] = {
+  def writable[A](store: String, filmId: FilmId, stored: Map[String, A], payload: Map[String, A]): Map[String, A] = {
     val (admitted, refused) = payload.partition { case (k, _) => admits(k) }
     if (refused.isEmpty) payload
     else {
@@ -44,11 +44,11 @@ sealed trait VenueRoster {
   }
 
   /** Whether a single-row write under `slotKey` may go ahead; a refusal is logged. */
-  def admitsWrite(store: String, filmId: String, slotKey: String): Boolean =
+  def admitsWrite(store: String, filmId: FilmId, slotKey: String): Boolean =
     admits(slotKey) || { warnRefused(store, filmId, Set(slotKey)); false }
 
-  private def warnRefused(store: String, filmId: String, slotKeys: Set[String]): Unit =
-    VenueRoster.logger.warn(s"[$store] refused to write $filmId under venue(s) outside this country's roster: " +
+  private def warnRefused(store: String, filmId: FilmId, slotKeys: Set[String]): Unit =
+    VenueRoster.logger.error(s"[$store] refused to write $filmId under venue(s) outside this country's roster: " +
       slotKeys.toSeq.map(venueOf).distinct.sorted.mkString(", "))
 }
 

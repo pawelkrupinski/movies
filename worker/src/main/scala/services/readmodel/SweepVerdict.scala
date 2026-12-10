@@ -1,5 +1,7 @@
 package services.readmodel
 
+import models.FilmId
+
 /** THE SWEEP'S VERDICT: which of a prune sweep's heals, content rewrites and unlisted-venue prunes were MISSES of the
  *  change stream, and which it merely had in flight. It hears, holding the projection, each row the stream applies
  *  while a sweep runs ([[SweptProjection.Listener]]) -- which the sweep's prune then leaves to the stream (`stirred`)
@@ -15,21 +17,21 @@ private[readmodel] final class SweepVerdict(projection: SweptProjection, awaitSt
 
   // The rows the change stream applied or deleted since the running prune sweep started, `None`
   // outside one: what tells a heal the stream would have made anyway from a miss (`verdictOnSweep`).
-  private var appliedSinceSweep: Option[scala.collection.mutable.Set[String]] = None
+  private var appliedSinceSweep: Option[scala.collection.mutable.Set[FilmId]] = None
   // The rows the running sweep's content check rewrote, held for the same verdict as its heals:
   // only a row the stream does not then apply itself drifted (`verdictOnSweep`).
   private val sweepDrift = scala.collection.mutable.Buffer.empty[RowDrift]
 
   /** On the projection's writer. The change stream applied (or deleted) `rowId`: a heal or a
    *  rewrite of it by the running sweep was in flight, not missed (`verdictOnSweep`). */
-  def noteApplied(rowId: String): Unit = appliedSinceSweep.foreach(_ += rowId)
+  def noteApplied(rowId: FilmId): Unit = appliedSinceSweep.foreach(_ += rowId)
 
   /** On the projection's writer. The content check rewrote a row that disagreed with its
    *  source: a drift candidate for the sweep's verdict. */
   def noteDrift(row: RowDrift): Unit = sweepDrift += row
 
   /** On the projection's writer. Whether the stream applied (or deleted) `rowId` since the running prune sweep began. */
-  def stirred(rowId: String): Boolean = appliedSinceSweep.exists(_(rowId))
+  def stirred(rowId: FilmId): Boolean = appliedSinceSweep.exists(_(rowId))
 
   /** On the projection's writer. A prune sweep starts: hear from now on what the stream applies. */
   def begin(): Unit = { appliedSinceSweep = Some(scala.collection.mutable.Set.empty); sweepDrift.clear() }
@@ -61,16 +63,16 @@ private[readmodel] final class SweepVerdict(projection: SweptProjection, awaitSt
    *  And so do its prunes of unlisted venues: 294 of the 321 rows pruned 2026-11-15..18 came within
    *  five minutes of their venue's refresh, all in the three debounced countries, each WARNed as "a
    *  removal the change stream did not apply" for a stream about to apply it. */
-  def verdictOnSweep(healed: Seq[String], rewritten: Seq[RowDrift], prunedUnlisted: Seq[ScreeningRef]): Unit = {
+  def verdictOnSweep(healed: Seq[FilmId], rewritten: Seq[RowDrift], prunedUnlisted: Seq[ScreeningRef]): Unit = {
     if (healed.nonEmpty || rewritten.nonEmpty || prunedUnlisted.nonEmpty) awaitStreamApplied()
-    val applied = projection.exclusively { val rows = appliedSinceSweep.fold(Set.empty[String])(_.toSet); appliedSinceSweep = None; rows }
+    val applied = projection.exclusively { val rows = appliedSinceSweep.fold(Set.empty[FilmId])(_.toSet); appliedSinceSweep = None; rows }
     val (raced, drifted) = rewritten.partition(row => applied(row.rowId))
     if (raced.nonEmpty)
       logger.info(s"read-model content check: rewrote ${raced.size} row(s) the change stream had in flight and then " +
         s"applied itself — not drift: ${ReadModelSweeper.idsForLog(raced.map(_.rowId))}.")
     drifted.foreach { row =>
       row.causes.foreach { case (cause, documents) => metrics.recordDrift(cause, documents) }
-      logger.warn(s"read-model content check: row ${row.rowId} had drifted from its source — ${row.detail}.")
+      logger.error(s"read-model content check: row ${row.rowId} had drifted from its source — ${row.detail}.")
     }
     reportUnlisted(ReconcileKind.Prune, prunedUnlisted, applied)
     val (inFlight, missed) = healed.partition(applied)
@@ -87,14 +89,14 @@ private[readmodel] final class SweepVerdict(projection: SweptProjection, awaitSt
   /** The unlisted venue rows a sweep pruned that the change stream did NOT apply itself once the
    *  sweep let go — `applied`, the rows it did — metered and named as missed removals. The rest it
    *  had in flight: a removal the debounce still held, or one applied while the sweep ran. */
-  def reportUnlisted(kind: String, pruned: Seq[ScreeningRef], applied: String => Boolean): Unit = {
-    val (inFlight, missed) = pruned.partition(ref => applied(ref.filmId.takeWhile(_ != '~')))
+  def reportUnlisted(kind: String, pruned: Seq[ScreeningRef], applied: FilmId => Boolean): Unit = {
+    val (inFlight, missed) = pruned.partition(ref => applied(ref.filmId.film))
     if (inFlight.nonEmpty)
       logger.info(s"read-model $kind sweep: pruned ${inFlight.size} venue row(s) whose film no longer lists the venue " +
         s"and whose removal the change stream had in flight and then applied itself — not misses: " +
         s"${ReadModelSweeper.idsForLog(inFlight.map(_._id))}.")
     if (missed.nonEmpty) {
-      metrics.recordUnlistedVenues(missed.size, withheld = false)
+      metrics.recordUnlistedVenues(missed.size, ReadModelProjectionMetrics.UnlistedFate.Pruned)
       logger.warn(s"read-model $kind sweep: pruned ${missed.size} venue row(s) whose film no longer lists the venue — " +
         s"a removal the change stream did not apply: ${ReadModelSweeper.idsForLog(missed.map(_._id))}.")
     }

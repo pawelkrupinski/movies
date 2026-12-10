@@ -4,21 +4,21 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import clients.tools.FakeHttpFetch
 import models.{KinoApollo, Showtime}
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.FilmDetail
 import services.cinemas.pl.KinoApolloClient
 
 import java.time.LocalDateTime
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-class KinoApolloClientSpec extends AnyFlatSpec with Matchers {
+class KinoApolloClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val fake    = new FakeHttpFetch("kino-apollo")
   // fetch() returns BARE movies (showtimes + poster + filmUrl); detail is
   // fetched separately via fetchFilmDetail. The structural assertions below run
   // on these bare results.
   private val client  = new KinoApolloClient(fake, titles = titleNormalizer)
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   // ── Totals ────────────────────────────────────────────────────────────────
 

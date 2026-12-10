@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.LocalDateTime
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import models.CountryNames
@@ -12,6 +11,7 @@ import play.api.libs.json.*
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{ListingLedger, ScraperParse, SynopsisProse}
 import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
+import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
 
@@ -58,8 +58,8 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
     """(?i)Czas trwania:\s*(?:(\d+)\s*godzin\w*)?\s*(?:i\s*)?(?:(\d+)\s*minut\w*)?""".r
   private def runtimeFromProse(text: String): Option[Int] =
     ProseDurationPat.findFirstMatchIn(text).flatMap { m =>
-      val hours = Option(m.group(1)).flatMap(s => Try(s.toInt).toOption).getOrElse(0)
-      val mins  = Option(m.group(2)).flatMap(s => Try(s.toInt).toOption).getOrElse(0)
+      val hours = Option(m.group(1)).flatMap(s => s.toIntOption).getOrElse(0)
+      val mins  = Option(m.group(2)).flatMap(s => s.toIntOption).getOrElse(0)
       Some(hours * 60 + mins).filter(n => n >= 30 && n <= 300)
     }
 
@@ -132,8 +132,8 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
       FilmMeta(
         director    = directorParts.filter(_.nonEmpty),
         countries   = countryParts,
-        releaseYear = Try(m.group(2).toInt).toOption,
-        runtime     = Try(m.group(3).toInt).toOption.filter(n => n >= 30 && n <= 300),
+        releaseYear = m.group(2).toIntOption,
+        runtime     = m.group(3).toIntOption.filter(n => n >= 30 && n <= 300),
         genres      = genres,
         trailerUrl  = trailer
       )
@@ -169,7 +169,7 @@ class KinoPalacoweClient(http: HttpFetch, titles: TitleNormalizer
   private def parseBare(entries: Seq[ScreeningEntry]): Seq[CinemaMovie] =
     SlotsToMovies.fold(entries, _.movieTitle, entry => Showtime(entry.dateTime, entry.bookingUrl, entry.room),
       distinctBy = SlotsToMovies.keepEvery, order = SlotsToMovies.MovieOrder.asGrouped) { (title, group, showtimes) =>
-        val first = group.sortBy(_.dateTime).head
+        val first = group.minBy(_.dateTime)
         CinemaMovie(
           movie     = Movie(title = title, runtimeMinutes = first.runtimeMinutes, rawTitle = Some(first.rawTitle)),
           cinema    = KinoPalacowe,
@@ -309,7 +309,7 @@ object KinoPalacoweClient {
    *  it, for the resolver to read. */
   def billedTitle(rawTitle: String): String =
     if (rawTitle.startsWith(LectureSeriesBanner)) rawTitle
-    else rawTitle.split(" \\| ").head.trim
+    else rawTitle.split(" \\| ").headOption.getOrElse("").trim
 
   /** Strip cycle decoration so a decorated screening collapses onto the same
    *  canonical row — and enriches off the same clean title — as the regular
@@ -319,5 +319,5 @@ object KinoPalacoweClient {
    *  shape here so both cinemas' screenings land on one row, not two). Public
    *  so the strip is unit-testable directly. */
   def cleanTitle(title: String, titles: TitleNormalizer): String =
-    titles.cinemaClean("kino-palacowe", title)
+    titles.cinemaClean(TitleRuleKey("kino-palacowe"), title)
 }

@@ -16,8 +16,17 @@ import scala.concurrent.duration._
  */
 class ChangeStreamLivenessSpec extends AnyFlatSpec with Matchers {
 
+  // CLAUDE.md, "No IO at construction": building one reads no clock -- its open instant is handed in, `opened` stamps it.
+  "a ChangeStreamLiveness" should "age a never-delivered cursor from the open instant it was built with, which `opened` stamps from its sequence" in {
+    val clock    = new tools.MutableClock(java.time.Instant.parse("2026-12-09T10:00:00Z"))
+    val sequence = new tools.MonotonicStampSequence(clock)
+    val built    = new ChangeStreamLiveness(clock, sequence, java.time.Instant.EPOCH)
+    built.lastDeliveredOrOpened(ChangeStreamLiveness.Movies) shouldBe java.time.Instant.EPOCH
+    ChangeStreamLiveness.opened(clock, Some(sequence)).openedAt should be > java.time.Instant.parse("2026-12-09T09:59:59Z")
+  }
+
   "appliedThrough" should "hold until every event handed off up to the mark has been applied, on any cursor" in {
-    val liveness = new ChangeStreamLiveness(tools.SpecClock.Pinned)
+    val liveness = ChangeStreamLiveness.opened(tools.SpecClock.Pinned)
     liveness.appliedThrough(liveness.lastTicket) shouldBe true               // nothing ever handed off
     val slot   = liveness.queued(ChangeStreamLiveness.Slots)
     val movies = liveness.queued(ChangeStreamLiveness.Movies)
@@ -34,12 +43,12 @@ class ChangeStreamLivenessSpec extends AnyFlatSpec with Matchers {
 
   "awaitStreamApplied" should "not wait at all when no cursor ever subscribed" in {
     val started = System.nanoTime()
-    StreamApplyWait.await(new ChangeStreamLiveness(tools.SpecClock.Pinned), tools.Sleep.Blocking, grace = 10.seconds, timeout = 10.seconds)
+    StreamApplyWait.await(ChangeStreamLiveness.opened(tools.SpecClock.Pinned), tools.Sleep.Blocking, grace = 10.seconds, timeout = 10.seconds)
     (System.nanoTime() - started).nanos should be < 5.seconds
   }
 
   it should "give up at its timeout on an apply that never runs, rather than hold the sweep" in {
-    val liveness = new ChangeStreamLiveness(tools.SpecClock.Pinned)
+    val liveness = ChangeStreamLiveness.opened(tools.SpecClock.Pinned)
     liveness.watching(ChangeStreamLiveness.Movies)
     liveness.queued(ChangeStreamLiveness.Movies)                             // never applied
     val started = System.nanoTime()
@@ -48,7 +57,7 @@ class ChangeStreamLivenessSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "wait on the sleep it is handed, so a spec's sleep that waits nothing still ends the wait" in {
-    val liveness = new ChangeStreamLiveness(tools.SpecClock.Pinned)
+    val liveness = ChangeStreamLiveness.opened(tools.SpecClock.Pinned)
     liveness.watching(ChangeStreamLiveness.Movies)
     liveness.queued(ChangeStreamLiveness.Movies)                             // never applied
     val slept = scala.collection.mutable.ListBuffer.empty[FiniteDuration]
@@ -61,7 +70,7 @@ class ChangeStreamLivenessSpec extends AnyFlatSpec with Matchers {
   }
 
   "appliedThrough" should "hold for a re-read opened up to the mark until it is over, held by a debounce or not" in {
-    val liveness = new ChangeStreamLiveness(tools.SpecClock.Pinned)
+    val liveness = ChangeStreamLiveness.opened(tools.SpecClock.Pinned)
     val held     = liveness.reread(tools.SpecClock.Pinned.instant())
     val mark     = liveness.lastTicket
     liveness.appliedThrough(mark) shouldBe false

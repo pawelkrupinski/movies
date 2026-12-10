@@ -30,7 +30,7 @@ object MarketHallBrynmawrParser {
     val items = page.select("div.film-date-list, div[id$=pnlVisible]").asScala.toSeq
     require(items.exists(_.hasClass("film-date-list")), s"$base/show-times has no days: the site changed")
     val slots = daysWithBlocks(items, today).flatMap { case (day, block) => slotsOf(block, day) }
-    SlotsToMovies.fold(slots, _.title, slot => Showtime(slot.dateTime, None, slot.room, slot.format))((title, group, showtimes) => filmOf(title, group.head.block, cinema, showtimes))
+    SlotsToMovies.fold(slots, _.title, slot => Showtime(slot.dateTime, None, slot.room, slot.format))((title, group, showtimes) => filmOf(title, group.first.block, cinema, showtimes))
   }
 
   /** Each film block paired with the day heading above it, from `today`, within the horizon. */

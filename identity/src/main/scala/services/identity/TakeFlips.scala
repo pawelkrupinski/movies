@@ -165,7 +165,10 @@ object TakeFlips {
      *  Every other in-between value fails, a deploy's included: the projection holds a waiting cluster's no film over
      *  the film the site shows until it settles ([[BlankHolds]]; the owner, 2026-12-05, "hold only the blanking writes,
      *  per cluster"), so a restart serves none in between no more than any other step. */
-    def inBetween: Boolean = Unsteady.films(takes.head +: takes.tail.filterNot(_.served.standing)).size > 2
+    def inBetween: Boolean = takes match {
+      case first +: later => Unsteady.films(first +: later.filterNot(_.served.standing)).size > 2
+      case _              => false
+    }
     /** [[inBetween]], for a ref whose drift harness still names its restarts (the what-if lays this file into every ref
      *  it compiles, scripts/identity_what_if_cli_context.py's TOOL_FILES): judged by the same rule, restarts and all. */
     def inBetween(restarted: String => Boolean): Boolean = { val _ = restarted; inBetween }

@@ -155,6 +155,20 @@ class ReadsTest(ScriptTestsCase):
         self.assertEqual("scripts/hooks/gate-plan-test.sh scripts/hooks/gate-test.sh",
                          self.listed("--changed", self.readers))
 
+    def test_an_extensionless_tool_beside_its_user_is_named_through_a_computed_directory(self) -> None:
+        """Tool self-tests #1005: python-venv changed, and timezonefinder-python-test.sh, copying it as
+        `"$HERE/python-venv"`, was never selected."""
+        for name, run in (("variable", '"$HERE/latch"'), ("braces", '"${HERE}/latch" --x'),
+                          ("command", '"$(dirname "$0")/latch"'), ("quoted", '"$HERE"/latch')):
+            self.put(f"scripts/hooks/{name}-test.sh", f"cp {run}")
+        self.put("scripts/hooks/longer-test.sh", 'cp "$HERE/latch-key" "$HERE/latch.txt" "$HERE/latch/x"')
+        self.put("scripts/ci/elsewhere-test.sh", 'cp "$HERE/latch"')
+        self.put("scripts/hooks/latch", "exit 0")
+        base = self.commit("latch")
+        self.append("scripts/hooks/latch", "# edited")
+        self.assertEqual("scripts/hooks/braces-test.sh scripts/hooks/command-test.sh scripts/hooks/quoted-test.sh "
+                         "scripts/hooks/variable-test.sh", self.listed("--changed", base))
+
     def test_this_checkouts_watchdog_selects_the_hooks_tools_test(self) -> None:
         """14eb62591d: stall-watch.sh changed, --changed never selected pre-push-tools-test.sh, which runs it through
         the hook, and its stalled-check case failed on main."""

@@ -1,7 +1,7 @@
 package integration
 
 import controllers.{ReviewAnswerController, ReviewPages}
-import models.Country
+import models.{Country, ImdbId, TmdbId}
 import org.mongodb.scala.ObservableFuture
 import org.mongodb.scala.bson.collection.immutable.Document
 import org.mongodb.scala.bson.{BsonArray, BsonDateTime, BsonDocument, BsonInt32, BsonString}
@@ -69,23 +69,23 @@ class ReviewPagesIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAn
         .append("externalIds", new BsonDocument("bilety24", BsonString("165208"))).append("posterUrl", BsonString("https://b24/kafka.jpg"))
         .append("showtimes", BsonArray.fromIterable(Seq(new BsonDocument("dateTime", BsonDateTime(Instant.parse("2026-10-10T18:00:00Z").toEpochMilli))))),
       new BsonDocument("movie", new BsonDocument("title", BsonString("Other"))).append("showtimes", BsonArray())))))
-    insert("venue_pages", new BsonDocument("_id", BsonString("b24|" + Held.nativeId)).append("page", BsonString(Held.nativeId))
+    insert("venue_pages", new BsonDocument("_id", BsonString("b24|" + Held.page)).append("page", BsonString(Held.page))
       .append("runtimeMinutes", BsonInt32(127)).append("readAt", BsonDateTime(now.toEpochMilli)))
   }
 
   private val source = new MongoReviewSource(mirror.database)
 
   "the mirror reads" should "find each listing's own facts, feed and page, and the film's record by its TMDB id" in {
-    source.decisions(unmatchedOnly = true).map(_.members) should contain theSameElementsAs Seq(Seq(Held), Seq(Matched), Seq(Vetoed))
-    source.decisions(unmatchedOnly = false) should have size 3
+    source.decisions(services.review.DecisionScope.UnmatchedFamilies).map(_.members) should contain theSameElementsAs Seq(Seq(Held), Seq(Matched), Seq(Vetoed))
+    source.decisions(services.review.DecisionScope.Every) should have size 3
     source.slots(Seq(ListingKey.serialised(Held))).values.map(_.facts.synopsis) shouldBe Seq(Some("Biografia Kafki."))
     source.updatedSince(now.minusSeconds(5400)).keySet shouldBe Set(ListingKey.serialised(Matched))
     source.feeds(Seq("Kino Opalenica" -> "FRANZ KAFKA")) shouldBe
       Map(("Kino Opalenica", "FRANZ KAFKA") -> ListingFeed(Seq(services.identity.vocabulary.CatalogueId("bilety24", "165208")), 1, Some("2026-10-10 18:00"), Some("2026-10-10 18:00"),
         Some("https://b24/kafka.jpg")))
-    source.venuePages(Seq(Held.nativeId)).values.map(_.runtime) shouldBe Seq(Some(127))
-    source.films(Seq(1157322, 42)) shouldBe Map(1157322 ->
-      FilmCard(1157322, Some("tt22963134"), Some("Franz"), None, Some(2025), Seq("Agnieszka Holland"), None, None, None))
+    source.venuePages(Seq(Held.page)).values.map(_.runtime) shouldBe Seq(Some(127))
+    source.films(Seq(TmdbId(1157322), TmdbId(42))) shouldBe Map(1157322 ->
+      FilmCard(TmdbId(1157322), Some(ImdbId("tt22963134")), Some("Franz"), None, Some(2025), Seq("Agnieszka Holland"), None, None, None))
   }
 
   "a candidate's TMDB record" should "carry the poster the poster corroboration hashed it from, the first of its paths" in {
@@ -95,21 +95,21 @@ class ReviewPagesIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAn
       new BsonDocument("_id", BsonString("1599768")).append("record", new BsonDocument("title", BsonString("Ghost School")).append("year", BsonInt32(2026))),
       new BsonDocument("_id", BsonString("603")).append("hit", new BsonDocument("title", BsonString("The Matrix"))))
     // as the worker's PosterAnswerStore files a film's posters: the hashes, and the TMDB paths beside them
-    insert(DebugMirrorCollections.FamilyAnswers, new BsonDocument("_id", BsonString(PosterAnswers.idOf(PosterQuestion.Film(1599768))))
+    insert(DebugMirrorCollections.FamilyAnswers, new BsonDocument("_id", BsonString(PosterAnswers.idOf(PosterQuestion.Film(TmdbId(1599768)))))
       .append("hashes", BsonArray.fromIterable(Seq(org.bson.BsonInt64(7L), org.bson.BsonInt64(9L))))
       .append(PosterAnswers.Paths, BsonArray.fromIterable(Seq(BsonString("/ghost-pl.jpg"), BsonString("/ghost-en.jpg"))))
       .append("fetchedAt", org.bson.BsonInt64(now.toEpochMilli)))
-    val records = source.filmRecords(Seq(1599768, 603))
-    records(1599768).poster shouldBe Some(s"${PosterAnswers.FilmPosterBase}/ghost-pl.jpg")
-    records(603).poster shouldBe None                       // hashed before paths were filed, or never: no poster
+    val records = source.filmRecords(Seq(TmdbId(1599768), TmdbId(603)))
+    records(TmdbId(1599768)).poster shouldBe Some(s"${PosterAnswers.FilmPosterBase}/ghost-pl.jpg")
+    records(TmdbId(603)).poster shouldBe None                       // hashed before paths were filed, or never: no poster
   }
 
   "the corpus's film links" should "tie a Filmweb id to the TMDB and IMDb ids of the same record" in {
-    val franz = Set(FilmRef.tmdb(1157322), FilmRef("imdb", "tt22963134"), FilmRef("filmweb", "10008278"))
+    val franz = Set(FilmRef.tmdb(TmdbId(1157322)), FilmRef("imdb", "tt22963134"), FilmRef("filmweb", "10008278"))
     source.filmLinks(Seq(FilmRef("filmweb", "10008278"))) shouldBe Seq(franz)
-    source.filmLinks(Seq(FilmRef.tmdb(1157322), FilmRef("rt", "dolly"))) shouldBe Seq(franz)
+    source.filmLinks(Seq(FilmRef.tmdb(TmdbId(1157322)), FilmRef("rt", "dolly"))) shouldBe Seq(franz)
     source.filmLinks(Seq(FilmRef("filmweb", "8278"))) shouldBe empty      // a suffix of the id is not the id
-    FilmIdentity.of(source.filmLinks(Seq(FilmRef("filmweb", "10008278")))).provablyDifferent(FilmRef("filmweb", "10008278"), FilmRef.tmdb(2)) shouldBe true
+    FilmIdentity.of(source.filmLinks(Seq(FilmRef("filmweb", "10008278")))).provablyDifferent(FilmRef("filmweb", "10008278"), FilmRef.tmdb(TmdbId(2))) shouldBe true
   }
 
   "an answered cluster" should "leave the queue, and stay out for a fresh store reading the history back" in {

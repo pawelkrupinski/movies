@@ -18,11 +18,10 @@ from pre_push_hook.plan import pre_push_plan as planning
 from pre_push_hook import pre_push_push as pushed
 from pre_push_hook import pre_push_reuse as reuse
 from pre_push_hook import pre_push_tree as where
+from pre_push_hook.pre_push_names import GIT_VARIABLES
 from pre_push_hook.plan.pre_push_repo import Recorded, Repo, Say, Terminal
 from seams.tool_files import Files, LocalDisk
 
-GIT_VARIABLES = ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE", "GIT_OBJECT_DIRECTORY",
-                 "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR", "GIT_PREFIX")
 # THE JOB'S SPLIT IS THIS RUN'S ALONE: the checks read them from the run's state, never exported to what they run
 SPLIT_VARIABLES = ("PREPUSH_ONLY", "PREPUSH_ELSEWHERE", "PREPUSH_HEAVY_ROWS", "PREPUSH_HEAVY_MONGODB_URI",
                    "PREPUSH_HEAVY_MONGODB_DB", "PREPUSH_IDENTITY_SHARD", "PREPUSH_IDENTITY_PLAN",

@@ -3,10 +3,10 @@ package services.identity
 import scala.collection.immutable.ArraySeq
 import scala.collection.mutable
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.measures.{BannerHouses, Candidate, Evidence, EvidenceNode, Film, IdentityMeasures, Listing, MeasuredListing, StageRelays}
 import services.identity.vocabulary.MultiMaps.*
-import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, FamilyClosure, Hit, PinConstraints, Question, TitleDecorations}
+import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, FamilyClosure, Hit, NodeId, PinConstraints, Question, TitleDecorations}
 import services.titles.TitleForms
 
 /**
@@ -25,12 +25,14 @@ import services.titles.TitleForms
 private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstraints,
                                          decorations: TitleDecorations,
                                          slices: LiveCorpus.Slices = LiveCorpus.Slices.Default) extends CorpusContext {
+  import LiveCorpus.FilmMap
+
   private type NodeKey = (String, Set[String])
   /** A node's listings, and the one key instance every one of them is filed under. */
   private final class Members(val key: NodeKey) { val held = mutable.TreeMap.empty[Listing, Listing] }
 
-  private final class Node(val node: EvidenceNode, val queries: Seq[CandidateQuery], val reached: Seq[Int]) {
-    def id: String        = node.id
+  private final class Node(val node: EvidenceNode, val queries: Seq[CandidateQuery], val reached: TmdbId.Ascending) {
+    def id: NodeId        = node.id
     val titleKey: String  = CorpusContext.titleOf(node)
     val whole: String     = normalizer.sanitize(node.evidence.cleanTitle)
     val pieces: Set[String] = CorpusContext.piecesOf(node, normalizer.sanitize)
@@ -44,58 +46,59 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
   private val members  = mutable.HashMap.empty[NodeKey, Members]
   private val nodes    = mutable.HashMap.empty[NodeKey, Node]
   // questions and films — never a question's whole answer, which the lookups keep: only the films it
-  // named, and per film the best hit it gave (all `Candidate.of` reads: the most popular hit first)
+  // named, and per film the best hit it gave (all `Candidate.of` reads: the most popular hit first), holding its record's
+  // own title, original title and year once the record is read (`Film.sharingRecord`)
   private val askers   = mutable.HashMap.empty[CandidateQuery, Set[NodeKey]]
-  private val named    = mutable.HashMap.empty[CandidateQuery, Option[Seq[Int]]]
-  private val bestHits = mutable.LongMap.empty[Map[CandidateQuery, Hit]]
-  private val records  = mutable.LongMap.empty[Answer[Option[Film]]]
-  private val base     = mutable.LongMap.empty[Candidate]
-  private val reachers = mutable.LongMap.empty[Set[NodeKey]]
+  private val named    = mutable.HashMap.empty[CandidateQuery, Option[Seq[TmdbId]]]
+  private val bestHits = FilmMap.empty[Map[CandidateQuery, Hit]]
+  private val records  = FilmMap.empty[Answer[Option[Film]]]
+  private val base     = FilmMap.empty[Candidate]
+  private val reachers = FilmMap.empty[Set[NodeKey]]
   // A season-naming node's banner bills every recorded production of its work that season, not only
   // the ones it reached (`CorpusContext.billedFilms`): both sides by (work, season) pair, never per node.
   private val seasonNodes = mutable.HashMap.empty[(String, Int), Set[NodeKey]]
-  private val seasonFilms = mutable.HashMap.empty[(String, Int), Set[Int]]
+  private val seasonFilms = mutable.HashMap.empty[(String, Int), Set[TmdbId]]
   // venue titles: the translated nodes under each title key, their origins, the films under each key
   private val translatedBy  = mutable.HashMap.empty[String, Set[NodeKey]]
   private val originsOfKey  = mutable.HashMap.empty[String, Set[String]]
   private val keysOfOrigin  = mutable.HashMap.empty[String, Set[String]]
-  private val filmsByKey    = mutable.HashMap.empty[String, Set[Int]]
-  private val venueTitlesOf = mutable.LongMap.empty[Map[String, Seq[String]]]
-  private val titledBy      = mutable.HashMap.empty[String, Set[Int]]
-  private val candidates    = mutable.LongMap.empty[Candidate]
+  private val filmsByKey    = mutable.HashMap.empty[String, Set[TmdbId]]
+  private val venueTitlesOf = FilmMap.empty[Map[String, Seq[String]]]
+  private val titledBy      = mutable.HashMap.empty[String, Set[TmdbId]]
+  private val candidates    = FilmMap.empty[Candidate]
   // houses, title groups, whole titles, reached-by-title
   private val billingsOf   = mutable.HashMap.empty[NodeKey, Seq[StageRelays.Billing]]
   private val byBanner     = mutable.HashMap.empty[String, Map[NodeKey, Seq[StageRelays.Billing]]]
   private val houseOf      = mutable.HashMap.empty[String, String]
   private val rankingOf    = mutable.HashMap.empty[String, Seq[BannerHouses.Contender]]
-  private val groups       = mutable.HashMap.empty[String, mutable.TreeMap[String, Seq[(String, MeasuredListing)]]]
+  private val groups       = mutable.HashMap.empty[String, mutable.TreeMap[NodeId, Seq[(String, MeasuredListing)]]]
   private val wholes       = mutable.HashMap.empty[String, Int]
   // per title piece, the whole titles carrying it, with how many nodes carry each (`segmentSpread`)
   private val spreads      = mutable.HashMap.empty[String, mutable.HashMap[String, Int]]
-  private val reachedByKey = mutable.HashMap.empty[String, mutable.TreeMap[String, Set[Int]]]
+  private val reachedByKey = mutable.HashMap.empty[String, mutable.TreeMap[NodeId, Set[TmdbId]]]
 
   // ── CorpusContext ───────────────────────────────────────────────────────────────────────────
   // The records are kept LEAN: every reader — a region's resolve, the billings, the venue titles —
   // gets a fresh copy of the film, whose cached title forms are computed for that use and dropped
   // with it, never kept on the ~30k resident records (1.6M strings on the UK corpus when they were).
-  def candidate(id: Int): Option[Candidate] = candidates.get(id).map(fresh)
+  def candidate(id: TmdbId): Option[Candidate] = candidates.get(id).map(fresh)
   /** The records of `ids` the corpus holds, each a fresh copy ([[candidate]]). */
-  def films(ids: Seq[Int]): Map[Int, Film] = ids.flatMap(id => candidate(id).map(id -> _.film)).toMap
+  def films(ids: Seq[TmdbId]): Map[TmdbId, Film] = ids.flatMap(id => candidate(id).map(id -> _.film)).toMap
   // Read many times per resolve, changed per event: each view is built once after it changes. An update's regions may be
   // resolved side by side (IncrementalResolver's `regionThreads`), each reading them -- so the views, the only state that
   // phase writes, are concurrent; every other map is written by the model's thread between resolves alone, before the
   // regions are handed to their pool. A view built twice by two regions at once is built alike: a function of those maps.
   private val housesView  = new java.util.concurrent.atomic.AtomicReference[Option[BannerHouses]](None)
   private val groupView   = new java.util.concurrent.ConcurrentHashMap[String, Seq[(String, MeasuredListing)]]
-  private val reachedView = new java.util.concurrent.ConcurrentHashMap[String, Seq[(String, Set[Int])]]
+  private val reachedView = new java.util.concurrent.ConcurrentHashMap[String, Seq[(NodeId, Set[TmdbId])]]
   def houses: BannerHouses = housesView.get.getOrElse { val built = BannerHouses(houseOf.toMap); housesView.set(Some(built)); built }
   def houseRanking: Map[String, Seq[BannerHouses.Contender]] = rankingOf.toMap
   def titleGroup(key: String): Seq[(String, MeasuredListing)] =
     groupView.computeIfAbsent(key, key => groups.get(key).fold(Seq.empty)(_.values.flatten.toSeq))
   def wholeTitle(sanitised: String): Boolean = wholes.contains(sanitised)
   def segmentSpread(sanitised: String): Int = spreads.get(sanitised).fold(0)(_.size)
-  def reachedBy(key: String): Seq[(String, Set[Int])] = reachedView.computeIfAbsent(key, key => reachedByKey.get(key).fold(Seq.empty)(_.toSeq))
-  def ranked(query: CandidateQuery): Option[Seq[Int]] = named.get(query).flatten
+  def reachedBy(key: String): Seq[(NodeId, Set[TmdbId])] = reachedView.computeIfAbsent(key, key => reachedByKey.get(key).fold(Seq.empty)(_.toSeq))
+  def ranked(query: CandidateQuery): Option[Seq[TmdbId]] = named.get(query).flatten
   override def evidenceOf(listing: Listing): Option[Evidence] =
     listings.get(listing.key).flatMap(heads.get).collect { case (head, evidence) if head == listing.key => evidence }
   /** The node a held listing is one of, as text ([[CandidateGeneration.nodeKeyText]]). */
@@ -118,11 +121,11 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
   def nodeCount: Int = nodes.size
   /** The questions a node asked whose answer is not known, and the named films whose record is not. */
   def gaps: AnswersChanged =
-    AnswersChanged(named.collect { case (query, None) => query }.toSet, records.collect { case (id, answer) if !answer.isAnswered => id.toInt }.toSet)
+    AnswersChanged(named.collect { case (query, None) => query }.toSet, records.collect { case (id, answer) if !answer.isAnswered => id }.toSet)
   /** Is `question` one of [[gaps]]: asked, and held here unanswered? */
   def holdsOpen(question: Question): Boolean = question match {
     case Question.Candidate(query) => named.get(query).contains(None)
-    case Question.FilmRecord(id)   => records.get(id.toLong).exists(!_.isAnswered)
+    case Question.FilmRecord(id)   => records.get(id).exists(!_.isAnswered)
     case _                         => false
   }
 
@@ -144,7 +147,7 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
         listings(listing.key) = key
         val held = group.held
         held(listing) = listing
-        if (held.head._2.key == listing.key) heads(key) = listing.key -> evidence
+        if (held.headOption.exists(_._2.key == listing.key)) heads(key) = listing.key -> evidence
         touched += key
       }
     }
@@ -173,15 +176,15 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
 
   /** Re-derive what the touched nodes, re-answered questions and re-recorded films reach; the keys
    *  whose facts moved. */
-  private def refresh(touched: Set[NodeKey], reasked: Set[CandidateQuery], rerecorded: Set[Int], lookups: IdentityLookups): CorpusContext.Changed =
+  private def refresh(touched: Set[NodeKey], reasked: Set[CandidateQuery], rerecorded: Set[TmdbId], lookups: IdentityLookups): CorpusContext.Changed =
     new Refresh(touched, reasked, rerecorded, lookups).changed
 
   /** One [[refresh]]: its steps, in order, over what it has found moved so far. */
-  private final class Refresh(touched: Set[NodeKey], reasked: Set[CandidateQuery], rerecorded: Set[Int], lookups: IdentityLookups) {
-    private val films     = mutable.HashSet.empty[Int] ++ rerecorded
+  private final class Refresh(touched: Set[NodeKey], reasked: Set[CandidateQuery], rerecorded: Set[TmdbId], lookups: IdentityLookups) {
+    private val films     = mutable.HashSet.empty[TmdbId] ++ rerecorded
     private val titleKeys = mutable.HashSet.empty[String]
     private val segments  = mutable.HashSet.empty[String]
-    private val moved     = mutable.HashSet.empty[Int]
+    private val moved     = mutable.HashSet.empty[TmdbId]
     private val rebuilt   = touched ++ reasked.flatMap(askers.getOrElse(_, Set.empty))
     // 1. nodes: unhook the old, re-ask what was asked anew, hook the new — noting each touched piece's
     // banner and recurring bits before, so a piece crossing `CorpusContext.BannerSpread`, `TagSpread` or `PieceSpread`
@@ -197,18 +200,23 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
       val banners    = rebill(billed)
       relearnHouses(banners)
       titleKeys.foreach { key => groupView.remove(key); reachedView.remove(key) }
-      segments ++= bannersBefore.collect { case (piece, before) if bits(piece) != before => piece }
+      segments ++= crossed
       CorpusContext.Changed(titleKeys.toSet, segments.toSet, banners.toSet, moved.toSet)
     }
 
+    /** The pieces whose banner and recurring bits moved since [[noteBefore]] noted them. */
+    private def crossed: Iterable[String] = bannersBefore.collect { case (piece, before) if bits(piece) != before => piece }
+
     private def rebuildNodes(): Unit = {
       rebuilt.foreach(key => nodes.remove(key).foreach(old => { noteBefore(old.pieces); films ++= unlink(key, old, lookups); titleKeys += old.titleKey; segments += old.whole }))
-      val built = rebuilt.toSeq.flatMap(key => members.get(key).map(_.held).map { held =>
+      val built = rebuilt.toSeq.flatMap(key => members.get(key).map(_.held).flatMap { held =>
         val listed  = held.values.toSeq
-        val head    = heads.get(key).filter(_._1 == listed.head.key).map(_._2).getOrElse(derive(listed.head, lookups))
-        heads(key)  = listed.head.key -> head
-        val node    = new EvidenceNode(head, listed)
-        (key, node, CandidateQueries.of(node.evidence))
+        listed.headOption.map { first =>
+          val head    = heads.get(key).filter(_._1 == first.key).map(_._2).getOrElse(derive(first, lookups))
+          heads(key)  = first.key -> head
+          val node    = new EvidenceNode(head, listed)
+          (key, node, CandidateQueries.of(node.evidence))
+        }
       })
       // A slice of nodes at a time, its answers read for that slice only and dropped with it: a
       // refresh of the whole corpus (a take-up) never holds every answer at once.
@@ -219,9 +227,10 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
       val answers = lookups.searchesOf(slice.flatMap(_._3).distinct)
       val answer  = (query: CandidateQuery) => answers(query)
       slice.foreach { case (key, node, queries) =>
-        // Film ids kept unboxed (`ArraySeq.ofInt`): a TMDB id is above the JVM's small-integer cache,
-        // so a Seq[Int] of them held one Integer object per id for the node's lifetime.
-        val live = new Node(node, queries, ArraySeq.from(
+        // Film ids kept unboxed (ascending as `reached` gives them): a TMDB id is above the JVM's
+        // small-integer cache, so a Set[TmdbId] of them held one Integer object per id for the node's lifetime. The one
+        // instance `reachedByKey` files too.
+        val live = new Node(node, queries, TmdbId.Ascending.from(
           CandidateGeneration.reached(CandidateGeneration.ownSearch(queries, answer), CandidateGeneration.ownWalk(queries, answer))))
         nodes(key) = live
         noteBefore(live.pieces)
@@ -249,17 +258,19 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
     }
 
     /** Whether film `id`'s record is read anew: a search still reaches it, and it was re-recorded or never read. */
-    private def readsRecord(id: Int): Boolean = bestHits.contains(id) && (rerecorded(id) || !records.contains(id))
+    private def readsRecord(id: TmdbId): Boolean = bestHits.contains(id) && (rerecorded(id) || !records.contains(id))
 
     /** `slice`'s films refiled, each record read anew taken from `fresh`: each one's base candidate made again, the
      *  title keys it was or is filed under noted in `filedUnder`. The films no search reaches any more, whose records
      *  are dropped. */
-    private def refiled(slice: Seq[Int], fresh: Map[Int, Answer[Option[Film]]], filedUnder: mutable.HashSet[String]): Seq[Int] =
+    private def refiled(slice: Seq[TmdbId], fresh: Map[TmdbId, Answer[Option[Film]]], filedUnder: mutable.HashSet[String]): Seq[TmdbId] =
       slice.filter { id =>
         base.remove(id).foreach(old => filmKeysOf(old).foreach { key => filedUnder += key; filmsByKey.removeValue(key, id) })
         bestHits.get(id) match {
-          case Some(byQuery) =>
+          case Some(held) =>
             fresh.get(id).foreach(record => records(id) = record)
+            val byQuery   = Film.sharingRecord(held, records(id))
+            bestHits(id)  = byQuery
             val candidate = Candidate.of(id, byQuery.values.toSeq, records(id))
             base(id) = candidate
             filmKeysOf(candidate).foreach { key => filedUnder += key; filmsByKey.addValue(key, id) }
@@ -270,23 +281,25 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
 
     /** 3. venue titles of every title key a touched node carries, whose original a touched film files under,
      *  or whose nodes reach a touched film (the titles their facts give it): the films retitled. */
-    private def retitled(filedUnder: mutable.HashSet[String]): mutable.HashSet[Int] = {
-      val retitled  = mutable.HashSet.empty[Int] ++ films
+    private def retitled(filedUnder: mutable.HashSet[String]): mutable.HashSet[TmdbId] = {
+      val retitled  = mutable.HashSet.empty[TmdbId] ++ films
       val reachKeys = films.iterator.flatMap(id => reachers.getOrElse(id, Set.empty)).flatMap(nodes.get).map(_.titleKey)
       (titleKeys ++ filedUnder.flatMap(keysOfOrigin.getOrElse(_, Set.empty)) ++ reachKeys).foreach(key => retitled ++= retitle(key))
       retitled
     }
 
     /** 4. candidates; a changed one re-bills every node reaching it. The nodes to bill again. */
-    private def recandidate(retitled: mutable.HashSet[Int]): mutable.HashSet[NodeKey] = {
+    private def recandidate(retitled: mutable.HashSet[TmdbId]): mutable.HashSet[NodeKey] = {
       val billed = mutable.HashSet.empty[NodeKey] ++ rebuilt
       retitled.foreach { id =>
-        val next = base.get(id).map(candidate => candidate.copy(film = IdentityMeasures.withVenueTitles(candidate.film,
-          venueTitlesOf.get(id).fold(Seq.empty[String])(_.values.flatten.toSeq.distinct.sorted))))
-        if (next != candidates.get(id)) {
+        // A film no venue titles is its base candidate itself, not an equal copy of it: one Candidate per record.
+        val next = base.get(id).map(candidate => venueTitlesOf.get(id).fold(candidate)(titles => candidate.copy(film =
+          IdentityMeasures.withVenueTitles(candidate.film, titles.values.flatten.toSeq.distinct.sorted))))
+        // Held even when equal to the one held: the base's own instance, not an equal one an earlier refile made.
+        val held = next.fold(candidates.remove(id))(candidate => candidates.put(id, candidate))
+        if (next != held) {
           def seasonWorksOf(candidate: Candidate) = if (candidate.isFallback) Set.empty[(String, Int)] else StageRelays.seasonWorks(candidate.film)
-          val before = candidates.get(id).toSeq.flatMap(seasonWorksOf)
-          next.fold(candidates.remove(id))(candidate => candidates.put(id, candidate))
+          val before = held.toSeq.flatMap(seasonWorksOf)
           val after  = next.toSeq.flatMap(seasonWorksOf)
           before.foreach(pair => seasonFilms.removeValue(pair, id))
           after.foreach(pair => seasonFilms.addValue(pair, id))
@@ -300,7 +313,7 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
     /** 5. billings of every node `billed`: the banners whose billings moved. */
     private def rebill(billed: mutable.HashSet[NodeKey]): mutable.HashSet[String] = {
       val banners = mutable.HashSet.empty[String]
-      val billedOn = billed.iterator.flatMap(key => nodes.get(key).map(live => key -> CorpusContext.billedFilms(live.reached,
+      val billedOn = billed.iterator.flatMap(key => nodes.get(key).map(live => key -> CorpusContext.billedFilms(live.reached.ascending,
         live.node.evidence.measured, seasonFilms.getOrElse(_, Set.empty)).filter(candidates.contains))).toMap
       val billedBy = billingsByFilm(billedOn)
       billed.foreach { key =>
@@ -323,8 +336,8 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
      *  a take-up bills every node, and a film reached by many nodes derived its title forms again for
      *  each (6 of a UK take-up's 16 s). A node's billings are its films' in its reached order, which is
      *  `Houses.evidence` over them all. */
-    private def billingsByFilm(billedOn: Map[NodeKey, Seq[Int]]): mutable.HashMap[NodeKey, Map[Int, Seq[StageRelays.Billing]]] = {
-      val billedBy  = mutable.HashMap.empty[NodeKey, Map[Int, Seq[StageRelays.Billing]]]
+    private def billingsByFilm(billedOn: Map[NodeKey, Seq[TmdbId]]): mutable.HashMap[NodeKey, Map[TmdbId, Seq[StageRelays.Billing]]] = {
+      val billedBy  = mutable.HashMap.empty[NodeKey, Map[TmdbId, Seq[StageRelays.Billing]]]
       val billersOf = billedOn.toSeq.flatMap { case (key, ids) => ids.map(_ -> key) }.groupMap(_._1)(_._2)
       billersOf.foreach { case (id, keys) =>
         val film = fresh(candidates(id)).film
@@ -350,7 +363,7 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
   private def fresh(candidate: Candidate): Candidate = candidate.copy(film = candidate.film.copy())
 
   /** Unhook a node from every per-key fact; the films whose hits it took away. */
-  private def unlink(key: NodeKey, old: Node, lookups: IdentityLookups): Set[Int] = {
+  private def unlink(key: NodeKey, old: Node, lookups: IdentityLookups): Set[TmdbId] = {
     old.queries.foreach(query => askers.removeValue(query, key))
     val dropped = old.queries.filterNot(askers.contains).distinct
     lookups.released(dropped, Nil, Nil)
@@ -369,7 +382,7 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
 
   /** Hook a node into every per-key fact; the films its answers name. A question another node
    *  already asked is filed already. */
-  private def link(key: NodeKey, live: Node, answer: CandidateQuery => Answer[Seq[Hit]]): Set[Int] = {
+  private def link(key: NodeKey, live: Node, answer: CandidateQuery => Answer[Seq[Hit]]): Set[TmdbId] = {
     val films = live.queries.distinct.filterNot(askers.contains).flatMap { query =>
       val known  = answer(query).answered
       val byFilm = known.getOrElse(Nil).groupBy(_.tmdbId)
@@ -383,14 +396,14 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
     groups.getOrElseUpdate(live.titleKey, mutable.TreeMap.empty)(live.id) = live.node.listings.map(listing => Backer.of(listing) -> live.node.evidence.measured)
     if (live.whole.nonEmpty) wholes.countUp(live.whole)
     live.pieces.foreach(piece => spreads.getOrElseUpdate(piece, mutable.HashMap.empty).countUp(live.whole))
-    if (live.titleKey.nonEmpty) reachedByKey.getOrElseUpdate(live.titleKey, mutable.TreeMap.empty)(live.id) = live.reached.toSet
+    if (live.titleKey.nonEmpty) reachedByKey.getOrElseUpdate(live.titleKey, mutable.TreeMap.empty)(live.id) = live.reached
     if (live.translated) translatedBy.addValue(live.titleKey, key)
     films
   }
 
   /** The venue titles title key `key` gives — `venueTitles` over its translated nodes and the films
    *  filed under their originals' keys; the films whose venue titles moved. */
-  private def retitle(key: String): Set[Int] = {
+  private def retitle(key: String): Set[TmdbId] = {
     val translated = translatedBy.getOrElse(key, Set.empty).toSeq.flatMap(nodes.get).sortBy(_.id).map(_.node.evidence.measured)
     val origins    = translated.flatMap(_.originalTitle).map(IdentityMeasures.key).filter(_.nonEmpty).toSet
     originsOfKey.getOrElse(key, Set.empty).diff(origins).foreach(origin => keysOfOrigin.removeValue(origin, key))
@@ -401,7 +414,7 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
     val keyed  = groups.get(key).toSeq.flatMap(_.valuesIterator.flatMap(_.headOption.map(_._2)))
     val found  = keyed.flatMap(CorpusContext.searchFound(_, query => named.get(query).flatten))
     val next   = (IdentityMeasures.venueTitles(translated, films).toSeq.flatMap { case (id, titles) => titles.map(id -> _) } ++
-      CorpusContext.titlesByFacts(keyed, found, base.get)).groupMap(_._1)(_._2).map { case (id, titles) => id -> titles.distinct.sorted }
+      CorpusContext.titlesByFacts(keyed, found, base.get(_).map(fresh))).groupMap(_._1)(_._2).map { case (id, titles) => id -> titles.distinct.sorted }
     val before = titledBy.getOrElse(key, Set.empty)
     if (next.isEmpty) titledBy.remove(key) else titledBy(key) = next.keySet
     (before ++ next.keys).filter { id =>
@@ -414,6 +427,18 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
 }
 
 private[identity] object LiveCorpus {
+  /** Per film, its id held unboxed (a `LongMap`): the corpus keeps ~30k films in each of its maps. */
+  final class FilmMap[V] private (held: mutable.LongMap[V]) extends mutable.AbstractMap[TmdbId, V] {
+    override def contains(film: TmdbId): Boolean = held.contains(film.value)
+    def get(film: TmdbId): Option[V]             = held.get(film.value)
+    def addOne(entry: (TmdbId, V)): this.type    = { held(entry._1.value) = entry._2; this }
+    def subtractOne(film: TmdbId): this.type     = { held -= film.value; this }
+    def iterator: Iterator[(TmdbId, V)]          = held.iterator.map { case (film, value) => TmdbId(film.toInt) -> value }
+    override def update(film: TmdbId, value: V): Unit = held(film.value) = value
+    override def knownSize: Int                  = held.size
+  }
+  object FilmMap { def empty[V]: FilmMap[V] = new FilmMap(mutable.LongMap.empty[V]) }
+
   /** How many nodes, detail pages and records one fetch — and one slice's answers — may hold. */
   final case class Slices(nodes: Int, details: Int, records: Int)
   object Slices { val Default: Slices = Slices(nodes = 500, details = 1000, records = 2000) }

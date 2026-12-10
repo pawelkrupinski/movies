@@ -7,7 +7,7 @@ import tools.{ExternalService, HttpOutcome, HttpOutcomeRecorder, UrlHost}
 /**
  * `kinowo_worker_http_total` — one counter incremented per OUTBOUND HTTP attempt
  * the worker makes, labelled by `country`, `phase`, `service` and `outcome` ([[HttpOutcome]]:
- * success / http_429 / http_4xx / http_5xx / timeout / connection_error / cancelled / other).
+ * success / http_429 / http_4xx / http_5xx / timeout / connection_error / cancelled / unexpected_content / other).
  *
  * Fed by [[tools.CountingHttpFetch]] wired innermost in each country's fetch
  * chain, so EVERY attempt counts once — every 429 retry and every scraper-level
@@ -48,7 +48,8 @@ class WorkerHttpMetrics(countryCodes: Seq[String], registry: PrometheusRegistry)
       "metadata/rating/resolution APIs), service (the external service called: cinema / telegram " +
       "on scrape; omdb / tmdb / imdb / rottentomatoes / metacritic / filmweb / letterboxd / wikidata / " +
       "cinemeta / other on enrich) and outcome (success / http_429 / http_4xx / http_5xx / " +
-      "timeout / connection_error / cancelled / other). Every retry is a separate attempt.")
+      "timeout / connection_error / cancelled / unexpected_content / other; unexpected_content is a 2xx page where " +
+      "JSON was asked for, counted beside that attempt's success). Every retry is a separate attempt.")
     .labelNames("country", "phase", "outcome", "service")
     .register(registry)
 

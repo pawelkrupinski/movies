@@ -82,6 +82,54 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
    *  number so an entry survives unrelated edits above it, and a new swallow elsewhere in
    *  the file is not covered by an old entry that happens to share its text. */
   private val Allowlist: Map[(String, String, String), String] = Map(
+    ("scrapers/src/main/scala/services/cinemas/common/ListingPages.scala", "readOptional",
+      "case Failure(failure) => warnUnenriched(label, \"page\", failure); None") ->
+      "an enrichment read outside a batch (a room list, a canonical link): its failure is a WARN and the listing keeps its screenings without that detail, as readEnrichment does",
+    ("scrapers/src/main/scala/services/cinemas/common/SourceUrlResolving.scala", "resolveEach",
+      "catch { case _: TimeoutException => logger.warn(\"source-url resolve timed out; using fallbacks\"); Seq.empty }") ->
+      "only the batch's own timeout: every venue keeps its fallback link (logged); any other failure propagates per venue (SourceUrlResolutionSpec)",
+    ("scrapers/src/main/scala/services/cinemas/uk/BfiCinemasClient.scala", "decoded",
+      "try Some(URLDecoder.decode(text, UTF_8)) catch { case _: IllegalArgumentException => None }") ->
+      "a total read, not a swallow: only URLDecoder's refusal of a malformed escape is none, and the original title is then kept as printed; any other throw propagates",
+    ("scrapers/src/main/scala/services/cinemas/uk/VistaAuthHarvester.scala", "jwtExpiryMillis",
+      "val decoded = try Some(Base64.getUrlDecoder.decode(payload)) catch { case _: IllegalArgumentException => None }") ->
+      "a total read, not a swallow: only the Base64 decoder's refusal is none, and a JWT without a readable exp is treated as expired, so a fresh token is harvested",
+    ("identity/src/main/scala/services/identity/measures/TmdbFilmRecord.scala", "unwrapped",
+      "try Some(Json.parse(text)) catch { case _: JsonProcessingException => None }).getOrElse(js))") ->
+      "a total read, not a swallow: only the parser's own refusal (a recorder's text that is not JSON) is none, and the answer is then read as it came, unwrapped; any other throw propagates",
+    ("base/src/main/scala/tools/TimeValue.scala", "of",
+      "def of[A](read: => A): Option[A] = try Some(read) catch { case _: DateTimeException => None }") ->
+      "a total read, not a swallow: only java.time's own refusal (not a date) is none; any other throw is a bug and propagates",
+    ("common/src/main/scala/tools/JsonText.scala", "parsed",
+      "def parsed(text: String): Option[JsValue] = try Some(Json.parse(text)) catch { case _: JsonProcessingException => None }") ->
+      "a total read, not a swallow: only the parser's own refusal (not JSON) is none, which each caller acts on; any other throw propagates",
+    ("common/src/main/scala/tools/JsonText.scala", "parsed",
+      "def parsed(bytes: Array[Byte]): Option[JsValue] = try Some(Json.parse(bytes)) catch { case _: JsonProcessingException => None }") ->
+      "a total read, not a swallow: only the parser's own refusal (not JSON) is none, which each caller acts on; any other throw propagates",
+    ("base/src/main/scala/tools/UrlHost.scala", "parsed",
+      "try Some(URI.create(url)) catch { case _: IllegalArgumentException => None }") ->
+      "a total read, not a swallow: only URI.create's refusal (not a URL) is none; any other throw propagates",
+    ("base/src/main/scala/tools/FileRead.scala", "of",
+      "def of[A](read: => A): Option[A] = try Option(read) catch { case _: IOException => None }") ->
+      "a total read, not a swallow: only the file system's own refusal (an absent or unreadable file) is none, which each caller acts on; any other throw propagates",
+    ("common/src/main/scala/services/titles/TitleText.scala", "codePointText",
+      "try Some(new String(Character.toChars(Integer.parseInt(digits, radix)))) catch { case _: IllegalArgumentException => None }") ->
+      "a total read, not a swallow: only the number's or the code point's own refusal is none, and the entity is then kept as the listing wrote it; any other throw propagates",
+    ("common/src/main/scala/settings/MongoMirror.scala", "databaseFromUri",
+      "(try Option(new com.mongodb.ConnectionString(uri).getDatabase) catch { case _: IllegalArgumentException => None })") ->
+      "a total read, not a swallow: only the ConnectionString's refusal of a malformed URI is none, and `MongoConnection` then applies its own required/optional handling to that URI; any other throw propagates",
+    ("common/src/main/scala/tools/HotSpotPerfData.scala", "own",
+      "val tempDir = try Some { val probe = Files.createTempFile(\"hsperf\", \"\"); try probe.getParent finally Files.delete(probe) } catch { case _: IOException => None }") ->
+      "a probe of the per-user temp directory: a file system that refuses a temp file has no perf data there, and `own` answers none for a JVM that keeps none; any other throw propagates",
+    ("web/src/main/scala/services/auth/FacebookSignedRequest.scala", "decode",
+      "try Some(Base64.getUrlDecoder.decode(segment)) catch { case _: IllegalArgumentException => None }") ->
+      "a total read, not a swallow: only the decoder's refusal of a segment that is not base64url is none, which the caller refuses as a malformed signed_request; any other throw propagates",
+    ("http/src/main/scala/tools/WarnedRead.scala", "option",
+      "case NonFatal(e) =>") ->
+      "the one policy helper for a read whose caller treats a failure as nothing held: the failure is logged at WARN with its cause",
+    ("worker/src/main/scala/services/sharecards/ShareCardDrawing.scala", "drawing",
+      "case e: Exception =>") ->
+      "a card that could not be drawn is logged at ERROR and answers no card; a superseded draw is rethrown to its caller",
     ("worker/src/main/scala/tools/RetriedLookup.scala", "attempt",
       "case NonFatal(exception) =>") ->
       "not a failure read as data: a failed read is logged, keeps no value (the snapshot stays empty) and is tried again after `retryAfter`; meanwhile the lookup answers its declared `fallback`, as it did before the snapshot held the value",
@@ -97,9 +145,6 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("web/src/main/scala/controllers/DebugSnapshot.scala", "load",
       "case Failure(exception) =>") ->
       "a dev-only CACHE of a /debug read, never data: None means 'nothing usable stored' and the caller reads the source at once, exactly as with no file — a stale or corrupt file must not fail the page; logged",
-    ("scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeClient.scala", "detailsOfBatch",
-      "case NonFatal(e) =>") ->
-      "the film details are optional credits beside the schedule, which is the scrape: after a second attempt (a response naming none of the batch counts as a failure), an empty map lists those films without a credit or runtime, exactly as every scrape before the details request did, and the failure is logged",
     ("worker/src/main/scala/services/lookupfill/TmdbFilings.scala", "bodyOf",
       "case Failure(_)                                       => None") ->
       "None is 'write nothing': a transient failure is not an answer, so the store keeps what it held and the model's question stays a gap — the opposite of turning it into data",
@@ -109,47 +154,17 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("scrapers/src/main/scala/services/cinemas/pl/BiletynaClient.scala", "fromNationalFeed",
       "catch { case e: Exception =>") ->
       "None is not 'no screenings' but 'read the venue's own place page instead', which still propagates its own failure",
-    ("common/src/main/scala/services/UptimeSync.scala", "storedBucket",
-      "Try(document.getList(\"errors\", classOf[String])).toOption.fold(Seq.empty[String])(_.asScala.toSeq),") ->
-      "an optional field's default while decoding one document: absent on documents written before the field existed",
-    ("common/src/main/scala/services/UptimeSync.scala", "storedBucket",
-      "Try(document.get(\"durationSumMs\").map(_.asNumber().longValue()).getOrElse(0L)).getOrElse(0L),") ->
-      "an optional field's default while decoding one document: absent on documents written before the field existed",
-    ("common/src/main/scala/services/UptimeSync.scala", "flag",
-      "Try(document.getBoolean(field, false)).getOrElse(false)") ->
-      "an optional field's default while decoding one document: absent on documents written before the field existed",
-    ("common/src/main/scala/services/fallback/FallbackStore.scala", "instant",
-      "active              = Try(document.getBoolean(\"active\", false)).getOrElse(false),") ->
-      "an optional field's default while decoding one document: absent on documents written before the field existed",
-    ("common/src/main/scala/services/fallback/FallbackStore.scala", "instant",
-      "consecutiveFailures = Try(document.getInteger(\"consecutiveFailures\", 0)).getOrElse(0),") ->
-      "an optional field's default while decoding one document: absent on documents written before the field existed",
-    ("common/src/main/scala/services/fallback/FallbackStore.scala", "instant",
-      "failedRuns          = Try(document.getInteger(\"failedRuns\", 0)).getOrElse(0),") ->
-      "an optional field's default while decoding one document: absent on documents written before the field existed",
-    ("worker/src/main/scala/services/freshness/FreshnessStore.scala", "hydrateInPhases",
-      "var loaded  = Try(loadScrape()).getOrElse(false)") ->
-      "a boot retry loop: false is \"not loaded yet\" and is retried up to maxScrapeAttempts; readiness is released either way",
-    ("worker/src/main/scala/services/freshness/FreshnessStore.scala", "hydrateInPhases",
-      "loaded = Try(loadScrape()).getOrElse(false)") ->
-      "a boot retry loop: false is \"not loaded yet\" and is retried up to maxScrapeAttempts; readiness is released either way",
     ("common/src/main/scala/services/tasks/MongoTaskQueue.scala", "amendWaiting",
-      "case exception =>") ->
+      "case NonFatal(exception) =>") ->
       "false files the re-try as not upgraded — which a failed amend is (the mode never reached the task); logged at WARN",
     ("common/src/main/scala/services/tasks/MongoTaskQueue.scala", "raise",
-      "case exception =>") ->
+      "case NonFatal(exception) =>") ->
       "false leaves the queued task where it was -- the ask is still queued, only not moved up; logged at WARN, and the input gate's own bound takes the listing in",
     ("common/src/main/scala/services/tasks/TaskLeases.scala", "claim",
-      "Try(rows.claimOldest(claimable(now), leased)).recover { case exception =>") ->
+      "case NonFatal(exception) =>") ->
       "None is an idle poll: the worker claims again on its next poll, and nothing is decided from it",
     ("common/src/main/scala/services/tasks/MongoTaskQueue.scala", "dropRetiredTypes", "Try {") ->
       "a failed sweep decides nothing: the retired rows wait for the next reaper pass, logged at WARN",
-    ("common/src/main/scala/services/titles/rules/TitleRule.scala", "compiled",
-      "try Some(new Regex(pattern)) catch { case NonFatal(_) => None }") ->
-      "an invalid (half-typed) pattern disables only its own rule, and is surfaced to the editor through patternValid",
-    ("common/src/main/scala/services/MonitoringHttpFetch.scala", "classify",
-      "case _: Exception => None") ->
-      "a URL whose host does not parse gets no uptime row; the call itself still goes out and fails on its own",
     ("worker/src/main/scala/tools/ResidentialProxyProbe.scala", "statusThrough",
       "case e: IOException =>") ->
       "a health probe: a port that cannot be reached IS the answer (no status, so the probe fails), logged at DEBUG",
@@ -159,54 +174,9 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("web/src/main/scala/services/users/UserRepository.scala", "revokeSessions",
       ".recover { case exception =>") ->
       "None is \"not revoked\", and the caller answers 503 (AuthController.revokeAllSessions)",
-    ("scrapers/src/main/scala/services/cinemas/pl/FilmwebCinemaIdResolver.scala", "resolveAll",
-      "resolveOver(Try(readTowns()).getOrElse(Nil), cityFilter)") ->
-      "no town list leaves every fuzzy cinema Unmatched (reported, never a wrong id) while the pinned overrides — Kinoteka's fallback — still resolve",
-    ("scrapers/src/main/scala/services/cinemas/pl/BokClient.scala", "fetch",
-      "val dayHtml = listing :: days.tail.map(day => Try(HttpRead.page(http, day._2)).toOption.getOrElse(\"\"))") ->
-      "a later day's page: the first is fetched outside the Try, so a dead source fails the scrape (ScraperOutageSpec); one failed day is tolerated as ListingPages does",
-    ("scrapers/src/main/scala/services/cinemas/pl/Cinema1Client.scala", "parseScreenHeads",
-      "private[cinemas] def parseScreenHeads(raw: String): Map[String, String] = Try {") ->
-      "per-film screen names: a malformed answer loses room names, not screenings",
-    ("scrapers/src/main/scala/services/cinemas/pl/Cinema1Client.scala", "parseMovie",
-      "private[cinemas] def parseMovie(raw: String): Option[MovieInfo] = Try {") ->
-      "per-film detail: None drops one malformed film; the listing itself throws on an unparseable body (ListingParseFailureSpec)",
-    ("scrapers/src/main/scala/services/cinemas/pl/HeliosNuxt.scala", "extractIifeBody",
-      "val parameterMap = Try {") ->
-      "a NUXT page whose IIFE values do not parse is the degraded redirect page, which HeliosClient.fetch reads as film-less and hands to the empty-scrape guard",
-    ("scrapers/src/main/scala/services/cinemas/pl/KinoPromienClient.scala", "fetch",
-      "val (title, dateTimes) = parseDetail(Try(HttpRead.page(http, url)).getOrElse(\"\"), day)") ->
-      "one film's detail page: the listing is fetched outside the Try, so a dead source fails the scrape (ScraperOutageSpec); a failed detail loses only its film",
-    ("scrapers/src/main/scala/services/cinemas/uk/VistaAuthHarvester.scala", "jwtExpiryMillis",
-      "} catch { case NonFatal(_) => None }") ->
-      "a JWT without a readable exp is treated as expired, so a fresh token is harvested",
     ("scrapers/src/main/scala/services/cinemas/uk/VistaAuthHarvester.scala", "meteredBrowserHtml",
       "case NonFatal(e) =>") ->
       "no token: the failure is metered here, and Odeon then throws for want of a token, which falls back to flicks",
-    ("worker/src/main/scala/services/metrics/worker/JvmVitalsSampler.scala", "sample",
-      "val committed = parseCommittedByCategory(Try(readNmtSummary()).getOrElse(\"\"))") ->
-      "/proc and NMT exist only on Linux with -XX:NativeMemoryTracking; elsewhere the gauges stay unset",
-    ("worker/src/main/scala/services/metrics/worker/JvmVitalsSampler.scala", "sample",
-      "val rss = parseVmRssBytes(Try(readProcStatus()).getOrElse(\"\"))") ->
-      "/proc and NMT exist only on Linux with -XX:NativeMemoryTracking; elsewhere the gauges stay unset",
-    ("worker/src/main/scala/services/metrics/worker/JvmVitalsSampler.scala", "readProcSelfStatus",
-      "Try(new String(Files.readAllBytes(Paths.get(\"/proc/self/status\")), StandardCharsets.UTF_8)).getOrElse(\"\")") ->
-      "/proc and NMT exist only on Linux with -XX:NativeMemoryTracking; elsewhere the gauges stay unset",
-    ("worker/src/main/scala/services/schedule/ScheduledRunStore.scala", "claim",
-      "case exception =>") ->
-      "fail-closed on purpose: an unclaimable occurrence is skipped rather than risk a double run; the next occurrence claims afresh",
-    ("worker/src/main/scala/services/sharecards/PosterPipeline.scala", "vips",
-      "if (VipsPosterShrinker.knownFormat(file)) Left(VipsPosterShrinker.failure(child.exitValue(), Try(Files.readString(log)).getOrElse(\"\")))") ->
-      "the vips log only decorates a failure already being returned",
-    ("worker/src/main/scala/services/sharecards/PosterPipeline.scala", "knownFormat",
-      "private[sharecards] def knownFormat(file: Path): Boolean = Try {") ->
-      "false routes the file to the JDK decoder, which reports its own failure",
-    ("worker/src/main/scala/services/sharecards/ShareCardStore.scala", "usable",
-      "def usable: Boolean = Try {") ->
-      "a JVM with no share-card mount runs without share cards — the documented meaning of false",
-    ("worker/src/main/scala/services/sharecards/ShareCardStore.scala", "deleteFilm",
-      "case (path, kind) if Try(Files.getLastModifiedTime(path).toInstant.isBefore(olderThan)).getOrElse(false) && deletePath(path) => kind") ->
-      "a file whose age cannot be read is not deleted — the safe direction for a janitor",
     ("worker/src/main/scala/services/sharecards/ShareCardStore.scala", "deletePath",
       "catch { case _: NoSuchFileException => false; case _: IOException => false }") ->
       "a file that could not be deleted is reported as not deleted, which is what happened",
@@ -240,46 +210,13 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
     ("scrapers/src/main/scala/services/cinemas/common/DetailFetchOutcome.scala", "transientToNone",
       "case Failure(_)     => None") ->
       "its contract: a TRANSIENT failure is \"no detail this time\" and retried next tick; a durable one is rethrown above",
-    ("scrapers/src/main/scala/services/cinemas/pl/HeliosRest.scala", "jsonEntries",
-      "Try(Json.parse(body).as[JsArray]).map(_.value.flatMap(entry).toMap).getOrElse(Map.empty)") ->
-      "room/format enrichment of screenings the NUXT listing already carries: a malformed body loses rooms, not screenings",
     ("worker/src/main/scala/services/tasks/MongoChunkScrapeStore.scala", "startRun",
-      "case e => logger.warn(s\"startRun insert for $cinema failed: ${e.getMessage}\"); false") ->
+      "case e => logger.error(s\"startRun insert for $cinema failed: ${e.getMessage}\"); false") ->
       "false is \"not inserted\"; the supersede step below then decides, and a run that cannot start is skipped this tick",
     ("worker/src/main/scala/services/tasks/MongoChunkScrapeStore.scala", "startRun",
-      "}.recover { case e => logger.warn(s\"startRun replace for $cinema failed: ${e.getMessage}\"); None }") ->
+      "}.recover { case e => logger.error(s\"startRun replace for $cinema failed: ${e.getMessage}\"); None }") ->
       "None is \"no run started\": the chunked scrape is skipped this tick and the next reaper tick tries again",
     // ── moved off the TODO-HttpRead backlog, each read and judged ──
-    ("scrapers/src/main/scala/services/cinemas/common/GatsbyBoxOfficeParser.scala", "parseDetails",
-      "Try(Json.parse(json)).toOption.flatMap(_.asOpt[Seq[JsValue]]).getOrElse(Nil).flatMap { n =>") ->
-      "the film details are optional credits beside the schedule (GatsbyBoxOfficeClient.ask's own allowlist entry): an unparseable answer lists the films without credits, never without screenings",
-    ("scrapers/src/main/scala/services/cinemas/es/OcineParser.scala", "filmIds",
-      "val root = Try(Json.parse(json)).getOrElse(JsNull)") ->
-      "not a swallow into data: a body that is not JSON yields None, which OcineClient turns into a failed scrape; only a parsed pelicules array is an answer",
-    ("scrapers/src/main/scala/services/cinemas/pl/CinemaCityClient.scala", "parseDetails",
-      "val js  = FilmDetailsRe.findFirstMatchIn(html).flatMap(m => Try(Json.parse(m.group(1))).toOption)") ->
-      "optional fields (cast, runtime) off a film-details page; a missing or malformed embedded JSON leaves them empty, the listing comes from the dates/events API",
-    ("scrapers/src/main/scala/services/cinemas/pl/FilmwebShowtimesClient.scala", "parseCinemaInfo",
-      "Try(Json.parse(body)).toOption.flatMap { js =>") ->
-      "only feeds resolveSourceUrl, the /uptime link; None keeps the /cinema/-<id> fallback link, and nothing is decided from it",
-    ("scrapers/src/main/scala/services/cinemas/pl/HeliosRest.scala", "parseScreenName",
-      "Try((Json.parse(body) \\ \"name\").asOpt[String]).toOption.flatten") ->
-      "a screen's display name for room enrichment; an unparseable screen body loses the room name, not a screening",
-    ("scrapers/src/main/scala/services/cinemas/pl/HeliosRest.scala", "parseApiMovieBody",
-      "Try(Json.parse(body)).toOption.flatMap { js =>") ->
-      "per-film REST metadata enriching films the NUXT listing already carries; a malformed body loses those fields, not the film",
-    ("scrapers/src/main/scala/services/cinemas/us/AmcParser.scala", "items",
-      "val parsed = Try(Json.parse(json)).getOrElse(") ->
-      "not a swallow: the getOrElse THROWS (\"AMC response was not JSON\"), turning a parse failure into a named failed read",
-    ("scrapers/src/main/scala/services/cinemas/us/RegalParser.scala", "body",
-      "Try(Json.parse(json)).getOrElse(") ->
-      "not a swallow: the getOrElse THROWS (\"…not JSON\"), turning a parse failure into a named failed read",
-    ("common/src/main/scala/tools/JsonLdBlocks.scala", "asJson",
-      "private def asJson(raw: String): Option[JsValue] = Try(Json.parse(raw)).toOption") ->
-      "one of a page's JSON-LD blocks, the page itself read and answered (biletyna, Charlie Monroe, a rating page through HttpRead); a block that is not JSON (a malformed CMS embed) is skipped, the page's other blocks stand",
-    ("worker/src/main/scala/services/enrichment/scraping/RottenTomatoesScorecard.scala", "criticsScore",
-      "Try(Json.parse(raw)).toOption.toSeq.flatMap { js =>") ->
-      "a data island inside a page that answered (read through HttpRead); JSON-LD is the fallback parseScore tries next, so a malformed island is not 'no score' by itself",
     ("scrapers/src/main/scala/tools/ParallelDetailFetch.scala", "settled",
       "case _: TimeoutException   => None") ->
       "the timeout is a VALUE the caller dispatches on: `boundedFetch` cancels the fetch and records its url in `timedOut`, which the caller reports and meters; None only drops it from the results"
@@ -448,16 +385,18 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
   /** Shape 3: a `Try` around a read or parse, answered with `.toOption` / `.getOrElse`. */
   private def swallowedReads(file: String, raw: String): Seq[Site] =
     if (!isClient(file)) Nil
-    else {
-      val src = withoutComments(raw)
-      val lines = raw.split("\n", -1)
-      TryOpen.findAllMatchIn(src).flatMap { m =>
-        val close = closing(src, m.end - 1)
-        val body  = if (close > 0) ScalarParse.replaceAllIn(src.substring(m.end, close), "") else ""
-        Option.when(close > 0 && ReadCall.findFirstIn(body).isDefined &&
-          SwallowingAnswer.findPrefixOf(src.substring(afterChain(src, close + 1))).isDefined)(siteAt(file, src, lines, m.start))
-      }.toSeq
-    }
+    else triesAnswered(file, raw, SwallowingAnswer)(body => ReadCall.findFirstIn(ScalarParse.replaceAllIn(body, "")).isDefined)
+
+  /** Each `Try` of the source whose body `reads`, its chain ended by `answer`. */
+  private def triesAnswered(file: String, raw: String, answer: Regex)(reads: String => Boolean): Seq[Site] = {
+    val src   = withoutComments(raw)
+    val lines = raw.split("\n", -1)
+    TryOpen.findAllMatchIn(src).flatMap { m =>
+      val close = closing(src, m.end - 1)
+      Option.when(close > 0 && reads(src.substring(m.end, close)) &&
+        answer.findPrefixOf(src.substring(afterChain(src, close + 1))).isDefined)(siteAt(file, src, lines, m.start))
+    }.toSeq
+  }
 
   // An awaited Mongo read: a find, one document, a count, the index list, an aggregate, a findOneAnd….
   private val MongoReadCall: Regex =
@@ -468,16 +407,7 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
    *  the failure itself. */
   private def swallowedRepositoryReads(file: String, raw: String): Seq[Site] =
     if (!raw.contains("MongoCollection") && !raw.contains("MongoDatabase")) Nil
-    else {
-      val src = withoutComments(raw)
-      val lines = raw.split("\n", -1)
-      TryOpen.findAllMatchIn(src).flatMap { m =>
-        val close = closing(src, m.end - 1)
-        val body  = if (close > 0) src.substring(m.end, close) else ""
-        Option.when(close > 0 && body.contains("Await.result(") && MongoReadCall.findFirstIn(body).isDefined &&
-          AnyAnswer.findPrefixOf(src.substring(afterChain(src, close + 1))).isDefined)(siteAt(file, src, lines, m.start))
-      }.toSeq
-    }
+    else triesAnswered(file, raw, AnyAnswer)(body => body.contains("Await.result(") && MongoReadCall.findFirstIn(body).isDefined)
 
   private val Allowed: Map[(String, String, String), String] = Allowlist ++ HttpReadBacklog.Swallows ++ RepositoryReadSwallows.Swallows
 

@@ -1,7 +1,7 @@
 package services.tasks
 
 import play.api.Logging
-import services.cinemas.common.ChunkedCinemaScraper
+import services.cinemas.common.{ChunkedCinemaScraper, ListingStructure}
 import services.tasktypes.TaskType
 
 /**
@@ -34,7 +34,7 @@ class ScrapeChunkReduceHandler(
 
   override def handle(task: Task): HandlerOutcome = {
     val cinema = task.payload.getOrElse(ChunkScrapeKeys.CinemaKey, "")
-    val runId  = task.payload.getOrElse(ChunkScrapeKeys.RunIdKey, "")
+    val runId  = ChunkRunId(task.payload.getOrElse(ChunkScrapeKeys.RunIdKey, ""))
     store.activeRun(cinema).filter(_.runId == runId) match {
       case None => Skipped // superseded/already reduced
       case Some(run) => chunkScrapers.get(cinema).fold[HandlerOutcome] { store.completeRun(cinema, runId); Done }(reduce(run, _, clock.instant()))
@@ -47,11 +47,13 @@ class ScrapeChunkReduceHandler(
     // and the cache's prune would read that omission as "stopped screening" — which
     // is how UK venues lost their advance-booking titles on 2026-07-27. This used to
     // be computed after the publish and only logged.
-    val reduced = ReducedRun.of(store, run, scraper)
+    // Whatever chunks have landed: the backstop reduces an abandoned run too, so one dead chunk degrades to a partial
+    // listing rather than losing the whole cinema.
+    val reduced = ReducedRun.from(store.loadChunks(run.cinema, run.runId), run, scraper)
     try {
-      publisher.publishReduced(scraper, reduced.movies, reduced.whole, now)
+      publisher.publishReduced(scraper, reduced.movies, reduced.structure, now)
       store.completeRun(run.cinema, run.runId)
-      if (!reduced.whole)
+      if (reduced.structure == ListingStructure.Partial)
         logger.warn(s"${run.cinema} run ${run.runId} reduced PARTIAL: ${reduced.storedChunks}/${reduced.expectedChunks} chunks " +
           s"(${reduced.missingChunks} missing), ${reduced.incompleteReads} read(s) incomplete")
       Done

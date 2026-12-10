@@ -1,6 +1,6 @@
 package services.identity
 
-import services.identity.measures.{CastEvidence, Evidence, EvidenceNode, Film, Listing}
+import services.identity.measures.{CastEvidence, Evidence, EvidenceNode, Film, Listing, TmdbGenreId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{FilmCast, ListedCast, TitleDecorations, VenueNames}
@@ -106,12 +106,8 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
     // its cast FIELD is inside it: the model reads it ([[CastEvidence.mismatch]])
     listing should not be Listing.of(models.KinoMuza, cm.copy(cast = Nil), normalizer)
     Listing.of(models.KinoMuza, cm.copy(externalIds = Map("webedia" -> "1")), normalizer).names shouldBe VenueNames.None
-    def perListing(row: models.CinemaMovie) = {
-      Listing.of(models.KinoMuza, row, normalizer)
-      tools.ThreadAllocation.of { var i = 0; while (i < 200) { Listing.of(models.KinoMuza, row, normalizer); i += 1 } }._2 / 200
-    }
-    val without = perListing(cm.copy(synopsis = None, cast = Nil))
-    val withText = perListing(cm)
+    val without = ListingCost.bytes(cm.copy(synopsis = None, cast = Nil), normalizer)
+    val withText = ListingCost.bytes(cm, normalizer)
     info(s"Listing.of: $without bytes without its text, $withText with (+${withText - without}); held: ${16 + 4 * listing.names.size + 16} bytes")
     (withText - without) should be < 2_000L
   }
@@ -137,7 +133,7 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
 
   private def lalkaAt(cast: Seq[String], director: Option[String] = None, title: String = "Lalka") =
     FilmTable.listing(models.Multikino, title, director = director).copy(listedCast = ListedCast.of(cast))
-  private val Drama = Film.genreBitsOf(Seq(18))
+  private val Drama = Film.genreBitsOf(Seq(TmdbGenreId(18)))
   private def film(cast: Seq[String], year: Int, director: String, language: String = "pl", genres: Int = Drama) =
     Film("Lalka", year = Some(year), directors = Some(Seq(director)), originalLanguage = Some(language), genreBits = genres,
       cast = FilmCast.of(cast))
@@ -190,6 +186,31 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
   "a film's cast" should "be no evidence in other letters than a venue's, nor for an animated film or a documentary" in {
     FilmCast.of(Seq("Γιάννης Κοκιασμένος", "Μαρία Διακοπαναγιώτου", "Αργύρης Πανταζάρας")) shouldBe None
     FilmCast.of(doll2026) shouldBe defined
+  }
+
+  it should "be held in ONE array, a record per candidate film: a ten-name cast as the cast and one int array of 20" in {
+    val tenNames = FilmCast.ofPairs((1 to 10).map(name => Seq(name * 100 + 1))).get
+    // the expected shape laid out by JOL on this JVM, whatever its oops and alignment (112 bytes with compressed oops)
+    Footprint.of(tenNames).totalSize() shouldBe
+      org.openjdk.jol.info.ClassLayout.parseClass(classOf[FilmCast]).instanceSize() + Footprint.of(new Array[Int](20)).totalSize()
+  }
+
+  it should "count the names a listing names, and hash, walking its array: no collection per call" in {
+    val cast   = FilmCast.ofPairs((1 to 10).map(name => Seq(name * 100 + 1, name * 100 + 2))).get
+    val listed = ListedCast.ofHashes(Seq(101, 102, 501, 502))
+    var sink   = 0
+    val bytes  = tools.costs.AllocationMeter.once { var call = 0; while (call < 2000) { sink += cast.namedBy(listed) + cast.hashCode; call += 1 } }
+    sink should not be 0
+    bytes / 2000 should be < 16L
+  }
+
+  it should "give back the pairs it was given, name by name, and keep the hash an array per name had" in {
+    val pairs = Seq(Seq(3, 7), Seq(5), Seq(1, 2, 9))
+    val cast  = FilmCast.ofPairs(pairs).get
+    cast.pairs shouldBe pairs
+    cast shouldBe FilmCast.ofPairs(pairs).get
+    cast.hashCode shouldBe java.util.Arrays.deepHashCode(pairs.map(_.toArray).toArray[AnyRef])
+    cast.namedBy(ListedCast.ofHashes(Seq(3, 5, 7, 9))) shouldBe 2
   }
 
   "the mismatch" should "stand down for an animated film or a documentary (TMDB genres 16, 99): a dub's voices, a documentary's contributors" in {

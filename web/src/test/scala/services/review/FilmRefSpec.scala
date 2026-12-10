@@ -1,5 +1,6 @@
 package services.review
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -35,7 +36,7 @@ class FilmRefSpec extends AnyFlatSpec with Matchers {
   "a ref" should "link to its film's page" in {
     FilmRef("tmdb", "122").url shouldBe Some("https://www.themoviedb.org/movie/122")
     FilmRef("imdb", "tt0167260").url shouldBe Some("https://www.imdb.com/title/tt0167260/")
-    FilmRef.tmdb(122).tmdb shouldBe Some(122)
+    FilmRef.tmdb(TmdbId(122)).tmdb shouldBe Some(122)
     FilmRef("imdb", "tt0167260").tmdb shouldBe None
   }
 }

@@ -6,10 +6,10 @@ import scala.jdk.CollectionConverters.*
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeImages, ScraperParse, ScrapeRuntime, SingleSiteScraper, SiteFilmId}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, ListingPages}
+import services.cinemas.common.{PageDetails, FilmDetail, ListingPages}
 import services.titles.FormatTags
 import tools.{HttpFetch, HttpRead}
 
@@ -22,8 +22,8 @@ import tools.{HttpFetch, HttpRead}
  * runtime ("Czas trwania: 120 minut") / synopsis. Parameterised by the
  * cinema's URL slug so one client serves any Nove Kino venue.
  */
-class NoveKinoClient(http: HttpFetch, slug: String, override val cinema: Cinema
-) extends SingleSiteScraper with DetailEnricher {
+class NoveKinoClient(protected val http: HttpFetch, slug: String, override val cinema: Cinema
+) extends SingleSiteScraper with PageDetails {
 
 
   private val BaseUrl    = "https://www.novekino.pl"
@@ -35,7 +35,7 @@ class NoveKinoClient(http: HttpFetch, slug: String, override val cinema: Cinema
   private val DatePat    = """data=(\d{4}-\d{2}-\d{2})""".r
   private val FilmIdPat  = """film\.php\?id=(\d+)""".r
 
-  private case class RawSlot(filmId: String, title: String, dateTime: LocalDateTime, booking: Option[String],
+  private case class RawSlot(filmId: SiteFilmId, title: String, dateTime: LocalDateTime, booking: Option[String],
                              poster: Option[String], countries: Seq[String], genres: Seq[String], format: List[String])
 
   protected def siteUrl: String = CinemaUrl
@@ -51,7 +51,7 @@ class NoveKinoClient(http: HttpFetch, slug: String, override val cinema: Cinema
     // "- dubbing"); group by the cleaned title so it's one row, the variant
     // captured as the showtime format.
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking, None, s.format), order = SlotsToMovies.MovieOrder.asGrouped) { (_, group, showtimes) =>
-      val primary = group.head
+      val primary = group.first
       val filmId  = primary.filmId
       CinemaMovie(
         movie     = Movie(
@@ -71,11 +71,8 @@ class NoveKinoClient(http: HttpFetch, slug: String, override val cinema: Cinema
   /** Deferred per-film detail fetch — the EnrichDetails task calls this with the
    *  movie's filmUrl (`…/film.php?id=<id>`). None on fetch failure so the task
    *  stays stale and is retried.
-   *
-   *  A durable 404/410 escapes rather than folding into None, so a page that is
-   *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(NoveKinoClient.parseDetail)
+   */
+  protected def detailParser: String => FilmDetail = NoveKinoClient.parseDetail
 
   private def parsePage(html: String): Seq[RawSlot] =
     Jsoup.parse(html).select("tr.repertoire-movie-tr").asScala.toSeq.flatMap { row =>
@@ -88,12 +85,11 @@ class NoveKinoClient(http: HttpFetch, slug: String, override val cinema: Cinema
                          .map(u => if (u.startsWith("http")) u else BaseUrl + u)
           val desc   = Option(row.selectFirst("div.repertoire-movie-description")).map(_.text).getOrElse("")
           val countries = NoveKinoClient.after(desc, "produkcja").toSeq.flatMap(ScraperParse.commaItems)
-          val genres    = NoveKinoClient.after(desc, "gatunek").toSeq.flatMap(ScraperParse.commaItems)
-                            .map(tools.TextNormalization.titleCaseIfAllLower)
+          val genres    = ScraperParse.genreNames(NoveKinoClient.after(desc, "gatunek").toSeq.flatMap(ScraperParse.commaItems))
           row.select("a.repertoire-movie-time[data-day][data-hour]").asScala.toSeq.flatMap { a =>
             val booking = Option(a.attr("data-buy-link")).filter(_.nonEmpty)
             NoveKinoClient.parseDateTime(a.attr("data-day"), a.attr("data-hour"))
-              .map(dt => RawSlot(filmId, t, dt, booking, poster, countries, genres, fmt))
+              .map(dt => RawSlot(SiteFilmId(filmId), t, dt, booking, poster, countries, genres, fmt))
           }
         case _ => Seq.empty
       }
@@ -123,7 +119,7 @@ object NoveKinoClient {
       releaseYear    = ScraperParse.ddField(document, "rok produkcji").flatMap(ScraperParse.firstFourDigitsIn),
       runtimeMinutes = ScraperParse.ddField(document, "czas trwania").flatMap(ScrapeRuntime.runtimeMinutesIn),
       countries      = ScraperParse.ddItems(document, "kraj produkcji"),
-      genres         = ScraperParse.ddItems(document, "gatunek").map(tools.TextNormalization.titleCaseIfAllLower),
+      genres         = ScraperParse.genreNames(ScraperParse.ddItems(document, "gatunek")),
       director       = ScraperParse.ddItems(document, "reżyseria"),
       cast           = ScraperParse.ddItems(document, "obsada"),
       // `section.text_panel` wraps an "Opis filmu" header `<div class=panel-header>`

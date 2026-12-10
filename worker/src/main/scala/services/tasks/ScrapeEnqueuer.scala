@@ -47,7 +47,7 @@ final class ScrapeEnqueuer(queue: TaskProducer, admission: ScrapeAdmission, cloc
         spent = ScrapeEnqueuer.spentAfter(spent, result, admission.costOf(key))
         enqueued += result
       }
-    if (enqueued.failed > 0) logger.warn(s"ScrapeReaper: ${enqueued.failed} scrape enqueue(s) failed; they stay due for the next tick.")
+    enqueued.failedNote(n => s"ScrapeReaper: $n scrape enqueue(s) failed; they stay due for the next tick.").foreach(note => logger.warn(note))
     enqueued
   }
 }
@@ -56,7 +56,7 @@ object ScrapeEnqueuer {
   /** Whether the venue `key` is still enqueued: under `cap` tasks added, and it fits what `spent` leaves of `room`
    *  (the first task added is always admitted). */
   def admits(enqueued: Enqueued, spent: Double, cap: Int, room: ScrapeAdmission.Room, key: String): Boolean =
-    enqueued.added < cap && room.fits(spent, key, first = enqueued.added == 0)
+    enqueued.added < cap && room.fits(spent, key, if (enqueued.added == 0) AdmissionTurn.First else AdmissionTurn.Later)
 
   /** The budget spent once `result` is in: a venue that added a task costs `cost`, a deduplicated or failed one nothing. */
   def spentAfter(spent: Double, result: Enqueued, cost: Double): Double =

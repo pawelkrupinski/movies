@@ -19,5 +19,5 @@ object InMemoryScheduledRunStore {
 /** [[ScheduledRunStore]] that never grants a claim — stands in for "another
  *  machine already owns every occurrence", so the caller always skips. */
 object NeverClaimScheduledRunStore extends ScheduledRunStore {
-  def claim(occurrenceId: String): Boolean = false
+  def claim(occurrenceId: services.schedule.OccurrenceId): Boolean = false
 }

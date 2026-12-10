@@ -1,7 +1,7 @@
 package services.readmodel
 
-import models.FilmId
-import models.{CityScreening, ResolvedMovie}
+
+import models.{CardId, CityScreening, ResolvedMovie}
 import services.evidence.LatestTitleYear
 import services.movies.MovieRepositoryReader
 import services.readmodel.RatingGate
@@ -31,19 +31,15 @@ object ReadModelContentAudit {
   /** The card's differences, named — `Some(Nil)` when it matches — or None when it cannot be
    *  judged: a read failed, or its row no longer projects this card (unready, re-keyed, gone),
    *  which is the prune's and the heal's business and already has its own signals. */
-  def differences(cardId: String, movies: MovieRepositoryReader, reader: ReadModelReader,
+  def differences(cardId: CardId, movies: MovieRepositoryReader, reader: ReadModelReader,
                   ratingGate: RatingGate = RatingGate.off)(using LatestTitleYear): Option[Seq[String]] = {
     for {
-      stored   <- movies.findByIdChecked(FilmId(rowIdOf(cardId))).answered.filter(_.readyToProject)
+      stored   <- movies.findByIdChecked(cardId.film).answered.filter(_.readyToProject)
       expected <- ReadModelProjection.projectAll(stored, movies.normalizer).find(_._1._id == cardId)
       card     <- reader.findCard(cardId).answered
       movie    <- card.movie
     } yield differences(expected.copy(_1 = ratingGate(stored, expected._1)), (movie, card.screenings))
   }
-
-  /** The source row a card comes from: its id up to a display-title variant's `~` (see
-   *  `ReadModelProjection.partition`). */
-  private def rowIdOf(cardId: String): String = cardId.takeWhile(_ != '~')
 
   /** Pure: what differs between the projected card and the stored one, as `field` for the
    *  document and `screenings[<id>].field` / `screenings[<id>] missing|unexpected` for its rows. */

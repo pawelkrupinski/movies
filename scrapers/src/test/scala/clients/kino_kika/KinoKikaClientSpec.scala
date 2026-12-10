@@ -1,10 +1,12 @@
 package clients.kino_kika
 
+import clients.tools.ListedFilms.*
 import org.scalatest.OptionValues
 import clients.tools.FakeHttpFetch
 import models.KinoKika
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoKikaClient
 
 import java.time.LocalDateTime
@@ -34,7 +36,7 @@ class KinoKikaClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   it should "pin a concrete screening: Drzewo Magii on 2026-06-07 at 12:00" in {
     val movies = fetched
-    val drzewo = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("drzewo magii")).value
+    val drzewo = movies.titledLike("drzewo magii")
     drzewo.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 6, 7, 12, 0))
     drzewo.showtimes.flatMap(_.bookingUrl).head should include("bilety.kinokika.pl")
   }

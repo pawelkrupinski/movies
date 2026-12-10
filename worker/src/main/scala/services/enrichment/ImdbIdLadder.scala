@@ -1,5 +1,6 @@
 package services.enrichment
 
+import models.ImdbId
 import tools.AnswerLadder
 
 /**
@@ -16,7 +17,7 @@ import tools.AnswerLadder
  */
 final class ImdbIdLadder(suggestions: ImdbSuggestions, crossReferences: ImdbCrossReferences) {
 
-  def lookupId(query: ImdbIdQuery): Option[String] =
+  def lookupId(query: ImdbIdQuery): Option[ImdbId] =
     AnswerLadder.firstAnswer(
       suggestions.rungs(query) ++ crossReferences.rungs(query) ++ suggestions.otherTitleRungs(query)*)
 }

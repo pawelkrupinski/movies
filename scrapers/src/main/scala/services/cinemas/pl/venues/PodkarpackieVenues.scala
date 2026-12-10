@@ -46,7 +46,7 @@ object PodkarpackieVenues {
   object RzeszowVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
       helios(HeliosVenues.Rzeszow),
-      multikino("0028", MultikinoRzeszow),
+      multikino(MultikinoCinemaId("0028"), MultikinoRzeszow),
       own(kit => new KinoZorzaClient(kit.http, KinoZorza, kit.today)),
       own(kit => new KinoZaRogiemCafeClient(kit.http, KinoZaRogiemCafe, kit.today)),
     )

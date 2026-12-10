@@ -1,5 +1,7 @@
 package integration
 
+import models.UserId
+
 import tools.SpecTimeouts
 
 
@@ -78,7 +80,7 @@ class UserStateAcrossPodsIntegrationSpec extends AnyFlatSpec with Matchers with 
         withClue("two pods' first writes must converge on ONE row, not upsert one each: ") {
           rowsFor(instances.head.database, userId) shouldBe 1L
         }
-        val stored = pods(1).states.find(userId).value
+        val stored = pods(1).states.find(UserId(userId)).value
         val seen   = Seen(stored.hiddenFilmsByCountry.getOrElse("pl", Set.empty), stored.language)
         withClue(s"$seen is no serial order of $writes — a write was lost: ") {
           matchesSomeSerialOrder(Seen(Set.empty, None), writes, seen)(applySerially) shouldBe true
@@ -95,7 +97,7 @@ class UserStateAcrossPodsIntegrationSpec extends AnyFlatSpec with Matchers with 
     val before   = instances.map(drops)
     val reported = instances.map(_ => new java.util.concurrent.ConcurrentLinkedQueue[Boolean]())
     val pods = instances.zip(reported).map { case (instance, health) =>
-      new UserStatePod(instance.database, new InMemoryUserRepository, clock, indexHealth = (present: Boolean) => { health.add(present); () })
+      new UserStatePod(instance.database, new InMemoryUserRepository, clock, indexHealth = (outcome: tools.MongoIndex.Outcome) => { health.add(outcome.inPlace); () })
     }
     try {
       // Joined past `MongoIndex`'s own 30 s, so a slow boot reports what IT decided rather than
@@ -103,6 +105,13 @@ class UserStateAcrossPodsIntegrationSpec extends AnyFlatSpec with Matchers with 
       successes(race(pods.map(pod => () => pod.states.enabled), Some(round), joinTimeout = SpecTimeouts.Run)).distinct shouldBe Seq(true)
       (reported.map(_.asScala.toList), instances.map(drops).zip(before).map { case (after, was) => after - was })
     } finally pods.foreach(_.close())
+  }
+
+  /** [[bootTogether]] when no pod may drop an index: what each reported. */
+  private def bootTogetherDroppingNothing(instances: Seq[ConcurrentInstances.Instance], round: ConcurrentInstances.Round): Seq[List[Boolean]] = {
+    val (reported, drops) = bootTogether(instances, round)
+    withClue(s"indexes dropped per pod: $drops — ") { drops shouldBe Seq(0, 0) }
+    reported
   }
 
   private def userIdIndex(db: MongoDatabase): Option[Document] =
@@ -139,9 +148,7 @@ class UserStateAcrossPodsIntegrationSpec extends AnyFlatSpec with Matchers with 
         .createIndex(Indexes.ascending("userId"), IndexOptions().unique(true)).toFuture())
       finally held.close()
       rounds(3, tools.ConcurrentInstances.baseSeed(harness)) { round =>
-        val (reported, drops) = bootTogether(instances, round)
-        reported shouldBe Seq(List(true), List(true))
-        withClue(s"indexes dropped per pod: $drops — ") { drops shouldBe Seq(0, 0) }
+        bootTogetherDroppingNothing(instances, round) shouldBe Seq(List(true), List(true))
         userIdIndex(instances.head.database).flatMap(_.get("unique")).map(_.asBoolean().getValue) shouldBe Some(true)
       }
     }
@@ -159,8 +166,7 @@ class UserStateAcrossPodsIntegrationSpec extends AnyFlatSpec with Matchers with 
       rounds(4, tools.ConcurrentInstances.baseSeed(harness)) { round =>
         await(coll.drop().toFuture())
         await(coll.createIndex(Indexes.ascending("userId"), IndexOptions()).toFuture())
-        val (reported, drops) = bootTogether(instances, round)
-        withClue(s"indexes dropped per pod: $drops — ") { drops shouldBe Seq(0, 0) }
+        val reported = bootTogetherDroppingNothing(instances, round)
         withClue("both pods must find the index unique once they are done: ") { reported shouldBe Seq(List(true), List(true)) }
         userIdIndex(instances.head.database).flatMap(_.get("unique")).map(_.asBoolean().getValue) shouldBe Some(true)
       }
@@ -175,8 +181,7 @@ class UserStateAcrossPodsIntegrationSpec extends AnyFlatSpec with Matchers with 
         await(coll.drop().toFuture())
         await(coll.insertMany(Seq(Document("userId" -> "twice"), Document("userId" -> "twice"))).toFuture())
         await(coll.createIndex(Indexes.ascending("userId"), IndexOptions()).toFuture())
-        val (reported, drops) = bootTogether(instances, round)
-        withClue(s"indexes dropped per pod: $drops — ") { drops shouldBe Seq(0, 0) }
+        val reported = bootTogetherDroppingNothing(instances, round)
         reported shouldBe Seq(List(false), List(false))
         val index = userIdIndex(instances.head.database)
         index.isDefined shouldBe true

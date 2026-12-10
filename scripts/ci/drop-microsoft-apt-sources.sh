@@ -14,14 +14,22 @@
 # was "Unable to locate". So the script also fails, by name, when no apt source is left at all, saying what each
 # sources file read as (unreadable, or its bytes and entries): Main #3270 found the image's ubuntu.sources holding no
 # source in one job of many on one image, and its failure could not say whether the file was empty or unreadable.
+# Main #3492 (image 20261207.23.1) answered it: the image shipped ubuntu.sources EMPTY (0 bytes), before any step of
+# ours touched apt. Ubuntu's archive is the same for every Ubuntu host, so with no source left on one the script writes
+# it back -- the release's own suites (os-release's VERSION_CODENAME) from archive.ubuntu.com, signed by the archive
+# keyring -- and warns, naming what the image shipped. Only a host it cannot rebuild for (not Ubuntu, no codename, no
+# keyring) still fails.
 #
 # Env: APT_SOURCES_DIR (default /etc/apt/sources.list.d), APT_SOURCES_LIST (default /etc/apt/sources.list),
-# APT_SOURCES_SUDO (default sudo; empty runs without). Tested by scripts/ci/drop-microsoft-apt-sources-test.sh.
+# APT_SOURCES_SUDO (default sudo; empty runs without), APT_OS_RELEASE (default /etc/os-release), APT_UBUNTU_KEYRING
+# (default /usr/share/keyrings/ubuntu-archive-keyring.gpg). Tested by scripts/ci/drop-microsoft-apt-sources-test.sh.
 set -euo pipefail
 
 dir="${APT_SOURCES_DIR:-/etc/apt/sources.list.d}"
 main_list="${APT_SOURCES_LIST:-/etc/apt/sources.list}"
 as_root=${APT_SOURCES_SUDO-sudo}
+os_release="${APT_OS_RELEASE:-/etc/os-release}"
+keyring="${APT_UBUNTU_KEYRING:-/usr/share/keyrings/ubuntu-archive-keyring.gpg}"
 microsoft='packages\.microsoft\.com'
 
 # What a sources file still says once comments and blank lines are set aside.
@@ -63,9 +71,28 @@ seen_sources() {
   for file in "$main_list" "$dir"/*; do [ -e "$file" ] && seen="$seen $(read_as "$file");"; done
   echo "$seen"
 }
-if [ -z "$left" ]; then
+# Ubuntu's archive for this host's release, as a deb822 stanza; nothing when the host is no Ubuntu it can name.
+ubuntu_archive() {
+  local id codename
+  id="$(sed -n 's/^ID=//p' "$os_release" 2>/dev/null | tr -d '"')"
+  codename="$(sed -n 's/^VERSION_CODENAME=//p' "$os_release" 2>/dev/null | tr -d '"')"
+  [ "$id" = ubuntu ] && [ -n "$codename" ] && [ -f "$keyring" ] || return 0
+  printf 'Types: deb\nURIs: http://archive.ubuntu.com/ubuntu/\nSuites: %s %s-updates %s-backports %s-security\n' \
+    "$codename" "$codename" "$codename" "$codename"
+  printf 'Components: main restricted universe multiverse\nSigned-By: %s\n' "$keyring"
+}
+# No source left: Ubuntu's archive written back, or the failure by name where it cannot be.
+restore_or_fail() {
+  local seen archive
   seen="$(seen_sources)"
-  echo "::error::no apt source is left in $main_list or $dir: apt-get update would fetch nothing and every install fail" \
-       "\"Unable to locate package\" (the runner image's sources:${seen:- none})" >&2
-  exit 1
-fi
+  archive="$(ubuntu_archive)"
+  if [ -z "$archive" ]; then
+    echo "::error::no apt source is left in $main_list or $dir: apt-get update would fetch nothing and every install" \
+         "fail \"Unable to locate package\" (the runner image's sources:${seen:- none})" >&2
+    exit 1
+  fi
+  printf '%s\n' "$archive" | $as_root tee "$dir/ubuntu.sources" > /dev/null
+  echo "::warning::no apt source was left in $main_list or $dir (the runner image's sources:${seen:- none});" \
+       "wrote Ubuntu's archive back to $dir/ubuntu.sources" >&2
+}
+[ -n "$left" ] || restore_or_fail

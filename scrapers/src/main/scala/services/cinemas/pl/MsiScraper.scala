@@ -3,11 +3,10 @@ package services.cinemas.pl
 import java.time.{LocalDateTime, YearMonth}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
-import services.cinemas.common.{ScrapeClock, ScrapeDates}
+import services.cinemas.common.{ScrapeClock, ScrapeDates, SiteEventId}
 import services.cinemas.common.{SlotsToMovies, SynopsisProse}
 
 /**
@@ -144,7 +143,7 @@ private[cinemas] object MsiScraper {
    *  `event_id`), the key its event-labels feed is read by. */
   private[cinemas] case class RawSlot(title: String, rawTitle: String, dateTime: LocalDateTime,
                                       booking: Option[String], format: List[String],
-                                      meta: FilmMeta = FilmMeta(), eventId: Option[Long] = None)
+                                      meta: FilmMeta = FilmMeta(), eventId: Option[SiteEventId] = None)
 
   private val EventIdPat = """[?&]event_id=(\d+)""".r
 
@@ -222,7 +221,7 @@ private[cinemas] object MsiScraper {
    *  down. `(None, None)` when there's no production line at all. */
   private[cinemas] def parseDescriptionProduction(description: String): (Option[Int], Option[String]) =
     ProductionLinePat.findFirstMatchIn(description).map { m =>
-      val year = Try(m.group(2).toInt).toOption
+      val year = m.group(2).toIntOption
       // The candidate title is everything up to the last comma in the pre-year
       // prefix (`Casablanca, ` → "Casablanca"; no comma → the paren opened on the
       // country, so no title).
@@ -337,22 +336,20 @@ private[cinemas] object MsiScraper {
         val booking = if (href.nonEmpty) Some(href) else None
         parseEventTime(skin.eventTextOf(movieDiv, a).trim, yearMonth).map { dt =>
           RawSlot(title, rawTitle, dt, booking, format, meta,
-            EventIdPat.findFirstMatchIn(href).map(_.group(1).toLong))
+            EventIdPat.findFirstMatchIn(href).map(id => SiteEventId(id.group(1).toLong.toString)))
         }
       }
     }
 
   private def parseEventTime(text: String, ym: YearMonth): Option[LocalDateTime] =
     EventTimePat.findFirstMatchIn(text).flatMap { m =>
-      val day   = m.group(1).toInt
-      val month = ScrapeDates.polishMonthAbbrev(m.group(2))  // "07 cze 17:00"
-      val hour  = m.group(3).toInt
-      val min   = m.group(4).toInt
-      month.flatMap { mo =>
-        // The event text supplies day + month but not the year.  Use the year
-        // from the YearMonth the page was fetched for.
-        Try(LocalDateTime.of(ym.getYear, mo, day, hour, min)).toOption
-      }
+      // "07 cze 17:00": the event text supplies day + month but not the year.  Use the year
+      // from the YearMonth the page was fetched for.
+      for {
+        month <- ScrapeDates.polishMonthAbbrev(m.group(2))
+        date  <- ScrapeDates.date(ym.getYear, month, m.group(1).toInt)
+        time  <- ScrapeClock.clock(m.group(3), m.group(4))
+      } yield date.atTime(time)
     }
 
   /**

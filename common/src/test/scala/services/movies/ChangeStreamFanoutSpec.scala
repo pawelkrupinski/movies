@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -57,14 +59,14 @@ class ChangeStreamFanoutSpec extends AnyFlatSpec with Matchers {
 
   it should "route deletes to every listener's onDelete by id" in {
     val fanout = new ChangeStreamFanout[String, String]("test")
-    val deletedA, deletedB = ListBuffer.empty[String]
+    val deletedA, deletedB = ListBuffer.empty[models.FilmId]
     fanout.register(_ => (), deletedA += _)
     fanout.register(_ => (), deletedB += _)
 
-    fanout.dispatchDelete("foo|2024")
+    fanout.dispatchDelete(FilmId("foo|2024"))
 
-    deletedA.toList shouldBe List("foo|2024")
-    deletedB.toList shouldBe List("foo|2024")
+    deletedA.toList shouldBe List(models.FilmId("foo|2024"))
+    deletedB.toList shouldBe List(models.FilmId("foo|2024"))
   }
 
   // Every dispatch caught Throwable, so an interrupt (a stopping worker) or a VirtualMachineError
@@ -74,16 +76,16 @@ class ChangeStreamFanoutSpec extends AnyFlatSpec with Matchers {
     val served = ListBuffer.empty[String]
     val failing = fanout.register(_ => throw new IllegalStateException("bad row"), _ => throw new IllegalStateException("bad id"),
       _ => throw new IllegalStateException("bad part"))
-    fanout.register(served += _, served += _)
+    fanout.register(served += _, id => served += id.value)
     fanout.dispatchUpsert("row")
-    fanout.dispatchDelete("gone")
+    fanout.dispatchDelete(FilmId("gone"))
     fanout.dispatchPart("part") shouldBe Seq(VenueVerdict.Declined(ChangeStreamFanout.PartFailed), VenueVerdict.Declined(ChangeStreamFanout.NoPartHandler))
     served.toList shouldBe List("row", "gone")
     failing.close()
 
     fanout.register(_ => throw new InterruptedException, _ => throw new StackOverflowError, _ => throw new InterruptedException)
     an[InterruptedException] should be thrownBy fanout.dispatchUpsert("row")
-    a[StackOverflowError] should be thrownBy fanout.dispatchDelete("gone")
+    a[StackOverflowError] should be thrownBy fanout.dispatchDelete(FilmId("gone"))
     an[InterruptedException] should be thrownBy fanout.dispatchPart("part")
   }
 }

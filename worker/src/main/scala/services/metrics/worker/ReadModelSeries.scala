@@ -143,8 +143,8 @@ final class ReadModelSeries(countryCodes: Seq[String], registry: PrometheusRegis
   def recordCardRetired(country: String, reason: String): Unit =
     readModelCardsRetired.labelValues(country, reason).inc()
 
-  def recordUnlistedVenues(country: String, rows: Int, withheld: Boolean): Unit =
-    if (rows > 0) readModelUnlistedVenues.labelValues(country, if (withheld) "withheld" else "pruned").inc(rows.toDouble)
+  def recordUnlistedVenues(country: String, rows: Int, fate: ReadModelProjectionMetrics.UnlistedFate): Unit =
+    if (rows > 0) readModelUnlistedVenues.labelValues(country, fate.label).inc(rows.toDouble)
 
   def recordDrift(country: String, cause: String, documents: Int): Unit =
     if (documents > 0) readModelDriftWrites.labelValues(country, cause).inc(documents.toDouble)
@@ -169,16 +169,14 @@ final class ReadModelSeries(countryCodes: Seq[String], registry: PrometheusRegis
   def recordWriteBurst(country: String, trigger: ReadModelProjectionMetrics.ProjectTrigger, seconds: Double): Unit =
     readModelWriteBurst.labelValues(country, trigger.label).observe(math.max(0.0, seconds))
 
-  def recordMetadataProjection(country: String, trigger: ReadModelProjectionMetrics.ProjectTrigger, reused: Boolean): Unit =
-    readModelMetadataProjections.labelValues(country, trigger.label,
-      if (reused) ReadModelProjectionMetrics.MetadataOutcome.Reused
-      else ReadModelProjectionMetrics.MetadataOutcome.Recomputed).inc()
+  def recordMetadataProjection(country: String, trigger: ReadModelProjectionMetrics.ProjectTrigger, outcome: ReadModelProjectionMetrics.MetadataOutcome): Unit =
+    readModelMetadataProjections.labelValues(country, trigger.label, outcome.label).inc()
 
   def recordVenueProjection(country: String, rebuilt: Int, reused: Int): Unit = {
     if (rebuilt > 0) readModelVenueProjections.labelValues(country, ReadModelProjectionMetrics.VenueOutcome.Rebuilt).inc(rebuilt.toDouble)
     if (reused > 0)  readModelVenueProjections.labelValues(country, ReadModelProjectionMetrics.VenueOutcome.Reused).inc(reused.toDouble)
   }
 
-  def recordReconcileSweep(country: String, kind: String, didWork: Boolean): Unit =
-    readModelReconcileSweeps.labelValues(country, kind, didWork.toString).inc()
+  def recordReconcileSweep(country: String, kind: String, work: ReadModelProjectionMetrics.SweepWork): Unit =
+    readModelReconcileSweeps.labelValues(country, kind, work.label).inc()
 }

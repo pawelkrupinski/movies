@@ -15,13 +15,17 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from typing import Dict, List, Optional, Tuple
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import identity_measure_local as m  # noqa: E402
+import identity_measure_local_decisions as d  # noqa: E402
 
-TOOL_SCRIPTS = ("identity-measure-local", "identity_measure_local.py", "jvm-gate", "jvm_gate_cli.py", "gate_run.py", "gov_run.py", "tool-conventions", "tool_conventions_cli.py")
+TOOL_SCRIPTS = ("identity-measure-local", "identity_measure_local.py", "identity_measure_local_decisions.py", "jvm-gate", "jvm_gate_cli.py", "gate_run.py", "gov_run.py", "tool-conventions", "tool_conventions_cli.py")
 # it-local.sh: logs each sbt command, and writes what each would ("--out DIR --full CC", "--measure --out DIR")
 IT_LOCAL = r'''#!/usr/bin/env bash
 for command in "$@"; do
@@ -314,6 +318,77 @@ class MeasureLocalTest(cli_harness.ToolCase):
 
     def test_a_recording_with_no_laid_pair_is_a_setup_error(self) -> None:
         self.assertEqual(2, self.measure("--base", self.base, "--head", self.head, "--recording", "99").code)
+
+
+class PureDecisionsTest(unittest.TestCase):
+    """The decisions the IO shell dispatches on, as values."""
+
+    def test_the_first_exception_line_and_the_one_after_it(self) -> None:
+        lines = ["ok", "boom java.lang.IllegalStateException: x", "at y", "java.io.IOException"]
+        self.assertEqual("boom java.lang.IllegalStateException: x\nat y", d.first_exception(lines))
+        self.assertEqual("", d.first_exception(["ok", "fine"]))
+
+    def test_the_asked_recording_or_the_newest_numbered_laid_one(self) -> None:
+        laid = [f"/c/recordings/{run}/pair/test/resources/fixtures/corpus" for run in ("7", "39", "41", "x")]
+        self.assertEqual("39", d.chosen_recording("39", laid, "/c"))
+        self.assertEqual("41", d.chosen_recording("", laid, "/c"))
+        with self.assertRaises(d.Failed):
+            d.chosen_recording("", [], "/c")
+
+    def test_the_asked_countries_or_every_enrichment_tree(self) -> None:
+        self.assertEqual(["de"], d.countries_in(["de"], ["/p/enrichment-pl"]))
+        self.assertEqual(["pl", "uk"], d.countries_in([], ["/p/enrichment-pl", "/p/enrichment-uk"]))
+
+    def test_a_held_lock_is_announced_once_and_given_up_on_at_the_deadline(self) -> None:
+        self.assertIn("pid 42", d.waiting("abc", "42", 1.0, 5.0, False, 4.0))
+        self.assertEqual("", d.waiting("abc", "42", 2.0, 5.0, True, 4.0))
+        with self.assertRaises(d.Failed) as caught:
+            d.waiting("abc", "42", 5.0, 5.0, True, 4.0)
+        self.assertIn("pid 42 after 4s", str(caught.exception))
+
+    def test_the_lock_limits_default_and_read_the_environment(self) -> None:
+        self.assertEqual((4 * 3600.0, 5.0), d.lock_limits({}))
+        self.assertEqual((9.0, 0.5), d.lock_limits({"KINOWO_MEASURE_LOCAL_LOCK_WAIT": "9", "KINOWO_MEASURE_LOCAL_POLL": "0.5"}))
+
+    def test_a_session_reports_its_time_and_a_failure_on_stderr(self) -> None:
+        self.assertEqual([("identity-measure-local: s resolved in 3s (exit 0, log l)", False)], d.session_lines("s", 0, 3, "l"))
+        self.assertEqual([True], [err for _, err in d.session_lines("s", 1, 3, "l")][1:])
+
+    def test_a_session_keeps_each_ready_countrys_files_and_the_final_takes_directory(self) -> None:
+        names = [".hidden-pl.x", "decisions-pl.jsonl", "decisions-uk.jsonl", "meta-pl.json", "ratchet-pl-uk"]
+        kept = d.kept_moves(names, frozenset({"decisions-pl.jsonl", "meta-pl.json"}), True, ["pl", "uk"], "ratchet-pl-uk")
+        self.assertEqual([d.Kept("decisions-pl.jsonl", False), d.Kept("meta-pl.json", False), d.Kept("ratchet-pl-uk", True)], kept)
+        self.assertEqual([], d.kept_moves(names, frozenset(), False, ["pl", "uk"], "ratchet-pl-uk"))
+
+    def test_the_verdict_names_the_classification_before_the_unjudged(self) -> None:
+        self.assertEqual((0, "LANDABLE (local)"), d.landing(True, True))
+        self.assertEqual(1, d.landing(False, True)[0])
+        self.assertIn("NOT LANDABLE", d.landing(False, False)[1])
+        self.assertIn("ONCE JUDGED", d.landing(True, False)[1])
+
+    def test_a_live_run_keeps_its_takes_in_its_own_out(self) -> None:
+        measure = m.Measure(m.tool_process.SubprocessRunner(), {}, "/r", "/cache")
+        measure.recording, measure.out, measure.countries = "41", "/o", ["pl"]
+        measure.store = "/cache/measure-local/41"
+        self.assertEqual("/o", m.store_of(True, measure))
+        self.assertEqual("/cache/measure-local/41", m.store_of(False, measure))
+        measure.base, measure.head = "b", "h"
+        self.assertIn(", live gaps, out /o", m.announcement(measure, True))
+        self.assertEqual([("/cache/measure-local/41/s/whole/decisions-pl.jsonl", "/o/s/decisions-pl.jsonl")],
+                         measure.read_links("s", "/log", False)[:1])
+        self.assertEqual(("/log", "/o/s.log"), measure.read_links("s", "/log", True)[-1])
+        self.assertEqual(2, len(measure.classified_links("/run")))
+
+    def test_a_link_replaces_a_file_or_link_and_leaves_a_directory_alone(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            name = os.path.join(tmp, "n")
+            m.link("a", name)
+            m.link("b", name)
+            self.assertEqual("b", os.readlink(name))
+            os.remove(name)
+            os.mkdir(name)
+            with self.assertRaises(FileExistsError):
+                m.link("c", name)
 
 
 if __name__ == "__main__":

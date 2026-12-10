@@ -9,7 +9,7 @@ import org.scalatest.matchers.should.Matchers
  *  towns — see `data/pl/scripts/build_pages.py` and [[PolishPages]]. */
 class PolishPagesSpec extends AnyFlatSpec with Matchers with OptionValues {
 
-  private def page(slug: String): City = Country.Poland.bySlug.get(slug).value
+  private def page(slug: String): City = Country.Poland.bySlug.get(CitySlug(slug)).value
 
   "a major city" should "list only the venues inside it" in {
     Poznan.cinemas should contain (Multikino)
@@ -20,9 +20,9 @@ class PolishPagesSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   "a venue outside every major city" should "be on its town's page or its cluster's" in {
-    City.forCinema(MultikinoPruszkow).value.slug shouldBe "pruszkow"
-    City.forCinema(KinoTur).value.slug shouldBe "turek"
-    City.forCinema(KinoNadWarta).value.slug shouldBe "turek"   // Koło, 10 km from nothing bigger
+    City.forCinema(MultikinoPruszkow).value.slug shouldBe CitySlug("pruszkow")
+    City.forCinema(KinoTur).value.slug shouldBe CitySlug("turek")
+    City.forCinema(KinoNadWarta).value.slug shouldBe CitySlug("turek")   // Koło, 10 km from nothing bigger
   }
 
   it should "leave no Polish venue off a page, or on two" in {
@@ -57,14 +57,14 @@ class PolishPagesSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   "a page that stopped existing" should "redirect to the page now holding its town" in {
-    Country.Poland.renamedSlugs.get("ketrzyn").value shouldBe "gizycko"
-    Country.Poland.bySlug.get("ketrzyn") shouldBe None
+    Country.Poland.renamedSlugs.get(CitySlug("ketrzyn")).value shouldBe CitySlug("gizycko")
+    Country.Poland.bySlug.get(CitySlug("ketrzyn")) shouldBe None
   }
 
   "the generated pages tables" should "load every page with its venues, in order, and every major city" in {
     PolishPages.rows should have size 139
     PolishPages.rows.head shouldBe PolishPages.Row("augustow", "Augustów", "Augustowie", 53.8432, 22.9798,
-      "Podlaskie", multiTown = false, Seq(KinoIskra))
+      "Podlaskie", span = PageSpan.SingleTown, Seq(KinoIskra))
     PolishPages.rows.find(_.slug == "bilgoraj").value.lat shouldBe 50.5411
     PolishPages.rows.find(_.slug == "bilgoraj").value.lon shouldBe 22.722
     PolishPages.rows.find(_.slug == "bochnia").value.cinemas shouldBe Seq(KinoWazka, KinoPlaneta, KinoRegis, KinoKlaps)

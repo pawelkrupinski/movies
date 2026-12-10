@@ -1,10 +1,12 @@
 package clients.kinoheld
 
+import clients.tools.ListedFilms.*
 import clients.tools.{FakeHttpFetch, WriteKinoheld}
 import models.{CinemaMovie, GermanCinema}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.LoneElement
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{KinoheldClient, ListingReads}
 import services.identity.measures.SourceReliability
 import tools.HttpFetch
@@ -43,9 +45,6 @@ class KinoheldClientSpec extends AnyFlatSpec with Matchers with LoneElement {
   private lazy val casablanca = scrape("Casablanca Filmtheater Bochum")
   private lazy val lumen      = scrape("Das Lumen Filmtheater Solingen")
   private lazy val nestkino   = scrape("nestkino Hamburg")
-
-  private def film(movies: Seq[CinemaMovie], title: String): CinemaMovie =
-    movies.find(_.movie.title == title).getOrElse(fail(s"no '$title' in ${movies.map(_.movie.title)}"))
 
   "KinoheldClient" should "read a Bochum venue Filmstarts never listed — every film and showtime" in {
     capitol should have size 31
@@ -86,7 +85,7 @@ class KinoheldClientSpec extends AnyFlatSpec with Matchers with LoneElement {
   }
 
   it should "give each show its start in German wall-clock time, its room and its booking deep-link" in {
-    val first = film(capitol, "Spider-Man: Brand New Day").showtimes.head
+    val first = capitol.titled("Spider-Man: Brand New Day").showtimes.head
     first.dateTime shouldBe LocalDateTime.of(2026, 10, 12, 15, 0)   // "2026-10-12T15:00:00+02:00"
     first.room shouldBe Some("Kino 1")
     first.bookingUrl shouldBe Some("https://kinotickets.express/bochum-capitol/booking/62590")
@@ -94,16 +93,16 @@ class KinoheldClientSpec extends AnyFlatSpec with Matchers with LoneElement {
 
   // A venue that sells through kinoheld itself gets no `deeplink`: its show page books it.
   it should "book a show of a kinoheld-ticketed venue on the show's own kinoheld page" in {
-    film(lumen, "Digger").showtimes.flatMap(_.bookingUrl).head should fullyMatch regex
+    lumen.titled("Digger").showtimes.flatMap(_.bookingUrl).head should fullyMatch regex
       """https://www\.kinoheld\.de/kino/solingen/das-lumen-filmtheater-solingen/vorstellung/\d+"""
   }
 
   it should "list a film under kinoheld's German catalogue title, the venue's name being only its spelling" in {
     // The venue lists "Forgotten Island"; Filmstarts and kinoheld both call it "Die vergessene Insel".
-    val island = film(lumen, "Die vergessene Insel")
+    val island = lumen.titled("Die vergessene Insel")
     island.movie.originalTitle shouldBe Some("Forgotten Island")
     // "Der kleine Eisbär MeK" (Mein erster Kinobesuch) is the venue's label for the slot.
-    film(lumen, "Der kleine Eisbär").showtimes should have size 3
+    lumen.titled("Der kleine Eisbär").showtimes should have size 3
     lumen.map(_.movie.title) should not contain ("Der kleine Eisbär MeK")
   }
 
@@ -111,17 +110,17 @@ class KinoheldClientSpec extends AnyFlatSpec with Matchers with LoneElement {
   // that title would put a wrong film's card, poster and ratings on the venue's slot.
   it should "keep the venue's own name, and none of the linked film's facts, when the link names another film" in {
     casablanca.map(_.movie.title) should not contain ("Life Itself")
-    val talk = film(casablanca, "Nordische Inseln")
+    val talk = casablanca.titled("Nordische Inseln")
     talk.filmUrl shouldBe None
     talk.posterUrl shouldBe None
     talk.director shouldBe empty
     talk.movie.releaseYear shouldBe None
     // A link the venue's name does share a word with stands: "Schottland" is the film's own word.
-    film(casablanca, "Mary - Königin von Schottland").movie.originalTitle shouldBe Some("Mary, Queen of Scots")
+    casablanca.titled("Mary - Königin von Schottland").movie.originalTitle shouldBe Some("Mary, Queen of Scots")
   }
 
   it should "carry the linked film's runtime, year, countries, genres, credits, synopsis, poster, trailer and FSK" in {
-    val shaun = film(capitol, "Shaun das Schaf – Spuk im Kürbisfeld")
+    val shaun = capitol.titled("Shaun das Schaf – Spuk im Kürbisfeld")
     shaun.movie.runtimeMinutes shouldBe Some(80)
     shaun.movie.releaseYear shouldBe Some(2026)
     shaun.movie.countries shouldBe Seq("United Kingdom")
@@ -140,15 +139,15 @@ class KinoheldClientSpec extends AnyFlatSpec with Matchers with LoneElement {
   // that vetoes every candidate.
   it should "read a catalogue year past next year as unpublished" in {
     val bonn = scrape("Arthaus-Kino Bonn")
-    film(bonn, "Hirten").movie.releaseYear shouldBe None
-    film(bonn, "Hirten").movie.runtimeMinutes shouldBe Some(113)
-    film(bonn, "Spaziergang nach Syrakus").movie.releaseYear shouldBe Some(2026)
+    bonn.titled("Hirten").movie.releaseYear shouldBe None
+    bonn.titled("Hirten").movie.runtimeMinutes shouldBe Some(113)
+    bonn.titled("Spaziergang nach Syrakus").movie.releaseYear shouldBe Some(2026)
   }
 
   // The linked film's facts are kinoheld's catalogue claim, which the identity resolver must
   // weigh as a feed's, not as the venue's own: a mislinked entry only repeats the wrong film.
   it should "point the film at kinoheld's catalogue page, which the resolver reads as a feed's claim" in {
-    val shaun = film(capitol, "Shaun das Schaf – Spuk im Kürbisfeld")
+    val shaun = capitol.titled("Shaun das Schaf – Spuk im Kürbisfeld")
     shaun.filmUrl shouldBe Some("https://www.kinoheld.de/film/shaun-das-schaf-spuk-im-kuerbisfeld-2026")
     SourceReliability.feedStated(Nil, shaun.filmUrl) shouldBe true
   }
@@ -167,11 +166,11 @@ class KinoheldClientSpec extends AnyFlatSpec with Matchers with LoneElement {
   }
 
   it should "mark the language version as Filmstarts does: OV, OmU, OmeU" in {
-    film(lumen, "Avengers: Doomsday").showtimes.count(_.format.contains("OV")) shouldBe 8
-    film(lumen, "Avengers: Doomsday").showtimes.count(_.format.contains("DBOX")) should be > 0
+    lumen.titled("Avengers: Doomsday").showtimes.count(_.format.contains("OV")) shouldBe 8
+    lumen.titled("Avengers: Doomsday").showtimes.count(_.format.contains("DBOX")) should be > 0
     // The subtitle language decides: the venue's "CALL ME QUEEN OmeU" slot carries German subtitles.
-    film(nestkino, "Call Me Queen").showtimes.map(_.format).distinct shouldBe Seq(List("OmU"))
-    film(nestkino, "Naza").showtimes.count(_.format == List("OmeU")) shouldBe 4
+    nestkino.titled("Call Me Queen").showtimes.map(_.format).distinct shouldBe Seq(List("OmU"))
+    nestkino.titled("Naza").showtimes.count(_.format == List("OmeU")) shouldBe 4
     nestkino.flatMap(_.showtimes).count(_.format == List("OmU")) should be > 20
     capitol.flatMap(_.showtimes).flatMap(_.format) shouldBe empty   // German films and dubs: unmarked
   }

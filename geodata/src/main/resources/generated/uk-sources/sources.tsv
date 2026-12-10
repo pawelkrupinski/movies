@@ -87,7 +87,7 @@ TheMontrosePlayhouse	indy	2|https://tickets.montroseplayhouse.co.uk	the-montrose
 AtriumEastGrinstead	spektrix	electricbirmingham	atrium-east-grinstead
 CapitolHorsham	capitolHorsham	https://www.thecapitolhorsham.com	capitol-horsham
 CineworldCrawley	cineworld	x079c-cineworld-cinema-crawley	cineworld-crawley
-ConnaughtTheatreStudioWorthing	spektrixCinema	worthingtheatres	connaught-theatre-studio-worthing
+ConnaughtTheatreStudioWorthing	spektrix	worthingtheatres	connaught-theatre-studio-worthing
 DomeWorthing	admitOneAllFilms	https://www.domecinema.co.uk/whatson/all	dome-worthing
 EverymanCinemaHorsham	everyman	X11LP	everyman-cinema-horsham
 OrionBurgessHill	admitOneLatinPanels	https://orioncinema.com/whatson	orion-burgess-hill
@@ -126,7 +126,7 @@ RoyalCinemasSuttonColdfield	admitOneAllFilms	https://www.royalcinemas.co.uk/what
 ShowcaseCinemaDudley	showcase	X06JJ	showcase-cinema-dudley
 VueCinemasBirmingham	vue	10015	vue-cinemas-birmingham
 PavilionCinemaGalashiels	admitOneSchedule	https://galashiels.merlincinemas.co.uk/	pavilion-galashiels
-TowerMillHeartOfHawick	flicks	tower-mill-cinema-hawick	
+TowerMillHeartOfHawick	digiticketsCinema	https://liveborders.digitickets.co.uk|/category/62476?branches.branchID=3567	tower-mill-cinema-hawick
 CenturyCinemaClacton	admitOnePanels	https://clacton-on-sea.picturedromecinemas.co.uk/whatson	century-clacton
 CineworldBasildon	cineworld	x06ur-cineworld-cinema-basildon	cineworld-basildon
 CineworldBraintree	cineworld	x06x3-cineworld-cinema-braintree	cineworld-braintree
@@ -202,7 +202,7 @@ TheMaltLymington	flicks	the-malt-lymington
 VueCinemasBasingstoke	vue	10029	vue-cinemas-basingstoke
 VueCinemasEastleigh	vue	10069	vue-cinemas-eastleigh
 VueCinemasPortsmouth	vue	10021	vue-cinemas-portsmouth
-BeauSejourLeisureCentreGuernsey	flicks	beau-sejour-cinema-st-peter-port-guernsey	
+BeauSejourLeisureCentreGuernsey	stellar3Cinema	https://sogscuba.gov.gg/stellar3|Beau Cinema	beau-sejour-cinema-st-peter-port-guernsey
 TheMallardCinemaGuernsey	admitOneTimes	https://mallardcinema.admit-one.co.uk/whatson/all	the-mallard-cinema-guernsey
 CineworldHinckley	cineworld	x0wef-cineworld-cinema-hinckley	cineworld-hinckley
 FlixStudentRunCinemaLoughborough	flicks	flix-student-run-cinema-loughborough	
@@ -435,7 +435,7 @@ OmniplexCarrickfergus	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtime
 OmniplexLarne	omniplex	https://www.omniplexcinemas.co.uk/cinema/showtimes/larne	omniplex-larne
 ArcCinemaGreatYarmouth	admitOnePanels	https://greatyarmouth.arccinema.co.uk/	arc-cinema-at-the-royalty-great-yarmouth
 CentralCinemaFakenham	cinesync	https://www.fakenhamcinema.co.uk	central-fakenham
-CornExchangeCinemaKingSLynn	flicks	corn-exchange-cinema-king-s-lynn	
+CornExchangeCinemaKingSLynn	kingsLynnCornExchange	https://kingslynncornexchange.co.uk	corn-exchange-cinema-king-s-lynn
 EastCoastCinemaLowestoft	jacroSite	https://eastcoastcinema.co.uk	east-coast-cinema-lowestoft
 LittleTheatreSheringham	ticketsolve	sheringhamlittletheatre	little-theatre-sheringham
 MajesticKingSLynn	admitOneAllFilms	https://www.majestic-cinema.co.uk/whatson/all	majestic-king-s-lynn
@@ -512,7 +512,7 @@ CromartyCinema	flicks	cromarty-cinema-cromarty
 EdenCourtTheatreInverness	flicks	eden-court-theatre-inverness	
 HighlandCinemaFortWilliam	indy	25|https://tickets.highlandcinema.co.uk	highland-cinema-fort-william
 LASPortRighArosCinemaPortree	indy	26|https://tickets.lasportrigh.co.uk	aros-portree
-MareelLerwickShetlandIslands	mareelLerwick	https://tickets.shetlandarts.org	mareel-lerwick-shetland-islands
+MareelLerwickShetlandIslands	monadBoxOffice	https://tickets.shetlandarts.org|/sales/categories/film	mareel-lerwick-shetland-islands
 MerlinCinemaThurso	admitOneSchedule	https://thurso.merlincinemas.co.uk/	merlin-thurso
 PhoenixKirkwallOkneyIslands	pickaquoyKirkwall	https://www.pickaquoy.co.uk	phoenix-kirkwall-okney-islands
 SpeyValleyCinemaAviemore	flicks	spey-valley-aviemore	
@@ -606,7 +606,6 @@ NorthamptonFilmhouse	northamptonFilmhouse	https://northamptonfilmhouse.com	north
 OdeonNorthampton	odeon	380	odeon-northampton
 SavoyCinemaCorby	savoy	https://savoycorby.co.uk/SavoyCorby.dll/	savoy-corby
 VueCinemasNorthampton	vue	10005	vue-cinemas-northampton
-ChalmersAlloaCinema	flicks	chalmers-alloa-cinema	
 CineworldFalkirk	cineworld	x06xa-cineworld-cinema-falkirk	cineworld-falkirk
 HippodromeBoNess	spektrix	falkirkcommunitytrust|Hippodrome	hippodrome-bo-ness
 MacrobertArtCentreStirling	spektrix	macrobert	macrobert-art-centre-stirling
@@ -725,7 +724,7 @@ RiverfrontNewport	flicks	riverfront-newport
 SavoyTheatreMonmouth	ticketsolveLayout	monmouth-savoy|Unreserved Seating	savoy-monmouth
 VueCinemasCwmbran	vue	10067	vue-cinemas-cwmbran
 AdamSmithTheatreKirkcaldy	spektrix	onfife|Adam Smith Theatre	adam-smith-theatre-kirkcaldy
-KinoGlenrothes	flicks	kino-glenrothes	
+KinoGlenrothes	veeziSessions	https://ticketing.eu.veezi.com|v4aqhfweg8a2b2d6wkn88y3a6g	kino-glenrothes
 OdeonCinemaDunfermline	odeon	508	odeon-cinema-dunfermline
 CineworldYork	cineworld	x12iw-cineworld-cinema-york	cineworld-york
 CityScreenPicturehouseYork	picturehouse	018	city-screen-picturehouse-york
@@ -794,7 +793,7 @@ VueCinemasBicester	vue	10087	vue-cinemas-bicester
 VueCinemasOxford	vue	10008	vue-cinemas-oxford
 CineworldStHelierJersey	cineworld	x06xu-cineworld-cinema-jersey	cineworld-st-helier-jersey
 CineworldBracknell	cineworld	x104v-cineworld-cinema-bracknell	cineworld-bracknell
-CornExchangeNewburyScreenOne	spektrixCinema	newburycornexchange	screen-one-newbury
+CornExchangeNewburyScreenOne	spektrix	newburycornexchange	screen-one-newbury
 EverymanCinemaWokingham	everyman	X11NV	everyman-cinema-wokingham
 OdeonLuxeMaidenhead	odeon	962	odeon-cinema-luxe-maidenhead
 ReadingBiscuitFactory	indy	89|https://www.readingbiscuitfactory.co.uk	reading-biscuit-factory
@@ -807,7 +806,7 @@ ChiddingfoldVillageHallCinema	chiddingfoldCinema	https://www.chiddingfoldcinema.
 CineworldAldershot	cineworld	x0njx-cineworld-cinema-aldershot	cineworld-aldershot
 EverymanCinemaOxted	everyman	X070Y	everyman-cinema-oxted
 EverymanCinemaReigate	everyman	X070X	everyman-cinema-reigate
-HaslemereHallCinema	flicks	haslemere-hall-cinema	
+HaslemereHallCinema	monadBoxOffice	https://www.haslemerehall.co.uk|/sales/genres/cinema	haslemere-hall-cinema
 OdeonCinemaGuildford	odeon	510	odeon-cinema-guildford
 ReelCinemasFarnham	reelJacro	https://reelcinemas.co.uk/farnham-surrey	reel-cinemas-farnham
 TheLightRedhill	glitterfish	https://redhill.thelight.co.uk	the-light-redhill

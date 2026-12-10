@@ -87,9 +87,9 @@ class InMemoryMovieRepository(
   // would model only one and hide the multiplexing the real cursor now does.
   private val changes = new ChangeStreamFanout[StoredMovieRecord, VenueSlots]("InMemoryMovieRepository")
   // Every dispatch below is a `movies` delivery, the same way the real cursor's `onNext` is.
-  override val changeStreamLiveness: ChangeStreamLiveness = new ChangeStreamLiveness(clock)
+  override val changeStreamLiveness: ChangeStreamLiveness = ChangeStreamLiveness.opened(clock)
   private def notifyWatcher(id: String, t: String, y: Option[Int], e: MovieRecord): Unit = {
-    changeStreamLiveness.delivered(ChangeStreamLiveness.Movies)
+    val _ = changeStreamLiveness.delivered(ChangeStreamLiveness.Movies)
     given LatestTitleYear = LatestTitleYear.of(clock)
     // Watchers get the record a READER would see, not the shrunken `movies` document —
     // the real change stream re-decodes the row and `decodeStitched` puts its slots and
@@ -97,7 +97,7 @@ class InMemoryMovieRepository(
     // change-stream consumer (the cache, the read-model projector) see films with no
     // cinemas the moment the split was wired.
     changes.dispatchUpsert(StoredMovieDto.fromStorage(id, Some(keyOf(t, y)), e.copy(data = stitchSides(
-      id, e.data,
+      FilmId(id), e.data,
       slots.map(_.findAll()).getOrElse(Map.empty),
       screenings.map(_.findAll()).getOrElse(Map.empty))), normalizer))
   }
@@ -110,7 +110,7 @@ class InMemoryMovieRepository(
     onDelete: FilmId => Unit
   ): Option[AutoCloseable] = {
     changeStreamLiveness.watching(ChangeStreamLiveness.Movies)
-    Some(changes.register(onUpsert, id => onDelete(FilmId(id))))
+    Some(changes.register(onUpsert, onDelete))
   }
 
   seed.foreach { case (t, y, e) => val id = idOf(t, y); put(id, StoredMovieRecord(t, y, e, FilmId(id), Some(keyOf(t, y)))) }
@@ -134,8 +134,8 @@ class InMemoryMovieRepository(
     val allScreenings = screenings.map(_.findAll()).getOrElse(Map.empty)
     val allSlots      = slots.map(_.findAll()).getOrElse(Map.empty)
     store.iterator.filter { case (id, _) => wanted(id) }.map { case (id, s) =>
-      val filmSlots      = allSlots.getOrElse(id, Map.empty)
-      val filmScreenings = allScreenings.getOrElse(id, Map.empty)
+      val filmSlots      = allSlots.getOrElse(FilmId(id), Map.empty)
+      val filmScreenings = allScreenings.getOrElse(FilmId(id), Map.empty)
       readMemo.get(id) match {
         case Some(m) if m.derivedFrom(s, filmSlots, filmScreenings) => m.row
         case _ =>
@@ -143,7 +143,7 @@ class InMemoryMovieRepository(
           // slots, and for a migrated film those are in `movie_slots`, not in the stored record.
           // Same order as `MongoMovieRepository.stitchRow`, and for the same reason.
           val row = StoredMovieDto.fromStorage(id, Some(s.key(normalizer)),
-            s.record.copy(data = stitchSides(id, s.record.data, allSlots, allScreenings)), normalizer)
+            s.record.copy(data = stitchSides(FilmId(id), s.record.data, allSlots, allScreenings)), normalizer)
           readMemo.update(id, InMemoryMovieRepository.ReadMemo(s, filmSlots, filmScreenings, row))
           row
       }
@@ -165,10 +165,10 @@ class InMemoryMovieRepository(
    *  then showtimes re-injected from `screenings`. Same helpers, same order as
    *  `MongoMovieRepository.decodeStitched`. */
   private def stitchSides(
-    id: String,
+    id: FilmId,
     embedded: Map[Source, SourceData],
-    allSlots: Map[String, Map[String, SourceData]],
-    allScreenings: Map[String, Map[String, Seq[models.Showtime]]]
+    allSlots: Map[FilmId, Map[String, SourceData]],
+    allScreenings: Map[FilmId, Map[String, Seq[models.Showtime]]]
   ): Map[Source, SourceData] = {
     val withSlots = slots.fold(embedded) { _ =>
       val stored = allSlots.getOrElse(id, Map.empty)
@@ -230,23 +230,23 @@ class InMemoryMovieRepository(
       store.exists { case (other, r) => other != id && MoviesUpsert.heldBy(storedKey, e.tmdbId)(identity(r)) }
     if (held) {
       // Mongo's upsert says so too; without it a refused write here was silent.
-      InMemoryMovieRepository.logger.warn(s"MovieRepository.upsert(${key.cleanTitle}, ${key.year.getOrElse("—")}) refused: another " +
+      InMemoryMovieRepository.logger.error(s"MovieRepository.upsert(${key.cleanTitle}, ${key.year.getOrElse("—")}) refused: another " +
         s"document already holds its key or its tmdbId=${e.tmdbId.getOrElse("?")} — the film keeps its previous document")
       return WriteOutcome.IdentityHeld
     }
-    val sidesBefore = sideRowsOf(id)
-    val stitch = screenings.fold(ScreeningsSplit.ReStitched(e.data, Map.empty, complete = true))(
-      ScreeningsSplit.reStitchChecked(_, id, e.data))
+    val now         = clock.instant()
+    val sidesBefore = sideRowsOf(film)
+    val stitch = screenings.fold(ScreeningsSplit.ReStitched(e.data, Map.empty, FilmRowsRead.Seen))(
+      ScreeningsSplit.reStitchChecked(_, film, e.data))
     val restitched = stitch.data
     // Slots go FIRST, and the embedded map is dropped only once they have actually landed —
     // dropping it on a failed slot write is the one way this migration loses a film's
     // cinemas outright.
     val slotPayload = SlotsRepository.slotsOf(restitched)
-    val slotsWrite  = slots.map(SlotsRepository.applyFilm(_, id, slotPayload))
-    val slotsLanded = slotsWrite.contains(WriteOutcome.Written)
-    val dataForMovies = if (slotsLanded) Map.empty[Source, SourceData] else stripFor(restitched)
+    val slotsWrite  = slots.map(SlotsRepository.applyFilm(_, film, slotPayload, now))
+    val dataForMovies = MoviesUpsert.embeddedSlots(restitched, slotsWrite, stripFor)
     val row = StoredMovieRecord(t, y, e.copy(data = dataForMovies), film, Some(storedKey))
-    val screeningsWrite = screenings.map(ScreeningsSplit.applyFilm(_, id, ScreeningsSplit.screeningsOf(restitched), stitch))
+    val screeningsWrite = screenings.map(ScreeningsSplit.applyFilm(_, film, ScreeningsSplit.screeningsOf(restitched), stitch, now))
     upserts.append((t, y, e))
     // An upsert that changes NOTHING writes nothing — `MoviesUpsert.plan`'s rule, the SAME one
     // `MongoMovieRepository.upsert` acts on (6365b8e95: a byte-identical `replaceOne` still
@@ -256,8 +256,7 @@ class InMemoryMovieRepository(
     // per sweep over the fixture corpus while production wrote none. "Nothing" is the movies
     // row AND its side rows: a side change alone still notifies, as the side cursors re-deliver
     // the film in production.
-    val now  = clock.instant()
-    val plan = MoviesUpsert.plan(id, storedKey, e, restitched, slotsLanded, stripFor,
+    val plan = MoviesUpsert.plan(id, storedKey, e.copy(data = dataForMovies),
       scala.util.Success(previous.map(p => StoredMovieDto.fromDomain(id, p.key(normalizer), p.record, now))), now)
     // Inline showtimes compared too: the document `plan` compares carries none, which is right
     // when they live in `screenings` and wrong for a fake with no screenings store, where they
@@ -265,7 +264,7 @@ class InMemoryMovieRepository(
     // own equality is showtime-agnostic by design, so the row cannot be compared whole.)
     val inlineShowtimesMoved = screenings.isEmpty &&
       !previous.map(_.record.data).map(ScreeningsSplit.showtimesOf).contains(ScreeningsSplit.showtimesOf(row.record.data))
-    if (!plan.unchanged || inlineShowtimesMoved || sideRowsOf(id) != sidesBefore) {
+    if (!plan.unchanged || inlineShowtimesMoved || sideRowsOf(film) != sidesBefore) {
       put(id, row)
       notifyWatcher(id, t, y, e)
     }
@@ -273,7 +272,7 @@ class InMemoryMovieRepository(
   }
 
   // What each wired store answers for the film — an unread store answers None both times, so it never reads as a change.
-  private def sideRowsOf(id: String): (Option[Option[Map[String, SourceData]]], Option[Option[Map[String, ListedShowtimes]]]) =
+  private def sideRowsOf(id: FilmId): (Option[Option[Map[String, SourceData]]], Option[Option[Map[String, ListedShowtimes]]]) =
     (slots.map(_.findForFilmChecked(id).answered), screenings.map(_.findListedForFilmChecked(id).answered))
 
   def updateIfPresent(film: FilmId, key: CacheKey, before: MovieRecord, after: MovieRecord): Boolean = serial.run {
@@ -303,11 +302,12 @@ class InMemoryMovieRepository(
         // MongoMovieRepository does (no pure-`updatedAt` no-op event).
         if (patch.isEmpty && showtimeOps.isEmpty && slotOps.isEmpty) true
         else {
+          val now = clock.instant()
           val sideWrites =
-            screenings.toSeq.flatMap(showtimeOps.applyTo(_, id)) ++
+            screenings.toSeq.flatMap(showtimeOps.applyTo(_, film, now)) ++
             slots.toSeq.flatMap(sl => slotOps.map {
-              case (k, Some(sd)) => sl.upsertSlot(id, k, sd)
-              case (k, None)     => sl.deleteSlot(id, k)
+              case (k, Some(sd)) => sl.upsertSlot(film, k, sd, now)
+              case (k, None)     => sl.deleteSlot(film, k)
             })
           val merged = patch.applyTo(stored.record)
           put(id, StoredMovieRecord(t, y, merged, film, Some(StoredMovieRecord.keyFor(key))))
@@ -325,10 +325,10 @@ class InMemoryMovieRepository(
     readMemo.remove(id)
     store.remove(id).fold[WriteOutcome](WriteOutcome.Written) { removed =>
       // the cascade the real repository owns
-      val sideDeletes = screenings.map(_.deleteFilm(id)) ++ slots.map(_.deleteFilm(id))
+      val sideDeletes = screenings.map(_.deleteFilm(film)) ++ slots.map(_.deleteFilm(film))
       deletes.append((removed.title, removed.year))
-      changeStreamLiveness.delivered(ChangeStreamLiveness.Movies)
-      changes.dispatchDelete(id)
+      val _ = changeStreamLiveness.delivered(ChangeStreamLiveness.Movies)
+      changes.dispatchDelete(film)
       WriteOutcome.all(sideDeletes)
     }
   }
@@ -337,7 +337,7 @@ class InMemoryMovieRepository(
    *  stranded and what a failed read forbids; this store only supplies its live ids. An
    *  in-memory scan cannot stop short, so it is always complete. */
   override def deleteStrandedSideRows(): StrandedSideRows = serial.run {
-    StrandedSideRows.sweep(screenings, slots, liveIds = () => Some(store.keySet.toSet))
+    StrandedSideRows.sweep(screenings, slots, liveIds = () => Some(store.keySet.iterator.map(FilmId(_)).toSet))
   }
 
   /** THE SLOTS-ONLY SCAN, WITHOUT SHOWTIMES — as `MongoMovieRepository` does under the
@@ -398,6 +398,11 @@ class InMemoryMovieRepository(
 
 object InMemoryMovieRepository {
   private val logger = play.api.Logger(classOf[InMemoryMovieRepository])
+
+  /** The repository with production's storage split wired: showtimes and the per-cinema slots in their own in-memory collections. */
+  def withSideRows(normalizer: services.titles.TitleNormalizer, clock: java.time.Clock = tools.SpecClock.Pinned): InMemoryMovieRepository =
+    new InMemoryMovieRepository(screenings = Some(new InMemoryScreeningsRepository()), slots = Some(new InMemorySlotsRepository()),
+      normalizer = normalizer, clock = clock)
 
   /** See `readMemo`. The stored row and the slot map are compared by REFERENCE: `put`
    *  stores a fresh row on every write and the in-memory slot store replaces a film's map

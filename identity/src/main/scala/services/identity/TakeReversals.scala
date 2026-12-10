@@ -1,10 +1,8 @@
 package services.identity
 
-import java.time.Clock
-
 import scala.concurrent.duration.*
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.measures.ResolverDecision
 
 /**
@@ -31,22 +29,21 @@ import services.identity.measures.ResolverDecision
  * at most 2,000 changes; the backtest's week moved a few thousand listings a country), the least recently changed
  * forgotten first: a few MB at most per country, the listing keys the model's own. A worker restart (an OOM, a SIGKILL,
  * a deploy) starts from `seed`: the last film changes the take history kept within the horizon (`TakeHistory.reversalsHeld`,
- * read at boot), the latest `maxHeld`, so a reversal whose two changes straddle a restart is counted. A seeded change is
+ * read at boot, with the instant it was read at: the horizon is counted back from it, no clock read here), the latest `maxHeld`, so a reversal whose two changes straddle a restart is counted. A seeded change is
  * never an oscillation's (its projections apart are unknown, and taken as more than [[TakeReversals.OscillationWindow]]),
  * and one a deploy set off keeps its mark: a reversal of it, or one the boot's own projection makes, is no flip.
  *
  * Confined to the projection's one writer (`IdentityProjection`'s SerialRunner): its take reports note each written
  * projection's changes in turn, each run handed on to the next with a happens-before, so no monitor guards it.
  */
-final class TakeReversals(clock: Clock, horizon: FiniteDuration = TakeReversals.Horizon, maxHeld: Int = 20000,
-                          seed: Seq[(ListingKey, TakeReversals.Held)] = Nil) {
+final class TakeReversals(horizon: FiniteDuration = TakeReversals.Horizon, maxHeld: Int = 20000,
+                          seed: TakeReversals.Seed = TakeReversals.Seed.Empty) {
   import TakeReversals.*
   private var projection = 0L
   // insertion-ordered, a listing re-inserted at each change: the eldest entry is the least recently changed listing
   private val held = new java.util.LinkedHashMap[ListingKey, Held](16, 0.75f, false)
   locally {
-    val now = clock.millis()
-    seed.filter { case (_, h) => now - h.at <= horizon.toMillis }.sortBy(_._2.at).takeRight(maxHeld).foreach { case (listing, h) =>
+    seed.held.filter { case (_, h) => seed.readAt - h.at <= horizon.toMillis }.sortBy(_._2.at).takeRight(maxHeld).foreach { case (listing, h) =>
       held.remove(listing)
       held.put(listing, h.copy(projection = Seeded))
     }
@@ -84,6 +81,11 @@ final class TakeReversals(clock: Clock, horizon: FiniteDuration = TakeReversals.
 }
 
 object TakeReversals {
+  /** The last film changes a restart starts from (`TakeHistory.reversalsHeld`) and when they were read, in epoch millis: the
+   *  root reads the clock once for both (CLAUDE.md, "No IO at construction"; "Read once"). */
+  final case class Seed(held: Seq[(ListingKey, Held)], readAt: Long)
+  object Seed { val Empty: Seed = Seed(Nil, 0L) }
+
   /** How long a listing's last change is held: the backtest's widest bucket. */
   val Horizon: FiniteDuration = 24.hours
   /** The most written projections apart an oscillation's two changes are. */
@@ -98,7 +100,7 @@ object TakeReversals {
   /** A listing's last film change: the film it left and the one it took, the stage that decided it ([[DecidedBy.stage]]),
    *  whether a deploy set it off, the listings its decision held (a hash of the set), when (epoch millis) and in which
    *  written projection. */
-  final case class Held(before: Option[Int], after: Option[Int], stage: Option[String], deploy: Boolean, members: Int,
+  final case class Held(before: Option[TmdbId], after: Option[TmdbId], stage: Option[String], deploy: Boolean, members: Int,
                         at: Long, projection: Long)
 
   /** `change`, decided at `stage`, undoing `undone`, `seconds` and `projections` written projections after it;

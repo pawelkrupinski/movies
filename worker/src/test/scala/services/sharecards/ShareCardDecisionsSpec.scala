@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.OptionValues
 import org.scalatest.matchers.should.Matchers
@@ -14,20 +16,20 @@ import services.tasktypes.TaskType
 
 /** The pure decisions of the share-card package, each away from the effects it used to be mixed with. */
 class ShareCardDecisionsSpec extends AnyFlatSpec with Matchers with OptionValues {
-  private def inputs(id: String = "a") = ShareCardInputs(id, "pl", id, None, Nil, Seq("p"), None, None, None, None, None, None, "h")
+  private def inputs(id: String = "a") = ShareCardInputs(CardId(id), "pl", id, None, Nil, Seq("p"), None, None, None, None, None, None, "h")
 
   "A render's plan" should "keep a card that exists, retry the poster of a posterless one only in the retry mode" in {
     import RenderMode.*
-    ShareCardDrawing.plan(Some("v"), Ordinary, posterless = true, noPosterUrls = false) shouldBe ShareCardDrawing.Plan(Nil, (Outcome.Existing, Some("v")))
-    ShareCardDrawing.plan(Some("v"), PosterRetry, posterless = false, noPosterUrls = false).steps shouldBe Nil
-    ShareCardDrawing.plan(Some("v"), PosterRetry, posterless = true, noPosterUrls = false) shouldBe
-      ShareCardDrawing.Plan(List(Step.Poster(retry = true) -> Outcome.Rendered), (Outcome.Existing, Some("v")))
+    ShareCardDrawing.plan(ShareCardDrawing.Card.Posterless("v"), Ordinary) shouldBe ShareCardDrawing.Plan(Nil, (Outcome.Existing, Some("v")))
+    ShareCardDrawing.plan(ShareCardDrawing.Card.OnPoster("v"), PosterRetry).steps shouldBe Nil
+    ShareCardDrawing.plan(ShareCardDrawing.Card.Posterless("v"), PosterRetry) shouldBe
+      ShareCardDrawing.Plan(List(Step.Poster(PosterAttempt.Retry) -> Outcome.Rendered), (Outcome.Existing, Some("v")))
   }
 
   it should "draw a missing card on its poster then without one, or whole when the film lists no poster" in {
-    ShareCardDrawing.plan(None, RenderMode.Ordinary, posterless = false, noPosterUrls = false) shouldBe ShareCardDrawing.Plan(
-      List(Step.Poster(retry = false) -> Outcome.Rendered, Step.Whole -> Outcome.RenderedNoPoster), (Outcome.Failed, None))
-    ShareCardDrawing.plan(None, RenderMode.FirstCard, posterless = false, noPosterUrls = true) shouldBe
+    ShareCardDrawing.plan(ShareCardDrawing.Card.Undrawn, RenderMode.Ordinary) shouldBe ShareCardDrawing.Plan(
+      List(Step.Poster(PosterAttempt.First) -> Outcome.Rendered, Step.Whole -> Outcome.RenderedNoPoster), (Outcome.Failed, None))
+    ShareCardDrawing.plan(ShareCardDrawing.Card.UndrawnWithoutPoster, RenderMode.FirstCard) shouldBe
       ShareCardDrawing.Plan(List(Step.Whole -> Outcome.Rendered), (Outcome.Failed, None))
   }
 
@@ -53,6 +55,12 @@ class ShareCardDecisionsSpec extends AnyFlatSpec with Matchers with OptionValues
     CityCardWriter.complaint(city, new java.io.IOException("disk")).value should include("could not be drawn: IOException: disk")
   }
 
+  "A city card drawn" should "be unchanged when the stored card is its version, rendered otherwise" in {
+    CityCardWriter.outcome(Some("abc"), "abc") shouldBe CityOutcome.Unchanged
+    CityCardWriter.outcome(Some("old"), "abc") shouldBe CityOutcome.Rendered
+    CityCardWriter.outcome(None, "abc") shouldBe CityOutcome.Rendered
+  }
+
   "A finished render's follow-up" should "re-project when the card is the render's own, release a first card's hold otherwise" in {
     val in      = inputs()
     val current = in.version(None)
@@ -64,8 +72,8 @@ class ShareCardDecisionsSpec extends AnyFlatSpec with Matchers with OptionValues
 
   "The backfill's trigger" should "read a prune's mode and a render's film, and ignore other events" in {
     ShareCardBackfill.trigger(TaskFinished(TaskType.PruneShareCards, "t", Map(PruneShareCardsHandler.ModeKey -> PruneShareCardsHandler.Budget))) shouldBe
-      Some(Trigger.Prune(daily = false))
-    ShareCardBackfill.trigger(TaskFinished(TaskType.PruneShareCards, "t", Map.empty)) shouldBe Some(Trigger.Prune(daily = true))
+      Some(Trigger.Prune(PruneMode.Budget))
+    ShareCardBackfill.trigger(TaskFinished(TaskType.PruneShareCards, "t", Map.empty)) shouldBe Some(Trigger.Prune(PruneMode.Daily))
     ShareCardBackfill.trigger(TaskFinished(TaskType.RenderShareCard, "t", Map.empty)) shouldBe None
   }
 
@@ -89,12 +97,12 @@ class ShareCardDecisionsSpec extends AnyFlatSpec with Matchers with OptionValues
   }
 
   "The live films" should "be complete only when both reads answered, tokens those on screen" in {
-    val refs = Seq(ShareCardRef("a", Some("v")), ShareCardRef("b", None))
+    val refs = Seq(ShareCardRef(CardId("a"), Some("v")), ShareCardRef(CardId("b"), None))
     val films = LiveShareCards.films(Some(refs), Some(LiveShareCards.withCards(refs)))
-    films.screened shouldBe Set("a")
+    films.screened shouldBe Set(CardId("a"))
     films.complete shouldBe true
-    films.tokens shouldBe Set(ShareCardFile.token("a"))
+    films.tokens shouldBe Set(ShareCardFile.token(CardId("a")))
     LiveShareCards.films(Some(refs), None).complete shouldBe false
-    LiveShareCards.films(None, Some(Set("a"))) shouldBe LiveShareCards.Films(Seq.empty, Set("a"), complete = false, tokens = Set.empty)
+    LiveShareCards.films(None, Some(Set(CardId("a")))) shouldBe LiveShareCards.Films(Seq.empty, Set(CardId("a")), complete = false, tokens = Set.empty)
   }
 }

@@ -1,5 +1,7 @@
 package services.readmodel
 
+import models.FilmId
+
 import scala.util.Try
 
 import play.api.Logging
@@ -72,17 +74,17 @@ final class ReadModelBoot(
   private val attaching = new java.util.concurrent.atomic.AtomicBoolean(false)
 
   // The stream's changes, each applied unless the boot hold takes it.
-  private def streamedUpsert(stored: models.StoredMovieRecord): Unit = if (!heldForBoot(stored.id.value)) projector.onMovieUpsert(stored)
-  private def streamedDelete(id: models.FilmId): Unit = if (!heldForBoot(id.value)) projector.onMovieDelete(id)
+  private def streamedUpsert(stored: models.StoredMovieRecord): Unit = if (!heldForBoot(stored.id)) projector.onMovieUpsert(stored)
+  private def streamedDelete(id: models.FilmId): Unit = if (!heldForBoot(id)) projector.onMovieDelete(id)
   private def streamedVenueSlots(venues: services.movies.VenueSlots): services.movies.VenueVerdict =
-    if (heldForBoot(venues.filmId.value)) services.movies.VenueVerdict.Applied else projector.onVenueSlots(venues)
+    if (heldForBoot(venues.filmId)) services.movies.VenueVerdict.Applied else projector.onVenueSlots(venues)
 
   // The rows the stream changed while the boot reads ran — read again and projected once they are
   // done, never applied mid-seed or mid-heal.
   private val bootHold = new BootHold
 
   /** Whether a change to `rowId` is held for the end of the boot reads (and, if so, recorded). */
-  private def heldForBoot(rowId: String): Boolean = bootHold.holds(rowId)
+  private def heldForBoot(rowId: FilmId): Boolean = bootHold.holds(rowId)
 
   /** End the boot hold: project every row the stream changed meanwhile, as it stands now, until
    *  none is left — only then does the stream apply its changes directly, so none lands between the
@@ -94,7 +96,7 @@ final class ReadModelBoot(
       val latestYear = LatestTitleYear.of(projection.clock) // this round's one read of the year (CLAUDE.md, "Read once")
       given LatestTitleYear = latestYear
       rows.foreach { rowId =>
-        val id = models.FilmId(rowId)
+        val id = rowId
         continuing(s"read model: applying the change to $rowId held through the boot reads failed") {
           projection.movieRepository.findByIdChecked(id).fold(
             answered = projector.onMovieUpsert,

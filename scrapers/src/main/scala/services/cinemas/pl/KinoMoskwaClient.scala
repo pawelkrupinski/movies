@@ -3,14 +3,13 @@ package services.cinemas.pl
 import java.time.{LocalDate, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.ScrapeClock
 import services.cinemas.common.{ChunkedCinemaScraper, ListingLedger, ScrapedSlot, SingleSiteScraper, SlotsToMovies}
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Kino Moskwa (Kielce) — a WordPress site using the My Calendar plugin. The
@@ -86,7 +85,7 @@ object KinoMoskwaClient {
   private[cinemas] def miniCalendarEventDays(document: Document, today: LocalDate): Seq[LocalDate] = {
     document.select("td[id^='mini-'][class*='has-events']").asScala.toSeq.flatMap { td =>
       val id = td.attr("id").stripPrefix("mini-")
-      Try(LocalDate.parse(id)).toOption.filter(d => !d.isBefore(today))
+      TimeValue.of(LocalDate.parse(id)).filter(d => !d.isBefore(today))
     }.sorted
   }
 

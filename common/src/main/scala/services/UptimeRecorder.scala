@@ -1,5 +1,10 @@
 package services
 
+/** Whether a successful cinema scrape held screenings but none in the near term. */
+enum ListingThinness {
+  case Ordinary, Thin
+}
+
 /** The write side of /uptime: what a process that only RECORDS outcomes needs — the scrapers,
  *  the monitored HTTP chain, the venue-page readers, the image-load beacon. Each call mutates the
  *  current 15-minute bucket of `service`; persisting it is the implementation's business
@@ -15,14 +20,14 @@ trait UptimeRecorder {
    *  `NearTermProgramme` in the worker): still a success, so the bar stays green,
    *  but /uptime marks it — a feed that stopped carrying a venue's programme can
    *  keep a stray far-off slot and never go white. */
-  def recordSuccess(service: String, durationMs: Long, thin: Boolean = false): Unit
+  def recordSuccess(service: String, durationMs: Long, thin: ListingThinness = ListingThinness.Ordinary): Unit
 
   /** Record a success that was served via the Filmweb fallback — the primary
    *  scrape failed or came back empty, so the showtimes came from Filmweb. Counts
    *  as a success (the user got data) but also marks the bucket `fallback`, so the
    *  /uptime bar can show "served via Filmweb" rather than a plain green. `thin`
    *  as for [[recordSuccess]], judged on what the fallback served. */
-  def recordFallbackSuccess(service: String, durationMs: Long, thin: Boolean = false): Unit
+  def recordFallbackSuccess(service: String, durationMs: Long, thin: ListingThinness = ListingThinness.Ordinary): Unit
 
   /** Record a call that completed without error but came back empty-handed —
    *  for a cinema scrape, the page loaded and parsed yet yielded zero

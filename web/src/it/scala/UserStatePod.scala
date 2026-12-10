@@ -1,5 +1,7 @@
 package integration
 
+import models.UserId
+
 import controllers.UserStateController
 import models.User
 import org.mongodb.scala.MongoDatabase
@@ -50,7 +52,7 @@ object UserStatePod {
 
   /** A user row for `id`, so `SignedInUser` accepts a session naming it. Returns `id`. */
   def signIn(users: UserRepository, id: String): String = {
-    users.upsert(User(id = id, provider = "google", providerSub = s"G-$id", email = None, displayName = None,
+    users.upsert(User(id = UserId(id), provider = "google", providerSub = s"G-$id", email = None, displayName = None,
       avatarUrl = None, createdAt = Instant.EPOCH, lastSeenAt = Instant.EPOCH))
     id
   }

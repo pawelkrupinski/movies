@@ -1,5 +1,6 @@
 package services.sharecards
 
+import _root_.tools.DedicatedThreads
 import tools.SpecTimeouts
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -29,8 +30,7 @@ class ShareCardSupersessionIntegrationSpec extends AnyFlatSpec with Matchers {
       new java.io.BufferedReader(new java.io.InputStreamReader(holder.getInputStream)).readLine() shouldBe "locked"
 
       val written = new java.util.concurrent.CountDownLatch(1)
-      // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-      val writer  = Thread.ofPlatform().unstarted(() => { rig.service.render(rig.service.inputs(movie), Seq(ShareCardReason.NewFilm), askedAt = Some(T0)); written.countDown() })
+      val writer  = DedicatedThreads.unstarted(() => { rig.service.render(rig.service.inputs(movie), Seq(ShareCardReason.NewFilm), askedAt = Some(T0)); written.countDown() })
       writer.start()
       written.await(SpecTimeouts.quiet(1.second).toMillis, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe false     // waiting on the other process
       holder.getOutputStream.close()

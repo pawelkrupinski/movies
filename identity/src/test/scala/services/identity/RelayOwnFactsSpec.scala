@@ -1,6 +1,6 @@
 package services.identity
 
-import models.{Helios, KinoMuza, KinoPalacowe, Multikino}
+import models.{Helios, KinoMuza, KinoPalacowe, Multikino, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.titles.TitleNormalizer
@@ -40,7 +40,7 @@ class RelayOwnFactsSpec extends AnyFlatSpec with Matchers {
   private val all        = chichester +: ntLive +: bare
 
   private def takeOf(listings: Seq[Listing], of: Listing): Option[Int] =
-    IdentityResolver.resolveWith(listings, lookups, normalizer, calibration, IdentityResolver.Mutation.None).decisionOf(of.key).film
+    (IdentityResolver.resolveWith(listings, lookups, normalizer, calibration, IdentityResolver.Mutation.None).decisionOf(of.key).film).map(_.value)
 
   "a bare listing whose own text credits the film's director" should "not take the relay's record alone" in {
     takeOf(Seq(chichester), chichester) should not be Some(Recording)
@@ -67,8 +67,8 @@ class RelayOwnFactsSpec extends AnyFlatSpec with Matchers {
     val met   = F(1703636, "The Metropolitan Opera 2026/27: Parsifal", 2027, "", 0, 2.0)
     val other = F(36848, "Parsifal", 1982, "Hans-Jürgen Syberberg", 255, 3.0)
     val dca   = listing(KinoMuza, "Live from the Met: Parsifal").copy(names = VenueNames.of(Seq("Unlike Hans-Jürgen Syberberg's film, live from New York")))
-    RelayRecords.contradictedByOwnText(Seq(dca), new FilmTable(Seq(met), normalizer).film(met.id).answered.flatten.get,
-      new FilmTable(Seq(other), normalizer).film(other.id).answered.toSeq.flatten) shouldBe false
+    RelayRecords.contradictedByOwnText(Seq(dca), new FilmTable(Seq(met), normalizer).film(TmdbId(met.id)).answered.flatten.get,
+      new FilmTable(Seq(other), normalizer).film(TmdbId(other.id)).answered.toSeq.flatten) shouldBe false
   }
 
   "the relay's own listing" should "still take its record" in {

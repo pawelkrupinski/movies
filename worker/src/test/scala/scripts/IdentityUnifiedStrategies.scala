@@ -176,7 +176,7 @@ object IdentityUnifiedStrategies {
   /** A scorer trained on rows. */
   trait Scorer { def name: String; def explainable: String; def train(rows: Seq[Row]): Row => Double }
 
-  private def handRows(rows: Seq[Row]) = rows.filter(r => r.hand && r.label.isDefined)
+  private def handRows(rows: Seq[Row]) = rows.filter(r => r.hand && r.label != PairLabel.Unlabelled)
 
   /** 3. Each signal's smoothed likelihood ratio on the hand labels, summed in log-odds; the five families' takes and
    *  leans counted once each, as their counts, since families citing each other are no independent evidence. */
@@ -185,11 +185,11 @@ object IdentityUnifiedStrategies {
     private val independent = names.filterNot(n => n.startsWith("family.") && (n.endsWith(".took") || n.endsWith(".leans")))
       .filterNot(n => n.startsWith("count.takers") && n != "count.takers").filterNot(_.startsWith("and."))
     def train(rows: Seq[Row]): Row => Double = {
-      val hand = handRows(rows); val pos = hand.count(_.label.contains(true)).toDouble; val neg = hand.size - pos
+      val hand = handRows(rows); val pos = hand.count(_.label == PairLabel.Same).toDouble; val neg = hand.size - pos
       def bucket(row: Row, s: String) = math.min(row.x(column(s)), 3.0)
       val ratios = independent.map { s =>
         s -> hand.groupBy(bucket(_, s)).view.mapValues { rs =>
-          val p = (rs.count(_.label.contains(true)) + 1.0) / (pos + 2); val q = (rs.count(_.label.contains(false)) + 1.0) / (neg + 2)
+          val p = (rs.count(_.label == PairLabel.Same) + 1.0) / (pos + 2); val q = (rs.count(_.label == PairLabel.Different) + 1.0) / (neg + 2)
           math.log(p / q)
         }.toMap
       }.toMap
@@ -206,7 +206,7 @@ object IdentityUnifiedStrategies {
       val positive = UnifiedEvidence.Signals.filter(_.direction > 0).map(_.name).filterNot(_ == "model.logit")
       val weight = positive.map { s =>
         val firing = hand.filter(fires(_, s))
-        s -> math.log((firing.count(_.label.contains(true)) + 1.0) / (firing.count(_.label.contains(false)) + 1.0))
+        s -> math.log((firing.count(_.label == PairLabel.Same) + 1.0) / (firing.count(_.label == PairLabel.Different) + 1.0))
       }.toMap
       row => if (vetoed(row)) 0.0 else services.identity.LogisticFit.sigmoid(positive.filter(fires(row, _)).map(weight).sum - 1)
     }
@@ -230,8 +230,8 @@ object IdentityUnifiedStrategies {
       val hand = handRows(rows).filterNot(vetoed)
       val positive = UnifiedEvidence.Signals.filter(_.direction > 0).map(_.name).filterNot(_ == "model.logit")
       val ranked = positive.map { s =>
-        val firing = hand.filter(fires(_, s)); val good = firing.count(_.label.contains(true))
-        (s, (good + 1.0) / (firing.size + 2.0), firing.count(_.label.contains(false)))
+        val firing = hand.filter(fires(_, s)); val good = firing.count(_.label == PairLabel.Same)
+        (s, (good + 1.0) / (firing.size + 2.0), firing.count(_.label == PairLabel.Different))
       }.sortBy { case (s, precision, _) => (-precision, s) }
       val kept = ranked.takeWhile(_._3 == 0).map(r => r._1 -> r._2).toMap
       row => if (vetoed(row)) 0.0 else kept.collect { case (s, precision) if fires(row, s) => precision }.maxOption.getOrElse(0.0)
@@ -294,18 +294,18 @@ object IdentityUnifiedStrategies {
 
     val b = new StringBuilder
     def line(s: String) = b ++= s ++= "\n"
+    def wrongListings(takes: Takes, strategy: String): Unit = changes(clusters, takes, strategy).filter(_.gainedWrong > 0).foreach(c =>
+      line(s"- ${c.cluster.head.country} ${c.cluster.head.rawTitle} ×${c.cluster.head.listings} → ${c.to.fold("none")(r => s"${r.film} ${r.filmTitle}")}"))
     line("| strategy | ratchet right | wrong | corpus switched | lost | gained | corrections right / wrong / unlabelled | explainable |")
     line("|---|---|---|---|---|---|---|---|")
     results.foreach(r => line(s"| ${r.name} | ${r.right} | ${r.wrong} | ${r.switched} | ${r.lost} | ${r.gained} | ${r.correctRight} / ${r.correctWrong} / ${r.correctUnlabelled} | ${r.explainable} |"))
     line("\nPer country (fills: gained listings, lost listings, labelled net):\n")
     results.foreach(r => line(s"- ${r.name}: " + r.perCountry.toSeq.sorted.map { case (cc, (g, l, n)) => s"$cc +$g −$l net $n" }.mkString(", ")))
     line("\n## Greedy, held out: the wrong listings\n")
-    changes(clusters, greedyHeldOut(clusters), "greedy").filter(_.gainedWrong > 0).foreach(c =>
-      line(s"- ${c.cluster.head.country} ${c.cluster.head.rawTitle} ×${c.cluster.head.listings} → ${c.to.fold("none")(r => s"${r.film} ${r.filmTitle}")}"))
+    wrongListings(greedyHeldOut(clusters), "greedy")
     line(s"\n## Stable greedy: the rules every fold selects, in order\n\n${stable.map(s => s"- ${s.name}").mkString("\n")}")
     line("\n## Stable greedy, held out: the wrong listings\n")
-    changes(clusters, stableHeldOut(clusters), "stable").filter(_.gainedWrong > 0).foreach(c =>
-      line(s"- ${c.cluster.head.country} ${c.cluster.head.rawTitle} ×${c.cluster.head.listings} → ${c.to.fold("none")(r => s"${r.film} ${r.filmTitle}")}"))
+    wrongListings(stableHeldOut(clusters), "stable")
     line("\n## Greedy forward selection: accepted, in order\n")
     if (accepted.isEmpty) line("(none)")
     accepted.foreach(r => line(s"- ${r.step.name}: +${r.gain} labelled listings, 0 new wrong, ${r.unlabelled} unlabelled change(s) for review"))

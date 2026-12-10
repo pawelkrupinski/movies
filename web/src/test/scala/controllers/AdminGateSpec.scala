@@ -1,5 +1,7 @@
 package controllers
 
+import models.UserId
+
 import models.User
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -11,7 +13,7 @@ import scala.util.{Failure, Success}
 /** [[AdminGate]]'s admission over lookup outcomes, with no request or user store. */
 class AdminGateSpec extends AnyFlatSpec with Matchers {
 
-  private def user(email: Option[String]) = User("u", "google", "s", email, None, None, Instant.EPOCH, Instant.EPOCH)
+  private def user(email: Option[String]) = User(UserId("u"), "google", "s", email, None, None, Instant.EPOCH, Instant.EPOCH)
   private val allow = Set("admin@example.com")
 
   private def denied(admission: AdminGate.Admission): Result = admission match {

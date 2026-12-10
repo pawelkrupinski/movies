@@ -4,10 +4,10 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
-import models.{Cinema, City, Country}
+import models.{Cinema, City, CitySlug, Country}
 import play.api.libs.json.{Json, Reads}
+import services.cinemas.common.ListingPages
 import tools.{BoundedParallel, HttpFetch, HttpRead}
 
 /**
@@ -38,38 +38,38 @@ class FilmwebCinemaIdResolver(http: HttpFetch) {
   /** Resolve every modelled Polish cinema (optionally scoped to a set of city
    *  slugs). A town list or town listing that fails to fetch leaves its cinemas
    *  UNMATCHED rather than failing the whole resolution. */
-  def resolveAll(cityFilter: Set[String] = Set.empty): Seq[Resolution] =
-    resolveOver(Try(readTowns()).getOrElse(Nil), cityFilter)
+  def resolveAll(cityFilter: Set[CitySlug] = Set.empty): Seq[Resolution] =
+    resolveOver(ListingPages.readOptional("filmweb-towns")(readTowns()).getOrElse(Nil), cityFilter)
 
   /** [[resolveAll]], but THROWING when Filmweb's town list cannot be read: without it every cinema bar the overrides
    *  reads unmatched, which a caller keeping the answer (the worker's fallbacks) must not take for Filmweb's. A town
    *  listing that fails still leaves only its own cinemas unmatched. */
-  def resolveAllOrThrow(cityFilter: Set[String] = Set.empty): Seq[Resolution] = resolveOver(readTowns(), cityFilter)
+  def resolveAllOrThrow(cityFilter: Set[CitySlug] = Set.empty): Seq[Resolution] = resolveOver(readTowns(), cityFilter)
 
   private def readTowns(): Seq[FilmwebTown] = parseTowns(HttpRead.page(http, TownsUrl))
 
-  private def resolveOver(towns: Seq[FilmwebTown], cityFilter: Set[String]): Seq[Resolution] = {
+  private def resolveOver(towns: Seq[FilmwebTown], cityFilter: Set[CitySlug]): Seq[Resolution] = {
     val cinemas  = venueTowns(cityFilter)
     val townIds  = towns.groupMap(_.name)(_.id)
-    val listings = new ConcurrentHashMap[Int, Seq[FilmwebCinema]]()
+    val listings = new ConcurrentHashMap[FilmwebTownId, Seq[FilmwebCinema]]()
     BoundedParallel.foreach("filmweb-town-cinemas", cinemas.flatMap((_, towns) => idsOf(townIds, towns)).distinct, MaxConcurrent) { id =>
-      Try(parseCinemaListing(HttpRead.page(http, townCinemasUrl(id)))).foreach(listings.put(id, _))
+      ListingPages.readOptional(s"filmweb-town-$id")(parseCinemaListing(HttpRead.page(http, townCinemasUrl(id)))).foreach(listings.put(id, _))
     }
     resolutions(cinemas, townIds, listings.asScala.toMap)
   }
 
   /** Every modelled Polish cinema (in the cities `cityFilter` names, every city when empty) with the towns it sits in. */
-  private def venueTowns(cityFilter: Set[String]): Seq[(Cinema, Seq[String])] =
+  private def venueTowns(cityFilter: Set[CitySlug]): Seq[(Cinema, Seq[String])] =
     City.all
       .filter(c => c.country == Country.Poland && (cityFilter.isEmpty || cityFilter(c.slug)))
       .flatMap(city => city.cinemas.map(cinema => cinema -> city.townsOf(cinema)))
 
   /** Filmweb's ids of the `towns` named, by `townIds`. */
-  private def idsOf(townIds: Map[String, Seq[Int]], towns: Seq[String]): Seq[Int] = towns.flatMap(townIds.getOrElse(_, Nil)).distinct
+  private def idsOf(townIds: Map[String, Seq[FilmwebTownId]], towns: Seq[String]): Seq[FilmwebTownId] = towns.flatMap(townIds.getOrElse(_, Nil)).distinct
 
   /** Each of `cinemas` resolved against the listings (`listingOf`, by town id) of its towns. */
-  private def resolutions(cinemas: Seq[(Cinema, Seq[String])], townIds: Map[String, Seq[Int]],
-                          listingOf: Map[Int, Seq[FilmwebCinema]]): Seq[Resolution] =
+  private def resolutions(cinemas: Seq[(Cinema, Seq[String])], townIds: Map[String, Seq[FilmwebTownId]],
+                          listingOf: Map[FilmwebTownId, Seq[FilmwebCinema]]): Seq[Resolution] =
     cinemas.map((cinema, towns) => resolveOne(cinema, idsOf(townIds, towns).flatMap(listingOf.getOrElse(_, Nil)).distinctBy(_.id)))
 
   /** Override first, else fuzzy-match against this cinema's towns' listings. */
@@ -90,7 +90,7 @@ object FilmwebCinemaIdResolver {
 
   val TownsUrl: String = "https://www.filmweb.pl/api/v1/cities"
 
-  def townCinemasUrl(townId: Int): String = s"https://www.filmweb.pl/api/v1/city/$townId/cinemas"
+  def townCinemasUrl(townId: FilmwebTownId): String = s"https://www.filmweb.pl/api/v1/city/$townId/cinemas"
 
   // One request per town the roster names (~300); Filmweb soft-blocks past ~5
   // concurrent requests (see BoundedParallel).
@@ -104,16 +104,16 @@ object FilmwebCinemaIdResolver {
   final case class Fuzzy(matchedName: String, score: Double) extends Source
   case object Unmatched          extends Source              // no override, no fuzzy hit
 
-  final case class Resolution(cinema: Cinema, filmwebId: Option[Int], source: Source) {
+  final case class Resolution(cinema: Cinema, filmwebId: Option[FilmwebCinemaId], source: Source) {
     def resolved: Boolean = filmwebId.isDefined
   }
 
   /** One cinema as Filmweb lists it in a town's cinema listing. */
-  final case class FilmwebCinema(name: String, id: Int)
+  final case class FilmwebCinema(name: String, id: FilmwebCinemaId)
 
   /** One town as Filmweb names it. Names are not unique (two Skarżysko-Kamienna
    *  entries), so a town name may map to several ids. */
-  final case class FilmwebTown(name: String, id: Int)
+  final case class FilmwebTown(name: String, id: FilmwebTownId)
 
   private given Reads[FilmwebCinema] = Json.reads[FilmwebCinema]
   private given Reads[FilmwebTown]   = Json.reads[FilmwebTown]
@@ -125,7 +125,7 @@ object FilmwebCinemaIdResolver {
   def parseTowns(json: String): Seq[FilmwebTown] = Json.parse(json).as[Seq[FilmwebTown]]
 
   /** One fuzzy match candidate + its similarity score (0..1). */
-  final case class Match(name: String, id: Int, score: Double)
+  final case class Match(name: String, id: FilmwebCinemaId, score: Double)
 
   /** Best fuzzy match for `displayName` among `candidates`, or None if nothing
    *  clears the acceptance threshold. Scored by token-overlap coefficient (see

@@ -5,6 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.UptimeMonitor
 import services.cinemas.ScriptedCinemaScraper.{NoShowtimes, OneMovie}
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{CinemaScraper, FallbackAfter, FirstAnsweringScraper, ListingLedger, ListingReads, SourceFallbackScraper}
 import services.fallback.InMemoryFallbackStore
 
@@ -25,18 +26,18 @@ class FirstAnsweringScraperSpec extends AnyFlatSpec with Matchers {
   "FirstAnsweringScraper" should "serve the first link that lists a showtime, never asking the ones after it" in {
     val filmstarts = source(Right(listing("Filmstarts")))
     val kinoheld   = source(Right(listing("kinoheld")))
-    new FirstAnsweringScraper(Seq(filmstarts, kinoheld)).fetch() shouldBe listing("Filmstarts")
+    new FirstAnsweringScraper(filmstarts, Seq(kinoheld)).fetch() shouldBe listing("Filmstarts")
     kinoheld.calls shouldBe 0
   }
 
   it should "pass a venue on past a link that threw or listed nothing" in {
-    val chain = new FirstAnsweringScraper(Seq(source(Left(boom("Filmstarts"))), source(Right(NoShowtimes)), source(Right(listing("kinoprogramm")))))
+    val chain = new FirstAnsweringScraper(source(Left(boom("Filmstarts"))), Seq(source(Right(NoShowtimes)), source(Right(listing("kinoprogramm")))))
     chain.fetch() shouldBe listing("kinoprogramm")
   }
 
   it should "answer empty when every link that answered had nothing, and throw only when all of them threw" in {
-    new FirstAnsweringScraper(Seq(source(Left(boom("Filmstarts"))), source(Right(Nil)))).fetch() shouldBe Nil
-    the[RuntimeException] thrownBy new FirstAnsweringScraper(Seq(source(Left(boom("Filmstarts"))), source(Left(boom("kinoheld"))))).fetch() should
+    new FirstAnsweringScraper(source(Left(boom("Filmstarts"))), Seq(source(Right(Nil)))).fetch() shouldBe Nil
+    the[RuntimeException] thrownBy new FirstAnsweringScraper(source(Left(boom("Filmstarts"))), Seq(source(Left(boom("kinoheld"))))).fetch() should
       have message "Filmstarts down"
   }
 
@@ -45,7 +46,7 @@ class FirstAnsweringScraperSpec extends AnyFlatSpec with Matchers {
       val cinema = Multikino; def scrapeHosts = Set("a.test")
       def fetch()(using ListingLedger): Seq[CinemaMovie] = { ListingReads.pageFailed(boom("page 2")); Nil }
     }
-    val (_, reads) = ListingReads.during(new FirstAnsweringScraper(Seq(passedOver, source(Right(OneMovie)))).fetch())
+    val (_, reads) = ListingReads.during(new FirstAnsweringScraper(passedOver, Seq(source(Right(OneMovie)))).fetch())
     reads.complete shouldBe true
   }
 
@@ -55,7 +56,7 @@ class FirstAnsweringScraperSpec extends AnyFlatSpec with Matchers {
   "A German venue's fallback chain" should "serve the next source once the primary has listed nothing for three runs" in {
     var now     = Instant.parse("2026-10-11T08:00:00Z")
     val cineamo = ScriptedCinemaScraper(Seq(Right(OneMovie), Right(Nil)), repeatLast = true)
-    val chain   = new FirstAnsweringScraper(Seq(source(Left(boom("Filmstarts"))), source(Right(listing("kinoheld")))))
+    val chain   = new FirstAnsweringScraper(source(Left(boom("Filmstarts"))), Seq(source(Right(listing("kinoheld")))))
     val store   = new InMemoryFallbackStore
     val monitor = new UptimeMonitor(clock = java.time.Clock.fixed(now, java.time.ZoneOffset.UTC), sleep = _ => ())
     val venue   = new SourceFallbackScraper(cineamo, fallback = () => Some(chain), fallbackName = "Filmstarts → kinoheld",

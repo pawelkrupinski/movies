@@ -33,7 +33,7 @@ object LeighFilmFactoryParser {
   /** The listing's film cards with their showings from `today` on; a film with none is left out. */
   def cards(listing: String, origin: String, today: LocalDate): Seq[Card] = {
     val doc = Jsoup.parse(listing, origin + "/")
-    require(doc.selectFirst("div.box-office-grid") != null, "Leigh Film Factory's box office has no film grid — the site changed")
+    require(Option(doc.selectFirst("div.box-office-grid")).isDefined, "Leigh Film Factory's box office has no film grid — the site changed")
     doc.select("div.box-office-grid > div.bo-right").asScala.toSeq.flatMap(card(_, today))
   }
 
@@ -87,7 +87,7 @@ object LeighFilmFactoryParser {
 
   /** The description: the text after the certificate's guidance line. */
   private def synopsis(right: Element): Option[String] =
-    Option(right.selectFirst("span[class^=bbfc]")).flatMap(span => Iterator.iterate(span.nextSibling)(_.nextSibling).takeWhile(_ != null).collectFirst {
+    Option(right.selectFirst("span[class^=bbfc]")).flatMap(span => ScraperParse.nodesAfter(span).collectFirst {
       case text: TextNode if text.text.plain.nonEmpty => text.text.plain
     })
 }

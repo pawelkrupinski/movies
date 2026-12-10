@@ -75,17 +75,17 @@ class CinemaScraperCatalog(
   // Through `flicksFetch`, NOT `http`: Cloudflare 403s our datacenter egress on both
   // markets. The UK's flicks.co.uk venues are retired (`UkScraperCatalog`: never
   // scraped, their film pages still read for the listings they hold).
-  private def flicks(slug: String, cinema: Cinema): FlicksClient =
+  private def flicks(slug: FlicksCinemaSlug, cinema: Cinema): FlicksClient =
     flicksIn(FlicksMarket.UnitedKingdom, slug, cinema)
 
   // The US runs on the same Flicks platform as the UK, so it reuses the same
   // client and the same residential egress — only the market (and so the host)
   // differs. It is a SEPARATE hostname, which is what keeps the two markets'
   // pace gates and 429 back-offs independent; see `FlicksMarket`.
-  private def flicksUs(slug: String, cinema: Cinema): FlicksClient =
+  private def flicksUs(slug: FlicksCinemaSlug, cinema: Cinema): FlicksClient =
     flicksIn(FlicksMarket.UnitedStates, slug, cinema)
 
-  private def flicksIn(market: FlicksMarket, slug: String, cinema: Cinema): FlicksClient =
+  private def flicksIn(market: FlicksMarket, slug: FlicksCinemaSlug, cinema: Cinema): FlicksClient =
     FlicksClient.forVenue(flicksFetch, flicksFilmPages, slug, cinema, market, venueClock)
 
   /** Where every Flicks client — each market's venues, and a chain venue's Flicks fallback — reads its films'
@@ -120,7 +120,7 @@ class CinemaScraperCatalog(
   val uk: UkScraperCatalog = new UkScraperCatalog(egress, venueClock, flicks, picturehouseFilmPages, glitterfishFilmPages, scottFilmPages, cinemaCloudFilmPages)
 
   // ── Germany (AlloCiné/Filmstarts website-JSON) ───────────────────────────
-  private def filmstarts(theaterId: String, cinema: Cinema): WebediaShowtimesClient =
+  private def filmstarts(theaterId: WebediaTheaterId, cinema: Cinema): WebediaShowtimesClient =
     WebediaShowtimesClient.forVenue(http, WebediaMarket.Germany, theaterId, cinema, venueClock)
   /** A German venue's scraper for one of its sources ([[GermanFeed]]) — its primary in the
    *  catalogue, or a link of its fallback chain (`ScrapeWiring`). */
@@ -146,14 +146,10 @@ class CinemaScraperCatalog(
   /** A German venue's primary scraper: its first source's — and where that is Cineamo and the venue sells through
    *  kinoheld too, with kinoheld's facts lent to the showings Cineamo bills bare ([[SecondFeedFacts]]). */
   private def germanPrimary(cinema: Cinema): CinemaScraper = {
-    val feeds   = germanFeeds(cinema)
-    val primary = germanFeedScraper(feeds.head, cinema)
-    feeds.head match {
-      case _: GermanFeed.Cineamo =>
-        feeds.collectFirst { case kinoheld: GermanFeed.Kinoheld => kinoheld }
-          .fold(primary)(kinoheld => new SecondFeedFacts(primary, germanFeedScraper(kinoheld, cinema), lastListing))
-      case _ => primary
-    }
+    val feeds = germanFeeds(cinema)
+    val first = feeds.headOption.getOrElse(throw new IllegalStateException(s"${cinema.displayName} has no German source: venue-sources.json names none"))
+    val primary = germanFeedScraper(first, cinema)
+    GermanFeed.factsLender(feeds).fold(primary)(kinoheld => new SecondFeedFacts(primary, germanFeedScraper(kinoheld, cinema), lastListing))
   }
 
   // Germany — data-driven from the full GermanRoster (436 town pages / 1,515 cinemas):
@@ -167,8 +163,8 @@ class CinemaScraperCatalog(
   // The SAME client Germany uses, on a different market — so a different HOST,
   // which is what keeps the two countries' pace gates and 429 back-offs
   // independent of each other; see `WebediaMarket`.
-  def sensacineScraper(theaterId: String, cinema: Cinema): WebediaShowtimesClient = sensacine(theaterId, cinema)
-  private def sensacine(theaterId: String, cinema: Cinema): WebediaShowtimesClient =
+  def sensacineScraper(theaterId: WebediaTheaterId, cinema: Cinema): WebediaShowtimesClient = sensacine(theaterId, cinema)
+  private def sensacine(theaterId: WebediaTheaterId, cinema: Cinema): WebediaShowtimesClient =
     WebediaShowtimesClient.forVenue(http, WebediaMarket.Spain, theaterId, cinema, venueClock)
 
   // Ocine venues read the chain's own ticketing server instead — SensaCine had
@@ -191,7 +187,7 @@ class CinemaScraperCatalog(
 
   /** A SensaCine-listed Spanish venue's scraper: its chain's own page or taquilla.com
    *  where [[SpanishOwnSourcesData]] names one, SensaCine otherwise. */
-  private def spanishListed(theaterId: String, cinema: Cinema): CinemaScraper =
+  private def spanishListed(theaterId: WebediaTheaterId, cinema: Cinema): CinemaScraper =
     SpanishOwnSourcesData.artesiete.get(theaterId).map(artesiete(_, cinema))
       .orElse(SpanishOwnSourcesData.taquilla.get(theaterId).map(taquilla(_, cinema)))
       .getOrElse(sensacine(theaterId, cinema))
@@ -240,10 +236,10 @@ class CinemaScraperCatalog(
    *  Public because the identity's catalogue-link reader reads the same bodies. */
   val alamoDetailHttp: HttpFetch = chainDetailCache("alamo-drafthouse", http, AlamoDrafthouseClient.DetailTtl)
   private def alamo(venue: UsChainVenues.AlamoVenue, cinema: Cinema): AlamoDrafthouseClient =
-    new AlamoDrafthouseClient(http, alamoDetailHttp, venue.slug, cinema, today = venueClock.today(TimeZones.named(venue.zoneId)))
+    new AlamoDrafthouseClient(http, alamoDetailHttp, venue.slug, cinema, today = venueClock.today(venue.zoneId))
   private def webedia(baseUrl: String, venue: UsChainVenues.WebediaVenue, cinema: Cinema): GatsbyBoxOfficeClient =
     new GatsbyBoxOfficeClient(http, baseUrl, venue.theaterId, cinema,
-      timeZone = venue.zoneId, venuePath = Some(venue.venuePath), today = venueClock.today(TimeZones.named(venue.zoneId)),
+      timeZone = venue.zoneId, venuePath = Some(venue.venuePath), today = venueClock.today(venue.zoneId),
       ageRatings = services.cinemas.common.GatsbyBoxOfficeParser.MpaCertificates)
 
   /** The chain-primary scraper for a US venue, or `None` when it stays on Flicks.
@@ -325,7 +321,7 @@ class CinemaScraperCatalog(
   /** Each German venue's FALLBACK chain — its sources after the primary, in order
    *  ([[GermanSources]]); absent for a venue with only the one source. */
   val germanFallbackFeeds: Map[Cinema, Seq[GermanFeed]] =
-    models.Country.Germany.cities.flatMap(_.cinemas).map(c => c -> germanFeeds(c).tail).filter(_._2.nonEmpty).toMap
+    models.Country.Germany.cities.flatMap(_.cinemas).map(c => c -> germanFeeds(c).drop(1)).filter(_._2.nonEmpty).toMap
 
   /** The German venues whose primary is an aggregator ([[GermanFeed.aggregator]]) and so a peer of its
    *  fallback chain: its listing no day the chain lists is a gap the fallback covers, not a page. */
@@ -337,7 +333,7 @@ class CinemaScraperCatalog(
    *  FALLBACK reads ([[sensacineScraper]]): where it was scraped before, and what the
    *  other source had to beat to take it over (`data/spain/taquilla.json`,
    *  `data/spain/artesiete.json`). */
-  val spanishSensacineFallback: Map[Cinema, String] =
+  val spanishSensacineFallback: Map[Cinema, WebediaTheaterId] =
     models.Country.Spain.cities.flatMap(_.cinemas)
       .flatMap(c => models.SpanishRoster.theaterIdByCinema.get(c)
         .filter(SpanishOwnSourcesData.ownSourced).map(c -> _))
@@ -383,7 +379,7 @@ object CinemaScraperCatalog {
    *  on no page is kept as [[Filed.unplaced]] rather than dropped. */
   def file(groups: Seq[Seq[CinemaScraper]], pageOf: Cinema => Option[City]): Filed = {
     val all = groups.flatten
-    val (placed, unplaced) = all.partition(s => pageOf(s.cinema).isDefined)
-    Filed(placed.groupBy(s => pageOf(s.cinema).get), unplaced)
+    val pages = all.map(s => s -> pageOf(s.cinema))
+    Filed(pages.collect { case (s, Some(city)) => city -> s }.groupMap(_._1)(_._2), pages.collect { case (s, None) => s })
   }
 }

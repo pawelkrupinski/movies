@@ -8,7 +8,8 @@ import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.uk.ElectricCinemaClient
+import services.cinemas.UnreadLedger.unreadLedger
+import services.cinemas.uk.{ElectricCinemaClient, ElectricCinemaId}
 
 import scala.jdk.CollectionConverters.*
 
@@ -22,8 +23,8 @@ class ElectricCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValu
   private val now    = () => Instant.parse("2026-12-04T10:00:00Z")
   private val asked  = new ConcurrentLinkedQueue[String]
   private val http   = new FakeHttpFetch("electric") { override def get(url: String): String = { asked.add(url); super.get(url) } }
-  private val portobello = new ElectricCinemaClient(http, "603", origin, UkRoster("ElectricCinemaLondon"), now).fetch()
-  private val whiteCity  = new ElectricCinemaClient(http, "602", origin, UkRoster("ElectricCinemaWhiteCity"), now).fetch()
+  private val portobello = new ElectricCinemaClient(http, ElectricCinemaId("603"), origin, UkRoster("ElectricCinemaLondon"), now).fetch()
+  private val whiteCity  = new ElectricCinemaClient(http, ElectricCinemaId("602"), origin, UkRoster("ElectricCinemaWhiteCity"), now).fetch()
 
   private def film(films: Seq[CinemaMovie], title: String): CinemaMovie = films.find(_.movie.title == title).value
 
@@ -79,13 +80,13 @@ class ElectricCinemaClientSpec extends AnyFlatSpec with Matchers with OptionValu
   }
 
   it should "tell the two venues' listings apart, though one file holds both" in {
-    val keys = Seq("603", "602").map(id => new ElectricCinemaClient(http, id, origin, UkRoster("ElectricCinemaLondon"), now).sourceKey.value)
+    val keys = Seq("603", "602").map(id => new ElectricCinemaClient(http, ElectricCinemaId(id), origin, UkRoster("ElectricCinemaLondon"), now).sourceKey.value)
     keys.distinct should have size 2
     keys.head should startWith ("electriccinema.co.uk/data/data.json")
   }
 
   it should "fail the scrape on a data file without films" in {
     val empty = new FakeHttpFetch("electric") { override def get(url: String): String = "{}" }
-    an[IllegalArgumentException] should be thrownBy new ElectricCinemaClient(empty, "603", origin, UkRoster("ElectricCinemaLondon"), now).fetch()
+    an[IllegalArgumentException] should be thrownBy new ElectricCinemaClient(empty, ElectricCinemaId("603"), origin, UkRoster("ElectricCinemaLondon"), now).fetch()
   }
 }

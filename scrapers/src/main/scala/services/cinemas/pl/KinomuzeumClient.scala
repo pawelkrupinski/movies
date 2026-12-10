@@ -11,7 +11,7 @@ import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, ScrapeRuntime}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{SingleSiteScraper, OnlyMovieEventsFilter, DetailEnricher, DetailFetchOutcome, FilmDetail}
+import services.cinemas.common.{SingleSiteScraper, OnlyMovieEventsFilter, PageDetails, FilmDetail}
 import tools.{HttpFetch, HttpRead}
 
 /**
@@ -26,8 +26,8 @@ import tools.{HttpFetch, HttpRead}
  * `/wydarzenia/<slug>`; both shapes are read (the recorded corpus holds the old one),
  * and the film page is the link without its screening's `term`.
  */
-class KinomuzeumClient(http: HttpFetch, today: => LocalDate
-) extends SingleSiteScraper with DetailEnricher with OnlyMovieEventsFilter {
+class KinomuzeumClient(protected val http: HttpFetch, today: => LocalDate
+) extends SingleSiteScraper with PageDetails with OnlyMovieEventsFilter {
 
   val cinema: Cinema = Kinomuzeum
 
@@ -54,7 +54,7 @@ class KinomuzeumClient(http: HttpFetch, today: => LocalDate
     // A film can recur under several slugs (a plain screening + a "+ spotkanie"
     // event), all with the same title — group by title so each is one row.
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking, None, Nil), order = SlotsToMovies.MovieOrder.asGrouped) { (_, group, showtimes) =>
-      val primary = group.head
+      val primary = group.first
       CinemaMovie(
         movie     = Movie(
           title          = primary.title,
@@ -73,14 +73,12 @@ class KinomuzeumClient(http: HttpFetch, today: => LocalDate
   /** Deferred per-film detail fetch — the EnrichDetails task calls this with the
    *  movie's filmUrl (e.g. `https://artmuseum.pl/wydarzenia/<slug>`). None on a
    *  TRANSIENT fetch failure so the task stays stale and is retried rather than
-   *  recording an empty result as fresh; a 404/410 escapes so a withdrawn event
-   *  page is stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(KinomuzeumClient.parseDetail)
+   */
+  protected def detailParser: String => FilmDetail = KinomuzeumClient.parseDetail
 
   private def cardSlot(titleElement: Element, date: LocalDate): Option[RawSlot] = {
     val link  = Option(titleElement.selectFirst("a[href]")).filterNot(_.attr("href").startsWith(PagePrefix))
-    val card  = titleElement.parents().asScala.find(p => p.selectFirst("p.allcaps") != null)
+    val card  = titleElement.parents().asScala.find(p => Option(p.selectFirst("p.allcaps")).isDefined)
     for {
       a    <- link
       path <- FilmPath.findPrefixMatchOf(a.attr("href")).map(_.matched)

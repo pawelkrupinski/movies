@@ -1,7 +1,8 @@
 package clients.vue
 
 import java.util.concurrent.atomic.AtomicBoolean
-import services.cinemas.common.ListingFeed
+import services.cinemas.UnreadLedger.unreadLedger
+import services.cinemas.common.{ListingFeed, VueCinemaId}
 import clients.tools.{FakeHttpFetch, FixtureFile, RequestLogHttpFetch}
 import models.UkRoster
 import org.scalatest.OptionValues
@@ -136,7 +137,7 @@ class VueCinemasPlatformClientSpec extends AnyFlatSpec with Matchers with Option
   }
 
   "the endpoint builders" should "hang both microservice paths off the brand's base URL" in {
-    VueCinemasPlatformClient.filmsUrlFor(MyVue, IslingtonCinemaId) shouldBe
+    VueCinemasPlatformClient.filmsUrlFor(MyVue, VueCinemaId(IslingtonCinemaId)) shouldBe
       "https://www.myvue.com/api/microservice/showings/cinemas/10032/films"
     VueCinemasPlatformClient.tokenUrlFor(VueCinemasPlatformClient.CinemaxXBaseUrl) shouldBe
       "https://www.cinemaxx.de/api/microservice/auth/token"
@@ -147,7 +148,7 @@ class VueCinemasPlatformClientSpec extends AnyFlatSpec with Matchers with Option
   // ── fetch(): token bootstrap + parse ────────────────────────────────────
 
   private def client(http: HttpFetch) =
-    new VueCinemasPlatformClient(http, MyVue, IslingtonCinemaId, UkRoster("VueCinemasIslington"))
+    new VueCinemasPlatformClient(http, MyVue, VueCinemaId(IslingtonCinemaId), UkRoster("VueCinemasIslington"))
 
   "fetch" should "return the venue's films when the session cookie is already warm" in {
     val warm   = new RequestLogHttpFetch(new FakeHttpFetch("vue"))

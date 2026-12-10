@@ -106,12 +106,12 @@ final class Showtime private (
       var i = 0
       while (i < rest.length) { h = 31 * h + rest(i); i += 1 }
       h
-    case _ => bookingUrl.get.hashCode
+    case _ => bookingUrl.fold(0)(_.hashCode)
   }
 
   override def toString: String = scala.runtime.ScalaRunTime._toString(this)
 
-  override def canEqual(that: Any): Boolean = that.isInstanceOf[Showtime]
+  override def canEqual(that: Any): Boolean = that match { case _: Showtime => true; case _ => false }
   override def productArity: Int           = 4
   override def productPrefix: String       = "Showtime"
   override def productElement(n: Int): Any = n match {

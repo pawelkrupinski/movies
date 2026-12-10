@@ -1,5 +1,7 @@
 package services.identity.agreement
 
+import services.identity.NoFilmLookups
+import models.{ImdbId, TmdbId}
 import services.identity.measures.Film
 import services.identity.vocabulary.{Dependency, PosterQuestion, Question, VoterFamily}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -9,7 +11,7 @@ import org.scalatest.matchers.should.Matchers
 class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest.LoneElement {
   private def read(id: String): Dependency = Dependency.parse(id)
 
-  "the verdict index" should "read the stored verdicts once, as it is made: before any apply decides or a filing asks what they read" in {
+  "the verdict index" should "read the stored verdicts once, when the stage's builder loads it: before any apply decides or a filing asks what they read" in {
     // docs/design/resolver-answer-snapshot.md, stage 4: the stored verdicts are the stage's read round, never read from
     // inside the first decision (or filing's reader) to touch one
     val held    = new InMemoryAgreementVerdicts
@@ -21,9 +23,11 @@ class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest
       def replace(removed: Set[String], added: Seq[StoredVerdict]): Unit = held.replace(removed, added)
     }
     val index = new VerdictIndex(new AgreementSources.VerdictSource { val stored = counted; val changes = AnswerChanges.Unknown })
+    reads shouldBe 0 // building the index reads nothing (CLAUDE.md, "No IO at construction"): the stage's builder loads it
+    index.load()
     reads shouldBe 1
     index.get("k") shouldBe Some(verdict)
-    index.byListings(42L, correction = false) shouldBe Some(verdict)
+    index.byListings(42L, services.identity.agreement.VerdictIndex.Verdicts.Takes) shouldBe Some(verdict)
     index.size shouldBe 1
     reads shouldBe 1
   }
@@ -40,13 +44,13 @@ class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest
   }
 
   "an inline ask's rounds" should "ask while questions are left, rounds remain and their time is not spent" in {
-    val first = InlineAsker.Rounds("read 0", Set(Question.Find("tt1")))
+    val first = InlineAsker.Rounds("read 0", Set(Question.Find(ImdbId("tt1"))))
     first.due(elapsed = 1000L).map(_.toMillis) shouldBe Some(AgreementStage.AskNowWithin.toMillis - 1000L)
     first.due(elapsed = AgreementStage.AskNowWithin.toMillis) shouldBe None
-    val next = first.read("read 1", (_, asked) => Set(Question.Find("tt2")) -- asked)
-    next shouldBe InlineAsker.Rounds("read 1", Set(Question.Find("tt2")), Set(Question.Find("tt1")), 1)
+    val next = first.read("read 1", (_, asked) => Set(Question.Find(ImdbId("tt2"))) -- asked)
+    next shouldBe InlineAsker.Rounds("read 1", Set(Question.Find(ImdbId("tt2"))), Set(Question.Find(ImdbId("tt1"))), 1)
     next.read("read 2", (_, _) => Set.empty).due(1000L) shouldBe None
-    Iterator.iterate(first)(_.read("again", (_, _) => Set(Question.Find("tt3")))).drop(AgreementStage.InlineRounds).next().due(1000L) shouldBe None
+    Iterator.iterate(first)(_.read("again", (_, _) => Set(Question.Find(ImdbId("tt3"))))).drop(AgreementStage.InlineRounds).next().due(1000L) shouldBe None
   }
 
   "a stored verdict" should "read back with its reads and its agreed film's families, leaning families, ids, cross-ids, title and year" in {
@@ -59,7 +63,7 @@ class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest
     AgreementVerdicts.decode(AgreementVerdicts.encode(leaned)) shouldBe leaned
     val none = StoredVerdict("k", 42L, Map(read("imdb|title|Klondike") -> 7L), None)
     AgreementVerdicts.decode(AgreementVerdicts.encode(none)) shouldBe none
-    val filled = none.copy(filled = Some(StoredFill("venues.current", None, Some("tt46658626"), "filled by venues.current: …")))
+    val filled = none.copy(filled = Some(StoredFill("venues.current", None, Some(ImdbId("tt46658626")), "filled by venues.current: …")))
     AgreementVerdicts.decode(AgreementVerdicts.encode(filled)) shouldBe filled
     val refused = none.copy(refused = Some("no agreement on 'When Pigs Fly' (1993): the venue runs it 80′, more than 10′ short of its 94′"))
     AgreementVerdicts.decode(AgreementVerdicts.encode(refused)) shouldBe refused
@@ -98,17 +102,12 @@ class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest
   // key ("a\u0000Pat Garrett & Billy the Kid") was no field name Mongo writes — a NUL ends a BSON cstring
   it should "write to Mongo with a receipt naming TMDB's searches, and read them again" in {
     val normalizer = services.movies.SingleCountryNormalizer.titleNormalizer
-    val tour     = Film("Seventeen World Tour (New_)", None, Nil, Some(2026), None, None, None, None)
-    val families = Map[VoterFamily, FamilyAnswers](VoterFamily.Imdb -> new HeldFamilyAnswers(VoterFamily.Imdb, Map("tt46658626" -> SourceRecord(tour, Map("imdb" -> "tt46658626"))))) ++
-      Seq(VoterFamily.Wiki, VoterFamily.Filmweb, VoterFamily.RottenTomatoes).map(family => family -> new HeldFamilyAnswers(family, Map.empty))
-    val listings = Seq(models.KinoMuza, models.Multikino, models.KinoPalacowe).map(services.identity.FilmTable.listing(_, "SEVENTEEN World Tour 'NEW_'"))
-    val model = services.identity.measures.Resolution(Seq(services.identity.measures.ResolverDecision(listings.map(_.key), None, 0.2,
-      services.identity.measures.ResolverDecision.Basis.BelowThreshold, Nil)()), listings.size, listings.map(_.key -> 0).toMap, Nil, Nil, 0, 0, 0, 0, 0, Map.empty)
+    val tour = new SeventeenTour; import tour.{byKey, families, model}
     val stored = new InMemoryAgreementVerdicts
-    AgreementStageFixture(families, NoVenueDetails, normalizer, services.identity.IdentityCalibration.resolver, tmdbOf = _ => services.identity.vocabulary.Answer.Known(None),
-      stored, clock = _root_.tools.SpecClock.Pinned, tmdb = Some(NoVenueDetails),
+    AgreementStageFixture(families, NoFilmLookups, normalizer, services.identity.IdentityCalibration.resolver, tmdbOf = _ => services.identity.vocabulary.Answer.Known(None),
+      stored, clock = _root_.tools.SpecClock.Pinned, tmdb = Some(NoFilmLookups),
       rules = services.identity.agreement.UnifiedRules("t", services.identity.agreement.UnifiedEvidence.Guards, Seq("venues.current")))
-      .apply(model, listings.map(l => l.key -> l).toMap.get, version = 1)
+      .apply(model, byKey.get, version = 1)
     val verdict = stored.all().loneElement
     verdict.reads.keys.exists { case Dependency.Lookup(Dependency.Via.Tmdb, _, Question.Candidate(_)) => true; case _ => false } shouldBe true
     // as the driver writes it: every field name a BSON cstring
@@ -117,10 +116,10 @@ class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest
   }
 
   "a stored correction of a model take" should "read back with its film, its line, its receipt and whether it waits" in {
-    val reads     = Map(read("imdb|title|Klondike") -> 7L, Dependency.Asked(Question.Find("tt1")) -> 0L,
+    val reads     = Map(read("imdb|title|Klondike") -> 7L, Dependency.Asked(Question.Find(ImdbId("tt1"))) -> 0L,
       Dependency.Asked(Question.Poster(PosterQuestion.Venue("https://v/p.jpg"))) -> 0L)
     val corrected = StoredVerdict(AgreementStage.correctionId("k"), 42L, reads, None, "r",
-      correction = Some(StoredCorrection(Some(30497), Some("corrected from … by families and poster"), waiting = false)))
+      correction = Some(StoredCorrection(Some(TmdbId(30497)), Some("corrected from … by families and poster"), waiting = false)))
     AgreementVerdicts.decode(AgreementVerdicts.encode(corrected)) shouldBe corrected
     val standing  = corrected.copy(correction = Some(StoredCorrection(None, None, waiting = true)))
     AgreementVerdicts.decode(AgreementVerdicts.encode(standing)) shouldBe standing
@@ -140,15 +139,15 @@ class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest
     val every = Seq[Dependency](
       Dependency.Answer(Question.Family(VoterFamily.Filmweb, "title|Lalka")),
       Dependency.Answer(Question.Family(VoterFamily.RottenTomatoes, "record|lalka|x")),
-      Dependency.Attempted(Question.Record(913760)),
-      Dependency.Asked(Question.Find("tt0064570")),
+      Dependency.Attempted(Question.Record(TmdbId(913760))),
+      Dependency.Asked(Question.Find(ImdbId("tt0064570"))),
       Dependency.Asked(Question.Catalogue(services.identity.vocabulary.CatalogueQuestion.Page("https://a/b|c"))),
       Dependency.Lookup(Dependency.Via.Venues, Dependency.Aspect.Answer, Question.VenuePage(key)),
       Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.Candidate(services.identity.vocabulary.CandidateQuery.Title("Pat Garrett & Billy the Kid"))),
-      Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Release, Question.FilmRecord(7)),
-      Dependency.Lookup(Dependency.Via.Venues, Dependency.Aspect.Answer, Question.FilmRecord(7)),
-      Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Cast, Question.FilmRecord(7)),
-      Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Overview, Question.FilmRecord(7)),
+      Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Release, Question.FilmRecord(TmdbId(7))),
+      Dependency.Lookup(Dependency.Via.Venues, Dependency.Aspect.Answer, Question.FilmRecord(TmdbId(7))),
+      Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Cast, Question.FilmRecord(TmdbId(7))),
+      Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Overview, Question.FilmRecord(TmdbId(7))),
       Dependency.Year)
     every.foreach(dependency => Dependency.parse(Dependency.encode(dependency)) shouldBe dependency)
     every.map(Dependency.encode).distinct should have size every.size.toLong
@@ -161,17 +160,17 @@ class AgreementVerdictsSpec extends AnyFlatSpec with Matchers with org.scalatest
     val legacy = new org.bson.BsonDocument("imdb|title|Klondike", org.bson.BsonInt64(7L)).append("clock", org.bson.BsonInt64(1L))
       .append("tmdb|film|9", org.bson.BsonInt64(2L)).append("venues|detail|0", org.bson.BsonInt64(3L))
     AgreementVerdicts.receipt(legacy) shouldBe Map(read("imdb|title|Klondike") -> 7L, Dependency.Year -> 1L,
-      Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.FilmRecord(9)) -> 2L, Dependency.Unparsed("venues|detail|0") -> 3L)
+      Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.FilmRecord(TmdbId(9))) -> 2L, Dependency.Unparsed("venues|detail|0") -> 3L)
   }
 
   "a dependency's filing" should "be the id its answer is filed under on the answers' changes" in {
     read("imdb|title|Klondike").filing shouldBe "imdb|title|Klondike"
-    Dependency.Lookup(Dependency.Via.Venues, Dependency.Aspect.Cast, Question.FilmRecord(7)).filing shouldBe AgreementStage.recordReadId(7)
+    Dependency.Lookup(Dependency.Via.Venues, Dependency.Aspect.Cast, Question.FilmRecord(TmdbId(7))).filing shouldBe AgreementStage.recordReadId(TmdbId(7))
     Dependency.Lookup(Dependency.Via.Tmdb, Dependency.Aspect.Answer, Question.Candidate(services.identity.vocabulary.CandidateQuery.Title("x"))).filing shouldBe
       Dependency.searchId(services.identity.vocabulary.CandidateQuery.Title("x"))
     // whichever lookups read it: one search, one filing
     Dependency.Lookup(Dependency.Via.Venues, Dependency.Aspect.Answer, Question.Candidate(services.identity.vocabulary.CandidateQuery.Title("x"))).filing shouldBe
       "tmdb|candidates|t:x"
-    Dependency.Asked(Question.Find("tt1")).filing shouldBe Question.Find("tt1").id.get
+    Dependency.Asked(Question.Find(ImdbId("tt1"))).filing shouldBe Question.Find(ImdbId("tt1")).id.get
   }
 }

@@ -26,13 +26,14 @@ CGROUP_ROOT stands in for /sys/fs/cgroup and PROC_ROOT for /proc, for a test. St
 convergence leg run it by the name scripts/ci/cgroup-sampler.sh; tested by cgroup_sampler_test.py beside it."""
 from __future__ import annotations
 
+import functools
 import glob
 import os
 import re
 import subprocess
 import sys
 import time
-from typing import Dict, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 import ci_machine  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -71,6 +72,22 @@ def gb(value: str) -> str:
 
 def psi_total(line: str) -> str:
     return next((field[len("total="):] for field in line.split() if field.startswith("total=")), "")
+
+
+def df_target(env: Mapping[str, str]) -> str:
+    """What `df` measures: the job's workspace, else the root."""
+    return env.get("GITHUB_WORKSPACE") or "/"
+
+
+def df_free_column(output: str) -> str:
+    """The available-KB column of `df -kP`'s one data line, "" when there is none."""
+    lines = output.split("\n")
+    return lines[1].split()[3] if len(lines) > 1 and len(lines[1].split()) > 3 else ""
+
+
+def series_text(row: Row) -> str:
+    """One series row, its columns in the header's order, a missing one empty."""
+    return "\t".join(row.get(name, "") for name in SERIES_HEADER) + "\n"
 
 
 class Machine:
@@ -136,19 +153,18 @@ class Machine:
 
     def free_kb(self) -> str:
         try:
-            done = subprocess.run(["df", "-kP", self.env.get("GITHUB_WORKSPACE") or "/"], stdout=subprocess.PIPE,
+            done = subprocess.run(["df", "-kP", df_target(self.env)], stdout=subprocess.PIPE,
                                   stderr=subprocess.DEVNULL, text=True)
         except OSError:
             return ""
-        lines = done.stdout.split("\n")
-        return lines[1].split()[3] if len(lines) > 1 and len(lines[1].split()) > 3 else ""
+        return df_free_column(done.stdout)
 
     def series_line(self) -> str:
         row: Row = {"t": str(int(ci_machine.wall())), "disk_free_kb": self.free_kb()}
         for read_into in (self.cpu, self.load, self.memory, self.pressure, self.disks, self.counters,
                           self.network):
             read_into(row)
-        return "\t".join(row.get(name, "") for name in SERIES_HEADER) + "\n"
+        return series_text(row)
 
 
 class Command:
@@ -161,13 +177,20 @@ class Command:
         self.rss_kb = 0.0
 
 
-def process_rows(proc: str, page: int) -> Tuple[Dict[str, Command], List[str]]:
-    """Per command, over every process's /proc/<pid>/stat: the processes, their RSS, their CPU ticks so far and their
-    threads; and the pids of the JVMs, whose command lines the loop keeps."""
+def stat_text(path: str) -> str:
+    return (read(path) or "").split("\n")[0]
+
+
+def stat_paths(proc: str) -> List[str]:
+    return glob.glob(os.path.join(glob.escape(proc), "[0-9]*", "stat"))
+
+
+def fold_processes(stats: Sequence[str], page: int) -> Tuple[Dict[str, Command], List[str]]:
+    """Per command, over the first line of every process's /proc/<pid>/stat: the processes, their RSS, their CPU
+    ticks so far and their threads; and the pids of the JVMs, whose command lines the loop keeps."""
     commands: Dict[str, Command] = {}
     jvms: List[str] = []
-    for stat in glob.glob(os.path.join(glob.escape(proc), "[0-9]*", "stat")):
-        text = (read(stat) or "").split("\n")[0]
+    for text in stats:
         opened, closed = text.find("("), text.rfind(")")
         if opened < 0 or closed < 0:
             continue
@@ -182,6 +205,49 @@ def process_rows(proc: str, page: int) -> Tuple[Dict[str, Command], List[str]]:
         if comm == "java":
             jvms.append(text[:max(opened - 1, 0)])
     return commands, jvms
+
+
+def process_rows(proc: str, page: int) -> Tuple[Dict[str, Command], List[str]]:
+    return fold_processes([stat_text(stat) for stat in stat_paths(proc)], page)
+
+
+def kept_commands(commands: Mapping[str, Command]) -> Dict[str, Command]:
+    """The commands worth a row: over 20 MB, or the two the job is about."""
+    return {c: m for c, m in commands.items() if m.rss_kb >= 20480 or c in ("java", "mongod")}
+
+
+def procs_text(now: str, kept: Mapping[str, Command]) -> str:
+    return "".join(f"{now}\t{c}\t{m.count}\t{int(m.rss_kb)}\t{m.ticks}\t{m.threads}\n" for c, m in kept.items())
+
+
+def maxima_after(maxima: Mapping[str, int], anon: int, shmem: int, kept: Mapping[str, Command]) -> Dict[str, int]:
+    """The running maxima after one more sample: the cgroup's anon and shmem, their sum and the java and mongod RSS."""
+    rss = {name: int(kept[name].rss_kb) * 1024 if name in kept else 0 for name in ("java", "mongod")}
+    now_values = {"anon": anon, "shmem": shmem, "anon+shmem": anon + shmem, "java-rss": rss["java"],
+                  "mongod-rss": rss["mongod"]}
+    return {key: max(maxima[key], value) for key, value in now_values.items()}
+
+
+def page_size(configured: str, system: int) -> int:
+    """The memory page size: the test's override when it is a positive number, else the system's."""
+    return number(configured) or system
+
+
+def needs_header(size: Optional[int]) -> bool:
+    """A series or procs file needs its header line when it is missing or empty."""
+    return not size
+
+
+def size_of(path: str) -> Optional[int]:
+    return os.path.getsize(path) if os.path.isfile(path) else None
+
+
+def attempt(action: Callable[[], None]) -> None:
+    """Nothing the sampler does can fail the job: an unreadable file or a bad number skips the step."""
+    try:
+        action()
+    except (OSError, ValueError):
+        pass
 
 
 class Sampler:
@@ -207,17 +273,20 @@ class Sampler:
 
     def headers(self) -> None:
         for suffix, header in ((".series", "\t".join(SERIES_HEADER) + "\n"), (".procs", PROCS_HEADER)):
-            if not os.path.isfile(self.out + suffix) or os.path.getsize(self.out + suffix) == 0:
-                with open(self.out + suffix, "w") as f:
-                    f.write(header)
+            self.write_missing_header(self.out + suffix, header)
+
+    @staticmethod
+    def write_missing_header(path: str, header: str) -> None:
+        if needs_header(size_of(path)):
+            with open(path, "w") as f:
+                f.write(header)
 
     def sample(self, page: int) -> None:
         self.append(".series", Machine(self.proc, self.env).series_line())
         commands, jvms = process_rows(self.proc, page)
         now = str(int(ci_machine.wall()))
-        kept = {c: m for c, m in commands.items() if m.rss_kb >= 20480 or c in ("java", "mongod")}
-        self.append(".procs", "".join(f"{now}\t{c}\t{m.count}\t{int(m.rss_kb)}\t{m.ticks}\t{m.threads}\n"
-                                      for c, m in kept.items()))
+        kept = kept_commands(commands)
+        self.append(".procs", procs_text(now, kept))
         self.keep_jvms(jvms)
         self.keep_maxima(kept)
 
@@ -230,34 +299,22 @@ class Sampler:
                 self.append(".jvms", f"{pid}\t{cmdline}\n")
 
     def keep_maxima(self, kept: Dict[str, Command]) -> None:
-        anon, shmem = number(self.stat_of("anon")), number(self.stat_of("shmem"))
-        rss = {name: int(kept[name].rss_kb) * 1024 if name in kept else 0 for name in ("java", "mongod")}
-        now_values = {"anon": anon, "shmem": shmem, "anon+shmem": anon + shmem, "java-rss": rss["java"],
-                      "mongod-rss": rss["mongod"]}
-        for key, value in now_values.items():
-            self.maxima[key] = max(self.maxima[key], value)
+        self.maxima = maxima_after(self.maxima, number(self.stat_of("anon")), number(self.stat_of("shmem")), kept)
         with open(self.out + ".tmp", "w") as f:
             f.write("".join(f"{key} {value}\n" for key, value in self.maxima.items()))
         os.replace(self.out + ".tmp", self.out)
 
     def loop(self, every: float) -> None:
-        page = number(self.env.get("SAMPLER_PAGE_SIZE") or "") or os.sysconf("SC_PAGESIZE")
-        try:
-            self.headers()
-        except OSError:
-            pass
+        page = page_size(self.env.get("SAMPLER_PAGE_SIZE", ""), os.sysconf("SC_PAGESIZE"))
+        attempt(self.headers)
         while True:
-            try:
-                self.sample(page)
-            except (OSError, ValueError):
-                pass
+            attempt(functools.partial(self.sample, page))
             time.sleep(every)
 
     def report(self) -> None:
         self.report_memory()
         self.report_io()
-        for log in sorted(glob.glob("/tmp/gc-*.log")) + sorted(glob.glob(os.path.join(
-                glob.escape(self.env.get("RUNNER_TEMP") or "/tmp"), "ci-gc", "gc-*.log"))):
+        for log in gc_logs(self.env):
             print(gc_summary(log))
 
     def report_memory(self) -> None:
@@ -280,6 +337,11 @@ class Sampler:
             print(f"[cgroup] io.stat {device} wbytes {written} ({gb(written)})")
 
 
+def gc_logs(env: Mapping[str, str]) -> List[str]:
+    return sorted(glob.glob("/tmp/gc-*.log")) + sorted(glob.glob(os.path.join(
+        glob.escape(env.get("RUNNER_TEMP") or "/tmp"), "ci-gc", "gc-*.log")))
+
+
 def gc_summary(log: str) -> str:
     """"... Pause Young (Normal) (G1 Evacuation Pause) 8000M->3000M(10240M) 12.3ms": the after-GC heap is the live
     set's bound."""
@@ -294,14 +356,18 @@ def gc_summary(log: str) -> str:
             f"{full} full")
 
 
-def start(sampler: Sampler, every: float) -> int:
-    """The loop in a detached child, its output nowhere: the step that started it goes on at once."""
-    if os.fork() > 0:
-        return 0
+def detach_stdio() -> None:
     os.setsid()
     null = os.open(os.devnull, os.O_RDWR)
     for fd in (0, 1, 2):
         os.dup2(null, fd)
+
+
+def start(sampler: Sampler, every: float) -> int:
+    """The loop in a detached child, its output nowhere: the step that started it goes on at once."""
+    if os.fork() > 0:
+        return 0
+    detach_stdio()
     try:
         sampler.loop(every)
     finally:

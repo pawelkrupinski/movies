@@ -119,12 +119,7 @@ class CinemaScrapeStalenessAlertSpec extends AnyFlatSpec with Matchers {
     // relaxed during an incident and left relaxed afterwards. If the sawtooth
     // genuinely does not fit, the CADENCE is the lever — `WorkerScrapeCadenceConfigSpec`
     // asserts the arithmetic for that — not this threshold.
-    val ratios = deployedCountries.flatMap { cc =>
-      for {
-        window    <- RepoFile.deployedFreshnessMinutes(cc)
-        threshold <- thresholds.get(cc)
-      } yield threshold.toDouble / (window * 60)
-    }
+    val ratios = RepoFile.thresholdMultipliers(thresholds)
 
     withClue(s"the per-country thresholds in $Rules imply different multipliers: ${ratios.distinct}. ") {
       ratios.distinct should have size 1

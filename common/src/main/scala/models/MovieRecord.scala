@@ -26,17 +26,17 @@ case class MovieRecord(
   // ── Single-source IDs, ratings, and external-site URLs ────────────────────
   // Each of these has exactly one canonical writer in the codebase, so they
   // stay top-level Option rather than going through the per-source map.
-  imdbId:            Option[String]   = None,
+  imdbId:            Option[ImdbId]   = None,
   imdbRating:        Option[Double]   = None,
   metascore:         Option[Int]      = None,
   filmwebUrl:        Option[String]   = None,
   filmwebRating:     Option[Double]   = None,
   rottenTomatoes:    Option[Int]      = None,
-  tmdbId:            Option[Int]      = None,
+  tmdbId:            Option[TmdbId]      = None,
   // Wikidata entity id (e.g. "Q83495") captured from TMDB's `/external_ids`.
   // A resolved tmdbId thus gives a Wikidata entity directly (no Filmweb id
   // needed), from which the remaining film-database ids can be harvested.
-  wikidataId:        Option[String]   = None,
+  wikidataId:        Option[WikidataId]   = None,
   metacriticUrl:     Option[String]   = None,
   rottenTomatoesUrl: Option[String]   = None,
   // Cased + decoration-stripped title, generated once at scrape ingestion
@@ -91,8 +91,8 @@ case class MovieRecord(
   // Whether `tmdbId` is PROVISIONAL: the identity model's take is Pending (`TakeOutcome.Pending`), decided on the
   // inputs as they stand while an answer it reads -- a search, a venue page, a record -- is not filed yet. A flag on
   // the take served, never an earlier take held in its place (identity-flips-structural step 6, the owner 2026-10-31).
-  // Some(true) or absent; defaulted and last, like `tmdbBasis`, so every older row decodes as decided.
-  tmdbProvisional:   Option[Boolean] = None,
+  // False (the stored field absent) when decided; defaulted and last, like `tmdbBasis`, so every older row decodes as decided.
+  tmdbProvisional:   Boolean = false,
 
   // When Metacritic's stored page for this row FIRST read as its shell (HTTP 200, no `Movie` block), kept until a
   // later read shows a real page (cleared) or the shell again 24 h after (the link is dropped). Metacritic serves the
@@ -119,7 +119,7 @@ case class MovieRecord(
 
   /** This row carrying `id` as its IMDb id unless it already carries one: a backfill never overrides an id a
    *  canonical writer supplied. */
-  def withImdbIdIfMissing(id: String): MovieRecord = if (imdbId.isDefined) this else copy(imdbId = Some(id))
+  def withImdbIdIfMissing(id: ImdbId): MovieRecord = if (imdbId.isDefined) this else copy(imdbId = Some(id))
 
   // ── Slices and views ──────────────────────────────────────────────────────
 
@@ -223,9 +223,16 @@ case class MovieRecord(
     data.iterator.flatMap { case (s, sd) => of(sd).map(v => (Source.priorityOf(s), s.displayName, v)) }
       .minByOption { case (priority, name, _) => (priority, name) }.map(_._3)
 
+  /** What TMDB's slot carries: None until the row is TMDB-resolved. */
+  def tmdbSlot: Option[SourceData] = data.get(Tmdb)
+
+  /** The TMDB film this row is matched to while it still lacks that film's details (no TMDB slot yet): a film new to
+   *  TMDB, or one whose details never arrived. The projection fetches them by id before it writes. */
+  def tmdbDetailsOwed: Option[TmdbId] = tmdbId.filter(_ => tmdbSlot.isEmpty)
+
   /** TMDB-resolved original (production-language) title. None when TMDB
    *  hasn't filled this row yet. */
-  def originalTitle: Option[String] = data.get(Tmdb).flatMap(_.originalTitle)
+  def originalTitle: Option[String] = tmdbSlot.flatMap(_.originalTitle)
 
   /** Every poster URL we know about, de-duplicated, in source-priority order
    *  — Multikino, the rest of `Cinema.all`, then `Tmdb`, then `Imdb` — except
@@ -388,7 +395,7 @@ case class MovieRecord(
   /** TMDB's release year specifically — the authoritative theatrical year for a
    *  resolved film, regardless of what cinemas report (they frequently list the
    *  production year). `None` until the row is TMDB-resolved. */
-  def tmdbYear: Option[Int] = data.get(Tmdb).flatMap(_.releaseYear)
+  def tmdbYear: Option[Int] = tmdbSlot.flatMap(_.releaseYear)
 
   /** The year used for the row's IDENTITY (cache / Mongo key) and DISPLAY: TMDB's
    *  when resolved, else the priority-merged cinema-reported year. TMDB wins so

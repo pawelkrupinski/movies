@@ -23,21 +23,26 @@ final class VenuePageReader(store: VenuePageStore, schedule: DetailSchedule, ann
     val outcome = enricher.fetchDetail(page)
     val key     = VenuePageKey(enricher.detailGroup, page)
     val now     = clock.instant() // the read's one reading of the time (CLAUDE.md, "Read once")
-    val filed   = VenuePage.answered(key, outcome, now).exists(file(_, now))
+    val filing  = VenuePage.answered(key, outcome, now).fold[PageFiling](PageFiling.NotFiled)(file(_, now))
     // After the stamps, so a reader of the store sees the answer this announces.
-    if (filed) announce(VenueDetailRead(key.detailGroup, page))
-    VenuePageRead(outcome, filed)
+    if (filing == PageFiling.Filed) announce(VenueDetailRead(key.detailGroup, page))
+    VenuePageRead(outcome, filing)
   }
 
   /** File the answer, and only then schedule on it; whether it was filed. */
-  private def file(answer: VenuePage, now: java.time.Instant): Boolean =
-    store.put(answer) && { schedule.answered(answer, now); true }
+  private def file(answer: VenuePage, now: java.time.Instant): PageFiling =
+    if (store.put(answer)) { schedule.answered(answer, now); PageFiling.Filed } else PageFiling.NotFiled
+}
+
+/** Whether `venue_pages` holds the answer a page read came to. */
+enum PageFiling {
+  case Filed, NotFiled
 }
 
 /** What reading a page did: what the venue answered, and whether `venue_pages` holds that answer now. */
-final case class VenuePageRead(outcome: DetailFetchOutcome, filed: Boolean) {
+final case class VenuePageRead(outcome: DetailFetchOutcome, filing: PageFiling) {
   /** The venue answered and the store did not take it — a write Mongo applied and never acknowledged within its
    *  wait, on a loaded server. Nothing is stamped or announced, so the caller must ask for the page again: done
    *  with, its film is decided without the page's year and director until the page is next due. */
-  def unfiled: Boolean = outcome != DetailFetchOutcome.Failed && !filed
+  def unfiled: Boolean = outcome != DetailFetchOutcome.Failed && filing == PageFiling.NotFiled
 }

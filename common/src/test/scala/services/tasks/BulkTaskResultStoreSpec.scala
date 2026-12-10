@@ -57,7 +57,7 @@ class BulkTaskResultStoreSpec extends AnyFlatSpec with Matchers {
 
   "BulkTaskResult.from" should "fold a walk's BulkRefreshResult into the persisted record" in {
     val walk = BulkRefreshResult.counts(walked = 10, changed = 2, discovered = 1, failed = 0, message = "done")
-    val result = BulkTaskResult.from(TaskType.RefreshAllFilmweb, t0, succeeded = true, walk)
+    val result = BulkTaskResult.from(TaskType.RefreshAllFilmweb, t0, walk)
 
     result.taskType   shouldBe TaskType.RefreshAllFilmweb
     result.succeeded  shouldBe true

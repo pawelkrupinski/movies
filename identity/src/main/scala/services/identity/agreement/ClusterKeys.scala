@@ -42,7 +42,7 @@ final class ClusterKeys(store: AgreementKeys) {
     if (now != null) now
     else {
       val before = held.before.get(decision)
-      if (before != null) before else StoredFamily.idOf(decision.members)
+      if (before != null) before else StoredFamily.idOf(decision.members).value
     }
   }
 
@@ -50,10 +50,10 @@ final class ClusterKeys(store: AgreementKeys) {
    *  take the keys of the clusters gone since by overlap — on the `first` apply, the stored key of their first listing
    *  first, every other fresh. Each key a merge absorbed goes into `merged`, beside the survivor's
    *  ([[services.identity.staging.StagingEvent.Merged]]); the keys that moved are stored. Reads the stored keys (on the
-   *  `first` apply), decides the keying ([[ClusterKeys.keying]]), then stores and holds it. */
-  def assign(resolution: Resolution, first: Boolean, keys: java.util.IdentityHashMap[ResolverDecision, String],
+   *  first apply), decides the keying ([[ClusterKeys.keying]]), then stores and holds it. */
+  def assign(resolution: Resolution, apply: AgreementStage.Apply, keys: java.util.IdentityHashMap[ResolverDecision, String],
              merged: mutable.Buffer[(String, String)]): Unit = {
-    val stored = Option.when(first)(store.all())
+    val stored = Option.when(apply == AgreementStage.Apply.First)(store.all())
     val keying = ClusterKeys.keying(resolution, published.get().keyed, keys.containsKey, live, firsts, nextKey, stored)
     keying.kept.foreach { case (decision, key) => keys.put(decision, key) }
     nextKey = keying.counter
@@ -131,7 +131,7 @@ object ClusterKeys {
   private[agreement] def rekeying(unkeyed: Seq[ResolverDecision], gone: Seq[(Long, Seq[ListingKey])], stored: Option[AgreementKeys.Held],
                                   firsts: collection.Map[Long, String], counter: Long): Rekeying = {
     val storedFirsts = stored.fold[collection.Map[Long, String]](firsts)(held => held.keys.iterator.map(k => k.key -> k.first).toMap)
-    val firstOf  = unkeyed.map(decision => StoredFamily.idOf(decision.members))
+    val firstOf  = unkeyed.map(decision => StoredFamily.idOf(decision.members).value)
     val attached = mutable.LongMap.empty[Int]
     stored.foreach { held =>
       val byFirst = held.keys.iterator.map(k => k.first -> k.key).toMap

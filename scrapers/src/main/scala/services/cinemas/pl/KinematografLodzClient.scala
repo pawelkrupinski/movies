@@ -10,6 +10,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.ListingPageScraper
 import services.cinemas.common.ScrapeDates
+import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 import tools.HttpFetch
 
@@ -96,7 +97,7 @@ object KinematografLodzClient {
     *   "Klasyk w kinie: Rozmowa (1973)" → "Klasyk w kinie: Rozmowa"
     */
   private[cinemas] def cleanTitle(raw: String, titles: TitleNormalizer): String =
-    titles.cinemaClean("kino-kinematograf", raw)
+    titles.cinemaClean(TitleRuleKey("kino-kinematograf"), raw)
 
   /** How many screenings the repertoire widget SAYS it is showing, or `None` if
     * this page is not the repertoire widget at all.

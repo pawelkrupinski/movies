@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import services.identity.measures.{FallbackIds, Listing}
 import services.identity.vocabulary.{Dependency, Memo}
 
@@ -45,9 +46,9 @@ private[agreement] final class ClusterCandidates(evidence: AgreementEvidence, ch
 private[agreement] object ClusterCandidates {
   /** A cluster's candidates read at its listings' `digest` — `blindAt` the version they were read at while a TMDB search
    *  had no answer, to be read again at another — with what the read took (its receipt). */
-  final case class CandidateFilms(digest: Long, films: Seq[Int], blindAt: Option[Long], reads: Map[Dependency, Long])
+  final case class CandidateFilms(digest: Long, films: Seq[TmdbId], blindAt: Option[Long], reads: Map[Dependency, Long])
 
   /** The TMDB films evidence `nodes` reach: their candidates, none denied and no fallback id, in id order. */
-  def filmsOf(nodes: Seq[services.identity.IdentityResolver.NodeEvidence]): Seq[Int] =
+  def filmsOf(nodes: Seq[services.identity.IdentityResolver.NodeEvidence]): Seq[TmdbId] =
     nodes.flatMap(_.candidates.filterNot(_.denied).map(_.tmdbId)).filterNot(FallbackIds.isFallback).distinct.sorted
 }

@@ -1,6 +1,6 @@
 package services.alerts
 
-import models.{Opening, SeasonWindow}
+import models.{Cinema, Opening, SeasonWindow}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -74,7 +74,7 @@ class FallbackAlertSpec extends AnyFlatSpec with Matchers with OptionValues {
     val empty   = SourceFallbackScraper.EmptyReason
     val enter   = event(FallbackEvent.Enter, reason = empty)
     val probe24 = event(FallbackEvent.ProbeFailed, 24, empty)
-    def peer(history: FallbackEvent*) = FallbackAlert.messageFor(stateWith(history*), history.head, Opening.YearRound, primaryIsPeerListing = true)
+    def peer(history: FallbackEvent*) = FallbackAlert.peerMessageFor(stateWith(history*), history.head, Opening.YearRound)
     peer(probe24, enter) shouldBe None
     peer(event(FallbackEvent.Recovered, 30), probe24, enter) shouldBe None
     // The same spell at a venue whose primary is its own site still pages, and so does its recovery.
@@ -85,7 +85,7 @@ class FallbackAlertSpec extends AnyFlatSpec with Matchers with OptionValues {
   it should "still page an aggregator primary whose page has gone, and that spell's recovery" in {
     // A 404 is a retired upstream id: the primary needs re-pointing, whatever the fallback serves.
     val probe24 = event(FallbackEvent.ProbeFailed, 24, "HttpStatusException: HTTP 404")
-    def peer(history: FallbackEvent*) = FallbackAlert.messageFor(stateWith(history*), history.head, Opening.YearRound, primaryIsPeerListing = true)
+    def peer(history: FallbackEvent*) = FallbackAlert.peerMessageFor(stateWith(history*), history.head, Opening.YearRound)
     val enterEmpty = event(FallbackEvent.Enter, reason = SourceFallbackScraper.EmptyReason)
     peer(probe24, enterEmpty).value should include ("HTTP 404")
     peer(event(FallbackEvent.Recovered, 30), probe24, enterEmpty).value should include ("recovered")
@@ -94,5 +94,19 @@ class FallbackAlertSpec extends AnyFlatSpec with Matchers with OptionValues {
     val gone26  = event(FallbackEvent.ProbeFailed, 26, "HttpStatusException: HTTP 404")
     peer(gone26, quiet24, enterEmpty).value should include ("HTTP 404")
     peer(event(FallbackEvent.ProbeFailed, 27, "HttpStatusException: HTTP 404"), gone26, quiet24, enterEmpty) shouldBe None
+  }
+
+  // The wiring hands `pageFor` only the venue's name and how its primary reads: the season comes from the roster.
+  "FallbackAlert.pageFor" should "read a rostered venue's season and pick the peer reading by its flag" in {
+    val seasonal = Cinema.byDisplayName.values.find(_.opening != Opening.YearRound).value
+    val january  = FallbackEvent(Instant.parse("2027-01-15T12:00:00Z"), FallbackEvent.Uncovered, "HTTP 404")
+    val state    = stateWith(january).copy(cinema = seasonal.displayName)
+    seasonal.opening.offSeasonAt(january.at) shouldBe true   // the roster's seasonal venue is shut in January
+    FallbackAlert.pageFor(state, january, FallbackAlert.Primary.OwnSite) shouldBe None
+    FallbackAlert.pageFor(stateWith(january), january, FallbackAlert.Primary.OwnSite).value should include ("nothing is covering it")   // unrostered: year round
+    val empty   = event(FallbackEvent.ProbeFailed, 24, SourceFallbackScraper.EmptyReason)
+    val enter   = event(FallbackEvent.Enter, reason = SourceFallbackScraper.EmptyReason)
+    FallbackAlert.pageFor(stateWith(empty, enter), empty, FallbackAlert.Primary.PeerListing) shouldBe None
+    FallbackAlert.pageFor(stateWith(empty, enter), empty, FallbackAlert.Primary.OwnSite).value should include ("serving via Filmweb fallback")
   }
 }

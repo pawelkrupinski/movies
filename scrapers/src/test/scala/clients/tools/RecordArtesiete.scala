@@ -1,6 +1,7 @@
 package clients.tools
 
-import models.SpanishRoster
+import models.{SpanishRoster, WebediaTheaterId}
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.es.{ArtesieteClient, ArtesieteParser}
 import tools.RealHttpFetch
 
@@ -25,20 +26,16 @@ import scala.jdk.CollectionConverters._
  */
 object RecordArtesiete {
   val Page      = "https://latorre.artesiete.es/Cine/21/Artesiete-La-Torre"
-  val TheaterId = "E1041"
+  val TheaterId = WebediaTheaterId("E1041")
 
   def main(args: Array[String]): Unit = {
-    val cinema = SpanishRoster.theaterIdByCinema.collectFirst { case (c, TheaterId) => c }
-      .getOrElse(sys.error(s"no Spanish roster venue with SensaCine id $TheaterId (Artesiete La Torre)"))
+    val cinema = WebediaVenues.at(SpanishRoster.theaterIdByCinema, TheaterId)
     new ArtesieteClient(new RecordingHttpFetch("artesiete", new RealHttpFetch()), Page, cinema).fetch()
 
     val root = Paths.get(settings.FixtureRoot.RepositoryRelative.of("artesiete"))
     Files.walk(root).iterator.asScala.filter(Files.isRegularFile(_)).foreach(cut)
     val films = new ArtesieteClient(new FakeHttpFetch("artesiete", strict = true), Page, cinema).fetch()
-    val showtimes = films.flatMap(_.showtimes)
-    val days = showtimes.map(_.dateTime.toLocalDate).distinct.sorted
-    println(s"Artesiete La Torre: ${films.size} films, ${showtimes.size} showtimes, ${days.size} days " +
-      s"${days.headOption.getOrElse("-")} .. ${days.lastOption.getOrElse("-")}")
+    RecordingRun.reportDays("Artesiete La Torre", films)
   }
 
   /** The page reduced to its sessions prop, still HTML-escaped as served. */

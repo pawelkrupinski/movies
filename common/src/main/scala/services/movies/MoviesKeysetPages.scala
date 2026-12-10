@@ -26,7 +26,7 @@ import tools.KeysetScan
  *  complete only when the scan reached the last page. Rows delivered before a batch that still failed after
  *  its retries were handed on, so a PRUNING caller must treat an incomplete scan as
  *  "not the complete corpus" and skip its destructive step. */
-final class MoviesKeysetPages(batchSize: Int, batchAttempts: Int, batchBackoff: FiniteDuration,
+final class MoviesKeysetPages(val batchSize: Int, batchAttempts: Int, batchBackoff: FiniteDuration,
                                               decodeFailures: DecodeFailureMetrics) extends Logging {
 
   /** Every document of `collection` matching `filter`, a page at a time, handed to `onBatch`: incomplete when
@@ -67,13 +67,11 @@ final class MoviesKeysetPages(batchSize: Int, batchAttempts: Int, batchBackoff: 
       fetchPage: (Option[String], Int) => Seq[A])(onBatch: Seq[A] => Unit): tools.ScanOutcome =
     KeysetScan.scan[A](
       label          = s"MovieRepository $what batch",
-      batchSize      = batchSize,
-      maxAttempts    = batchAttempts,
-      initialBackoff = batchBackoff,
+      paging = tools.MongoReplies.Paging(batchSize, batchAttempts, batchBackoff.toMillis),
       keyOf          = keyOf,
       fetchPage      = fetchPage,
       onIncomplete   = exception => {
-        logger.warn(s"MovieRepository $what scan failed after retries: " +
+        logger.error(s"MovieRepository $what scan failed after retries: " +
           s"${exception.getClass.getSimpleName}: ${exception.getMessage} — scan incomplete")
         onFailure(exception)
       }

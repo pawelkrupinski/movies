@@ -134,7 +134,7 @@ def hook_plan(c: Checkout, prefix: str) -> Tuple[Optional[str], List[str]]:
     if os.path.exists(plan_file):
         os.remove(plan_file)
     rc = c.runner.run(tool_process.Command(
-        ["bash", "scripts/hooks/pre-push", "--checks-only", "HEAD~1..HEAD"], env, log=log, cwd=c.tree,
+        ["scripts/hooks/pre-push", "--checks-only", "HEAD~1..HEAD"], env, log=log, cwd=c.tree,
         closed_stdin=True))
     if rc != 0:
         raise RuntimeError(f"the hook failed (exit {rc}): {log}")

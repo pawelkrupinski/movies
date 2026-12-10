@@ -4,6 +4,7 @@ import clients.tools.FakeHttpFetch
 import models.{KinoKameralne, KinoKryterium, KinoOstrovia, VenueClock}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.{CinemaEgress, PolishScraperCatalog}
 import services.cinemas.pl.{PolishVenue, PolishVenueRegistry}
 import services.movies.SingleCountryNormalizer.titleNormalizer
@@ -57,6 +58,20 @@ class PolishTownsSpec extends AnyFlatSpec with Matchers {
   }
 }
 
+/** The registry's own wiring of `venues` over the portal recorded as fixture `fixture` on 2026-11-27, `cinema` scraped through it. */
+private object RecordedPortal {
+  def scrape(fixture: String, venues: Seq[PolishVenue], cinema: models.Cinema) = {
+    val portal = new FakeHttpFetch(fixture)
+    val catalog = new PolishScraperCatalog(
+      CinemaEgress(portal, multikino = portal, biletyna = portal, zyte = portal, flicks = portal, vue = portal,
+        vista = portal, odeonBearer = services.cinemas.uk.VistaBearer.fixed(None), curzonBearer = services.cinemas.uk.VistaBearer.fixed(None)),
+      VenueClock.fixedOn(LocalDate.of(2026, 11, 27)), (_, h: HttpFetch, ttl) => new CachingDetailFetch(h, ttl),
+      titleNormalizer, venues,
+      services.cinemas.CinemaScraperCatalog.OnTheAskingThread)
+    catalog.scrapers.find(_.cinema == cinema).getOrElse(throw new IllegalStateException(s"no scraper for $cinema")).fetch()
+  }
+}
+
 /** Kino Kijów (Kraków) re-skinned its MSI portal on 2026-11-19: the date-sorted month page its bespoke parser read
  *  (`div.cd-timeline-content`, one block a screening) became the standard `movies-movie__single` page, whose title
  *  heading carries no `title` attribute there, so every scrape parsed nothing and Filmweb covered the venue for a
@@ -66,14 +81,7 @@ class PolishTownsSpec extends AnyFlatSpec with Matchers {
 class KinoKijowWiringSpec extends AnyFlatSpec with Matchers with org.scalatest.OptionValues {
 
   private lazy val kijow = {
-    val portal = new FakeHttpFetch("kino-kijow")
-    val catalog = new PolishScraperCatalog(
-      CinemaEgress(portal, multikino = portal, biletyna = portal, zyte = portal, flicks = portal, vue = portal,
-        vista = portal, odeonBearer = services.cinemas.uk.VistaBearer.fixed(None), curzonBearer = services.cinemas.uk.VistaBearer.fixed(None)),
-      VenueClock.fixedOn(LocalDate.of(2026, 11, 27)), (_, h: HttpFetch, ttl) => new CachingDetailFetch(h, ttl),
-      titleNormalizer, MalopolskieVenues.KrakowVenues.venues,
-      services.cinemas.CinemaScraperCatalog.OnTheAskingThread)
-    catalog.scrapers.find(_.cinema == models.KinoKijow).value.fetch()
+    RecordedPortal.scrape("kino-kijow", MalopolskieVenues.KrakowVenues.venues, models.KinoKijow)
   }
 
   private def titled(prefix: String) = kijow.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).startsWith(prefix)).value
@@ -101,14 +109,7 @@ class KinoKijowWiringSpec extends AnyFlatSpec with Matchers with org.scalatest.O
 class KinoSDKWiringSpec extends AnyFlatSpec with Matchers with org.scalatest.OptionValues {
 
   private lazy val sanok = {
-    val portal = new FakeHttpFetch("kino-sdk-sanok-2026-11")
-    val catalog = new PolishScraperCatalog(
-      CinemaEgress(portal, multikino = portal, biletyna = portal, zyte = portal, flicks = portal, vue = portal,
-        vista = portal, odeonBearer = services.cinemas.uk.VistaBearer.fixed(None), curzonBearer = services.cinemas.uk.VistaBearer.fixed(None)),
-      VenueClock.fixedOn(LocalDate.of(2026, 11, 27)), (_, h: HttpFetch, ttl) => new CachingDetailFetch(h, ttl),
-      titleNormalizer, PodkarpackieVenues.PrzemyslVenues.filmwebCatchment,
-      services.cinemas.CinemaScraperCatalog.OnTheAskingThread)
-    catalog.scrapers.find(_.cinema == models.KinoSDK).value.fetch()
+    RecordedPortal.scrape("kino-sdk-sanok-2026-11", PodkarpackieVenues.PrzemyslVenues.filmwebCatchment, models.KinoSDK)
   }
 
   "Kino SDK's wiring" should "read the standard month pages when the day page lists nothing" in {

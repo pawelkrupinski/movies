@@ -4,8 +4,9 @@ import clients.tools.FakeHttpFetch
 import models.{CinemaCityChain, CinemaCityKinepolis, CinemaCityPoznanPlaza}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.DayChunks
-import services.cinemas.pl.{CinemaCityClient, CinemaCityScraper}
+import services.cinemas.pl.{CinemaCityClient, CinemaCityId, CinemaCityScraper}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 /** Cinema City's per-film detail is fetched once per network, not per venue: all
@@ -15,7 +16,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 class CinemaCityScraperSpec extends AnyFlatSpec with Matchers {
 
   private val client = new CinemaCityClient(new FakeHttpFetch("cinema-city-plaza"), titles = titleNormalizer)
-  private def scraper(id: String, c: models.Cinema) = new CinemaCityScraper(client, id, c)
+  private def scraper(id: String, c: models.Cinema) = new CinemaCityScraper(client, CinemaCityId(id), c)
 
   "Every Cinema City venue" should "share one network-level detail group, source, and uptime name" in {
     val plaza     = scraper("1078", CinemaCityPoznanPlaza)
@@ -30,7 +31,7 @@ class CinemaCityScraperSpec extends AnyFlatSpec with Matchers {
 
   "planChunks" should "group screening dates into week-sized chunks, not one per date" in {
     val plaza = scraper("1078", CinemaCityPoznanPlaza)
-    val dates = client.dates("1078")
+    val dates = client.dates(CinemaCityId("1078"))
     dates.size should be > DayChunks.PerChunk // fixture spans more than one chunk
 
     val keys = plaza.planChunks()

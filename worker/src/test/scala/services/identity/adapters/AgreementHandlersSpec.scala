@@ -1,6 +1,9 @@
 package services.identity
 package adapters
 
+import models.{ImdbId, TmdbId}
+import services.tasks.WorkerId
+
 import services.agreementasks.{AgreementQuestionMetrics, AgreementQuestions, CatalogueAnswerStore, FamilySource, FilmwebFamily}
 import services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, QuestionMemory, QuestionPolicies}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -41,7 +44,7 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
   "the agreement's open questions" should "go on the queue once each, however often the stage meets them" in {
     val queue = new InMemoryTaskQueue
     val open  = Set(Question.Family(VoterFamily.Imdb, "title|Klondike"), Question.Family(VoterFamily.RottenTomatoes, "record|klondike_2022"),
-      Question.Find("tt16315948"))
+      Question.Find(ImdbId("tt16315948")))
     val asked = newMemory()
     AgreementQuestions.enqueue(queue, open, asked, clock.instant())
     AgreementQuestions.enqueue(queue, open, asked, clock.instant())
@@ -56,15 +59,23 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
     AgreementQuestions.enqueue(queue, klondike, newMemory(), clock.instant())
     queue.enqueue(TaskType.ScrapeCinema, "scrape|Kino Muza", submittedAt = clock.instant())
     AgreementQuestions.enqueue(queue, klondike, newMemory(), clock.instant(), claimAhead = scala.concurrent.duration.Duration.Zero)
-    queue.claim("w1", scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(1)).map(_.taskType) shouldBe Some(TaskType.AskQuestion)
+    queue.claim(WorkerId("w1"), scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(1)).map(_.taskType) shouldBe Some(TaskType.AskQuestion)
+  }
+
+  it should "raise only a duplicate, and only for an ask claimed ahead of the agreement's own" in {
+    import services.tasks.EnqueueResult
+    val now = clock.instant()
+    AgreementQuestions.raisedTo(EnqueueResult.Duplicate, scala.concurrent.duration.Duration.Zero, now) shouldBe Some(now)
+    AgreementQuestions.raisedTo(EnqueueResult.Duplicate, -AgreementQuestions.Behind, now) shouldBe None
+    AgreementQuestions.raisedTo(EnqueueResult.Added, scala.concurrent.duration.Duration.Zero, now) shouldBe None
   }
 
   it should "be claimed after every other task, one enqueued after them included" in {
     val queue = new InMemoryTaskQueue
     AgreementQuestions.enqueue(queue, Set(Question.Family(VoterFamily.Imdb, "title|Klondike")), newMemory(), clock.instant())
     queue.enqueue(TaskType.ScrapeCinema, "scrape|Kino Muza", submittedAt = clock.instant().plusSeconds(60))
-    queue.claim("w1", scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(61)).map(_.taskType) shouldBe Some(TaskType.ScrapeCinema)
-    queue.claim("w1", scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(61)).map(_.taskType) shouldBe Some(TaskType.AskQuestion)
+    queue.claim(WorkerId("w1"), scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(61)).map(_.taskType) shouldBe Some(TaskType.ScrapeCinema)
+    queue.claim(WorkerId("w1"), scala.concurrent.duration.Duration(1, "minute"), clock.instant().plusSeconds(61)).map(_.taskType) shouldBe Some(TaskType.AskQuestion)
   }
 
   "a family question" should "file the family's answer and ask for a projection, then skip it while it is fresh" in {
@@ -196,7 +207,7 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
       def asked(family: String, outcome: String): Unit   = { outcomes += family -> outcome; () }
     }
     val queue = new InMemoryTaskQueue
-    AgreementQuestions.enqueue(queue, Set(Question.Family(VoterFamily.Imdb, "title|Klondike"), Question.Find("tt1")), newMemory(), clock.instant(), metrics)
+    AgreementQuestions.enqueue(queue, Set(Question.Family(VoterFamily.Imdb, "title|Klondike"), Question.Find(ImdbId("tt1"))), newMemory(), clock.instant(), metrics)
     AgreementQuestions.enqueue(queue, Set(Question.Family(VoterFamily.Imdb, "title|Klondike")), newMemory(), clock.instant(), metrics)
     enqueues.toSeq shouldBe Seq("imdb" -> true, "tmdb-find" -> true, "imdb" -> false)
     val store = world()
@@ -208,17 +219,17 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
     handler.handle(task(VoterFamily.Imdb, "title|Klondike")); handler.handle(task(VoterFamily.Imdb, "title|Klondike"))
     handler.handle(task(VoterFamily.Metacritic, "title|Dune")); handler.handle(task(VoterFamily.Filmweb, "title|Dune"))
     handler.handle(task(VoterFamily.RottenTomatoes, "title|Dune"))
-    val finds = AgreementAskers.over(store, clock)(find = id => if (id == "tt2") throw new CircuitOpenException("api.themoviedb.org", 60000L) else
-      if (id == "tt3") throw new java.io.IOException("reset") else (), metrics = metrics)
-    Seq("tt1", "tt2", "tt3").foreach(id => finds.handle(AgreementAskers.task(Question.Find(id))()))
+    val finds = AgreementAskers.over(store, clock)(find = id => if (id == ImdbId("tt2")) throw new CircuitOpenException("api.themoviedb.org", 60000L) else
+      if (id == ImdbId("tt3")) throw new java.io.IOException("reset") else (), metrics = metrics)
+    Seq("tt1", "tt2", "tt3").foreach(id => finds.handle(AgreementAskers.task(Question.Find(ImdbId(id)))()))
     outcomes.toSeq shouldBe Seq("imdb" -> "answered", "imdb" -> "fresh", "metacritic" -> "failed", "filmweb" -> "nothing",
       "rt" -> "deferred", "tmdb-find" -> "answered", "tmdb-find" -> "deferred", "tmdb-find" -> "failed")
   }
 
   "a find's handler" should "ask TMDB about the agreed IMDb id and ask for a projection" in {
     val found = new java.util.concurrent.ConcurrentLinkedQueue[String]; val projections = new AtomicInteger
-    AgreementAskers.over(world(), clock)(find = id => { found.add(id); () }, filed = () => { projections.incrementAndGet(); () })
-      .handle(AgreementAskers.task(Question.Find("tt16315948"))()) shouldBe HandlerOutcome.Done
+    AgreementAskers.over(world(), clock)(find = id => { found.add(id.value); () }, filed = () => { projections.incrementAndGet(); () })
+      .handle(AgreementAskers.task(Question.Find(ImdbId("tt16315948")))()) shouldBe HandlerOutcome.Done
     (found.toArray.toSeq, projections.get) shouldBe ((Seq("tt16315948"), 1))
   }
 
@@ -229,12 +240,12 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
       def enqueued(family: String, added: Boolean): Unit = { enqueues += family -> added; () }
       def asked(family: String, outcome: String): Unit   = { enqueues += family -> (outcome == AgreementQuestionMetrics.Answered); () }
     }
-    AgreementQuestions.enqueue(queue, Set(Question.Record(1703624)), newMemory(), clock.instant(), metrics)
-    AgreementQuestions.enqueue(queue, Set(Question.Record(1703624)), newMemory(), clock.instant(), metrics)
+    AgreementQuestions.enqueue(queue, Set(Question.Record(TmdbId(1703624))), newMemory(), clock.instant(), metrics)
+    AgreementQuestions.enqueue(queue, Set(Question.Record(TmdbId(1703624))), newMemory(), clock.instant(), metrics)
     queue.monitor().counts.values.sum shouldBe 1
-    val task = queue.claim("w1", scala.concurrent.duration.Duration(1, "minute"), clock.instant()).get
+    val task = queue.claim(WorkerId("w1"), scala.concurrent.duration.Duration(1, "minute"), clock.instant()).get
     val reread = scala.collection.mutable.Buffer.empty[Int]; val projections = new AtomicInteger
-    AgreementAskers.over(world(), clock)(reread = film => { reread += film; () }, filed = () => { projections.incrementAndGet(); () }, metrics = metrics)
+    AgreementAskers.over(world(), clock)(reread = film => { reread += film.value; () }, filed = () => { projections.incrementAndGet(); () }, metrics = metrics)
       .handle(task) shouldBe HandlerOutcome.Done
     (reread.toSeq, projections.get) shouldBe ((Seq(1703624), 1))
     enqueues.toSeq shouldBe Seq("tmdb-record" -> true, "tmdb-record" -> false, "tmdb-record" -> true)
@@ -244,7 +255,7 @@ class AgreementHandlersSpec extends AnyFlatSpec with Matchers {
   // unhandled, and asks nothing -- the stage asks what it still wants as an AskQuestion
   "a task of a type before AskQuestion" should "be completed unasked" in {
     val store = world()
-    val found = scala.collection.mutable.Buffer.empty[String]; val reread = scala.collection.mutable.Buffer.empty[Int]
+    val found = scala.collection.mutable.Buffer.empty[ImdbId]; val reread = scala.collection.mutable.Buffer.empty[TmdbId]
     val catalogue = new CatalogueAnswerStore(store, clock, Nil)
     val mapped = scala.collection.mutable.Buffer.empty[Seq[CatalogueId]]
     val old = AgreementAskers.over(store, clock)(sources = Map(VoterFamily.Imdb -> new Answering(VoterFamily.Imdb)),

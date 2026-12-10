@@ -4,6 +4,7 @@ import scala.util.{Failure, Success, Try}
 
 import models.Cinema
 import play.api.Logging
+import tools.VersionedWrite
 
 /** A store of per-venue scrape records whose every operation is best effort: what it keeps records something that
  *  already happened (a scrape, the guards' state after it), so a failure is logged — `<storeName>.<op>(<venue>)
@@ -19,4 +20,8 @@ private[scrapes] trait BestEffortVenueStore extends Logging {
         logger.warn(s"$storeName.$op(${cinema.displayName}) failed: ${e.getMessage}")
         None
     }
+
+  /** A guarded write's answer: whether its guard matched, [[VersionedWrite.Failed]] when the store could not write. */
+  protected final def versionedWrite(cinema: Cinema, op: String)(guardMatched: => Boolean): VersionedWrite =
+    bestEffort(cinema, op)(guardMatched).fold(VersionedWrite.Failed)(VersionedWrite.of)
 }

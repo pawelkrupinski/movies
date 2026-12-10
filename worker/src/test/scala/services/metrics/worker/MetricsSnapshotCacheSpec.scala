@@ -1,5 +1,6 @@
 package services.metrics.worker
 
+import _root_.tools.DedicatedThreads
 import java.util.concurrent.atomic.AtomicBoolean
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -19,7 +20,7 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
 
   "current()" should "serve the last rendered snapshot WITHOUT re-invoking the (slow) renderer" in {
     val renders = new AtomicInteger(0)
-    val cache = new MetricsSnapshotCache(render = () => s"snapshot-v${renders.incrementAndGet()}", clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("worker-metrics-refresh"))
+    val cache = new MetricsSnapshotCache(render = _ => s"snapshot-v${renders.incrementAndGet()}", clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("worker-metrics-refresh"))
 
     cache.refresh()
     renders.get() shouldBe 1
@@ -33,7 +34,7 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
 
   it should "keep serving the last good snapshot when a refresh fails" in {
     val fail = new AtomicBoolean(false)
-    val cache = new MetricsSnapshotCache(render = () =>
+    val cache = new MetricsSnapshotCache(render = _ =>
       if (fail.get) throw new RuntimeException("mongo timeout") else "good", clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("worker-metrics-refresh"))
 
     cache.refresh()
@@ -48,15 +49,14 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
     val release  = new CountDownLatch(1)
     val inRender = new CountDownLatch(1)
     val calls    = new AtomicInteger(0)
-    val cache = new MetricsSnapshotCache(render = () =>
+    val cache = new MetricsSnapshotCache(render = _ =>
       if (calls.incrementAndGet() == 1) "first"
       else { inRender.countDown(); release.await(); "second" }, clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("worker-metrics-refresh"))
 
     cache.refresh() // first render → "first"
     new String(cache.current(), "UTF-8") shouldBe "first"
 
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    val slow = Thread.ofPlatform().unstarted(() => cache.refresh()) // second render blocks inside render()
+    val slow = DedicatedThreads.unstarted(() => cache.refresh()) // second render blocks inside render()
     slow.start()
     inRender.await() // the refresh is now parked inside render()
 
@@ -68,18 +68,32 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
     new String(cache.current(), "UTF-8") shouldBe "second"
   }
 
+  "a refresh" should "read the clock once, handing that instant to the render" in {
+    val clock   = new tools.MutableClock(java.time.Instant.EPOCH).movingEachReadBy(java.time.Duration.ofSeconds(1))
+    val cache   = new MetricsSnapshotCache(render = now => s"at ${now.getEpochSecond}", scheduler = new Inline, clock = clock)
+    cache.start()
+    new String(cache.current(), "UTF-8") shouldBe "at 0"
+    clock.readCount shouldBe 1
+  }
+
   /** A scheduler that runs what it is handed on the calling thread. */
   private final class Inline extends java.util.concurrent.ScheduledThreadPoolExecutor(1) {
     override def execute(command: Runnable): Unit = command.run()
   }
 
+  /** A cache rendering "v1", "v2", ... on a 10 s floor, refreshing inline, with its render counter and the clock to move. */
+  private def countingCache() = {
+    val renders = new AtomicInteger(0)
+    val clock   = new tools.MutableClock(java.time.Instant.EPOCH)
+    val cache   = new MetricsSnapshotCache(render = _ => s"v${renders.incrementAndGet()}",
+      minRefresh = scala.concurrent.duration.Duration(10, "seconds"), scheduler = new Inline, clock = clock)
+    (renders, clock, cache)
+  }
+
   // It re-rendered every 10 s under a 30 s scrape interval: two renders in three — each a thousand
   // active tasks read from Mongo — were never served.
   "serve()" should "render once per scrape, for the next one, and never on a timer" in {
-    val renders = new AtomicInteger(0)
-    val clock   = new tools.MutableClock(java.time.Instant.EPOCH)
-    val cache   = new MetricsSnapshotCache(render = () => s"v${renders.incrementAndGet()}",
-      minRefresh = scala.concurrent.duration.Duration(10, "seconds"), scheduler = new Inline, clock = clock)
+    val (renders, clock, cache) = countingCache()
     cache.start()
     renders.get() shouldBe 1
     clock.advanceMillis(60000)                                       // a minute with nobody scraping: no render
@@ -92,10 +106,7 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "not render again within its floor however often it is read" in {
-    val renders = new AtomicInteger(0)
-    val clock   = new tools.MutableClock(java.time.Instant.EPOCH)
-    val cache   = new MetricsSnapshotCache(render = () => s"v${renders.incrementAndGet()}",
-      minRefresh = scala.concurrent.duration.Duration(10, "seconds"), scheduler = new Inline, clock = clock)
+    val (renders, clock, cache) = countingCache()
     cache.start()
     clock.advanceMillis(10000)
     (1 to 5).foreach(_ => cache.serve())
@@ -107,7 +118,7 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
     val inRender = new CountDownLatch(1)
     val renders  = new AtomicInteger(0)
     val clock    = new tools.MutableClock(java.time.Instant.EPOCH)
-    val cache    = new MetricsSnapshotCache(render = () =>
+    val cache    = new MetricsSnapshotCache(render = _ =>
       if (renders.incrementAndGet() == 1) "first" else { inRender.countDown(); release.await(); "slow" },
       minRefresh = scala.concurrent.duration.Duration.Zero, scheduler = java.util.concurrent.Executors.newScheduledThreadPool(2), clock = clock)
     cache.start()

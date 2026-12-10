@@ -14,6 +14,7 @@
     {"name": "kinowo_web_http_response_bytes", "tier": "web", "type": "histogram", "sample": "kinowo_web_http_response_bytes_count", "boot": "0", "labels": {"method": ["GET"], "route": ["other"]}},
     {"name": "kinowo_web_legacy_address_hits", "tier": "web", "type": "counter", "sample": "kinowo_web_legacy_address_hits_total", "boot": "0", "labels": {"client": ["android_app", "bot", "browser", "ios_app", "other"], "kind": ["legacy:front_door_new", "legacy:front_door_old_owner", "legacy:qualified_to_bare", "legacy:retired_slug", "legacy:town_alias"]}},
     {"name": "kinowo_web_legacy_address_last_called_seconds", "tier": "web", "type": "gauge", "sample": "kinowo_web_legacy_address_last_called_seconds", "boot": "none", "labels": {}},
+    {"name": "kinowo_web_log_events", "tier": "web", "type": "counter", "sample": "kinowo_web_log_events_total", "boot": "0", "labels": {"level": ["error", "warn"]}},
     {"name": "kinowo_web_mongo_unauthorized", "tier": "web", "type": "counter", "sample": "kinowo_web_mongo_unauthorized_total", "boot": "none", "labels": {}},
     {"name": "kinowo_web_mongo_write_errors", "tier": "web", "type": "counter", "sample": "kinowo_web_mongo_write_errors_total", "boot": "none", "labels": {}},
     {"name": "kinowo_web_page_render_allocated_bytes", "tier": "web", "type": "histogram", "sample": "kinowo_web_page_render_allocated_bytes_count", "boot": "0", "labels": {"page": ["listing", "listing_schedules"]}},

@@ -204,6 +204,35 @@ class WaitForTest(unittest.TestCase):
         self.assertEqual(self.bucket("scripts/wait-for /w/movies-y/target/out/m.log done", launches), "poll: other")
 
 
+class BackgroundLaunchKindTest(unittest.TestCase):
+    """2026-12-09: 38% of a month's agent-hours read `bg wait: other` / `poll: other`; a wait is named by the command
+    that started the background task, and what stays unnamed shows its first word."""
+
+    def test_launch_commands_are_named(self):
+        for command, kind in (("bash /s/history-watch.sh abc", "land"), ("~/bin/agentctl land", "land"),
+                              ("cd /w && scripts/sbt-warm testOnly x.Spec", "sbt suite"), ("scripts/identity-measure --base a", "measure"),
+                              ("scripts/identity-ci-run --recording 1 -- 'x'", "measure"),
+                              ("scripts/run-script-tests --changed origin/main", "script tests"),
+                              ("scripts/gov-run --job j --mem 8 -- python3 x.py", "gov-run"),
+                              ("scripts/gov-run --job j -- scripts/sbt-warm compile", "sbt suite"),
+                              ("scripts/wait-for /s/x.log --contains y", "wait-for"), ("scripts/ci-wait 123", "CI wait"),
+                              ("gh run watch 1", "CI wait"), ("scripts/coupling-report --out d", "report"),
+                              ("scripts/quality-report", "report"), ("scripts/hooks/pre-push --range a..b", "pre-push")):
+            self.assertEqual(agent_time.launch_kind(command), kind, command)
+
+    def test_the_rest_is_other_with_its_first_word(self):
+        self.assertEqual(agent_time.launch_kind("cd /w && FOO=1 bash /s/tools/thing.sh arg"), "other: thing.sh")
+        self.assertEqual(agent_time.launch_kind("scripts/foo.py arg"), "other: foo.py")
+        self.assertEqual(agent_time.launch_kind(""), "other: ?")
+        self.assertEqual(agent_time.launch_kind("S=/s; for i in $(seq 1 9); do grep -q rc= $S/x.log && break; done"), "other: shell loop")
+        self.assertEqual(agent_time.launch_kind("cat > /s/w.sh <<'EOF'\necho hi\nEOF"), "other: file write")
+
+    def test_a_poll_on_an_unnamed_launch_stays_poll_other(self):
+        launches = agent_time.Launches()
+        launches.add("bx1", "scripts/mystery > /s/m.log")
+        self.assertEqual(agent_time.bash_bucket("until grep done /s/m.log; do sleep 5; done", launches), "poll: other: mystery")
+
+
 class LandAndWhatIfTest(unittest.TestCase):
     """2026-11-19: 39% of a session's agent-hours read `bg wait: other`, most of it `agentctl land` and the waits on
     its log or inbox -- the biggest bucket of a refactoring lane, unnamed. Landing and what-if are buckets of their own."""

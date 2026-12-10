@@ -11,10 +11,10 @@ class FacebookUsageReportSpec extends AnyFlatSpec with Matchers {
     val usage = AppUsage(97)
     FacebookGraphFetch.holdReport(usage, Success(None)) shouldBe None
     val held = FacebookGraphFetch.holdReport(usage, Success(Some(java.time.Instant.parse("2026-01-01T00:00:00Z"))))
-    held.map(_.warning) shouldBe Some(false)
+    held should matchPattern { case Some(FacebookGraphFetch.Notice.Info(_)) => }
     held.map(_.text).get should include("97%")
     val failed = FacebookGraphFetch.holdReport(usage, Failure(new RuntimeException("db down")))
-    failed.map(_.warning) shouldBe Some(true)
+    failed should matchPattern { case Some(FacebookGraphFetch.Notice.Warning(_)) => }
     failed.map(_.text).get should include("db down")
   }
 }

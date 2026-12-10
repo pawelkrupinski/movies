@@ -30,17 +30,27 @@ object TitleContainment {
     base.nonEmpty && whole.lengthIs > base.length && (runsFrom(whole, 0, base) || runsFrom(whole, whole.length - base.length, base))
 
   /** `whole.startsWith(base, at)` — walked in place over the lists [[tokens]] makes (and indexed over an indexed one): the
-   *  resolver asks [[isTokenRun]] of every title pair it compares, and `startsWith`/`endsWith` built iterators each time. */
+   *  resolver asks [[isTokenRun]] of every title pair it compares, and `startsWith`/`endsWith` built iterators each time. Matched one side inside the other: a tuple would be built per pair
+   *  (`ResolverAllocationSpec`). */
   private def runsFrom(whole: Seq[String], at: Int, base: Seq[String]): Boolean = whole match {
-    case w: List[String] if base.isInstanceOf[List[?]]        => listStartsWith(w.drop(at), base.asInstanceOf[List[String]])
-    case w: IndexedSeq[?] if base.isInstanceOf[IndexedSeq[?]] => indexedRunsFrom(w.asInstanceOf[IndexedSeq[String]], at, base.asInstanceOf[IndexedSeq[String]])
-    case _                                                    => whole.startsWith(base, at)
+    case w: List[String] => base match {
+      case b: List[String] => listStartsWith(w.drop(at), b)
+      case _               => whole.startsWith(base, at)
+    }
+    case w: IndexedSeq[String @unchecked] => base match {
+      case b: IndexedSeq[String @unchecked] => indexedRunsFrom(w, at, b)
+      case _                                => whole.startsWith(base, at)
+    }
+    case _ => whole.startsWith(base, at)
   }
 
-  private def listStartsWith(whole: List[String], base: List[String]): Boolean = {
-    var rest = whole; var want = base
-    while (want.nonEmpty && rest.nonEmpty && rest.head == want.head) { rest = rest.tail; want = want.tail }
-    want.isEmpty
+  @scala.annotation.tailrec
+  private def listStartsWith(whole: List[String], base: List[String]): Boolean = base match {
+    case Nil     => true
+    case b :: bs => whole match {
+      case w :: ws if w == b => listStartsWith(ws, bs)
+      case _                 => false
+    }
   }
 
   private def indexedRunsFrom(whole: IndexedSeq[String], at: Int, base: IndexedSeq[String]): Boolean = {

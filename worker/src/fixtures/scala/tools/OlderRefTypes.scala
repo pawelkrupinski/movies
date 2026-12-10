@@ -26,4 +26,43 @@ object OlderRefTypes {
 
   /** An operator's pin: `services.identity.Pin` before 2026-11-20, `services.identity.vocabulary.Pin` since. */
   type OperatorPin = Pin
+
+  // The film ids typed since 2026-12-10 (`models.TmdbId`, `models.ImdbId`), or the raw `Int` and `String` a ref from before
+  // then names them by: `RawIds` is imported outside `models`, whose own type shadows it where the ref has one.
+  private object RawIds {
+    type TmdbId = Int
+    object TmdbId { def apply(value: Int): Int = value }
+    type ImdbId = String
+    object ImdbId { def apply(value: String): String = value }
+    extension (id: Int) def value: Int = id
+    extension (id: String) def value: String = id
+  }
+  import RawIds.*
+  object FilmIds {
+    import models.*
+
+    /** A film's TMDB id, as the ref types it. */
+    type RefTmdbId = TmdbId
+    def tmdbId(value: Int): RefTmdbId = TmdbId(value)
+    def numberOf(id: RefTmdbId): Int = id.value
+    /** A title's IMDb id, as the ref types it. */
+    type RefImdbId = ImdbId
+    def imdbId(value: String): RefImdbId = ImdbId(value)
+    def textOf(id: RefImdbId): String = id.value
+  }
+
+  /** A take's judgement as the slice tools print it, from what the ref's `UnmatchedClusters.verdict` returns: a
+   *  `TakeJudgements.Verdict` since 2026-12-07 (16810dfe43), an `Option[Boolean]` before (`Some(true)` right). The
+   *  ref's type cannot be named in both, so the value is read by shape. */
+  def judgementWord(verdict: Any): String = verdict match {
+    case Some(true)  => "RIGHT"
+    case Some(false) => "WRONG"
+    case None        => "UNJUDGED"
+    case named       => named.toString match {
+        case "Confirmed" => "RIGHT"
+        case "Denied"    => "WRONG"
+        case "Unjudged"  => "UNJUDGED"
+        case other       => other
+      }
+  }
 }

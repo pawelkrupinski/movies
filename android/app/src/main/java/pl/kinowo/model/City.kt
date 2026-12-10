@@ -572,7 +572,7 @@ object Cities {
         City("st-helier", "St Helier", 49.1880, -2.1049, "uk", "Crown Dependencies"),
         City("st-neots", "St Neots area", 52.2167, -0.2667, "uk", "England", "Cambridgeshire"),
         City("st-peter-port", "St Peter Port area", 49.4598, -2.5353, "uk", "Crown Dependencies"),
-        City("stirling", "Stirling area", 56.1190, -3.9368, "uk", "Scotland"),
+        City("stirling", "Stirling", 56.1190, -3.9368, "uk", "Scotland"),
         City("stockton-on-tees", "Stockton-on-Tees", 54.5685, -1.3187, "uk", "England", "County Durham"),
         City("stornoway", "Stornoway", 58.2092, -6.3865, "uk", "Scotland"),
         City("stroud", "Stroud area", 51.7500, -2.2000, "uk", "England", "Gloucestershire"),

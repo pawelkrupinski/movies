@@ -1,5 +1,6 @@
 package services.lookupfill
 
+import models.TmdbId
 import services.agreementasks.AgreementQuestions
 import services.tmdb.QuestionMemory
 import services.identity.*
@@ -15,7 +16,7 @@ final class VenueDetailLookups(details: VenueDetails) extends IdentityLookups {
   def hasDetail(listing: Listing): Boolean                  = details.hasDetail(listing)
   def detail(listing: Listing): Answer[Option[DetailFacts]] = details.detail(listing)
   def candidates(query: CandidateQuery): Answer[Seq[Hit]]   = Answer.Unknown
-  def film(tmdbId: Int): Answer[Option[Film]] = Answer.Unknown
+  def film(tmdbId: TmdbId): Answer[Option[Film]] = Answer.Unknown
 }
 
 /**
@@ -46,17 +47,17 @@ final class StoredFirstLookups(stored: IdentityLookups, live: LiveAsks.Requests 
     unlessGivenUp(Question.VenuePage(listing.key), stored.detail(listing))
   override def candidates(query: CandidateQuery): Answer[Seq[Hit]] =
     alone(Question.Candidate(query), stored.candidates(query))(_.search(query))
-  override def film(tmdbId: Int): Answer[Option[Film]] = alone(Question.FilmRecord(tmdbId), stored.film(tmdbId))(_.record(tmdbId))
+  override def film(tmdbId: TmdbId): Answer[Option[Film]] = alone(Question.FilmRecord(tmdbId), stored.film(tmdbId))(_.record(tmdbId))
   /** The store's day of a record it holds — `Unknown` for one it holds dated by its year alone, which the agreement
    *  stage asks TMDB to read again (`agreement.AgreementStage.wanted`, its `Question.Record`s) — else the day of the record asked live. */
-  override def releaseDay(tmdbId: Int): Answer[Option[java.time.LocalDate]] = film(tmdbId) match {
+  override def releaseDay(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] = film(tmdbId) match {
     case Answer.Known(_) if stored.film(tmdbId).isAnswered => stored.releaseDay(tmdbId)
     case answer                                         => answer.map(_.flatMap(_.released))
   }
   // a film's facts, cast and overview are one record, one question: asked through its record, then read off the store
-  override def cast(tmdbId: Int): Answer[Option[Seq[String]]] =
+  override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]] =
     stored.cast(tmdbId).orElse(unlessGivenUp(Question.FilmRecord(tmdbId), { film(tmdbId); stored.cast(tmdbId) }))
-  override def overview(tmdbId: Int): Answer[Option[ProseWords]] =
+  override def overview(tmdbId: TmdbId): Answer[Option[ProseWords]] =
     stored.overview(tmdbId).orElse(unlessGivenUp(Question.FilmRecord(tmdbId), { film(tmdbId); stored.overview(tmdbId) }))
 
   override def fetch(questions: AnswerSource.Questions): AnswerSnapshot = {
@@ -196,7 +197,7 @@ object LiveAsks {
    *  [[Counted]]), TMDB's client `tmdb` over it ([[StoredFirstLookups]]'s `live`). A title's IMDb suggestions read for one
    *  ask while another ask of the title runs is read once, for both: one flight across the asks. */
   def perAsk(fetch: tools.HttpFetch, tmdb: tools.HttpFetch => clients.TmdbClient): Requests => IdentityLookups = {
-    val suggestions = TmdbIdentityLookups.suggestionReads(keepAnswers = false)
+    val suggestions = TmdbIdentityLookups.suggestionReads(tools.concurrent.KeyedFlight.Answers.Freed)
     requests => {
       val counted = new Counted(fetch, requests)
       new TmdbIdentityLookups(tmdb(counted), new services.enrichment.ImdbClient(counted), Nil, suggestions = suggestions)
@@ -205,6 +206,7 @@ object LiveAsks {
 
   /** `fetch` for one live ask: each request's host and each failed read kept in the ask's `requests`. */
   final class Counted(fetch: tools.HttpFetch, requests: Requests) extends tools.ForwardingHttpFetch {
+    protected def next(url: String): tools.HttpFetch = fetch
     protected def around[T](url: String)(call: tools.HttpFetch => T): T =
       try { requests.sent(LookupFillLiveFetch.hostOf(url)); call(fetch) }
       catch {

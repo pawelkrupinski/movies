@@ -1,13 +1,14 @@
 package clients.avenue
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{AskedHttpFetch, FakeHttpFetch}
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.AvenueBelfastClient
 
 import scala.jdk.CollectionConverters.*
@@ -16,17 +17,14 @@ import scala.jdk.CollectionConverters.*
  * The Avenue, Belfast, moved off the retired flicks.co.uk onto its own cinema page, replayed from a REAL capture (2026-12-07) with its
  * scripts, styles and comments removed, and Focker-In-Law's own page for the director and genres. NEVER hits the network.
  */
-class AvenueBelfastSpec extends AnyFlatSpec with Matchers with OptionValues {
+class AvenueBelfastSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://www.theavenuecinema.com"
-  private val asked = new ConcurrentLinkedQueue[String]
-  private val http  = new FakeHttpFetch("avenue-belfast") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("avenue-belfast")
+  private val asked = http.asked
   private def client(now: String) = new AvenueBelfastClient(http, base, UkRoster("TheAvenueCinemaBelfast"), () => Instant.parse(now))
   private val scraper = client("2026-12-07T10:00:00Z")
-  private val films: Seq[CinemaMovie] = scraper.fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = scraper.fetch()
 
   "The Avenue's cinema page" should "be one request, however many films and days" in {
     asked.asScala.toSeq shouldBe Seq(s"$base/cinemas/belfast")
@@ -63,8 +61,7 @@ class AvenueBelfastSpec extends AnyFlatSpec with Matchers with OptionValues {
   }
 
   it should "carry no production year: the page prints none" in {
-    films.map(_.movie.releaseYear).distinct shouldBe Seq(None)
-    films.map(_.movie.releaseYearUpperBound).distinct shouldBe Seq(None)
+    films.productionYears shouldBe Seq(None -> None)
   }
 
   "The Avenue's film page" should "add the director and genres, read once a film by the detail enrichment" in {
@@ -76,7 +73,7 @@ class AvenueBelfastSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   "The Avenue's scrape" should "leave out days before the day it is asked on" in {
     val later = client("2026-12-14T10:00:00Z").fetch()
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 14)
+    later.firstDay shouldBe LocalDate.of(2026, 12, 14)
   }
 
   it should "fail the scrape on a page with no film listings" in {

@@ -1,6 +1,6 @@
 package services.identity
 
-import models.{FilmId, StoredMovieRecord, StringPool}
+import models.{FilmId, ImdbId, StoredMovieRecord, StringPool, TmdbId, WikidataId}
 
 import tools.SpecClock.given
 
@@ -54,7 +54,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
         director = l.listing.directors, filmUrl = l.listing.page)
 
   private def decision(film: Option[Int], members: ProjectedListing*): ResolverDecision =
-    ResolverDecision(members.map(_.listing.key).sorted, film, 0.9,
+    ResolverDecision(members.map(_.listing.key).sorted, film.map(TmdbId(_)), 0.9,
       if (film.isDefined) ResolverDecision.Basis.OwnMatch else ResolverDecision.Basis.NoCandidate, Nil)()
 
   private def resolution(decisions: ResolverDecision*): Resolution = {
@@ -92,7 +92,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     p.counterAdditions.map(_.counter).sorted shouldBe Seq(1L, 2L)
     val (matched, none) = p.films.partition(_.record.tmdbId.isDefined)
     matched.head.record.tmdbId shouldBe Some(1)
-    none.head.record.tmdbAttempt.map(_.evidence) shouldBe Some(IdentityProjectionPlan.ResolverVerdict)
+    none.head.record.tmdbAttempt.map(_.evidence) shouldBe Some(FilmRecordDrafts.ResolverVerdict)
     none.head.record.readyToProject shouldBe true
     // P4: every listing's showtimes are on its film, at its venue.
     (lalka ++ obcy).foreach { l =>
@@ -134,7 +134,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     val map   = counters(first)
     // retired: no stored film holds the id any more, the map keeps it for good
     val again = plan(obcy, r, stored = Nil, counters = map)
-    again.films.map(_.id).filter(id => map.counterOf(id.value).isDefined) shouldBe empty
+    again.films.map(_.id).filter(id => map.counterOf(FilmId(id.value)).isDefined) shouldBe empty
     val store = new InMemoryFilmIdCounterStore
     store.insert(map.entries) shouldBe map.size
     store.insert(again.counterAdditions) shouldBe again.counterAdditions.size
@@ -164,7 +164,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
       val index = ProjectionIndexing.index(lalka ++ obcy, r, stored, counters, normalizer)
       val d = IdentityProjectionPlan.draftOf(index, index.everything, normalizer,
         new VenueSlots.FromArchive(normalizer, slots, tokens, rowsOf(lalka ++ obcy)), memo, shapes)
-      memo.endTick(); shapes.commit(whole = true); d
+      memo.endTick(); shapes.commit(ProjectionScope.Whole); d
     }
     val first     = drafted(Nil, FilmIdCounters.empty)
     val firstPlan = FilmKeys.finish(first, normalizer, _ => false)
@@ -174,7 +174,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
   }
 
   "A stored film" should "keep its legacy id, its ratings and its TMDB slot when the resolver keeps its listings on the same film" in {
-    val legacy = StoredMovieRecord("Lalka", Some(2026), MovieRecord(tmdbId = Some(1), imdbRating = Some(7.1),
+    val legacy = StoredMovieRecord("Lalka", Some(2026), MovieRecord(tmdbId = Some(TmdbId(1)), imdbRating = Some(7.1),
       data = Map(Tmdb -> SourceData(title = Some("Lalka")), slotOf(lalka.head))),
       FilmId("lalka|2026"), Some("lalka|2026"))
     val p = plan(lalka, resolution(decision(Some(1), lalka*)), Seq(legacy))
@@ -182,11 +182,11 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     p.films.head.record.imdbRating shouldBe Some(7.1)
     p.films.head.record.data.keySet should contain(Tmdb)
     p.regroupings shouldBe Regroupings(0, 0, 0, 0, 0)
-    p.counterAdditions shouldBe Seq(FilmIdCounter("lalka|2026", 1))
+    p.counterAdditions shouldBe Seq(FilmIdCounter(FilmId("lalka|2026"), 1))
   }
 
   it should "lose the old film's ratings and details when the resolver names another film" in {
-    val stored = StoredMovieRecord("Lalka", Some(1968), MovieRecord(tmdbId = Some(2), imdbRating = Some(8.0),
+    val stored = StoredMovieRecord("Lalka", Some(1968), MovieRecord(tmdbId = Some(TmdbId(2)), imdbRating = Some(8.0),
       data = Map(Tmdb -> SourceData(title = Some("Lalka")), slotOf(lalka.head))),
       FilmId("lalka|1968"), Some("lalka|1968"))
     val d = draftWhole(lalka, resolution(decision(Some(1), lalka*)), Seq(stored), FilmIdCounters.empty,
@@ -201,9 +201,9 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
    *  "Lalka" (2026) the 1968 film's), which is no input. A fallback IMDb film the resolver took links that film, unrated
    *  unless it is the one held, a gap included. */
   it should "link an unmatched film by its fallback alone, never by the film its listings lean to" in {
-    val carried = StoredMovieRecord("Obcy", Some(1979), MovieRecord(imdbId = Some("tt1360887"), imdbRating = Some(6.3),
+    val carried = StoredMovieRecord("Obcy", Some(1979), MovieRecord(imdbId = Some(ImdbId("tt1360887")), imdbRating = Some(6.3),
       searchTitle = Some("Obcy"), data = Map(slotOf(obcy.head))), FilmId("obcy|1979"), Some("obcy|1979"))
-    def leaning(imdbNumber: Int) = decision(None, obcy*).copy(leaning = Some(ResolverDecision.Leaning(51010, imdbNumber)))(DecisionTrace.Empty)
+    def leaning(imdbNumber: Int) = decision(None, obcy*).copy(leaning = Some(ResolverDecision.Leaning(TmdbId(51010), imdbNumber)))(DecisionTrace.Empty)
     def fallback(id: String) = decision(None, obcy*).copy(fallback = Some(ResolverDecision.Fallback("imdb", id, 0.4)))(DecisionTrace.Empty)
     def drafted(d: ResolverDecision, stored: Seq[StoredMovieRecord] = Seq(carried)) =
       draftWhole(obcy, resolution(d), stored, FilmIdCounters.empty, normalizer, slots, tokens, rowsOf(obcy)).drafts.head.record
@@ -225,8 +225,8 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
    *  details', another writer's, so it holds none here. The search title its first listings read is the one field still
    *  carried (item 7's open part), so both sides drop it. */
   it should "be drafted over its stored record exactly as over none, matched or not, answered or not" in {
-    val written = MovieRecord(searchTitle = Some("Obcy 8 pasazer Nostromo"), imdbId = Some("tt0078748"), wikidataId = Some("Q103569"),
-      tmdbAttempt = Some(models.TmdbAttempt(IdentityProjectionPlan.ResolverVerdict, Instant.parse("2026-09-01T00:00:00Z"))),
+    val written = MovieRecord(searchTitle = Some("Obcy 8 pasazer Nostromo"), imdbId = Some(ImdbId("tt0078748")), wikidataId = Some(WikidataId("Q103569")),
+      tmdbAttempt = Some(models.TmdbAttempt(FilmRecordDrafts.ResolverVerdict, Instant.parse("2026-09-01T00:00:00Z"))),
       retainedSynopses = Map(normalizer.slotKey(Helios, "Obcy") -> "Statek Nostromo."), data = Map(slotOf(obcy.head)))
     val decisions = Seq(decision(None, obcy*), decision(None, obcy*).copy(unanswered = 1)(DecisionTrace.Empty), decision(Some(348), obcy*),
       decision(None, obcy*).copy(fallback = Some(ResolverDecision.Fallback("wikidata", "Q141180912", 1.0)))(DecisionTrace.Empty))
@@ -252,7 +252,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
   it should "keep its chain network's detail slot, whether the resolver keeps its film or names another" in {
     val network = models.CinemaCityChain -> SourceData(synopsis = Some("Wokulski."), director = Seq("Maciej Kawalski"))
     Seq(Some(1), Some(2)).foreach { film =>
-      val stored = StoredMovieRecord("Lalka", Some(2026), MovieRecord(tmdbId = Some(1), data = Map(slotOf(lalka.head), network)),
+      val stored = StoredMovieRecord("Lalka", Some(2026), MovieRecord(tmdbId = Some(TmdbId(1)), data = Map(slotOf(lalka.head), network)),
         FilmId("lalka|2026"), Some("lalka|2026"))
       val d = draftWhole(lalka, resolution(decision(film, lalka*)), Seq(stored), FilmIdCounters.empty,
         normalizer, slots, tokens, rowsOf(lalka))
@@ -275,15 +275,19 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  /** "Obcy" stored with what its title searches guessed: another film's IMDb id and rating, and the Filmweb page at `filmwebUrl`. */
+  private def obcyGuessed(filmwebUrl: String): StoredMovieRecord =
+    StoredMovieRecord("Obcy", Some(1979), MovieRecord(imdbId = Some(ImdbId("tt0064570")), imdbRating = Some(6.9),
+      filmwebUrl = Some(filmwebUrl), filmwebRating = Some(7.1), searchTitle = Some("Obcy"),
+      data = Map(Imdb -> SourceData(title = Some("Lalka")), Filmweb -> SourceData(title = Some("Obcy")), slotOf(obcy.head))),
+      FilmId("obcy|1979"), Some("obcy|1979"))
+
   /** A film TMDB has no record of carries the IMDb id of the fallback film the resolver took for it, or none: the
    *  title-search guess it held — PL "Lalka" (2026) the 1968 film's id and its 6.9 — goes, with IMDb's rating and slot,
    *  while what other sources' own corroborated searches gave it (Filmweb's page, `TmdbLessRatingLinks`) stays. A
    *  no-match reached before every question was answered is linked by what it names alike. */
   "A stored film no TMDB film was taken for" should "carry the fallback film's IMDb id, or none, answered or not" in {
-    val guessed = StoredMovieRecord("Obcy", Some(1979), MovieRecord(imdbId = Some("tt0064570"), imdbRating = Some(6.9),
-      filmwebUrl = Some("https://www.filmweb.pl/film/x"), filmwebRating = Some(7.1), searchTitle = Some("Obcy"),
-      data = Map(Imdb -> SourceData(title = Some("Lalka")), Filmweb -> SourceData(title = Some("Obcy")), slotOf(obcy.head))),
-      FilmId("obcy|1979"), Some("obcy|1979"))
+    val guessed = obcyGuessed(filmwebUrl = "https://www.filmweb.pl/film/x")
     def drafted(d: ResolverDecision) =
       draftWhole(obcy, resolution(d), Seq(guessed), FilmIdCounters.empty, normalizer, slots, tokens, rowsOf(obcy)).drafts.head.record
     val none = drafted(decision(None, obcy*))
@@ -301,10 +305,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
    *  the agreement on Filmweb's or Wikidata's own id. The card links that record — its Filmweb page replacing the one a
    *  title search guessed, with that page's rating and slot — and drops the guessed IMDb id, as an IMDb fallback does. */
   it should "link the Filmweb page or Wikidata item a film standing on their id is, and no guessed IMDb id" in {
-    val guessed = StoredMovieRecord("Obcy", Some(1979), MovieRecord(imdbId = Some("tt0064570"), imdbRating = Some(6.9),
-      filmwebUrl = Some("https://www.filmweb.pl/film/Obcy-1979-1"), filmwebRating = Some(7.1), searchTitle = Some("Obcy"),
-      data = Map(Imdb -> SourceData(title = Some("Lalka")), Filmweb -> SourceData(title = Some("Obcy")), slotOf(obcy.head))),
-      FilmId("obcy|1979"), Some("obcy|1979"))
+    val guessed = obcyGuessed(filmwebUrl = "https://www.filmweb.pl/film/Obcy-1979-1")
     def drafted(fallback: ResolverDecision.Fallback) = draftWhole(obcy, resolution(decision(None, obcy*).copy(fallback = Some(fallback))(
       DecisionTrace.Empty)), Seq(guessed), FilmIdCounters.empty, normalizer, slots, tokens, rowsOf(obcy)).drafts.head.record
     val filmweb = drafted(ResolverDecision.Fallback("filmweb", "10105049", 1.0, Some("Płazy. Pionierzy życia na lądzie"), Some(2023)))
@@ -318,13 +319,13 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
   }
 
   "Two stored films the resolver joins" should "keep the OLDER id, retire the other and count one merge" in {
-    val older = StoredMovieRecord("Lalka", Some(2026), MovieRecord(tmdbId = Some(1),
+    val older = StoredMovieRecord("Lalka", Some(2026), MovieRecord(tmdbId = Some(TmdbId(1)),
       data = Map(slotOf(lalka.head))),
       FilmId("f-older"), Some("lalka|2026"))
     val newer = StoredMovieRecord("Lalka 2D PL", None, MovieRecord(tmdbAttempt = Some(models.TmdbAttempt.Legacy),
       data = Map(slotOf(lalka(1)), slotOf(lalka(2)))),
       FilmId("f-newer"), Some("lalka2dpl|"))
-    val map = FilmIdCounters.of(Seq(FilmIdCounter("f-older", 1), FilmIdCounter("f-newer", 2))).toOption.get
+    val map = FilmIdCounters.of(Seq(FilmIdCounter(FilmId("f-older"), 1), FilmIdCounter(FilmId("f-newer"), 2))).toOption.get
     val p = plan(lalka, resolution(decision(Some(1), lalka*)), Seq(newer, older), map)
     p.films.map(_.id) shouldBe Seq(FilmId("f-older"))
     p.retired shouldBe Seq(FilmId("f-newer"))
@@ -336,7 +337,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
   "A stored film the resolver splits" should "stay on the larger half, the smaller getting a fresh id" in {
     val star1954 = Seq(row(Rialto, "Narodziny gwiazdy", Some(1954), Some("George Cukor")))
     val star2018 = Seq(row(Multikino, "Narodziny gwiazdy", Some(2018)), row(Helios, "Narodziny gwiazdy", Some(2018)))
-    val mixed = StoredMovieRecord("Narodziny gwiazdy", Some(2018), MovieRecord(tmdbId = Some(2018),
+    val mixed = StoredMovieRecord("Narodziny gwiazdy", Some(2018), MovieRecord(tmdbId = Some(TmdbId(2018)),
       data = (star1954 ++ star2018).map(slotOf).toMap),
       FilmId("narodzinygwiazdy|2018"), Some("narodzinygwiazdy|2018"))
     val p = plan(star1954 ++ star2018, resolution(decision(Some(2018), star2018*), decision(Some(1954), star1954*)), Seq(mixed))
@@ -377,7 +378,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     val kawalski = row(KinoApollo, "Lalka", page = Some(kawalskiPage), hours = Seq(3))
     val polluted = slotOf(has) match { case (source, slot) => source -> slot.copy(releaseYear = Some(2026),
       director = Seq("Maciej Kawalski"), runtimeMinutes = Some(162)) }
-    val stored   = StoredMovieRecord("Lalka", Some(1968), MovieRecord(tmdbId = Some(1968), data = Map(polluted)), FilmId("f-has"), Some("lalka|1968"))
+    val stored   = StoredMovieRecord("Lalka", Some(1968), MovieRecord(tmdbId = Some(TmdbId(1968)), data = Map(polluted)), FilmId("f-has"), Some("lalka|1968"))
     val p = plan(Seq(has, kawalski), resolution(decision(Some(1968), has), decision(Some(2026), kawalski)), Seq(stored), pages = bothRead)
     def venueSlotsOf(film: Int) = p.films.find(_.record.tmdbId.contains(film)).get.record.data.collect {
       case (CinemaShowing(KinoApollo, _), slot) => detailOf(slot) }
@@ -437,7 +438,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     val second = row(KinoApollo, "Lalka", page = Some("https://apollo/wydarzenie/?id=2"), hours = Seq(3))
     val r      = resolution(decision(Some(1), first, second))
     def storedUnder(page: ProjectedListing) = slotOf(page) match {
-      case (source, slot) => StoredMovieRecord("Lalka", None, MovieRecord(tmdbId = Some(1),
+      case (source, slot) => StoredMovieRecord("Lalka", None, MovieRecord(tmdbId = Some(TmdbId(1)),
         data = Map(source -> slot.copy(synopsis = Some("Z detalu.")))), FilmId("f-lalka"), Some("lalka"))
     }
     def synopsis(stored: StoredMovieRecord, memo: VenueSlotMemo) = {

@@ -3,6 +3,11 @@ package controllers
 import models.City
 import models.CityPath
 
+/** Whether a sitemap lists the country's landing URL. */
+enum Landing {
+  case Included, Omitted
+}
+
 /** Builds the `sitemap.xml` body — a flat `<urlset>` of every crawlable page:
  *  the landing, each city listing (plus each metro listing, for a city whose
  *  `/{slug}/` is a chooser), and every film deep-link the city
@@ -46,13 +51,13 @@ object SitemapBuilder {
    *                 `WebReadModel.lastModifiedFor`). The landing is always left
    *                 unstamped: it's a static city list no per-city projection
    *                 touches.
-   *  @param includeLanding whether to emit the country's landing URL. `false`
+   *  @param landing whether to emit the country's landing URL; [[Landing.Omitted]]
    *                 for a per-city sub-sitemap (see [[CrawlerController.citySitemap]]):
    *                 the landing already has its own address once the flat file
    *                 is partitioned, and repeating it in every sub-file would
    *                 advertise the same `<loc>` from several sitemaps at once. */
   def build(origin: String, country: models.Country, entries: Seq[(City, Seq[FilmSchedule])],
-            lastmod: City => Option[String] = _ => None, includeLanding: Boolean = true): String = {
+            lastmod: City => Option[String] = _ => None, landing: Landing = Landing.Included): String = {
     val sb = new StringBuilder
     sb.append("""<?xml version="1.0" encoding="UTF-8"?>""").append('\n')
     sb.append("""<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">""").append('\n')
@@ -63,7 +68,7 @@ object SitemapBuilder {
       sb.append("</url>\n")
     }
 
-    if (includeLanding) url(country.mountPath, None)
+    if (landing eq Landing.Included) url(country.mountPath, None)
     entries.foreach { case (city, films) =>
       val stamp = lastmod(city)
       url(CityPath(city) + "/", stamp)

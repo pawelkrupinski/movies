@@ -1,5 +1,6 @@
 package services.identity.agreement
 
+import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.vocabulary.{Dependency, Question, VoterFamily}
@@ -18,9 +19,9 @@ private[agreement] final class CorrectionReading(evidence: AgreementEvidence, li
    *  film — the venues' programmes and the `families`. A part still waiting on an answer decides nothing yet, but a part
    *  known may: a programme's contradiction withdraws the take while the families wait. With what it waits on, and its
    *  receipt: a function of what `held` holds ([[CorrectionRecords]]). */
-  def correctionOf(held: HeldAnswers, model: Int, digested: AgreementEvidence.Cluster, families: Seq[VoterFamily]): CorrectionKeys.Read = {
+  def correctionOf(held: HeldAnswers, model: TmdbId, digested: AgreementEvidence.Cluster, families: Seq[VoterFamily]): CorrectionKeys.Read = {
     val receipt = mutable.Map.empty[Dependency, Long]
-    val records = new CorrectionRecords(held, evidence.hasTmdb, receipt)
+    val records = new CorrectionRecords(held, evidence.tmdb, receipt)
     val reads   = mutable.Map.empty[Dependency, Long]
     val asked   = mutable.Set.empty[Question]
     // a search or a record TMDB has not answered yet decides nothing: the correction is read again, not kept as final —
@@ -39,10 +40,10 @@ private[agreement] final class CorrectionReading(evidence: AgreementEvidence, li
 
   /** What the evidence against the take `model` decides ([[Correction.decide]]): (a) a venue poster matching another
    *  candidate, (e) the venues' programmes and (b) the families — the last two asked only of a take a poster questions. */
-  private def againstTake(digested: AgreementEvidence.Cluster, model: Int, records: CorrectionRecords, families: Seq[VoterFamily],
+  private def againstTake(digested: AgreementEvidence.Cluster, model: TmdbId, records: CorrectionRecords, families: Seq[VoterFamily],
                           reads: mutable.Map[Dependency, Long], asked: mutable.Set[Question]): Option[Correction.Outcome] = {
     val (vetoed, questioned) = new PosterCorrection(records).against(digested, model, reads, asked)
-    val programme = new ProgrammeCorrection(records).listed(digested, model, listedOn.filter(families.contains), questioned, reads, asked)
+    val programme = new ProgrammeCorrection(records).listed(digested, model, listedOn.filter(questioned && families.contains(_)), reads, asked)
     new FamilyCorrection(records).decided(digested, model, families, listedOn, FamilyCorrection.Evidence(vetoed, questioned, programme), reads, asked)
   }
 }

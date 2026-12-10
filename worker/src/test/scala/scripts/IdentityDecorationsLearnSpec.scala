@@ -1,5 +1,6 @@
 package scripts
 
+import models.TmdbId
 import tools.ScratchDirectories
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -17,7 +18,7 @@ class IdentityDecorationsLearnSpec extends AnyFlatSpec with Matchers with Scratc
   }
   private def nothingRecorded(dir: Path) = RecordedCorpora(dir.resolve("corpora"), dir.resolve("fixtures"), dir.resolve("hard-clusters"))
 
-  private val konesera = TitleDecorations.Learned("prefix", "kino konesera", films = 12, venues = 3, titles = 40, examples = Seq("Kino Konesera: Lalka"))
+  private val konesera = TitleDecorations.Learned("prefix", "kino konesera", films = TmdbId(12).value, venues = 3, titles = 40, examples = Seq("Kino Konesera: Lalka"))
 
   "A relearn" should "keep the decorations its artefact holds when this recording shows none, and stamp its version" in withDirectory { dir =>
     val out = dir.resolve("out/identity-decorations.json")

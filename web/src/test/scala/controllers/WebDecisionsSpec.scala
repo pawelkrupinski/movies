@@ -1,5 +1,7 @@
 package controllers
 
+import models.{CardId, TmdbId}
+
 import scala.concurrent.Future
 import scala.util.{Failure, Success}
 
@@ -21,8 +23,8 @@ class WebDecisionsSpec extends AnyFlatSpec with Matchers {
 
   "a logout's revocation" should "owe a warning for a failed revoke or an unreadable user, and rethrow anything else" in {
     SessionController.revocationNote(Success(None)) shouldBe None
-    SessionController.revocationNote(Success(Some("u" -> true))) shouldBe None
-    SessionController.revocationNote(Success(Some("u" -> false))).get should include("sessions of u could not be revoked")
+    SessionController.revocationNote(Success(Some(models.UserId("u") -> true))) shouldBe None
+    SessionController.revocationNote(Success(Some(models.UserId("u") -> false))).get should include("sessions of u could not be revoked")
     SessionController.revocationNote(Failure(SignedInUser.LookupFailed(new RuntimeException("db")))).get should include("user unreadable")
     val boom = new IllegalStateException("x")
     the[IllegalStateException] thrownBy SessionController.revocationNote(Failure(boom)) shouldBe boom
@@ -39,7 +41,7 @@ class WebDecisionsSpec extends AnyFlatSpec with Matchers {
   "the read-model pages" should "answer 503, never a smaller page, for what could not be read" in {
     DebugReadModelController.screeningsReply("f1", None).header.status shouldBe 503
     DebugReadModelController.screeningsReply("f1", Some(Nil)).header.status shouldBe 200
-    DebugReadModelController.dumpReply(None, models.Country.all.head, "src", sameOrigin = false, mirror = None).header.status shouldBe 503
+    DebugReadModelController.dumpReply(None, models.Country.all.head, "src")(_ => play.twirl.api.Html("page")).header.status shouldBe 503
   }
 
   "the debug row details" should "answer 404 for no row and 503 for an enrichment log that could not be read" in {
@@ -55,9 +57,9 @@ class WebDecisionsSpec extends AnyFlatSpec with Matchers {
 
   it should "title only the films the names answer for, asking for each unnamed film once" in {
     val cc      = models.Country.all.head.code
-    val unnamed = services.review.DigestItem(cc, "v", "raw", services.review.FilmRef.tmdb(7), None, None, "2026-10-23", "")
-    val asked   = scala.collection.mutable.Buffer.empty[Seq[(Int, String)]]
-    val names   = new FilmNames { def of(films: Seq[(Int, String)]) = { asked += films; Map((7, cc) -> "Seven (1995)") } }
+    val unnamed = services.review.DigestItem(cc, "v", "raw", services.review.FilmRef.tmdb(TmdbId(7)), None, None, "2026-10-23", "")
+    val asked   = scala.collection.mutable.Buffer.empty[Seq[(TmdbId, String)]]
+    val names   = new FilmNames { def of(films: Seq[(TmdbId, String)]) = { asked += films; Map((TmdbId(7), cc) -> "Seven (1995)") } }
     val cards   = new AgentJudgedCards(names)
     cards.nameFilms(Seq(unnamed, unnamed.copy(venue = "w"))).map(_.filmTitle) shouldBe Seq(Some("Seven (1995)"), Some("Seven (1995)"))
     asked.toSeq shouldBe Seq(Seq((7, cc)))
@@ -72,20 +74,20 @@ class WebDecisionsSpec extends AnyFlatSpec with Matchers {
     val (a, b, c) = (cluster("a"), cluster("b"), cluster("c"))
     val selected  = Seq(a, b, c).map(_ -> None)
     val answered  = Set(a.id)
-    val hidden    = ReviewCardsPage.choose(selected, cluster => answered(cluster.id), showAnswered = false, limit = 1)
+    val hidden    = ReviewCardsPage.choose(selected, cluster => answered(cluster.id), showAnswered = AnsweredCards.Hidden, limit = 1)
     hidden.shown.map(_._1) shouldBe Seq(b)
     (hidden.open, hidden.answeredHidden, hidden.answered) shouldBe ((2, 1, 1))
-    val all = ReviewCardsPage.choose(selected, cluster => answered(cluster.id), showAnswered = true, limit = 5)
+    val all = ReviewCardsPage.choose(selected, cluster => answered(cluster.id), showAnswered = AnsweredCards.Shown, limit = 5)
     all.shown.map(_._1) shouldBe Seq(a, b, c)
     (all.open, all.answeredHidden, all.answered) shouldBe ((3, 0, 1))
   }
 
   "a deep-link fallback's note" should "warn, naming the namesake, when one plays in the city, and only inform for an ended run" in {
     val city = models.City.all.head
-    val ended = FilmDeepLinks.fallbackNote(city, "slug='x'", "f1", None)
+    val ended = FilmDeepLinks.fallbackNote(city, "slug='x'", CardId("f1"), None)
     ended.fault shouldBe false
     ended.message shouldBe s"film deep-link to a film with no live ${city.slug} schedule (ended run), served without showtimes: slug='x' filmId=f1"
-    val split = FilmDeepLinks.fallbackNote(city, "slug='x'", "f1", Some("f2"))
+    val split = FilmDeepLinks.fallbackNote(city, "slug='x'", CardId("f1"), Some(CardId("f2")))
     split.fault shouldBe true
     split.message should (include("namesake=f2") and include("filmId=f1") and include("slug='x'"))
   }

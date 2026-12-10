@@ -1,6 +1,6 @@
 package services.tasks
 
-import models.CacheKey
+import models.{CacheKey, ImdbId, TmdbId}
 
 import services.tasktypes.TaskType
 
@@ -27,10 +27,10 @@ class QueueEnrichmentRetriggerSpec extends AnyFlatSpec with Matchers {
   private def fixture = fixtureFor(Country.Poland)
 
   private def drain(queue: InMemoryTaskQueue): Seq[Task] =
-    Iterator.continually(queue.claim("w", 5.minutes, _root_.tools.SpecClock.Pinned.instant())).takeWhile(_.isDefined).flatten.toSeq
+    Iterator.continually(queue.claim(WorkerId("w"), 5.minutes, _root_.tools.SpecClock.Pinned.instant())).takeWhile(_.isDefined).flatten.toSeq
 
   private val filmKey    = CacheKey("Ojczyzna", Some(2026), titleNormalizer)
-  private val resolved = MovieRecord(tmdbId = Some(1437696), imdbId = Some("tt37304295"),
+  private val resolved = MovieRecord(tmdbId = Some(TmdbId(1437696)), imdbId = Some(ImdbId("tt37304295")),
     data = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Fatherland"))))
 
   "QueueEnrichmentRetrigger" should "enqueue exactly the tasks for the given kinds — one per case" in {
@@ -86,5 +86,12 @@ class QueueEnrichmentRetriggerSpec extends AnyFlatSpec with Matchers {
     val resolve = RetriggerEnqueuer.jobOf(RetriggerTask.ResolveImdbId, filmKey, resolved.tmdbId, "Fatherland")
     (resolve.taskType, resolve.staleStamp, EnrichTaskKeys.searchTitleOf(resolve.payload)) shouldBe
       ((TaskType.ResolveImdbId, None, Some("Fatherland")))
+  }
+
+  "QueueEnrichmentRetrigger.notes" should "say what was dropped, then what was enqueued, and nothing for an empty side" in {
+    QueueEnrichmentRetrigger.notes(filmKey, Set(RetriggerKind.ImdbRating), Set(RetriggerKind.FilmwebRating)) shouldBe Seq(
+      "Dropping FilmwebRating retrigger for 'Ojczyzna' — source not enabled in this country",
+      "Merge retrigger for 'Ojczyzna' (2026): ImdbRating")
+    QueueEnrichmentRetrigger.notes(filmKey, Set.empty, Set.empty) shouldBe Nil
   }
 }

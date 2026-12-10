@@ -5,7 +5,6 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Duration, LocalDate}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 import scala.util.matching.Regex
 
 import models.*
@@ -14,6 +13,7 @@ import org.jsoup.nodes.Element
 import services.cinemas.common.{CinemaScraper, ListingLedger, OnlyMovieEventsFilter, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper, SlotsToMovies}
 import services.titles.BbfcCertificate
 import tools.Whitespace.collapsedSpaces
+import tools.TimeValue
 
 /**
  * The BFI's two London venues on its cinemas site — BFI Southbank's four NFT screens and the BFI IMAX at Waterloo
@@ -82,7 +82,10 @@ object BfiCinemasClient {
 
   /** Does another list page follow `pages`: fewer than [[MaxPages]] read, and the last one added a card. */
   def moreCards(pages: Seq[Seq[Card]]): Boolean =
-    pages.size < MaxPages && pages.last.exists(card => !pages.init.exists(_.exists(_.slug == card.slug)))
+    pages.size < MaxPages && (pages match {
+      case earlier :+ last => last.exists(card => !earlier.exists(_.exists(_.slug == card.slug)))
+      case _               => false
+    })
 
   val BaseUrl = "https://cinemas.bfi.org.uk"
 
@@ -101,8 +104,8 @@ object BfiCinemasClient {
   enum Site(val venue: String, val screen: Regex) {
     /** The four NFT screens: "NFT1" until 2026-11, "Screen NFT1" since. */
     case Southbank extends Site("BFI Southbank", """(?:Screen\s+)?(NFT\s*\d+)""".r)
-    /** The one IMAX screen, whose block says "BFI IMAX" on a line of its own. */
-    case Imax extends Site("BFI IMAX, Waterloo", """(BFI IMAX)""".r)
+    /** The one IMAX screen: "BFI IMAX" on a line of its own until 2026-12, only its venue line "BFI IMAX, Waterloo" since. */
+    case Imax extends Site("BFI IMAX, Waterloo", """(BFI IMAX)(?:,\s*Waterloo)?""".r)
   }
 
   /** A guard on the page walk: the site lists five or six pages. */
@@ -136,7 +139,7 @@ object BfiCinemasClient {
         title    = title,
         synopsis = Option(card.selectFirst(".cardContent p")).map(_.text.trim).filter(_.nonEmpty),
         runtime  = Option(card.selectFirst("time[datetime^=PT]"))
-          .flatMap(t => Try(Duration.parse(t.attr("datetime")).toMinutes.toInt).toOption).filter(_ > 0),
+          .flatMap(t => TimeValue.of(Duration.parse(t.attr("datetime")).toMinutes.toInt)).filter(_ > 0),
         year     = Option(card.selectFirst(".workData")).flatMap(yearOf),
         image    = Option(card.selectFirst(".showImage img[src]")).flatMap(ScrapeImages.largestImageUrl).map(original),
         certificate = card.select(".workData img[src^=data:]").asScala.flatMap(i => BbfcBadge.findFirstMatchIn(i.attr("src"))).headOption
@@ -146,7 +149,11 @@ object BfiCinemasClient {
 
   /** The CMS original behind the site's resizing proxy (`/_image?href=<original>&w=1280…`). */
   private def original(src: String): String =
-    ImageProxyHref.findFirstMatchIn(src).flatMap(m => Try(URLDecoder.decode(m.group(1), UTF_8)).toOption).getOrElse(src)
+    ImageProxyHref.findFirstMatchIn(src).flatMap(m => decoded(m.group(1))).getOrElse(src)
+
+  /** `text` percent-decoded; `None` for a malformed escape. */
+  private def decoded(text: String): Option[String] =
+    try Some(URLDecoder.decode(text, UTF_8)) catch { case _: IllegalArgumentException => None }
 
   /** The year the card's information row gives as a span of its own ("1989"). */
   private def yearOf(row: Element): Option[Int] =
@@ -230,8 +237,8 @@ object BfiCinemasClient {
     } yield Slot(card, page.facts, showtime)
 
     SlotsToMovies.fold(slots, _.card.title, _.showtime) { (title, group, showtimes) =>
-      val card  = group.head.card
-      val facts = group.head.facts
+      val card  = group.first.card
+      val facts = group.first.facts
       CinemaMovie(
         movie       = Movie(title, runtimeMinutes = card.runtime, releaseYear = card.year.orElse(facts.year), countries = facts.countries),
         cinema      = cinema,

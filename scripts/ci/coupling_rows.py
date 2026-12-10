@@ -16,6 +16,7 @@ REFS_PATH = "test/resources/coupling-fanout-refs.tsv"
 DISTANCE_SPLIT_TOLERANCE = 2  # hundredths a valid split may raise the distance of a package holding X, a piece, or a use
 DISTANCE_CAP = "distance-cap"  # a frozen distance row's ceiling (THE CEILING): it only falls
 PRESENCE = ("module-edge", "cycle-edge")  # only the pair is held, its weight is information (a cycle edge: none at all)
+PRESENT = 1  # the value `update` writes for a presence row: the pair alone, so the weights of other changes never move it
 VALUED = ("ce", "fanout", "distance", "datafanout", "databag")
 FROZEN = (("fanout", "class", "fan-out"), ("distance", "package", "distance D (hundredths)"),
           ("datafanout", "class", "data fan-out"), ("databag", "type", "data references"))  # only an exemption admits a new fan-out or distance
@@ -160,20 +161,36 @@ def ceilings(rows: Rows) -> Dict[str, int]:
     return {pkg: caps.get(pkg, d + DISTANCE_SPLIT_TOLERANCE) for pkg, d in of_kind(rows, "distance").items()}
 
 
+def row_kind(line: str) -> str:
+    """A `kind<TAB>key<TAB>value` row's kind, "" for any other line."""
+    parts = line.split("\t")
+    return parts[0] if len(parts) == 3 else ""
+
+
+def ceiling_row(pkg: str, distance: int, caps: List[Dict[str, int]]) -> str:
+    """A frozen distance row's ceiling: the least of each side's and the row + DISTANCE_SPLIT_TOLERANCE."""
+    return f"{DISTANCE_CAP}\t{pkg}\t{min([c[pkg] for c in caps if pkg in c] + [distance + DISTANCE_SPLIT_TOLERANCE])}"
+
+
+def held(line: str, kind: str) -> str:
+    """A measured line as the baseline holds it: a presence row (PRESENCE) as its pair alone, at PRESENT."""
+    return "\t".join((kind, line.split("\t")[1], str(PRESENT))) if kind in PRESENCE else line
+
+
 def with_ceilings(measured_text: str, sides: List[Rows]) -> str:
-    """The baseline `update` writes: the measured rows, each frozen distance row followed by its ceiling -- the least of
-    each side's (`sides`: the baselines it replaces) and the row + DISTANCE_SPLIT_TOLERANCE."""
-    measured = parse(measured_text)
+    """The baseline `update` writes: the measured rows -- a presence row (PRESENCE) as its pair alone, at PRESENT: only
+    the pair is held, so a count another change moved is no row to rewrite -- each frozen distance row followed by its
+    ceiling, the least of each side's (`sides`: the baselines it replaces) and the row + DISTANCE_SPLIT_TOLERANCE."""
+    distances = of_kind(parse(measured_text), "distance")
     caps = [ceilings(side) for side in sides]
     out: List[str] = []
     for line in measured_text.splitlines():
-        parts = line.split("\t")
-        if len(parts) == 3 and parts[0] == DISTANCE_CAP:
-            continue
-        out.append(line)
-        if len(parts) == 3 and parts[0] == "distance":
-            pkg, d = parts[1], of_kind(measured, "distance")[parts[1]]
-            out.append(f"{DISTANCE_CAP}\t{pkg}\t{min([c[pkg] for c in caps if pkg in c] + [d + DISTANCE_SPLIT_TOLERANCE])}")
+        kind = row_kind(line)
+        if kind != DISTANCE_CAP:
+            out.append(held(line, kind))
+        if kind == "distance":
+            pkg = line.split("\t")[1]
+            out.append(ceiling_row(pkg, distances[pkg], caps))
     return "\n".join(out) + "\n"
 
 

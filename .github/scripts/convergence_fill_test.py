@@ -46,6 +46,10 @@ if verb == "release view":
 if verb == "release download":
     pattern = flag("--pattern")
     note("downloads", pattern)
+    answers = env.get("STUB_DOWNLOAD_ERRORS", "").splitlines()  # what each download in turn is refused with
+    asked = len(open(os.path.join(root, "downloads")).readlines())
+    if asked <= len(answers):
+        err(answers[asked - 1]); exit(1)
     once = os.path.join(root, "failed-download-once")
     if env.get("STUB_DOWNLOAD_FAILS_ONCE") and not os.path.exists(once):
         open(once, "w").close(); exit(1)
@@ -150,6 +154,25 @@ class ConvergenceFillTest(cli_harness.ToolCase):
         self.assertTrue(os.path.isfile(self.path(f"stage2/{PAGE}")), "and still laid the ones it could")
         done = self.fill("unpack", self.path("stage3"), "fill-us-100-201.tar.zst", STUB_DOWNLOAD_FAILS_ONCE="1")
         self.assertEqual(0, done.code, done.output)
+
+    def test_a_fill_outlasts_a_burst_of_github_5xx(self) -> None:
+        # what GitHub answered Identity model convergence #1875's de leg, in order, over one fill the release held
+        self.seed()
+        burst = ["HTTP 502: Server Error (https://api.github.com/repos/o/r/releases/assets/8)", "release not found",
+                 "HTTP 503: 503 Service Unavailable (https://api.github.com/repos/o/r/releases/assets/8)",
+                 "release not found",
+                 "HTTP 504: We couldn't respond to your request in time. (https://api.github.com/repos/o/r/releases)",
+                 'non-200 OK status code: 502 Bad Gateway body: "<html>"']
+        done = self.fill("unpack", self.path("stage"), "fill-us-100-201.tar.zst", STUB_DOWNLOAD_ERRORS="\n".join(burst))
+        self.assertEqual(0, done.code, done.output)
+        self.assertEqual("toy story 5\n", self.read(f"stage/{PAGE}"))
+
+    def test_an_outage_ends_a_fill_after_a_bounded_number_of_asks(self) -> None:
+        # three turns of five: ~5 minutes of waits, inside the 900 s convergence-setup gives the whole tree restore
+        self.seed()
+        done = self.fill("unpack", self.path("stage"), "fill-us-100-201.tar.zst",
+                         STUB_DOWNLOAD_ERRORS="\n".join(["release not found"] * 99))
+        self.assertEqual((1, 15), (done.code, len(self.lines("downloads"))), done.output)
 
     def test_gaps(self) -> None:
         self.seed()

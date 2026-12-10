@@ -2,6 +2,7 @@ package clients.tools
 
 import models._
 import tools.RealHttpFetch
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.SavoyClient
 
 /** Measure the live Savoy Systems venues read from a booking-only box office's root page
@@ -10,7 +11,7 @@ import services.cinemas.uk.SavoyClient
  *  test/resources/fixtures/savoy/: the `WhatsOn` pages of Phoenix East Finchley and Savoy Corby
  *  and the box offices of Ilkley Cinema, the Phoenix Leicester, Wetherby Film Theatre and Theatr Gwaun. Pass
  *  venue names to run only those. */
-object WriteSavoy {
+object WriteSavoy extends VenueMeasure.Program {
   /** Full venue sites, the programme in the `WhatsOn` page's literal. */
   private val WhatsOnSites: Seq[(String, Cinema)] = Seq(
     "https://www.phoenixcinema.co.uk/PhoenixCinemaLondon.dll/" -> UkRoster("PhoenixCinemaEastFinchley"),
@@ -48,8 +49,7 @@ object WriteSavoy {
 
   val commandLine: _root_.tools.CommandLine = VenueMeasure.commandLine("WriteSavoy", "Measures the live Savoy Systems venues, by cinema name.")
 
-  def runOf(arguments: _root_.tools.CommandLine.Arguments): VenueMeasure.Run =
-    VenueMeasure.runOf(arguments, (WhatsOnSites ++ BoxOffices).map(_._2.displayName))
+  protected def known: Seq[String] = (WhatsOnSites ++ BoxOffices).map(_._2.displayName)
 
   def main(args: Array[String]): Unit = {
     val run    = runOf(commandLine.parseOrExit(args))
@@ -69,8 +69,5 @@ object WriteSavoy {
   private def measure(cinema: Cinema, client: SavoyClient): Unit =
     scala.util.Try(client.fetch()).fold(
       e => println(s"MEASURE\t${cinema.displayName}\tFAILED ${e.getMessage}"),
-      movies => {
-        val times = movies.flatMap(_.showtimes)
-        println(s"MEASURE\t${cinema.displayName}\t${movies.size}\t${times.size}\t${times.map(_.dateTime.toLocalDate).maxOption.getOrElse("")}")
-      })
+      movies => println(s"MEASURE\t${cinema.displayName}\t${VenueMeasure.totals(movies)}"))
 }

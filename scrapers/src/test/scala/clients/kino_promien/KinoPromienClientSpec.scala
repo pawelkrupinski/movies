@@ -2,9 +2,10 @@ package clients.kino_promien
 
 import models.KinoPromien
 import org.scalatest.OptionValues
-import clients.tools.FakeHttpFetch
+import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoPromienClient
 
 import java.time.{LocalDate, LocalDateTime}
@@ -37,5 +38,15 @@ class KinoPromienClientSpec extends AnyFlatSpec with Matchers with OptionValues 
     // Michael's only listed dates are 12 + 14–15 czerwca, all before 2026-06-16,
     // so it carries no upcoming screening and falls out of the list.
     movies.exists(_.movie.title == "Michael") shouldBe false
+  }
+
+  it should "report a detail page that failed, so the listing is incomplete rather than its film silently gone" in {
+    val recorded = new FakeHttpFetch("kino-promien")
+    val failing  = new ScriptedByUrlHttpFetch(url =>
+      if (url.contains("/movie/toy-story-5")) throw new java.io.IOException("detail down") else recorded.get(url))
+    val (listed, reads) = services.cinemas.common.ListingReads.during(new KinoPromienClient(failing, today = today).fetch())
+    listed.exists(_.movie.title == "Toy Story 5") shouldBe false
+    listed should not be empty
+    reads.complete shouldBe false
   }
 }

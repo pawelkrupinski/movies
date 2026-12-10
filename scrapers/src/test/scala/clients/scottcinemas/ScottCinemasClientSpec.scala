@@ -8,6 +8,7 @@ import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{DetailFetchOutcome, FilmDetail, ScrapeHorizon}
 import services.cinemas.uk.{ScottCinemasClient, ScottCinemasParser, ScottFilmPage}
 

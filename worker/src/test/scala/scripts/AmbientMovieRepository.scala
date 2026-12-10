@@ -29,8 +29,8 @@ object AmbientMovieRepository {
       MovieStoreSources(
         database,
         clock,
-        screenings = Some(new MongoScreeningsRepository(database, clock = clock, stopwatch = _root_.tools.Stopwatch.System)),
-        slots = Some(new MongoSlotsRepository(database, clock = clock, stopwatch = _root_.tools.Stopwatch.System)),
+        screenings = Some(new MongoScreeningsRepository(database, stopwatch = _root_.tools.Stopwatch.System)),
+        slots = Some(new MongoSlotsRepository(database, stopwatch = _root_.tools.Stopwatch.System)),
         normalizer = normalizer,
         stopwatch = _root_.tools.Stopwatch.System),
       tuning = MovieStoreTuning(onClose = onClose))

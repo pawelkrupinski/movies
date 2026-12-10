@@ -1,6 +1,6 @@
 package services.movies
 
-import models.Source
+import models.{ImdbId, Source, TmdbId, WikidataId}
 import org.bson.conversions.Bson
 import org.mongodb.scala.bson.BsonDateTime
 import org.mongodb.scala.model.Updates
@@ -21,16 +21,16 @@ private[movies] object MovieUpdates {
       case FieldUpdate.Unset    => atoms += Updates.unset(field)
       case FieldUpdate.SetTo(v) => atoms += Updates.set(field, toBson(v))
     }
-    scalar("imdbId",            p.imdbId,            (s: String) => new org.mongodb.scala.bson.BsonString(s))
+    scalar("imdbId",            p.imdbId,            (id: ImdbId) => new org.mongodb.scala.bson.BsonString(id.value))
     scalar("imdbRating",        p.imdbRating,        (d: Double) => new org.mongodb.scala.bson.BsonDouble(d))
     scalar("metascore",         p.metascore,         (i: Int)    => new org.mongodb.scala.bson.BsonInt32(i))
     scalar("filmwebUrl",        p.filmwebUrl,        (s: String) => new org.mongodb.scala.bson.BsonString(s))
     scalar("filmwebRating",     p.filmwebRating,     (d: Double) => new org.mongodb.scala.bson.BsonDouble(d))
     scalar("rottenTomatoes",    p.rottenTomatoes,    (i: Int)    => new org.mongodb.scala.bson.BsonInt32(i))
-    scalar("tmdbId",            p.tmdbId,            (i: Int)    => new org.mongodb.scala.bson.BsonInt32(i))
+    scalar("tmdbId",            p.tmdbId,            (id: TmdbId) => new org.mongodb.scala.bson.BsonInt32(id.value))
     scalar("tmdbBasis",         p.tmdbBasis,         (s: String) => new org.mongodb.scala.bson.BsonString(s))
     scalar("tmdbProvisional",   p.tmdbProvisional,   (b: Boolean) => org.mongodb.scala.bson.BsonBoolean(b))
-    scalar("wikidataId",        p.wikidataId,        (s: String) => new org.mongodb.scala.bson.BsonString(s))
+    scalar("wikidataId",        p.wikidataId,        (id: WikidataId) => new org.mongodb.scala.bson.BsonString(id.value))
     scalar("metacriticUrl",     p.metacriticUrl,     (s: String) => new org.mongodb.scala.bson.BsonString(s))
     scalar("rottenTomatoesUrl", p.rottenTomatoesUrl, (s: String) => new org.mongodb.scala.bson.BsonString(s))
     scalar("searchTitle",       p.searchTitle,       (s: String) => new org.mongodb.scala.bson.BsonString(s))

@@ -1,6 +1,6 @@
 package controllers
 
-import models.{Helios, MovieRecord, SourceData}
+import models.{Helios, ImdbId, MovieRecord, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsValue, Json}
@@ -16,7 +16,7 @@ import play.api.test.Helpers._
 class ApiRatingPendingSpec extends AnyFlatSpec with Matchers {
 
   private val pendingRecord =
-    MovieRecord(imdbId = Some("tt7654321"), filmwebUrl = Some("https://www.filmweb.pl/film/Przepis+na+swieta-2026-1"))
+    MovieRecord(imdbId = Some(ImdbId("tt7654321")), filmwebUrl = Some("https://www.filmweb.pl/film/Przepis+na+swieta-2026-1"))
 
   private def bodyOf(record: MovieRecord): String = {
     val showtime = models.Showtime(TestCityControllers.now.plusHours(2), None, None, Nil)

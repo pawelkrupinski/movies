@@ -50,7 +50,7 @@ class MongoMovieRepository(
   override def hasSlots:       Boolean = slots.isDefined
 
   /** The film's slots at `cinemas`, read from those venues alone — see [[MovieSideStitch.readVenues]]. */
-  private[movies] def readVenues(filmId: String, cinemas: Set[models.Cinema]): Option[VenueSlots] = reads.readVenues(filmId, cinemas)
+  private[movies] def readVenues(filmId: FilmId, cinemas: Set[models.Cinema]): Option[VenueSlots] = reads.readVenues(filmId, cinemas)
 
   def enabled: Boolean = reads.enabled
 

@@ -45,7 +45,7 @@ class NoDecisionKeyedByMutableIdSpec extends AnyFlatSpec with Matchers {
 
   /** Key types that are content by construction: what they name cannot change under them. */
   private val ContentKeys = Set("Question", "PosterQuestion", "CandidateQuery", "Dependency", "ResolverDecision",
-    "MeasuredListing.TitleInputs", "(MeasuredListing.TitleInputs, Int)")
+    "MeasuredListing.TitleInputs", "(MeasuredListing.TitleInputs, TmdbId)")
 
   /** Key types that name a listing or a cluster: what they name moves under them. */
   private val IdKey = """\b(?:ListingKey|ClusterId|NodeKey)\b""".r
@@ -247,6 +247,7 @@ class NoDecisionKeyedByMutableIdSpec extends AnyFlatSpec with Matchers {
         |    if (local.isEmpty) { val scratch = mutable.Set.empty[Int] }
         |  }
         |  private val byVenue = scala.collection.mutable.LongMap.empty[Int]
+        |  private val byFilm = LiveCorpus.FilmMap.empty[Set[Int]]
         |}
         |object Stage {
         |  final class Pass(v: Long, f: Int => Int = _ + 1) extends Base(v) with Seen {
@@ -255,7 +256,7 @@ class NoDecisionKeyedByMutableIdSpec extends AnyFlatSpec with Matchers {
         |}""".stripMargin
     StatefulFieldScan.fieldsIn("S.scala", src).map(f => (f.name, f.key, f.value)) shouldBe Seq(
       ("waiting", "String", "Stage.Waiting"), ("keyed", "ResolverDecision", "String"), ("held", "String", "StoredVerdict"),
-      ("awaiting", "Question", "Question"), ("inner", "String", "String"), ("byVenue", "Long", "Int"), ("seen", "String", "String"))
+      ("awaiting", "Question", "Question"), ("inner", "String", "String"), ("byVenue", "Long", "Int"), ("byFilm", "TmdbId", "Set[Int]"), ("seen", "String", "String"))
   }
 
   "every map, set or Memo the identity code keeps" should "be reviewed: what makes its key, or its value, safe from a moved id" in {

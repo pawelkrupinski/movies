@@ -1,10 +1,7 @@
 package tools
 
-import java.net.{URI, URLDecoder}
+import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
-import java.util.Locale
-
-import scala.util.Try
 
 /** The name a poster's origin is counted under on /metrics (`poster_host`): its REGISTRABLE domain.
  *
@@ -29,7 +26,7 @@ object PosterHost {
   private def unwrapProxy(url: String): String =
     if (!url.contains(PosterProxy.ProxyHost)) url
     else
-      Try(new URI(url)).toOption
+      UrlHost.parsed(url)
         .filter(u => Option(u.getHost).exists(_.equalsIgnoreCase(PosterProxy.ProxyHost)))
         .flatMap(u => Option(u.getRawQuery))
         .flatMap(_.split('&').collectFirst { case p if p.startsWith("url=") => p.drop(4) })
@@ -40,14 +37,12 @@ object PosterHost {
   private def host(url: String): Option[String] =
     if (!(url.startsWith("http://") || url.startsWith("https://"))) None
     else
-      Try(new URI(url)).toOption.flatMap(u => Option(u.getHost))
-        .map(_.toLowerCase(Locale.ROOT))
-        .filter(_.contains('.'))
+      UrlHost.of(url).filter(_.contains('.'))
 
   private def registrable(host: String): String = {
     val labels = host.split('.')
     val keep =
-      if (labels.length >= 3 && labels.last.length == 2 && SecondLevel.contains(labels(labels.length - 2))) 3
+      if (labels.length >= 3 && labels.lastOption.exists(_.length == 2) && SecondLevel.contains(labels(labels.length - 2))) 3
       else 2
     labels.takeRight(keep).mkString(".")
   }

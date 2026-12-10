@@ -1,5 +1,6 @@
 package services.enrichment
 
+import models.ImdbId
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
@@ -28,8 +29,8 @@ class ImdbClient(http: HttpFetch) {
    *  CDN block, a throttle, a server error, a timeout — throws, because the
    *  caller must be able to tell "no rating" from "we never found out": see
    *  [[tools.ReadOutcome]] and the 2026-07-30 IMDb outage it documents. */
-  def lookup(imdbId: String): Option[Double] =
-    graphQl(askingId(RatingQuery, imdbId)).flatMap(ratingOf)
+  def lookup(imdbId: ImdbId): Option[Double] =
+    graphQl(askingId(RatingQuery, imdbId.value)).flatMap(ratingOf)
 
   /** POST one GraphQL query and return its response. `None` when IMDb answered that it
    *  has no such title (a 404, or `data.title` null); a response that is not GraphQL's
@@ -78,8 +79,8 @@ class ImdbClient(http: HttpFetch) {
    *  English plot used to win the merged-synopsis "longest wins" rule on
    *  rows where the cinema-side synopsis was short or missing, producing
    *  inappropriate English blurbs for Polish films. */
-  def details(imdbId: String): Option[ImdbClient.Details] =
-    graphQl(askingId(DetailsQuery, imdbId)).map(detailsOf)
+  def details(imdbId: ImdbId): Option[ImdbClient.Details] =
+    graphQl(askingId(DetailsQuery, imdbId.value)).map(detailsOf)
 
   def parseDetails(body: String): ImdbClient.Details = detailsOf(Json.parse(body))
 
@@ -131,9 +132,9 @@ class ImdbClient(http: HttpFetch) {
    *  The `directors` overload adds a last-resort: when neither the title-match
    *  nor the year-corroborated foreign-title path fires, all movie candidates
    *  are checked for a director overlap via `disambiguateByDirector`. */
-  def findId(title: String, year: Option[Int]): Option[String] = findId(title, year, Set.empty)
+  def findId(title: String, year: Option[Int]): Option[ImdbId] = findId(title, year, Set.empty)
 
-  def findId(title: String, year: Option[Int], directors: Set[String]): Option[String] =
+  def findId(title: String, year: Option[Int], directors: Set[String]): Option[ImdbId] =
     if (title.trim.isEmpty) None
     else suggestions(title).flatMap(js => bestSuggestion(js, title, year).orElse(disambiguateByDirector(js, directors)))
 
@@ -144,7 +145,7 @@ class ImdbClient(http: HttpFetch) {
    *  resolver's candidate path (`TmdbIdentityLookups`), which weighs each on the listing's facts. Empty for a
    *  blank title or a query IMDb does not know; a failed read throws, as `http` threw it, and so does a body
    *  that is not JSON — it is no answer, and an empty list here is stored as one. */
-  def suggestedIds(title: String): Seq[String] =
+  def suggestedIds(title: String): Seq[ImdbId] =
     if (title.trim.isEmpty) Nil
     else suggestions(title).toSeq.flatMap(js => ImdbClient.suggested(movieSuggestions(js)))
 
@@ -158,11 +159,11 @@ class ImdbClient(http: HttpFetch) {
 
   /** Every title IMDb lists `imdbId` under: its title, its original and its AKAs, in IMDb's order. Empty for a
    *  title IMDb does not have; a failed read throws. */
-  def titlesOf(imdbId: String): Seq[String] = graphQl(titlesQueryBody(imdbId)).fold(Seq.empty[String])(titlesIn)
+  def titlesOf(imdbId: ImdbId): Seq[String] = graphQl(titlesQueryBody(imdbId)).fold(Seq.empty[String])(titlesIn)
 
   /** IMDb's record of `imdbId` as the identity measures read it ([[identityRecordIn]]); `None` when IMDb has no such
    *  title; a failed read throws. */
-  def identityRecord(imdbId: String): Option[services.identity.measures.Film] =
+  def identityRecord(imdbId: ImdbId): Option[services.identity.measures.Film] =
     graphQl(ImdbClient.identityRecordBody(imdbId)).flatMap(ImdbClient.identityRecordIn)
 
   /** The suggestion endpoint's answer for `title`: an object carrying its `d` array
@@ -185,7 +186,7 @@ class ImdbClient(http: HttpFetch) {
    *  Returns None when 0 or multiple candidates match — never guesses.
    *  Requires director data on the IMDb side; skips candidates with empty director
    *  lists so an undocumented entry doesn't accidentally match. */
-  private def disambiguateByDirector(js: JsValue, directors: Set[String]): Option[String] =
+  private def disambiguateByDirector(js: JsValue, directors: Set[String]): Option[ImdbId] =
     if (directors.isEmpty) None
     else ImdbClient.soleDirectorMatch(suggested(movieSuggestions(js)).map(id => id -> details(id)), directors)
 
@@ -193,10 +194,10 @@ class ImdbClient(http: HttpFetch) {
    *  Public for testability — the parsing has enough corner cases (non-tt
    *  ids, video games sharing the title, missing optional fields) that we
    *  want fixture-driven assertions independent of HTTP. */
-  def parseSuggestions(body: String, title: String, year: Option[Int]): Option[String] =
+  def parseSuggestions(body: String, title: String, year: Option[Int]): Option[ImdbId] =
     bestSuggestion(Json.parse(body), title, year)
 
-  private def bestSuggestion(js: JsValue, title: String, year: Option[Int]): Option[String] = {
+  private def bestSuggestion(js: JsValue, title: String, year: Option[Int]): Option[ImdbId] = {
     val movies       = movieSuggestions(js)
     val titleMatches = ImdbClient.titleMatches(movies, title)
     val ranked = titleMatches.sortBy { s =>
@@ -223,8 +224,10 @@ class ImdbClient(http: HttpFetch) {
     // dated yet still binds, as before.
     val exact =
       if (year.isDefined) ranked.headOption.filter(s => ImdbClient.yearAgrees(s.year, year)).map(_.id)
-      else if (titleMatches.sizeIs == 1 && movies.headOption.contains(titleMatches.head)) titleMatches.headOption.map(_.id)
-      else None
+      else titleMatches match {
+        case Seq(only) if movies.headOption.contains(only) => Some(only.id)
+        case _                                             => None
+      }
     // Foreign-title fallback: when nothing matches the local title, accept
     // IMDb's #1 suggestion only if it is a movie and its year corroborates the one TMDB
     // gave us. That pair of signals (query relevance + exact year) is enough
@@ -252,7 +255,7 @@ object ImdbClient {
 
   /** The one candidate whose details name one of `directors`; none when 0 or several do. A candidate with no details,
    *  or with no director on IMDb's side, is no evidence and never matches. */
-  private[enrichment] def soleDirectorMatch(read: Seq[(String, Option[Details])], directors: Set[String]): Option[String] =
+  private[enrichment] def soleDirectorMatch(read: Seq[(ImdbId, Option[Details])], directors: Set[String]): Option[ImdbId] =
     read.collect { case (id, Some(d)) if d.director.exists(dir => directors.exists(SamePerson(dir, _))) => id } match {
       case Seq(only) => Some(only)
       case _         => None
@@ -294,17 +297,17 @@ object ImdbClient {
 
   /** The GraphQL query [[ImdbClient.titlesOf]] asks: a title's own, original and alternative titles. */
   private val TitlesQuery = "query Titles($id:ID!){title(id:$id){titleText{text} originalTitleText{text} akas(first:100){edges{node{text}}}}}"
-  def titlesQueryBody(imdbId: String): String = askingId(TitlesQuery, imdbId)
+  def titlesQueryBody(imdbId: ImdbId): String = askingId(TitlesQuery, imdbId.value)
   /** The IMDb id a [[titlesQueryBody]] asks about; `None` for any other body. */
-  def titlesQueryId(body: String): Option[String] = idAsked(TitlesQuery, body)
+  def titlesQueryId(body: String): Option[ImdbId] = idAsked(TitlesQuery, body).map(ImdbId(_))
   /** The GraphQL query [[identityRecord]] asks: what the identity measures read of a title — its titles in every
    *  language, year, running time, directors and countries (ISO codes) — in one round-trip. */
   private val IdentityRecordQuery = "query IdentityRecord($id:ID!){title(id:$id){titleText{text} originalTitleText{text} " +
     "releaseYear{year} runtime{seconds} countriesOfOrigin{countries{id}} principalCredits{category{id} credits{name{nameText{text}}}} " +
     "akas(first:100){edges{node{text}}}}}"
-  def identityRecordBody(imdbId: String): String = askingId(IdentityRecordQuery, imdbId)
+  def identityRecordBody(imdbId: ImdbId): String = askingId(IdentityRecordQuery, imdbId.value)
   /** The IMDb id an [[identityRecordBody]] asks about; `None` for any other body. */
-  def identityRecordId(body: String): Option[String] = idAsked(IdentityRecordQuery, body)
+  def identityRecordId(body: String): Option[ImdbId] = idAsked(IdentityRecordQuery, body).map(ImdbId(_))
   /** An [[IdentityRecordQuery]] answer as the identity measures read a film; `None` when IMDb has no such title. Its
    *  directors and countries are unknown, not "none", when the answer carries no credits or countries at all. */
   def identityRecordIn(js: JsValue): Option[services.identity.measures.Film] = {
@@ -338,7 +341,7 @@ object ImdbClient {
    *  any language: the one it displays (`l`), or else one of the titles `titlesOf` reads for it — compared as the
    *  resolver keys titles (`IdentityMeasures.key`: case, accents and punctuation aside, so "Kuźma" is "Kuzma").
    *  `None` while a suggestion's titles are unknown. ONE reading for the live lookups and the store's. */
-  def titled(title: String, movies: Seq[Suggestion], titlesOf: String => Option[Seq[String]]): Option[Seq[String]] = {
+  def titled(title: String, movies: Seq[Suggestion], titlesOf: ImdbId => Option[Seq[String]]): Option[Seq[ImdbId]] = {
     val wanted = services.identity.measures.IdentityMeasures.key(title)
     val first  = movies.distinctBy(_.id).take(SuggestedMovies)
     val named  = first.map { s =>
@@ -375,7 +378,7 @@ object ImdbClient {
         for {
           id  <- (entry \ "id").asOpt[String] if id.startsWith("tt")
           qid <- (entry \ "qid").asOpt[String] if qid == "movie"
-        } yield Suggestion(id, (entry \ "l").asOpt[String].map(TitleMatch.deburredFold), (entry \ "y").asOpt[Int], (entry \ "rank").asOpt[Int].getOrElse(Int.MaxValue))
+        } yield Suggestion(ImdbId(id), (entry \ "l").asOpt[String].map(TitleMatch.deburredFold), (entry \ "y").asOpt[Int], (entry \ "rank").asOpt[Int].getOrElse(Int.MaxValue))
       }
 
   /** The `movies` IMDb titles `title` itself. Deburred on both sides: IMDb stores titles in ASCII
@@ -399,7 +402,7 @@ object ImdbClient {
   /** One parsed suggestion-endpoint movie row: tt-id plus the fields the
    *  matcher ranks on (lowercased display title, release year, popularity
    *  rank). */
-  private[services] final case class Suggestion(id: String, title: Option[String], year: Option[Int], rank: Int)
+  private[services] final case class Suggestion(id: ImdbId, title: Option[String], year: Option[Int], rank: Int)
   /** What one suggestion request answers: its movies, and the names of the people it suggests known for directing. */
   private[services] final case class Suggested(movies: Seq[Suggestion], directors: Seq[String])
   /** A suggestion answer's movies and directors. */
@@ -424,7 +427,7 @@ object ImdbClient {
   /** How many of IMDb's movie suggestions the identity resolver follows — the old pipeline's director rung read as many. */
   val SuggestedMovies = 5
   /** The ids of IMDb's first [[SuggestedMovies]] movie suggestions, in its order. */
-  private[services] def suggested(movies: Seq[Suggestion]): Seq[String] = movies.map(_.id).distinct.take(SuggestedMovies)
+  private[services] def suggested(movies: Seq[Suggestion]): Seq[ImdbId] = movies.map(_.id).distinct.take(SuggestedMovies)
 
   /** Full IMDb record consumed by the IMDb enrichment stage: rating plus the
    *  content fields that fill `SourceData(Imdb)` (synopsis, director, cast,

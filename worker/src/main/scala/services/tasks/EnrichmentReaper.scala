@@ -77,8 +77,8 @@ class EnrichmentReaper(
     val enqueued = Enqueued.upTo(maxEnqueuePerTick.value, cache.entries.iterator) { case ((key, record), room) =>
       enqueuer.enqueueDueFor(key, record, now, room)
     }
-    if (enqueued.added > 0) logger.info(s"EnrichmentReaper enqueued ${enqueued.added} due rating-refresh task(s).")
-    if (enqueued.failed > 0) logger.warn(s"EnrichmentReaper: ${enqueued.failed} rating-refresh enqueue(s) failed this tick.")
+    enqueued.addedNote(n => s"EnrichmentReaper enqueued $n due rating-refresh task(s).").foreach(note => logger.info(note))
+    enqueued.failedNote(n => s"EnrichmentReaper: $n rating-refresh enqueue(s) failed this tick.").foreach(note => logger.warn(note))
     enqueued
   }
 }

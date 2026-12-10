@@ -5,8 +5,9 @@ import org.scalatest.OptionValues
 import clients.tools.{FakeHttpFetch, ScriptedByUrlHttpFetch}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.SourceUrlResolution
-import services.cinemas.pl.FilmwebShowtimesClient
+import services.cinemas.pl.{FilmwebCinemaId, FilmwebShowtimesClient}
 
 import java.time.{LocalDate, LocalDateTime}
 
@@ -25,7 +26,7 @@ class FilmwebShowtimesClientSpec extends AnyFlatSpec with Matchers with OptionVa
 
   private val captureDate = LocalDate.of(2026, 6, 7)
   private val http        = new FakeHttpFetch("filmweb-showtimes")
-  private val client      = new FilmwebShowtimesClient(http, 633, Multikino)
+  private val client      = new FilmwebShowtimesClient(http, FilmwebCinemaId(633), Multikino)
   // Every case only reads the parsed result, so the fixture is replayed once per suite.
   private lazy val fetched = client.fetch()
 
@@ -99,14 +100,14 @@ class FilmwebShowtimesClientSpec extends AnyFlatSpec with Matchers with OptionVa
 
   "FilmwebShowtimesClient with a failing title/info page" should "keep the listing complete when the seance names the film itself" in {
     val (movies, reads) = services.cinemas.common.ListingReads.during(
-      new FilmwebShowtimesClient(withFailingInfo(titled = true), 633, Multikino).fetch())
+      new FilmwebShowtimesClient(withFailingInfo(titled = true), FilmwebCinemaId(633), Multikino).fetch())
     movies.map(_.movie.title) should contain ("Kosmiczny mecz")
     reads.complete shouldBe true
   }
 
   it should "leave the listing incomplete when the film it drops had no title of its own" in {
     val (movies, reads) = services.cinemas.common.ListingReads.during(
-      new FilmwebShowtimesClient(withFailingInfo(titled = false), 633, Multikino).fetch())
+      new FilmwebShowtimesClient(withFailingInfo(titled = false), FilmwebCinemaId(633), Multikino).fetch())
     movies.flatMap(_.externalIds.get("filmweb")) should not contain "582"
     reads.complete shouldBe false
   }
@@ -122,7 +123,7 @@ class FilmwebShowtimesClientSpec extends AnyFlatSpec with Matchers with OptionVa
 
   "canonicalSourceUrl" should "build Filmweb's exact canonical URL (encoded city/name + id)" in {
     // Matches the live page byte-for-byte (ń→%C5%84, space→+).
-    FilmwebShowtimesClient.canonicalSourceUrl("Gdyńskie Centrum Filmowe", "Gdynia", 1904) shouldBe
+    FilmwebShowtimesClient.canonicalSourceUrl("Gdyńskie Centrum Filmowe", "Gdynia", FilmwebCinemaId(1904)) shouldBe
       "https://www.filmweb.pl/showtimes/Gdynia/Gdy%C5%84skie+Centrum+Filmowe-1904"
   }
 
@@ -134,13 +135,13 @@ class FilmwebShowtimesClientSpec extends AnyFlatSpec with Matchers with OptionVa
 
   it should "yield None (keeping the /cinema/-<id> fallback) when /info fails" in {
     // cinemaId 4242 has no recorded /info fixture → the fetch throws → tolerant None.
-    val noInfo = new FilmwebShowtimesClient(http, 4242, KinoTatry)
+    val noInfo = new FilmwebShowtimesClient(http, FilmwebCinemaId(4242), KinoTatry)
     noInfo.resolveSourceUrl() shouldBe None
   }
 
   "SourceUrlResolution" should "map each resolvable venue to its canonical link, dropping failures" in {
-    val ok   = new FilmwebShowtimesClient(http, 633, Multikino)
-    val fail = new FilmwebShowtimesClient(http, 4242, KinoTatry)
+    val ok   = new FilmwebShowtimesClient(http, FilmwebCinemaId(633), Multikino)
+    val fail = new FilmwebShowtimesClient(http, FilmwebCinemaId(4242), KinoTatry)
     val urls = new SourceUrlResolution(scala.concurrent.ExecutionContext.parasitic).resolveAll(Seq(ok, fail))
     urls("Multikino Stary Browar") shouldBe "https://www.filmweb.pl/showtimes/Pozna%C5%84/Multikino+Stary+Browar-633"
     urls.keySet should not contain "Kino Tatry"

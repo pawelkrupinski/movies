@@ -1,5 +1,6 @@
 package services.sharecards
 
+import models.CitySlug
 import services.tasks.{HandlerOutcome, Task, TaskHandler}
 import services.tasktypes.TaskType
 
@@ -8,7 +9,7 @@ import services.tasktypes.TaskType
 class RenderCityCardHandler(service: CityCardService, maxAttempts: Int = 3) extends TaskHandler {
   val taskType: TaskType = TaskType.RenderCityCard
   def handle(task: Task): HandlerOutcome =
-    RenderCityCardHandler.outcomeOf(task.payload.get(CityCardService.CityKey).flatMap(service.renderIfDue), task.attempts, maxAttempts)
+    RenderCityCardHandler.outcomeOf(task.payload.get(CityCardService.CityKey).map(CitySlug(_)).flatMap(service.renderIfDue), task.attempts, maxAttempts)
 }
 
 object RenderCityCardHandler {

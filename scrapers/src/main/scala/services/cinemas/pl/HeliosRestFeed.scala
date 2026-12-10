@@ -5,14 +5,14 @@ import java.time.LocalDate
 import scala.concurrent.duration.*
 import scala.util.Try
 
-import services.cinemas.common.{ListingLedger, ListingPages, ScrapeHorizon}
+import services.cinemas.common.{ListingLedger, ListingPages, ScrapeHorizon, SiteFilmId, SiteScreenId}
 import services.cinemas.pl.HeliosRest.*
 import tools.{HttpFetch, HttpRead}
 
 /** One Helios venue's REST read ([[HeliosRest]]): its screenings and event screenings over the scrape horizon, then
  *  the film bodies and screen names they name. `detailFetch` carries the per-film and per-screen bodies (the
  *  composition root shares one caching fetch across every Helios location); the volatile listings stay on `http`. */
-final class HeliosRestFeed(http: HttpFetch, detailFetch: HttpFetch, sourceId: String) {
+final class HeliosRestFeed(http: HttpFetch, detailFetch: HttpFetch, sourceId: HeliosSourceId) {
 
   def read(from: LocalDate)(using ListingLedger): RestData = {
     val windows         = HeliosRestFeed.windows(from)
@@ -55,7 +55,7 @@ final class HeliosRestFeed(http: HttpFetch, detailFetch: HttpFetch, sourceId: St
   // leaves the listing incomplete. The film an event names only describes the event the
   // repertoire page already lists: one that fails costs its details, never a row, and leaves
   // the listing complete.
-  private def movieDetails(regular: Map[String, ApiScreening], events: Map[String, ApiScreening])(using ListingLedger): Map[String, ApiMovieInfo] = {
+  private def movieDetails(regular: Map[String, ApiScreening], events: Map[String, ApiScreening])(using ListingLedger): Map[SiteFilmId, ApiMovieInfo] = {
     val filmIds         = filmIdsOf(regular)
     val movieBodies     = ListingPages.readMore("helios-movies", filmIds, movieUrl, timeout = 1.minute)(HttpRead.page(detailFetch, _)).toMap
     val eventFilmBodies = enrichment("helios-event-films", filmIdsOf(events).filterNot(filmIds.contains), movieUrl)
@@ -63,19 +63,19 @@ final class HeliosRestFeed(http: HttpFetch, detailFetch: HttpFetch, sourceId: St
   }
 
   // A screen body only names a showtime's room: one that fails drops nothing, and must not keep the venue from pruning.
-  private def screenNames(screeningsById: Map[String, ApiScreening]): Map[String, String] =
+  private def screenNames(screeningsById: Map[String, ApiScreening]): Map[SiteScreenId, String] =
     enrichment("helios-screens", screeningsById.values.map(_.screenId).toSeq.distinct,
       id => s"${HeliosRestFeed.ApiBase}/cinema/$sourceId/screen/$id")
       .flatMap { case (id, body) => parseScreenName(body).map(id -> _) }
 
-  private def enrichment(label: String, ids: Seq[String], url: String => String): Map[String, String] =
+  private def enrichment[Id](label: String, ids: Seq[Id], url: Id => String): Map[Id, String] =
     ListingPages.readEnrichment(label, ids, url, timeout = 1.minute)(HttpRead.page(detailFetch, _))
       .flatMap { case (id, attempt) => attempt.toOption.map(id -> _) }.toMap
 
-  private def filmIdsOf(screenings: Map[String, ApiScreening]): Seq[String] =
-    screenings.values.map(_.movieId).filter(_.nonEmpty).toSeq.distinct
+  private def filmIdsOf(screenings: Map[String, ApiScreening]): Seq[SiteFilmId] =
+    screenings.values.flatMap(_.movieId).toSeq.distinct
 
-  private def movieUrl(id: String): String = s"${HeliosRestFeed.ApiBase}/movie/$id"
+  private def movieUrl(id: SiteFilmId): String = s"${HeliosRestFeed.ApiBase}/movie/$id"
 }
 
 object HeliosRestFeed {

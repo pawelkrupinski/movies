@@ -20,6 +20,7 @@ as is any cancelled run under --no-follow.
 from __future__ import annotations
 
 import argparse
+import enum
 import json
 import os
 import re
@@ -99,8 +100,15 @@ def whole_run(raw) -> Run | None:
     return Run(raw)
 
 
+class Ancestry(enum.Enum):
+    """Whether one commit is another or a descendant of it."""
+    DESCENDS = "descends"
+    DIVERGES = "diverges"
+    UNKNOWN = "unknown"  # a commit this checkout lacks, GitHub unreachable: asked again, never taken for no
+
+
 class GitHub:
-    """The reads, each None when unreadable. `ancestry(a, b)`: is b a or a descendant of it (None: could not tell)."""
+    """The reads, each None when unreadable. `ancestry(a, b)`: is b a or a descendant of it, as an Ancestry."""
 
     def __init__(self, gh, repo: str | None = None, git=None):
         self.gh = gh
@@ -132,34 +140,34 @@ class GitHub:
         # one run unreadable makes the listing unreadable: dropping it could hide the very run waited for
         return None if any(r is None for r in runs) else runs
 
-    def ancestry(self, base: str, head: str) -> bool | None:
+    def ancestry(self, base: str, head: str) -> Ancestry:
         if base == head:
-            return True
+            return Ancestry.DESCENDS
         key = (base, head)
         if key not in self.known:
             answer = self.git(base, head)
-            if answer is None:
+            if answer is Ancestry.UNKNOWN:
                 answer = self._compare(base, head)
-            if answer is None:
-                return None
+            if answer is Ancestry.UNKNOWN:
+                return answer
             self.known[key] = answer
         return self.known[key]
 
-    def _compare(self, base: str, head: str) -> bool | None:
+    def _compare(self, base: str, head: str) -> Ancestry:
         repo = self.repo[1] if self.repo else "{owner}/{repo}"
         status, out = self.gh(["api", f"repos/{repo}/compare/{base}...{head}", "--jq", ".status"])
         out = out.strip()
         if status != 0 or out not in ("ahead", "identical", "behind", "diverged"):
-            return None
-        return out in ("ahead", "identical")
+            return Ancestry.UNKNOWN
+        return Ancestry.DESCENDS if out in ("ahead", "identical") else Ancestry.DIVERGES
 
 
-def default_git(base: str, head: str) -> bool | None:
+def default_git(base: str, head: str) -> Ancestry:
     try:
         done = subprocess.run(["git", "merge-base", "--is-ancestor", base, head], capture_output=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
-        return None
-    return {0: True, 1: False}.get(done.returncode)  # 128: a commit this checkout does not have
+        return Ancestry.UNKNOWN
+    return {0: Ancestry.DESCENDS, 1: Ancestry.DIVERGES}.get(done.returncode, Ancestry.UNKNOWN)  # 128: a commit this checkout lacks
 
 
 class Target:
@@ -244,9 +252,9 @@ def _descendants(target: Target, runs: "list[Run]", github: GitHub) -> "list[Run
     later = []
     for r in (r for r in runs if r.sha != target.sha):
         descends = github.ancestry(target.sha, r.sha)
-        if descends is None:
+        if descends is Ancestry.UNKNOWN:
             return None
-        if descends:
+        if descends is Ancestry.DESCENDS:
             later.append(r)
     return later
 

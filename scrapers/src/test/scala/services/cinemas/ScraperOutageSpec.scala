@@ -5,9 +5,8 @@ import tools.SpecTimeouts
 import clients.tools.FailingHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.CinemaScraper
-import services.movies.SingleCountryNormalizer.titleNormalizer
-import tools.CachingDetailFetch
 
 import java.time.LocalDate
 import java.util.concurrent.{Executors, TimeUnit, TimeoutException}
@@ -41,11 +40,10 @@ class ScraperOutageSpec extends AnyFlatSpec with Matchers {
   private val perScrape = 30.seconds
 
   private def catalog(down: tools.HttpFetch): CinemaScraperCatalog =
-    new CinemaScraperCatalog(
+    clients.CatalogueOver(
       // A token, so Odeon reaches its (dead) upstream rather than throwing on the
       // missing token before any fetch — that throw would pass for the wrong reason.
-      CinemaEgress.direct(down).copy(odeonBearer = services.cinemas.uk.VistaBearer.fixed(Some("token"))), venueClock = models.VenueClock.fixedOn(today),
-      chainDetailCache = (_, h, ttl) => new CachingDetailFetch(h, ttl), titles = titleNormalizer, lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread)
+      CinemaEgress.direct(down).copy(odeonBearer = services.cinemas.uk.VistaBearer.fixed(Some("token"))), today)
 
   private sealed trait Verdict
   private case object Failed extends Verdict

@@ -4,13 +4,13 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{AgeRating, ScrapeClock, ScrapeHorizon, ScraperParse, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
+import tools.TimeValue
 
 /**
  * Pure parser for the pages of a Reel Cinemas Jacro site (`reelcinemas.co.uk/<town>/`: the Jacro WordPress cinema plugin
@@ -33,7 +33,7 @@ object ReelJacroParser {
   /** The what's-on window's films with their showtimes within the horizon of `today`. */
   def whatsOn(html: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, base)
-    require(page.selectFirst("div.reel_ticket_lists") != null, s"no '.reel_ticket_lists' on the Reel page $base — the template changed")
+    require(Option(page.selectFirst("div.reel_ticket_lists")).isDefined, s"no '.reel_ticket_lists' on the Reel page $base — the template changed")
     val days = for {
       box   <- page.select("div.nowshowing_film_box_outer").asScala.toSeq
       day   <- dayOf(box) if ScrapeHorizon.includes(today)(day)
@@ -51,7 +51,7 @@ object ReelJacroParser {
   /** The coming-soon page's films that list screenings. */
   def comingSoon(html: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, base)
-    require(page.selectFirst("div.coming-soon-group") != null, s"no '.coming-soon-group' on the Reel page $base — the template changed")
+    require(Option(page.selectFirst("div.coming-soon-group")).isDefined, s"no '.coming-soon-group' on the Reel page $base — the template changed")
     for {
       card      <- page.select("div.coming-soon-group > div.grid-column").asScala.toSeq
       title     <- titleOf(card)
@@ -94,7 +94,7 @@ object ReelJacroParser {
   private val FilmPath = """/film/(\d+)/""".r
 
   private def dayOf(box: Element): Option[LocalDate] =
-    box.classNames.asScala.collectFirst { case DayClass(day) => day }.flatMap(day => Try(LocalDate.parse(day, DateTimeFormatter.BASIC_ISO_DATE)).toOption)
+    box.classNames.asScala.collectFirst { case DayClass(day) => day }.flatMap(day => TimeValue.of(LocalDate.parse(day, DateTimeFormatter.BASIC_ISO_DATE)))
 
   private def titleOf(card: Element): Option[String] = Option(card.selectFirst("h2 a")).map(_.text.collapsedSpaces).filter(_.nonEmpty)
 

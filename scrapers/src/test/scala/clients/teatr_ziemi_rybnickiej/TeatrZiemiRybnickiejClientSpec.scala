@@ -5,6 +5,7 @@ import clients.tools.FakeHttpFetch
 import models.KinoTeatrZiemiRybnickiej
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.TeatrZiemiRybnickiejClient
 
 import java.time.LocalDateTime
@@ -17,12 +18,11 @@ import java.time.LocalDateTime
 // tiles are dropped at the listing stage (so their detail pages are never
 // fetched). The kept dkf detail pages format metadata as "Czas: / Gatunek - /
 // Scenariusz i reżyseria: / Produkcja:" and carry no booking link.
-class TeatrZiemiRybnickiejClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class TeatrZiemiRybnickiejClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.ResultsByTitle {
 
   private val http    = new FakeHttpFetch("teatr-ziemi-rybnickiej")
   private val client  = new TeatrZiemiRybnickiejClient(http)
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   // ── Programme filtering ─────────────────────────────────────────────────────
 

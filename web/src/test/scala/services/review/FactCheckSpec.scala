@@ -1,5 +1,6 @@
 package services.review
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -12,7 +13,7 @@ class FactCheckSpec extends AnyFlatSpec with Matchers {
 
   "the disagreements" should "be one line for every venue saying the same thing, its venues listed apart" in {
     val members = venues.map(_.copy(directors = Seq("Richard Jones"))) :+ ReviewMember("Kino X", title, None, year = Some(2019))
-    val film    = FilmFacts(FilmRef.tmdb(1703629), Some("Kandydaci"), Some(2027), Seq("Maciej Kozłowski"))
+    val film    = FilmFacts(FilmRef.tmdb(TmdbId(1703629)), Some("Kandydaci"), Some(2027), Seq("Maciej Kozłowski"))
     val found   = FactCheck.disagreements(members, film)
     found.map(_.render) shouldBe Seq(
       "46 cinemas credit Richard Jones; Kandydaci (2027) is directed by Maciej Kozłowski",
@@ -24,19 +25,19 @@ class FactCheckSpec extends AnyFlatSpec with Matchers {
   "a film directed by a company" should "raise no director conflict" in {
     val members = Seq(ReviewMember("Kino X", "Kandydaci śmierci", None, directors = Seq("Richard Jones")))
     for (house <- Seq("The Metropolitan Opera", "National Theatre Live", "Royal Opera House", "Berliner Philharmoniker"))
-      withClue(house)(FactCheck.warnings(members, FilmFacts(FilmRef.tmdb(1), Some("Fanciulla"), None, Seq(house))) shouldBe empty)
-    FactCheck.warnings(members, FilmFacts(FilmRef.tmdb(1), Some("Fanciulla"), None, Seq("Gary Halvorson"))) should not be empty
+      withClue(house)(FactCheck.warnings(members, FilmFacts(FilmRef.tmdb(TmdbId(1)), Some("Fanciulla"), None, Seq(house))) shouldBe empty)
+    FactCheck.warnings(members, FilmFacts(FilmRef.tmdb(TmdbId(1)), Some("Fanciulla"), None, Seq("Gary Halvorson"))) should not be empty
   }
 
   "a listing billing a stage relay" should "raise no director conflict: its venue credits the stage director" in {
     val members = Seq(ReviewMember("Kino X", "Royal Ballet and Opera 2025/26: Tosca", None, directors = Seq("Jonathan Kent")))
-    FactCheck.warnings(members, FilmFacts(FilmRef.tmdb(1), Some("Tosca"), None, Seq("Rhodri Huw"))) shouldBe empty
+    FactCheck.warnings(members, FilmFacts(FilmRef.tmdb(TmdbId(1)), Some("Tosca"), None, Seq("Rhodri Huw"))) shouldBe empty
   }
 
   "a director spelt in another language or alphabet" should "be the same person, not a conflict" in {
     def warned(stated: String, credited: String) =
       FactCheck.warnings(Seq(ReviewMember("Kino X", "Dom durniv", None, directors = Seq(stated))),
-        FilmFacts(FilmRef.tmdb(1), Some("Dom durniv"), None, Seq(credited)))
+        FilmFacts(FilmRef.tmdb(TmdbId(1)), Some("Dom durniv"), None, Seq(credited)))
     for ((stated, credited) <- Seq(
            "Andrei Konchalovsky" -> "Andrei Kontschalowski", "Andriej Konczałowski" -> "Andrei Kontschalowski",
            "Konchalovsky" -> "Kontschalowski", "Kontschalowski" -> "Andrei Konchalovsky",
@@ -47,7 +48,7 @@ class FactCheckSpec extends AnyFlatSpec with Matchers {
   }
 
   "a re-release" should "raise no year conflict: the venue states its re-release year, the film its original" in {
-    val film = FilmFacts(FilmRef.tmdb(770), Some("Gone with the Wind"), Some(1939), Seq("Victor Fleming"))
+    val film = FilmFacts(FilmRef.tmdb(TmdbId(770)), Some("Gone with the Wind"), Some(1939), Seq("Victor Fleming"))
     def warned(raw: String, year: Int) = FactCheck.warnings(Seq(ReviewMember("Kino X", raw, None, year = Some(year))), film)
     warned("Przeminęło z wiatrem (re-release)", 2026) shouldBe empty
     warned("Przeminęło z wiatrem – wersja odrestaurowana 4K", 2026) shouldBe empty
@@ -59,7 +60,7 @@ class FactCheckSpec extends AnyFlatSpec with Matchers {
 
   "an NT Live or opera relay" should "raise no director conflict: the venue credits the stage director, the film the screen one" in {
     def warned(raw: String, stated: String, screen: String) =
-      FactCheck.warnings(Seq(ReviewMember("Kino X", raw, None, directors = Seq(stated))), FilmFacts(FilmRef.tmdb(1), Some(raw), None, Seq(screen)))
+      FactCheck.warnings(Seq(ReviewMember("Kino X", raw, None, directors = Seq(stated))), FilmFacts(FilmRef.tmdb(TmdbId(1)), Some(raw), None, Seq(screen)))
     warned("NT Live: Hamlet", "Robert Hastie", "Tim van Someren") shouldBe empty
     warned("National Theatre Live: The Importance of Being Earnest", "Max Webster", "Tim van Someren") shouldBe empty
     warned("Met Opera: Aida", "Michael Mayer", "Gary Halvorson") shouldBe empty

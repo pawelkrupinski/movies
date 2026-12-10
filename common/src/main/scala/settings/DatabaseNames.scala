@@ -7,8 +7,15 @@ package settings
 
 /** `MONGODB_DB` — an explicit corpus database, overriding the country's own. Also the
  *  name every connection is opened with once resolved (see `MongoAddress.databaseFor`). */
-final case class MongoDatabaseName(value: String) extends AnyVal
+opaque type MongoDatabaseName = String
+object MongoDatabaseName { def apply(value: String): MongoDatabaseName = value; extension (x: MongoDatabaseName) def value: String = x; given CanEqual[MongoDatabaseName, MongoDatabaseName] = CanEqual.derived }
 /** `MONGODB_USERS_DB` — the database holding the SHARED `users` + `userStates`. */
-final case class UsersDatabaseName(value: String) extends AnyVal {
-  def database: MongoDatabaseName = MongoDatabaseName(value)
+opaque type UsersDatabaseName = String
+object UsersDatabaseName {
+  def apply(value: String): UsersDatabaseName = value
+  given CanEqual[UsersDatabaseName, UsersDatabaseName] = CanEqual.derived
+  extension (x: UsersDatabaseName) {
+    def value: String = x
+    def database: MongoDatabaseName = MongoDatabaseName(x)
+  }
 }

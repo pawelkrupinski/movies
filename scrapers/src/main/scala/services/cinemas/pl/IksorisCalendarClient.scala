@@ -11,7 +11,7 @@ import play.api.libs.json.{JsValue, Json}
 import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeHorizon, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * The iKsoris booking platform's "Moduł Internet STARTER" skin (SoftCOM
@@ -102,7 +102,7 @@ object IksorisCalendarClient {
     val html = (Json.parse(calendarJson) \ "kalendarzHtml").asOpt[String].getOrElse(
       throw new IllegalStateException(s"iKsoris calendar reply carries no kalendarzHtml: ${calendarJson.take(200)}"))
     Jsoup.parse(html).select("button.kalendarz-terminow-dzien.dzien-z-terminami[data-day]").asScala.toSeq
-      .flatMap(button => Try(LocalDate.parse(button.attr("data-day"))).toOption).distinct
+      .flatMap(button => TimeValue.of(LocalDate.parse(button.attr("data-day")))).distinct
   }
 
   /** A day reply's showings; a reply without its `data` array throws — the
@@ -115,7 +115,7 @@ object IksorisCalendarClient {
     val slots = days.flatten.flatMap(showing)
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking, None, s.format)) { (title, group, showtimes) =>
       CinemaMovie(
-        movie     = Movie(title, rawTitle = Some(group.head.rawTitle).filter(_ != title)),
+        movie     = Movie(title, rawTitle = Some(group.first.rawTitle).filter(_ != title)),
         cinema    = cinema,
         synopsis  = group.flatMap(_.synopsis).headOption,
         showtimes = showtimes

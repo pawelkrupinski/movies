@@ -11,6 +11,7 @@ upload refused because another run stored the asset meanwhile is the race lost t
 THE BASE ROW (TAKES_SIDE=head): a result the run's `takes-base` row stores meanwhile is waited for while that row runs."""
 from __future__ import annotations
 
+import enum
 import gzip
 import hashlib
 import os
@@ -205,6 +206,13 @@ class Store:
         self.keep(joined, self.keys.exact_trace(sha), base)
 
 
+class Settled(enum.Enum):
+    """What the takes-base row's state settles for the wait."""
+    STORED = "the base is stored"
+    RESOLVE_HERE = "resolve it here"
+    KEEP_WAITING = "wait on"
+
+
 class BaseRowWait:
     """THE BASE ROW: a result the run's takes-base row stores, waited for as long as that row is RUNNING."""
 
@@ -230,25 +238,25 @@ class BaseRowWait:
                 return True
             self.store.how = "awaited"
             verdict = self.after(self.row_state())
-            if verdict is not None:
-                return verdict
+            if verdict is not Settled.KEEP_WAITING:
+                return verdict is Settled.STORED
             if self.ctx.clock() >= deadline:
                 self.say(f"not stored after {int(deadline - started)}s -- resolving it")
                 return False
             self.ctx.sleep(self.ctx.seconds("TAKES_BASE_POLL", "15"))
 
-    def after(self, state: Optional[str]) -> Optional[bool]:
-        """What the row's state settles: True stored, False to resolve here, None wait on (a failed read too)."""
+    def after(self, state: Optional[str]) -> Settled:
+        """What the row's state settles: STORED, RESOLVE_HERE, or KEEP_WAITING (a failed read too)."""
         if state is None or state == "in_progress":
-            return None
+            return Settled.KEEP_WAITING
         if state == "completed":  # done meanwhile: what it stored just before is there now, or never will be
             if self.store.fetch(self.asset, self.path):
                 self.say(f"awaited ({self.asset})")
-                return True
+                return Settled.STORED
             self.say("not stored by the takes-base row (completed) -- resolving it")
-            return False
+            return Settled.RESOLVE_HERE
         self.say(f"not stored, and the takes-base row is {state or 'absent'} -- resolving it")
-        return False
+        return Settled.RESOLVE_HERE
 
     def say(self, rest: str) -> None:
         self.ctx.say(f"{self.ctx.label}: {self.what} {rest}")

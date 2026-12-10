@@ -1,5 +1,7 @@
 package controllers
 
+import models.{CardId, CitySlug, ScreeningId}
+
 import models.{CityScreening, Multikino, MultikinoPasazGrunwaldzki, ResolvedMovie, ResolvedRatings}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -157,13 +159,13 @@ class SitemapRobotsControllerSpec extends AnyFlatSpec with Matchers {
 
   private def ratings = ResolvedRatings(None, None, None, "", None, "", None, "")
   private def resolvedMovie(id: String, title: String) =
-    ResolvedMovie(id, title, None, None, Nil, None, Some(2026), Nil, Nil, Nil, Nil, None, Nil, ratings, 0.0)
+    ResolvedMovie(CardId(id), title, None, None, Nil, None, Some(2026), Nil, Nil, Nil, Nil, None, Nil, ratings, 0.0)
   private def cityScreening(id: String, filmId: String, city: String, cinema: models.Cinema) =
-    CityScreening(id, filmId, city, cinema.displayName, None, Seq(models.Showtime(TestCityControllers.now.plusDays(1), None)))
+    CityScreening(ScreeningId(id), CardId(filmId), CitySlug(city), cinema.displayName, None, Seq(models.Showtime(TestCityControllers.now.plusDays(1), None)))
 
-  private class StubReadModel(repository: InMemoryReadModelRepository, stamps: Map[String, Instant])
-      extends WebReadModel(repository, clock = _root_.tools.SpecClock.Pinned) {
-    override def lastModifiedFor(citySlug: String): Instant = stamps.getOrElse(citySlug, Instant.EPOCH)
+  private class StubReadModel(repository: InMemoryReadModelRepository, stamps: Map[CitySlug, Instant])
+      extends WebReadModel(repository, clock = _root_.tools.SpecClock.Pinned, openedAt = _root_.tools.SpecClock.Pinned.instant()) {
+    override def lastModifiedFor(citySlug: CitySlug): Instant = stamps.getOrElse(citySlug, Instant.EPOCH)
   }
 
   private val PoznanStamp  = Instant.parse("2026-01-01T00:00:00Z")
@@ -175,7 +177,7 @@ class SitemapRobotsControllerSpec extends AnyFlatSpec with Matchers {
     repository.upsertMovie(resolvedMovie("diuna|2026", "Diuna"))
     repository.upsertScreening(cityScreening("s-poznan", "belle|2026", "poznan", Multikino))
     repository.upsertScreening(cityScreening("s-wroclaw", "diuna|2026", "wroclaw", MultikinoPasazGrunwaldzki))
-    val readModel = new StubReadModel(repository, Map("poznan" -> PoznanStamp, "wroclaw" -> WroclawStamp))
+    val readModel = new StubReadModel(repository, Map(CitySlug("poznan") -> PoznanStamp, CitySlug("wroclaw") -> WroclawStamp))
     readModel.reload()
     TestCityControllers.build(Nil, readModel = Some(readModel)).crawler
   }
@@ -223,9 +225,9 @@ class SitemapRobotsControllerSpec extends AnyFlatSpec with Matchers {
       val id = s"film-$i|2026"
       repository.upsertMovie(resolvedMovie(id, s"Film $i"))
       repository.upsertScreening(
-        CityScreening(s"s-$i", id, "poznan", Multikino.displayName, None, Seq(models.Showtime(now, None))))
+        CityScreening(ScreeningId(s"s-$i"), CardId(id), CitySlug("poznan"), Multikino.displayName, None, Seq(models.Showtime(now, None))))
     }
-    val readModel = new WebReadModel(repository, clock = _root_.tools.SpecClock.Pinned)
+    val readModel = WebReadModel.opened(repository, clock = _root_.tools.SpecClock.Pinned)
     readModel.reload()
     TestCityControllers.build(Nil, readModel = Some(readModel)).crawler
   }

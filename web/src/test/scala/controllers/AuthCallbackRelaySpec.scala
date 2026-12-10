@@ -1,5 +1,7 @@
 package controllers
 
+import models.UserId
+
 import models.{Country, DeploymentOrigins}
 import org.scalatest.OptionValues._
 import org.scalatest.flatspec.AnyFlatSpec
@@ -57,6 +59,10 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
 
   /** A request as it arrives behind the proxy, which terminates TLS and forwards
    *  the original host — see `ForwardedUrl`. */
+  /** The visitor back on Poland with a code minted for `userId` in this browser, `query` after it. */
+  private def finishing(codes: AuthExchangeCodes, userId: String, query: String = "") =
+    arrivingAt(PlOrigin, s"/auth/sso/finish?code=${codes.mint(UserId(userId), fixedClk.instant(), Some("this-browser"))}$query")
+
   private def arrivingAt(origin: String, path: String) = {
     val (scheme, host) = origin.split("://") match { case Array(s, h) => (s, h) }
     FakeRequest("GET", path).withHeaders("X-Forwarded-Proto" -> scheme, "X-Forwarded-Host" -> host)
@@ -69,6 +75,17 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   private val PlOrigin = Country.Poland.webOrigin.value
 
   // ── The registered URL ───────────────────────────────────────────────────
+
+  /** Google's callback at Poland's pod, off a freshly minted state the browser's session holds. */
+  private def googleCallbackAtPoland() = {
+    val state = SignInFlow.newState(Country.Poland)
+    podFor(Country.Poland).web.callback("google")(
+      FakeRequest("GET", s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+  }
+
+  /** `GET /auth/logout` at the Polish origin as the signed-in alice. */
+  private def aliceLogsOutAtPoland(ctl: SignInControllers) =
+    ctl.session.logout()(arrivingAt(PlOrigin, "/auth/logout").withSession("userId" -> "alice@example.com"))
 
   "The redirect_uri" should "be the SAME single URL from every deployed country" in {
     val urls = Country.switchable.flatMap(_.webOrigin).distinct
@@ -120,31 +137,32 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
     SignInFlow.stateCountry("")                                     shouldBe empty
   }
 
+  /** The google callback of a sign-in flow begun for `flow`, arriving at `origin` on the `pod` deployment, its flow cookie attached. */
+  private def callbackAt(origin: String, pod: Country, flow: Country) = {
+    val state = SignInFlow.newState(flow)
+    podFor(pod).web.callback("google")(
+      arrivingAt(origin, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+  }
+
   // ── Finish here, or hand on ──────────────────────────────────────────────
 
   "A callback for a country on this origin" should "be finished here, not relayed" in {
-    val state  = SignInFlow.newState(Country.UnitedKingdom)
     // The apex deployment IS Poland's process; the UK flow's cookie reached it
     // because the two share the showtimes.cc origin.
-    val result = podFor(Country.Poland).web.callback("google")(
-      arrivingAt(Apex, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = callbackAt(Apex, pod = Country.Poland, flow = Country.UnitedKingdom)
 
     status(result) shouldBe SEE_OTHER
     session(result).get("userId").value shouldBe "alice@example.com"
   }
 
   it should "drop the visitor back on the country they signed in from, not on this one" in {
-    val state  = SignInFlow.newState(Country.UnitedKingdom)
-    val result = podFor(Country.Poland).web.callback("google")(
-      arrivingAt(Apex, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = callbackAt(Apex, pod = Country.Poland, flow = Country.UnitedKingdom)
 
     landingAfter(result) shouldBe "https://showtimes.cc/uk/"
   }
 
   it should "stay on a relative landing when the flow is this deployment's own" in {
-    val state  = SignInFlow.newState(Country.Poland)
-    val result = podFor(Country.Poland).web.callback("google")(
-      arrivingAt(PlOrigin, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = callbackAt(PlOrigin, pod = Country.Poland, flow = Country.Poland)
 
     // Its own country, so the landing is this deployment's — reached, like every
     // sign-in now, by way of the other domain.
@@ -180,9 +198,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   }
 
   it should "be finished normally once it arrives there" in {
-    val state  = SignInFlow.newState(Country.Poland)
-    val result = podFor(Country.Poland).web.callback("google")(
-      arrivingAt(PlOrigin, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = callbackAt(PlOrigin, pod = Country.Poland, flow = Country.Poland)
 
     session(result).get("userId").value shouldBe "alice@example.com"
   }
@@ -190,17 +206,13 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   // One hop, never two: the relay target is the origin that serves the flow's
   // country, so the check that sent it there passes on arrival.
   it should "not relay again from the deployment it was handed to" in {
-    val state = SignInFlow.newState(Country.Poland)
-    val landed = podFor(Country.Poland).web.callback("google")(
-      arrivingAt(PlOrigin, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val landed = callbackAt(PlOrigin, pod = Country.Poland, flow = Country.Poland)
 
     redirectLocation(landed).value should not include "/auth/google/callback"
   }
 
   "A callback off a deployed origin" should "never be relayed at production" in {
-    val state  = SignInFlow.newState(Country.Poland)
-    val result = podFor(Country.Poland).web.callback("google")(
-      FakeRequest("GET", s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = googleCallbackAtPoland()
 
     session(result).get("userId").value shouldBe "alice@example.com"
   }
@@ -273,16 +285,10 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   }
 
   /** As [[podWith]], for the deployment's `/auth/sso` legs. */
-  private def ssoPodWith(country: Country): (SsoController, InMemoryUserRepository, AuthExchangeCodes) = {
-    val repository = new InMemoryUserRepository
-    val codes      = new AuthExchangeCodes(new InMemoryAuthExchangeCodeStore(fixedClk), fixedClk)
-    (new SsoController(Helpers.stubControllerComponents(), repository, codes, country), repository, codes)
-  }
+  private def ssoPodWith(country: Country): (SsoController, InMemoryUserRepository, AuthExchangeCodes) = SsoDeployment.of(country, fixedClk)
 
   "A finished sign-in" should "route home through the other domain, so both end up signed in" in {
-    val state  = SignInFlow.newState(Country.Poland)
-    val result = podFor(Country.Poland).web.callback("google")(
-      arrivingAt(PlOrigin, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = callbackAt(PlOrigin, pod = Country.Poland, flow = Country.Poland)
 
     status(result) shouldBe SEE_OTHER
     val location = redirectLocation(result).value
@@ -296,9 +302,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   }
 
   it should "still sign the visitor in HERE, whatever happens to the pairing leg" in {
-    val state  = SignInFlow.newState(Country.Poland)
-    val result = podFor(Country.Poland).web.callback("google")(
-      arrivingAt(PlOrigin, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = callbackAt(PlOrigin, pod = Country.Poland, flow = Country.Poland)
 
     session(result).get("userId").value shouldBe "alice@example.com"
   }
@@ -318,10 +322,10 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
     val repository = new InMemoryUserRepository
     val store      = new InMemoryAuthExchangeCodeStore(fixedClk)
     def pod(country: Country) = new SsoController(
-      Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country)
+      Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country, fixedClk)
 
     val userId = signedIn(repository, "alice@example.com")
-    val code   = new AuthExchangeCodes(store, fixedClk).mint(userId, Some("this-browser"))
+    val code   = new AuthExchangeCodes(store, fixedClk).mint(UserId(userId), fixedClk.instant(), Some("this-browser"))
     val landed = pod(Country.UnitedKingdom).ssoFinish()(
       arrivingAt(Apex, s"/auth/sso/finish?code=$code&next=$PlOrigin").withSession(bound*))
 
@@ -340,7 +344,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
       Helpers.stubControllerComponents(), Map("google" -> new FakeProvider("google")), repository,
       new AuthExchangeCodes(store, fixedClk), country, clock = fixedClk)
     def ssoPod(country: Country) = new SsoController(
-      Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country)
+      Helpers.stubControllerComponents(), repository, new AuthExchangeCodes(store, fixedClk), country, fixedClk)
     def follow(result: scala.concurrent.Future[play.api.mvc.Result]) = {
       val url    = redirectLocation(result).value
       val origin = ForwardedUrl.originOf(url)
@@ -368,8 +372,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
     val (ctl, repository, codes) = ssoPodWith(Country.Poland)
     val userId = signedIn(repository, "alice@example.com")
     val landed = ctl.ssoFinish()(
-      arrivingAt(PlOrigin, s"/auth/sso/finish?code=${codes.mint(userId, Some("this-browser"))}&next=https://evil.example.com")
-        .withSession(bound*))
+      finishing(codes, userId, "&next=https://evil.example.com").withSession(bound*))
 
     session(landed).get("userId").value shouldBe userId
     redirectLocation(landed).value should not include "evil.example.com"
@@ -381,7 +384,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
     val (ctl, repository, codes) = ssoPodWith(Country.Poland)
     val userId = signedIn(repository, "alice@example.com")
     val landed = ctl.ssoFinish()(
-      arrivingAt(PlOrigin, s"/auth/sso/finish?code=${codes.mint(userId, Some("this-browser"))}").withSession(bound*))
+      finishing(codes, userId).withSession(bound*))
 
     session(landed).get("userId").value shouldBe userId
     redirectLocation(landed).value should not include "/auth/sso/"
@@ -395,7 +398,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
 
   "Signing out" should "clear this domain and hand the logout to the other one" in {
     val (ctl, _, _) = podWith(Country.Poland)
-    val result = ctl.session.logout()(arrivingAt(PlOrigin, "/auth/logout").withSession("userId" -> "alice@example.com"))
+    val result = aliceLogsOutAtPoland(ctl)
 
     session(result).get("userId") shouldBe empty
     val location = redirectLocation(result).value
@@ -471,18 +474,14 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   // stayed signed out. Reported as "logging in only carries from .net to .cc".
 
   "A sign-in finishing at the apex" should "pair the OTHER domain, not the one it is already on" in {
-    val state  = SignInFlow.newState(Country.UnitedKingdom)
     // The apex deployment IS Poland's process, serving showtimes.cc.
-    val result = podFor(Country.Poland).web.callback("google")(
-      arrivingAt(Apex, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = callbackAt(Apex, pod = Country.Poland, flow = Country.UnitedKingdom)
 
     redirectLocation(result).value should startWith (s"$PlOrigin/auth/sso/finish?")
   }
 
   it should "hand the visitor back to the country they signed in on" in {
-    val state  = SignInFlow.newState(Country.UnitedKingdom)
-    val result = podFor(Country.Poland).web.callback("google")(
-      arrivingAt(Apex, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = callbackAt(Apex, pod = Country.Poland, flow = Country.UnitedKingdom)
 
     landingAfter(result) shouldBe s"$UkBase/"
   }
@@ -511,9 +510,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   // A developer on localhost has no sibling to pair with, and must not be sent
   // to production looking for one.
   "A sign-in off a deployed origin" should "not pair anything" in {
-    val state  = SignInFlow.newState(Country.Poland)
-    val result = podFor(Country.Poland).web.callback("google")(
-      FakeRequest("GET", s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = googleCallbackAtPoland()
 
     redirectLocation(result).value should not include "/auth/sso/finish"
   }
@@ -527,7 +524,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
 
   "Signing out" should "discard the session cookie outright, not re-sign an empty one" in {
     val (ctl, _, _) = podWith(Country.Poland)
-    val result = ctl.session.logout()(arrivingAt(PlOrigin, "/auth/logout").withSession("userId" -> "alice@example.com"))
+    val result = aliceLogsOutAtPoland(ctl)
 
     session(result) shouldBe empty
     header("Cache-Control", result).value should include ("no-store")
@@ -543,9 +540,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   }
 
   "A finished sign-in" should "not be a response anything may keep" in {
-    val state  = SignInFlow.newState(Country.Poland)
-    val result = podFor(Country.Poland).web.callback("google")(
-      arrivingAt(PlOrigin, s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = callbackAt(PlOrigin, pod = Country.Poland, flow = Country.Poland)
 
     header("Cache-Control", result).value should include ("no-store")
   }
@@ -554,7 +549,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
     val (ctl, repository, codes) = ssoPodWith(Country.Poland)
     val userId = signedIn(repository, "alice@example.com")
     val result = ctl.ssoFinish()(
-      arrivingAt(PlOrigin, s"/auth/sso/finish?code=${codes.mint(userId)}"))
+      arrivingAt(PlOrigin, s"/auth/sso/finish?code=${codes.mint(UserId(userId), fixedClk.instant())}"))
 
     header("Cache-Control", result).value should include ("no-store")
   }
@@ -568,7 +563,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   // reaches the ones already in the cache.
   "Signing out" should "tell the browser to forget what this origin looked like signed in" in {
     val (ctl, _, _) = podWith(Country.Poland)
-    val result = ctl.session.logout()(arrivingAt(PlOrigin, "/auth/logout").withSession("userId" -> "alice@example.com"))
+    val result = aliceLogsOutAtPoland(ctl)
 
     header("Clear-Site-Data", result).value shouldBe "\"cache\""
   }
@@ -585,7 +580,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   // cookie is already discarded precisely, by name.
   it should "not clear the visitor's cookies wholesale" in {
     val (ctl, _, _) = podWith(Country.Poland)
-    val result = ctl.session.logout()(arrivingAt(PlOrigin, "/auth/logout").withSession("userId" -> "alice@example.com"))
+    val result = aliceLogsOutAtPoland(ctl)
 
     header("Clear-Site-Data", result).value should not include "cookies"
   }

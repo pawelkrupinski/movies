@@ -3,7 +3,7 @@ package services.movies
 import scala.concurrent.Await
 import scala.concurrent.duration.*
 
-import models.StoredMovieRecord
+import models.{FilmId, StoredMovieRecord}
 import org.bson.conversions.Bson
 import org.mongodb.scala.model.{Aggregates, Sorts}
 import org.mongodb.scala.{MongoDatabase, ObservableFuture}
@@ -71,7 +71,7 @@ final class MongoMovieListingReader(
       if (read.isEmpty)
         logger.warn("MovieRepository.findAllForListing: movie_slots load failed — every migrated film will " +
           "list with no cinemas. The listing is stale, not the corpus.")
-      rows.map(dto => stitch.slotsInto(StoredMovieDto.toDomain(dto, normalizer), allSlots.getOrElse(dto._id, Map.empty)))
+      rows.map(dto => stitch.slotsInto(StoredMovieDto.toDomain(dto, normalizer), allSlots.getOrElse(FilmId(dto._id), Map.empty)))
     case None => Seq.empty
   }
 }

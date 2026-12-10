@@ -1,6 +1,6 @@
 package controllers
 
-import models.{ResolvedMovie, ResolvedRatings}
+import models.{CardId, ResolvedMovie, ResolvedRatings}
 
 /** The films of the `/debug/tune` samples ([[TuneSamples]]), each with the ratings spread its card is there to show. */
 private[controllers] object TuneSampleMovies {
@@ -22,7 +22,7 @@ private[controllers] object TuneSampleMovies {
     val ns       = Seq(imdb, filmweb, metascore.map(_ / 10.0), rt.map(_ / 10.0)).flatten
     val weighted = if (ns.isEmpty) 0.0 else ns.sum / ns.size
     ResolvedMovie(
-      _id = title, title = title, originalTitle = None, posterUrl = None, fallbackPosterUrls = Seq.empty,
+      _id = CardId(title), title = title, originalTitle = None, posterUrl = None, fallbackPosterUrls = Seq.empty,
       runtimeMinutes = runtime, releaseYear = year, genres = genres, countries = Seq.empty,
       directors = Seq.empty, cast = Seq.empty, synopsis = None, trailerUrls = Seq.empty,
       ratings = ResolvedRatings(

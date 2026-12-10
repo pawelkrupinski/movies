@@ -86,7 +86,7 @@ object ServedCorpusInvariants {
     knownWrongMerges: Set[String] = Set.empty
   )(using LatestTitleYear): Seq[ServedFinding] = {
     def upcoming(times: Iterable[Showtime]): Set[LocalDateTime] = times.iterator.map(_.dateTime).filterNot(_.isBefore(from)).toSet
-    def base(cardId: String): String = cardId.takeWhile(_ != '~')
+    def base(cardId: models.CardId): String = cardId.film.value
     val label: Map[String, String] = records.map(r =>
       r.id.value -> s"'${r.title}' (${r.year.getOrElse("—")}) [${r.key(normalizer)}]").toMap
     def film(id: String): String = label.getOrElse(id, s"<no stored film $id>")

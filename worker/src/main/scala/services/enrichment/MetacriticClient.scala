@@ -8,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 import org.jsoup.Jsoup
 import services.enrichment.scraping.JsonLdAggregateRating
 import services.titles.SamePerson
-import services.titles.{TitleMatch, YearWindow}
+import services.titles.{TitleMatch, YearAgreement, YearWindow}
 import tools.{ConcurrentCandidateProbe, HttpFetch, HttpRead}
 
 /**
@@ -248,10 +248,10 @@ object MetacriticClient {
   /** A Metacritic `Movie` block's `duration` in minutes. Metacritic writes the film's H:MM one unit too small —
    *  "PT2M17S" for Dune's 2 h 17 min, "PT58S" for Look Back's 58 min (every one of 4,922 recorded pages, 2026-10-04) —
    *  so with no hours field its minutes are hours and its seconds minutes. A well-formed "PT2H17M" reads as written. */
-  def runtimeOf(duration: String): Option[Int] = duration match {
-    case MetacriticDuration(h, m, _) if h != null => Some(h.toInt * 60 + Option(m).fold(0)(_.toInt)).filter(_ > 0)
-    case MetacriticDuration(null, m, sec) if m != null || sec != null =>
-      Some(Option(m).fold(0)(_.toInt) * 60 + Option(sec).fold(0)(_.toInt)).filter(_ > 0)
+  def runtimeOf(duration: String): Option[Int] = MetacriticDuration.unapplySeq(duration).map(_.map(Option(_))) match {
+    case Some(Seq(Some(h), m, _)) => Some(h.toInt * 60 + m.fold(0)(_.toInt)).filter(_ > 0)
+    case Some(Seq(None, m, sec)) if m.isDefined || sec.isDefined =>
+      Some(m.fold(0)(_.toInt) * 60 + sec.fold(0)(_.toInt)).filter(_ > 0)
     case _ => None
   }
 
@@ -361,5 +361,5 @@ object MetacriticClient {
    *  is an oddity rather than the norm, and rejecting it would lose a real match
    *  for no gain ("keep an undated hit" in `MetacriticClientSpec`). */
   def yearConfirms(filmYear: Option[Int], candidateYear: Option[Int]): Boolean =
-    filmYear.isEmpty || YearWindow.agrees(filmYear, candidateYear, YearMatchTolerance).contains(true)
+    filmYear.isEmpty || YearWindow.agrees(filmYear, candidateYear, YearMatchTolerance) == YearAgreement.Agrees
 }

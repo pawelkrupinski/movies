@@ -34,6 +34,10 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
   /** The verdicts kept ([[VerdictIndex]]), by their cluster's key and by their listings' digest. */
   private[agreement] val verdicts = new VerdictIndex(sources)
 
+  /** The stage's boot read of the stored verdicts ([[VerdictIndex.load]]): its builders call it once, before any apply --
+   *  never the constructor (CLAUDE.md, "No IO at construction"). Returns the pipeline, loaded. */
+  private[agreement] def loaded(): AgreementPipeline = { verdicts.load(); this }
+
   /** What the pipeline read of each model decision, kept while the model hands that same object over ([[DecisionCaches]]). */
   private val caches = new DecisionCaches(evidence)
   import caches.{eventOf, reused}
@@ -52,24 +56,21 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
   private[agreement] val clusterVerdicts = new ClusterVerdicts(evidence, verdicts, takes, inline, decidedUnder)
   import corrections.{correctable, corrected}
   import AgreementTakes.taking
+  import AgreementPipeline.Route
 
   /** What the model's `decision` is taken as: a model take read against the evidence that may correct it, a no-match
    *  the families, the posters, the screening days, a fill or the catalogue ids take a film for — else the decision as
    *  the model left it. What it reads and waits on is noted in `pass`. */
   def decide(decision: ResolverDecision, listingOf: ListingKey => Option[Listing], pass: AgreementPass): ResolverDecision =
-    if (correctable(decision) && eventOf(decision, listingOf).isEmpty) {
-      val key = AgreementStage.correctionId(pass.keys.get(decision))
-      pass.correcting += key
-      reused(decision, corrected(decision, listingOf, key, pass))
-    }
-    else if (decision.film.isDefined || decision.unanswered > 0 || decision.fallback.isDefined || decision.members.isEmpty) decision
-    else {
-      val now = eventOf(decision, listingOf) match {
-        // an event no film database holds: no family is asked about it, no poster hashed, no verdict kept
-        case Some(why) => taking(decision)(ResolverDecision.Basis.Event, s"event, not a film: $why")
-        case None      => unmatched(decision, listingOf, pass)
-      }
-      reused(decision, now)
+    AgreementPipeline.routeOf(decision, corrections.correctability(decision), eventOf(decision, listingOf)) match {
+      case Route.Correct =>
+        val key = AgreementStage.correctionId(pass.keys.get(decision))
+        pass.correcting += key
+        reused(decision, corrected(decision, listingOf, key, pass))
+      case Route.Keep => decision
+      // an event no film database holds: no family is asked about it, no poster hashed, no verdict kept
+      case Route.Event(why) => reused(decision, taking(decision)(ResolverDecision.Basis.Event, s"event, not a film: $why"))
+      case Route.Unmatched  => reused(decision, unmatched(decision, listingOf, pass))
     }
 
   /** What a model no-match that bills a film is taken as: its cluster read, its families' verdict found or decided
@@ -163,9 +164,10 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
    *  2026-10-05: re-reading every verdict's answers at boot was a 40 s, 514 MB pass), and what was filed since is read
    *  again ([[VerdictIndex.trustStored]]) -- every search a stored receipt names among it, filed by this apply: the worker
    *  before may have filed one after its last apply. Every answer it reads is read through a snapshot of its own ([[AgreementEvidence.answers]]). */
-  def opened(version: Long, first: Boolean): Unit = {
+  def opened(version: Long, apply: AgreementStage.Apply): Unit = {
+    val first = apply == AgreementStage.Apply.First
     evidence.answersAfresh()
-    verdicts.newPass(first); candidates.newPass()
+    verdicts.newPass(apply); candidates.newPass()
     inline.firstPass = first
     if (first) verdicts.trustStored(decidedUnder, evidence)
     evidence.version = version
@@ -184,6 +186,26 @@ private[agreement] final class AgreementPipeline(sources: AgreementSources.Stage
 }
 
 private[agreement] object AgreementPipeline {
+  /** What the pipeline does with a model decision ([[routeOf]]). */
+  enum Route {
+    /** A model take read against the evidence that may correct it. */
+    case Correct
+    /** The decision stands as the model left it. */
+    case Keep
+    /** An event no film database holds, `why`. */
+    case Event(why: String)
+    /** A no-match its families, posters, screening days, a fill or the catalogue ids take a film for. */
+    case Unmatched
+  }
+
+  /** How `decision` is read: a `correctable` take with no event cluster is corrected; one that is a take already, has
+   *  unanswered questions, a fallback or no members stands; any other is an event (read from `event`, which only a
+   *  decision that is neither of the above reads) or a no-match. */
+  def routeOf(decision: ResolverDecision, correctable: AgreementCorrections.Correctable, event: => Option[String]): Route =
+    if (correctable == AgreementCorrections.Correctable.Yes) (if (event.isEmpty) Route.Correct else Route.Keep)
+    else if (decision.film.isDefined || decision.unanswered > 0 || decision.fallback.isDefined || decision.members.isEmpty) Route.Keep
+    else event.fold(Route.Unmatched)(Route.Event(_))
+
   /** What the apply `pass` stores of the verdicts: those `held` it no longer reads -- clusters and model takes it did not
    *  meet, and verdicts under other rules decided again to a wait, none under `decidedUnder` in their place (a cache of
    *  nothing now) -- removed, and the verdicts it moved but those kept; none where it stores nothing. */

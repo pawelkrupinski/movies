@@ -1,12 +1,12 @@
 package services.enrichment
 
-import models.CacheKey
+import models.{CacheKey, TmdbId}
 
 import models.MovieRecord
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
-import services.movies.{CaffeineMovieCache, InMemoryMovieRepository}
+import services.movies.{InMemoryMovieRepository, HydratedMovieCache}
 
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters._
@@ -47,18 +47,18 @@ class SiteRatingsSpec extends AnyFlatSpec with Matchers {
 
   "the walk" should "re-resolve, fetch off the URL the row now holds, persist, and tell the cadence — per row, in that order" in {
     val repository = new InMemoryMovieRepository(Seq(
-      ("A", None, MovieRecord(tmdbId = Some(1), metacriticUrl = Some(urlA), metascore = Some(1))),  // score moves
+      ("A", None, MovieRecord(tmdbId = Some(TmdbId(1)), metacriticUrl = Some(urlA), metascore = Some(1))),  // score moves
       ("B", None, MovieRecord(tmdbId = None,    metacriticUrl = Some(urlB), metascore = Some(2))),  // no tmdbId: no re-resolve; unchanged
-      ("C", None, MovieRecord(tmdbId = Some(3), metacriticUrl = None,       metascore = None)),     // URL discovered, then scored off it
+      ("C", None, MovieRecord(tmdbId = Some(TmdbId(3)), metacriticUrl = None,       metascore = None)),     // URL discovered, then scored off it
       ("D", None, MovieRecord(tmdbId = None,    metacriticUrl = Some(urlD), metascore = Some(4)))   // fetch throws
     ), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = HydratedMovieCache.over(repository)
     val keyOf = (title: String) => cache.keyOf(title, None)
     val cadence = new ConcurrentLinkedQueue[(CacheKey, Option[Int], Option[String])]
     val site = new RecordingSite(
       scores   = Map(urlA -> Some(9), urlB -> Some(2), urlC -> Some(7)),
       discover = Map(keyOf("C") -> Success(urlC)))
-    val refresher = new SiteRatings(cache, site, site.columns, tools.SpecStopwatch.Frozen, tools.SpecClock.Pinned, (key, tmdbId, value) => cadence.add((key, tmdbId, value)))
+    val refresher = new SiteRatings(cache, site, site.columns, tools.SpecStopwatch.Frozen, tools.SpecClock.Pinned, (key, tmdbId, value) => cadence.add((key, tmdbId.map(_.value), value)))
 
     val result = refresher.refreshAll()
 
@@ -87,8 +87,8 @@ class SiteRatingsSpec extends AnyFlatSpec with Matchers {
 
   it should "count a failed re-resolution and still refresh the score off the URL the row already had" in {
     val repository = new InMemoryMovieRepository(Seq(
-      ("E", None, MovieRecord(tmdbId = Some(5), metacriticUrl = Some(urlA), metascore = Some(5)))), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+      ("E", None, MovieRecord(tmdbId = Some(TmdbId(5)), metacriticUrl = Some(urlA), metascore = Some(5)))), normalizer = titleNormalizer)
+    val cache = HydratedMovieCache.over(repository)
     val key = cache.keyOf("E", None)
     val site = new RecordingSite(
       scores   = Map(urlA -> Some(6)),
@@ -108,7 +108,7 @@ class SiteRatingsSpec extends AnyFlatSpec with Matchers {
   it should "keep the stored score when the page it re-reads carries none" in {
     val repository = new InMemoryMovieRepository(Seq(
       ("G", None, MovieRecord(metacriticUrl = Some(urlA), metascore = Some(5)))), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = HydratedMovieCache.over(repository)
     val key = cache.keyOf("G", None)
     val site = new RecordingSite(scores = Map(urlA -> None), discover = Map.empty)
 
@@ -121,7 +121,7 @@ class SiteRatingsSpec extends AnyFlatSpec with Matchers {
   "persistIfMoved" should "write only a score that differs from the stored one, and answer with the badge it became" in {
     val repository = new InMemoryMovieRepository(Seq(
       ("F", None, MovieRecord(metacriticUrl = Some(urlA), metascore = Some(5)))), normalizer = titleNormalizer)
-    val cache = new CaffeineMovieCache(repository, normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache = HydratedMovieCache.over(repository)
     val key = cache.keyOf("F", None)
     val site = new RecordingSite(scores = Map.empty, discover = Map.empty)
     val refresher = new SiteRatings(cache, site, site.columns, tools.SpecStopwatch.Frozen, tools.SpecClock.Pinned)

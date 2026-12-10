@@ -4,6 +4,9 @@ import java.net.URI
 
 import scala.util.{Failure, Success, Try}
 
+import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
+
 import tools.{AbsentReason, HttpFetch, HttpRead, ReadOutcome}
 
 /**
@@ -63,6 +66,9 @@ object DetailFetchOutcome {
    *  escaping so the film is stamped instead of retried every tick. A page that
    *  loaded is a detail even when it parses to nothing — stamped, not retried. */
   def page(http: HttpFetch, url: String): Option[String] = transientToNone(HttpRead.page(http, url))
+
+  /** [[page]] as an HTML document whose base is `url` itself, so an `abs:` link on it resolves against the page. */
+  def document(http: HttpFetch, url: String): Option[Document] = page(http, url).map(Jsoup.parse(_, url))
 
   /** A film page of the venue's own site, parsed: a `ref` off `hosts` (the flicks.co.uk link a listing kept from a
    *  retired source) has no detail to give, so it is an empty one rather than a request that cannot say anything.

@@ -1,7 +1,7 @@
 package services.identity
 
 import services.identity.measures.{Film, Listing}
-import models.{Helios, KinoMuza}
+import models.{Helios, KinoMuza, TmdbId}
 import services.titles.TitleNormalizer
 import FilmTable.{F, listing}
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit}
@@ -29,9 +29,9 @@ private[identity] object MetSeasonHouseCase {
     new IdentityLookups {
       def hasDetail(l: Listing): Boolean = table.hasDetail(l)
       def detail(l: Listing): Answer[Option[DetailFacts]] = table.detail(l)
-      def film(id: Int): Answer[Option[Film]] = table.film(id)
+      def film(id: TmdbId): Answer[Option[Film]] = table.film(id)
       def candidates(q: CandidateQuery): Answer[Seq[Hit]] = table.candidates(q) match {
-        case Answer.Known(hits) if !q.toString.contains("COSÌ") => Answer.Known(hits.filterNot(_.tmdbId == MetCosi))
+        case Answer.Known(hits) if !q.toString.contains("COSÌ") => Answer.Known(hits.filterNot(_.tmdbId == TmdbId(MetCosi)))
         case other => other
       }
     }

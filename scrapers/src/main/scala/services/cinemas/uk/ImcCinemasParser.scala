@@ -32,7 +32,7 @@ object ImcCinemasParser {
   /** The page's films, with their showtimes within the horizon of `today`; a film with none left is no film. */
   def films(html: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
     val page = Jsoup.parse(html, base)
-    require(page.selectFirst("div.page-schedule") != null, s"no '.page-schedule' on the IMC page $base — the template changed")
+    require(Option(page.selectFirst("div.page-schedule")).isDefined, s"no '.page-schedule' on the IMC page $base — the template changed")
     page.select("div.film_card").asScala.toSeq.flatMap(card => film(card, cinema, today))
   }
 

@@ -1,13 +1,14 @@
 package services.identity
 
+import models.TmdbId
 import java.util.concurrent.atomic.AtomicReference
-import services.identity.measures.{Film, Listing}
+import services.identity.measures.Film
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters._
-import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ObservationReads, Question}
+import services.identity.vocabulary.{Answer, CandidateQuery, Hit, ObservationReads, Question}
 
 /** The model's lookups counted and timed: a round is the source's own, whole (its batching and its filing: the batch
  *  adapter's, StoredFirstLookups / StoredTmdbLookups, TmdbStoreSpec and LiveAsksSpec), nothing is held for the asks
@@ -17,17 +18,15 @@ class TrackedLookupsSpec extends AnyFlatSpec with Matchers {
 
   /** A store: every question reads the key `q:<sortKey>`, named as its own as the batch adapter's store names it, and
    *  answers what `answers` says now. */
-  private class Store(reads: ObservationReads) extends IdentityLookups {
+  private class Store(reads: ObservationReads) extends PagelessLookups {
     val answers = new AtomicReference[Map[CandidateQuery, Seq[Hit]]](Map.empty)
     val asked   = new ConcurrentLinkedQueue[CandidateQuery]()
-    def hasDetail(listing: Listing): Boolean = false
-    def detail(listing: Listing): Answer[Option[DetailFacts]] = Answer.Known(None)
     def candidates(query: CandidateQuery): Answer[Seq[Hit]] = {
       asked.add(query)
       reads.reading(Question.Candidate(query))("q:" + query.sortKey)
       Answer.Known(answers.get.getOrElse(query, Nil))
     }
-    def film(id: Int): Answer[Option[Film]] = Answer.Known(None)
+    def film(id: TmdbId): Answer[Option[Film]] = Answer.Known(None)
   }
 
   private val queries = (1 to 20).map(i => CandidateQuery.Title(s"Film $i"))
@@ -36,7 +35,7 @@ class TrackedLookupsSpec extends AnyFlatSpec with Matchers {
   "a fetch" should "be the source's round, each question asked once and every one answered" in {
     val reads  = new ObservationReads
     val store  = new Store(reads)
-    store.answers.set(queries.zipWithIndex.map { case (q, i) => q -> Seq(Hit(i, s"Film $i", None, None, 1)) }.toMap)
+    store.answers.set(queries.zipWithIndex.map { case (q, i) => q -> Seq(Hit(TmdbId(i), s"Film $i", None, None, 1)) }.toMap)
     val lookups = new TrackedLookups(store, reads)
     searched(lookups, queries) shouldBe queries.map(q => q -> Answer.Known(store.answers.get()(q))).toMap
     store.asked.asScala.toSeq.sortBy(_.sortKey) shouldBe queries.sortBy(_.sortKey)   // each once
@@ -57,15 +56,15 @@ class TrackedLookupsSpec extends AnyFlatSpec with Matchers {
     val lookups = new TrackedLookups(store, reads)
     val query   = queries.head
     searched(lookups, Seq(query))
-    store.answers.set(Map(query -> Seq(Hit(9, "Film 1", None, Some(2026), 5))))   // the fill filed a new answer
-    lookups.candidates(query) shouldBe Answer.Known(Seq(Hit(9, "Film 1", None, Some(2026), 5)))
+    store.answers.set(Map(query -> Seq(Hit(TmdbId(9), "Film 1", None, Some(2026), 5))))   // the fill filed a new answer
+    lookups.candidates(query) shouldBe Answer.Known(Seq(Hit(TmdbId(9), "Film 1", None, Some(2026), 5)))
   }
 
   "the read report" should "name the questions read in rounds and one by one" in {
     val reads   = new ObservationReads
     val lookups = new TrackedLookups(new Store(reads), reads)
     searched(lookups, queries)
-    lookups.fetch(AnswerSource.Questions(records = Seq(1, 2, 3)))
+    lookups.fetch(AnswerSource.Questions(records = Seq(TmdbId(1), TmdbId(2), TmdbId(3))))
     lookups.candidates(queries.head)
     lookups.render should (startWith ("reads: 23 fetched in ") and include ("1 one by one in "))
   }
@@ -76,12 +75,12 @@ class TrackedLookupsSpec extends AnyFlatSpec with Matchers {
     val reads = new ObservationReads
     val day   = java.time.LocalDate.of(2026, 12, 8)
     val source = new Store(reads) {
-      override def releaseDay(tmdbId: Int): Answer[Option[java.time.LocalDate]] = if (tmdbId == 7) Answer.Known(Some(day)) else Answer.Unknown
+      override def releaseDay(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] = if (tmdbId == TmdbId(7)) Answer.Known(Some(day)) else Answer.Unknown
       override def numbersFilmsByTmdbId: Boolean = false
     }
     val lookups = new TrackedLookups(source, reads)
-    lookups.releaseDay(7) shouldBe Answer.Known(Some(day))
-    lookups.releaseDay(8) shouldBe Answer.Unknown
+    lookups.releaseDay(TmdbId(7)) shouldBe Answer.Known(Some(day))
+    lookups.releaseDay(TmdbId(8)) shouldBe Answer.Unknown
     lookups.numbersFilmsByTmdbId shouldBe false
   }
 }

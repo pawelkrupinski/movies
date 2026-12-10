@@ -1,5 +1,7 @@
 package controllers
 
+import models.CardId
+
 import models._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -21,11 +23,11 @@ import java.util.concurrent.atomic.AtomicInteger
 class FilmLookupIndexSpec extends AnyFlatSpec with Matchers {
 
   /** A read model that counts corpus walks, and the films joined per lookup. */
-  private class CountingReadModel(store: InMemoryReadModelRepository) extends WebReadModel(store, clock = _root_.tools.SpecClock.Pinned) {
+  private class CountingReadModel(store: InMemoryReadModelRepository) extends WebReadModel(store, clock = _root_.tools.SpecClock.Pinned, openedAt = _root_.tools.SpecClock.Pinned.instant()) {
     val allMoviesCalls = new AtomicInteger(0)
     val movieCalls     = new AtomicInteger(0)
     override def allMovies(): Seq[ResolvedMovie] = { allMoviesCalls.incrementAndGet(); super.allMovies() }
-    override def movie(id: String): Option[ResolvedMovie] = { movieCalls.incrementAndGet(); super.movie(id) }
+    override def movie(id: CardId): Option[ResolvedMovie] = { movieCalls.incrementAndGet(); super.movie(id) }
   }
 
   private def showing(at: LocalDateTime) = Seq(Showtime(at, None, None, Nil))

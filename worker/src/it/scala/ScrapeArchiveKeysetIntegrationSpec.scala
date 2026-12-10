@@ -39,6 +39,11 @@ class ScrapeArchiveKeysetIntegrationSpec extends AnyFlatSpec with Matchers with 
     cast = Nil, director = Nil,
     showtimes = Seq(Showtime(LocalDateTime.parse("2026-08-01T18:00"), bookingUrl = None)))
 
+  private def archiveOneFilmAt(repository: MongoScrapeArchiveRepository, cinemas: Seq[Cinema]): Unit =
+    cinemas.foreach(cinema => repository.record(ScrapeAttempt(
+      cinema = cinema, city = Cinema.cityOf(cinema), at = Instant.parse("2026-07-28T06:00:00Z"),
+      listingComplete = true, films = Seq(film(s"Film at ${cinema.displayName}")))))
+
   "findAll" should "return every row, not just the first keyset page" in {
     val repository = new MongoScrapeArchiveRepository(Some(database))
     // Comfortably more than one page, so a read that stopped at a page boundary
@@ -47,9 +52,7 @@ class ScrapeArchiveKeysetIntegrationSpec extends AnyFlatSpec with Matchers with 
     cinemas.size should be > MongoScrapeArchiveRepository.FindAllBatchSize
 
     try {
-      cinemas.foreach(cinema => repository.record(ScrapeAttempt(
-        cinema = cinema, city = Cinema.cityOf(cinema), at = Instant.parse("2026-07-28T06:00:00Z"),
-        listingComplete = true, films = Seq(film(s"Film at ${cinema.displayName}")))))
+      archiveOneFilmAt(repository, cinemas)
 
       val all = repository.findAll()
 
@@ -71,9 +74,7 @@ class ScrapeArchiveKeysetIntegrationSpec extends AnyFlatSpec with Matchers with 
     val repository = new MongoScrapeArchiveRepository(Some(db))
     val cinemas    = Cinema.all.take(MongoScrapeArchiveRepository.FindAllBatchSize * 6)
     try {
-      cinemas.foreach(cinema => repository.record(ScrapeAttempt(
-        cinema = cinema, city = Cinema.cityOf(cinema), at = Instant.parse("2026-07-28T06:00:00Z"),
-        listingComplete = true, films = Seq(film(s"Film at ${cinema.displayName}")))))
+      archiveOneFilmAt(repository, cinemas)
       val read = Vector.newBuilder[Cinema]
       repository.scan(_.foreach(row => read += row.cinema)) shouldBe tools.ScanOutcome.Complete
       read.result().sortBy(_.displayName) shouldBe cinemas.sortBy(_.displayName)
@@ -103,9 +104,7 @@ class ScrapeArchiveKeysetIntegrationSpec extends AnyFlatSpec with Matchers with 
     val cinemas    = Cinema.all.take(MongoScrapeArchiveRepository.FindAllBatchSize * 3)
     val kept       = cinemas.zipWithIndex.collect { case (cinema, i) if i % 7 == 0 => cinema }.toSet
     try {
-      cinemas.foreach(cinema => repository.record(ScrapeAttempt(
-        cinema = cinema, city = Cinema.cityOf(cinema), at = Instant.parse("2026-07-28T06:00:00Z"),
-        listingComplete = true, films = Seq(film(s"Film at ${cinema.displayName}")))))
+      archiveOneFilmAt(repository, cinemas)
       requested.clear()
       val read = Vector.newBuilder[Cinema]
       repository.scanVenues(kept)(_.foreach(row => read += row.cinema)) shouldBe tools.ScanOutcome.Complete

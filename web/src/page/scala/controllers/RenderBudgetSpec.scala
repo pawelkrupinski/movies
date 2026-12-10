@@ -58,11 +58,11 @@ class RenderBudgetSpec extends AnyFlatSpec with Matchers {
   private lazy val country = schedules.flatMap(_.movie.countries).groupBy(identity).toSeq.map { case (c, n) => (n.size, c) }.max._2
 
   /** What each budgeted request asks of a controller. */
-  private def listing(c: TestCityControllers)  = served(c.movie.index(city.slug), s"/${city.slug}/")
-  private def filmPage(c: TestCityControllers) = served(c.filmPage.filmBySlug(city.slug, film.slug.get), s"/${city.slug}/movie/${film.slug.get}")
-  private def browse(c: TestCityControllers)   = served(c.movie.browse(city.slug, Some(country), None, None, None), s"/${city.slug}/movies?country=$country")
-  private def repertoire(c: TestCityControllers) = served(c.api.apiRepertoire(city.slug), s"/${city.slug}/api/repertoire")
-  private def details(c: TestCityControllers)  = served(c.api.apiDetails(city.slug), s"/${city.slug}/api/details")
+  private def listing(c: TestCityControllers)  = served(c.movie.index(city.slug.value), s"/${city.slug}/")
+  private def filmPage(c: TestCityControllers) = served(c.filmPage.filmBySlug(city.slug.value, film.slug.get), s"/${city.slug}/movie/${film.slug.get}")
+  private def browse(c: TestCityControllers)   = served(c.movie.browse(city.slug.value, Some(country), None, None, None), s"/${city.slug}/movies?country=$country")
+  private def repertoire(c: TestCityControllers) = served(c.api.apiRepertoire(city.slug.value), s"/${city.slug}/api/repertoire")
+  private def details(c: TestCityControllers)  = served(c.api.apiDetails(city.slug.value), s"/${city.slug}/api/details")
   private def landing(l: LandingController) = served(l.index(), "/")
 
   /** The body `action` serves a gzip-accepting client at `uri` — on this thread, or the spec fails. */

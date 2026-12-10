@@ -10,8 +10,8 @@ turns it into the tables `models.UkRoster` (the venues) and
 
 The rows stand in GROUPS, each named after the town its venues were first wired
 near, in the scrape catalog's order: that order is each page's scrape order, so
-moving a group reorders the scrapers of every page it shares. `discover.py` wires
-a new venue into the group of the venue nearest it.
+moving a group reorders the scrapers of every page it shares. A new venue goes
+into the group of the venue nearest it.
 
 Written one venue per line, so a diff names the venue it moves.
 """
@@ -84,7 +84,10 @@ PRIMARY_ARGS = {
     "marketHallBrynmawr": ("origin",),
     "broadwayLetchworth": ("origin",),
     "crossHandsHall": ("origin",),
-    "mareelLerwick": ("origin",),
+    "monadBoxOffice": ("origin", "category"),
+    "kingsLynnCornExchange": ("origin",),
+    "digiticketsCinema": ("origin", "category"),
+    "stellar3Cinema": ("origin", "screen"),
     "squarespaceCinema": ("origin", "path"),
     "veeziSessions": ("origin", "siteTokens"),
     "leighFilmFactory": ("origin",),

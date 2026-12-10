@@ -1,9 +1,7 @@
 package services.review
 
-import java.net.URI
+import models.TmdbId
 import java.util.Locale
-
-import scala.util.Try
 
 /**
  * A film named in another database, in the `source:id` form `identity-judgements.tsv` files its `film` column
@@ -25,11 +23,11 @@ final case class FilmRef(source: String, id: String) {
     case _            => None
   }
 
-  def tmdb: Option[Int] = Option.when(source == "tmdb")(id.toIntOption).flatten
+  def tmdb: Option[TmdbId] = Option.when(source == "tmdb")(id.toIntOption).flatten.map(TmdbId(_))
 }
 
 object FilmRef {
-  def tmdb(id: Int): FilmRef = FilmRef("tmdb", id.toString)
+  def tmdb(id: TmdbId): FilmRef = FilmRef("tmdb", id.toString)
 
   val Sources: Set[String] = Set("tmdb", "imdb", "filmweb", "wikidata", "rt", "letterboxd", "metacritic")
 
@@ -72,7 +70,7 @@ object FilmRef {
 
   private def fromUrl(text: String): Option[FilmRef] = {
     val withScheme = if (text.contains("://")) text else "https://" + text
-    Try(new URI(withScheme.replace(" ", "%20"))).toOption.flatMap { uri =>
+    tools.UrlHost.parsed(withScheme.replace(" ", "%20")).flatMap { uri =>
       val host = Option(uri.getHost).getOrElse("").toLowerCase(Locale.ROOT).stripPrefix("www.").stripPrefix("m.")
       val path = UrlPath(Option(uri.getRawPath).getOrElse("").split("/").filter(_.nonEmpty).toList)
       UrlReaders.collectFirst { case (site, read) if host.endsWith(site) => read(path) }.flatten

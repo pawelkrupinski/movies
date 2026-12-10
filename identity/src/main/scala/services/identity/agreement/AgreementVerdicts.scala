@@ -8,9 +8,9 @@ import org.mongodb.scala.bson.collection.immutable.Document
 import org.mongodb.scala.bson.{BsonArray, BsonDocument, BsonInt32, BsonInt64, BsonNull, BsonString, BsonValue}
 import org.mongodb.scala.model.{Filters, ReplaceOneModel, ReplaceOptions}
 import org.mongodb.scala.{MongoCollection, MongoDatabase, ObservableFuture, SingleObservableFuture}
-import models.ListingKey
+import models.{ImdbId, ListingKey, TmdbId}
 import services.identity.measures.{Film, Listing, ResolverDecision}
-import services.identity.vocabulary.{BsonFields, Dependency, VoterFamily}
+import services.identity.vocabulary.{BsonFields, Dependency, Receipt, VoterFamily}
 
 /** One cluster's agreement verdict as stored: the digest of its listings, its RECEIPT (`reads`: everything its decision
  *  read — every family question, the record of the film TMDB leans to, every TMDB lookup its fill made, the year — each
@@ -23,6 +23,16 @@ final case class StoredVerdict(id: String, listings: Long, reads: Map[Dependency
                                /** Why no film was agreed on where a guard naming its reason refused the one the families
                                 *  would take ([[Agreement.weighed]]): the line the decision explains it by. */
                                refused: Option[String] = None) {
+  /** This verdict with its receipt held as a [[Receipt]], what a stage keeps a verdict as ([[VerdictIndex]]): the same reads
+   *  in the same order, without a hash node and a boxed digest each. Itself when it is held so. */
+  def kept: StoredVerdict = reads match {
+    case _: Receipt => this
+    case _          => copy(reads = Receipt.of(reads))
+  }
+
+  /** This verdict kept, each dependency of its receipt as `canonical` has it ([[Receipt.sharing]]). */
+  def sharing(canonical: Dependency => Dependency): StoredVerdict = copy(reads = Receipt.of(reads).sharing(canonical))
+
   /** What its receipt read that no one had answered ([[Dependency.Unanswered]]), found once a verdict: each apply asks a
    *  kept verdict's again ([[ClusterVerdicts.unreached]]), and walked the whole receipt for them (DE 2026-12-03: a
    *  twentieth of a quiet tick). */
@@ -35,7 +45,7 @@ final case class StoredVerdict(id: String, listings: Long, reads: Map[Dependency
 /** A model take's correction as stored ([[Correction]], under the id `correction|<cluster>`): the film it switched to
  *  and the line explaining it — `line` none where the evidence corrects nothing — and whether it was still waiting on an
  *  answer. What it read is its verdict's receipt (a filing of any of it decides it again). */
-final case class StoredCorrection(film: Option[Int], line: Option[String], waiting: Boolean) {
+final case class StoredCorrection(film: Option[TmdbId], line: Option[String], waiting: Boolean) {
   def outcome: Option[Correction.Outcome] = line.map(Correction.Outcome(film, _))
 
   /** The model's `decision` as this correction takes it: withdrawn, or switched to its film, under its rule
@@ -64,7 +74,7 @@ object StoredCorrection {
 
 /** The film a fill rule takes for a cluster: the rule's signal, the film's TMDB id or IMDb id, and the explanation line
  *  naming the rule, the guards it passed and the signals firing on the film. */
-final case class StoredFill(rule: String, tmdb: Option[Int], imdb: Option[String], line: String)
+final case class StoredFill(rule: String, tmdb: Option[TmdbId], imdb: Option[ImdbId], line: String)
 
 /** The storage seam of the agreement's verdicts, as [[services.identity.IdentityModelStore]] is the model's. */
 trait AgreementVerdicts {
@@ -133,14 +143,14 @@ object AgreementVerdicts {
     })
     .append("correction", verdict.correction.fold[BsonValue](BsonNull()) { c =>
       val d = new BsonDocument("waiting", org.bson.BsonBoolean.valueOf(c.waiting))
-      c.film.foreach(id => d.append("film", BsonInt32(id)))
+      c.film.foreach(id => d.append("film", BsonInt32(id.value)))
       c.line.foreach(line => d.append("line", BsonString(line)))
       d
     })
     .append("filled", verdict.filled.fold[BsonValue](BsonNull()) { fill =>
       val d = new BsonDocument("rule", BsonString(fill.rule)).append("line", BsonString(fill.line))
-      fill.tmdb.foreach(id => d.append("tmdb", BsonInt32(id)))
-      fill.imdb.foreach(id => d.append("imdb", BsonString(id)))
+      fill.tmdb.foreach(id => d.append("tmdb", BsonInt32(id.value)))
+      fill.imdb.foreach(id => d.append("imdb", BsonString(id.value)))
       d
     })
     .append("refused", verdict.refused.fold[BsonValue](BsonNull())(BsonString(_)))
@@ -155,12 +165,12 @@ object AgreementVerdicts {
 
   /** The receipt [[receiptOf]] stored, or one stored before it was (a document of the dependencies' ids, a correction's
    *  digests apart): each id parsed by the one codec, one it no longer names kept as [[Dependency.Unparsed]]. */
-  def receipt(stored: BsonValue): Map[Dependency, Long] = stored match {
+  def receipt(stored: BsonValue): Map[Dependency, Long] = Receipt.of(stored match {
     case pairs: BsonArray =>
       pairs.getValues.asScala.map(_.asArray.getValues).map(pair => Dependency.parse(pair.get(0).asString.getValue) -> pair.get(1).asInt64.getValue).toMap
     case legacy: BsonDocument => legacy.asScala.map { case (id, digest) => Dependency.parse(id) -> digest.asInt64.getValue }.toMap
-    case _                    => Map.empty
-  }
+    case _                    => Map.empty[Dependency, Long]
+  })
 
   def decode(d: BsonDocument): StoredVerdict = {
     val byLabel = VoterFamily.values.map(f => f.label -> f).toMap
@@ -177,8 +187,8 @@ object AgreementVerdicts {
           BsonFields.stringsOf(a, "corroborated").toSet)
       }, Option(d.get("rules")).filter(_.isString).fold("")(_.asString.getValue),
       Option(d.get("filled")).filter(_.isDocument).map(_.asDocument).map(f => StoredFill(f.getString("rule").getValue,
-        Option(f.get("tmdb")).map(_.asInt32.getValue), Option(f.get("imdb")).map(_.asString.getValue), f.getString("line").getValue)),
-      Option(d.get("correction")).filter(_.isDocument).map(_.asDocument).map(c => StoredCorrection(Option(c.get("film")).map(_.asInt32.getValue),
+        Option(f.get("tmdb")).map(id => TmdbId(id.asInt32.getValue)), Option(f.get("imdb")).map(id => ImdbId(id.asString.getValue)), f.getString("line").getValue)),
+      Option(d.get("correction")).filter(_.isDocument).map(_.asDocument).map(c => StoredCorrection(Option(c.get("film")).map(id => TmdbId(id.asInt32.getValue)),
         Option(c.get("line")).map(_.asString.getValue), c.getBoolean("waiting").getValue)),
       Option(d.get("refused")).filter(_.isString).map(_.asString.getValue))
   }

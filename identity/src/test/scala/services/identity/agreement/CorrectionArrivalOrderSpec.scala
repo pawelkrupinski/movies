@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.Listing
 import services.identity.vocabulary.Question
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 
 import scala.collection.mutable
 
@@ -44,7 +44,7 @@ object CorrectionArrivalOrderSpec {
 
     private var listings = Seq(first)
     private def listingOf: ListingKey => Option[Listing] = key => listings.find(_.key == key)
-    val seen = mutable.ArrayBuffer.empty[Map[ListingKey, Option[Int]]]
+    val seen = mutable.ArrayBuffer.empty[Map[ListingKey, Option[TmdbId]]]
     private def applied(): Unit = {
       val resolution = stage.apply(model(listings), listingOf, world.version)
       seen += resolution.decisions.flatMap(d => d.members.map(_ -> d.film)).toMap

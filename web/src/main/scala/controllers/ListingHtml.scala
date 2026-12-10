@@ -38,13 +38,14 @@ final class ListingHtml(
   def render(city: City, request: RequestHeader, now: LocalDateTime, schedules: Seq[FilmSchedule])(
       implicit messages: play.api.i18n.Messages): play.twirl.api.Html = {
     implicit val c: City = city
+    val listed      = MovieControllerService.listedVenues(city, schedules)
     val meta        = FilterDescription.forIndex(city, request.queryString, schedules)
     val isLargeCity = MovieControllerService.totalShowtimes(schedules) > MovieControllerService.LargeCityShowtimeThreshold
     val pageUrl     = PageMeta.canonicalUrl(request)
     views.html.repertoire(
       schedules,
-      city.cinemaDisplayNames,
-      city.cinemaPillMap,
+      listed.cinemaDisplayNames,
+      listed.cinemaPillMap,
       devMode, minifier, oauthProviders, renderedAt = now,
       isLargeCity     = isLargeCity,
       pageTitle       = meta.title,

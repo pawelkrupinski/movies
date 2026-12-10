@@ -19,12 +19,12 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
   // Multikino (Poznań) + Helios Magnolia (Wrocław) both screen the film; TMDB
   // contributes synopsis/genres/original title. Two cities, two cinemas.
   private val record = MovieRecord(
-    imdbId        = Some("tt0111161"),
+    imdbId        = Some(ImdbId("tt0111161")),
     imdbRating    = Some(9.3),
     metascore     = Some(82),
     rottenTomatoes = Some(91),
     filmwebRating = Some(8.9),
-    tmdbId        = Some(278),
+    tmdbId        = Some(TmdbId(278)),
     data = Map[Source, SourceData](
       Multikino -> SourceData(
         title = Some("Skazani na Shawshank"), releaseYear = Some(1994),
@@ -52,7 +52,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
   // evening) and `…␟terminator2dziensadu35rocznica` (spent), both titled "Terminator 2: Dzień
   // sądu 35. Rocznica", and the site served the spent one in nine Polish cities.
   private val renamedVenue = MovieRecord(
-    tmdbId = Some(280),
+    tmdbId = Some(TmdbId(280)),
     data = Map[Source, SourceData](
       CinemaShowing(Multikino, "terminator2dziensadu") -> SourceData(
         title = Some("Terminator 2: Dzień sądu 35. Rocznica"), releaseYear = Some(1991),
@@ -63,6 +63,9 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
 
   private val renamedStored =
     StoredMovieDto.fromStorage("terminator2dziensadu|1991", renamedVenue, titleNormalizer)
+
+  /** The card the projection makes of `rec`, stored as "x|". */
+  private def projectedCard(rec: MovieRecord) = ReadModelProjection.project(StoredMovieDto.fromStorage("x|", rec, titleNormalizer), titleNormalizer)._1
 
   "two slots of one venue that compose the same screenings id" should "yield ONE row carrying every showtime" in {
     val rows = ReadModelProjection.screeningsAll(renamedStored, titleNormalizer).flatten
@@ -114,7 +117,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
   it should "give a one-slot venue's distinct showtimes as the slot holds them, and each once when they repeat" in {
     def multikino(r: MovieRecord) =
       ReadModelProjection.partition(StoredMovieRecord.synthesised("Skazani na Shawshank", Some(1994), r, services.movies.SingleCountryNormalizer.titleNormalizer), titleNormalizer)
-        .venuesAll.flatten.find(_._id.contains("Multikino")).get
+        .venuesAll.flatten.find(_._id.value.contains("Multikino")).get
     val slot     = record.data(Multikino)
     slot.showtimes.size should be > 1
     multikino(record).showtimes should be theSameInstanceAs slot.showtimes
@@ -142,7 +145,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
   private val (movie, screenings) = ReadModelProjection.project(stored, titleNormalizer)
 
   "resolve" should "materialise merged metadata and carry no source data" in {
-    movie._id shouldBe s"${titleNormalizer.sanitize("Skazani na Shawshank")}|1994"
+    movie._id.value shouldBe s"${titleNormalizer.sanitize("Skazani na Shawshank")}|1994"
     movie.title shouldBe "Skazani na Shawshank"
     movie.originalTitle shouldBe Some("The Shawshank Redemption")
     movie.synopsis shouldBe Some("Chronicle of life in a state penitentiary.")
@@ -155,17 +158,19 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
     // resolved values above).
   }
 
+  /** A film TMDB describes as "Opis z TMDB.", showing at each of `blurbs`' cinemas under the cinema's own blurb, or none. */
+  private def describedBy(blurbs: (Cinema, Option[String])*): MovieRecord =
+    MovieRecord(tmdbId = Some(TmdbId(1)), data = blurbs.map { case (cinema, blurb) =>
+      (cinema: Source) -> SourceData(title = Some("X"), synopsis = blurb, showtimes = Seq(at("2026-06-12T18:00")))
+    }.toMap + (Tmdb -> SourceData(title = Some("X"), synopsis = Some("Opis z TMDB."))))
+
   it should "scope synopsis per city, with the TMDB blurb as the city-independent fallback" in {
     // Both cinemas carry their own (paragraphed) blurb; TMDB carries a different
     // one. Each city must show its own cinema's text, the fallback stays TMDB's.
-    val rec = MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](
-      Multikino      -> SourceData(title = Some("X"),
-        synopsis = Some("Poznański opis kina.\n\nAkapit drugi."), showtimes = Seq(at("2026-06-12T18:00"))),
-      HeliosMagnolia -> SourceData(title = Some("X"),
-        synopsis = Some("Wrocławski opis kina.\n\nAkapit drugi."), showtimes = Seq(at("2026-06-12T19:00"))),
-      Tmdb           -> SourceData(title = Some("X"), synopsis = Some("Opis z TMDB."))
-    ))
-    val (m, _) = ReadModelProjection.project(StoredMovieDto.fromStorage("x|", rec, titleNormalizer), titleNormalizer)
+    val rec = describedBy(
+      Multikino      -> Some("Poznański opis kina.\n\nAkapit drugi."),
+      HeliosMagnolia -> Some("Wrocławski opis kina.\n\nAkapit drugi."))
+    val m = projectedCard(rec)
     m.synopsis shouldBe Some("Opis z TMDB.")                              // city-independent fallback (no cinema)
     m.synopsisByCity.keySet shouldBe Set("poznan", "wroclaw")
     m.synopsisFor(Poznan).get  should (include ("Poznański")  and not include ("Wrocławski"))
@@ -180,7 +185,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
     // city-independent fallback either.
     val kosmos    = "Przedpremierowy seans w Kinie Kosmos odbędzie się w ramach cyklu.\n\nAkapit drugi."
     val palacowe  = "Słodko-gorzki portret młodej kobiety.\n\nAkapit."
-    val rec = MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](
+    val rec = MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](
       CinemaShowing(KinoPalacowe, "francesha") -> SourceData(title = Some("Frances Ha"),
         synopsis = Some(palacowe), showtimes = Seq(at("2026-06-12T18:00"))),
       CinemaShowing(KinoKosmos, "franceshateleskop") -> SourceData(title = Some("Frances Ha"),
@@ -198,13 +203,10 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
   it should "omit a city from synopsisByCity when its pick ties the fallback" in {
     // Only Wrocław has a cinema blurb; Poznań's best ties the TMDB fallback, so
     // it isn't stored — `synopsisFor(Poznań)` resolves via the fallback instead.
-    val rec = MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](
-      Multikino      -> SourceData(title = Some("X"), showtimes = Seq(at("2026-06-12T18:00"))),
-      HeliosMagnolia -> SourceData(title = Some("X"),
-        synopsis = Some("Wrocławski opis kina, wyraźnie dłuższy niż TMDB."), showtimes = Seq(at("2026-06-12T19:00"))),
-      Tmdb           -> SourceData(title = Some("X"), synopsis = Some("Opis z TMDB."))
-    ))
-    val (m, _) = ReadModelProjection.project(StoredMovieDto.fromStorage("x|", rec, titleNormalizer), titleNormalizer)
+    val rec = describedBy(
+      Multikino      -> None,
+      HeliosMagnolia -> Some("Wrocławski opis kina, wyraźnie dłuższy niż TMDB."))
+    val m = projectedCard(rec)
     m.synopsisByCity.keySet shouldBe Set("wroclaw")
     m.synopsisFor(Poznan)  shouldBe Some("Opis z TMDB.")
     m.synopsisFor(Wroclaw) shouldBe Some("Wrocławski opis kina, wyraźnie dłuższy niż TMDB.")
@@ -217,16 +219,11 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
     // that every city's candidate pool contains. A memo that cross-contaminated cities —
     // or keyed the processed result to the wrong raw string — would leak one city's text
     // into another; each city must still show only its own.
-    val rec = MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](
-      Multikino      -> SourceData(title = Some("X"),
-        synopsis = Some("Poznański opis kina, wyraźnie dłuższy niż blurb z TMDB."), showtimes = Seq(at("2026-06-12T18:00"))),
-      HeliosMagnolia -> SourceData(title = Some("X"),
-        synopsis = Some("Wrocławski opis kina, wyraźnie dłuższy niż blurb z TMDB."), showtimes = Seq(at("2026-06-12T19:00"))),
-      KinoMuranow    -> SourceData(title = Some("X"),
-        synopsis = Some("Warszawski opis kina, wyraźnie dłuższy niż blurb z TMDB."), showtimes = Seq(at("2026-06-12T20:00"))),
-      Tmdb           -> SourceData(title = Some("X"), synopsis = Some("Opis z TMDB."))
-    ))
-    val (m, _) = ReadModelProjection.project(StoredMovieDto.fromStorage("x|", rec, titleNormalizer), titleNormalizer)
+    val rec = describedBy(
+      Multikino      -> Some("Poznański opis kina, wyraźnie dłuższy niż blurb z TMDB."),
+      HeliosMagnolia -> Some("Wrocławski opis kina, wyraźnie dłuższy niż blurb z TMDB."),
+      KinoMuranow    -> Some("Warszawski opis kina, wyraźnie dłuższy niż blurb z TMDB."))
+    val m = projectedCard(rec)
     m.synopsis shouldBe Some("Opis z TMDB.")                              // shared, memoised, fallback
     m.synopsisByCity.keySet shouldBe Set("poznan", "wroclaw", "warszawa")
     m.synopsisFor(Poznan).get   should (include ("Poznański")  and not include ("Wrocławski") and not include ("Warszawski"))
@@ -250,9 +247,9 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
     val byCinema = screenings.map(s => s.cinema -> s).toMap
 
     val mk = byCinema("Multikino Stary Browar")
-    mk.city shouldBe "poznan"
+    mk.city shouldBe CitySlug("poznan")
     mk.filmId shouldBe movie._id
-    mk._id shouldBe s"${movie._id}|poznan|Multikino Stary Browar"
+    mk._id shouldBe ScreeningId(s"${movie._id}|poznan|Multikino Stary Browar")
     mk.filmUrl shouldBe Some("https://mk/film")
     // All showtimes carried, sorted canonically (the document is a function of the
     // set, not scrape order).
@@ -262,7 +259,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
     )
 
     val he = byCinema("Helios Magnolia Park")
-    he.city shouldBe "wroclaw"
+    he.city shouldBe CitySlug("wroclaw")
     he.showtimes.map(_.dateTime) shouldBe Seq(LocalDateTime.parse("2026-06-13T19:00"))
   }
 
@@ -279,7 +276,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
   it should "display TMDB's release year, overriding a cinema-reported one" in {
     // Cinemas report the production year (2025); TMDB has the theatrical year
     // (2026). The served year must be TMDB's.
-    val record = MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](
+    val record = MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](
       Multikino -> SourceData(title = Some("X"), releaseYear = Some(2025)),
       Tmdb      -> SourceData(title = Some("X"), releaseYear = Some(2026))))
     val (m, _) = ReadModelProjection.project(StoredMovieDto.fromStorage("x|2026", record, titleNormalizer), titleNormalizer)
@@ -292,17 +289,17 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
     // must not move with it: its id is the row's `FilmId`, so the re-key (a retitle
     // now) re-projects the SAME documents with the new year instead of pruning the
     // card and its screenings and writing them again under a new id.
-    val record = MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](
+    val record = MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](
       Multikino -> SourceData(title = Some("Kumotry"), releaseYear = Some(2025),
         showtimes = Seq(at("2026-06-12T18:00"))),
       Tmdb      -> SourceData(title = Some("Kumotry"), releaseYear = Some(2026))))
     val stored  = StoredMovieDto.fromStorage("f0123456789abcdef", Some("kumotry|2025"), record, titleNormalizer)
     val (m, ss) = ReadModelProjection.project(stored, titleNormalizer)
-    m._id shouldBe "f0123456789abcdef"
+    m._id.value shouldBe "f0123456789abcdef"
     m.releaseYear shouldBe Some(2026)
     ss.map(_.filmId).distinct shouldBe Seq("f0123456789abcdef")
     // A row created before ids existed carries its old key as its id — still opaque here.
-    ReadModelProjection.filmId(StoredMovieDto.fromStorage("kumotry|2025", record, titleNormalizer)) shouldBe "kumotry|2025"
+    ReadModelProjection.filmId(StoredMovieDto.fromStorage("kumotry|2025", record, titleNormalizer)).value shouldBe "kumotry|2025"
   }
 
   // One film, one stored record (one tmdbId), screened under two different shown
@@ -312,7 +309,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
   // whole record, and each card's synopsis is drawn from the cinemas that used
   // ITS title (TMDB the shared fallback).
   private val twoTitleRecord = MovieRecord(
-    tmdbId = Some(30530),
+    tmdbId = Some(TmdbId(30530)),
     data = Map[Source, SourceData](
       Multikino -> SourceData(title = Some("Iwan Groźny"),
         synopsis = Some("Polski opis kina, wyraźnie dłuższy niż blurb z TMDB."),
@@ -343,7 +340,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
   // (Verify scrape recording run 3189, Germany: "key not found" on f880b5da17ba25d8's screenings).
   it should "merge the titles that show as one card into that card, never two variants under one id" in {
     val record = MovieRecord(
-      tmdbId = Some(10835),
+      tmdbId = Some(TmdbId(10835)),
       data = Map[Source, SourceData](
         Multikino           -> SourceData(title = Some("The Killer"), showtimes = Seq(at("2026-06-12T18:00"))),
         CinemaCityKinepolis -> SourceData(title = Some("Killer, The (1989)"), showtimes = Seq(at("2026-06-14T20:00"))),
@@ -363,7 +360,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
   // English title -- curated spellings, far better than a transliteration of the native title.
   "resolve" should "carry the curated spellings of a film's title for the search" in {
     val record = MovieRecord(
-      tmdbId = Some(38142),
+      tmdbId = Some(TmdbId(38142)),
       data = Map[Source, SourceData](
         Multikino -> SourceData(title = Some("O dziewczynie skaczącej przez czas"), showtimes = Seq(at("2026-06-12T18:00"))),
         Tmdb      -> SourceData(title = Some("O dziewczynie skaczącej przez czas"), originalTitle = Some("時をかける少女"),
@@ -381,7 +378,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
   // runtime placeholder. The card serves the master set's name in the screening country's language.
   it should "serve a stored slot's old genre spelling as the master set names it, and no placeholder" in {
     def genresOf(cinema: Cinema, metadata: Map[Source, SourceData], venueGenres: Seq[String] = Nil) = {
-      val record = MovieRecord(tmdbId = Some(1), data = metadata + (CinemaShowing(cinema, "film") ->
+      val record = MovieRecord(tmdbId = Some(TmdbId(1)), data = metadata + (CinemaShowing(cinema, "film") ->
         SourceData(title = Some("Film"), genres = venueGenres, showtimes = Seq(at("2026-06-12T18:00")))))
       ReadModelProjection.resolve(StoredMovieDto.fromStorage("film|2020", record, titleNormalizer), titleNormalizer).genres
     }
@@ -394,7 +391,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
 
   it should "leave out a spelling that is the shown title again, and repeats of one" in {
     val record = MovieRecord(
-      tmdbId = Some(1),
+      tmdbId = Some(TmdbId(1)),
       data = Map[Source, SourceData](
         Multikino -> SourceData(title = Some("Dune"), showtimes = Seq(at("2026-06-12T18:00"))),
         Tmdb      -> SourceData(title = Some("Dune"), originalTitle = Some("Dune"), englishTitle = Some("DUNE"), releaseYear = Some(2021)),
@@ -441,7 +438,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
     val base   = hashes(record)
     val moved  = hashes(edited(slot => slot.copy(showtimes = slot.showtimes :+ at("2026-06-14T10:00"))))
     val link   = hashes(edited(_.copy(filmUrl = Some("https://mk/other"))))
-    val (multikino, helios) = base.keys.partition(_.contains("Multikino")) match { case (m, h) => (m.head, h.head) }
+    val (multikino, helios) = base.keys.partition(_.value.contains("Multikino")) match { case (m, h) => (m.head, h.head) }
 
     hashes(record)     shouldBe base
     moved(multikino)   should not be base(multikino)
@@ -482,14 +479,14 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
     val stored = StoredMovieRecord.synthesised("Minions & Monster", Some(2026),
       MovieRecord(data = Map[models.Source, models.SourceData](
         models.Multikino -> models.SourceData(title = Some("Minions & Monster"), releaseYear = Some(2026)))), services.movies.SingleCountryNormalizer.titleNormalizer)
-    ReadModelProjection.filmId(stored) shouldBe stored.id.value
+    ReadModelProjection.filmId(stored).value shouldBe stored.id.value
   }
 
   it should "fold a VARIANT's suffix with the country whose rules are passed, not a global" in {
     // Only the split variant's suffix reads a title, and it must read it with the
     // country's own rules — a multi-country worker once meant Poland's rules for every
     // country's read model.
-    val record = MovieRecord(tmdbId = Some(9), data = Map[models.Source, models.SourceData](
+    val record = MovieRecord(tmdbId = Some(TmdbId(9)), data = Map[models.Source, models.SourceData](
       models.Multikino -> models.SourceData(title = Some("Minions"), releaseYear = Some(2026)),
       models.Helios    -> models.SourceData(title = Some("Minions & Monster"), releaseYear = Some(2026))))
     val stored = StoredMovieDto.fromStorage("fminions", Some("minions|2026"), record, titleNormalizer)

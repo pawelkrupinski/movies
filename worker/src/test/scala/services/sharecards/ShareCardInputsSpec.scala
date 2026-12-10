@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import models.Country
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -59,12 +61,12 @@ class ShareCardInputsSpec extends AnyFlatSpec with Matchers {
   }
 
   "A card's name and URL" should "carry a plain film id, hash any other, and name the version" in {
-    ShareCardFile.token("f0123456789abcd") shouldBe "f0123456789abcd"
-    ShareCardFile.token("diuna|2021~dune") should fullyMatch regex "h[0-9a-f]{20}"
-    ShareCardFile.name("f0123456789abcd") shouldBe "f0123456789abcd.jpg"
+    ShareCardFile.token(CardId("f0123456789abcd")) shouldBe "f0123456789abcd"
+    ShareCardFile.token(CardId("diuna|2021~dune")) should fullyMatch regex "h[0-9a-f]{20}"
+    ShareCardFile.name(CardId("f0123456789abcd")) shouldBe "f0123456789abcd.jpg"
     val version = inputs.candidateVersions.head
     version should fullyMatch regex "[0-9a-f]{16}"
-    val url = ShareCardFile.url("f0123456789abcd", version)
+    val url = ShareCardFile.url(CardId("f0123456789abcd"), version)
     url shouldBe s"f0123456789abcd.jpg?v=$version"
     ShareCardFile.versionOf(url).map(_.drawnHash) shouldBe Some(inputs.drawnHash)
     ShareCardFile.versionOf(url).map(_.posterHash) shouldBe Some(ShareCardFile.posterHash(Some("https://cdn.example/poster-a.jpg")))

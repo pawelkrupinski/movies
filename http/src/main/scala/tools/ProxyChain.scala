@@ -12,17 +12,20 @@ object ProxyChain {
   /** The residential proxy first, `direct` behind it — and with no proxy, `direct` alone. */
   def paidEgressChain(proxyShards: Option[IndexedSeq[HttpFetch]], direct: HttpFetch,
                       clock: java.time.Clock, stopwatch: Stopwatch, warmUrl: Option[String] = None): HttpFetch =
-    proxyShards.fold(direct)(proxyPrimary(_, direct, clock, stopwatch, warmUrl))
+    proxyShards.fold(direct)(shards => proxyPrimary(warmed(shards, warmUrl), direct, clock, stopwatch))
 
-  /** The residential proxy (sticky across `shards`, each warmed on `warmUrl`
-   *  when given, metered to `meters` and circuit-broken) with `fallback` behind it — the
-   *  chain `EgressWiring`'s `proxyPrimary` explains, shared with `diagnostics.RosterAudit`. */
+  /** Each of `shards` warming its own session on `warmUrl` when given ([[SessionWarmingHttpFetch]]): a cold venue warms
+   *  the homepage on the shard it reads through. */
+  def warmed(shards: IndexedSeq[HttpFetch], warmUrl: Option[String]): IndexedSeq[HttpFetch] =
+    warmUrl.fold(shards)(url => shards.map(new SessionWarmingHttpFetch(_, url)))
+
+  /** The residential proxy (sticky across `shards` -- [[warmed]] where a site wants a session --, metered to `meters`
+   *  and circuit-broken) with `fallback` behind it — the chain `EgressWiring`'s `proxyPrimary` explains, shared with
+   *  `diagnostics.RosterAudit`. */
   def proxyPrimary(shards: IndexedSeq[HttpFetch], fallback: HttpFetch, clock: java.time.Clock, stopwatch: Stopwatch,
-                   warmUrl: Option[String] = None,
                    keyOf: String => String = StickyShardHttpFetch.hostAndPath,
                    meters: ProxyMeters = ProxyMeters.None): HttpFetch = {
-    val legs = warmUrl.fold(shards)(u => shards.map(new SessionWarmingHttpFetch(_, u)))
-    val proxyLeg = meters.meteredLeg(new StickyShardHttpFetch(legs, keyOf), clock)
+    val proxyLeg = meters.meteredLeg(new StickyShardHttpFetch(shards, keyOf), clock)
     new FallbackHttpFetch(Seq(ProxyLeg -> proxyLeg, "fallback" -> fallback), stopwatch, onOutcome = meters.outcome,
                           endsChain = FallbackHttpFetch.SameOnEveryRoute)
   }

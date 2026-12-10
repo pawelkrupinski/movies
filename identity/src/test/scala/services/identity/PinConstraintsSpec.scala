@@ -1,6 +1,6 @@
 package services.identity
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.FamilyClosure.Edge
@@ -44,7 +44,7 @@ class PinConstraintsSpec extends AnyFlatSpec with Matchers {
 
   "a never-film pin" should "drop the denied answer, and cannot-link the listing from every listing that is that film" in {
     pins.deniedFilms(metSamson) should contain(DeMilleSamson)
-    val filmOf = Map[ListingKey, Int](stranger -> DeMilleSamson)
+    val filmOf = Map[ListingKey, TmdbId](stranger -> TmdbId(DeMilleSamson))
     pins.cannotLinks(Seq(metSamson, stranger, opetanie), filmOf.get) shouldBe
       Seq(Edge(metSamson, stranger, must = false, reason = ListingConstraints.CannotLink.PinnedNotFilm.toString))
     // Sharing the denied film's block key keeps that cannot-link inside one family.
@@ -53,7 +53,7 @@ class PinConstraintsSpec extends AnyFlatSpec with Matchers {
 
   it should "refuse a derived must-link onto the denied film" in {
     val onto = PinConstraints(KnownCasePins.all :+
-      Pin(Seq(stranger), PinClaim.IsFilm(DeMilleSamson), "fixture", "the bare listing is the 1949 film", At))
+      Pin(Seq(stranger), PinClaim.IsFilm(TmdbId(DeMilleSamson)), "fixture", "the bare listing is the 1949 film", At))
     onto.admits(Edge(metSamson, stranger, must = true, reason = "same title")) shouldBe false
     onto.admits(Edge(opetanie, stranger, must = true, reason = "same title")) shouldBe false // two pinned films
   }
@@ -61,9 +61,9 @@ class PinConstraintsSpec extends AnyFlatSpec with Matchers {
   "the pin set" should "report pins that contradict each other, and no conflict for the fixture" in {
     pins.conflicts shouldBe empty
     val contradicting = PinConstraints(KnownCasePins.all ++ Seq(
-      Pin(Seq(opetanie), PinClaim.NeverFilm(Possession1981), "fixture", "changed my mind", At),
-      Pin(Seq(lalka.head), PinClaim.IsFilm(1), "fixture", "a", At),
-      Pin(Seq(lalka.last), PinClaim.IsFilm(2), "fixture", "b", At)))
+      Pin(Seq(opetanie), PinClaim.NeverFilm(TmdbId(Possession1981)), "fixture", "changed my mind", At),
+      Pin(Seq(lalka.head), PinClaim.IsFilm(TmdbId(1)), "fixture", "a", At),
+      Pin(Seq(lalka.last), PinClaim.IsFilm(TmdbId(2)), "fixture", "b", At)))
     contradicting.conflicts should have size 2
   }
 
@@ -74,6 +74,6 @@ class PinConstraintsSpec extends AnyFlatSpec with Matchers {
 
   "a pin's id" should "be its content: the same claim on the same listings is the same pin" in {
     Pin(lalka.reverse, PinClaim.SameFilm, "someone else", "other words", At.plusSeconds(60)).id shouldBe lalkaPin.id
-    Pin(lalka, PinClaim.IsFilm(1), "fixture", "x", At).id should not be lalkaPin.id
+    Pin(lalka, PinClaim.IsFilm(TmdbId(1)), "fixture", "x", At).id should not be lalkaPin.id
   }
 }

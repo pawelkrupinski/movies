@@ -3,6 +3,7 @@ package modules.wiring
 import models.{CinemaMovie, KinoMikro, Movie, Showtime}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.{CinemaScraper, ListingLedger}
 import tools.{FixtureTestWiring, TestWiring}
 

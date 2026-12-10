@@ -1,16 +1,12 @@
 package clients.eventscalendar
 
 import java.time.{Instant, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
 import models.UkRoster
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.uk.EventsCalendarCinemaClient
 
-import scala.jdk.CollectionConverters.*
 
 /**
  * The Leatherhead Theatre's cinema, moved off the retired flicks.co.uk onto its own Events Calendar
@@ -23,14 +19,10 @@ class LeatherheadEventsCalendarSpec extends AnyFlatSpec with Matchers with Optio
   private val at   = Instant.parse("2026-12-06T09:00:00Z")
   private val base = "https://theleatherheadtheatre.com"
 
-  private val (films, asked) = {
-    val log  = new ConcurrentLinkedQueue[String]
-    val http = new FakeHttpFetch("events-calendar") {
-      override def get(url: String): String = { log.add(url); super.get(url) }
-    }
-    (new EventsCalendarCinemaClient(http, base, UkRoster("LeatherheadTheatreCinemaLeatherhead"), () => at, Some("cinema")).fetch(), log.asScala.toSeq)
-  }
-  private val byTitle = films.map(f => f.movie.title -> f).toMap
+  private val scraped = EventsCalendarReplay.scrape(base, UkRoster("LeatherheadTheatreCinemaLeatherhead"), at, Some("cinema"))
+  private val films    = scraped.films
+  private val asked    = scraped.asked
+  private val byTitle  = scraped.byTitle
 
   "the Leatherhead calendar" should "be read as the cinema category only, one request for its one page" in {
     asked shouldBe Seq(s"$base/wp-json/tribe/events/v1/events?per_page=50&start_date=2026-12-06&page=1&categories=cinema")

@@ -29,5 +29,5 @@ final case class ChangeFeedOptions(
   changeDebounce:      Option[MovieChangeStream.Debounce]  = None
 ) {
   /** The `movies` cursor's resume token, on this configuration's store. */
-  def moviesResumeToken(stopwatch: tools.Stopwatch): ChangeStreamResumeToken = new ChangeStreamResumeToken("movies", resumeTokens, stopwatch)
+  def moviesResumeToken(stopwatch: tools.Stopwatch): ChangeStreamResumeToken = new ChangeStreamResumeToken(ChangeStreamId("movies"), resumeTokens, stopwatch)
 }

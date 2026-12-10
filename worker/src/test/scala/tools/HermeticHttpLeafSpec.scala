@@ -92,6 +92,13 @@ class HermeticHttpLeafSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     missing.report("enrichment-us") should include("by host: ")
   }
 
+  /** The requests `missing` writes down for a fill to make, `expected` of them. */
+  private def listedRefetches(missing: MissingFixtures, expected: Int): Seq[MissingFixtures.Refetch] = {
+    val file = tempDirectory("refetch").resolve("enrichment.refetch.tsv")
+    missing.writeRefetches(file) shouldBe expected
+    Files.readAllLines(file).toArray(Array.empty[String]).toSeq.flatMap(MissingFixtures.Refetch.parse).map(_._2)
+  }
+
   // RedactedUrl masks more names than a fixture's key ignores: `key=` (Firestore's) is hashed into the key, so the masked
   // URL names a fixture no real request writes — the fill could neither find it held nor sign it, and asked it never.
   it should "list no request whose masked credential the fixture key hashes" in {
@@ -101,10 +108,7 @@ class HermeticHttpLeafSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     an [Exception] should be thrownBy leaf.getBytes("https://cdn.test/poster.jpg?sig=secret")
     an [Exception] should be thrownBy leaf.get("https://api.themoviedb.org/3/movie/1?api_key=secret")
 
-    val file = tempDirectory("refetch").resolve("enrichment-pl.refetch.tsv")
-    missing.writeRefetches(file) shouldBe 1
-    Files.readAllLines(file).toArray(Array.empty[String]).toSeq.flatMap(MissingFixtures.Refetch.parse).map(_._2) shouldBe
-      Seq(MissingFixtures.Refetch("GET", "https://api.themoviedb.org/3/movie/1?api_key=***"))
+    listedRefetches(missing, expected = 1) shouldBe Seq(MissingFixtures.Refetch("GET", "https://api.themoviedb.org/3/movie/1?api_key=***"))
     missing.size shouldBe 3
   }
 
@@ -119,10 +123,7 @@ class HermeticHttpLeafSpec extends AnyFlatSpec with Matchers with ScratchDirecto
     an [Exception] should be thrownBy leaf.get(s"$search&x=1", settings.WikidataUserAgent.Default.header + ("Authorization" -> "Bearer x"))
     an [Exception] should be thrownBy leaf.get("https://api.test/ua", settings.WikidataUserAgent.Default.header)
 
-    val file = tempDirectory("refetch").resolve("enrichment-de.refetch.tsv")
-    missing.writeRefetches(file) shouldBe 1
-    Files.readAllLines(file).toArray(Array.empty[String]).toSeq.flatMap(MissingFixtures.Refetch.parse).map(_._2) shouldBe
-      Seq(MissingFixtures.Refetch("GET", search))
+    listedRefetches(missing, expected = 1) shouldBe Seq(MissingFixtures.Refetch("GET", search))
   }
 
   // A remembered failure is keyed without the headers it was sent with, so the cache reports a header GET as "GET": the

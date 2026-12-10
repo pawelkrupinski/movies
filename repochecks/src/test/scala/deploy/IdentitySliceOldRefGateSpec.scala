@@ -19,14 +19,7 @@ class IdentitySliceOldRefGateSpec extends AnyFlatSpec with Matchers {
     "Did this change touch what identity-slice brings to an old ref?")
 
   /** The `patterns: |` block scalar's lines. */
-  private lazy val patterns: Seq[String] = {
-    val lines  = gate.linesIterator.toVector
-    val start  = lines.indexWhere(_.trim == "patterns: |")
-    require(start >= 0, "the gate has no `patterns: |` block")
-    val indent = lines(start).takeWhile(_ == ' ').length
-    lines.drop(start + 1).takeWhile(l => l.trim.isEmpty || l.takeWhile(_ == ' ').length > indent)
-      .map(_.trim).filter(_.nonEmpty)
-  }
+  private lazy val patterns: Seq[String] = RepoFile.literalBlockLines(gate, "patterns: |")
 
   private def covers(pattern: String, path: String): Boolean =
     if (pattern.endsWith("/**")) path.startsWith(pattern.stripSuffix("**")) else pattern == path

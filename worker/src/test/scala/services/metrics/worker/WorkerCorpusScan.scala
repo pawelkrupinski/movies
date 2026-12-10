@@ -1,6 +1,6 @@
 package services.metrics.worker
 
-import models.StoredMovieRecord
+import models.{CitySlug, StoredMovieRecord}
 
 import tools.SpecClock.given
 
@@ -147,7 +147,7 @@ final class ReferenceSourceFilms(served: Gauge, countryCode: String, clock: Cloc
   def startSample(): CorpusRowSampler = new CorpusRowSampler {
     private val clocks = cities.map { c =>
       val now = new models.VenueClock(clock).nowIn(c); c.slug -> (now, now.toLocalDate.plusDays(1)) }.toMap
-    private val acc    = scala.collection.mutable.Map.empty[(String, String), Int].withDefaultValue(0)
+    private val acc    = scala.collection.mutable.Map.empty[(CitySlug, String), Int].withDefaultValue(0)
 
     def accept(row: CorpusRow): Unit =
       row.venues(normalizer).foreach(_.foreach { venues =>
@@ -164,7 +164,7 @@ final class ReferenceSourceFilms(served: Gauge, countryCode: String, clock: Cloc
 
     def publish(scanComplete: Boolean): Unit = if (scanComplete)
       for (c <- cities; scope <- Scope.all)
-        served.labelValues(countryCode, c.slug, scope).set(acc.getOrElse((c.slug, scope), 0).toDouble)
+        served.labelValues(countryCode, c.slug.value, scope).set(acc.getOrElse((c.slug, scope), 0).toDouble)
   }
 }
 
@@ -174,7 +174,7 @@ final class ReferenceShowtimes(showtimes: Gauge, countryCode: String, clock: Clo
                                normalizer: services.titles.TitleNormalizer) extends CorpusMetricsCollector {
   def startSample(): CorpusRowSampler = new CorpusRowSampler {
     private val nowIn = { val venueClock = new models.VenueClock(clock); cities.map(c => c.slug -> venueClock.nowIn(c)).toMap }
-    private val acc   = scala.collection.mutable.Map.empty[String, Int].withDefaultValue(0)
+    private val acc   = scala.collection.mutable.Map.empty[CitySlug, Int].withDefaultValue(0)
 
     def accept(row: CorpusRow): Unit =
       row.venues(normalizer).foreach(_.foreach { venues =>
@@ -187,7 +187,7 @@ final class ReferenceShowtimes(showtimes: Gauge, countryCode: String, clock: Clo
       })
 
     def publish(scanComplete: Boolean): Unit = if (scanComplete)
-      for (c <- cities) showtimes.labelValues(countryCode, c.slug).set(acc.getOrElse(c.slug, 0).toDouble)
+      for (c <- cities) showtimes.labelValues(countryCode, c.slug.value).set(acc.getOrElse(c.slug, 0).toDouble)
   }
 }
 

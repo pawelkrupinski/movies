@@ -1,5 +1,6 @@
 package controllers
 
+import models.CitySlug
 import play.api.mvc.*
 
 /** Addresses this site no longer mints but still answers, each with a redirect onto
@@ -73,7 +74,7 @@ class LegacyRedirectController(cc: ControllerComponents,
    *  city of that slug, never another's. A slug no city here answers to any more goes to this
    *  deployment's home card. */
   def legacyCityCard(file: String): Action[AnyContent] = Action {
-    val slug = file.stripPrefix("og-").stripSuffix(".jpg")
+    val slug = CitySlug(file.stripPrefix("og-").stripSuffix(".jpg"))
     servingCountry.resolve(slug).fold(Found(ShareCardUrl.home(servingCountry)))(city => MovedPermanently(ShareCardUrl.city(city)))
   }
 

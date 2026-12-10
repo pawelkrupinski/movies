@@ -5,11 +5,10 @@ import java.time.{LocalDate, LocalDateTime}
 import scala.jdk.CollectionConverters.*
 
 import models.*
-import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
-import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper, SlotsToMovies}
+import services.cinemas.common.{DocumentDetails, FilmDetail, ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper, SlotsToMovies}
 import services.titles.NonMovieEventClassifier
 import tools.{HttpFetch, HttpRead}
 
@@ -40,11 +39,11 @@ import tools.{HttpFetch, HttpRead}
  * wait on it (`defersTmdbResolution = false`).
  */
 class ArsenalBerlinClient(
-  http: HttpFetch,
+  protected val http: HttpFetch,
   override val cinema: Cinema,
   /** The day the yearless dates are placed from, asked per scrape: today in Germany. */
   today: => LocalDate
-) extends SingleSiteScraper with DetailEnricher {
+) extends SingleSiteScraper with DocumentDetails {
   import ArsenalBerlinClient._
 
   protected def siteUrl: String = CalendarPage
@@ -52,9 +51,7 @@ class ArsenalBerlinClient(
   override val detailGroup: String = "arsenal-berlin"
   override def defersTmdbResolution: Boolean = false
 
-  /** A durable 404/410 escapes rather than folding into None ([[DetailFetchOutcome]]). */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(html => parseDetail(Jsoup.parse(html, ref)))
+  protected def detailParser: Document => FilmDetail = parseDetail
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] = {
     val from       = today
@@ -168,13 +165,16 @@ object ArsenalBerlinClient {
         Option(item.selectFirst("p.detail-info__text")).map(_.text.trim).filter(_.nonEmpty)
     }.flatten
     // The production line: the unlabelled item whose first line ends in a year.
-    val production = items.filter(_.selectFirst("p.detail-info__title") == null)
+    val production = items.filter(item => Option(item.selectFirst("p.detail-info__title")).isEmpty)
       .flatMap(item => Option(item.selectFirst("p.detail-info__text")))
       .map(p => p.wholeText.split("\n").map(_.trim).filter(_.nonEmpty).toSeq)
-      .find(_.headOption.exists(line => Year.findFirstIn(line.split("/").last).isDefined))
+      .find(_.headOption.exists(line => line.split("/").lastOption.exists(last => Year.findFirstIn(last).isDefined)))
     val (countries, year) = production.flatMap(_.headOption).map { line =>
       val parts = line.split("/").map(_.trim).toSeq
-      (list(Option(parts.init.mkString(", ")).filter(_.nonEmpty)), singleYear(parts.last))
+      parts match {
+        case countries :+ last => (list(Option(countries.mkString(", ")).filter(_.nonEmpty)), singleYear(last))
+        case _                 => (Nil, None)
+      }
     }.getOrElse((Nil, None))
     val synopsis = document.select("div.text__textblock p").asScala.map(_.text.trim).filter(_.nonEmpty)
     FilmDetail(

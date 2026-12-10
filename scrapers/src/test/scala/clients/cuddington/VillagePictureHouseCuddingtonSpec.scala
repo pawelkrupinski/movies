@@ -1,13 +1,14 @@
 package clients.cuddington
 
+import clients.tools.ListedFilms.*
 import java.time.{Instant, LocalDate, LocalDateTime}
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import clients.tools.FakeHttpFetch
+import clients.tools.{AskedHttpFetch, FakeHttpFetch}
 import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.VillagePictureHouseCuddingtonClient
 
 import scala.jdk.CollectionConverters.*
@@ -16,16 +17,13 @@ import scala.jdk.CollectionConverters.*
  * The Village Picture House, Cuddington, moved off the retired flicks.co.uk onto the village's own cinema page, replayed from a REAL
  * capture (2026-12-07) with its scripts, styles and comments removed. NEVER hits the network.
  */
-class VillagePictureHouseCuddingtonSpec extends AnyFlatSpec with Matchers with OptionValues {
+class VillagePictureHouseCuddingtonSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val base  = "https://cuddingtonvillage.com"
-  private val asked = new ConcurrentLinkedQueue[String]
-  private val http  = new FakeHttpFetch("village-picture-house-cuddington") {
-    override def get(url: String): String = { asked.add(url); super.get(url) }
-  }
+  private val http  = new AskedHttpFetch("village-picture-house-cuddington")
+  private val asked = http.asked
   private def client(now: String) = new VillagePictureHouseCuddingtonClient(http, base, UkRoster("VillagePictureHouseCuddington"), () => Instant.parse(now))
-  private val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
+  protected val films: Seq[CinemaMovie] = client("2026-12-07T10:00:00Z").fetch()
 
   "The Village Picture House's page" should "be one request, however many films" in {
     asked.asScala.toSeq shouldBe Seq(s"$base/cinema")
@@ -80,7 +78,7 @@ class VillagePictureHouseCuddingtonSpec extends AnyFlatSpec with Matchers with O
   it should "leave out a day before the day it is asked on" in {
     val later = client("2026-12-14T10:00:00Z").fetch()
     later.map(_.movie.title) should not contain "Midwinter Break"
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 12, 17)
+    later.firstDay shouldBe LocalDate.of(2026, 12, 17)
   }
 
   it should "fail the scrape on a page with no film articles" in {

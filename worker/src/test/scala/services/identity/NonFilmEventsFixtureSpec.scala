@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.agreement.{FamilyAnswers, SourceHit, SourceRecord}
@@ -70,7 +71,7 @@ class NonFilmEventsFixtureSpec extends AnyFlatSpec with Matchers with tools.Coun
     }
     def postersCounted(posters: PosterAnswers): PosterAnswers = new PosterAnswers {
       def venue(url: String): Answer[Option[PosterHash]] = { hashed.put(s"venue|$url", true); posters.venue(url) }
-      def film(tmdbId: Int): Answer[Seq[PosterHash]]     = { hashed.put(s"film|$tmdbId", true); posters.film(tmdbId) }
+      def film(tmdbId: TmdbId): Answer[Seq[PosterHash]]     = { hashed.put(s"film|$tmdbId", true); posters.film(tmdbId) }
     }
     val outcomes = events.groupBy(_._1).toSeq.map { case (capture, found) =>
       capture.country.code -> UnmatchedClusters.replay(capture, found.map(_._2), counted, postersCounted)

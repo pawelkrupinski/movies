@@ -44,4 +44,12 @@ class VenueCreditsSpec extends AnyFlatSpec with Matchers {
     VenueCredits.statesFacts("Warszawa, lata 60.") shouldBe false
     VenueCredits.statesFacts("reż. Natxo Leuza, Hiszpania 2025, 85'") shouldBe true
   }
+
+  "parseBlock" should "read a description element by its visual lines, paragraphs and <br> runs alike" in {
+    val block = org.jsoup.Jsoup.parse("<div><p>reżyseria: Jan Kowalski<br>obsada: Anna Nowak, Piotr Wiśniewski</p><p>Czas trwania: 45 minut</p></div>").selectFirst("div")
+    val detail = VenueCredits.parseBlock(block)
+    detail.director shouldBe Seq("Jan Kowalski")
+    detail.cast shouldBe Seq("Anna Nowak", "Piotr Wiśniewski")
+    detail.runtimeMinutes shouldBe Some(45)
+  }
 }

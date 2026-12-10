@@ -1,8 +1,9 @@
 package scripts
 
+import models.CardId
+
 import services.evidence.LatestTitleYear
 
-import services.MongoConnection
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import modules.moviestore.{MongoMovies, MovieStoreSources}
@@ -69,7 +70,7 @@ object BackfillReadModel {
     val filmsWithProjectedScreenings = projected.collect { case (movie, s) if s.nonEmpty => movie._id }.toSet
     // A film present in the corpus but projecting NO screenings is the read-failure
     // signature — the one case a prune must not act on.
-    def readLooksTruncatedFor(filmId: String): Boolean =
+    def readLooksTruncatedFor(filmId: CardId): Boolean =
       expectedMovieIds.contains(filmId) && !filmsWithProjectedScreenings.contains(filmId)
 
     val staleMovies =
@@ -99,13 +100,12 @@ object BackfillReadModel {
         Some(db),
         clock,
         normalizer = titleNormalizer,
-        screenings = Some(new MongoScreeningsRepository(Some(db), clock = clock, stopwatch = _root_.tools.Stopwatch.System)),
-        slots      = Some(new MongoSlotsRepository(Some(db), clock = clock, stopwatch = _root_.tools.Stopwatch.System)),
+        screenings = Some(new MongoScreeningsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
+        slots      = Some(new MongoSlotsRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)),
         stopwatch = _root_.tools.Stopwatch.System))
 
   def main(args: Array[String]): Unit = {
-    val conn   = new MongoConnection(_root_.settings.ProcessConfiguration.resolve().toolMongoConnection, services.MongoRequirement.Required)
-    val db     = conn.database.getOrElse { println("Could not open the database — is MONGODB_URI set?"); sys.exit(1) }
+    val (conn, db) = ScriptDatabase.open(_root_.settings.ProcessConfiguration.resolve())
     val dbName = db.name
     try {
       val movieRepository     = corpusReader(db)

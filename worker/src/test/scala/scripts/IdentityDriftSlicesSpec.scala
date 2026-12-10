@@ -31,6 +31,9 @@ abstract class IdentityDriftSlicesShard(shard: Int) extends AnyFlatSpec with Mat
   /** The struck flips (identity-flips-struck.tsv): an input artefact the owner struck from the backlog; the slices that
    *  hold it stay as its witness and may flip it, on any seed, open backlog no longer. */
   private val struck   = IdentityDrift.struck(fixtures.resolve("identity-flips-struck.tsv"))
+  /** The known wrong takes (identity-flip-backlog.tsv's `wrong` rows, the owner's named decisions): a slice's listing whose
+   *  full data is itself wrong may make R1's temporary wrong take while its row stands, and fails once it makes none. */
+  private val knownWrong = IdentityDrift.knownWrong(fixtures.resolve("identity-flip-backlog.tsv"))
   private val parts    = shards(AllSlices, costs(CostsFile))(shard)
 
   /** This shard's parts' findings, side by side: each replays its own answers and shares nothing with another. */
@@ -60,8 +63,14 @@ abstract class IdentityDriftSlicesShard(shard: Int) extends AnyFlatSpec with Mat
         .map { case (seed, f) => s"${f.line} [seed $seed; ${again(seed.toLong)}]" }.distinct shouldBe empty)
       // R1, no temporary wrong resolves (the owner, 2026-12-04): while an answer is missing a listing keeps the take it had
       // or waits with no film, never another film than the full data's
-      withClue("temporary wrong takes (R1): ")(outcome.findings.wrong.map { case (seed, w) => s"${w.line} [seed $seed; ${again(seed.toLong)}]" }
+      val slice = fixtures.relativize(dir).toString
+      val (knownWrongs, wrongs) = outcome.findings.wrong.partition { case (_, w) => knownWrong.exists(_.covers(outcome.country, slice, w)) }
+      withClue("temporary wrong takes (R1): ")(wrongs.map { case (seed, w) => s"${w.line} [seed $seed; ${again(seed.toLong)}]" }
         .distinct shouldBe empty)
+      // a known wrong take its slice, replayed on every seed, no longer makes is fixed: its row is struck
+      if (part.whole) withClue("known wrong takes no longer made (strike their `wrong` rows of identity-flip-backlog.tsv): ")(
+        knownWrong.filter(k => k.country == outcome.country && IdentityDrift.KnownWrong.sameSlice(k.slice, slice) &&
+          !knownWrongs.exists { case (_, w) => k.covers(outcome.country, slice, w) }).map(k => s"${k.venue} | ${k.rawTitle}") shouldBe empty)
       // the served value changes at most once, straight to the settled take, with no value in between (TakeFlips.unsteady,
       // the one rule the what-if's cold start judges too): held, a deploy's included (BlankHolds), but for a cluster's
       // settled film standing while it waits (TakeFlips.Unsteady.inBetween), counted

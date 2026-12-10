@@ -88,8 +88,8 @@ object MovieRecordMerge {
    *  cache's `rehydrate` (a late merge-key rule makes two documents collide).
    *  `records` must be non-empty. */
   def unionAll(records: Seq[MovieRecord]): MovieRecord = {
-    require(records.nonEmpty, "MovieRecordMerge.unionAll: no records")
-    val canonical = records.find(_.tmdbId.isDefined).getOrElse(records.head)
+    val canonical = records.find(_.tmdbId.isDefined).orElse(records.headOption)
+      .getOrElse(throw new IllegalArgumentException("MovieRecordMerge.unionAll: no records"))
     // The fields fold pairwise; the slots do not (below). Folding them with `union` merged every
     // row's slots into a growing map at each step only to discard it: ~11% of the US pipeline's
     // CPU in JFR, quadratic in a wide release's rows.

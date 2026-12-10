@@ -3,14 +3,13 @@ package services.cinemas.common
 import java.time.{LocalDate, LocalDateTime, LocalTime, ZoneId}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import play.api.Logging
 import services.titles.NonMovieEventClassifier
-import tools.{HttpFetch, HttpRead, ReadOutcome}
+import tools.{HttpFetch, HttpRead, ReadOutcome, TimeValue}
 
 /**
  * One German venue's programme from www.kinoprogramm.com — the FALLBACK behind
@@ -122,7 +121,7 @@ object KinoprogrammClient {
    *  no films is a genuinely empty week. */
   private[common] def parseWeek(html: String): Seq[Film] = {
     val doc: Document = Jsoup.parse(html, BaseUrl)
-    if (doc.selectFirst("[data-kino-week-list]") == null)
+    if (Option(doc.selectFirst("[data-kino-week-list]")).isEmpty)
       throw new IllegalStateException("kinoprogramm.com page has no [data-kino-week-list] — layout changed or blocked?")
     doc.select("article[data-kino-week-film]").asScala.toSeq.flatMap(parseFilm)
   }
@@ -151,7 +150,7 @@ object KinoprogrammClient {
     Option(element).map(_.absUrl(attr)).filter(_.nonEmpty)
 
   private def parseDay(day: Element): Seq[Showtime] =
-    Try(LocalDate.parse(day.attr("data-kino-week-day"))).toOption.toSeq.flatMap { date =>
+    TimeValue.of(LocalDate.parse(day.attr("data-kino-week-day"))).toSeq.flatMap { date =>
       day.select("[data-kino-week-version]").asScala.toSeq.flatMap { version =>
         val format = VersionTokens.get(version.attr("data-kino-week-version")).toList
         version.select("span.kino-week-time").asScala.toSeq.flatMap(time => parseTime(time.text)).map(t =>
@@ -207,7 +206,7 @@ object KinoprogrammClient {
                                detailOf: String => FilmDetail): Seq[CinemaMovie] =
     SlotsToMovies.foldBlocks(films, film => film.filmPath.getOrElse(film.title), _.showtimes,
       distinctBy = s => (s.dateTime, s.format)) { (_, same, showtimes) =>
-      val first  = same.head
+      val first  = same.first
       val detail = first.filmPath.fold(FilmDetail())(detailOf)
       Some(CinemaMovie(
         movie       = Movie(first.title, runtimeMinutes = same.flatMap(_.runtimeMinutes).headOption,

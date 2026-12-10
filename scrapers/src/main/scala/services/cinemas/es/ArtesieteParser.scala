@@ -5,12 +5,12 @@ import java.nio.charset.StandardCharsets
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-import scala.util.Try
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse
 import services.cinemas.es.SpanishFeedText.{certificate, field, fold}
+import tools.TimeValue
 
 /**
  * Pure page → `CinemaMovie` transformation for an Artesiete venue's own page
@@ -44,12 +44,11 @@ object ArtesieteParser {
     Json.parse(json).as[Seq[JsValue]]
       .filter(s => field(s, "VisibleEnWeb").forall(_ == "1"))
       .groupBy(s => field(s, "ID_Espectaculo"))
-      .toSeq.collect { case (Some(id), sessions) => film(id, sessions, baseUrl, cinema) }
+      .toSeq.collect { case (Some(id), sessions @ (first +: _)) => film(id, first, sessions, baseUrl, cinema) }
       .flatten.sortBy(_.movie.title)
   }
 
-  private def film(id: String, sessions: Seq[JsValue], baseUrl: String, cinema: Cinema): Option[CinemaMovie] = {
-    val first = sessions.head
+  private def film(id: String, first: JsValue, sessions: Seq[JsValue], baseUrl: String, cinema: Cinema): Option[CinemaMovie] = {
     val title = field(first, "Titulo").orElse(field(first, "NombreEspectaculo"))
       .getOrElse(throw new IllegalStateException(s"Artesiete film $id has no title"))
     val showtimes = sessions.flatMap(session(_, baseUrl)).distinctBy(s => (s.dateTime, s.room)).sortBy(s => (s.dateTime, s.room.getOrElse("")))
@@ -76,7 +75,7 @@ object ArtesieteParser {
    *  page's own session button opens — `/Session/<venue>/<venue>/<film>/<title>/<pase>`
    *  — offered only for a session on sale online, as the page does. */
   private def session(s: JsValue, baseUrl: String): Option[Showtime] =
-    field(s, "HoraReal").flatMap(t => Try(LocalDateTime.parse(t, Stamp)).toOption).map { start =>
+    field(s, "HoraReal").flatMap(t => TimeValue.of(LocalDateTime.parse(t, Stamp))).map { start =>
       val booking = for {
         venue <- field(s, "ID_Centro")
         film  <- field(s, "ID_Espectaculo")

@@ -109,28 +109,36 @@ class UnscreenedCleanup(
   }
 
   private def quietly(what: String)(body: => Int): Runnable = () =>
-    Try(body).failed.foreach(exception => logger.warn(s"Unscreened-row $what failed: ${exception.getMessage}"))
+    Try(body).failed.foreach(exception => logger.error(s"Unscreened-row $what failed: ${exception.getMessage}"))
 
   private def unscreened(record: MovieRecord)(using LatestTitleYear): Boolean = !record.cinemaData.values.exists(alive)
 
   private def removeAmong(rows: Seq[(CacheKey, MovieRecord)])(using LatestTitleYear): Int = {
-    val candidates = rows.collect { case (k, e) if unscreened(e) => k }
-    val checked    = candidates.map(key => key -> repository.findByKeyChecked(key))
+    val checked = unscreenedKeys(rows).map(key => key -> repository.findByKeyChecked(key))
+    val judged  = judge(checked)
 
-    // An ABSENT row (`None`, read fine) is nothing to keep and nothing to lose: the cache
-    // holds a key the corpus doesn't, so dropping it is the whole point of this pass.
-    val (unreadable, read)   = checked.partition(_._2.isFailed)
-    val (stillHeld, absent)  = read.partition { case (_, row) => holdsCinemas(row.answered) }
-    val orphans              = absent.map(_._1)
-
-    RemovalAudit.cleanupSkipped("unscreened-cleanup", stillHeld.map(row => label(row._1)),
-      reason = "stored-record-still-holds-cinemas")
-    RemovalAudit.cleanupSkipped("unscreened-cleanup", unreadable.map(row => label(row._1)),
-      reason = "stored-record-read-failed")
+    RemovalAudit.cleanupSkipped("unscreened-cleanup", judged.stillHeld.map(label), reason = "stored-record-still-holds-cinemas")
+    RemovalAudit.cleanupSkipped("unscreened-cleanup", judged.unreadable.map(label), reason = "stored-record-read-failed")
 
     // Dropped only while the cache still holds it unscreened, under the title lock its writes take: a scrape
     // landing a slot since the checks above keeps it.
-    val dropped = orphans.filter(cache.invalidateIf(_)(unscreened))
+    val dropped = judged.orphans.filter(cache.invalidateIf(_)(unscreened))
+    reportDropped(dropped, judged.orphans)
+    dropped.size
+  }
+
+  private def unscreenedKeys(rows: Seq[(CacheKey, MovieRecord)])(using LatestTitleYear): Seq[CacheKey] =
+    rows.collect { case (key, record) if unscreened(record) => key }
+
+  /** What the durable store said of the candidates. An ABSENT row (`None`, read fine) is nothing to keep and nothing to
+   *  lose: the cache holds a key the corpus doesn't, so dropping it is the whole point of this pass. */
+  private def judge(checked: Seq[(CacheKey, tools.ReadOutcome[StoredMovieRecord])])(using LatestTitleYear): UnscreenedCleanup.Judged = {
+    val (unreadable, read)  = checked.partition(_._2.isFailed)
+    val (stillHeld, absent) = read.partition { case (_, row) => holdsCinemas(row.answered) }
+    UnscreenedCleanup.Judged(stillHeld.map(_._1), unreadable.map(_._1), absent.map(_._1))
+  }
+
+  private def reportDropped(dropped: Seq[CacheKey], orphans: Seq[CacheKey]): Unit = {
     if (dropped.nonEmpty) {
       logger.info(s"Unscreened-row cleanup: dropped ${dropped.size} row(s) with no current screenings.")
       RemovalAudit.filmsRemoved("unscreened-cleanup", dropped.map(label), reason = "no-current-screenings")
@@ -138,7 +146,6 @@ class UnscreenedCleanup(
     if (dropped.size < orphans.size)
       logger.info(s"Unscreened-row cleanup: kept ${orphans.size - dropped.size} row(s) a write gave a cinema since, " +
         "or the store would not delete.")
-    dropped.size
   }
 
   /** Does the stored row still name a cinema? The same `cinemaData` view the cache
@@ -179,4 +186,9 @@ class UnscreenedCleanup(
   }
 
   def stop(): Unit = scheduler.shutdown()
+}
+
+object UnscreenedCleanup {
+  /** The candidates by what the durable store said: still holding cinemas (kept), unreadable (kept), absent (orphans). */
+  private[movies] final case class Judged(stillHeld: Seq[CacheKey], unreadable: Seq[CacheKey], orphans: Seq[CacheKey])
 }

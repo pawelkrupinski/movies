@@ -59,7 +59,7 @@ class RatingHandler(
       // failure exactly as before; this only observes it on the way past.
       val attempted = Try(refresh(title, year))   // Some(displayValue) when the row's badge was (re)set this refresh
       RatingTasks.recordAttempt(attempts, key, now, clock.instant().toEpochMilli - now.toEpochMilli, attempted)
-      val reported = attempted.get   // rethrows a failed fetch, as before
+      val reported = attempted.fold(throw _, identity)   // rethrows a failed fetch, as before
       freshness.markFresh(key, kind, now)
       // Feed the adaptive cadence: a refresh that moved the DISPLAYED value to a
       // new badge snaps the interval back to the base; a no-change refresh — or one

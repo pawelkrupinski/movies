@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import models._
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -89,6 +91,13 @@ class ShowtimesDigestSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  "a stripped slot" should "say so, and a slot with its showtimes, or with none and no digest, not" in {
+    val full = SourceData(showtimes = Seq(st("2026-06-11T10:00")))
+    ShowtimesDigest.stripSlot(full).isStripped shouldBe true
+    full.isStripped shouldBe false
+    SourceData().isStripped shouldBe false
+  }
+
   // ── slotOps digest-aware: the screenings delete-vector defense ────────────
   // These are the load-bearing safety property for the index-only strip: an
   // updater that carries a stripped slot through (enrichment/rating — showtimes
@@ -130,9 +139,9 @@ class ShowtimesDigestSpec extends AnyFlatSpec with Matchers {
   // doesn't own.
   "reStitch" should "re-inject a stripped slot's showtimes from screenings (no fold data loss)" in {
     val real = Seq(st("2026-06-11T10:00"), st("2026-06-11T12:00"))
-    val scr  = new InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)
-    scr.upsertSlot("film1", src.displayName, ListedShowtimes(real, None))
-    val restitched = ScreeningsSplit.reStitch(scr, "film1", Map(src -> stripped(real)))
+    val scr  = new InMemoryScreeningsRepository()
+    scr.upsertSlot(FilmId("film1"), src.displayName, ListedShowtimes(real, None), _root_.tools.SpecClock.PinnedInstant)
+    val restitched = ScreeningsSplit.reStitch(scr, FilmId("film1"), Map(src -> stripped(real)))
     restitched(src).showtimes shouldBe real
     // ...so a full write keeps them: showtimesOf is non-empty → replaceFilm won't delete.
     ScreeningsSplit.showtimesOf(restitched) shouldBe Map(src.displayName -> real)
@@ -140,6 +149,6 @@ class ShowtimesDigestSpec extends AnyFlatSpec with Matchers {
 
   it should "leave slots with real showtimes untouched" in {
     val fresh = SourceData(showtimes = Seq(st("2026-06-11T10:00")))
-    ScreeningsSplit.reStitch(new InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned), "film1", Map(src -> fresh)) shouldBe Map(src -> fresh)
+    ScreeningsSplit.reStitch(new InMemoryScreeningsRepository(), FilmId("film1"), Map(src -> fresh)) shouldBe Map(src -> fresh)
   }
 }

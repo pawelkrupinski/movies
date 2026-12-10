@@ -2,7 +2,7 @@ package services.cinemas.roster
 
 import models.GeoPoint
 import org.jsoup.Jsoup
-import services.cinemas.pl.{Bilety24OrganizerClient, FilmwebShowtimesClient}
+import services.cinemas.pl.{Bilety24OrganizerClient, FilmwebCinemaId, FilmwebShowtimesClient}
 import tools.FetchedPage
 
 /** Where a venue's source says the venue is. `street` is the street address
@@ -64,7 +64,7 @@ object VenueSourcePage {
 
     def matches(sourceUrl: String): Boolean = CinemaUrl.matches(sourceUrl)
     override def pageUrl(sourceUrl: String): String = sourceUrl match {
-      case CinemaUrl(id) => FilmwebShowtimesClient.cinemaInfoUrl(id.toInt)
+      case CinemaUrl(id) => FilmwebShowtimesClient.cinemaInfoUrl(FilmwebCinemaId(id.toInt))
       case other         => other
     }
     // An unknown id answers 204, no body.

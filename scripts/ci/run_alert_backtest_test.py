@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 import unittest
 from typing import Callable, List, Sequence, Tuple
@@ -58,9 +59,17 @@ class BacktestTest(unittest.TestCase):
         self.assertIn("FAILED rule_b", files.read_text("/summary"))
 
     def test_a_venv_that_cannot_be_made_fails_the_step_before_any_backtest(self) -> None:
-        with self.assertRaises(SystemExit) as raised:
-            self.run_it(venv=(1, ""))
-        self.assertEqual(2, raised.exception.code)
+        code, files, said, streamed = self.run_it(venv=(1, ""))
+        self.assertEqual((2, []), (code, streamed))
+        self.assertEqual(["TOOL ERROR -- no python with PyYAML: scripts/python-venv exited 1, its error is above"], said)
+        self.assertTrue(files.read_text("/summary").startswith("### Alert backtest: TOOL ERROR"))
+        self.assertIn(said[0], files.read_text("/summary"))
+
+    def test_a_captured_command_leaves_its_errors_in_the_step_log(self) -> None:
+        code = "import sys; sys.path[:0] = %r; import run_alert_backtest as rab; " % [HERE]
+        code += "print(rab.capture(['sh', '-c', 'echo out; echo why >&2; exit 3']))"
+        done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+        self.assertEqual(("(3, 'out\\n')\n", "why\n"), (done.stdout, done.stderr))
 
     def test_over_budget_is_exit_1_and_the_summary_says_so(self) -> None:
         code, files, _, _ = self.run_it(status=1, lines=["FAILED -- 1 problem(s):"])

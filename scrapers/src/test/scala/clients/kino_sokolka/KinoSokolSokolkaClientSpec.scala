@@ -1,10 +1,12 @@
 package clients.kino_sokolka
 
+import clients.tools.ListedFilms.*
 import org.scalatest.OptionValues
 import clients.tools.FakeHttpFetch
 import models.KinoSokolSokolka
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoSokolSokolkaClient
 
 import java.time.{LocalDateTime, LocalTime}
@@ -32,12 +34,12 @@ class KinoSokolSokolkaClientSpec extends AnyFlatSpec with Matchers with OptionVa
   }
 
   it should "pin a concrete screening at its real grid date and detail-page time" in {
-    val film = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("sprawiedliwość owiec")).value
+    val film = movies.titledLike("sprawiedliwość owiec")
     film.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 6, 23, 18, 0))
   }
 
   it should "surface the screening version labels as format tokens" in {
-    val film = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("kurozając")).value
+    val film = movies.titledLike("kurozając")
     val showing = film.showtimes.find(_.dateTime == LocalDateTime.of(2026, 6, 23, 16, 0)).value
     showing.format should contain allOf ("2D", "DUB")
   }

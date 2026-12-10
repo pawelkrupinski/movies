@@ -1,5 +1,6 @@
 package services.tmdb
 
+import models.TmdbId
 import java.util.concurrent.atomic.AtomicLongArray
 
 import scala.jdk.CollectionConverters.*
@@ -118,8 +119,8 @@ final class CachedTmdbDocuments(inner: TmdbDocuments & TmdbDocumentRetention, ma
    *  rather than one summed: each has its own bound, so a sum against a summed budget would read as room to spare
    *  while one of them sat at its ceiling evicting. Cheap enough to read on every scrape. */
   val occupancies: Seq[(String, () => CacheOccupancy)] = Seq(
-    AnswersCache -> (() => CacheOccupancy.of(held, weighted = true)),
-    HitsCache    -> (() => CacheOccupancy.of(hits, weighted = true)))
+    AnswersCache -> (() => CacheOccupancy.ofWeighted(held)),
+    HitsCache    -> (() => CacheOccupancy.ofWeighted(hits)))
 }
 
 object CachedTmdbDocuments {
@@ -142,8 +143,8 @@ object CachedTmdbDocuments {
   /** The hits of every film asked: those derived from the answers the cache holds, the `read` ones, and the `kept` ones
    *  (encoded, empty for a film holding none) decoded. */
   private[tmdb] def hitsOf(kept: Map[String, Array[Byte]], fromAnswers: Map[String, BsonDocument], read: Map[String, Hit]): Map[String, Hit] = {
-    val derived = fromAnswers.flatMap { case (id, d) => TmdbStore.filmHit(id.toInt, d).map(id -> _) }
-    derived ++ read ++ kept.collect { case (id, bytes) if bytes.nonEmpty => id -> decodeHit(id.toInt, bytes) }
+    val derived = fromAnswers.flatMap { case (id, d) => TmdbStore.filmHit(TmdbId(id.toInt), d).map(id -> _) }
+    derived ++ read ++ kept.collect { case (id, bytes) if bytes.nonEmpty => id -> decodeHit(TmdbId(id.toInt), bytes) }
   }
 
   private def encode(d: BsonDocument): Array[Byte] = {
@@ -160,7 +161,7 @@ object CachedTmdbDocuments {
     hit.year.foreach(y => d.append("y", new BsonInt32(y)))
     encode(d)
   }
-  private def decodeHit(id: Int, bytes: Array[Byte]): Hit = {
+  private def decodeHit(id: TmdbId, bytes: Array[Byte]): Hit = {
     val d = new RawBsonDocument(bytes)
     Hit(id, d.getString("t").getValue, Option(d.get("o")).map(_.asString.getValue), Option(d.get("y")).map(_.asInt32.getValue),
       d.getDouble("p").getValue)

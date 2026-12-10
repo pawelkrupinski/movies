@@ -2,8 +2,9 @@ package clients.tools
 
 import models._
 import tools.RealHttpFetch
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas._
-import services.cinemas.pl.{CinemaCityClient, HeliosClient, HeliosVenues, KinoZorzaClient, MultikinoClient}
+import services.cinemas.pl.{CinemaCityClient, CinemaCityId, HeliosClient, HeliosVenues, KinoZorzaClient, MultikinoCinemaId, MultikinoClient}
 
 import scala.util.Try
 import services.movies.SingleCountryNormalizer.titleNormalizer
@@ -39,7 +40,7 @@ object RecordNewCities {
       "1085" -> CinemaCityGliwice,
     )
     cinemaCity.foreach { case (id, c) =>
-      report(s"Cinema City ${c.displayName} ($id)")(cc.fetch(id, c).size)
+      report(s"Cinema City ${c.displayName} ($id)")(cc.fetch(CinemaCityId(id), c).size)
     }
 
     val multikino = Seq(
@@ -47,7 +48,7 @@ object RecordNewCities {
       "0028" -> MultikinoRzeszow, "0003" -> MultikinoZabrze,
     )
     multikino.foreach { case (id, c) =>
-      report(s"Multikino ${c.displayName} ($id)")(new MultikinoClient(record, id, c, titles = titleNormalizer).fetch().size)
+      report(s"Multikino ${c.displayName} ($id)")(new MultikinoClient(record, MultikinoCinemaId(id), c, titles = titleNormalizer).fetch().size)
     }
 
     Seq(HeliosVenues.Radom, HeliosVenues.Sosnowiec, HeliosVenues.Kielce, HeliosVenues.Rzeszow).foreach { config =>

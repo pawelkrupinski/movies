@@ -87,7 +87,7 @@ class ReadModelSweeper private[readmodel] (
    *  once Mongo recovers. */
   def reconcile(): Boolean = {
     // the sweep's one read of the latest title year (CLAUDE.md, "Read once")
-    val (_, complete, prunedUnlisted) = corpusSweep.sweep(reproject = true)(using LatestTitleYear.of(projection.clock))
+    val (_, complete, prunedUnlisted) = corpusSweep.sweep(SweepMode.Reproject)(using LatestTitleYear.of(projection.clock))
     verdict.reportUnlisted("reproject", prunedUnlisted, applied = _ => false)
     complete
   }
@@ -100,7 +100,7 @@ class ReadModelSweeper private[readmodel] (
     projection.exclusively(verdict.begin())
     val (healed, complete, rewritten, prunedUnlisted) =
       tools.AnyThrowable.rethrownAfter {
-        val (healed, complete, prunedUnlisted) = corpusSweep.sweep(reproject = false)
+        val (healed, complete, prunedUnlisted) = corpusSweep.sweep(SweepMode.Prune)
         projection.exclusively((healed, complete, verdict.rewritten, prunedUnlisted))
       }(_ => projection.exclusively(verdict.abandon()))
     verdict.verdictOnSweep(healed, rewritten, prunedUnlisted)
@@ -151,7 +151,7 @@ object ReadModelSweeper {
 
   /** The healed row ids for a log line — every heal is otherwise a count nobody can trace
    *  back to the retirement that caused it — capped so a mass heal stays one line. */
-  private[readmodel] def idsForLog(ids: collection.Seq[String]): String =
+  private[readmodel] def idsForLog(ids: collection.Seq[?]): String =
     ids.take(LoggedIdsPerLine).mkString(", ") +
       (if (ids.sizeIs > LoggedIdsPerLine) s" (+${ids.size - LoggedIdsPerLine} more)" else "")
 }

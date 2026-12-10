@@ -2,10 +2,3 @@
 # date it was kept and a specific `<role>: <why>` (the one reason lint, coupling_reasons.py). A kept script is still frozen (its rows only fall); it is left out of the
 # migration queue. A keep of a script now within every limit is stale, and refused until struck.
 # keep	path	added	why   (the one exception model, scripts/design-rules/exemptions.py: a presence-only table, no limit)
-keep	scripts/hooks/pre-push	2026-11-28	git's hook entry point: it must say a usable error when the Python venv is broken (the analysis's phase 3 keeps a thin shell entry)
-keep	scripts/hooks/pre-commit	2026-11-28	git hook entry point: git runs it before any Python venv exists in a fresh clone, to refuse a commit in the root checkout
-keep	scripts/floor-bash	2026-11-28	bash 3.2 floor finder: finds or builds the oldest bash the shell self-tests run under, so it goes with the last shell test
-keep	scripts/python-venv	2026-11-28	venv bootstrap: builds the pinned venvs the Python checks import from, so it runs before any of them can exist
-keep	scripts/ci/bounded-step.sh	2026-11-28	sourced step wrapper: workflow steps source it (`. scripts/ci/bounded-step.sh`) into their own shell to re-run their script as a process group
-keep	infra/nix/files/heap-dumps.sh	2026-11-28	heap-dump pruner: runs inside every kinowo pod's JVM image and on the node's systemd timer, where no Python is installed (a writePython3Bin derivation would come first)
-keep	infra/nix/files/registry-prune.sh	2026-11-28	registry image pruner: a NixOS host entry point, run daily by modules/roles/registry.nix's unit, under the analysis's 120-line keep for host units

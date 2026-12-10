@@ -33,7 +33,7 @@ private[identity] object FilmNess {
    *  `None` when the billing attaches a screening to it ([[FilmAttached]]): the film is the evening then, the event its
    *  companion. */
   private[identity] def eventBilled(raw: String): Option[String] =
-    Option.when(FilmAttached.findFirstIn(raw.toLowerCase(java.util.Locale.ROOT)).isEmpty)(JoinedWith.split(raw).head)
+    if (FilmAttached.findFirstIn(raw.toLowerCase(java.util.Locale.ROOT)).isEmpty) JoinedWith.split(raw).headOption else None
 
   /** The billing's event words — none when it states a fact of a film, names a relay or attaches a screening. */
   def eventWords(listing: MeasuredListing): Seq[String] = {

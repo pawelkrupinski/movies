@@ -22,20 +22,20 @@ final class ClientSupportTests: XCTestCase {
     }
 
     func testComparesComponentWiseNotAsStrings() {
-        XCTAssertEqual(ClientVersion.isAtLeast("1.10", minimum: "1.9"), true)
-        XCTAssertEqual(ClientVersion.isAtLeast("1.9", minimum: "1.10"), false)
-        XCTAssertEqual(ClientVersion.isAtLeast("2.0.11", minimum: "2.0.2"), true)
+        XCTAssertEqual(ClientVersion.isAtLeast("1.10", minimum: "1.9"), .atLeast)
+        XCTAssertEqual(ClientVersion.isAtLeast("1.9", minimum: "1.10"), .below)
+        XCTAssertEqual(ClientVersion.isAtLeast("2.0.11", minimum: "2.0.2"), .atLeast)
     }
 
     func testPadsMissingComponentsWithZero() {
-        XCTAssertEqual(ClientVersion.isAtLeast("1.0", minimum: "1.0.0"), true)
-        XCTAssertEqual(ClientVersion.isAtLeast("1.0.0", minimum: "1.0"), true)
-        XCTAssertEqual(ClientVersion.isAtLeast("1", minimum: "1.0.1"), false)
+        XCTAssertEqual(ClientVersion.isAtLeast("1.0", minimum: "1.0.0"), .atLeast)
+        XCTAssertEqual(ClientVersion.isAtLeast("1.0.0", minimum: "1.0"), .atLeast)
+        XCTAssertEqual(ClientVersion.isAtLeast("1", minimum: "1.0.1"), .below)
     }
 
     func testIsAtLeastIsNilWhenEitherSideIsUnparseable() {
-        XCTAssertNil(ClientVersion.isAtLeast("abc", minimum: "1.0"))
-        XCTAssertNil(ClientVersion.isAtLeast("1.0", minimum: "abc"))
+        XCTAssertEqual(ClientVersion.isAtLeast("abc", minimum: "1.0"), .unparseable)
+        XCTAssertEqual(ClientVersion.isAtLeast("1.0", minimum: "abc"), .unparseable)
     }
 
     // MARK: - isSupported

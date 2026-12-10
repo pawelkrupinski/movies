@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.{LocalDate, LocalDateTime}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -52,7 +51,7 @@ class KinoForumClient(
       .filter(!_.dateTime.toLocalDate.isBefore(today))
 
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, s.booking)) { (title, group, showtimes) =>
-      val first = group.sortBy(_.dateTime).head
+      val first = group.minBy(_.dateTime)
       CinemaMovie(
         movie     = Movie(title, runtimeMinutes = first.runtimeMinutes, countries = first.countries),
         cinema    = cinema,
@@ -87,7 +86,7 @@ object KinoForumClient {
       // Runtime presence is the film filter — exhibitions/meetings on the same
       // list have an empty `__time` cell.
       runtime <- Option(row.selectFirst(".repertoire-row__time")).map(_.text.trim)
-                   .flatMap(t => RuntimeRe.findFirstIn(t)).flatMap(s => Try(s.toInt).toOption)
+                   .flatMap(t => RuntimeRe.findFirstIn(t)).flatMap(s => s.toIntOption)
     } yield {
       val booking = Option(row.selectFirst("a.more")).map(_.attr("href")).filter(_.nonEmpty)
       val countries = Option(row.selectFirst(".repertoire-row__production")).map(_.text.trim).filter(_.nonEmpty)

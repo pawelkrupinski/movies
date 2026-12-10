@@ -1,5 +1,6 @@
 package integration
 
+import models.TmdbId
 import java.util.concurrent.atomic.AtomicReference
 import services.lookupfill.{NormalizingHttpFetch, StoredTmdbLookups, TmdbIdentityLookups, TmdbNormalizer}, services.tmdb.{InMemoryTmdbDocuments, TmdbStore}
 import services.identity._
@@ -47,7 +48,7 @@ object StoredLookupsEquivalence {
   }
 
   def check(fetch: HttpFetch, misses: () => Long, missed: () => Seq[String], language: java.util.Locale, details: IdentityLookups,
-            asked: (Map[CandidateQuery, Answer[Seq[Hit]]], Map[Int, Answer[Option[Film]]])): Result = {
+            asked: (Map[CandidateQuery, Answer[Seq[Hit]]], Map[TmdbId, Answer[Option[Film]]])): Result = {
     val (queries, films) = asked
     val store   = new TmdbStore(new InMemoryTmdbDocuments, java.time.Clock.fixed(java.time.Instant.EPOCH, java.time.ZoneOffset.UTC))
     val through = new NormalizingHttpFetch(new MissAsGap(fetch, misses, missed), new TmdbNormalizer(store))
@@ -74,7 +75,7 @@ object StoredLookupsEquivalence {
     }
     val filmMismatches = films.toSeq.sortBy(_._1).flatMap { case (id, expected) =>
       val want = expected match { case Answer.Known(f) => Answer.Known(f.map(r => r.copy(popularity = r.popularity.map(PopularityBucket.rounded)))); case u => u }
-      Option.when(want != stored.film(id))(s"film $id: recorded $want vs stored ${stored.film(id)}")
+      Option.when(want != stored.film(TmdbId(id.value)))(s"film $id: recorded $want vs stored ${stored.film(TmdbId(id.value))}")
     }
     Result(queries.size, films.size, queryMismatches ++ filmMismatches, stored)
   }

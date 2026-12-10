@@ -5,9 +5,10 @@ import scala.jdk.CollectionConverters.*
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
-import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper}
+import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, SingleSiteScraper}
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{DetailEnricher, DetailFetchOutcome, FilmDetail, ScrapedSlot, SlotsToMovies, VenueCredits}
+import services.cinemas.common.{DocumentDetails, FilmDetail, ScrapedSlot, SlotsToMovies, VenueCredits}
+import services.titles.rules.TitleRuleKey
 import services.titles.FormatTags
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
@@ -46,10 +47,10 @@ import tools.{HttpFetch, HttpRead}
  * One instance per venue, captured by its `organizerUrl` + `cinema`, so adding
  * a bilety24-hosted cinema is a catalog line, not a new client (OCP).
  */
-class Bilety24OrganizerClient(http: HttpFetch, organizerUrl: String, override val cinema: Cinema,
+class Bilety24OrganizerClient(protected val http: HttpFetch, organizerUrl: String, override val cinema: Cinema,
                               titles: TitleNormalizer
 )
-    extends SingleSiteScraper with DetailEnricher {
+    extends SingleSiteScraper with DocumentDetails {
 
 
   protected def siteUrl: String = organizerUrl
@@ -68,11 +69,8 @@ class Bilety24OrganizerClient(http: HttpFetch, organizerUrl: String, override va
   /** Deferred per-film detail off the `/kino/<slug>` event page — the venue's
    *  stated film facts, synopsis and poster. None on a fetch failure so the task
    *  stays stale and retries rather than recording an empty result as fresh.
-   *
-   *  A durable 404/410 escapes rather than folding into None, so a page that is
-   *  gone for good gets stamped instead of retried every tick — see [[DetailFetchOutcome]]. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(html => Bilety24OrganizerClient.parseDetail(Jsoup.parse(html)))
+   */
+  protected def detailParser: Document => FilmDetail = Bilety24OrganizerClient.parseDetail
 
   def fetch()(using ListingLedger): Seq[CinemaMovie] =
     Bilety24OrganizerClient.parse(HttpRead.page(http, organizerUrl), cinema, titles)
@@ -164,7 +162,7 @@ object Bilety24OrganizerClient {
       .sortBy(s => !s.bookingUrl.exists(_.contains("/kino/")))
       .distinctBy(s => (s.dateTime, s.bookingUrl.flatMap(EventId.findFirstMatchIn(_)).map(_.group(1)).orElse(s.bookingUrl)))
 
-    SlotsToMovies.basic(slots.filter(_.title.nonEmpty).map(s => s.copy(title = titles.cinemaClean(cinema.slug, s.title))), cinema)
+    SlotsToMovies.basic(slots.filter(_.title.nonEmpty).map(s => s.copy(title = titles.cinemaClean(TitleRuleKey(cinema.slug), s.title))), cinema)
   }
 
   // ── Per-film event page (deferred display enrichment) ───────────────────────
@@ -179,7 +177,7 @@ object Bilety24OrganizerClient {
   private[cinemas] def parseDetail(document: Document): FilmDetail = {
     val description = Option(document.selectFirst("div.description"))
     val synopsis = description.map(SynopsisProse.cleanSynopsis(_, "a", "p", "em")).filter(_.length > 20)
-    val credits  = description.map(d => VenueCredits.parse(ScraperParse.blockLinesOf(d))).getOrElse(FilmDetail())
+    val credits  = description.map(d => VenueCredits.parseBlock(d)).getOrElse(FilmDetail())
     credits.copy(synopsis = synopsis, posterUrl = ScrapeImages.ogImage(document))
   }
 }

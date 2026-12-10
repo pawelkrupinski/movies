@@ -18,17 +18,18 @@ import data_tables  # noqa: E402
 import design_check  # noqa: E402
 import exemptions  # noqa: E402
 import fanout_lint  # noqa: E402
-import mixed_keeps  # noqa: E402
+import mixed_exceptions  # noqa: E402
 import shell_gate  # noqa: E402
 import sleep_rule  # noqa: E402
 
 TABLES: Tuple[exemptions.Table, ...] = (
     coupling_exemptions.TABLE, design_check.EXEMPTIONS, sleep_rule.EXCEPTIONS, shell_gate.KEEPS_TABLE, data_tables.TABLE,
-    fanout_lint.ALLOW_TABLE, mixed_keeps.TABLE)
+    fanout_lint.ALLOW_TABLE, mixed_exceptions.TABLE)
 # a commit carrying one is listed whether or not it adds a table row (the owner, 2026-12-07: every trailer that admits a rise)
 ESCAPE_TRAILERS: Tuple[str, ...] = ("Design", "Coupling", "Complexity", "Length", "Duplication", "Typing", "Naming")
 WATCHED: Dict[str, Tuple[str, ...]] = {
     "Design": (design_check.BASELINE, "test/resources/design-rules.tsv", "test/resources/scala-mixed-baseline.tsv",
+               "test/resources/scala-safety-baseline.tsv", "test/resources/scala-typed-ids-baseline.tsv",
                "test/resources/synchronized-baseline.tsv"),
     "Coupling": ("test/resources/coupling-baseline.tsv",),
     "Complexity": ("test/resources/complexity-baseline.tsv", "test/resources/js-quality-baseline.tsv",

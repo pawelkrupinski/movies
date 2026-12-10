@@ -4,12 +4,13 @@ import java.util.concurrent.ExecutorService
 
 import scala.concurrent.duration.DurationLong
 
-import models.Cinema
+import models.{Cinema, CitySlug, WebediaTheaterId}
 import services.MongoCachingDetailFetch
+import services.closure.ClosureCandidate
 import services.alerts.{FallbackAlert, GoneVenueAlertingArchive}
-import services.cinemas.common.{AdaptiveTimeoutScraper, CinemaClientMarkers, CinemaScrapeRunner, CinemaScraper, FallbackAfter, FallbackEligibility, FirstAnsweringScraper, FlicksClient, ListingFeed, RetryingCinemaScraper, SourceFallbackScraper, SourceUrlResolution, UptimeRecordingScraper}
+import services.cinemas.common.{AdaptiveTimeoutScraper, CinemaClientMarkers, CinemaScrapeRunner, CinemaScraper, FallbackAfter, ClosureCovers, FallbackEligibility, FirstAnsweringScraper, FlicksClient, RetryingCinemaScraper, SourceFallbackScraper, SourceUrlResolution, UptimeRecordingScraper}
 import services.cinemas.de.GermanFeed
-import services.cinemas.pl.{FilmwebCinemaIdResolver, FilmwebShowtimesClient}
+import services.cinemas.pl.{FilmwebCinemaId, FilmwebCinemaIdResolver, FilmwebShowtimesClient}
 import services.cinemas.{ChainFlicksFallback, CinemaScraperCatalog}
 import services.fallback.{FallbackEvent, FallbackState, FallbackStore, MongoFallbackStore}
 import services.schedule.AlwaysClaimScheduledRunStore
@@ -63,9 +64,9 @@ trait ScrapeWiring { self: WorkerWiring =>
   // ever scrapes its own cities (never another country's), so the default is
   // `country.cities`, not the global `City.all` union. KINOWO_SCRAPE_CITIES only
   // NARROWS within that set (e.g. to shed load if the worker throttles/OOMs).
-  protected def scrapeCitiesDefault: Set[String] = country.cities.map(_.slug).toSet
+  protected def scrapeCitiesDefault: Set[CitySlug] = country.cities.map(_.slug).toSet
   // `protected def` so test wirings can pin the set independently.
-  protected def scrapeCities: Set[String] =
+  protected def scrapeCities: Set[CitySlug] =
     configuration.scrapeCitySlugs.fold(scrapeCitiesDefault)(_.value)
 
   // Which day each venue is on, asked per scrape in the venue's own zone (Poland's is
@@ -94,15 +95,15 @@ trait ScrapeWiring { self: WorkerWiring =>
   // resolves or fetches Filmweb live (see TestWiring). A country whose Filmweb path
   // is off gets no Filmweb wrapper at all (`recordingScraper`), not merely an empty map. The agreement stage reads the
   // same ids for each venue's Filmweb programme (`AgreementWiring.filmwebProgrammes`).
-  def filmwebFallbackIds: Map[Cinema, Int] = filmwebIdLookup.current
+  def filmwebFallbackIds: Map[Cinema, FilmwebCinemaId] = filmwebIdLookup.current
 
   // A failed resolve (Filmweb's town list unread, a network failure) is logged and tried again after a while,
   // never kept: it once left every Filmweb fallback off for the process's life, with nothing said.
-  private lazy val filmwebIdLookup: tools.RetriedLookup[Map[Cinema, Int]] =
+  private lazy val filmwebIdLookup: tools.RetriedLookup[Map[Cinema, FilmwebCinemaId]] =
     new tools.RetriedLookup("Filmweb cinema id resolve",
       () => if (!filmwebEnabled) Map.empty
             else new FilmwebCinemaIdResolver(httpFetch).resolveAllOrThrow()
-              .collect { case r if r.resolved => r.cinema -> r.filmwebId.get }.toMap,
+              .flatMap(r => r.filmwebId.map(r.cinema -> _)).toMap,
       fallback = Map.empty, retryAfter = scala.concurrent.duration.FiniteDuration(30L, java.util.concurrent.TimeUnit.MINUTES), clock)
 
   protected def filmwebFallbackFor(cinema: Cinema): Option[CinemaScraper] =
@@ -140,22 +141,19 @@ trait ScrapeWiring { self: WorkerWiring =>
   // Telegram is configured, and (re)writes the cinema's /uptime tags so the FtFW chip appears
   // on ENTER and clears on RECOVER. `state.active` is the post-transition truth
   // (put() runs before onEvent), so no store round-trip is needed.
-  // A peer listing's empty spell is not paged (FallbackAlert): `primaryIsPeerListing` comes from the venue's FallbackPlan.
-  private def fallbackOnEvent(primaryIsPeerListing: Boolean): (FallbackState, FallbackEvent) => Unit =
+  // A peer listing's empty spell is not paged (FallbackAlert): `primary` comes from the venue's FallbackPlan.
+  private def fallbackOnEvent(primary: FallbackAlert.Primary): (FallbackState, FallbackEvent) => Unit =
     (state, event) => {
-      val opening = models.Cinema.byDisplayName.get(state.cinema).fold[models.Opening](models.Opening.YearRound)(_.opening)
-      FallbackAlert.messageFor(state, event, opening, primaryIsPeerListing).foreach(fallbackPager(FallbackAlert.kindOf(event)))
-      uptimeMonitor.tagService(state.cinema, CinemaClientMarkers.tagsFor(clientMarkers.get(state.cinema), sourceUrls.get(state.cinema), state.active))
+      val message = FallbackAlert.pageFor(state, event, primary)
+      message.foreach(fallbackPager(FallbackAlert.kindOf(event)))
+      uptimeMonitor.tagService(state.cinema, CinemaClientMarkers.tagsFor(clientMarkers.get(state.cinema), sourceUrls.get(state.cinema), Some(state)))
     }
 
   // This country's cinemas whose ONLY scraper reads Filmweb's listing — served by Filmweb by
   // design, not as a fallback. Feeds the FilmwebDropAlerter (a Filmweb-only venue
   // going empty means migrate it to an own-site scraper).
   lazy val filmwebOnlyCinemas: Set[String] =
-    countryScrapers.groupBy(_.cinema)
-      .collect { case (c, scrapers) if scrapers.nonEmpty && scrapers.forall(_.listingFeed == ListingFeed.Filmweb) =>
-        c.displayName }
-      .toSet
+    ClosureCovers.filmwebOnlyNames(countryScrapers)
 
   lazy val cinemaScrapers: Seq[CinemaScraper] =
     scopedScrapers
@@ -201,7 +199,7 @@ trait ScrapeWiring { self: WorkerWiring =>
 
   /** Cinema → the SensaCine theaterId its fallback reads, for Spanish venues whose primary
    *  is taquilla.com or Artesiete's own page. */
-  protected def spanishSensacineFallback: Map[Cinema, String] =
+  protected def spanishSensacineFallback: Map[Cinema, WebediaTheaterId] =
     cinemaScraperCatalog.spanishSensacineFallback
 
   /** A venue's fallback: the feed that serves it once its own scrape keeps failing. */
@@ -210,7 +208,7 @@ trait ScrapeWiring { self: WorkerWiring =>
     ref:    () => Option[String],          // the feed's per-venue handle, for the status page's link
     client: () => Option[CinemaScraper],
     after:  FallbackAfter,
-    primaryIsPeerListing: Boolean = false  // the primary is an aggregator like the fallback: its empty spells don't page
+    primary: FallbackAlert.Primary = FallbackAlert.Primary.OwnSite  // a PeerListing primary is an aggregator like the fallback: its empty spells don't page
   )
 
   /** Which fallback a venue gets, if any — the ONE decision both [[recordingScraper]]
@@ -232,18 +230,18 @@ trait ScrapeWiring { self: WorkerWiring =>
     flicksFallbackSlugs.get(cinema).map { case ChainFlicksFallback.FlicksFallback(market, slug) =>
       // The market comes from the map, not a constant: a US chain venue's fallback
       // lives on flicks.us, and looking it up on flicks.co.uk would just 404.
-      FallbackPlan("Flicks", () => Some(slug), () => Some(FlicksClient.forVenue(flicksFetch, cinemaScraperCatalog.flicksFilmPages, slug, cinema, market, venueClock)), sixHours)
+      FallbackPlan("Flicks", () => Some(slug.value), () => Some(FlicksClient.forVenue(flicksFetch, cinemaScraperCatalog.flicksFilmPages, slug, cinema, market, venueClock)), sixHours)
     }.orElse(germanFallbackFeeds.get(cinema).map { feeds =>
       // Named after its links ("Filmstarts → Kinoprogramm"), so a lone kinoprogramm.com
       // fallback keeps the "Kinoprogramm" its stored state carries.
       FallbackPlan(feeds.map(_.label).mkString(" → "), () => feeds.headOption.map(_.ref),
         () => Some(feeds.map(cinemaScraperCatalog.germanFeedScraper(_, cinema)) match {
-          case Seq(only) => only
-          case chain     => new FirstAnsweringScraper(chain)
+          case Seq(only)         => only
+          case Seq(first, rest*) => new FirstAnsweringScraper(first, rest)
         }),
-        FallbackAfter.FailedRuns(GermanFailedRuns), primaryIsPeerListing = germanAggregatorPrimaries(cinema))
+        FallbackAfter.FailedRuns(GermanFailedRuns), primary = if (germanAggregatorPrimaries(cinema)) FallbackAlert.Primary.PeerListing else FallbackAlert.Primary.OwnSite)
     }).orElse(spanishSensacineFallback.get(cinema).map { theaterId =>
-      FallbackPlan("SensaCine", () => Some(theaterId),
+      FallbackPlan("SensaCine", () => Some(theaterId.value),
         () => Some(cinemaScraperCatalog.sensacineScraper(theaterId, cinema)), FallbackAfter.FailedRuns(SpanishFailedRuns))
     }).orElse(Option.when(eligible && filmwebEnabled)(
       FallbackPlan("Filmweb", () => filmwebFallbackIds.get(cinema).map(_.toString), () => filmwebFallbackFor(cinema), sixHours)))
@@ -270,7 +268,7 @@ trait ScrapeWiring { self: WorkerWiring =>
       new SourceFallbackScraper(inner,
         fallback = () => plan.client().map(boundedFallback), fallbackName = plan.name, fallbackRef = plan.ref,
         uptimeMonitor, filmwebFallbackStore, now = () => clock.instant(),
-        fallbackAfter = plan.after, onEvent = fallbackOnEvent(plan.primaryIsPeerListing)))
+        fallbackAfter = plan.after, onEvent = fallbackOnEvent(plan.primary)))
 
   /** The venues another alert already pages for when their page is gone: those with
    *  a fallback (`SourceFallbackScraper` pages UNCOVERED) and the Filmweb-only ones
@@ -281,12 +279,8 @@ trait ScrapeWiring { self: WorkerWiring =>
   /** Every scraped venue, with whether [[fallbackFor]] gives it a fallback feed — what
    *  [[services.closure.ClosureSweep]] needs to judge it closed — and whether
    *  [[GoneVenueAlertingArchive]] pages its gone page, so the sweep does not page that again. */
-  lazy val closureCandidates: Seq[services.closure.ClosureCandidate] =
-    countryScrapers.map { s =>
-      val hasFallback = fallbackFor(s.cinema, FallbackEligibility.eligible(s)).isDefined
-      services.closure.ClosureCandidate(s.cinema, hasFallback, s.sourceUrl,
-        pagedWhenGone = !hasFallback && !filmwebOnlyCinemas(s.cinema.displayName))
-    }
+  lazy val closureCandidates: Seq[ClosureCandidate] =
+    ClosureCovers.candidates(countryScrapers, s => fallbackFor(s.cinema, FallbackEligibility.eligible(s)).isDefined)
 
   /** Rolling per-host and per-venue scrape-duration stats backing the adaptive scrape timeout.
    *  In-memory by design — it adds no Mongo write load (the throttle this guards

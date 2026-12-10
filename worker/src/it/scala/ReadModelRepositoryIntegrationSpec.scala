@@ -1,5 +1,6 @@
 package integration
 
+import models.{CitySlug, ScreeningId}
 import tools.ScratchDirectories
 import org.mongodb.scala.{MongoClient, ObservableFuture, SingleObservableFuture}
 import org.scalatest.BeforeAndAfterAll
@@ -22,6 +23,8 @@ import tools.Eventually.eventually
  * both reads see exactly the rows seeded here, so a single read is the assertion.
  */
 class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.IntegrationMongoSuite with ScratchDirectories {
+  private def pagedByTwo(db: org.mongodb.scala.MongoDatabase) = new MongoReadModelRepository(Some(db), paging = _root_.tools.MongoReplies.Paging(2), stopwatch = _root_.tools.Stopwatch.System)
+
 
   private val isolated = tools.IsolatedMongoDatabase.open(mongoTarget, "readmodel-repository")
   private val db       = isolated.database
@@ -29,28 +32,25 @@ class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with 
 
   override protected def afterAll(): Unit = try { rm.close(); isolated.drop() } finally super.afterAll()
 
-  private def resolvedMovie(id: String): models.ResolvedMovie = models.ResolvedMovie(_id = id, title = "Diuna",
-    originalTitle = None, posterUrl = None, fallbackPosterUrls = Nil, runtimeMinutes = None, releaseYear = Some(2021),
-    genres = Nil, countries = Nil, directors = Nil, cast = Nil, synopsis = None, trailerUrls = Nil,
-    ratings = models.ResolvedRatings(None, None, None, "", None, "", None, ""), weightedRating = 0.0)
+  private def resolvedMovie(id: String): models.ResolvedMovie = services.readmodel.BareResolvedMovie.of(id, "Diuna", Some(2021))
 
   "findAllMovieIds" should "project the same ids as a full findAllMovies decode" in {
     val ids = (0 until 3).map(i => s"__it-rm-movie-${i}__")
     ids.map(resolvedMovie).foreach(rm.upsertMovie)
-    rm.findAllMovies().map(_._id).toSet shouldBe ids.toSet
-    rm.findAllMovieIdsChecked().required.toSet shouldBe ids.toSet
+    rm.findAllMovies().map(_._id.value).toSet shouldBe ids.toSet
+    rm.findAllMovieIdsChecked().required.map(_.value).toSet shouldBe ids.toSet
   }
 
   // The city cards rank a city's films off these refs' ids (`ScreeningRef.citySlug`), read through
   // the real projection: a projected `_id` that lost its city would draw every city card empty.
   "A city card" should "draw its city's films, ranked by how many of its cinemas show them, off the Mongo refs" in {
-    import models.{CityScreening, Country}
-    val poznan = Country.Poland.bySlug("poznan")
+    import models.Country
+    val poznan = Country.Poland.bySlug(CitySlug("poznan"))
     val rows = Seq(("fitwide", "Kino Muza"), ("fitwide", "Rialto"), ("fitnarrow", "Kino Muza"), ("Diuna|2021", "Rialto"))
     rows.foreach { case (film, cinema) =>
-      rm.upsertScreening(CityScreening(_id = s"$film|poznan|$cinema", filmId = film, city = "poznan", cinema = cinema, filmUrl = None, showtimes = Nil))
+      rm.upsertScreening(services.readmodel.BareScreening.of(s"$film|poznan|$cinema", film, cinema))
     }
-    rm.upsertScreening(CityScreening(_id = "fitelsewhere|krakow|Kijów", filmId = "fitelsewhere", city = "krakow", cinema = "Kijów", filmUrl = None, showtimes = Nil))
+    rm.upsertScreening(services.readmodel.BareScreening.of("fitelsewhere|krakow|Kijów", "fitelsewhere", "Kijów", city = "krakow"))
     val store = new services.sharecards.ShareCardStore(tempDirectory("city-cards-it-"))
     assert(store.usable)
     // A poster cached for every film, each its own colour: the first tile is the widest-shown film's.
@@ -60,10 +60,10 @@ class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with 
       tools.OgCardRenderer.encodeCard(image)
     }
     Seq("fitwide" -> java.awt.Color.RED, "fitnarrow" -> java.awt.Color.GREEN, "Diuna|2021" -> java.awt.Color.BLUE, "fitelsewhere" -> java.awt.Color.YELLOW)
-      .foreach { case (film, colour) => store.writeAtomically(store.posterPath(film), poster(colour), film) }
+      .foreach { case (film, colour) => store.writeAtomically(store.posterPath(models.CardId(film)), poster(colour), film) }
     val read = collection.mutable.Buffer.empty[String]
     val reading = new MongoReadModelRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System) {
-      override def findAllScreeningRefsChecked() = { val refs = super.findAllScreeningRefsChecked(); refs.answered.foreach(_.flatMap(_.citySlug).foreach(read += _)); refs }
+      override def findAllScreeningRefsChecked() = { val refs = super.findAllScreeningRefsChecked(); refs.answered.foreach(_.flatMap(_.citySlug).foreach(slug => read += slug.value)); refs }
     }
     val clock   = java.time.Clock.fixed(java.time.Instant.parse("2026-10-12T00:00:00Z"), java.time.ZoneOffset.UTC)
     val country = Country.Poland
@@ -77,19 +77,18 @@ class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with 
       val (x, y) = tools.CityCardRenderer.tileAt(0)
       val first  = new java.awt.Color(card.getRGB(x + 180, y + 150))
       (first.getRed > 200 && first.getGreen < 60 && first.getBlue < 60) shouldBe true
-    } finally (rows.map { case (film, cinema) => s"$film|poznan|$cinema" } :+ "fitelsewhere|krakow|Kijów").foreach(rm.deleteScreening)
+    } finally (rows.map { case (film, cinema) => s"$film|poznan|$cinema" } :+ "fitelsewhere|krakow|Kijów").foreach(id => rm.deleteScreening(ScreeningId(id)))
   }
 
   "findAllScreeningRefs" should "project the same (_id, filmId) pairs as a full findAllScreenings decode" in {
-    import models.CityScreening
     val pairs = (0 until 3).map(i => s"__it-rm-pair-${i}__" -> s"__it-rm-pair-film-${i % 2}__")
     pairs.foreach { case (id, film) =>
-      rm.upsertScreening(CityScreening(_id = id, filmId = film, city = "poznan", cinema = "Cinema", filmUrl = None, showtimes = Nil))
+      rm.upsertScreening(services.readmodel.BareScreening.of(id, film, "Cinema"))
     }
     try {
-      rm.findAllScreenings().map(s => s._id -> s.filmId).toSet shouldBe pairs.toSet
-      rm.findAllScreeningRefsChecked().required.map(r => r._id -> r.filmId).toSet shouldBe pairs.toSet
-    } finally pairs.foreach { case (id, _) => rm.deleteScreening(id) }
+      rm.findAllScreenings().map(s => s._id.value -> s.filmId.value).toSet shouldBe pairs.toSet
+      rm.findAllScreeningRefsChecked().required.map(r => r._id.value -> r.filmId.value).toSet shouldBe pairs.toSet
+    } finally pairs.foreach { case (id, _) => rm.deleteScreening(ScreeningId(id)) }
   }
 
   // findAllScreenings is now keyset-PAGED (KeysetScan), not one unbounded find().toFuture().
@@ -114,12 +113,12 @@ class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with 
   "findAllScreeningRefs" should "hand every row of a film the one filmId string" in {
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "rm-refs-shared") { db =>
       import models.CityScreening
-      val rm = new MongoReadModelRepository(Some(db), findAllBatchSize = 2, stopwatch = _root_.tools.Stopwatch.System)
-      Seq("a", "b", "c", "d", "e").foreach(v => rm.upsertScreening(CityScreening(_id = s"__it-rm-shared__|poznan|$v", filmId = "__it-rm-shared__",
-        city = "poznan", cinema = v, filmUrl = None, showtimes = Nil)))
-      val refs = rm.findAllScreeningRefsChecked().required.filter(_.filmId == "__it-rm-shared__")
+      val rm = pagedByTwo(db)
+      Seq("a", "b", "c", "d", "e").foreach(v => rm.upsertScreening(CityScreening(_id = ScreeningId(s"__it-rm-shared__|poznan|$v"), filmId = models.CardId("__it-rm-shared__"),
+        city = CitySlug("poznan"), cinema = v, filmUrl = None, showtimes = Nil)))
+      val refs = rm.findAllScreeningRefsChecked().required.filter(_.filmId == models.CardId("__it-rm-shared__"))
       refs.size shouldBe 5
-      refs.foreach(r => r.filmId should be theSameInstanceAs refs.head.filmId)
+      refs.foreach(r => r.filmId.value should be theSameInstanceAs refs.head.filmId.value)
     }
   }
 
@@ -132,13 +131,13 @@ class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with 
       val film = resolvedMovie("__it-rm-sharecard__").copy(posterUrl = Some("https://cdn.example/a.jpg"),
         fallbackPosterUrls = Seq("https://cdn.example/b.jpg"), shareCard = Some("f1.jpg?v=0123456789abcdef"),
         shareCardPending = true)
-      val bare = film.copy(_id = "__it-rm-nocard__", posterUrl = None, fallbackPosterUrls = Nil, shareCard = None,
+      val bare = film.copy(_id = models.CardId("__it-rm-nocard__"), posterUrl = None, fallbackPosterUrls = Nil, shareCard = None,
         shareCardPending = false)
       fresh.upsertMovie(film); fresh.upsertMovie(bare)
       fresh.findAllMovies().sortBy(_._id) shouldBe Seq(bare, film)
       fresh.findAllShareCardRefsChecked() shouldBe tools.ReadOutcome.Answered(Seq(
-        ShareCardRef("__it-rm-nocard__", None),
-        ShareCardRef("__it-rm-sharecard__", Some("f1.jpg?v=0123456789abcdef"))))
+        ShareCardRef(models.CardId("__it-rm-nocard__"), None),
+        ShareCardRef(models.CardId("__it-rm-sharecard__"), Some("f1.jpg?v=0123456789abcdef"))))
     } finally {
       scala.concurrent.Await.ready(client2.getDatabase(ownDb).drop().toFuture(),
         tools.SpecTimeouts.Io)
@@ -156,8 +155,8 @@ class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with 
     val fresh   = new MongoReadModelRepository(Some(client2.getDatabase(ownDb)), stopwatch = _root_.tools.Stopwatch.System)
     try {
       // The collection does not exist until something is written to it.
-      fresh.upsertScreening(CityScreening(_id = "__it-rm-index__", filmId = "__it-rm-index-film__",
-        city = "poznan", cinema = "Cinema", filmUrl = None, showtimes = Nil))
+      fresh.upsertScreening(CityScreening(_id = ScreeningId("__it-rm-index__"), filmId = models.CardId("__it-rm-index-film__"),
+        city = CitySlug("poznan"), cinema = "Cinema", filmUrl = None, showtimes = Nil))
       val names = scala.concurrent.Await.result(
         client2.getDatabase(ownDb).getCollection("web_screenings").listIndexes().toFuture(),
         tools.SpecTimeouts.Io).flatMap(_.get("name").map(_.asString().getValue)).toSet
@@ -174,15 +173,15 @@ class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with 
 
   "findAllScreenings" should "page across batch boundaries, returning every written screening exactly once in _id order" in {
     import models.CityScreening
-    val paged = new MongoReadModelRepository(Some(db), findAllBatchSize = 2, stopwatch = _root_.tools.Stopwatch.System)
+    val paged = pagedByTwo(db)
     val ids   = (0 until 5).map(i => s"__it-rm-page-${i}__")
-    val docs  = ids.map(id => CityScreening(_id = id, filmId = "__it-rm-page-film__",
-      city = "poznan", cinema = "Cinema", filmUrl = None, showtimes = Nil))
+    val docs  = ids.map(id => CityScreening(_id = ScreeningId(id), filmId = models.CardId("__it-rm-page-film__"),
+      city = CitySlug("poznan"), cinema = "Cinema", filmUrl = None, showtimes = Nil))
     try {
       docs.foreach(paged.upsertScreening)
-      val got = paged.findAllScreenings().filter(_._id.startsWith("__it-rm-page-")).map(_._id)
+      val got = paged.findAllScreenings().filter(_._id.value.startsWith("__it-rm-page-")).map(_._id)
       got shouldBe ids            // all 5, _id-sorted, no dup or skip across the 3 keyset pages
-    } finally ids.foreach(paged.deleteScreening)
+    } finally ids.foreach(id => paged.deleteScreening(ScreeningId(id)))
   }
 
   // The id-only projections the PRUNE reads were the last unpaged reads in the file.
@@ -193,16 +192,16 @@ class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with 
   // the same `pagedIds` helper, so this covers both.
   "findAllScreeningRefs" should "page across batch boundaries, returning every ref exactly once" in {
     import models.CityScreening
-    val paged = new MongoReadModelRepository(Some(db), findAllBatchSize = 2, stopwatch = _root_.tools.Stopwatch.System)
+    val paged = pagedByTwo(db)
     val ids   = (0 until 5).map(i => s"__it-rm-ref-${i}__")
-    val docs  = ids.map(id => CityScreening(_id = id, filmId = "__it-rm-ref-film__",
-      city = "poznan", cinema = "Cinema", filmUrl = None, showtimes = Nil))
+    val docs  = ids.map(id => CityScreening(_id = ScreeningId(id), filmId = models.CardId("__it-rm-ref-film__"),
+      city = CitySlug("poznan"), cinema = "Cinema", filmUrl = None, showtimes = Nil))
     try {
       docs.foreach(paged.upsertScreening)
-      val refs = paged.findAllScreeningRefsChecked().required.filter(_._id.startsWith("__it-rm-ref-"))
+      val refs = paged.findAllScreeningRefsChecked().required.filter(_._id.value.startsWith("__it-rm-ref-"))
       refs.map(_._id) shouldBe ids
       refs.map(_.filmId).distinct shouldBe Seq("__it-rm-ref-film__")
-    } finally ids.foreach(paged.deleteScreening)
+    } finally ids.foreach(id => paged.deleteScreening(ScreeningId(id)))
   }
 
   // THE WEB'S BOOT GAP, against a real change stream. `ReadModelStreams.open` hydrates, then
@@ -220,9 +219,9 @@ class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with 
       val seen       = new java.util.concurrent.ConcurrentLinkedQueue[String]()
       val checkpoint = isolated.streamCheckpoint().answered
       checkpoint shouldBe defined   // a replica set reports its operation time; a standalone cannot stream at all
-      isolated.upsertScreening(CityScreening(_id = id, filmId = "__it-rm-checkpoint-film__",
-        city = "poznan", cinema = "Cinema", filmUrl = None, showtimes = Nil))
-      val watch = isolated.watchScreenings(s => { seen.add(s._id); () }, _ => (), from = checkpoint)
+      isolated.upsertScreening(CityScreening(_id = ScreeningId(id), filmId = models.CardId("__it-rm-checkpoint-film__"),
+        city = CitySlug("poznan"), cinema = "Cinema", filmUrl = None, showtimes = Nil))
+      val watch = isolated.watchScreenings(s => { seen.add(s._id.value); () }, _ => (), from = checkpoint)
       try eventually(seen.contains(id) shouldBe true, pollMs = 100)
       finally watch.foreach(_.close())
     }

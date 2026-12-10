@@ -1,5 +1,6 @@
 package services.review
 
+import models.TmdbId
 import tools.ScratchDirectories
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -11,8 +12,8 @@ class LabelsExportSpec extends AnyFlatSpec with Matchers with ScratchDirectories
 
   private val at = Instant.parse("2026-10-06T08:00:00Z")
   private val opalenica = ReviewMember("Kino Opalenica", "FRANZ KAFKA", Some("https://b24/kafka"))
-  private val kafka     = FilmFacts(FilmRef.tmdb(1157322), Some("Franz"), Some(2025), Seq("Agnieszka Holland"))
-  private val dawnWall  = FilmFacts(FilmRef.tmdb(489471), Some("Dawn Wall"), Some(2017))
+  private val kafka     = FilmFacts(FilmRef.tmdb(TmdbId(1157322)), Some("Franz"), Some(2025), Seq("Agnieszka Holland"))
+  private val dawnWall  = FilmFacts(FilmRef.tmdb(TmdbId(489471)), Some("Dawn Wall"), Some(2017))
 
   private def answer(verdict: ReviewVerdict, shown: Option[FilmFacts] = Some(kafka), ref: Option[FilmRef] = None,
                      members: Seq[ReviewMember] = Seq(opalenica), warnings: Seq[String] = Nil) =
@@ -30,12 +31,12 @@ class LabelsExportSpec extends AnyFlatSpec with Matchers with ScratchDirectories
   }
 
   it should "label a correction right for the new film and wrong for the one shown, when that is provably another film" in {
-    LabelsExport.rowsOf(answer(ReviewVerdict.Film, shown = Some(dawnWall), ref = Some(FilmRef.tmdb(1461058))))
+    LabelsExport.rowsOf(answer(ReviewVerdict.Film, shown = Some(dawnWall), ref = Some(FilmRef.tmdb(TmdbId(1461058)))))
       .map(r => (r.film, r.verdict, r.note)) shouldBe Seq(
         ("tmdb:1461058", "right", "review page: hand label: tmdb:1461058"),
         ("tmdb:489471", "wrong", "review page: must not: Dawn Wall (2017)"))
     // another database's id the corpus links to a DIFFERENT film than the one shown
-    val links = FilmIdentity.of(Seq(Set(FilmRef.tmdb(1461058), FilmRef("filmweb", "10008278"))))
+    val links = FilmIdentity.of(Seq(Set(FilmRef.tmdb(TmdbId(1461058)), FilmRef("filmweb", "10008278"))))
     LabelsExport.rowsOf(answer(ReviewVerdict.Film, shown = Some(dawnWall), ref = Some(FilmRef("filmweb", "10008278"))), links)
       .map(r => (r.film, r.verdict)) shouldBe Seq("filmweb:10008278" -> "right", "tmdb:489471" -> "wrong")
     // another database's id nothing links: whether it is the same film cannot be told, so the shown film keeps its rows
@@ -90,9 +91,9 @@ class LabelsExportSpec extends AnyFlatSpec with Matchers with ScratchDirectories
       ReviewAnswer(ReviewClusterId.of(members), "pl", ReviewPage.Matchable, ReviewVerdict.Film, Some(chosen), Some(FilmFacts(labelled)),
         raw, members, "dev", at)
     }
-    val answers = Seq(correction("FRANZ KAFKA", FilmRef("filmweb", "10008278"), FilmRef.tmdb(1157322)),
-      correction("LALKA / DOLLY", FilmRef("rt", "dolly"), FilmRef.tmdb(1309083)))
-    val linked = FilmIdentity.of(Seq(Set(FilmRef.tmdb(1157322), FilmRef("filmweb", "10008278")), Set(FilmRef.tmdb(1309083), FilmRef("rt", "dolly"))))
+    val answers = Seq(correction("FRANZ KAFKA", FilmRef("filmweb", "10008278"), FilmRef.tmdb(TmdbId(1157322))),
+      correction("LALKA / DOLLY", FilmRef("rt", "dolly"), FilmRef.tmdb(TmdbId(1309083))))
+    val linked = FilmIdentity.of(Seq(Set(FilmRef.tmdb(TmdbId(1157322)), FilmRef("filmweb", "10008278")), Set(FilmRef.tmdb(TmdbId(1309083)), FilmRef("rt", "dolly"))))
     Seq(FilmIdentity.Unlinked, linked).foreach { identity =>
       val (rows, summary) = LabelsExport.merge(existing, answers, identity)
       summary.flipped shouldBe 0
@@ -103,14 +104,14 @@ class LabelsExportSpec extends AnyFlatSpec with Matchers with ScratchDirectories
   }
 
   "two refs" should "be provably different films only by the same database's other id, or a link to another film" in {
-    val linked = FilmIdentity.of(Seq(Set(FilmRef.tmdb(1), FilmRef("imdb", "tt1")), Set(FilmRef.tmdb(2), FilmRef("rt", "two"))))
-    linked.provablyDifferent(FilmRef.tmdb(1), FilmRef.tmdb(2)) shouldBe true
-    linked.provablyDifferent(FilmRef.tmdb(1), FilmRef.tmdb(1)) shouldBe false
-    linked.provablyDifferent(FilmRef("imdb", "tt1"), FilmRef.tmdb(1)) shouldBe false
-    linked.provablyDifferent(FilmRef("imdb", "tt1"), FilmRef.tmdb(2)) shouldBe true      // tt1 is tmdb 1
+    val linked = FilmIdentity.of(Seq(Set(FilmRef.tmdb(TmdbId(1)), FilmRef("imdb", "tt1")), Set(FilmRef.tmdb(TmdbId(2)), FilmRef("rt", "two"))))
+    linked.provablyDifferent(FilmRef.tmdb(TmdbId(1)), FilmRef.tmdb(TmdbId(2))) shouldBe true
+    linked.provablyDifferent(FilmRef.tmdb(TmdbId(1)), FilmRef.tmdb(TmdbId(1))) shouldBe false
+    linked.provablyDifferent(FilmRef("imdb", "tt1"), FilmRef.tmdb(TmdbId(1))) shouldBe false
+    linked.provablyDifferent(FilmRef("imdb", "tt1"), FilmRef.tmdb(TmdbId(2))) shouldBe true      // tt1 is tmdb 1
     linked.provablyDifferent(FilmRef("imdb", "tt1"), FilmRef("rt", "two")) shouldBe true  // tt1 is tmdb 1, rt two is tmdb 2
-    linked.provablyDifferent(FilmRef("imdb", "tt9"), FilmRef.tmdb(2)) shouldBe false     // tt9: nothing known
-    FilmIdentity.Unlinked.provablyDifferent(FilmRef("imdb", "tt1"), FilmRef.tmdb(2)) shouldBe false
+    linked.provablyDifferent(FilmRef("imdb", "tt9"), FilmRef.tmdb(TmdbId(2))) shouldBe false     // tt9: nothing known
+    FilmIdentity.Unlinked.provablyDifferent(FilmRef("imdb", "tt1"), FilmRef.tmdb(TmdbId(2))) shouldBe false
   }
 
   it should "carry the answers' contradiction warnings into the summary" in {

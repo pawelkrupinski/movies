@@ -21,9 +21,8 @@ import scala.jdk.CollectionConverters.*
  * (`using ListingLedger`) from where [[ListingReads.during]] opens it -- `CinemaScraper.fetchWithSource`, each attempt
  * of `RetryingCinemaScraper` and `SourceFallbackScraper`, and the chunk pipeline per plan and per chunk -- through every
  * frame to the walks ([[ListingPages]], [[ScrapeHorizon]], [[DayPickerProgramme]]), which record into it. A thread hop
- * needs nothing: the closure holds the value. `CinemaScraper.fetch`'s default, [[ListingLedger.Unread]], is the one
- * entry point that reads nothing (a spec driving a client): there a record is dropped. There is no way to mark a
- * listing complete: a ledger starts empty and only gains failures.
+ * needs nothing: the closure holds the value. A call site names its ledger -- `fetch` has no default, so one that
+ * forgets does not compile. There is no way to mark a listing complete: a ledger starts empty and only gains failures.
  *
  * How to use, writing a client: a method that reads pages takes `(using ListingLedger)` and hands it on; walk a paged
  * listing through [[ListingPages]], [[ScrapeHorizon]] or [[DayPickerProgramme]] and it is recorded for you. A page read

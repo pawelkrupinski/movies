@@ -42,9 +42,11 @@ class GunzipSpec extends AnyFlatSpec with Matchers {
     Gunzip.decode(twice) shouldBe original
   }
 
-  it should "return the input untouched if the gzip magic is present but the stream is corrupt" in {
+  it should "fail naming the layer when the gzip magic is present but the stream is corrupt" in {
     val bogus = Array[Byte](0x1F.toByte, 0x8B.toByte, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00)
-    Gunzip.decode(bogus) shouldBe bogus
+    val thrown = the[java.util.zip.ZipException] thrownBy Gunzip.decode(bogus)
+    thrown.getMessage should include("gzip layer 1")
+    thrown.getCause should not be null
   }
 
   it should "handle an empty array" in {

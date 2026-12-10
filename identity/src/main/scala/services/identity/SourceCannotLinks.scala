@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{EvidenceNode, IdentityMeasures, SourceReliability, YearRuntimeMeasures}
 /** The cannot-links two nodes' sources draw ([[ConstraintEdges]]): a feed's copied original title alone joining them, a
  *  reused page's copied facts denying a linked film, kept listings beside an overruled link, two feed links naming two
@@ -16,7 +17,7 @@ private[identity] final class SourceCannotLinks(scoring: CandidateScoring, famil
    *  link's: a venue billing a film's English title, whose operator linked a namesake record (Traum-Kino's "TOGETHER
    *  APART", Andreasstadel's "Departures"), is the copy's film, and that wider form lost 5 right takes to cure CITY 46's
    *  "THE BLACK HOLE" (recording 38713274617, docs/identity-experiments.md). */
-  def copiedOriginalJoinsAnotherFilm(linked: EvidenceNode, other: EvidenceNode, linkedFilm: Option[Int], otherFilm: Option[Int]): Boolean =
+  def copiedOriginalJoinsAnotherFilm(linked: EvidenceNode, other: EvidenceNode, linkedFilm: Option[TmdbId], otherFilm: Option[TmdbId]): Boolean =
     scoring.generation.numbersFilmsByTmdbId && FeedLink.linkedFilm(linked.listings).exists { film =>
       val bothTitles = Seq(linked, other)
       bothTitles.exists(_.evidence.originalTitle.isDefined) &&
@@ -31,7 +32,7 @@ private[identity] final class SourceCannotLinks(scoring: CandidateScoring, famil
    *  for every member. DE Bambi's "De Gaulle Zeit des Widerstands" sits on kinoheld's page of Schauder's "Vater, Sohn
    *  und der Preis des Widerstands" (1675748): joined by its title to E-Werk's, Weltspiegel's and Zeise's billings, which
    *  Cineamo links to Baudry's De Gaulle (1165366m), it denied them their film (recording 528). */
-  def reusedPageDeniesLink(linked: EvidenceNode, other: EvidenceNode, linkedFilm: Option[Int], otherFilm: Option[Int]): Boolean =
+  def reusedPageDeniesLink(linked: EvidenceNode, other: EvidenceNode, linkedFilm: Option[TmdbId], otherFilm: Option[TmdbId]): Boolean =
     scoring.generation.numbersFilmsByTmdbId && otherFilm.isEmpty && FeedLink.linkedFilm(linked.listings).exists { film =>
       !linkedFilm.exists(_ != film) && !FeedLink.linkedFilm(other.listings).contains(film) && families.denies(other, film) &&
         families.readsAsReused(other)
@@ -54,11 +55,11 @@ private[identity] final class SourceCannotLinks(scoring: CandidateScoring, famil
         case _                        => false
       })
   /** The film `node`'s TMDB-keyed feed links, unless the title's other sources overrule the link. */
-  private def unoverruledLink(node: EvidenceNode): Option[Int] = families.scopeOf(node).standingFeedLink(node)
+  private def unoverruledLink(node: EvidenceNode): Option[TmdbId] = families.scopeOf(node).standingFeedLink(node)
   /** Does the node's own evidence rate its link's film `own` no lower than the `others`: a pick its own scoring holds up? */
-  private def holdsUp(node: EvidenceNode, own: Int, others: Int): Boolean = {
+  private def holdsUp(node: EvidenceNode, own: TmdbId, others: TmdbId): Boolean = {
     val scored = families.scoredOf(node)
-    def probability(film: Int) = scored.find(_.candidate.tmdbId == film).filterNot(_.denied).map(_.probability)
+    def probability(film: TmdbId) = scored.find(_.candidate.tmdbId == film).filterNot(_.denied).map(_.probability)
     probability(own).exists(mine => probability(others).forall(mine >= _))
   }
 
@@ -73,7 +74,7 @@ private[identity] final class SourceCannotLinks(scoring: CandidateScoring, famil
    *  A copied credit with no year or running time beside it is no such statement: DE Mal seh'n Kino's "THE THING WITH
    *  FEATHERS" {Anja Oelofse} carries the credit kinoheld copied from Oelofse's 24-minute short of that title, and is
    *  Southern's film the venue also bills as "Das Ding mit Federn". */
-  def creditDeniesHeld(node: EvidenceNode, otherFilm: Option[Int], nodeFilm: Option[Int]): Boolean =
+  def creditDeniesHeld(node: EvidenceNode, otherFilm: Option[TmdbId], nodeFilm: Option[TmdbId]): Boolean =
     nodeFilm.isEmpty && otherFilm.exists { held =>
       lazy val scored = families.scoredOf(node)
       node.listings.forall(_.directors.nonEmpty) &&

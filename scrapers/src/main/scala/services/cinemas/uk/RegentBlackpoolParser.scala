@@ -34,10 +34,10 @@ object RegentBlackpoolParser {
   private final case class Slot(title: String, dateTime: LocalDateTime, booking: String, card: Element)
 
   def films(html: String, base: String, cinema: Cinema, today: LocalDate): Seq[CinemaMovie] = {
-    val cards = Jsoup.parse(html, base + "/").select("figure").asScala.toSeq.filter(card => card.selectFirst("a[href*=ticketsource.com]") != null)
+    val cards = Jsoup.parse(html, base + "/").select("figure").asScala.toSeq.filter(card => Option(card.selectFirst("a[href*=ticketsource.com]")).isDefined)
     require(cards.nonEmpty, s"$base/cinema has no screening cards: the site changed")
     val slots = cards.flatMap(slotOf(_, today)).filter(slot => ScrapeHorizon.includes(today)(slot.dateTime.toLocalDate))
-    SlotsToMovies.fold(slots, _.title, slot => Showtime(slot.dateTime, Some(slot.booking), None, Nil))((title, group, showtimes) => filmOf(title, group.head.card, cinema, showtimes))
+    SlotsToMovies.fold(slots, _.title, slot => Showtime(slot.dateTime, Some(slot.booking), None, Nil))((title, group, showtimes) => filmOf(title, group.first.card, cinema, showtimes))
   }
 
   private def paragraphs(card: Element): Seq[String] =

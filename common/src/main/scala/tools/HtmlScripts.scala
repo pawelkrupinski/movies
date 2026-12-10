@@ -40,7 +40,10 @@ object HtmlScripts {
     private var from = 0
     private var upcoming: Option[Script] = advance()
     def hasNext: Boolean = upcoming.isDefined
-    def next(): Script = { val script = upcoming.get; upcoming = advance(); script }
+    def next(): Script = upcoming match {
+      case Some(script) => upcoming = advance(); script
+      case None         => throw new NoSuchElementException("no further script")
+    }
 
     private def advance(): Option[Script] = {
       val found = scriptFrom(html.indexOf('<', from))

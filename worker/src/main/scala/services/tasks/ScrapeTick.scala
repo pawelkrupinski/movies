@@ -61,12 +61,13 @@ class ScrapeTick(
   /** Enqueue every stale cinema, most-overdue first under the per-tick cap; returns how many were
    *  enqueued synchronously. Admits nothing when the waiting backlog cannot be read: unknown is not
    *  empty, the next tick re-reads, and the same Mongo would have failed the enqueues anyway. */
-  def run(now: Instant): Int = enqueuer.outstanding() match {
-    case scala.util.Failure(exception) =>
-      logger.warn(s"ScrapeReaper: waiting count unreadable (${exception.getMessage}) — admitting nothing this tick.")
-      complete(TickRun.Incomplete, now)
-      0
-    case scala.util.Success(outstanding) => admit(now, outstanding)
+  def run(now: Instant): Int = enqueuer.outstanding().fold(unreadable(_, now), admit(now, _))
+
+  /** The backlog could not be read: nothing is admitted, and the tick is reported incomplete. */
+  private def unreadable(exception: Throwable, now: Instant): Int = {
+    logger.warn(s"ScrapeReaper: waiting count unreadable (${exception.getMessage}) — admitting nothing this tick.")
+    complete(TickRun.Incomplete, now)
+    0
   }
 
   /** The tick's batch under the room `outstanding` waiting tasks leave: enqueued whole now, or spread across the interval. */
@@ -79,7 +80,7 @@ class ScrapeTick(
   /** Un-spread healthy path (the default): enqueue the whole capped batch now. */
   private def enqueueAll(due: Vector[(String, String)], now: Instant, room: ScrapeAdmission.Room, outstanding: Int): Int = {
     val enqueued = enqueuer.enqueueUpTo(due, admission.rampedCap(now), room)
-    if (enqueued.added > 0) logger.info(s"ScrapeReaper enqueued ${enqueued.added} stale cinema(s) ($outstanding scrape task(s) already waiting).")
+    enqueued.addedNote(n => s"ScrapeReaper enqueued $n stale cinema(s) ($outstanding scrape task(s) already waiting).").foreach(note => logger.info(note))
     complete(enqueued.run, now)
     enqueued.added
   }
@@ -93,8 +94,12 @@ class ScrapeTick(
   private def enqueueSpreadOut(batch: Vector[(String, String)], now: Instant): Int = {
     val plan   = planSlices(batch, enqueueSpread.value)
     val spread = new SpreadTick(plan.size, now)
-    val enqueuedNow = plan.headOption.fold(Enqueued.Zero) { case (_, first) => enqueuer.enqueueUpTo(first, first.size, admission.unbounded) }
-    plan.drop(1).foreach { case (offset, group) => scheduleSlice(offset, () => enqueueSlice(offset, group, spread)) }
+    val ((_, first), later) = plan match {
+      case planned +: rest => (planned, rest)
+      case _               => throw new IllegalStateException("planSlices plans a first group, empty for an empty batch")
+    }
+    val enqueuedNow = enqueuer.enqueueUpTo(first, first.size, admission.unbounded)
+    later.foreach { case (offset, group) => scheduleSlice(offset, () => enqueueSlice(offset, group, spread)) }
     spread.ended(enqueuedNow.run)
     ScrapeTick.spreadSummary(enqueuedNow.added, plan).foreach(message => logger.info(message))
     enqueuedNow.added
@@ -104,7 +109,7 @@ class ScrapeTick(
     ScheduledTick.logged(s"ScrapeReaper slice at +${offset.toSeconds}s", logger) {
       val n = Try(enqueuer.enqueueUpTo(group, group.size, admission.unbounded))
       spread.ended(n.fold(_ => TickRun.Incomplete, _.run))
-      if (n.get.added > 0) logger.info(s"ScrapeReaper enqueued ${n.get.added} stale cinema(s) (spread slice at +${offset.toSeconds}s).")
+      n.fold(throw _, identity).addedNote(count => s"ScrapeReaper enqueued $count stale cinema(s) (spread slice at +${offset.toSeconds}s).").foreach(note => logger.info(note))
     }
 
   /** Split the tick's due-and-capped batch into `slices` contiguous groups, each

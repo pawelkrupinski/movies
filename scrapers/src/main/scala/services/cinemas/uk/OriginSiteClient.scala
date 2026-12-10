@@ -41,6 +41,6 @@ trait OriginSiteReads(protected val http: HttpFetch, origin: String) extends Cin
 
   override def sourceUrl: Option[String] = Some(base + "/")
 
-  /** A page of the site, by its path from the venue's base URL. */
-  protected final def page(path: String): String = HttpRead.page(http, base + path)
+  /** A page of the site, by its path from the venue's base URL (with any header the site needs: a language, an accept). */
+  protected final def page(path: String, headers: Map[String, String] = Map.empty): String = HttpRead.page(http, base + path, headers)
 }

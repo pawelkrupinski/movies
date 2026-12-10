@@ -26,8 +26,8 @@ trait AgreementWiring { self: WorkerWiring =>
       ask = questions => { enqueueAgreementQuestions(questions, clock.instant()); () },
       metrics = workerMetrics.identityAgreement.stage(country.code),
       askNow = new services.agreementasks.InlineFamilyAsks(agreementAsker,
-        managedResources.executor("identity inline family asks")(tools.DaemonExecutors.boundedPool(s"identity-inline-asks-${country.code}",
-          threads = InlineFamilyAskThreads, queueCapacity = 256, tools.WhenFull.WaitForRoom, virtual = true)),
+        managedResources.executor("identity inline family asks")(tools.DaemonExecutors.boundedVirtualPool(s"identity-inline-asks-${country.code}",
+          threads = InlineFamilyAskThreads, queueCapacity = 256, tools.WhenFull.WaitForRoom)),
         stopwatch = stopwatch, metrics = agreementQuestionMetrics),
       staging = Some(identityStagingEvents.offer), keys = agreementKeys, searchFilings = Some(agreementSearchFilings))
     familyAnswerStore.follow(services.tmdb.FamilyAnswerStore.Followed(question => stage.wanted.contains(question), stage.reads,
@@ -68,13 +68,11 @@ trait AgreementWiring { self: WorkerWiring =>
    *  whose world is its recording, reads every question both (`tools.RecordedCorpus.settled`, FixtureTestWiring). */
   protected def questionAttempted: services.identity.vocabulary.Question => Boolean = identityQuestionMemory.attempted
   protected def questionGivenUp: services.identity.vocabulary.Question => Boolean   = identityQuestionMemory.givenUp
-  /** An agreement stage over this country's answers: the live one ([[agreementStage]]), and the drift check's, which keeps
-   *  nothing, asks nothing and reads every take at once. Both read what was attempted from the one memory
-   *  ([[identityQuestionMemory]]): a cluster settles once every question it waits on was. */
+  /** An agreement stage over this country's answers: the live one ([[agreementStage]]). It reads what was attempted from the
+   *  question memory ([[identityQuestionMemory]]): a cluster settles once every question it waits on was. */
   def newAgreementStage(stored: services.identity.agreement.AgreementVerdicts, stageClock: java.time.Clock,
                         ask: Set[services.identity.vocabulary.Question] => Unit = _ => (),
                         metrics: services.identity.agreement.AgreementStage.Metrics = services.identity.agreement.AgreementStage.Metrics.Silent,
-                        budgets: Boolean = true,
                         askNow: services.identity.agreement.AgreementStage.AskNow = services.identity.agreement.AgreementStage.AskNow.Never,
                         staging: Option[Seq[services.identity.staging.StagingEvent] => Unit] = None,
                         keys: services.identity.agreement.AgreementKeys = new services.identity.agreement.InMemoryAgreementKeys,
@@ -95,7 +93,7 @@ trait AgreementWiring { self: WorkerWiring =>
         attempted = questionAttempted, givenUp = questionGivenUp, attemptsMarked = Some(() => identityQuestionMemory.marks), keys = keys),
       services.identity.agreement.AgreementStageComposition.Effects(ask = ask, metrics = metrics, askNow = askNow, staging = staging,
         pressed = () => tools.HeapPressure.pressed()),
-      overrides = if (budgets) Set.empty else Set(services.identity.agreement.AgreementStageComposition.Override.Unbudgeted))
+      overrides = Set.empty)
 
   // No drift check runs on the worker: the one it had (deleted) resolved everything whole beside the model's own state, filled
   // worker-us's tenured gen and OOM-killed it at its first nightly check two nights running (2026-10-23/24, 525 -> 768 of
@@ -107,7 +105,7 @@ trait AgreementWiring { self: WorkerWiring =>
     released = tmdbId => storedLookups().film(tmdbId).answered.flatten.flatMap(_.released))
   /** The venue film pages whose catalogue links the catalogue take reads, each through the fetch its client scrapes with (Flicks': its stored pages only). */
   lazy val catalogueLinkReader: services.agreementasks.CatalogueLinkReader = new services.agreementasks.CatalogueLinkReader(Seq(
-    services.cinemas.common.FlicksClient.CatalogueLinkPages -> cinemaScraperCatalog.flicksStoredPages,
+    services.cinemas.common.FlicksFilmPages.CatalogueLinkPages -> cinemaScraperCatalog.flicksStoredPages,
     services.cinemas.pl.KinotekaClient.CatalogueLinkPages   -> httpFetch,
     services.cinemas.us.AlamoDrafthouseClient.CatalogueLinkPages -> cinemaScraperCatalog.alamoDetailHttp))
   /** The catalogue ids' mappings and the venue pages' catalogue links, filed among the families' answers. */
@@ -170,7 +168,7 @@ trait AgreementWiring { self: WorkerWiring =>
   def identityHostTransition(host: String, transition: tools.HostCircuitBreakerHttpFetch.Transition): Unit =
     if (services.tmdb.HostRecovery.recovers(transition)) identityHostRecoveryExecutor.execute { () =>
       try identityHostRecovery.heard(host, transition)
-      catch { case scala.util.control.NonFatal(e) => logger.warn(s"[${country.code}] identity questions: $host back, but asking again failed", e) }
+      catch { case scala.util.control.NonFatal(e) => logger.error(s"[${country.code}] identity questions: $host back, but asking again failed", e) }
     }
   /** One thread for the hosts' recoveries; a recovery past a full queue runs on the request that brought it. */
   protected lazy val identityHostRecoveryExecutor: java.util.concurrent.ExecutorService =

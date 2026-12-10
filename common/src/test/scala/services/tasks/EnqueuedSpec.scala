@@ -16,4 +16,11 @@ class EnqueuedSpec extends AnyFlatSpec with Matchers {
     Enqueued.upTo(2, Iterator("a", "b", "c"))((_, _) => Enqueued(0, 1)) shouldBe Enqueued(0, 3)
     Enqueued.upTo(2, Iterator.empty[String])((_, _) => Enqueued(1, 0)) shouldBe Enqueued.Zero
   }
+
+  "Enqueued's notes" should "say a count only when there is one" in {
+    Enqueued(2, 0).addedNote(n => s"added $n") shouldBe Some("added 2")
+    Enqueued(0, 1).addedNote(n => s"added $n") shouldBe None
+    Enqueued(0, 3).failedNote(n => s"failed $n") shouldBe Some("failed 3")
+    Enqueued(2, 0).failedNote(n => s"failed $n") shouldBe None
+  }
 }

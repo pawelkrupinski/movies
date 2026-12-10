@@ -11,18 +11,20 @@ import java.util.concurrent.CompletableFuture
 /** The pure decisions the http tools' effectful methods dispatch on. */
 class MixedSplitsSpec extends AnyFlatSpec with Matchers {
 
-  "HttpTransport.curableByNextAddress" should "say yes for a connect failure the next address may cure" in {
+  private val proxyConfig = ProxyConfig("proxy.test", Seq(10001), tools.ProxyUser("u"), tools.ProxyPassword("p"))
+
+  "HttpTransport.cureOf" should "say yes for a connect failure the next address may cure" in {
     val refused = new ConnectException("refused")
-    HttpTransport.curableByNextAddress(refused, viaProxy = false, tried = 1) shouldBe true
+    HttpTransport.cureOf(refused, proxy = None, tried = 1) shouldBe ConnectCure.Curable
     val slow = new HttpConnectTimeoutException("slow")
-    HttpTransport.curableByNextAddress(slow, viaProxy = false, tried = 2) shouldBe true
+    HttpTransport.cureOf(slow, proxy = None, tried = 2) shouldBe ConnectCure.Curable
   }
 
   it should "say no through a proxy, past the most addresses, or for another failure" in {
     val refused = new ConnectException("refused")
-    HttpTransport.curableByNextAddress(refused, viaProxy = true, tried = 1) shouldBe false
-    HttpTransport.curableByNextAddress(refused, viaProxy = false, tried = AddressFailover.MostAddressesTried) shouldBe false
-    HttpTransport.curableByNextAddress(new java.io.IOException("x"), viaProxy = false, tried = 1) shouldBe false
+    HttpTransport.cureOf(refused, proxy = Some(proxyConfig), tried = 1) shouldBe ConnectCure.Incurable
+    HttpTransport.cureOf(refused, proxy = None, tried = AddressFailover.MostAddressesTried) shouldBe ConnectCure.Incurable
+    HttpTransport.cureOf(new java.io.IOException("x"), proxy = None, tried = 1) shouldBe ConnectCure.Incurable
   }
 
   "FutureAwait.join" should "return the result, and rethrow a failure as its cause" in {
@@ -43,18 +45,34 @@ class MixedSplitsSpec extends AnyFlatSpec with Matchers {
   }
 
   "RememberingDetailFetch.toRemember" should "keep a body and a permanent failure, and nothing else" in {
-    RememberingDetailFetch.toRemember(Right("body")) shouldBe Some(Right("body"))
+    RememberingDetailFetch.toRemember(Right(HttpReply("body"))) shouldBe Some(Right(HttpReply("body")))
     RememberingDetailFetch.toRemember(Left(new HttpStatusException(404, "GET", "u", None))) shouldBe Some(Left(404))
     RememberingDetailFetch.toRemember(Left(new HttpStatusException(503, "GET", "u", None))) shouldBe None
   }
 
   "RememberingDetailFetch.replay" should "give a body back, or throw the remembered status" in {
-    RememberingDetailFetch.replay("u", Right("body")) shouldBe "body"
+    RememberingDetailFetch.replay("u", Right(HttpReply("body"))) shouldBe HttpReply("body")
     (the[HttpStatusException] thrownBy RememberingDetailFetch.replay("u", Left(410))).code shouldBe 410
   }
 
-  "BestEffort" should "swallow an exception and let an error through" in {
-    noException should be thrownBy BestEffort(throw new IllegalStateException("late"))
-    an[AssertionError] should be thrownBy BestEffort(throw new AssertionError("bug"))
+  "WarmedRetry" should "answer the retry after a warm-up, the warm-up's own refusal no error" in {
+    var calls = 0
+    WarmedRetry { calls += 1; if (calls == 1) throw new IllegalStateException("cold") else "ok" }(_ =>
+      throw new IllegalStateException("refused")) shouldBe "ok"
+  }
+
+  it should "throw the retry's failure carrying the cold read's and the warm-up's" in {
+    var calls = 0
+    val thrown = the[IllegalStateException] thrownBy WarmedRetry[String] {
+      calls += 1; throw new IllegalStateException(s"read $calls")
+    }(_ => throw new IllegalArgumentException("refused"))
+    thrown.getMessage shouldBe "read 2"
+    thrown.getSuppressed.map(_.getMessage).toList shouldBe List("read 1", "refused")
+  }
+
+  it should "let an error through without a retry" in {
+    var calls = 0
+    an[AssertionError] should be thrownBy WarmedRetry[String] { calls += 1; throw new AssertionError("bug") }(_ => ())
+    calls shouldBe 1
   }
 }

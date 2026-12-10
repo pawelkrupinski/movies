@@ -14,7 +14,7 @@ import sbt._
 object Dependencies {
   // ── Versions ───────────────────────────────────────────────────────────────
   private val playVersion          = "3.0.12"
-  private val mongoScalaVersion    = "5.16.0"
+  private val mongoScalaVersion    = "5.17.0"
   private val caffeineVersion      = "3.3.1"
   private val jsoupVersion         = "1.24.1"
   // Pure-Java webp ImageReader (no native libs), so the OG-card compositor can
@@ -53,6 +53,8 @@ object Dependencies {
   val jsoup            = "org.jsoup"                      %  "jsoup"              % jsoupVersion
   val imageioWebp      = "com.twelvemonkeys.imageio"      %  "imageio-webp"       % twelveMonkeysVersion
   val icu4j            = "com.ibm.icu"                    %  "icu4j"              % "79.1"
+  // The identity specs' footprint bounds (`GraphLayout`): what a model's per-film record holds, in bytes.
+  val jol              = "org.openjdk.jol"                %  "jol-core"           % "0.17"
   val sentryLogback    = "io.sentry"                      %  "sentry-logback"     % sentryVersion
   val logbackClassic   = "ch.qos.logback"                %  "logback-classic"    % logbackVersion
   // Without the browser drivers it pulls in for its browser suites (OneBrowserPerSuite & co.): nothing here drives a

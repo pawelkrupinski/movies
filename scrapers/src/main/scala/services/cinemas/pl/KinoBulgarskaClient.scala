@@ -3,7 +3,6 @@ package services.cinemas.pl
 import java.time.{LocalDate, Period}
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -49,7 +48,7 @@ class KinoBulgarskaClient(http: HttpFetch, today: => LocalDate) extends SingleSi
     val yearIndex = parts.indexWhere(_.matches("\\d{4} r\\."))
     val director  = if (yearIndex >= 1) ScraperParse.commaItems(parts(0)) else Seq.empty
     val countries = if (yearIndex > 1) parts.slice(1, yearIndex).filter(_.nonEmpty).toSeq else Seq.empty
-    val year      = if (yearIndex >= 0) Try(parts(yearIndex).replaceAll("[^0-9]", "").toInt).toOption else None
+    val year      = if (yearIndex >= 0) parts(yearIndex).replaceAll("[^0-9]", "").toIntOption else None
     val runtime   = ScrapeRuntime.runtimeMinutesIn(text)
     (director, countries, year, runtime)
   }

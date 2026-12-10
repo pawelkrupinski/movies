@@ -44,7 +44,10 @@ object VersionTags {
 
   private def names(rest: String): Boolean = {
     val words = TitleContainment.tokens(rest)
-    words.nonEmpty && !(words.sizeIs == 1 && TitleText.Articles(words.head))
+    words match {
+      case Seq(only) => !TitleText.Articles(only)
+      case _         => words.nonEmpty
+    }
   }
 
   /** The title before its one closing tag, if it closes on one. */
@@ -56,6 +59,6 @@ object VersionTags {
         // the title's last words, undelimited: the longest closing run that is a whole tag, a word of the title left
         val words = t.split("\\s+").toSeq
         (1 until words.size).iterator.map(k => (words.take(k), words.drop(k)))
-          .collectFirst { case (rest, tag) if isTag(tag.mkString(" ")) && names(rest.mkString(" ")) && !endsOnArticle(rest.last) => rest.mkString(" ") }
+          .collectFirst { case (rest, tag) if isTag(tag.mkString(" ")) && names(rest.mkString(" ")) && !rest.lastOption.exists(endsOnArticle) => rest.mkString(" ") }
     }
 }

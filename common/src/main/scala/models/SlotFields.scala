@@ -1,9 +1,6 @@
 package models
 
-import java.net.URI
 import java.util.Locale
-
-import scala.util.Try
 
 /**
  * The fields a venue publishes, as a cinema slot may hold them — one rule per field for every path
@@ -89,7 +86,7 @@ object SlotFields {
     val absolute =
       if (escaped.isEmpty || isHttp(escaped)) escaped
       else if (escaped.startsWith("/") || escaped.startsWith("?"))
-        base.filter(followable).flatMap(b => Try(URI.create(b).resolve(escaped).toString).toOption).getOrElse(escaped)
+        base.filter(followable).flatMap(b => tools.UrlHost.parsed(b).flatMap(base => tools.UrlHost.parsed(escaped).map(base.resolve(_).toString))).getOrElse(escaped)
       else escaped
     Option(absolute).filter(followable)
   }
@@ -103,12 +100,12 @@ object SlotFields {
    *  parses as a host (`https://-/…` and `https:///…` name none). */
   def followable(url: String): Boolean =
     isHttp(url) && !url.exists(c => c.isWhitespace || c == '"' || c == '<' || c == '>' || Unescaped.contains(c)) &&
-      Try(new URI(url)).toOption.exists(u => Option(u.getHost).exists(_.nonEmpty))
+      tools.UrlHost.of(url).exists(_.nonEmpty)
 
   /** A link to ONE page of the venue's site rather than its home page — a booking link names the
    *  screening; `https://www.bilety24.pl#` or `https://www.syndicatedbk.com` names nothing. */
   def specific(url: String): Boolean =
-    Try(new URI(url)).toOption.exists(u => Option(u.getRawPath).exists(p => p.nonEmpty && p != "/") || Option(u.getRawQuery).exists(_.nonEmpty))
+    tools.UrlHost.parsed(url).exists(u => Option(u.getRawPath).exists(p => p.nonEmpty && p != "/") || Option(u.getRawQuery).exists(_.nonEmpty))
 
   /** A listing's showtimes with their booking links as [[url]] makes them, and each screening the
    *  listing printed twice once. Two showtimes of one slot (start, room, format) are one screening

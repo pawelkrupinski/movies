@@ -1,5 +1,6 @@
 package services.cinemas
 
+import services.cinemas.UnreadLedger.unreadLedger
 import services.titles.NonMovieEventClassifier
 import clients.tools.FakeHttpFetch
 import models._

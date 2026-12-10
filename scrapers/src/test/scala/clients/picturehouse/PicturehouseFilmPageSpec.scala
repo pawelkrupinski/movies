@@ -8,7 +8,7 @@ import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.common.{DetailFetchOutcome, FilmDetail}
-import services.cinemas.uk.{PicturehouseClient, PicturehouseFilmPage, PicturehouseParser, PicturehouseSchedule}
+import services.cinemas.uk.{PicturehouseCinemaId, PicturehouseClient, PicturehouseFilmPage, PicturehouseParser, PicturehouseSchedule}
 
 /**
  * Replays REAL Picturehouse film pages (`/movie-details/001/<film id>/film`, 2026-12-04; the head and the page's
@@ -53,11 +53,11 @@ class PicturehouseFilmPageSpec extends AnyFlatSpec with Matchers with OptionValu
 
   "A Picturehouse venue" should "name one film page per film for every cinema, and read it through the detail fetch" in {
     val today = LocalDate.of(2026, 12, 3)
-    val faith = PicturehouseParser.moviesAt(schedule, "003", UkRoster("LittleTheatrePicturehouse"), today).find(_.movie.title.startsWith("George Michael")).value
+    val faith = PicturehouseParser.moviesAt(schedule, PicturehouseCinemaId("003"), UkRoster("LittleTheatrePicturehouse"), today).find(_.movie.title.startsWith("George Michael")).value
     faith.filmUrl.value shouldBe "https://www.picturehouses.com/movie-details/001/HO00018750/film"
     val pages  = new ScriptedByUrlHttpFetch(u => if (u == faith.filmUrl.value) page("george-michael-the-faith-tour") else throw new java.io.IOException(u))
     val client = new PicturehouseClient(new PicturehouseSchedule(new ScriptedByUrlHttpFetch(u => throw new java.io.IOException(s"schedule fetch asked for $u"))),
-      "003", UkRoster("LittleTheatrePicturehouse"), () => Instant.parse("2026-12-03T10:00:00Z"), pages)
+      PicturehouseCinemaId("003"), UkRoster("LittleTheatrePicturehouse"), () => Instant.parse("2026-12-03T10:00:00Z"), pages)
     client.fetchDetail(faith.filmUrl.value) match {
       case DetailFetchOutcome.Fetched(detail) => detail.cast shouldBe Seq("George Michael")
       case other                              => fail(s"expected the page, got $other")
@@ -65,7 +65,7 @@ class PicturehouseFilmPageSpec extends AnyFlatSpec with Matchers with OptionValu
   }
 
   it should "share one detail group with every Picturehouse cinema, the page being the same at each" in {
-    def client(id: String, cinema: String) = new PicturehouseClient(new PicturehouseSchedule(new ScriptedByUrlHttpFetch(_ => "")), id, UkRoster(cinema), () => Instant.EPOCH, new ScriptedByUrlHttpFetch(_ => ""))
+    def client(id: String, cinema: String) = new PicturehouseClient(new PicturehouseSchedule(new ScriptedByUrlHttpFetch(_ => "")), PicturehouseCinemaId(id), UkRoster(cinema), () => Instant.EPOCH, new ScriptedByUrlHttpFetch(_ => ""))
     client("003", "LittleTheatrePicturehouse").detailGroup shouldBe client("005", "TheCameoPicturehouse").detailGroup
     client("003", "LittleTheatrePicturehouse").pagesSharedAcrossVenues shouldBe true
   }

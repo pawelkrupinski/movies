@@ -1,5 +1,14 @@
 package services.titles
 
+/** What two sides' years say of each other: they agree, they are both known and differ, or one side is silent. */
+enum YearAgreement {
+  case Agrees, Disagrees, Unknown
+}
+
+object YearAgreement {
+  def of(agree: Boolean): YearAgreement = if (agree) Agrees else Disagrees
+}
+
 /**
  * Is a candidate's release year compatible with the year(s) we hold for a film?
  *
@@ -56,31 +65,32 @@ object YearWindow {
    *  rather than asking a yes/no of one. */
   def distance(ours: Int, theirs: Int): Int = math.abs(ours - theirs)
 
-  /** Some(true) when some year of `ours` lies within `tolerance` of `theirs`,
-   *  Some(false) when both sides are known and none does, None when either side
-   *  is absent. `ours` is a collection because a film can legitimately carry more
+  /** [[YearAgreement.Agrees]] when some year of `ours` lies within `tolerance` of `theirs`,
+   *  [[YearAgreement.Disagrees]] when both sides are known and none does,
+   *  [[YearAgreement.Unknown]] when either side is absent. `ours` is a collection because a film can legitimately carry more
    *  than one year — its TMDB year and a cinema's own — and agreeing with any of
    *  them is agreement. */
-  def agrees(ours: Iterable[Int], theirs: Option[Int], tolerance: Int): Option[Boolean] =
-    theirs.filter(_ => ours.nonEmpty).map(t => ours.exists(distance(_, t) <= tolerance))
+  def agrees(ours: Iterable[Int], theirs: Option[Int], tolerance: Int): YearAgreement =
+    theirs.filter(_ => ours.nonEmpty).fold(YearAgreement.Unknown)(t => YearAgreement.of(ours.exists(distance(_, t) <= tolerance)))
 
-  def agrees(ours: Option[Int], theirs: Option[Int], tolerance: Int): Option[Boolean] =
+  def agrees(ours: Option[Int], theirs: Option[Int], tolerance: Int): YearAgreement =
     agrees(ours.toList, theirs, tolerance)
 
   /** [[agrees]] between two SETS of years — what two rows' cinemas published:
-   *  Some(true) when any pair lies within `tolerance`, Some(false) when both sides
-   *  are known and no pair does, None when either side published nothing. */
-  def agrees(ours: Iterable[Int], theirs: Iterable[Int], tolerance: Int): Option[Boolean] =
-    Option.when(ours.nonEmpty && theirs.nonEmpty)(theirs.exists(t => ours.exists(distance(_, t) <= tolerance)))
+   *  Agrees when any pair lies within `tolerance`, Disagrees when both sides
+   *  are known and no pair does, Unknown when either side published nothing. */
+  def agrees(ours: Iterable[Int], theirs: Iterable[Int], tolerance: Int): YearAgreement =
+    if (ours.nonEmpty && theirs.nonEmpty) YearAgreement.of(theirs.exists(t => ours.exists(distance(_, t) <= tolerance)))
+    else YearAgreement.Unknown
 
   /** Both sides known and every year of `ours` further than `tolerance` from
    *  `theirs` — positive evidence of a different film. Never true on silence. */
   def contradicts(ours: Iterable[Int], theirs: Option[Int], tolerance: Int): Boolean =
-    agrees(ours, theirs, tolerance).contains(false)
+    agrees(ours, theirs, tolerance) == YearAgreement.Disagrees
 
   def contradicts(ours: Option[Int], theirs: Option[Int], tolerance: Int): Boolean =
     contradicts(ours.toList, theirs, tolerance)
 
   def contradicts(ours: Iterable[Int], theirs: Iterable[Int], tolerance: Int): Boolean =
-    agrees(ours, theirs, tolerance).contains(false)
+    agrees(ours, theirs, tolerance) == YearAgreement.Disagrees
 }

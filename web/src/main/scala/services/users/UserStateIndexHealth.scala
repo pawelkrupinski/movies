@@ -12,9 +12,9 @@ package services.users
  * leave reads and writes disagreeing about which row is the user's.
  */
 trait UserStateIndexHealth {
-  def uniqueUserIdIndex(present: Boolean): Unit
+  def uniqueUserIdIndex(outcome: tools.MongoIndex.Outcome): Unit
 }
 
 object UserStateIndexHealth {
-  val none: UserStateIndexHealth = (_: Boolean) => ()
+  val none: UserStateIndexHealth = (_: tools.MongoIndex.Outcome) => ()
 }

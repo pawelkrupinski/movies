@@ -1,6 +1,6 @@
 package tools
 
-import models.{ArchivedScrape, CinemaMovie, Country, Movie, Showtime, SuccessfulScrape}
+import models.{ArchivedScrape, CinemaMovie, Country, Movie, Showtime, SuccessfulScrape, TmdbId}
 import org.bson.{BsonArray, BsonDateTime, BsonDocument, BsonInt32, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -21,8 +21,8 @@ class ProdLookupInputsSpec extends AnyFlatSpec with Matchers with ScratchDirecto
 
   private def query(ids: Int*)  = new BsonDocument("ids", new BsonArray(ids.map(new BsonInt32(_)).asJava))
   private def hitDoc(hit: Hit)   = new BsonDocument("hit", TmdbStore.hitDoc(hit))
-  private val prinz2026 = Hit(1001, "Der kleine Prinz", None, Some(2026), 6.0)
-  private val prinz2015 = Hit(37627, "Der kleine Prinz", None, Some(2015), 3.5)
+  private val prinz2026 = Hit(TmdbId(1001), "Der kleine Prinz", None, Some(2026), 6.0)
+  private val prinz2015 = Hit(TmdbId(37627), "Der kleine Prinz", None, Some(2015), 3.5)
   private val prinzSearch = TmdbStore.titleSearchId(language, "Der kleine Prinz")
   private val prod = ProdLookupInputs.Captured(
     answers = Map(TmdbKind.Query -> Map(prinzSearch -> query(1001)), TmdbKind.Film -> Map("1001" -> hitDoc(prinz2026))), whole = Map.empty, pages = Nil)
@@ -30,7 +30,7 @@ class ProdLookupInputsSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   private def lookupsOver(docs: ProdLookupInputs.Held, live: IdentityLookups) = ProdLookupInputs.lookups(docs, Nil, Nil, live, poland, clock)
 
   "the worker's lookups over a capture" should "answer from prod's store ahead of the recording's live answer, and the recording's on a gap" in {
-    val live    = new KnownSearchesLookups(Map(CandidateQuery.Title("Der kleine Prinz") -> Seq(prinz2015), CandidateQuery.Title("Neu") -> Seq(Hit(5, "Neu", None, None, 1.0))))
+    val live    = new KnownSearchesLookups(Map(CandidateQuery.Title("Der kleine Prinz") -> Seq(prinz2015), CandidateQuery.Title("Neu") -> Seq(Hit(TmdbId(5), "Neu", None, None, 1.0))))
     val lookups = lookupsOver(new ProdLookupInputs.Held(prod), live)
     lookups.candidates(CandidateQuery.Title("Der kleine Prinz")).answered.map(_.map(_.tmdbId)) shouldBe Some(Seq(1001))
     live.asked.get shouldBe 0
@@ -40,7 +40,7 @@ class ProdLookupInputsSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   it should "leave a gap prod's question memory holds back a gap, never asking the recording" in {
     val held = new ProdLookupInputs.Held(prod)
     new QuestionMemory(held, language).unanswered(Seq(Question.Candidate(CandidateQuery.Title("Neu"))), clock.instant())
-    val live = new KnownSearchesLookups(Map(CandidateQuery.Title("Neu") -> Seq(Hit(5, "Neu", None, None, 1.0))))
+    val live = new KnownSearchesLookups(Map(CandidateQuery.Title("Neu") -> Seq(Hit(TmdbId(5), "Neu", None, None, 1.0))))
     lookupsOver(held, live).candidates(CandidateQuery.Title("Neu")) shouldBe Answer.Unknown
     live.asked.get shouldBe 0
   }
@@ -62,7 +62,7 @@ class ProdLookupInputsSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   "a capture" should "keep what a resolve read of prod's store, answers apart from whole documents, and write nothing to prod" in {
     val store = new InMemoryTmdbDocuments
     store.put(TmdbKind.Query, Seq(prinzSearch -> query(1001), TmdbStore.titleSearchId(language, "Unasked") -> query(9)))
-    store.put(TmdbKind.Film, Seq("1001" -> hitDoc(prinz2026), "9" -> hitDoc(Hit(9, "Unasked", None, None, 1.0))))
+    store.put(TmdbKind.Film, Seq("1001" -> hitDoc(prinz2026), "9" -> hitDoc(Hit(TmdbId(9), "Unasked", None, None, 1.0))))
     val listings = ModelRead.corpus(Seq(models.Helios -> Seq(film(models.Helios, "Der kleine Prinz", None))),
       services.titles.TitleNormalizer.forCountry(poland))
     val captured = ProdLookupInputs.capture(store, Nil, listings, Nil, poland, clock)

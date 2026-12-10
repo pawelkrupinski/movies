@@ -1,11 +1,11 @@
 package services.tasks
 
-import models.Country
+import models.{Country, ImdbId, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cadence.InMemoryRatingCadenceStore
 import services.freshness.FreshnessKind
-import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, ListingSeed}
+import services.movies.{InMemoryMovieRepository, ListingSeed, HydratedMovieCache}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 import java.time.{Clock, Instant, LocalDate, ZoneOffset}
@@ -15,21 +15,25 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
 
 
   // "Jak żyć, żeby nie zwariować": PL release 2026-10-23, no Filmweb rating yet.
-  private val TmdbId  = 1489938
+  private val Zwariowac = TmdbId(1489938)
   private val Release = LocalDate.parse("2026-10-23")
-  private val FwKey   = s"${FreshnessKind.FilmwebRating.label}|tmdb:$TmdbId"
-  private val ImdbKey = s"${FreshnessKind.ImdbRating.label}|tmdb:$TmdbId"
-  private val RtKey   = s"${FreshnessKind.RtRating.label}|tmdb:$TmdbId"
+  private val FwKey   = s"${FreshnessKind.FilmwebRating.label}|tmdb:$Zwariowac"
+  private val ImdbKey = s"${FreshnessKind.ImdbRating.label}|tmdb:$Zwariowac"
+  private val RtKey   = s"${FreshnessKind.RtRating.label}|tmdb:$Zwariowac"
 
   private def at(instant: String): Clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC)
 
-  private def watch(clock: Clock, releases: Map[Int, LocalDate] = Map(TmdbId -> Release),
+  private def watch(clock: Clock, releases: Map[TmdbId, LocalDate] = Map(Zwariowac -> Release),
                     country: Country = Country.default): PremiereRatingWatch = {
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer),
-      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-    // IMDb already rated it (a festival screening); Filmweb, RT and Metacritic have nothing.
-    ListingSeed.row(cache, "Jak żyć, żeby nie zwariować")(_.copy(tmdbId = Some(TmdbId), imdbId = Some("tt1"), imdbRating = Some(6.8)))
+    val cache = cacheWithJakZycRatedOnlyByImdb()
     new PremiereRatingWatch(cache, ids => releases.view.filterKeys(ids.toSet).toMap, country, clock)
+  }
+
+  /** A cache holding "Jak żyć, żeby nie zwariować", already rated by IMDb (a festival screening): Filmweb, RT and Metacritic have nothing. */
+  private def cacheWithJakZycRatedOnlyByImdb() = {
+    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
+    ListingSeed.row(cache, "Jak żyć, żeby nie zwariować")(_.copy(tmdbId = Some(Zwariowac), imdbId = Some(ImdbId("tt1")), imdbRating = Some(6.8)))
+    cache
   }
 
   "PremiereRatingWatch" should "flag a still-unrated source of a film the day before its release" in {
@@ -46,12 +50,10 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
     val entered = new java.util.concurrent.CountDownLatch(1)
     val opened  = new java.util.concurrent.CountDownLatch(1)
     val reads   = new java.util.concurrent.atomic.AtomicInteger(0)
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer),
-      normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
-    ListingSeed.row(cache, "Jak żyć, żeby nie zwariować")(_.copy(tmdbId = Some(TmdbId), imdbId = Some("tt1"), imdbRating = Some(6.8)))
+    val cache = cacheWithJakZycRatedOnlyByImdb()
     val w = new PremiereRatingWatch(cache, ids => {
       if (reads.incrementAndGet() > 1) { entered.countDown(); opened.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) }
-      Map(TmdbId -> Release).view.filterKeys(ids.toSet).toMap
+      Map(Zwariowac -> Release).view.filterKeys(ids.toSet).toMap
     }, Country.default, clock)
     w.awaitingFirstRating(FwKey) shouldBe true                           // the first build
     clock.advance(java.time.Duration.ofDays(1))                          // stale, and a new day: the dates are read again
@@ -60,6 +62,21 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
       entered.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
       _root_.tools.Answered.at("an ask while another rebuilds")(w.awaitingFirstRating(FwKey)) shouldBe true
     } finally { opened.countDown(); rebuilding.get(bound, java.util.concurrent.TimeUnit.MILLISECONDS); () }
+  }
+
+  it should "keep the last set when a rebuild fails, trying again only a full period later" in {
+    val clock = new _root_.tools.MutableClock(Instant.parse("2026-10-22T09:00:00Z"))
+    val reads = new java.util.concurrent.atomic.AtomicInteger(0)
+    val cache = cacheWithJakZycRatedOnlyByImdb()
+    val w = new PremiereRatingWatch(cache, ids => {
+      if (reads.incrementAndGet() > 1) throw new java.io.IOException("mongo down")
+      Map(Zwariowac -> Release).view.filterKeys(ids.toSet).toMap
+    }, Country.default, clock)
+    w.awaitingFirstRating(FwKey) shouldBe true                            // the first build
+    clock.advance(java.time.Duration.ofDays(1))                           // stale, and a new day: the dates are read again, and fail
+    w.awaitingFirstRating(FwKey) shouldBe true                            // the last set stands
+    w.awaitingFirstRating(FwKey) shouldBe true
+    reads.get() shouldBe 2                                                // the failed rebuild was not retried at every ask
   }
 
   it should "leave alone a source that already has a rating" in {

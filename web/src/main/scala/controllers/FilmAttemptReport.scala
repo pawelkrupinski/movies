@@ -5,8 +5,8 @@ import java.time.Instant
 import scala.concurrent.duration.{DurationInt, FiniteDuration}
 import scala.concurrent.{Await, ExecutionContext, Future}
 
-import models.{EnrichmentAttempt, RatingChangeStats}
-import services.attempts.{EnrichmentAttemptReader, RatingKeys}
+import models.{EnrichmentAttempt, RatingChangeStats, TmdbId}
+import services.attempts.EnrichmentAttemptReader
 import services.cadence.{RatingCadence, RatingCadenceReader}
 import services.freshness.FreshnessKind
 
@@ -49,7 +49,7 @@ object FilmAttemptReport {
     Seq(FreshnessKind.ImdbRating, FreshnessKind.FilmwebRating, FreshnessKind.RtRating, FreshnessKind.McRating)
 
   /** Every rating key for a resolved film — what the readers' `forKeys` take. */
-  def keysFor(tmdbId: Int): Seq[String] = Sources.map(RatingKeys.tmdbKey(_, tmdbId))
+  def keysFor(tmdbId: TmdbId): Seq[String] = Sources.map(_.tmdbKey(tmdbId))
 
   /**
    * Join the attempt log and the cadence history into one per-source row.
@@ -61,13 +61,13 @@ object FilmAttemptReport {
    * freshness migration exists to avoid).
    */
   def build(
-    tmdbId:   Option[Int],
+    tmdbId:   Option[TmdbId],
     attempts: Map[String, EnrichmentAttempt],
     cadence:  Map[String, RatingChangeStats]
   ): Seq[SourceAttemptStatus] =
     tmdbId.toSeq.flatMap { id =>
       Sources.map { source =>
-        val key = RatingKeys.tmdbKey(source, id)
+        val key = source.tmdbKey(id)
         SourceAttemptStatus(source, key, attempts.get(key), cadence.get(key))
       }
     }
@@ -86,7 +86,7 @@ object FilmAttemptReport {
    * keys, both stores would short-circuit to empty, and [[build]] drops the row.
    */
   def buildFrom(
-    tmdbId:        Option[Int],
+    tmdbId:        Option[TmdbId],
     attemptReader: EnrichmentAttemptReader,
     cadenceReader: RatingCadenceReader,
     timeout:       FiniteDuration = 30.seconds

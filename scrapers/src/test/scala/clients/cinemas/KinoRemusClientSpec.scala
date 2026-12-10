@@ -5,6 +5,7 @@ import models.KinoRemus
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.common.DetailEnricher
 import services.cinemas.pl.KinoRemusClient
 import tools.HttpStatusException

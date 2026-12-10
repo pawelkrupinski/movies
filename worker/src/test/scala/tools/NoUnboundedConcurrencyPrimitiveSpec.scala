@@ -27,7 +27,10 @@ class NoUnboundedConcurrencyPrimitiveSpec extends AnyFlatSpec with Matchers {
 
   private val Factories = Set(
     "base/src/main/scala/tools/BoundedCache.scala",
-    "common/src/main/scala/tools/DaemonExecutors.scala")
+    "common/src/main/scala/tools/DaemonExecutors.scala",
+    // One executor per call, shut down as soon as its single task is submitted: bounded by construction, and built here
+    // rather than through DaemonExecutors so that the stores calling it stay data to the coupling measure.
+    "common/src/main/scala/tools/OffThreadInit.scala")
 
   private val Shapes = Seq(
     """\bCaffeine\s*\.\s*newBuilder\b""".r                                   -> "build it through tools.BoundedCache",

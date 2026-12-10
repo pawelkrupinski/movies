@@ -3,6 +3,7 @@ package services.cinemas
 import services.cinemas.ScriptedCinemaScraper.{NoShowtimes, OneMovie}
 import services.alerts.FallbackAlert
 import models.{Cinema, CinemaMovie, Multikino, UkRoster}
+import services.cinemas.UnreadLedger.unreadLedger
 import services.fallback.{FallbackEvent, FallbackState, InMemoryFallbackStore}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
@@ -39,6 +40,8 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     }, sleep = _ => ())
     val primary = ScriptedCinemaScraper(primaryPlan, forCinema = cinema, repeatLast = true)
     var clock: Instant = Instant.parse("2026-06-10T08:00:00Z")
+    /** The state of a fallback listing nothing since `first`, last seen so now. */
+    def emptySpellSince(first: Instant): Option[FallbackState.EmptySpell] = Some(FallbackState.EmptySpell(since = first, lastSeen = clock))
     val events = collection.mutable.ListBuffer.empty[(FallbackState, FallbackEvent)]
     val scraper = new SourceFallbackScraper(
       primary,
@@ -100,22 +103,24 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     h.bucket.thin     shouldBe true
   }
 
-  it should "mark a Filmweb listing served for an EMPTY primary thin" in {
+  /** A venue whose primary lists nothing past its grace, four days before Filmweb's one screening: on the fallback, with what it served. */
+  private def fallbackForAnEmptyPrimary(): (Harness, Seq[CinemaMovie]) = {
     val h = new Harness(Seq(Right(Seq.empty)), Some(filmwebWith(OneMovie)))
     h.clock = Instant.parse("2026-06-06T08:00:00Z")
     h.scraper.fetch()                       // grace starts: the primary's empty is served
     h.advance(6.hours + 1.minute)
-    h.scraper.fetch() shouldBe OneMovie     // grace elapsed: enters the fallback
+    (h, h.scraper.fetch())                  // grace elapsed: enters the fallback
+  }
+
+  it should "mark a Filmweb listing served for an EMPTY primary thin" in {
+    val (h, served) = fallbackForAnEmptyPrimary()
+    served shouldBe OneMovie
     h.bucket.fallback shouldBe true
     h.bucket.thin     shouldBe true
   }
 
   it should "keep marking a Filmweb listing thin while the venue stays on the fallback" in {
-    val h = new Harness(Seq(Right(Seq.empty)), Some(filmwebWith(OneMovie)))
-    h.clock = Instant.parse("2026-06-06T08:00:00Z")
-    h.scraper.fetch()
-    h.advance(6.hours + 1.minute)
-    h.scraper.fetch()                       // enters the fallback
+    val (h, _) = fallbackForAnEmptyPrimary()
     h.state.map(_.active) shouldBe Some(true)
     h.advance(20.minutes)                   // the 15-min bucket rolls over
     h.scraper.fetch() shouldBe OneMovie     // served again from the fallback
@@ -528,9 +533,9 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     h.advance(6.hours + 1.minute)
     val first = h.clock
     h.tickSwallowing()
-    h.state.value.emptyFallback shouldBe Some(FallbackState.EmptySpell(since = first, lastSeen = first))
+    h.state.value.emptyFallback shouldBe h.emptySpellSince(first)
     h.advance(1.day); h.tickSwallowing()
-    h.state.value.emptyFallback shouldBe Some(FallbackState.EmptySpell(since = first, lastSeen = h.clock))
+    h.state.value.emptyFallback shouldBe h.emptySpellSince(first)
   }
 
   it should "leave the empty-fallback spell alone when the fallback errors" in {
@@ -543,7 +548,7 @@ class SourceFallbackSpec extends AnyFlatSpec with Matchers with org.scalatest.Op
     h.advance(1.day); h.tickSwallowing()                // errored: neither proves nor disproves
     h.state.value.emptyFallback shouldBe Some(FallbackState.EmptySpell(since = first, lastSeen = first))
     h.advance(1.day); h.tickSwallowing()                // listed empty again
-    h.state.value.emptyFallback shouldBe Some(FallbackState.EmptySpell(since = first, lastSeen = h.clock))
+    h.state.value.emptyFallback shouldBe h.emptySpellSince(first)
   }
 
   it should "record no empty-fallback spell for a venue with no fallback at all" in {

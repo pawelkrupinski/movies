@@ -1,5 +1,7 @@
 package services.auth
 
+import models.UserId
+
 import java.time.Instant
 
 import models.User
@@ -19,11 +21,11 @@ class OauthAccountsSignInSpec extends AnyFlatSpec with Matchers {
 
   it should "create the account at its first sign-in" in {
     val user = OauthAccounts.signedIn(None, "a@example.com", "google", profile, now)
-    (user.id, user.providerSub, user.createdAt, user.lastSeenAt, user.avatarUrl) shouldBe ("a@example.com", "sub-2", now, now, Some("a.png"))
+    (user.id, user.providerSub, user.createdAt, user.lastSeenAt, user.avatarUrl) shouldBe (models.UserId("a@example.com"), "sub-2", now, now, Some("a.png"))
   }
 
   it should "refresh the existing account, keeping what the profile does not state" in {
-    val existing = User("a@example.com", "apple", "sub-1", Some("a@example.com"), Some("Ann"), Some("old.png"), earlier, earlier)
+    val existing = User(UserId("a@example.com"), "apple", "sub-1", Some("a@example.com"), Some("Ann"), Some("old.png"), earlier, earlier)
     val user = OauthAccounts.signedIn(Some(existing), "a@example.com", "google", profile, now)
     (user.provider, user.providerSub, user.displayName, user.avatarUrl, user.createdAt, user.lastSeenAt) shouldBe
       ("google", "sub-2", Some("Ann"), Some("a.png"), earlier, now)

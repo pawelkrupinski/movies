@@ -8,6 +8,7 @@ import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.StamfordArtsClient
 
 import scala.jdk.CollectionConverters.*
@@ -17,7 +18,7 @@ import scala.jdk.CollectionConverters.*
  * some of their cards (the scroll's `?page=N` links kept), and five film pages whole but for scripts, styles and comments.
  * NEVER hits the network.
  */
-class StamfordArtsClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class StamfordArtsClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val origin = "https://www.stamfordartscentre.com"
   private val asked  = new ConcurrentLinkedQueue[String]
@@ -25,9 +26,8 @@ class StamfordArtsClientSpec extends AnyFlatSpec with Matchers with OptionValues
   private val http   = new FakeHttpFetch("stamford") {
     override def get(url: String): String = { asked.add(url); super.get(url.replace("/?page=", "/page-")) }
   }
-  private val films: Seq[CinemaMovie] = new StamfordArtsClient(http, origin, UkRoster("ArtsCentreStamford"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
+  protected val films: Seq[CinemaMovie] = new StamfordArtsClient(http, origin, UkRoster("ArtsCentreStamford"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "Stamford Arts Centre" should "follow the listing's own pages, then ask each film's page once, never a day" in {
     asked.asScala.toSeq.take(3) shouldBe Seq(s"$origin/whats-on/cinema/", s"$origin/whats-on/cinema/?page=2", s"$origin/whats-on/cinema/?page=3")

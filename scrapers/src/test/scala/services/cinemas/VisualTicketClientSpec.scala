@@ -4,7 +4,8 @@ import org.scalatest.matchers.should.Matchers
 import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import models.KinoKadr
-import services.cinemas.pl.VisualTicketClient
+import services.cinemas.UnreadLedger.unreadLedger
+import services.cinemas.pl.{VisualTicketClient, VisualTicketLocationId}
 
 import java.time.LocalDate
 
@@ -17,7 +18,7 @@ class VisualTicketClientSpec extends AnyFlatSpec with Matchers {
     new FakeHttpFetch("kino-kadr"),
     "https://bilety.palac.art.pl",
     KinoKadr,
-    locationId = 2
+    locationId = VisualTicketLocationId(2)
   )
 
   private val films = client.fetch()

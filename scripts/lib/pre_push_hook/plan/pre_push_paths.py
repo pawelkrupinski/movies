@@ -84,9 +84,11 @@ def basename(path: str) -> str:
 
 
 def is_shell_path(path: str, first_line: FirstLine) -> bool:
-    """What shellcheck reads: a .sh, the hooks, and a tool with no extension whose shebang names a shell."""
-    if matches(path, ("*.sh", "scripts/hooks/*")):
+    """What shellcheck reads: a .sh, the hooks (bar the Python ones), and a tool with no extension whose shebang names a shell."""
+    if matches(path, ("*.sh",)):
         return True
+    if matches(path, ("scripts/hooks/*",)):
+        return "python" not in first_line(path)
     return "." not in basename(path) and bool(SHELL_SHEBANG.search(first_line(path)))
 
 
@@ -110,10 +112,11 @@ COUPLING = re.compile(
     r"scripts/ci/coupling_(ratchet|rows|violations|growth|exemption_table|exemption_history|reasons|renames|splits|"
     r"verdicts)\.py|scripts/design-rules/(coupling_exemptions|exemptions|table_cli)\.py)$")
 QUALITY = re.compile(
-    rf"^({MODULES}/src/main/.*\.scala|quality/src/main/.*|project/(Dependencies|MixedEffects|ClassReferences|CouplingAnalysis)\.scala|"
-    r"coupling\.sbt|test/resources/(complexity|length|duplication|scala-mixed)-baseline\.tsv|test/resources/quality-data-tables\.tsv|"
+    rf"^({MODULES}/src/main/.*\.scala|[^/]+/src/(test|it|page)/scala/.*\.scala|(testkit|itkit)/src/main/.*\.scala|quality/src/main/.*|project/(Dependencies|MixedEffects|ClassReferences|CouplingAnalysis)\.scala|"
+    r"coupling\.sbt|test/resources/(complexity|length|duplication|test-duplication|scala-mixed|scala-safety|scala-typed-ids)-baseline\.tsv|test/resources/quality-data-tables\.tsv|"
+    r"test/resources/scala-mixed-exceptions\.tsv|"
     r"scripts/ci/quality_ratchet\.py|"
-    r"scripts/design-rules/(naming_lint|naming|scala_names|extractors|design_check|model|exemptions|data_tables|table_cli)\.py|"
+    r"scripts/design-rules/(naming_lint|naming|scala_names|extractors|design_check|model|exemptions|data_tables|mixed_exceptions|table_cli)\.py|"
     r"scripts/lib/rules_table\.py|test/resources/design-(rules|baseline|exemptions)\.tsv)$")
 JS_QUALITY = re.compile(
     r"^(web/src/main/assets/js/.*|infra/version-dashboard/src/.*|test/resources/js-quality-baseline\.tsv|"

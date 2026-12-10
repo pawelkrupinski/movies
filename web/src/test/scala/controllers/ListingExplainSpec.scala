@@ -1,6 +1,6 @@
 package controllers
 
-import models.Country
+import models.{Country, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.Mode
@@ -43,7 +43,7 @@ class ListingExplainSpec extends AnyFlatSpec with Matchers with tools.ScratchDir
     html should include("<h1>Rise Fly Fishing Film Tour</h1>")
     html should include(s"""<span class="tag">${cluster.basis}</span>""")
     html should include(s"<tr><th>stage</th><td>${rise.basis}")
-    for (rule <- rise.rules) html should include(esc(rule))
+    for (rule <- rise.rules) html should include(esc(rule.value))
     html should include(s"<tr><th>runner-up</th><td>${esc(rise.candidates.head)}</td></tr>")
     html should include(s"<tr><th>vetoed by</th><td>${esc(rise.vetoedBy.get)}</td></tr>")
     for (line <- rise.evidence) html should include(esc(line))               // the Why fold-out's trace, whole
@@ -77,9 +77,9 @@ class ListingExplainSpec extends AnyFlatSpec with Matchers with tools.ScratchDir
   private val kafka   = ListingKey.Native("Kino Muza", "https://muza/kafka", "FRANZ KAFKA")
   private val elsewhere = ListingKey.Native("Kino Pod Baranami", "https://baranami/kafka", "Franz Kafka")
   private val handBuilt = Map[Country, ReviewSource](Country.Poland -> new InMemoryReviewSource(
-    Seq(ResolverDecision(Seq(kafka, elsewhere), Some(1157322), 0.91, ResolverDecision.Basis.OwnMatch, Seq("own match 1157322 at 91.0%"))()),
-    filmsHeld = Map(1157322 -> FilmCard(1157322, None, Some("Franz"), None, Some(2025), Nil, None, None, None)),
-    servedHeld = Map(kafka -> Some(4321))))
+    Seq(ResolverDecision(Seq(kafka, elsewhere), Some(TmdbId(1157322)), 0.91, ResolverDecision.Basis.OwnMatch, Seq("own match 1157322 at 91.0%"))()),
+    filmsHeld = Map(TmdbId(1157322) -> FilmCard(TmdbId(1157322), None, Some("Franz"), None, Some(2025), Nil, None, None, None)),
+    servedHeld = Map(kafka -> Some(TmdbId(4321)))))
 
   private def labelsWith(rows: String*): Path = {
     val path = tempFile("labels", ".tsv")
@@ -119,7 +119,7 @@ class ListingExplainSpec extends AnyFlatSpec with Matchers with tools.ScratchDir
     val cluster = ProdReviewSample.decisions.collectFirst {
       case (country, d) if d.listings.contains(rise.listing) => ReviewCluster.of(country, d)
     }.get
-    contentAsString(sample.why("uk", cluster.id)(FakeRequest())) should include(
+    contentAsString(sample.why("uk", cluster.id.value)(FakeRequest())) should include(
       s"""<a class="explain" href="${esc(ListingExplain.path(Country.UnitedKingdom, rise.listing))}">explain</a>""")
   }
 }

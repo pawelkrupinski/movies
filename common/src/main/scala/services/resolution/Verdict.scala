@@ -1,6 +1,6 @@
 package services.resolution
 
-import models.SourceData
+import models.{SourceData, TmdbId}
 import services.evidence.FilmEvidence
 import services.titles.SamePerson
 
@@ -15,7 +15,7 @@ import services.titles.SamePerson
  * its crew by construction.
  */
 final case class Candidate(
-  tmdbId:  Int,
+  tmdbId:  TmdbId,
   titles:  Set[String]    = Set.empty,
   year:    Option[Int]    = None,
   runtime: Option[Int]    = None,
@@ -25,7 +25,7 @@ final case class Candidate(
 
 object Candidate {
   /** The film a row is currently resolved to, read off its own `Tmdb` slot. */
-  def fromSlot(tmdbId: Int, slot: SourceData): Candidate =
+  def fromSlot(tmdbId: TmdbId, slot: SourceData): Candidate =
     Candidate(tmdbId,
       titles  = Set(slot.title, slot.originalTitle, slot.englishTitle).flatten,
       year    = slot.releaseYear,

@@ -26,7 +26,7 @@ import java.time.Instant
  * until its owner next logs out.
  */
 case class User(
-  id:             String,
+  id:             UserId,
   provider:       String,          // "google" | "facebook"
   providerSub:    String,          // provider's stable user id
   email:          Option[String],

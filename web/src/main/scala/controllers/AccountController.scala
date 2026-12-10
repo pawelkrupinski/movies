@@ -25,7 +25,7 @@ class AccountController(cc: ControllerComponents, accountDeletion: AccountDeleti
   def deleteAccount(): Action[AnyContent] = Action { request =>
     SignedInUser.forUserId(request, userLookup) { userId =>
       val outcome = Try(accountDeletion.delete(userId))
-      outcome.failed.foreach(e => logger.warn(s"Account deletion of $userId failed: ${e.getMessage}"))
+      outcome.failed.foreach(e => logger.error(s"Account deletion of $userId failed: ${e.getMessage}"))
       AccountController.reply(outcome)
     }
   }

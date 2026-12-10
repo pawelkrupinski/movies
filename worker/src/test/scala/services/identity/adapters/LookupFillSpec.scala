@@ -278,7 +278,7 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
 
   it should "log a failed round WITH its stack: the catch-all's cause is unknown, and its message alone rarely names it" in {
     val warned = (shadow: LookupFill) => tools.LogCapture.thisThread(classOf[LookupFill].getName)(shadow.start())
-      .filter(_.getLevel == ch.qos.logback.classic.Level.WARN).map(e => Option(e.getThrowableProxy).map(_.getMessage))
+      .filter(_.getLevel == ch.qos.logback.classic.Level.ERROR).map(e => Option(e.getThrowableProxy).map(_.getMessage))
     warned(fill(store(), new Service, gaps = _ => throw new IllegalStateException("store down"))) shouldBe Seq(Some("store down"))
   }
 
@@ -351,25 +351,28 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     ticks.completedRuns shouldBe Seq(LookupFill.Tick -> 30.minutes)        // and once it ran to its end
   }
 
+  /** One fill round asking for film 77's record beside `searches`, the clock then moved past the longest failure wait: due again. */
+  private def roundAskingFilm77(tmdb: TmdbStore, service: tools.HttpFetch, memory: QuestionMemory, clock: tools.MutableClock,
+                                searches: Set[CandidateQuery] = Set(CandidateQuery.Title("Answered"))): Unit = {
+    fill(tmdb, service, gaps = _ => AnswersChanged(searches, Set(TmdbId(77))), memory = Some(memory), fillClock = clock).round()
+    clock.advance(java.time.Duration.ofHours(7))
+  }
+
   // A take whose pool's record is pending is provisional (Pending) until it is filed: a record whose read failed for good
   // would hold its listings provisional for good. A run of failed reads while TMDB answers the rest files it absent, as a 404.
   it should "file a film's record absent once its read has failed as many rounds in a row as the policy allows" in {
     val clock   = new tools.MutableClock(TestWiring.FixedInstant)
     val memory  = new QuestionMemory(new InMemoryTmdbDocuments, "pl-PL")
     val tmdb    = store()
-    val search  = CandidateQuery.Title("Answered")
     val service = new AnyMethodByUrlHttpFetch(url =>
       if (url.contains("/movie/77?")) throw new HttpStatusException(500, "GET", url, None)
       else """{"results":[],"crew":[],"cast":[]}""")
     def model = new StoredTmdbLookups(tmdb, "pl-PL", UnansweredTmdbLookups, new ObservationReads)
-    def round(): Unit = {
-      fill(tmdb, service, gaps = _ => AnswersChanged(Set(search), Set(77)), memory = Some(memory), fillClock = clock).round()
-      clock.advance(java.time.Duration.ofHours(7))   // past the longest failure wait: due again
-    }
+    def round(): Unit = roundAskingFilm77(tmdb, service, memory, clock)
     (1 until QuestionPolicies.RecordGiveUpFailures).foreach(_ => round())
-    model.film(77) shouldBe Answer.Unknown                              // failing, not yet given up on
+    model.film(TmdbId(77)) shouldBe Answer.Unknown                              // failing, not yet given up on
     round()
-    model.film(77) shouldBe Answer.Known(None)                          // filed absent: the pool decides without it
+    model.film(TmdbId(77)) shouldBe Answer.Known(None)                          // filed absent: the pool decides without it
   }
 
   it should "not give a record up in rounds where its host answered nothing, an outage" in {
@@ -378,10 +381,9 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val tmdb    = store()
     val service = new FailingHttpFetch(500)
     (1 to QuestionPolicies.RecordGiveUpFailures + 2).foreach { _ =>
-      fill(tmdb, service, gaps = _ => AnswersChanged(Set.empty, Set(77)), memory = Some(memory), fillClock = clock).round()
-      clock.advance(java.time.Duration.ofHours(7))
+      roundAskingFilm77(tmdb, service, memory, clock, searches = Set.empty)
     }
-    new StoredTmdbLookups(tmdb, "pl-PL", UnansweredTmdbLookups, new ObservationReads).film(77) shouldBe Answer.Unknown
+    new StoredTmdbLookups(tmdb, "pl-PL", UnansweredTmdbLookups, new ObservationReads).film(TmdbId(77)) shouldBe Answer.Unknown
   }
 
   // The review of 082bc97ed (2026-10-30): the failures counted IN A ROW were never reset by an answer, and the give-up
@@ -393,15 +395,11 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
     val service = new AnyMethodByUrlHttpFetch(url =>
       if (failing && url.contains("/movie/77?")) throw new HttpStatusException(500, "GET", url, None)
       else """{"id":77,"title":"Seventy-Seven","results":[],"crew":[],"cast":[]}""")
-    def round(): Unit = {
-      fill(store(), service, gaps = _ => AnswersChanged(Set(CandidateQuery.Title("Answered")), Set(77)), memory = Some(memory),
-        fillClock = clock).round()
-      clock.advance(java.time.Duration.ofHours(7))
-    }
+    def round(): Unit = roundAskingFilm77(store(), service, memory, clock)
     (1 until QuestionPolicies.RecordGiveUpFailures).foreach(_ => round())
     failing = false
     round()                                                              // answered: the run of failures is over
-    memory.failed(Seq(Question.FilmRecord(77)), clock.instant()) shouldBe Map(Question.FilmRecord(77) -> 1)
+    memory.failed(Seq(Question.FilmRecord(TmdbId(77))), clock.instant()) shouldBe Map(Question.FilmRecord(TmdbId(77)) -> 1)
   }
 
   it should "keep the response of a record that answered when it gives up on the one that kept failing" in {
@@ -413,16 +411,14 @@ class LookupFillSpec extends AnyFlatSpec with Matchers {
       else if (url.contains("/movie/77?")) """{"id":77,"title":"Siedemdziesiąt siedem","original_title":"Seventy-Seven","release_date":"2026-01-02","credits":{"crew":[],"cast":[]}}"""
       else """{"results":[],"crew":[],"cast":[]}""")
     (1 to QuestionPolicies.RecordGiveUpFailures).foreach { _ =>
-      fill(tmdb, service, gaps = _ => AnswersChanged(Set(CandidateQuery.Title("Answered")), Set(77)), memory = Some(memory),
-        fillClock = clock).round()
-      clock.advance(java.time.Duration.ofHours(7))
+      roundAskingFilm77(tmdb, service, memory, clock)
     }
-    new StoredTmdbLookups(tmdb, "pl-PL", UnansweredTmdbLookups, new ObservationReads).film(77).answered.flatten.map(_.title) shouldBe
+    new StoredTmdbLookups(tmdb, "pl-PL", UnansweredTmdbLookups, new ObservationReads).film(TmdbId(77)).answered.flatten.map(_.title) shouldBe
       Some("Siedemdziesiąt siedem")
   }
 
   "A round's asks" should "sort into unanswered, answered and failed by host, and give up a record its answering host keeps failing" in {
-    val (a, b, c, d) = (Question.FilmRecord(1), Question.FilmRecord(2), Question.FilmRecord(3), Question.Person(4))
+    val (a, b, c, d) = (Question.FilmRecord(TmdbId(1)), Question.FilmRecord(TmdbId(2)), Question.FilmRecord(TmdbId(3)), Question.Person(TmdbPersonId(4)))
     LookupFillLedger.Round.of(Seq(a -> (LookupFill.Asked.Unanswered, None), b -> (LookupFill.Asked.Answered, None),
         c -> (LookupFill.Asked.Failed, Some("imdb")), d -> (LookupFill.Asked.Settled, None))) shouldBe
       LookupFillLedger.Round(Seq(a), Set(b), Map(Some("imdb") -> Seq(c)))

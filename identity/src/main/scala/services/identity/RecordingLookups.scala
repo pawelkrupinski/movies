@@ -2,7 +2,7 @@ package services.identity
 
 import scala.collection.concurrent.TrieMap
 
-import models.ListingKey
+import models.{ListingKey, TmdbId}
 import services.identity.measures.{Film, Listing}
 import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, DetailFacts, Hit, ProseWords}
 
@@ -12,11 +12,11 @@ private[identity] final class RecordingLookups(inner: IdentityLookups, onRead: R
   override def hasDetail(listing: Listing): Boolean = { val has = inner.hasDetail(listing); onRead(ReadEvent.DetailPresence(listing, has)); has }
   override def detail(listing: Listing): Answer[Option[DetailFacts]] = noted(inner.detail(listing))(ReadEvent.DetailAnswered(listing, _))
   override def candidates(query: CandidateQuery): Answer[Seq[Hit]] = lookup(FamilyIndex.Lookups.search(query), inner.candidates(query))
-  override def film(tmdbId: Int): Answer[Option[Film]] = lookup(FamilyIndex.Lookups.record(tmdbId, Dependency.Aspect.Answer), inner.film(tmdbId))
-  override def releaseDay(tmdbId: Int): Answer[Option[java.time.LocalDate]] =
+  override def film(tmdbId: TmdbId): Answer[Option[Film]] = lookup(FamilyIndex.Lookups.record(tmdbId, Dependency.Aspect.Answer), inner.film(tmdbId))
+  override def releaseDay(tmdbId: TmdbId): Answer[Option[java.time.LocalDate]] =
     lookup(FamilyIndex.Lookups.record(tmdbId, Dependency.Aspect.Release), inner.releaseDay(tmdbId))
-  override def cast(tmdbId: Int): Answer[Option[Seq[String]]] = lookup(FamilyIndex.Lookups.record(tmdbId, Dependency.Aspect.Cast), inner.cast(tmdbId))
-  override def overview(tmdbId: Int): Answer[Option[ProseWords]] =
+  override def cast(tmdbId: TmdbId): Answer[Option[Seq[String]]] = lookup(FamilyIndex.Lookups.record(tmdbId, Dependency.Aspect.Cast), inner.cast(tmdbId))
+  override def overview(tmdbId: TmdbId): Answer[Option[ProseWords]] =
     lookup(FamilyIndex.Lookups.record(tmdbId, Dependency.Aspect.Overview), inner.overview(tmdbId))
 
   private def lookup[A](dependency: Dependency, answer: Answer[A]): Answer[A] = noted(answer)(ReadEvent.LookupAnswered(dependency, _))

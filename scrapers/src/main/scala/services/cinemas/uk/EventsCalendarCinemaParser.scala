@@ -4,7 +4,6 @@ import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -12,6 +11,7 @@ import org.jsoup.nodes.{Element, TextNode}
 import play.api.libs.json.{JsObject, JsValue, Json}
 import services.cinemas.common.{AgeRating, ScrapeHorizon, ScraperParse, SlotsToMovies}
 import tools.Whitespace.collapsedSpaces
+import tools.TimeValue
 
 /**
  * Pure parser for a cinema whose programme is a WordPress "The Events Calendar" calendar (Totnes Cinema, `totnescinema.co.uk/03`,
@@ -53,7 +53,7 @@ object EventsCalendarCinemaParser {
       .getOrElse(throw new IllegalStateException("no 'events' in the Events Calendar answer — the plugin changed")))
     val listed = events.flatMap(screenings(_, today))
     SlotsToMovies.fold(listed, _.title, _.showtime) { (title, group, showtimes) =>
-      val first = group.head
+      val first = group.first
       CinemaMovie(
         movie     = Movie(title = title, runtimeMinutes = first.runtime, releaseYear = first.year, genres = first.facts("Genre").flatMap(ScraperParse.listItems)),
         cinema    = cinema,
@@ -75,7 +75,7 @@ object EventsCalendarCinemaParser {
   private def screenings(event: JsObject, today: LocalDate): Seq[Screening] = {
     val parsed = for {
       raw   <- text(event, "title").map(html => Jsoup.parse(html).text.collapsedSpaces)
-      start <- text(event, "start_date").flatMap(s => Try(LocalDateTime.parse(s.replace(' ', 'T'))).toOption)
+      start <- text(event, "start_date").flatMap(s => TimeValue.of(LocalDateTime.parse(s.replace(' ', 'T'))))
       description = Jsoup.parse((event \ "description").asOpt[String].getOrElse("")).body
       labelled    = labelledValues(description)
       title <- titled(raw, labelled)
@@ -125,12 +125,12 @@ object EventsCalendarCinemaParser {
    *  types "Cert", "Running time" and (the French film centre's) "Director" so, the Leatherhead Theatre "Rating" and "Running Time". */
   private def labelledValues(description: Element): Map[String, String] =
     description.select("strong").asScala.flatMap { label =>
-      val following = Iterator.iterate(label.nextSibling)(_.nextSibling).takeWhile(n => n != null && !n.nodeName.matches("br|strong"))
+      val following = ScraperParse.nodesAfter(label).takeWhile(n => !n.nodeName.matches("br|strong"))
         .map { case t: TextNode => t.text; case e: Element => e.text; case _ => "" }.mkString.replace('\u00a0', ' ').collapsedSpaces
       val typed = label.text.replace('\u00a0', ' ').trim
       val (name, value) = if (following.nonEmpty) (typed, following) else typed.span(_ != ':') match { case (before, after) => (before, after.stripPrefix(":").trim) }
       Option.when(value.nonEmpty)(name.stripSuffix(":").trim.toLowerCase(Locale.ROOT) -> value)
-    }.toList.groupMap(_._1)(_._2).view.mapValues(_.head).toMap
+    }.toList.reverse.toMap // the first value of a label wins
 
   /** "1h 46m" as 106; none when the title states no time. */
   private def minutes(hours: String, rest: String): Option[Int] =
@@ -151,7 +151,7 @@ object EventsCalendarCinemaParser {
   }
 
   private def nestedSynopsis(description: Element): Option[String] = {
-    val paragraphs = description.select("p").asScala.toSeq.takeWhile(p => p.selectFirst("strong") == null).map(_.text.collapsedSpaces)
+    val paragraphs = description.select("p").asScala.toSeq.takeWhile(p => Option(p.selectFirst("strong")).isEmpty).map(_.text.collapsedSpaces)
     Some(paragraphs.filter(_.nonEmpty).mkString("\n")).filter(_.nonEmpty)
   }
 

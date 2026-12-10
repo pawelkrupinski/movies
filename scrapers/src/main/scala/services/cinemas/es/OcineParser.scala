@@ -3,12 +3,12 @@ package services.cinemas.es
 import java.time.{LocalDate, LocalDateTime, LocalTime}
 import java.util.Locale
 
-import scala.util.Try
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse
 import services.cinemas.es.SpanishFeedText.{certificate, field}
+import tools.{JsonText, TimeValue}
 
 /**
  * Pure JSON → `CinemaMovie` transformation for an Ocine venue's own ticketing
@@ -40,23 +40,22 @@ object OcineParser {
    *  so the client can fail the scrape rather than read an error page as "the
    *  venue shows nothing". An empty array is a genuinely empty venue. */
   def filmIds(json: String): Option[Seq[String]] = {
-    val root = Try(Json.parse(json)).getOrElse(JsNull)
+    val root = JsonText.parsed(json).getOrElse(JsNull)
     (root \ "pelicules").asOpt[Seq[JsValue]].map { running =>
       val others = Seq("estrenes", "anticipades").flatMap(k => (root \ k).asOpt[Seq[JsValue]].getOrElse(Nil))
       (running ++ others).flatMap(p => (p \ "id").asOpt[Long]).distinct.map(_.toString)
     }
   }
 
-  /** One film's detail body → its row at this venue, or nothing when it has no
-   *  screening on sale (an announced release). Throws on a body that is not a
+  /** One film's detail object → its row at this venue, or nothing when it has no
+   *  screening on sale (an announced release). Throws on an object that is not a
    *  film at all (no `id`/`titol`) — a fetch that answered with the wrong thing
-   *  must fail this film's chunk so it is retried, not silently drop the film.
+   *  must count as an unread page, not silently drop the film.
    *
    *  `notAfter` is the sanity bound of `ScrapeHorizon` — a guard against a
    *  garbage far date, never a coverage window. */
-  def film(json: String, baseUrl: String, cinema: Cinema, notAfter: LocalDate): Option[CinemaMovie] = {
-    val root     = Json.parse(json)
-    val id       = (root \ "id").asOpt[Long].getOrElse(throw new IllegalStateException(s"Ocine film body has no id: ${json.take(200)}"))
+  def film(root: JsObject, baseUrl: String, cinema: Cinema, notAfter: LocalDate): Option[CinemaMovie] = {
+    val id       = (root \ "id").asOpt[Long].getOrElse(throw new IllegalStateException(s"Ocine film body has no id: ${root.toString.take(200)}"))
     val rawTitle = field(root, "titol").getOrElse(throw new IllegalStateException(s"Ocine film $id has no title"))
     val title    = cleanTitle(rawTitle)
 
@@ -102,8 +101,8 @@ object OcineParser {
    *  session's `planificacio`) it was entered for. */
   private def session(s: JsValue, baseUrl: String, format: List[String]): Option[Showtime] =
     for {
-      date <- (s \ "data").asOpt[String].flatMap(d => Try(LocalDate.parse(d)).toOption)
-      time <- (s \ "hora").asOpt[String].flatMap(h => Try(LocalTime.parse(h)).toOption)
+      date <- (s \ "data").asOpt[String].flatMap(d => TimeValue.of(LocalDate.parse(d)))
+      time <- (s \ "hora").asOpt[String].flatMap(h => TimeValue.of(LocalTime.parse(h)))
     } yield Showtime(
       LocalDateTime.of(date, time),
       (s \ "planificacio").asOpt[Long].map(plan => s"$baseUrl/?plan=$plan&extern=1&idioma=es"),

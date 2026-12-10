@@ -68,10 +68,10 @@ private[services] final class ProjectedFilmWrites(cache: MovieCache, logger: pla
 
   /** The films `last` the projection could not write, said out loud (the next projection retries them). */
   private def warnLeft(last: Seq[ProjectedFilm], parked: Seq[ProjectedFilm]): Unit =
-    if (last.nonEmpty) tools.LogFields.warn(logger.underlyingLogger, s"identity projection: ${last.size} film(s) not written " +
-      s"(e.g. ${last.head.id} under ${last.head.key}); ${parked.size} parked; the next projection retries",
+    last.headOption.foreach(first => tools.LogFields.warn(logger.underlyingLogger, s"identity projection: ${last.size} film(s) not written " +
+      s"(e.g. ${first.id} under ${first.key}); ${parked.size} parked; the next projection retries",
       Seq("declined" -> last.size, "parked" -> parked.size,
-        "declined_films" -> last.take(ProjectionWrite.FilmsNamed).map(f => s"${f.id.value}=${f.key}").mkString(" ")))
+        "declined_films" -> last.take(ProjectionWrite.FilmsNamed).map(f => s"${f.id.value}=${f.key}").mkString(" "))))
 }
 
 private[services] object ProjectedFilmWrites {

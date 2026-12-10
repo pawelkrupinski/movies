@@ -1,5 +1,6 @@
 package tools
 
+import models.TmdbId
 import play.api.libs.json._
 import services.identity.TakeJudgements
 
@@ -17,17 +18,42 @@ import scala.util.Using
  * (`"<cinema>␟<titleKey>"`, `TitleNormalizer.slotKey`): the one identity a replayed film and a
  * production film share, so the per-film diff ([[FilmCoverageDiff]]) joins on them.
  *
- * `modelTook` says which stage made the row's TMDB take: `Some(true)` when prod's identity model itself named that film
- * at one of the row's listings (its stored per-listing decision, `identity_traces`), `Some(false)` when none did — the
- * take a stage after the model made (the agreement's agreed, poster-vote, broadcast, fill or catalogue take, a
- * correction's), which a hermetic leg never replays ([[ProdFilms.takenPastTheModel]]). `None` where it was not recorded:
- * a row with no TMDB id, one none of whose listings the model holds, or a recording from before the field.
+ * `modelTook` says which stage made the row's TMDB take: [[ProdFilm.ModelTake.NamedByModel]] when prod's identity model
+ * itself named that film at one of the row's listings (its stored per-listing decision, `identity_traces`),
+ * [[ProdFilm.ModelTake.TakenPastModel]] when none did — the take a stage after the model made (the agreement's agreed,
+ * poster-vote, broadcast, fill or catalogue take, a correction's), which a hermetic leg never replays
+ * ([[ProdFilms.takenPastTheModel]]). [[ProdFilm.ModelTake.NotRecorded]] where it was not recorded: a row with no TMDB id,
+ * one none of whose listings the model holds, or a recording from before the field. On the wire a boolean, absent when
+ * not recorded.
  */
 final case class ProdFilm(id: String, key: String, tmdbId: Option[Int], tmdbBasis: Option[String], imdbId: Option[String],
-                          covered: Set[String], slots: Seq[String], modelTook: Option[Boolean] = None)
+                          covered: Set[String], slots: Seq[String],
+                          modelTook: ProdFilm.ModelTake = ProdFilm.ModelTake.NotRecorded)
 
 object ProdFilm {
-  implicit val format: OFormat[ProdFilm] = Json.format[ProdFilm]
+  /** Which stage made a film's TMDB take. */
+  enum ModelTake {
+    case NamedByModel, TakenPastModel, NotRecorded
+  }
+
+  /** The wire shape of a [[ModelTake]]: `true`, `false` or no field (`null` read as none). */
+  private implicit val modelTakeFormat: Format[ModelTake] = Format(
+    Reads {
+      case JsBoolean(true)  => JsSuccess(ModelTake.NamedByModel)
+      case JsBoolean(false) => JsSuccess(ModelTake.TakenPastModel)
+      case JsNull           => JsSuccess(ModelTake.NotRecorded)
+      case other            => JsError(s"modelTook is a boolean or absent, not $other")
+    },
+    Writes {
+      case ModelTake.NamedByModel  => JsBoolean(true)
+      case ModelTake.TakenPastModel => JsBoolean(false)
+      case ModelTake.NotRecorded   => JsNull
+    })
+
+  private val wire: OFormat[ProdFilm] = Json.using[Json.WithDefaultValues].format[ProdFilm]
+
+  /** Recordings stay byte-compatible: an unrecorded `modelTook` is no field, as the optional it replaces was. */
+  implicit val format: OFormat[ProdFilm] = OFormat(wire, OWrites[ProdFilm](film => JsObject(wire.writes(film).fields.filter(_._2 != JsNull))))
 }
 
 /** Production's screening films, recorded beside the corpus and its [[ProdCoverageBaseline]] (`RecordCorpusFixture`)
@@ -56,7 +82,7 @@ object ProdFilms {
     Using.resource(new GZIPInputStream(Files.newInputStream(path)))(in => Json.parse(in).as[Seq[ProdFilm]])
 
   /**
-   * Production's films whose TMDB take a stage AFTER its identity model made ([[ProdFilm.modelTook]] false): the
+   * Production's films whose TMDB take a stage AFTER its identity model made ([[ProdFilm.modelTook]] taken past the model): the
    * agreement's takes over the families' answers, its poster votes and fills, a correction's. A hermetic leg replays
    * none of what those stages read (its agreement takes nothing a family must agree on, [[FiledAnswers]]), so the band
    * compares like with like only without them — on BOTH sides ([[ProdCoverageBaseline.without]], [[runSideOf]]).
@@ -64,7 +90,7 @@ object ProdFilms {
    * replay took nothing for: most of the 5.4% its band read off (Verify scrape recording #31). A recording from before
    * the field withdraws none.
    */
-  def takenPastTheModel(prod: Seq[ProdFilm]): Seq[ProdFilm] = prod.filter(film => film.tmdbId.isDefined && film.modelTook.contains(false))
+  def takenPastTheModel(prod: Seq[ProdFilm]): Seq[ProdFilm] = prod.filter(film => film.tmdbId.isDefined && film.modelTook == ProdFilm.ModelTake.TakenPastModel)
 
   /** The ids of `run`'s films that are `withdrawn`'s on the replay's side: those every listing of which bills a slot of
    *  a withdrawn production film — a split's every part with it. A run film billing any other slot too stays counted, as
@@ -82,7 +108,7 @@ object ProdFilms {
     val listingsBySlot = run.flatMap(_.listings).groupBy(_.slotKey)
     prod.filter(film => film.tmdbId.exists { id =>
       val listings = film.slots.flatMap(listingsBySlot.getOrElse(_, Nil))
-      listings.nonEmpty && listings.forall(listing => judgements.denied(listing.venue, listing.raw)(id))
+      listings.nonEmpty && listings.forall(listing => judgements.denied(listing.venue, listing.raw)(TmdbId(id)))
     })
   }
 }

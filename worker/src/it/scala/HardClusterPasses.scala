@@ -1,5 +1,6 @@
 package integration
 
+import models.CardId
 import models.StoredMovieRecord
 
 import tools.SpecPool
@@ -75,13 +76,6 @@ final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: setti
     (w, storage)
   }
 
-  /** The cinemas in a seeded order, each serving its films in a seeded order — the two
-   *  orders production varies (the reaper's due-time queue, a site reordering its list). */
-  private def arrivals(w: ArchiveReplayWiring, rnd: Random): Seq[CinemaScraper] =
-    rnd.shuffle(w.archivedListings.toSeq.sortBy(_._1.displayName)).map { case (cinema, films) =>
-      PreScrapedCinemaScraper.replaying(cinema, rnd.shuffle(films.toList))
-    }
-
   /** Production's arrival: each cinema's scrape lands in the identity model's intake through the
    *  production runner. How many landed without throwing. */
   private def arrive(w: ArchiveReplayWiring, scrapers: Seq[CinemaScraper]): Int =
@@ -106,8 +100,8 @@ final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: setti
     val projected = w.readModelRepository.findAllMovies()
     val slugs     = FilmSlugs(projected)
     records.map { r =>
-      Film(r.key(normalizer), r.title, r.year, r.record.tmdbId, r.record.imdbId,
-        r.record.cinemaData.keySet.map(_.displayName).toSeq.sorted, slugs.slugFor(r.id.value))
+      Film(r.key(normalizer), r.title, r.year, r.record.tmdbId.map(_.value), r.record.imdbId.map(_.value),
+        r.record.cinemaData.keySet.map(_.displayName).toSeq.sorted, slugs.slugFor(CardId.of(r.id)))
     }.sortBy(f => (f.key, f.title))
   }
 
@@ -115,7 +109,7 @@ final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: setti
                    venuePages: services.venuepages.VenuePageStore => services.venuepages.VenuePageStore = identity): (Pass, Seq[Film]) = {
     val (w, _) = wiringFor(country, label, venuePages = venuePages)
     val rnd = new Random(seed)
-    val scrapers = arrivals(w, rnd)
+    val scrapers = w.shuffledArrivals(rnd)
     if (split) {
       // Half the cinemas land, settle and project as a finished state; the rest arrive
       // on top of it — the corpus a worker holds after a partial tick, then the next.
@@ -230,7 +224,7 @@ final class HardClusterPasses(target: IntegrationMongoTarget, fixtureRoot: setti
     val normalizer = TitleNormalizer.forCountry(country)
     val (w, _)     = wiringFor(country, "outage", flaky, Some(clock))
     wiring = Some(w)
-    arrive(w, arrivals(w, new Random(OrderSeed)))
+    arrive(w, w.shuffledArrivals(new Random(OrderSeed)))
     settle(w)
     val during = films(w, normalizer)
     // TMDB answers again; the fill's next round asks what the outage left open, as production's

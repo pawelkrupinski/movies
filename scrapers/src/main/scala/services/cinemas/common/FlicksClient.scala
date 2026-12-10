@@ -2,10 +2,9 @@ package services.cinemas.common
 
 import java.time.LocalDate
 
-import scala.util.Try
 
 import models.*
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Flicks — a nationwide cinema-listings aggregator (chains + independents) that
@@ -56,7 +55,7 @@ import tools.{HttpFetch, HttpRead}
  */
 class FlicksClient(
   http:       HttpFetch,
-  cinemaSlug: String,
+  cinemaSlug: FlicksCinemaSlug,
   override val cinema: Cinema,
   market:     FlicksMarket,
   // The film pages' fetch: the catalogue's shared detail cache, so a film's page is fetched once
@@ -159,7 +158,7 @@ class FlicksClient(
    *  showtimes deduped by (time, booking) and time-ordered. */
   private def moviesFor(slots: Seq[FlicksDayPage.RawFlicksSlot]): Seq[CinemaMovie] =
     SlotsToMovies.fold(slots, _.slug, s => Showtime(s.dateTime, s.booking, None, s.format), order = SlotsToMovies.MovieOrder.asGrouped) { (_, group, showtimes) =>
-        val head = group.head
+        val head = group.first
         CinemaMovie(
           movie       = Movie(title = head.title, runtimeMinutes = head.runtimeMinutes, genres = head.genres),
           cinema      = cinema,
@@ -168,7 +167,7 @@ class FlicksClient(
           cast        = head.cast,
           director    = head.directors,
           showtimes   = showtimes,
-          externalIds = head.contentId.map("flicks" -> _).toMap,
+          externalIds = head.contentId.map("flicks" -> _.value).toMap,
           trailerUrl  = head.trailerUrl,
           ageRating   = head.ageRating
         )
@@ -180,7 +179,7 @@ object FlicksClient {
   /** A venue's client, planning from the venue's OWN calendar day (its city's zone) per
    *  scrape — the catalogue's primary and a chain venue's fallback both build it here, so
    *  neither can fall back to the market-wide zone a multi-zone country gets wrong. */
-  def forVenue(http: HttpFetch, detailHttp: HttpFetch, cinemaSlug: String, cinema: Cinema, market: FlicksMarket,
+  def forVenue(http: HttpFetch, detailHttp: HttpFetch, cinemaSlug: FlicksCinemaSlug, cinema: Cinema, market: FlicksMarket,
                venueClock: VenueClock): FlicksClient =
     new FlicksClient(http, cinemaSlug, cinema, market, detailHttp, today = venueClock.todayAt(cinema, market.zoneId))
 
@@ -201,12 +200,6 @@ object FlicksClient {
    *  neither prunes the other's tail. */
   val MaxHorizonDays = ScrapeHorizon.MaxDays
 
-  /** A Flicks film page (`/movie/<slug>/`) links the film's Letterboxd and Rotten Tomatoes pages in its ratings block
-   *  (about 70% of pages, measured 2026-10-05) — exact ids the identity's catalogue take maps to TMDB. Those links are
-   *  not detail fields: the agreement reads them for a cluster nothing else took, apart from the detail read. */
-  val CatalogueLinkPages: services.identity.vocabulary.CatalogueLinkPages =
-    services.identity.vocabulary.CatalogueLinkPages(FlicksMarket.all.map(_.host).toSet, Set("letterboxd", "rt"))
-
   private val DataDate = """data-date="(\d{4}-\d{2}-\d{2})"""".r
   // The venue programme page's day-tab container. Rendered on EVERY venue page,
   // including one with nothing on (verified 2026-07-27 across venues both with
@@ -216,7 +209,7 @@ object FlicksClient {
 
   /** The programme page's plan ([[FlicksClient.planSchedule]]) on `day`: its day tabs within the horizon. A page with
    *  none in it and no timetable block either is not a programme page, and fails. */
-  def schedulePlan(html: String, day: LocalDate, cinemaSlug: String): ChunkPlan = {
+  def schedulePlan(html: String, day: LocalDate, cinemaSlug: FlicksCinemaSlug): ChunkPlan = {
     val all   = parseProgrammeDates(html)
     val dates = all.filter(d => !d.isBefore(day) && !d.isAfter(day.plusDays(MaxHorizonDays.toLong)))
     if (dates.isEmpty && !hasTimetable(html))
@@ -235,7 +228,7 @@ object FlicksClient {
    *  Pure + public so a spec feeds it a recorded page directly. */
   def parseProgrammeDates(html: String): Seq[LocalDate] =
     DataDate.findAllMatchIn(html).map(_.group(1)).toSeq
-      .flatMap(s => Try(LocalDate.parse(s)).toOption)
+      .flatMap(s => TimeValue.of(LocalDate.parse(s)))
       .distinct.sortBy(_.toString)
 
   /** Whether the page carries the venue day-tab container — i.e. it really is a
@@ -255,6 +248,6 @@ object FlicksClient {
   // browser User-Agent, so this is the one extra header the endpoint needs.
   private val AjaxHeaders = Map("is-ajax-call" -> "yes")
 
-  def sessionsUrl(market: FlicksMarket, cinemaSlug: String, date: LocalDate): String =
+  def sessionsUrl(market: FlicksMarket, cinemaSlug: FlicksCinemaSlug, date: LocalDate): String =
     s"${market.baseUrl}/cinema/sessions/$cinemaSlug/$date/"
 }

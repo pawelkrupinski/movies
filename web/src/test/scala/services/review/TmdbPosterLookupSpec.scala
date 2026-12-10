@@ -1,5 +1,6 @@
 package services.review
 
+import models.TmdbId
 import clients.tools.FixtureFile
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -14,13 +15,13 @@ class TmdbPosterLookupSpec extends AnyFlatSpec with Matchers {
   "a film's TMDB poster" should "be its poster_path at the size the review cards show, asked of TMDB once" in {
     val fetch  = http
     val lookup = new TmdbPosterLookup(fetch, settings.TmdbApiKey("k"))
-    lookup.poster(4935, Locale.forLanguageTag("pl-PL")) shouldBe Some(HowlsPoster)
-    lookup.poster(4935, Locale.forLanguageTag("pl-PL"))
+    lookup.poster(TmdbId(4935), Locale.forLanguageTag("pl-PL")) shouldBe Some(HowlsPoster)
+    lookup.poster(TmdbId(4935), Locale.forLanguageTag("pl-PL"))
     fetch.calls.map(_._2) shouldBe Seq("https://api.themoviedb.org/3/movie/4935?language=pl-PL&api_key=k")
   }
 
   it should "be none for a film TMDB no longer has" in {
-    lookup.poster(1575247, Locale.UK) shouldBe None
+    lookup.poster(TmdbId(1575247), Locale.UK) shouldBe None
   }
 
   it should "be none while TMDB fails for the moment, and asked again the next time" in {
@@ -28,9 +29,9 @@ class TmdbPosterLookupSpec extends AnyFlatSpec with Matchers {
     val fetch = new clients.tools.ScriptedByUrlHttpFetch(url =>
       if (failing) throw new tools.HttpStatusException(429, "GET", url, None) else HowlsAnswer)
     val lookup = new TmdbPosterLookup(fetch, settings.TmdbApiKey("k"))
-    lookup.poster(4935, Locale.UK) shouldBe None
+    lookup.poster(TmdbId(4935), Locale.UK) shouldBe None
     failing = false
-    lookup.poster(4935, Locale.UK) shouldBe Some(HowlsPoster)
+    lookup.poster(TmdbId(4935), Locale.UK) shouldBe Some(HowlsPoster)
   }
 }
 

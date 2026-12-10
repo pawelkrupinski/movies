@@ -4,6 +4,7 @@ import clients.tools.FakeHttpFetch
 import models.{KinoAgrafka, KinoPodBaranami, OkfIluzja}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.{KinoAgrafkaClient, KinoBulgarskaClient, KinoPodBaranamiClient, OkfIluzjaClient}
 
 import java.time.{LocalDate, LocalDateTime}

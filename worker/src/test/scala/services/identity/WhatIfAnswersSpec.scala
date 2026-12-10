@@ -3,7 +3,7 @@ package services.identity
 import services.tmdb.{InMemoryTmdbDocuments, TmdbKind}
 import tools.SpecPool
 import clients.tools.FixtureFile
-import models.Country
+import models.{Country, TmdbId}
 import org.bson.{BsonDocument, BsonString}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -84,13 +84,13 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     val source  = WhatIfAnswers.live(mirror, scratch(), tools.RoutingHttpFetch.dead("tmdb"), settings.TmdbApiKey("replay"), poland, clock)
     val posters = new services.agreementasks.PosterAnswerStore(new services.tmdb.FamilyAnswerStore(source.docs, clock), clock)
     // film 1: the mirror's cut document is hidden, so the stage asks again, files into the local store and reads that
-    posters.film(1) shouldBe Answer.Unknown
-    posters.fresh(PosterQuestion.Film(1)) shouldBe false
-    posters.file(PosterQuestion.Film(1), (1 to 6).map(h => services.agreementasks.HashedPoster(s"/p$h.jpg", PosterHash(h.toLong))))
-    posters.film(1).answered.get should have size 6
+    posters.film(TmdbId(1)) shouldBe Answer.Unknown
+    posters.fresh(PosterQuestion.Film(TmdbId(1))) shouldBe false
+    posters.file(PosterQuestion.Film(TmdbId(1)), (1 to 6).map(h => services.agreementasks.HashedPoster(s"/p$h.jpg", PosterHash(h.toLong))))
+    posters.film(TmdbId(1)).answered.get should have size 6
     // film 2: fresh to this code, so the mirror's is read even over another side's re-ask in the shared local store
-    posters.file(PosterQuestion.Film(2), (1 to 16).map(h => services.agreementasks.HashedPoster(s"/p$h.jpg", PosterHash(h.toLong))))
-    posters.film(2).answered.get should have size PosterEvidence.FilmPosters.toLong
+    posters.file(PosterQuestion.Film(TmdbId(2)), (1 to 16).map(h => services.agreementasks.HashedPoster(s"/p$h.jpg", PosterHash(h.toLong))))
+    posters.film(TmdbId(2)).answered.get should have size PosterEvidence.FilmPosters.toLong
     mirror.get(TmdbKind.Family, Seq("poster|film|1"))("poster|film|1").getArray("hashes").size shouldBe 4
   }
 
@@ -161,5 +161,37 @@ class WhatIfAnswersSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
     most.get shouldBe 2
     throttled.report() should include ("17 live request(s)")
     throttled.report() should include ("halved 1 time(s)")
+  }
+
+  "a failed live ask" should "be asked again after the breaker's cool-down on an open circuit or a connect timeout, and only then count as failed" in {
+    import WhatIfAnswers.AskRetry
+    val open    = new tools.CircuitOpenException("filmweb.pl", 30000)
+    val connect = new java.net.http.HttpConnectTimeoutException("HTTP connect timed out")
+    AskRetry.waitFor(open, left = 2) shouldBe Some(31000L)
+    AskRetry.waitFor(new RuntimeException("wrapped", connect), left = 1) shouldBe Some(AskRetry.ConnectCoolDownMillis)
+    AskRetry.waitFor(open, left = 0) shouldBe None                                            // retries spent: final
+    AskRetry.waitFor(new tools.CircuitOpenException("h", 10 * 60 * 1000L), left = 2) shouldBe None // an outage, not a blip
+    AskRetry.waitFor(new tools.HttpStatusException(500, "GET", "u", None), left = 2) shouldBe None
+    AskRetry.waitFor(new java.net.ConnectException("refused"), left = 2) shouldBe None
+
+    // a host skipped twice then answering: asked three times, counted as one ask and no failure
+    val paused = new java.util.concurrent.CopyOnWriteArrayList[Long]
+    val tries  = new java.util.concurrent.atomic.AtomicInteger
+    val wire = new tools.HttpFetch {
+      def get(url: String): String = if (tries.incrementAndGet() <= 2) throw open else "{}"
+      def post(url: String, body: String, contentType: String): String = get(url)
+    }
+    val throttled = new Throttled(wire, pause = paused.add(_))
+    throttled.get("https://www.filmweb.pl/x") shouldBe "{}"
+    paused.asScala.toSeq shouldBe Seq(31000L, 31000L)
+    throttled.report() should include ("1 live request(s)")
+    throttled.report() should include ("0 failed")
+    throttled.report() should include ("2 asked again")
+
+    // a host that stays skipped: the ask is failed, once, after its retries -- never passed silently
+    tries.set(-100)
+    a[tools.CircuitOpenException] should be thrownBy throttled.get("https://www.filmweb.pl/y")
+    throttled.report() should include ("2 live request(s)")
+    throttled.report() should include ("1 failed")
   }
 }

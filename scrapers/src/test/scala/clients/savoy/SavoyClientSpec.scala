@@ -1,10 +1,12 @@
 package clients.savoy
 
+import clients.tools.ListedFilms.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.OptionValues
 import clients.tools.FakeHttpFetch
 import models.UkRoster
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.SavoyClient
 
 import java.time.{LocalDate, LocalDateTime}
@@ -67,7 +69,7 @@ class SavoyClientSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   it should "drop performances before today" in {
     val later = scrape(LocalDate.of(2026, 10, 16))
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 10, 17)
+    later.firstDay shouldBe LocalDate.of(2026, 10, 17)
     later.map(_.movie.title) should not contain "The Yellow Tie"
   }
 
@@ -181,7 +183,7 @@ class SavoyBoxOfficeSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   it should "drop performances before today" in {
     val later = scrape(IlkleyBase, UkRoster("IlkleyCinema"), LocalDate.of(2026, 10, 14))
-    later.flatMap(_.showtimes).map(_.dateTime.toLocalDate).min shouldBe LocalDate.of(2026, 10, 14)
+    later.firstDay shouldBe LocalDate.of(2026, 10, 14)
   }
 
   it should "read a time printed before the booking button, the certificate and the subtitled note" in {

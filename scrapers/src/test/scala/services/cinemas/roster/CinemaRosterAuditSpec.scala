@@ -1,7 +1,7 @@
 package services.cinemas.roster
 
 import clients.tools.FakeHttpFetch
-import models.{City, Country}
+import models.{City, CitySlug, Country}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{Json, Reads}
@@ -54,18 +54,18 @@ class CinemaRosterAuditSpec extends AnyFlatSpec with Matchers {
 
   private val polish: Seq[(City, CinemaScraper)] = listed.filter(_._1.country == Country.Poland)
 
-  private def describe(city: String, s: CinemaScraper): String = s"${s.cinema.displayName} ($city)"
+  private def describe(city: CitySlug, s: CinemaScraper): String = s"${s.cinema.displayName} ($city)"
 
   // ── Source identity ────────────────────────────────────────────────────────
 
   "the cinema roster" should "give every scraper an upstream identity" in {
-    val anonymous = placed.collect { case (city, s) if s.sourceKey.isEmpty => describe(city, s) }
+    val anonymous = placed.collect { case (city, s) if s.sourceKey.isEmpty => describe(CitySlug(city), s) }
     withClue(s"scrapers without a sourceKey: ${anonymous.sorted}") { anonymous shouldBe empty }
   }
 
   it should "never wire two venues to the same upstream listing, in any source" in {
     val shared = placed.groupBy(_._2.sourceKey).collect {
-      case (Some(key), wired) if wired.size > 1 => key -> wired.map(describe).sorted
+      case (Some(key), wired) if wired.size > 1 => key -> wired.map((city, s) => describe(CitySlug(city), s)).sorted
     }
     withClue(s"listings wired more than once: $shared") { shared shouldBe empty }
   }
@@ -104,7 +104,7 @@ class CinemaRosterAuditSpec extends AnyFlatSpec with Matchers {
       s.sourceUrl.flatMap { url =>
         val host = Try(Option(URI.create(url).getHost)).toOption.flatten.map(_.toLowerCase(java.util.Locale.ROOT))
         val scheme = Try(URI.create(url).getScheme).toOption
-        Option.when(!scheme.exists(Set("http", "https")) || !host.exists(s.scrapeHosts))(s"${describe(city, s)}: $url")
+        Option.when(!scheme.exists(Set("http", "https")) || !host.exists(s.scrapeHosts))(s"${describe(CitySlug(city), s)}: $url")
       }
     }
     withClue(bad.mkString("\n")) { bad shouldBe empty }
@@ -114,7 +114,7 @@ class CinemaRosterAuditSpec extends AnyFlatSpec with Matchers {
     val bad = placed.flatMap { case (city, s) =>
       s.sourceUrl.flatMap { url =>
         CinemaRosterAuditSpec.IdShapes.collectFirst { case (host, shape) if url.contains(s"//$host/") => shape }
-          .filterNot(_.matches(url)).map(_ => s"${describe(city, s)}: $url")
+          .filterNot(_.matches(url)).map(_ => s"${describe(CitySlug(city), s)}: $url")
       }
     }
     withClue(bad.mkString("\n")) { bad shouldBe empty }
@@ -127,7 +127,7 @@ class CinemaRosterAuditSpec extends AnyFlatSpec with Matchers {
     retired should not be empty
     val stale = placed.collect { case (city, s: Bilety24OrganizerClient) =>
       s.sourceUrl.flatMap(url => Bilety24OrganizerClient.organiserSlug(url).map(_ + "-" + Bilety24OrganizerClient.organiserId(url).getOrElse("")))
-        .filter(retired).map(slug => s"${describe(city, s)}: $slug")
+        .filter(retired).map(slug => s"${describe(CitySlug(city), s)}: $slug")
     }.flatten
     withClue(stale.mkString("\n")) { stale shouldBe empty }
   }
@@ -136,7 +136,7 @@ class CinemaRosterAuditSpec extends AnyFlatSpec with Matchers {
 
   it should "keep the venue table in step with the catalog" in {
     val wired = polish.map { case (city, s) => (s.cinema.toString, city.slug, s.cinema.displayName) }.toSet
-    val table = venueTable.map(v => (v.cinemaObject, v.citySlug, v.displayName)).toSet
+    val table = venueTable.map(v => (v.cinemaObject, CitySlug(v.citySlug), v.displayName)).toSet
     withClue("wired but not in data/pl/venues.json (rebuild it — see data/pl/README.md): ") {
       (wired diff table).toSeq.sorted shouldBe empty
     }

@@ -1,6 +1,6 @@
 package services.movies
 
-import models.StoredMovieRecord
+import models.{StoredMovieRecord, TmdbId}
 
 import tools.SpecClock.given
 
@@ -58,6 +58,6 @@ class StoredMovieRecordIdSpec extends AnyFlatSpec with Matchers {
   "readyToProject" should "be its record's: held back until the TMDB stage concludes" in {
     def row(record: MovieRecord) = StoredMovieRecord("Diuna", Some(2021), record, models.FilmId("diuna|2021"))
     row(MovieRecord()).readyToProject shouldBe false
-    row(MovieRecord(tmdbId = Some(438631))).readyToProject shouldBe true
+    row(MovieRecord(tmdbId = Some(TmdbId(438631)))).readyToProject shouldBe true
   }
 }

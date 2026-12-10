@@ -2,7 +2,7 @@ package services.identity.measures
 
 import java.util.Locale
 
-import models.EmbeddedYear
+import models.{EmbeddedYear, TmdbId}
 import services.identity.measures.IdentityMeasures.{MissingFilm, MissingListing}
 import services.identity.vocabulary.{Hit, PopularityBucket}
 import services.titles.SearchTitles
@@ -135,7 +135,7 @@ object PinnedGateMeasures {
    *  ranked (1-based, best over the queries; `None` when no query returned it) and how many other
    *  films they returned that the listing's title names as closely. `None` when no query was
    *  answered. `search` answers ONE query with its ranked results, `None` when it could not. */
-  def titleSearch(l: MeasuredListing, film: Int, search: String => Option[Seq[Hit]]): Option[models.TitleSearch] = {
+  def titleSearch(l: MeasuredListing, film: TmdbId, search: String => Option[Seq[Hit]]): Option[models.TitleSearch] = {
     val answers = searchQueries(l).flatMap(q => search(q).toSeq)
     Option.when(answers.nonEmpty) {
       val ranked = answers.flatMap(_.zipWithIndex).groupMapReduce(_._1.tmdbId)(h => h)((a, b) => if (a._2 <= b._2) a else b)

@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import models.{KinoMuranow, Kinoteka, Showtime, SourceData, Tmdb, ListingKey}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -12,15 +14,23 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
   private def st(h: Int) = Showtime(LocalDateTime.of(2026, 6, 8, h, 0), Some(s"https://book/$h"))
   private def row(showtimes: Showtime*) = ListedShowtimes(showtimes, None)
 
+  /** One film's screenings in slots A and B. */
+  private def filmInTwoSlots(): InMemoryScreeningsRepository = {
+    val repo = new InMemoryScreeningsRepository()
+    repo.upsertSlot(FilmId("f|2026"), "A␟f", row(st(10)), _root_.tools.SpecClock.PinnedInstant)
+    repo.upsertSlot(FilmId("f|2026"), "B␟f", row(st(11)), _root_.tools.SpecClock.PinnedInstant)
+    repo
+  }
+
   "upsertSlot" should "add a slot's showtimes, grouped per film and slot key" in {
-    val repo = new InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)
-    repo.upsertSlot("wonka|2026", "Kino Muranów␟wonka", row(st(18), st(20)))
-    repo.upsertSlot("wonka|2026", "Kinoteka␟wonka",     row(st(19)))
-    repo.findForFilm("wonka|2026") shouldBe Map(
+    val repo = new InMemoryScreeningsRepository()
+    repo.upsertSlot(FilmId("wonka|2026"), "Kino Muranów␟wonka", row(st(18), st(20)), _root_.tools.SpecClock.PinnedInstant)
+    repo.upsertSlot(FilmId("wonka|2026"), "Kinoteka␟wonka",     row(st(19)), _root_.tools.SpecClock.PinnedInstant)
+    repo.findForFilm(FilmId("wonka|2026")) shouldBe Map(
       "Kino Muranów␟wonka" -> Seq(st(18), st(20)),
       "Kinoteka␟wonka"     -> Seq(st(19)))
-    repo.findForFilm("absent|2026") shouldBe empty
-    repo.findAll().keySet shouldBe Set("wonka|2026")
+    repo.findForFilm(FilmId("absent|2026")) shouldBe empty
+    repo.findAll().keySet shouldBe Set(FilmId("wonka|2026"))
   }
 
   // THE RULE THE WHOLE-FILM WRITE RESTS ON. `replaceFilm` is film-wide but its callers'
@@ -31,17 +41,17 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
   // 298 rows redundant on prod DE (2026-09-04), and the widest US film carries 3,327.
   "changedRows" should "name only the rows whose value moved, or that are not stored yet" in {
     val stored = Map("A␟f" -> row(st(10)), "B␟f" -> row(st(11)))
-    ScreeningsSplit.changedSlots(stored, readComplete = true,
+    ScreeningsSplit.changedSlots(stored, read = FilmRowsRead.Seen,
       Map("A␟f" -> row(st(10)), "B␟f" -> row(st(11)))) shouldBe empty          // nothing moved
-    ScreeningsSplit.changedSlots(stored, readComplete = true,
+    ScreeningsSplit.changedSlots(stored, read = FilmRowsRead.Seen,
       Map("A␟f" -> row(st(10)), "B␟f" -> row(st(12)))) shouldBe
         Map("B␟f" -> row(st(12)))                                              // one venue moved
-    ScreeningsSplit.changedSlots(stored, readComplete = true,
+    ScreeningsSplit.changedSlots(stored, read = FilmRowsRead.Seen,
       Map("A␟f" -> row(st(10)), "C␟f" -> row(st(13)))) shouldBe
         Map("C␟f" -> row(st(13)))                                              // a new venue is a change
     // Order matters inside a slot: two showtimes swapped is a different listing, not a
     // no-op, and `Seq` equality is what says so.
-    ScreeningsSplit.changedSlots(Map("A␟f" -> row(st(10), st(11))), readComplete = true,
+    ScreeningsSplit.changedSlots(Map("A␟f" -> row(st(10), st(11))), read = FilmRowsRead.Seen,
       Map("A␟f" -> row(st(11), st(10)))) shouldBe Map("A␟f" -> row(st(11), st(10)))
   }
 
@@ -51,15 +61,15 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
     val listing = ListingKey.Published("Kino Muranów", "Belle", Some(2013), Nil)
     val stored  = Map("A␟f" -> ListedShowtimes(Seq(st(10)), Some(listing)))
     val moved   = Map("A␟f" -> ListedShowtimes(Seq(st(10)), Some(listing.copy(year = Some(2021)))))
-    ScreeningsSplit.changedSlots(stored, readComplete = true, moved) shouldBe moved
+    ScreeningsSplit.changedSlots(stored, read = FilmRowsRead.Seen, moved) shouldBe moved
     // …and a legacy row, stored before the key existed, takes it on its next write.
-    ScreeningsSplit.changedSlots(Map("A␟f" -> row(st(10))), readComplete = true, stored) shouldBe stored
+    ScreeningsSplit.changedSlots(Map("A␟f" -> row(st(10))), read = FilmRowsRead.Seen, stored) shouldBe stored
   }
 
   it should "write EVERYTHING when the read that would have compared them failed" in {
     // A read that did not see the film cannot say which rows are unchanged. Writing a row
     // that did not need it is the harmless direction; skipping one that did is not.
-    ScreeningsSplit.changedSlots(Map.empty, readComplete = false,
+    ScreeningsSplit.changedSlots(Map.empty, read = FilmRowsRead.Unseen,
       Map("A␟f" -> row(st(10)))) shouldBe Map("A␟f" -> row(st(10)))
   }
 
@@ -67,53 +77,49 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
     // `movie_slots` rewrote every row of a film for one venue's change exactly as `screenings`
     // did — same shape, bigger documents. It is the same predicate, so it is proved once.
     val slot = SourceData(title = Some("Wonka"))
-    SlotKeyed.changedRows(Map("A␟f" -> slot), readComplete = true, Map("A␟f" -> slot)) shouldBe empty
-    SlotKeyed.changedRows(Map("A␟f" -> slot), readComplete = true,
+    SlotKeyed.changedRows(Map("A␟f" -> slot), read = FilmRowsRead.Seen, Map("A␟f" -> slot)) shouldBe empty
+    SlotKeyed.changedRows(Map("A␟f" -> slot), read = FilmRowsRead.Seen,
       Map("A␟f" -> slot.copy(title = Some("Wonka 2")))) shouldBe Map("A␟f" -> slot.copy(title = Some("Wonka 2")))
   }
 
   "replaceFilm" should "set a film's screenings to exactly the given slots (deleting the rest)" in {
-    val repo = new InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)
-    repo.upsertSlot("f|2026", "A␟f", row(st(10)))
-    repo.upsertSlot("f|2026", "B␟f", row(st(11)))
-    repo.replaceFilm("f|2026", Map("B␟f" -> row(st(12)))) // A dropped, B updated
-    repo.findForFilm("f|2026") shouldBe Map("B␟f" -> Seq(st(12)))
-    repo.replaceFilm("f|2026", Map.empty)                // empties → film gone
-    repo.findForFilm("f|2026") shouldBe empty
+    val repo = filmInTwoSlots()
+    repo.replaceFilm(FilmId("f|2026"), Map("B␟f" -> row(st(12))), _root_.tools.SpecClock.PinnedInstant) // A dropped, B updated
+    repo.findForFilm(FilmId("f|2026")) shouldBe Map("B␟f" -> Seq(st(12)))
+    repo.replaceFilm(FilmId("f|2026"), Map.empty, _root_.tools.SpecClock.PinnedInstant)                // empties → film gone
+    repo.findForFilm(FilmId("f|2026")) shouldBe empty
     repo.findAll() shouldBe empty
   }
 
   "deleteSlot / deleteFilm" should "remove one slot or the whole film" in {
-    val repo = new InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)
-    repo.upsertSlot("f|2026", "A␟f", row(st(10)))
-    repo.upsertSlot("f|2026", "B␟f", row(st(11)))
-    repo.deleteSlot("f|2026", "A␟f")
-    repo.findForFilm("f|2026") shouldBe Map("B␟f" -> Seq(st(11)))
-    repo.deleteFilm("f|2026")
-    repo.findForFilm("f|2026") shouldBe empty
+    val repo = filmInTwoSlots()
+    repo.deleteSlot(FilmId("f|2026"), "A␟f")
+    repo.findForFilm(FilmId("f|2026")) shouldBe Map("B␟f" -> Seq(st(11)))
+    repo.deleteFilm(FilmId("f|2026"))
+    repo.findForFilm(FilmId("f|2026")) shouldBe empty
   }
 
   "watch" should "ring on a genuine change, NOT on a no-op write, and stop after close" in {
-    val repo  = new InMemoryScreeningsRepository(_root_.tools.SpecClock.Pinned)
+    val repo  = new InMemoryScreeningsRepository()
     val rings = new AtomicInteger(0)
-    val lastFilm = new java.util.concurrent.atomic.AtomicReference[String]("")
+    val lastFilm = new java.util.concurrent.atomic.AtomicReference[FilmId](FilmId(""))
     val handle = repo.watchApplied((filmId, applied) => { rings.incrementAndGet(); lastFilm.set(filmId); applied() }).get
 
-    repo.upsertSlot("f|2026", "A␟f", row(st(10)))
+    repo.upsertSlot(FilmId("f|2026"), "A␟f", row(st(10)), _root_.tools.SpecClock.PinnedInstant)
     rings.get()    shouldBe 1
-    lastFilm.get() shouldBe "f|2026"
+    lastFilm.get() shouldBe FilmId("f|2026")
 
-    repo.upsertSlot("f|2026", "A␟f", row(st(10))) // identical → no-op, must not ring
+    repo.upsertSlot(FilmId("f|2026"), "A␟f", row(st(10)), _root_.tools.SpecClock.PinnedInstant) // identical → no-op, must not ring
     rings.get() shouldBe 1
 
-    repo.upsertSlot("f|2026", "A␟f", row(st(10), st(12))) // changed → rings
+    repo.upsertSlot(FilmId("f|2026"), "A␟f", row(st(10), st(12)), _root_.tools.SpecClock.PinnedInstant) // changed → rings
     rings.get() shouldBe 2
 
-    repo.deleteSlot("f|2026", "absent") // nothing to delete → no ring
+    repo.deleteSlot(FilmId("f|2026"), "absent") // nothing to delete → no ring
     rings.get() shouldBe 2
 
     handle.close()
-    repo.upsertSlot("f|2026", "B␟f", row(st(13))) // unsubscribed → no more rings
+    repo.upsertSlot(FilmId("f|2026"), "B␟f", row(st(13)), _root_.tools.SpecClock.PinnedInstant) // unsubscribed → no more rings
     rings.get() shouldBe 2
   }
 
@@ -161,7 +167,7 @@ class InMemoryScreeningsRepositorySpec extends AnyFlatSpec with Matchers {
   // must still clear exactly that film (and nothing else) the way the old loop did.
   "staleSlotsFilter" should "scope to the one film and match every slot the write no longer names" in {
     def clauses(filmId: String, keep: Set[String]) =
-      SlotKeyed.staleSlotsFilter(filmId, keep)
+      SlotKeyed.staleSlotsFilter(FilmId(filmId), keep)
         .toBsonDocument(classOf[org.bson.BsonDocument], com.mongodb.MongoClientSettings.getDefaultCodecRegistry)
         .getArray("$and")
 

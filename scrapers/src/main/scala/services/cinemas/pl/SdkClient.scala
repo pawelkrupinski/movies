@@ -46,7 +46,7 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
       Showtime(item.dateTime, page.flatMap(booking), page.flatMap(room), Nil)
     }
     SlotsToMovies.fold(items, _.title, showtimeOf, order = SlotsToMovies.MovieOrder.asGrouped) { (title, group, showtimes) =>
-      val primary = group.head
+      val primary = group.first
       val d       = details.getOrElse(primary.detailUrl, None)
       CinemaMovie(
         movie     = Movie(title = title, runtimeMinutes = d.flatMap(metaLi(_, "czas trwania").flatMap(intIn)),
@@ -70,7 +70,7 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
   /** Does another listing page follow `pages`: the last one was full, and the next one's offset is within the
    *  listing's first 200 items. */
   private def moreItems(pages: Seq[Seq[Item]]): Boolean =
-    pages.last.size >= PageSize && pages.size * PageSize <= MaxStart
+    pages.lastOption.exists(_.size >= PageSize) && pages.size * PageSize <= MaxStart
 
   private def parseListPage(html: String): Seq[Item] =
     for {
@@ -91,7 +91,7 @@ class SdkClient(http: HttpFetch) extends SingleSiteScraper {
     Option(document.selectFirst("a[href*=biletyna]")).map(_.attr("href")).filter(_.nonEmpty)
 
   private def room(document: org.jsoup.nodes.Document): Option[String] =
-    document.select("dl.event-details dd").asScala.find(_.selectFirst("span.text-muted") != null)
+    document.select("dl.event-details dd").asScala.find(element => Option(element.selectFirst("span.text-muted")).isDefined)
       .flatMap(d => Option(d.selectFirst("span.text-muted"))).map(_.text.trim).filter(_.nonEmpty)
 
   private def metaLi(document: org.jsoup.nodes.Document, label: String): Option[String] =

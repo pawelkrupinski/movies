@@ -38,7 +38,7 @@ final class ReadVenuePageHandler(enrichersByGroup: Map[String, DetailEnricher], 
           HandlerOutcome.Done
         }
       case _ =>
-        logger.warn(s"No detail enricher or page for task ${task.dedupKey}; dropping.")
+        logger.error(s"No detail enricher or page for task ${task.dedupKey}; dropping.")
         HandlerOutcome.Done
     }
   }

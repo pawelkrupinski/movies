@@ -5,8 +5,9 @@ import tools.SpecTimeouts
 import models.KinoDiana
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.common.{ListingLedger, ListingPages}
-import services.cinemas.pl.FilmwebShowtimesClient
+import services.cinemas.UnreadLedger.unreadLedger
+import services.cinemas.common.ListingPages
+import services.cinemas.pl.{FilmwebCinemaId, FilmwebShowtimesClient}
 
 import scala.util.{Failure, Success}
 
@@ -20,7 +21,6 @@ import scala.util.{Failure, Success}
  */
 class ListingOutageSpec extends AnyFlatSpec with Matchers {
   // Its walks' page outcomes are read by no one here: what they return or throw is the case.
-  private given ListingLedger = ListingLedger.Unread
 
   // A source that HANGS is as down as one that 503s: the programme page times out,
   // so it reports nothing at all — and "nothing reported" must not read as
@@ -30,7 +30,7 @@ class ListingOutageSpec extends AnyFlatSpec with Matchers {
     val release = new java.util.concurrent.CountDownLatch(1)
     val hanging = new clients.tools.AnyMethodByUrlHttpFetch(_ =>
       { release.await(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); "[]" })
-    val client = new FilmwebShowtimesClient(hanging, 2352, KinoDiana,
+    val client = new FilmwebShowtimesClient(hanging, FilmwebCinemaId(2352), KinoDiana,
       pageTimeout = scala.concurrent.duration.DurationInt(50).millis)
     try a[java.util.concurrent.TimeoutException] should be thrownBy client.fetch()
     finally release.countDown()

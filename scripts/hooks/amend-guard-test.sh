@@ -20,6 +20,7 @@ scratch_repo "$repo" -b main
 scratch_git "$repo" remote add origin "$origin"
 mkdir -p "$repo/scripts/hooks"
 cp "$REPO_ROOT/scripts/hooks/amend-guard" "$REPO_ROOT/scripts/hooks/pre-commit" "$repo/scripts/hooks/"
+mkdir -p "$repo/scripts/lib/processes" && cp "$REPO_ROOT/scripts/lib/processes/machine.py" "$repo/scripts/lib/processes/" # the hook's one import
 printf 'scripts/\nqueue.txt\n' >> "$repo/.git/info/exclude"
 scratch_git "$repo" config core.hooksPath scripts/hooks
 echo a > "$repo/a.txt"; scratch_git "$repo" add -A; scratch_git "$repo" commit -qm base
@@ -53,13 +54,16 @@ check "KINOWO_ALLOW_AMEND=1 amends on purpose" "on purpose" "$(subject)"
 echo c >> "$repo/a.txt"; scratch_git "$repo" commit -qam "a plain commit while queued"
 check "a plain commit is never refused" "a plain commit while queued" "$(subject)"
 
-# cost of a plain commit with the hook against without it
-timed() { local s e; s=$(python3 -c 'import time;print(time.time())'); for i in 1 2 3 4 5 6 7 8 9 10; do
-  echo "$i" >> "$repo/a.txt"; scratch_git "$repo" commit -qam "t$i"; done; e=$(python3 -c 'import time;print(time.time())')
-  python3 -c "print(int(($e-$s)*100))"; }
-with="$(timed)"; scratch_git "$repo" config core.hooksPath /dev/null; without="$(timed)"
-echo "  10 plain commits: ${with}0 ms with the hook, ${without}0 ms without"
-check "10 plain commits cost under 1 s more with the hook" 1 "$([ $((with - without)) -lt 100 ] && echo 1 || echo 0)"
+# THE COST of a plain commit, with the hook against without it: CPU time, the commits' and every process they start. Wall time
+# read the host's load, not the hook (Tool self-tests #1005: 1390 ms against 200 beside seven other tests on a busy runner, the
+# whole of this test 2 s on a quiet one). What CPU time cannot see is a wait, and agentctl is the hook's one slow call: never asked.
+ten_commits() { local i; for i in 1 2 3 4 5 6 7 8 9 10; do echo "$i" >> "$repo/a.txt"; scratch_git "$repo" commit -qam "t$i"; done; }
+cpu_ms() { local TIMEFORMAT='%3U %3S'; { time ten_commits > /dev/null 2>&1; } 2>&1 | tr -d ',.' | awk '{ print $1 + $2 }'; }
+printf '#!/bin/sh\necho asked >> "%s/asked.txt"\n' "$testroot" > "$testroot/agentctl"
+with="$(cpu_ms)"; scratch_git "$repo" config core.hooksPath /dev/null; without="$(cpu_ms)"
+echo "  10 plain commits: ${with} ms of CPU with the hook, ${without} ms without"
+check "10 plain commits cost under 1 s of CPU more with the hook" 1 "$([ $((with - without)) -lt 1000 ] && echo 1 || echo 0)"
+check "...and ask the landing queue nothing" no "$([ -e "$testroot/asked.txt" ] && echo yes || echo no)"
 
 if [ "$fails" -ne 0 ]; then echo "amend-guard: $fails failed"; exit 1; fi
 echo "amend-guard: all checks passed"

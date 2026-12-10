@@ -5,7 +5,8 @@ import models.UkRoster
 import org.scalatest.{LoneElement, OptionValues}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.cinemas.common.{DetailEnricher, GatsbyBoxOfficeParser}
+import services.cinemas.UnreadLedger.unreadLedger
+import services.cinemas.common.{DetailEnricher, GatsbyBoxOfficeParser, SiteFilmId}
 import services.cinemas.uk.CineworldClient
 import tools.HttpFetch
 
@@ -125,11 +126,11 @@ class CineworldClientSpec extends AnyFlatSpec with Matchers with OptionValues wi
   // ── the details, as the listing reads the recorded `movies?ids=` answers ──
 
   "the film details" should "read a different film's certificate off the same endpoint shape" in {
-    GatsbyBoxOfficeParser.parseDetails(movies("34193"))("34193").certificate.value shouldBe "15"
+    GatsbyBoxOfficeParser.parseDetails(movies("34193"))(SiteFilmId("34193")).certificate.value shouldBe "15"
   }
 
   it should "leave certificate and runtime unset for a film the platform hasn't rated or timed yet" in {
-    val detail = GatsbyBoxOfficeParser.parseDetails(movies("1000050581"))("1000050581")
+    val detail = GatsbyBoxOfficeParser.parseDetails(movies("1000050581"))(SiteFilmId("1000050581"))
     detail.certificate shouldBe None
     detail.runtimeMinutes shouldBe None
   }

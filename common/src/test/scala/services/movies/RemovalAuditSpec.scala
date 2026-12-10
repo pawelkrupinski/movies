@@ -1,5 +1,7 @@
 package services.movies
 
+import models.FilmId
+
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.classic.{Level, Logger => LogbackLogger}
 import ch.qos.logback.core.AppenderBase
@@ -101,37 +103,15 @@ class RemovalAuditSpec extends AnyFlatSpec with Matchers {
     capture(RemovalAudit.filmsRemoved("unscreened-cleanup", Nil, "no-current-screenings")) shouldBe empty
   }
 
-  "RemovalAudit.scrapePruned" should "log INFO when it dropped slots and stay silent otherwise" in {
-    capture(RemovalAudit.scrapePruned("Multikino Rybnik", films = 0, slots = 0, Nil, "scrape-prune")) shouldBe empty
-    val events = capture(RemovalAudit.scrapePruned("Multikino Rybnik", films = 3, slots = 5,
-      Seq("A (2026)", "B (2026)"), "scrape-prune"))
-    events.map(_.getLevel) shouldBe Seq(Level.INFO)
-    val msg = events.head.getFormattedMessage
-    msg should include ("Multikino Rybnik")
-    msg should include ("5 slot(s)")
-    msg should include ("3 film(s)")
-  }
-
-  "RemovalAudit.scrapePruneSkipped" should "log the guard decision at INFO" in {
-    val events = capture(RemovalAudit.scrapePruneSkipped("Multikino Kraków", batchFilms = 3, knownSlots = 45,
-      consecutive = 1, "partial-scrape-guard"))
-    events.map(_.getLevel) shouldBe Seq(Level.INFO)
-    val msg = events.head.getFormattedMessage
-    msg should include ("SKIPPED")
-    msg should include ("Multikino Kraków")
-    msg should include ("known=45")
-    msg should include ("consecutive=1")
-  }
-
   "RemovalAudit.screeningsCleared" should "log INFO for a whole-film clear and DEBUG for a partial trim" in {
-    capture(RemovalAudit.screeningsCleared("screenings.replaceFilm", "odyseja|2026", 4, whole = true, "stale-slot-prune"))
+    capture(RemovalAudit.screeningsCleared("screenings.replaceFilm", FilmId("odyseja|2026"), 4, remaining = 0, "stale-slot-prune"))
       .map(_.getLevel) shouldBe Seq(Level.INFO)
-    capture(RemovalAudit.screeningsCleared("screenings.replaceFilm", "odyseja|2026", 1, whole = false, "stale-slot-prune"))
+    capture(RemovalAudit.screeningsCleared("screenings.replaceFilm", FilmId("odyseja|2026"), 1, remaining = 3, "stale-slot-prune"))
       .map(_.getLevel) shouldBe Seq(Level.DEBUG)
   }
 
   "RemovalAudit.slotRemoved" should "log routine single-slot churn at DEBUG" in {
-    capture(RemovalAudit.slotRemoved("screenings.deleteSlot", "odyseja|2026", "Kino Hel␟odyseja", "slot-deleted"))
+    capture(RemovalAudit.slotRemoved("screenings.deleteSlot", FilmId("odyseja|2026"), "Kino Hel␟odyseja", "slot-deleted"))
       .map(_.getLevel) shouldBe Seq(Level.DEBUG)
   }
 }

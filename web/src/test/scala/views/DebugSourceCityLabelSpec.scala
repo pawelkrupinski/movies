@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.time.LocalDateTime
-import models.{Helios, HeliosKonin, MovieRecord, Showtime, Source, SourceData}
+import models.{Helios, HeliosKonin, ImdbId, MovieRecord, Showtime, Source, SourceData}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
 /**
@@ -20,7 +20,7 @@ class DebugSourceCityLabelSpec extends AnyFlatSpec with Matchers {
 
   private def recordFrom(cinema: models.Cinema): MovieRecord =
     MovieRecord(
-      imdbId = Some("tt0000001"),
+      imdbId = Some(ImdbId("tt0000001")),
       data = Map[Source, SourceData](
         cinema -> SourceData(
           title     = Some("My Film"),

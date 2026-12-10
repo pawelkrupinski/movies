@@ -1,6 +1,6 @@
 package services.tasks
 
-import models.CacheKey
+import models.{CacheKey, TmdbId}
 import services.cadence.RatingCadenceStore
 import services.freshness.FreshnessKind
 
@@ -24,18 +24,26 @@ object RatingTasks {
    *  re-key instead of being orphaned and re-queued across all four sources — the
    *  corpus-wide rating surge that exhausted the worker's CPU credit after a merge
    *  wave. Falls back to the title key for a rare eligible row without a tmdbId. */
-  def dedupKey(kind: FreshnessKind, key: CacheKey, tmdbId: Option[Int]): String =
-    tmdbId.fold(dedupKey(kind, key))(services.attempts.RatingKeys.tmdbKey(kind, _))
+  def dedupKey(kind: FreshnessKind, key: CacheKey, tmdbId: Option[TmdbId]): String =
+    tmdbId.fold(dedupKey(kind, key))(kind.tmdbKey)
 
   /** Record in `attempts`, under the rating task's `key`, what one refresh attempt `attempted` at `at`, taking
    *  `durationMs`, came to: the value it (re)set, none, or its failure. */
   def recordAttempt(attempts: services.attempts.EnrichmentAttemptStore, key: String, at: java.time.Instant, durationMs: Long,
                     attempted: scala.util.Try[Option[String]]): Unit =
-    attempts.record(key, models.EnrichmentAttempt(at = at, durationMs = durationMs, outcome = attempted match {
-      case scala.util.Success(Some(value)) => models.AttemptOutcome.Changed(value)
-      case scala.util.Success(None)        => models.AttemptOutcome.Unchanged
-      case scala.util.Failure(exception)   => models.AttemptOutcome.failed(exception)
-    }))
+    attempts.record(key, models.EnrichmentAttempt(at = at, durationMs = durationMs, outcome = outcomeOf(attempted)))
+
+  /** What one refresh attempt came to: the value it (re)set, none, or its failure. */
+  def outcomeOf(attempted: scala.util.Try[Option[String]]): models.AttemptOutcome = attempted match {
+    case scala.util.Success(Some(value)) => models.AttemptOutcome.Changed(value)
+    case scala.util.Success(None)        => models.AttemptOutcome.Unchanged
+    case scala.util.Failure(exception)   => models.AttemptOutcome.failed(exception)
+  }
+
+  /** The title the IMDb-id lookup queries with: the row's stable searchTitle, else its TMDB original title, else the api-query
+   *  form of the clean title. */
+  def searchTitleOf(key: CacheKey, record: models.MovieRecord, normalizer: services.titles.TitleNormalizer): String =
+    record.searchTitle.orElse(record.originalTitle).getOrElse(normalizer.searchQuery(key.cleanTitle))
 
   def payload(key: CacheKey): Map[String, String] =
     Map(TitleKey -> key.cleanTitle, YearKey -> key.year.map(_.toString).getOrElse(""))
@@ -44,7 +52,7 @@ object RatingTasks {
    *  (see `MovieService.publishTmdbOutcome`). tmdbId-keyed so the rating handler
    *  can correlate it with its own tmdbId-keyed rating dedup key without touching
    *  the cache — both sides derive the same `tmdb|tmdb:<id>` string. */
-  def tmdbResolvedAtKey(tmdbId: Int): String = s"${FreshnessKind.TmdbResolve.label}|tmdb:$tmdbId"
+  def tmdbResolvedAtKey(tmdbId: TmdbId): String = s"${FreshnessKind.TmdbResolve.label}|tmdb:$tmdbId"
 
   /** The `tmdbResolvedAtKey` matching a rating task's dedup key — `Some` only when
    *  the rating task is tmdbId-keyed (`<site>|tmdb:<id>`). A legacy title-keyed
@@ -63,7 +71,7 @@ object RatingTasks {
  *  `private[services]` [[models.CacheKey]] — it wires the recorder by
  *  value instead. */
 object BulkCadenceRecorder {
-  def apply(cadence: RatingCadenceStore, kind: FreshnessKind, clock: java.time.Clock): (CacheKey, Option[Int], Option[String]) => Unit =
+  def apply(cadence: RatingCadenceStore, kind: FreshnessKind, clock: java.time.Clock): (CacheKey, Option[TmdbId], Option[String]) => Unit =
     (key, tmdbId, value) => cadence.record(RatingTasks.dedupKey(kind, key, tmdbId), value, clock.instant())
 }
 

@@ -20,7 +20,8 @@ this checkout's kept sbt server (scripts/sbt-warm).
                                       fanouts.tsv (every class's held fan-out), collaborators.tsv (every type's
                                       verdict: data, or collaborator and why -- only a collaborator counts) and
                                       logic.tsv (every type's non-trivial methods and decisions: the data-logic cut's
-                                      distribution) in DIR
+                                      distribution) and datauses.tsv (every collaborator class's data types, what a
+                                      datafanout row counts) in DIR
                                       (default: a temporary directory; a relative DIR is under the checkout)
   scripts/coupling-report --check-split <X> <piece>... [--base REV]
                                       whether the ratchet would accept the WORKING TREE's split of frozen class X
@@ -64,7 +65,7 @@ import tool_process  # noqa: E402
 TOOL = "coupling-report"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RATCHET = os.path.join(ROOT, "scripts", "ci", "coupling_ratchet.py")
-REPORT_FILES = ("rows.tsv", "report.md", "edges.tsv", "fanouts.tsv", "collaborators.tsv", "logic.tsv")
+REPORT_FILES = ("rows.tsv", "report.md", "edges.tsv", "fanouts.tsv", "collaborators.tsv", "logic.tsv", "datauses.tsv")
 
 
 class Usage(Exception):

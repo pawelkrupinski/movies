@@ -2,12 +2,10 @@ package integration
 
 import services.identity._
 import services.identity.measures.{Listing, Resolution}
-import services.lookupfill.TmdbIdentityLookups
 import models.ListingKey
 import tools._
 
 import java.nio.file.{Files, Path}
-import scala.util.Try
 
 /**
  * Does a recording decide the same read LEAN, as prod's identity model reads it ([[ModelRead]]), as read WHOLE? The
@@ -50,7 +48,7 @@ object LeanWholeGuard {
   def reads(resolution: Resolution, listings: Seq[Listing]): Map[ListingKey, Read] = listings.map { l =>
     val d = resolution.decisionOf(l.key)
     val refused = d.trace.nodes.get(l.key).toSeq.flatMap(_.refusals).map(r => s"refused:${r.rule}")
-    l.key -> Read(d.film, (d.trace.rulesOf(l.key) ++ refused).toSet)
+    l.key -> Read(d.film.map(_.value), (d.trace.rulesOf(l.key).map(_.value) ++ refused).toSet)
   }.toMap
 
   /** Every listing whose two reads differ, in key order. */
@@ -82,12 +80,8 @@ object LeanWholeGuard {
     val arguments = commandLine.parseOrExit(args)
     val read      = CorpusArgs.of(arguments, "LeanWholeGuard")
     import read.{configuration, target, root, out}
-    val storages  = new tools.Collected[ConvergenceStorage]
     var moved     = 0
-    val failed    = try read.corpora.filterNot { c =>
-      Try(moved += compare(configuration, target, root, c, out, storages)).fold({ e =>
-        System.err.println(s"[${c.label}] FAILED: $e"); e.printStackTrace(); false }, _ => true)
-    } finally storages.foreach(s => Try(s.close()))
+    val failed    = eachCorpus(read.corpora)((c, storages) => moved += compare(configuration, target, root, c, out, storages))
     if (read.missing.nonEmpty || failed.nonEmpty) sys.exit(1)
     if (arguments.flag("strict") && moved > 0) sys.exit(1)
   }
@@ -96,8 +90,7 @@ object LeanWholeGuard {
   private def compare(configuration: settings.ProcessConfiguration, target: IntegrationMongoTarget, root: settings.FixtureRoot, c: Corpus, dir: Path,
                       storages: tools.Collected[ConvergenceStorage]): Int = {
     val w       = wiring(target, c, storages, root, configuration.env)
-    val lookups = new Memo(new TmdbIdentityLookups(new clients.HttpTmdbClient(c.fetch, apiKey = Some(settings.TmdbApiKey(StubTmdbKey)),
-      language = c.country.language), new services.enrichment.ImdbClient(c.fetch), w.identityPageReaders, c.gaps))
+    val lookups = memoLookupsOf(c, w)
     def resolved(listings: Seq[Listing]) = reads(IdentityResolver.resolve(listings, lookups, c.normalizer, ResolveInputs.Unpinned), listings)
     val lean  = ModelRead.corpus(w.archivedListings, c.normalizer)
     val found = differences(resolved(lean), resolved(ModelRead.whole(w.archivedListings, c.normalizer)))

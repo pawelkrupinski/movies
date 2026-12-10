@@ -15,6 +15,9 @@ from typing import Dict, Optional
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from harness import cli_harness  # noqa: E402
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from land_precheck import TreeState, tree_verdict  # noqa: E402
+
 TOOL = cli_harness.tool_path("scripts/land_precheck.py", "scripts/land-precheck")
 # The stub hook: its plan modes answer, its checks record what they were asked and fail on $HOOK_FAIL
 HOOK = r'''#!/usr/bin/env bash
@@ -28,21 +31,23 @@ echo "hook $* only=$PREPUSH_ONLY asked=${PREPUSH_AFTER_LANDING:-} reuse=${PREPUS
 [ -z "${GATES_FAIL:-}" ] || [ "${PREPUSH_ONLY%% *}" != pyquality ] || { echo "py quality: a new function past cognitive 10" >&2; exit 1; }
 [ -z "${GATES_SLOW:-}" ] || [ "${PREPUSH_ONLY%% *}" != pyquality ] || sleep 30
 [ -z "${RATCHET_FAIL:-}" ] || [ -z "${PREPUSH_RATCHETS_ONLY:-}" ] || { echo "coupling: a package cycle edge" >&2; exit 1; }
+[ -z "${RATCHET_HEADING:-}" ] || [ -z "${PREPUSH_RATCHETS_ONLY:-}" ] || { printf '\033[36m▸ pre-push\033[0m the red gate is not judged\n    WARN frozen-rows: 1 row\n    coupling: within x.tsv (1 rows)\nCOMPLEXITY GREW past c.tsv:\n  - cyclomatic a/B.scala:B.run: 11, past the limit 10\n! pre-push sbt FAILED (3s)\n' >&2; exit 1; }
 [ -z "${RATCHET_SLOW:-}" ] || [ -z "${PREPUSH_RATCHETS_ONLY:-}" ] || sleep 30
 [ -z "${HOOK_FAIL:-}" ] || [ -n "${PREPUSH_RATCHETS_ONLY:-}" ] || { echo "driftguards: abc123: Drift-Slice missing" >&2; exit 1; }
 '''
 # The stub sbt-warm: records its command and its governor class; a lint run (testOnly) fails on $SBT_FAIL with
-# $SBT_OUT, a compile on $COMPILE_FAIL with $COMPILE_OUT
+# $SBT_OUT, a compile on $COMPILE_FAIL with $COMPILE_OUT; each appends to the file $SBT_REWRITE / $COMPILE_REWRITE names
 SBT_WARM = r'''#!/usr/bin/env bash
 echo "sbt-warm $*" >> "$STUB_LOG"
 echo "class=${KINOWO_GOV_CLASS:-}" >> "$STUB_LOG"
 case "$*" in
-    *testOnly*) [ -z "${SBT_OUT:-}" ] || echo "$SBT_OUT"; [ -z "${SBT_FAIL:-}" ] ;;
-    *) [ -z "${COMPILE_OUT:-}" ] || echo "$COMPILE_OUT"; [ -z "${COMPILE_FAIL:-}" ] ;;
+    *testOnly*) [ -z "${SBT_REWRITE:-}" ] || echo rewritten >> "$SBT_REWRITE"; [ -z "${SBT_OUT:-}" ] || echo "$SBT_OUT"; [ -z "${SBT_FAIL:-}" ] ;;
+    *) [ -z "${COMPILE_REWRITE:-}" ] || echo rewritten >> "$COMPILE_REWRITE"; [ -z "${COMPILE_OUT:-}" ] || echo "$COMPILE_OUT"; [ -z "${COMPILE_FAIL:-}" ] ;;
 esac
 '''
 RUN_SCRIPT_TESTS = r'''#!/usr/bin/env bash
 echo "run-script-tests $*" >> "$STUB_LOG"
+case "$*" in *--list*) for i in $(seq 1 "${LIST_COUNT:-2}"); do printf 'scripts/t%s-test.sh\t-\t\n' "$i"; done; exit 0 ;; esac
 [ -z "${SCRIPTTESTS_FAIL:-}" ] || { echo "FAIL 3s scripts/x-test.sh"; exit 1; }
 '''
 # infra/bin/fetch-gitops: records the call and where it puts the manifests, fails on $GITOPS_FAIL
@@ -251,6 +256,33 @@ class LandPrecheckTest(cli_harness.ToolCase):
         self.assertEqual(1, self.count("precheck lints FAIL"))
         self.assertRegex(done.stdout.splitlines()[-1], r"^PRECHECK FAIL: lints \([0-9]+ s\)$")
 
+    def test_a_check_that_rewrites_a_tracked_file_fails_the_precheck_naming_it(self) -> None:
+        done = self.precheck(SBT_REWRITE="notes.md")
+        self.assertEqual(1, done.code, done.output)
+        self.assertEqual(1, self.count("precheck tree FAIL"), done.output)
+        self.assertIn("notes.md", done.output)
+        self.assertRegex(done.stdout.splitlines()[-1], r"^PRECHECK FAIL: tree \([0-9]+ s\)$")
+
+    def test_checks_that_leave_the_tree_alone_pass_the_tree_step(self) -> None:
+        done = self.precheck()
+        self.assertEqual(1, self.count(r"^precheck tree PASS \([0-9]+ s\)$"), done.output)
+
+    def test_a_check_that_rewrites_a_file_dirty_before_the_run_is_still_caught(self) -> None:
+        self.write("repo/notes.md", "edited before\n")
+        done = self.precheck(SBT_REWRITE="notes.md")
+        self.assertEqual(1, self.count("precheck tree FAIL"), done.output)
+        self.assertIn("notes.md", done.output)
+
+    def test_a_compile_that_fails_after_rewriting_a_file_is_caught_too(self) -> None:
+        done = self.precheck(COMPILE_FAIL="1", COMPILE_REWRITE="notes.md")
+        self.assertEqual(1, self.count("precheck compile FAIL"), done.output)
+        self.assertEqual(1, self.count("precheck tree FAIL"), done.output)
+
+    def test_a_tree_dirty_before_the_run_is_not_blamed_on_a_check(self) -> None:
+        self.write("repo/notes.md", "edited before\n")
+        done = self.precheck()
+        self.assertEqual(1, self.count(r"^precheck tree PASS"), done.output)
+
     def test_the_fails_lines_are_the_failures_never_the_specs_that_passed(self) -> None:
         spec_out = "\n".join([
             "[info] ASpec:",
@@ -314,14 +346,72 @@ class LandPrecheckTest(cli_harness.ToolCase):
         self.assertEqual(1, self.count(r"^precheck rules PASS"))
         self.assertEqual(1, done.code)
 
-    # a changed script: its self-tests are left to the landing check
-    def test_a_changed_script_runs_no_self_test(self) -> None:
-        self.write("repo/scripts/ci/x.sh", "echo x\n")
+    # a changed script: its self-tests run here, so the landing check's scripttests row is not the first to refuse it
+    def script_change(self, path: str = "scripts/ci/x.sh") -> None:
+        self.write(f"repo/{path}", "echo x\n")
         self.commit_tree(self.checkout, "a script change")
+
+    def test_a_changed_script_runs_its_self_tests_changed_since_the_merge_base(self) -> None:
+        self.script_change()
         done = self.precheck()
         self.assertEqual(0, done.code, done.output)
+        base = self.git(self.checkout, "merge-base", "origin/main", "HEAD").strip()
+        self.assertEqual([f"run-script-tests --changed {base} --list", f"run-script-tests --changed {base}"],
+                         self.log_lines("run-script-tests"))
+        self.assertEqual(1, self.count(r"^precheck scripttests PASS \([0-9]+ s\)$"))
+
+    def test_a_failing_self_test_is_exit_1_naming_its_file_first(self) -> None:
+        self.script_change()
+        done = self.precheck(SCRIPTTESTS_FAIL="1")
+        self.assertEqual(1, done.code, done.output)
+        self.assertEqual(1, self.count(r"^precheck scripttests FAIL"))
+        self.assertEqual(1, self.count(r"^    FAIL 3s scripts/x-test.sh$"))
+        self.assertEqual(1, self.count(r"^precheck lints PASS"), "the sbt steps still run")
+        self.assertRegex(done.stdout.splitlines()[-1], r"^PRECHECK FAIL: scripttests \([0-9]+ s\)$")
+
+    def test_a_change_selecting_more_self_tests_than_the_cap_leaves_them_to_the_landing_check(self) -> None:
+        self.script_change()
+        done = self.precheck(LIST_COUNT="31")
+        self.assertEqual(0, done.code, done.output)
+        self.assertEqual(1, self.count(r"^precheck scripttests SKIP \([0-9]+ s\)$"))
+        self.assertEqual(1, self.count(r"^    31 self-tests selected, past 30: left to the landing check$"))
+        self.assertEqual(1, len(self.log_lines("run-script-tests")), "listed, never run")
+        self.assertEqual(0, self.precheck(LIST_COUNT="12", PRECHECK_SCRIPTTESTS_MAX="12").code)
+        self.assertEqual(2, len(self.log_lines("run-script-tests")[1:]), "twelve is within a cap of twelve")
+
+    def test_the_self_tests_run_after_the_sbt_steps_so_a_governor_wait_never_holds_a_refusal_back(self) -> None:
+        self.script_change()
+        done = self.precheck()
+        steps = re.findall(r"^precheck (\w+) ", done.stdout, re.M)
+        self.assertEqual(["rebase", "rules", "gates", "compile", "ratchets", "lints", "scripttests", "tree"], steps)
+
+    def test_a_self_test_run_past_its_bound_is_unchecked(self) -> None:
+        self.script_change()
+        self.write("repo/scripts/run-script-tests", RUN_SCRIPT_TESTS + "sleep 30\n")
+        done = self.precheck(PRECHECK_SCRIPTTESTS_SECONDS="1")
+        self.assertEqual(2, done.code, done.output)
+        self.assertEqual(1, self.count(r"^precheck scripttests UNCHECKED"))
+
+    def test_a_change_under_no_script_root_runs_no_self_test(self) -> None:
+        done = self.precheck()
         self.assertEqual([], self.log_lines("run-script-tests"))
-        self.assertEqual(0, self.count("scripttests"))
+        self.assertEqual(1, self.count(r"^precheck scripttests SKIP"))
+
+    def test_a_refused_rebase_or_rule_skips_the_self_tests(self) -> None:
+        self.script_change()
+        self.precheck(HOOK_FAIL="1")
+        self.assertEqual([], self.log_lines("run-script-tests"))
+        self.assertEqual(1, self.count(r"^precheck scripttests SKIP \(0 s\): refused already by rules"))
+
+    # a refusal names what failed: the NOT LANDED line quotes a refused step's first two lines
+    def test_a_refused_ratchet_names_its_kind_and_key_first_without_the_hooks_chatter(self) -> None:
+        done = self.precheck(RATCHET_HEADING="1")
+        self.assertEqual(1, done.code, done.output)
+        detail = done.output.split("precheck ratchets FAIL")[1].splitlines()[1:3]
+        self.assertEqual(["    failed checks: sbt",
+                          "    COMPLEXITY GREW past c.tsv: cyclomatic a/B.scala:B.run: 11, past the limit 10"], detail)
+        self.assertNotIn("red gate", done.output)
+        self.assertNotIn("frozen-rows", done.output)
 
     def test_a_change_selecting_no_lint_skips_the_lints(self) -> None:
         self.git(self.checkout, "reset", "-q", "--hard", "HEAD~1")
@@ -401,7 +491,7 @@ class LandPrecheckTest(cli_harness.ToolCase):
             self.assertEqual(0, done.code, done.output)
             self.assertIn("THE FAST PRECHECK", done.stdout)
             self.assertIn("scripts/land-precheck [--base <ref>] [--head <ref>]", done.stdout)
-            self.assertIn("Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_COMPILE_SECONDS (420), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300).", done.stdout)
+            self.assertIn("Bounds: PRECHECK_RULES_SECONDS (300), PRECHECK_GATES_SECONDS (240), PRECHECK_COMPILE_SECONDS (420), PRECHECK_SCRIPTTESTS_SECONDS (300), PRECHECK_SCRIPTTESTS_MAX (30 tests), PRECHECK_RATCHET_SECONDS (180), PRECHECK_LINT_SECONDS (300).", done.stdout)
             self.assertNotIn("set -uo", done.stdout)
 
     def test_an_unknown_argument_is_a_usage_error_2(self) -> None:
@@ -433,6 +523,14 @@ class LandPrecheckTest(cli_harness.ToolCase):
         os.makedirs(tmp)
         self.run_tool(env={"STUB_LOG": self.log, "TMPDIR": tmp}, cwd=self.checkout)
         self.assertEqual([], os.listdir(tmp))
+
+
+class TreeVerdictTest(unittest.TestCase):
+    def test_the_tree_step_passes_only_on_two_equal_readings_and_never_on_a_failed_git(self) -> None:
+        clean, dirty = TreeState("", "e3b0"), TreeState(" M notes.md\n", "9f86")
+        self.assertEqual(["PASS", "FAIL", "FAIL", "UNCHECKED", "UNCHECKED"],
+                         [tree_verdict(clean, clean), tree_verdict(clean, dirty), tree_verdict(dirty, TreeState(dirty.names, "60303")),
+                          tree_verdict(None, clean), tree_verdict(clean, None)])
 
 
 if __name__ == "__main__":

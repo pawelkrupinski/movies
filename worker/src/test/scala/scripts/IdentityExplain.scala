@@ -100,14 +100,13 @@ object IdentityExplain {
       explained.find(_._1.contains(key)).foreach { case (_, (decision, lines)) =>
         println("re-resolved by this code over the capture's listings:")
         lines.foreach(line => println(s"  $line"))
-        decision.trace.rulesOf(key).filter(_.nonEmpty) match {
+        decision.trace.rulesOf(key).map(_.toString).filter(_.nonEmpty) match {
           case Nil   => ()
           case rules => println(s"  rules: ${rules.mkString(", ")}")
         }
         decision.trace.nodes.get(key).foreach { node =>
           node.searched.foreach(s => println(s"  searched: $s"))
-          node.refusals.foreach(r => println(s"  refused by ${r.rule}: ${r.why}${r.film.fold("")(f => s" (tmdb $f)")}${if (r.detail.nonEmpty) s" — ${r.detail}" else ""}"))
-          node.blocker.foreach(b => println(s"  blocker: $b"))
+          IdentitySlice.printRefusals(node)
         }
       }
       agreedOf.get(key) match {
@@ -117,7 +116,7 @@ object IdentityExplain {
       // One line per film taken and verdict: a chain's venues taking one film print once, with how many.
       val judged = listings.sortBy(_.sortKey).flatMap(l => takes.getOrElse((l.venue, l.rawTitle), Nil)).distinctBy(t => (t.venue, t.rawTitle, t.film)).map { take =>
         val about = labels.filter(_.covers(take)).map(l => s"${if (l.right) "right" else "wrong"} ${l.film} (${l.note})").distinct
-        val verdict = UnmatchedClusters.verdict(take, labels) match { case Some(true) => "RIGHT"; case Some(false) => "WRONG"; case None => "UNJUDGED" }
+        val verdict = tools.OlderRefTypes.judgementWord(UnmatchedClusters.verdict(take, labels))
         (s"${take.film} '${take.title}' via ${take.basis} — $verdict${if (about.nonEmpty) about.mkString(" [", "; ", "]") else ""}", take.venue)
       }
       judged.groupBy(_._1).toSeq.sortBy(_._1).foreach { case (line, venues) =>

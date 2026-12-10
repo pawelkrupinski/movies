@@ -41,7 +41,6 @@ class LoadIndependentTestsSpec extends AnyFlatSpec with Matchers {
     s"asserts a call returns long before a timeout it must not wait out ($timeout), where nothing the case holds shows " +
       s"it did not: $bound is a fraction of that timeout and orders of magnitude over the call"
 
-  private val HangStub    = "a stub that must never end on its own (HUNG STUBS, scripts/shell-spec.sh): its loop waits on nothing"
 
   /** `file: trimmed line` → why the line may stay. Keep each reason specific enough to check. */
   private val Allowlist: Map[String, String] = Map(
@@ -63,10 +62,9 @@ class LoadIndependentTestsSpec extends AnyFlatSpec with Matchers {
     // ── script tests: what remains is no wait
     s"scripts/agent-procs-test.sh: for _ in $$(seq 1 100); do kill -0 \"$$1\" 2>/dev/null || { echo no; return; }; command sleep 0.1; done" ->
       "a SPARED process must still be alive: an absence check, which a slow machine can only make vacuous, never red",
-    s"scripts/ci/bounded-step-test.sh: hung=$$(step \"bash -c 'while :; do sleep 1; done' '$$work' & echo \\$$! > '$$work/child'; while :; do sleep 1; done\")" ->
-      HangStub,
-    s"scripts/ci/bounded-step-test.sh: escaped=$$(step \"setsid bash -c 'while :; do sleep 1; done' '$$work' & echo \\$$! > '$$work/child'; while :; do sleep 1; done\")" ->
-      HangStub,
+    "scripts/ci/bounded_step_test.py: time.sleep(delay)" ->
+      ("the moment a TERM lands on the wrapper: each delay (0 to 0.4 s) is a different point in its start, the signal the case " +
+        "injects and the step it must end, not a wait the case rides on"),
     s"scripts/local-mirror/prod-tunnel-test.sh: sleep 1; kill -0 $$PROD_TUNNEL_PID && echo alive >> \"'\"$$scratch\"'/b\"" ->
       "an absence check inside a stub: the first tunnel must outlive a second one's start; vacuous when slow, never red",
     s"scripts/tool-conventions-test.sh: sleep 0.1" ->

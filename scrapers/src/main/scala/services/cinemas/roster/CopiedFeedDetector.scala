@@ -75,20 +75,21 @@ final class CopiedFeedDetector(pairs: Gauge, country: Country, watched: Set[Cine
     else logger.warn(s"copied feed ($countryCode): the scrape archive could not be read whole — the gauge stays " +
       "unpublished until the next boot's seed; landings are still checked.")
 
-  /** Seed after `delay` on a scheduler of its own, built through `threadPools` (so the root shuts it): past a boot's heavy
+  /** Seed after `delay` on a scheduler of its own (saying first any [[DistinctVenuePairs]] name on no roster), built through `threadPools` (so the root shuts it): past a boot's heavy
    *  stretch, which it would only slow. A [[stop]] before `delay` cancels the seed, so it never reads a closed archive. */
   def start(archive: ScrapeArchiveRepository, delay: scala.concurrent.duration.FiniteDuration): Unit = {
+    DistinctVenuePairs.unresolvedNote().foreach(note => logger.error(note))
     val scheduler = threadPools.scheduler(s"copied-feed-seed-$countryCode")
-    seeding.set(scheduler)
+    seeding.set(Some(scheduler))
     scheduler.schedule((() => tools.ScheduledTick.logged(s"copied feed ($countryCode) seed", logger)(seedFrom(archive))): Runnable, delay.toSeconds,
       java.util.concurrent.TimeUnit.SECONDS)
     ()
   }
 
-  private val seeding = new java.util.concurrent.atomic.AtomicReference[java.util.concurrent.ScheduledExecutorService](null)
+  private val seeding = new java.util.concurrent.atomic.AtomicReference[Option[java.util.concurrent.ScheduledExecutorService]](None)
 
   /** Cancel a seed not yet run, interrupt one running, and wait for it to end. */
-  override def stop(): Unit = Option(seeding.getAndSet(null)).foreach { scheduler =>
+  override def stop(): Unit = seeding.getAndSet(None).foreach { scheduler =>
     scheduler.shutdownNow()
     scheduler.awaitTermination(StopWaitMillis, java.util.concurrent.TimeUnit.MILLISECONDS)
     ()

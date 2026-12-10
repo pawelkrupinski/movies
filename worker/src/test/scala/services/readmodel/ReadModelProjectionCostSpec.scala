@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.StoredMovieRecord
+import models.{StoredMovieRecord, TmdbId}
 
 import models.{Helios, MovieRecord, Source, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -21,14 +21,14 @@ import tools.SpecClock.given
  */
 class ReadModelProjectionCostSpec extends AnyFlatSpec with Matchers {
 
-  private def film(n: Int, rating: Double): (String, Option[Int], MovieRecord) = {
+  private def film(n: TmdbId, rating: Double): (String, Option[Int], MovieRecord) = {
     val title = s"Projected Film $n"
     (title, Some(2026), MovieRecord(imdbRating = Some(rating), tmdbId = Some(n),
       data = Map[Source, SourceData](Helios -> SourceData(title = Some(title), releaseYear = Some(2026), filmUrl = Some(s"https://h/$n")))))
   }
 
   private def oneFilmsProjection(corpus: Int): Long = {
-    val repository = new InMemoryMovieRepository((1 to corpus).map(film(_, 6.0)), normalizer = titleNormalizer)
+    val repository = new InMemoryMovieRepository((1 to corpus).map(id => film(TmdbId(id), 6.0)), normalizer = titleNormalizer)
     val readModel  = new InMemoryReadModelRepository
     val work       = new Work
     val projector  = ReadModelProjector(
@@ -40,7 +40,7 @@ class ReadModelProjectionCostSpec extends AnyFlatSpec with Matchers {
     readModel.findAllMovies() should have size corpus.toLong
     work.reset()
 
-    val (title, year, changed) = film(1, 7.5)
+    val (title, year, changed) = film(TmdbId(1), 7.5)
     repository.upsert(title, year, changed)
     projector.onMovieUpsert(StoredMovieRecord.synthesised(title, year, changed, services.movies.SingleCountryNormalizer.titleNormalizer))
     readModel.findAllMovies().find(_.title == title).flatMap(_.ratings.imdb) shouldBe Some(7.5)

@@ -97,8 +97,10 @@
 # THE CLASSIFICATION (same date): test/resources/coupling-collaborators.tsv records every top-level type's verdict, `data` or
 # `collaborator` (`update` writes it from couplingReport's collaborators and fanouts). A type measured as data that the
 # file has as a collaborator is refused until the file records it, and the commit recording it carries `Coupling: <why it
-# is data>` (the attribution rule): moving a type into the data bucket is never silent. A flip to a collaborator is said.
-# A type absent from the file is new, and a stale row fails nothing.
+# is data>` (the attribution rule): moving a type into the data bucket is never silent. The file never lags the code
+# (2026-12-09): a type new, gone or turned collaborator and not yet recorded is refused, like an unrecorded fall, until
+# `--update` records it in the same push (no trailer) -- so an update writes only the rows its own change moved. The
+# baseline's `module-edge` rows hold their pair alone, at 1 (`update` writes no weight: the count is the report's).
 #
 # A row is `kind<TAB>key<TAB>value`; `#` lines are comments (project/Coupling.scala's BaselineHeader has the kinds).from __future__ import annotations
 

@@ -4,8 +4,9 @@ import models._
 import clients.tools.FakeHttpFetch
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas._
-import services.cinemas.pl.{CinemaCityClient, HeliosClient, HeliosVenues, MultikinoClient}
+import services.cinemas.pl.{CinemaCityClient, CinemaCityId, HeliosClient, HeliosVenues, MultikinoCinemaId, MultikinoClient}
 
 import java.time.LocalDate
 import services.movies.SingleCountryNormalizer.titleNormalizer
@@ -20,7 +21,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
  * after gate for wiring these cinemas (a wrong cinema id, Helios UUID/slug makes
  * its case return empty and fail).
  */
-class NewCitiesChainScrapeSpec extends AnyFlatSpec with Matchers {
+class NewCitiesChainScrapeSpec extends AnyFlatSpec with Matchers with clients.tools.VenueListingBehaviours {
 
   private val http = new FakeHttpFetch("new-cities")
   private val cc   = new CinemaCityClient(http, titles = titleNormalizer)
@@ -33,14 +34,6 @@ class NewCitiesChainScrapeSpec extends AnyFlatSpec with Matchers {
   // 302 to the homepage); their fixtures carry this later capture date.
   private val captureDateRadomSosnowiec = LocalDate.of(2026, 6, 21)
 
-  private def check(label: String, cinema: Cinema)(fetch: => Seq[CinemaMovie]): Unit =
-    label should "return films tagged with its cinema, each carrying showtimes" in {
-      val movies = fetch
-      movies should not be empty
-      movies.map(_.cinema).toSet shouldBe Set(cinema)
-      movies.foreach(_.showtimes should not be empty)
-    }
-
   // ── Cinema City venues ──────────────────────────────────────────────────────
   Seq(
     "1089" -> CinemaCityCzestochowaJurajska, "1075" -> CinemaCityCzestochowaWolnosc,
@@ -48,7 +41,7 @@ class NewCitiesChainScrapeSpec extends AnyFlatSpec with Matchers {
     "1077" -> CinemaCityTorunCzerwonaDroga, "1093" -> CinemaCityTorunPlaza,
     "1085" -> CinemaCityGliwice,
   ).foreach { case (id, c) =>
-    check(s"CinemaCityClient (${c.displayName})", c)(cc.fetch(id, c))
+    check(s"CinemaCityClient (${c.displayName})", c)(cc.fetch(CinemaCityId(id), c))
   }
 
   // ── Multikino venues ────────────────────────────────────────────────────────
@@ -56,7 +49,7 @@ class NewCitiesChainScrapeSpec extends AnyFlatSpec with Matchers {
     "0026" -> MultikinoRadom, "0029" -> MultikinoKielce,
     "0028" -> MultikinoRzeszow, "0003" -> MultikinoZabrze,
   ).foreach { case (id, c) =>
-    check(s"MultikinoClient (${c.displayName})", c)(new MultikinoClient(http, id, c, titles = titleNormalizer).fetch())
+    check(s"MultikinoClient (${c.displayName})", c)(new MultikinoClient(http, MultikinoCinemaId(id), c, titles = titleNormalizer).fetch())
   }
 
   // ── Helios venues (today pinned to each venue's fixture capture date) ─────────

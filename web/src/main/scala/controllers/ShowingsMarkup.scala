@@ -70,21 +70,23 @@ object ShowingsMarkup {
    *  New York). The entity renders the same glyph, and `textContent` — what the
    *  filters read a cinema's name from — already has it decoded. */
   def days(film: FilmSchedule, city: models.City): play.twirl.api.Html = {
-    val zone   = city.zoneId
     val locale = city.country.language
-    val clock  = city.country.clockStyle
-    val commonToks   = FilmFormat.tokensToStrip(film)
+    val style  = PillStyle(city.zoneId, city.country.clockStyle, FilmFormat.tokensToStrip(film))
     val firstListing = firstListings(film.showings)
     // Wrapped in a plain `Html`: a template passes a value through untouched only when
     // its class is exactly `Html`, and anything else — a subclass included — it
     // escapes as text (`_display_`), which would print this whole tree as markup.
     new play.twirl.api.Html(List(new StreamedHtml((out, flush) =>
-      writeDays(film, commonToks, firstListing, zone, locale, clock, out, flush))))
+      writeDays(film, firstListing, style, locale, out, flush))))
   }
 
-  private def writeDays(film: FilmSchedule, commonToks: Set[String], firstListing: Map[Cinema, LocalDate],
-                        zone: ZoneId, locale: java.util.Locale, clock: models.ClockStyle,
+  /** How a film's pills are written: the `zone` their expiry is read in (the city's, or a venue's own), the country's
+   *  `clock` style, and the format tokens `commonToks` every slot of the film shares, which a pill drops (see `FilmFormat`). */
+  private final case class PillStyle(zone: ZoneId, clock: models.ClockStyle, commonToks: Set[String])
+
+  private def writeDays(film: FilmSchedule, firstListing: Map[Cinema, LocalDate], style: PillStyle, locale: java.util.Locale,
                         out: java.lang.StringBuilder, flush: () => Unit): Unit = {
+    val zone  = style.zone
     val rules = zone.getRules
     // Looked up once per cinema group: the first URL listed for a cinema, as `find` took.
     val filmUrlOf = film.linkableCinemaFilmUrls.groupMapReduce(_._1)(_._2)((first, _) => first)
@@ -97,7 +99,7 @@ object ShowingsMarkup {
       for (cinemaShowtimes <- cinemas) {
         val cinema = cinemaShowtimes.cinema
         val label  = CinemaLabel(cinema, filmUrlOf.get(cinema).map(_.url), linksPage = firstListing.get(cinema).contains(date))
-        cinemaGroupInto(out, label, cinemaShowtimes.showtimes, day, zone, clock, commonToks)
+        cinemaGroupInto(out, label, cinemaShowtimes.showtimes, day, style)
         flush()
       }
       out.append("</div>")
@@ -109,10 +111,10 @@ object ShowingsMarkup {
   private final case class CinemaLabel(cinema: Cinema, page: Option[String], linksPage: Boolean)
 
   /** One `.cinema-group` of `day` into `out`: its label, then a pill per slot, the URL prefix they share on the group.
-   *  `cityZone` is the city's: a venue across a zone line from its city lapses on its own clock, so its pills carry
+   *  `style`'s zone is the city's: a venue across a zone line from its city lapses on its own clock, so its pills carry
    *  their own expiry rather than the day's city-zone base plus their time. */
   private def cinemaGroupInto(out: java.lang.StringBuilder, label: CinemaLabel, showtimes: Seq[Showtime], day: Day,
-                              cityZone: ZoneId, clock: models.ClockStyle, commonToks: Set[String]): Unit = {
+                              style: PillStyle): Unit = {
     val slots  = linkableOnly(showtimes)
     val prefix = Showtime.commonUrlPrefix(slots)
     out.append("<div class=\"cinema-group\"")
@@ -120,8 +122,8 @@ object ShowingsMarkup {
     out.append("><div class=\"cinema-label\">")
     cinemaLabelInto(out, label)
     out.append("</div><div>")
-    val venueZone = models.VenueClock.zoneOf(label.cinema, cityZone)
-    for (slot <- slots) badgeInto(out, slot, day, venueZone, clock, commonToks, prefix)
+    val venueStyle = style.copy(zone = models.VenueClock.zoneOf(label.cinema, style.zone))
+    for (slot <- slots) badgeInto(out, slot, day, prefix, venueStyle)
     out.append("</div></div>")
   }
 
@@ -165,11 +167,8 @@ object ShowingsMarkup {
     }
   }
 
-  /** The pill for `slot`, filed under `day`, into `out`. `commonToks` are the format
-   *  tokens every slot of the film shares, which the pill drops (see `FilmFormat`);
-   *  `prefix` is the URL prefix its cinema group's slots share. */
-  private def badgeInto(out: java.lang.StringBuilder, slot: Showtime, day: Day, zone: ZoneId,
-                        clock: models.ClockStyle, commonToks: Set[String], prefix: String): Unit = {
+  /** The pill for `slot`, filed under `day`, into `out`. `prefix` is the URL prefix its cinema group's slots share. */
+  private def badgeInto(out: java.lang.StringBuilder, slot: Showtime, day: Day, prefix: String, style: PillStyle): Unit = {
     val tag = slot.bookingUrl match {
       case Some(url) if prefix.nonEmpty && url.startsWith(prefix) =>
         out.append("<a data-s=\""); escapeInto(out, url, prefix.length); out.append('"'); "a"
@@ -183,10 +182,10 @@ object ShowingsMarkup {
     // a missing attribute and an empty one alike (`badge.dataset.format || ''`).
     slot.room.foreach { room => out.append(" data-room=\""); escapeInto(out, room); out.append('"') }
     if (slot.format.nonEmpty) { out.append(" data-format=\""); escapeInto(out, slot.format.mkString(" ")); out.append('"') }
-    explicitExpiry(slot, day, zone).foreach(at => out.append(" data-expires=\"").append(at).append('"'))
+    explicitExpiry(slot, day, style.zone).foreach(at => out.append(" data-expires=\"").append(at).append('"'))
     out.append('>')
-    appendTime(out, slot.dateTime, clock)
-    val tokens = slot.format.filterNot(commonToks.contains)
+    appendTime(out, slot.dateTime, style.clock)
+    val tokens = slot.format.filterNot(style.commonToks.contains)
     if (tokens.nonEmpty) { out.append("<span class=\"badge-fmt\">"); escapeInto(out, tokens.mkString(" ")); out.append("</span>") }
     out.append("</").append(tag).append('>')
   }

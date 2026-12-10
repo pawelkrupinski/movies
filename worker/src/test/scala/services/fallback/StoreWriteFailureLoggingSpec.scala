@@ -16,18 +16,18 @@ class StoreWriteFailureLoggingSpec extends AnyFlatSpec with Matchers with Before
 
   override protected def afterAll(): Unit = try client.close() finally super.afterAll()
 
-  private def warnings(logger: String)(body: => Unit): Seq[String] =
-    _root_.tools.LogCapture.capture(logger)(body).filter(_.getLevel == ch.qos.logback.classic.Level.WARN).map(_.getFormattedMessage)
+  private def errors(logger: String)(body: => Unit): Seq[String] =
+    _root_.tools.LogCapture.capture(logger)(body).filter(_.getLevel == ch.qos.logback.classic.Level.ERROR).map(_.getFormattedMessage)
 
-  "MongoFallbackStore.put" should "warn when the fallback state could not be written" in {
+  "MongoFallbackStore.put" should "log at ERROR when the fallback state could not be written" in {
     val store = new MongoFallbackStore(database, new _root_.tools.Stopwatch(() => 0L))
     val state = FallbackState("kino-x", active = true, fallbackSource = "Filmweb", fallbackRef = None, since = None,
       lastReason = None, consecutiveFailures = 1, lastPrimaryProbeAt = None, nextPrimaryProbeAt = None,
       updatedAt = java.time.Instant.parse("2026-11-21T00:00:00Z"), history = Nil)
-    warnings(classOf[MongoFallbackStore].getName)(store.put(state)).exists(_.contains("Filmweb-fallback write failed for kino-x")) shouldBe true
+    errors(classOf[MongoFallbackStore].getName)(store.put(state)).exists(_.contains("Filmweb-fallback write failed for kino-x")) shouldBe true
   }
 
-  "MongoRatingCadenceStore.record" should "warn when the cadence could not be written" in {
+  "MongoRatingCadenceStore.record" should "log at ERROR when the cadence could not be written" in {
     val store  = new MongoRatingCadenceStore(database)
     // Fire-and-forget: the failure is logged on the driver's thread once server selection gives up, after `record`
     // returned -- so this listens on the logger for as long as that takes.
@@ -35,7 +35,7 @@ class StoreWriteFailureLoggingSpec extends AnyFlatSpec with Matchers with Before
     val heard  = new java.util.concurrent.ConcurrentLinkedQueue[String]()
     val ear    = new ch.qos.logback.core.AppenderBase[ch.qos.logback.classic.spi.ILoggingEvent] {
       override def append(event: ch.qos.logback.classic.spi.ILoggingEvent): Unit =
-        if (event.getLevel == ch.qos.logback.classic.Level.WARN) { heard.add(event.getFormattedMessage); () }
+        if (event.getLevel == ch.qos.logback.classic.Level.ERROR) { heard.add(event.getFormattedMessage); () }
     }
     ear.setContext(logger.getLoggerContext); ear.start(); logger.addAppender(ear)
     try {

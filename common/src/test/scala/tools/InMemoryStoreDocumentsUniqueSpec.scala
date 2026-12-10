@@ -19,8 +19,7 @@ class InMemoryStoreDocumentsUniqueSpec extends AnyFlatSpec with Matchers {
       val store = InMemoryStoreDocuments.uniqueBy("counter")
       val start = new java.util.concurrent.CyclicBarrier(2)
       val landed = new java.util.concurrent.atomic.AtomicInteger()
-      // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-      val threads = Seq("x", "y").map(id => Thread.ofPlatform().unstarted(() => { start.await(); landed.addAndGet(store.insertAll(Seq(doc(id, round)))); () }))
+      val threads = Seq("x", "y").map(id => DedicatedThreads.unstarted(() => { start.await(); landed.addAndGet(store.insertAll(Seq(doc(id, round)))); () }))
       threads.foreach(_.start()); threads.foreach(_.join())
       withClue(s"round $round: ")(landed.get shouldBe 1)
     }

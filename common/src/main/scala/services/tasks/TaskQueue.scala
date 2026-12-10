@@ -38,6 +38,12 @@ object EnqueueResult {
 final case class Enqueued(added: Int, failed: Int) {
   def +(that: Enqueued): Enqueued = Enqueued(added + that.added, failed + that.failed)
   def run: tools.TickRun = tools.TickRun.completedWhen(failed == 0)
+
+  /** The line saying how many were added (`line` of the count), when any were. */
+  def addedNote(line: Int => String): Option[String] = Option.when(added > 0)(line(added))
+
+  /** The line saying how many enqueues failed (`line` of the count), when any did. */
+  def failedNote(line: Int => String): Option[String] = Option.when(failed > 0)(line(failed))
 }
 
 object Enqueued {
@@ -188,12 +194,12 @@ trait TaskConsumer {
    *  `lease`, or None when nothing is waiting. A task released with a future
    *  `notBefore` (transient-failure backoff) is skipped until `now` reaches it,
    *  so a perpetually-failing task can't hot-loop ahead of newer work. */
-  def claim(workerId: String, lease: FiniteDuration, now: Instant): Option[Task]
+  def claim(workerId: WorkerId, lease: FiniteDuration, now: Instant): Option[Task]
 
   /** Mark a worked-on task done — removes it. No-op unless `workerId` still holds
    *  it — so a late call from a worker whose lease was reaped can't clobber a
    *  task another worker has since reclaimed. */
-  def complete(id: String, workerId: String): Unit
+  def complete(id: String, workerId: WorkerId): Unit
 
   /** Return a worked-on task to waiting (retry). Same ownership guard as
    *  [[complete]]. `notBefore`, when set, holds the task back from `claim` until
@@ -205,8 +211,8 @@ trait TaskConsumer {
    *  Every give-up budget and the retry backoff curve read `attempts`, so without
    *  the refund a task can be retried out of existence by preconditions it never
    *  got past. Floors at 0 — a refund can never push the counter negative. */
-  def release(id: String, workerId: String, error: Option[String] = None,
-              notBefore: Option[Instant] = None, refundAttempt: Boolean = false): Unit
+  def release(id: String, workerId: WorkerId, error: Option[String] = None,
+              notBefore: Option[Instant] = None, refundAttempt: AttemptRefund = AttemptRefund.Keep): Unit
 
   /** Return every worked-on task whose lease has expired to waiting. Returns how
    *  many were reaped; throws when the store could not be written — a failed reap is
@@ -249,7 +255,7 @@ case class TaskSummary(
   state:          String,
   submittedAt:    Instant,
   attempts:       Int,
-  workerId:       Option[String],
+  workerId:       Option[WorkerId],
   leaseExpiresAt: Option[Instant],
   lastError:      Option[String],
   // The retry-backoff / staggered-enqueue gate: `claim` skips the task until then.

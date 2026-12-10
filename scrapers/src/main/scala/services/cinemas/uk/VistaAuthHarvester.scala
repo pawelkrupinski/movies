@@ -13,7 +13,7 @@ import scala.util.matching.Regex
 import play.api.Logging
 import play.api.libs.json.Json
 import services.cinemas.common.ZyteClient
-import tools.{EgressProviderException, HttpOutcome, HttpOutcomeRecorder}
+import tools.{EgressProviderException, JsonText, HttpOutcome, HttpOutcomeRecorder}
 
 /**
  * Supplies [[VistaClient]] with a short-lived Vista Bearer JWT, one harvester (and one token) a [[VistaChain]].
@@ -113,10 +113,8 @@ object VistaAuthHarvester {
   def jwtExpiryMillis(jwt: String): Option[Long] =
     jwt.split('.') match {
       case Array(_, payload, _*) =>
-        try {
-          val json = Json.parse(new String(Base64.getUrlDecoder.decode(payload), UTF_8))
-          (json \ "exp").asOpt[Long].map(_ * 1000L)
-        } catch { case NonFatal(_) => None }
+        val decoded = try Some(Base64.getUrlDecoder.decode(payload)) catch { case _: IllegalArgumentException => None }
+        decoded.flatMap(JsonText.parsed).flatMap(json => (json \ "exp").asOpt[Long]).map(_ * 1000L)
       case _ => None
     }
 

@@ -1,18 +1,16 @@
 package services.tmdb
 
+import models.{ImdbId, TmdbId}
 import java.time.Clock
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.concurrent.duration.FiniteDuration
-import scala.jdk.CollectionConverters.*
 
-import org.bson.{BsonDocument, BsonInt32, BsonInt64, BsonString}
-import org.mongodb.scala.bson.BsonArray
-import services.identity.*
+import org.bson.{BsonDocument, BsonInt64}
 import services.identity.agreement.{AnswerFeed, FamilyAnswers, Showing, SourceHit, SourceRecord}
 import services.identity.vocabulary.VoterFamily
 import services.identity.vocabulary.toAnswer
-import services.identity.vocabulary.{Answer, BsonFields, CandidateQuery, Dependency, Question, ScreeningDays}
+import services.identity.vocabulary.{Answer, CandidateQuery, Dependency, Question}
 
 /**
  * What the other film database FAMILIES answered ([[VoterFamily]]): each one's title and person searches' films and
@@ -67,23 +65,23 @@ final class FamilyAnswerStore(docs: TmdbDocuments, clock: Clock, feed: AnswerFee
     def titled(text: String): Answer[Seq[SourceHit]]     = hits(titleId(family, text))
     def directedBy(name: String): Answer[Seq[SourceHit]] = hits(directorId(family, name))
     def record(id: String): Answer[Option[SourceRecord]] =
-      document(recordId(family, id)).map(recordOf).toAnswer
+      document(recordId(family, id)).map(FamilyAnswerBson.recordOf).toAnswer
     override def showing(venue: String): Answer[Seq[Showing]] =
-      document(showingId(family, venue)).map(showingsOf).toAnswer
+      document(showingId(family, venue)).map(FamilyAnswerBson.showingsOf).toAnswer
     override def fresh(question: String): Boolean = !wanted(questionId(family, question))
   }
 
-  def fileTitled(family: VoterFamily, text: String, found: Seq[SourceHit]): Unit     = put(titleId(family, text), hitsDoc(found))
-  def fileDirected(family: VoterFamily, name: String, found: Seq[SourceHit]): Unit   = put(directorId(family, name), hitsDoc(found))
-  def fileRecord(family: VoterFamily, id: String, found: Option[SourceRecord]): Unit = put(recordId(family, id), recordDoc(found))
-  def fileShowing(family: VoterFamily, venue: String, found: Seq[Showing]): Unit     = put(showingId(family, venue), showingsDoc(found))
+  def fileTitled(family: VoterFamily, text: String, found: Seq[SourceHit]): Unit     = put(titleId(family, text), FamilyAnswerBson.hitsDoc(found))
+  def fileDirected(family: VoterFamily, name: String, found: Seq[SourceHit]): Unit   = put(directorId(family, name), FamilyAnswerBson.hitsDoc(found))
+  def fileRecord(family: VoterFamily, id: String, found: Option[SourceRecord]): Unit = put(recordId(family, id), FamilyAnswerBson.recordDoc(found))
+  def fileShowing(family: VoterFamily, venue: String, found: Seq[Showing]): Unit     = put(showingId(family, venue), FamilyAnswerBson.showingsDoc(found))
 
   /** Is the question's answer missing, or older than its kind keeps it (the policy's `FamilySearchAge`, `FamilyRecordAge`,
    *  `FamilyShowingAge`)? */
   def wanted(id: String): Boolean = document(id).forall(TmdbStore.olderThan(_, ageOf(id), clock))
 
   private def hits(id: String): Answer[Seq[SourceHit]] =
-    document(id).map(hitsOf).toAnswer
+    document(id).map(FamilyAnswerBson.hitsOf).toAnswer
   // Read as an answer: kept by the worker's document cache (`CachedTmdbDocuments`) until a filing replaces it — a whole-
   // document `get` asks Mongo each time, and the stage checks each waiting cluster's questions on every projection.
   private[services] def document(id: String): Option[BsonDocument] = docs.answers(TmdbKind.Family, Seq(id)).get(id)
@@ -106,7 +104,7 @@ object FamilyAnswerStore {
     val NoStage: Followed = Followed(_ => false, _ => false, _ => Set.empty)
   }
 
-  private val FindPrefix = TmdbStore.keyOf(TmdbKind.Query, TmdbStore.findId(""))
+  private val FindPrefix = TmdbStore.keyOf(TmdbKind.Query, TmdbStore.findId(ImdbId("")))
   private val FilmPrefix = TmdbStore.keyOf(TmdbKind.Film, "")
   private val QueryPrefix = TmdbStore.keyOf(TmdbKind.Query, "")
 
@@ -131,9 +129,9 @@ object FamilyAnswerStore {
    *  would move the stage's version for nothing. A search's documents are no question's: each search that read one is
    *  filed by its own id ([[searchFilingsOf]]). */
   def agreementKeyOf(key: String, awaited: Question => Boolean, read: String => Boolean = _ => false): Option[String] =
-    if (key.startsWith(FindPrefix)) Some(Question.Find(key.substring(FindPrefix.length))).filter(q => awaited(q) || q.id.exists(read)).flatMap(_.id)
+    if (key.startsWith(FindPrefix)) Some(Question.Find(ImdbId(key.substring(FindPrefix.length)))).filter(q => awaited(q) || q.id.exists(read)).flatMap(_.id)
     else if (key.startsWith(FilmPrefix))
-      key.substring(FilmPrefix.length).toIntOption.map(Question.Record(_)).filter(q => awaited(q) || q.id.exists(read)).flatMap(_.id)
+      key.substring(FilmPrefix.length).toIntOption.map(id => Question.Record(TmdbId(id))).filter(q => awaited(q) || q.id.exists(read)).flatMap(_.id)
     else if (key.startsWith(QueryPrefix)) None
     else AnswerFeed.agreementKeys(key)
 
@@ -150,33 +148,4 @@ object FamilyAnswerStore {
   def showingId(family: VoterFamily, venue: String): String = s"${family.label}|showing|$venue"
   /** The document id of `question` as the agreement names it (`title|<text>`, `director|<name>`, `record|<id>`). */
   def questionId(family: VoterFamily, question: String): String = s"${family.label}|$question"
-
-  private def hitsDoc(found: Seq[SourceHit]): BsonDocument =
-    new BsonDocument("hits", BsonArray.fromIterable(found.map { hit =>
-      val d = new BsonDocument("id", BsonString(hit.id)).append("title", BsonString(hit.title))
-      hit.originalTitle.foreach(t => d.append("originalTitle", BsonString(t)))
-      hit.year.foreach(y => d.append("year", BsonInt32(y)))
-      d
-    }))
-  private def hitsOf(d: BsonDocument): Seq[SourceHit] =
-    BsonFields.documentsOf(d, "hits").map { h =>
-      SourceHit(h.getString("id").getValue, h.getString("title").getValue, Option(h.get("originalTitle")).map(_.asString.getValue),
-        Option(h.get("year")).map(_.asInt32.getValue))
-    }
-
-  /** A programme as two parallel arrays — each film's id, and its days as epoch days — the fields the join reads. */
-  private def showingsDoc(found: Seq[Showing]): BsonDocument =
-    new BsonDocument("films", BsonArray.fromIterable(found.map(showing => BsonString(showing.film))))
-      .append("days", BsonArray.fromIterable(found.map(showing => BsonArray.fromIterable(showing.days.days.map(day => BsonInt32(day.toEpochDay.toInt))))))
-  private def showingsOf(d: BsonDocument): Seq[Showing] =
-    BsonFields.elementsOf(d, "films").zip(d.getArray("days").getValues.asScala).map { case (film, days) =>
-      Showing(film.asString.getValue, ScreeningDays.of(days.asArray.getValues.asScala.map(day => java.time.LocalDate.ofEpochDay(day.asInt32.getValue.toLong))))
-    }
-
-  private def recordDoc(found: Option[SourceRecord]): BsonDocument = found.fold(new BsonDocument("record", org.bson.BsonNull()))(r =>
-    new BsonDocument("record", IdentityAnswerBson.film(Some(r.film)))
-      .append("crossIds", new BsonDocument(r.crossIds.toSeq.sortBy(_._1).map { case (k, v) => new org.bson.BsonElement(k, BsonString(v)) }.asJava)))
-  private def recordOf(d: BsonDocument): Option[SourceRecord] =
-    Option(d.get("record")).flatMap(IdentityAnswerBson.filmOf).map(film => SourceRecord(film,
-      Option(d.get("crossIds")).filter(_.isDocument).fold(Map.empty[String, String])(_.asDocument.asScala.map { case (k, v) => k -> v.asString.getValue }.toMap)))
 }

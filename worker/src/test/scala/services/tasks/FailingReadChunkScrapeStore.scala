@@ -12,9 +12,9 @@ class FailingReadChunkScrapeStore extends InMemoryChunkScrapeStore with FailsOnP
 
   override def activeRun(cinema: String): Option[ChunkRun] =
     if (failingReads.get) unreadable() else super.activeRun(cinema)
-  override def storedKeys(cinema: String, runId: String): Set[String] =
+  override def storedKeys(cinema: String, runId: ChunkRunId): Set[String] =
     if (failingReads.get) unreadable() else super.storedKeys(cinema, runId)
-  override def loadChunks(cinema: String, runId: String): Map[String, StoredChunk] =
+  override def loadChunks(cinema: String, runId: ChunkRunId): Map[String, StoredChunk] =
     if (failingReads.get) unreadable() else super.loadChunks(cinema, runId)
   override def activeRuns(): Seq[ChunkRun] =
     if (failingReads.get) unreadable() else super.activeRuns()

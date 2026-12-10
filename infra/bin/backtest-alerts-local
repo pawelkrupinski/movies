@@ -39,7 +39,6 @@ import argparse
 import datetime
 import importlib.machinery
 import importlib.util
-import json
 import os
 import re
 import shutil
@@ -52,15 +51,15 @@ from typing import Any, Dict, List, Optional, TextIO, Tuple
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # the modules beside this script
 from backtest_local_binary import SyncError, prometheus_for  # noqa: E402
+from backtest_local_sync import (Cache, assemble, check_rsync, check_space, copy_blocks, prune, remote_bytes,  # noqa: E402
+                                 sync_generation)
+from backtest_local_values import GIB, sync_summary, venv_refusal, window_of  # noqa: E402
 INFRA = os.path.dirname(HERE)
 ROOT = os.path.dirname(INFRA)
 DEFAULT_REMOTE = "prometheus-snapshot:"
 DEFAULT_CACHE = os.path.join(os.path.expanduser("~"), ".cache", "movies-backtest-snapshot")
-GENERATION = re.compile(r"^\d{8}T\d{6}Z$")
-ULID = re.compile(r"^[0-9A-HJKMNP-TV-Z]{26}$")
 RANGE = re.compile(r"\[(\d+(?:ms|[smhdwy])(?:\d+(?:ms|[smhdwy]))*)(?::[^\]]*)?\]")
 OFFSET = re.compile(r"\boffset\s+(-?\d+(?:ms|[smhdwy])(?:\d+(?:ms|[smhdwy]))*)")
-GIB = 1024 ** 3
 
 
 def load_backtest(path):
@@ -112,194 +111,6 @@ def blocks_for(metas, intervals):
                   if any(m["minTime"] < hi * 1000 and m["maxTime"] > lo * 1000 for lo, hi in intervals))
 
 
-# ── RSYNC ────────────────────────────────────────────────────────────────────────────────────────
-
-
-def rsync(*args, capture=True):
-    out = subprocess.run(["rsync"] + list(args), capture_output=capture, text=True)
-    if out.returncode != 0:
-        raise SyncError("rsync %s exited %d: %s" % (" ".join(args), out.returncode,
-                                                       (out.stderr or "").strip()[-600:]))
-    return out.stdout
-
-
-def check_rsync():
-    try:
-        version = subprocess.run(["rsync", "--version"], capture_output=True, text=True).stdout
-    except OSError:
-        raise SyncError("no rsync on PATH: brew install rsync")
-    if not re.match(r"rsync\s+version\s+3\.", version):
-        raise SyncError("rsync on PATH is not rsync 3 (macOS's openrsync lacks --files-from/--partial): "
-                        "brew install rsync, and put it first on PATH")
-
-
-def listing(text):
-    """[(mode, size, name)] of an `rsync --list-only --no-h` listing."""
-    rows = []
-    for line in text.splitlines():
-        fields = line.split(None, 4)
-        if len(fields) == 5 and fields[1].isdigit():
-            rows.append((fields[0], int(fields[1]), fields[4]))
-    return rows
-
-
-def newest_generation(remote):
-    names = [n for mode, _size, n in listing(rsync("--list-only", "--no-h", remote + "generations/"))
-             if mode.startswith("d") and GENERATION.match(n)]
-    if not names:
-        raise SyncError("%sgenerations/ holds no generation: has ci-runner's nightly pull run?" % remote)
-    return max(names)
-
-
-def files_from(directory, lines):
-    path = os.path.join(directory, ".files-%d" % os.getpid())
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write("".join(line + "\n" for line in lines))
-    return path
-
-
-class Cache(object):
-    """~/.cache/movies-backtest-snapshot: blocks/<ulid>/ (immutable, read-only files), metas/<ulid>.json,
-    generations/<stamp>/ (rules.json, buildinfo.json, pull.json), incoming/ (an interrupted copy), prometheus/."""
-
-    def __init__(self, root):
-        self.root = root
-        self.blocks = os.path.join(root, "blocks")
-        self.metas = os.path.join(root, "metas")
-        self.generations = os.path.join(root, "generations")
-        self.incoming = os.path.join(root, "incoming")
-        for directory in (self.blocks, self.metas, self.generations, self.incoming):
-            os.makedirs(directory, exist_ok=True)
-
-    def held(self):
-        return {u for u in os.listdir(self.blocks) if ULID.match(u)}
-
-    def meta(self, ulid):
-        with open(os.path.join(self.metas, ulid + ".json"), encoding="utf-8") as handle:
-            return json.load(handle)
-
-    def newest_generation(self):
-        names = sorted(n for n in os.listdir(self.generations) if GENERATION.match(n)
-                       and os.path.exists(os.path.join(self.generations, n, "pull.json")))
-        if not names:
-            raise SyncError("the cache %s holds no generation: run once without --offline" % self.root)
-        return names[-1]
-
-    def read(self, generation, name):
-        with open(os.path.join(self.generations, generation, name), encoding="utf-8") as handle:
-            return json.load(handle)
-
-
-def sync_generation(cache, remote):
-    """The newest remote generation's three JSON files and every block's meta.json not yet known; its name."""
-    generation = newest_generation(remote)
-    target = os.path.join(cache.generations, generation)
-    if not os.path.exists(os.path.join(target, "pull.json")):
-        partial = target + ".partial"
-        os.makedirs(partial, exist_ok=True)
-        base = remote + "generations/" + generation + "/"
-        rsync("-a", "--files-from=" + files_from(partial, ["rules.json", "buildinfo.json", "pull.json"]),
-              base, partial + "/")
-        os.remove(os.path.join(partial, ".files-%d" % os.getpid()))
-        shutil.rmtree(target, ignore_errors=True)
-        os.replace(partial, target)
-    pull = cache.read(generation, "pull.json")
-    unknown = [u for u in pull["blocks"] if not os.path.exists(os.path.join(cache.metas, u + ".json"))]
-    if unknown:
-        scratch = tempfile.mkdtemp(prefix=".metas-", dir=cache.root)
-        try:
-            rsync("-a", "--files-from=" + files_from(scratch, ["%s/meta.json" % u for u in unknown]),
-                  remote + "generations/" + generation + "/tsdb/", scratch + "/")
-            for ulid in unknown:
-                os.replace(os.path.join(scratch, ulid, "meta.json"), os.path.join(cache.metas, ulid + ".json"))
-        finally:
-            shutil.rmtree(scratch, ignore_errors=True)
-    return generation
-
-
-def remote_bytes(remote, generation, ulids, incoming):
-    """Bytes the copy of the named blocks into `incoming` would move: a dry run of that same rsync."""
-    if not ulids:
-        return 0
-    text = rsync("-a", "-r", "--dry-run", "--stats", "--no-h", "--files-from=" + files_from(incoming, ulids),
-                 remote + "generations/" + generation + "/tsdb/", incoming + "/")
-    found = re.search(r"^Total transferred file size: ([\d,]+)", text, re.M)
-    if not found:
-        raise SyncError("rsync --stats printed no transferred size:\n" + text[-400:])
-    return int(found.group(1).replace(",", ""))
-
-
-def check_space(cache_root, need, keep_free):
-    free = shutil.disk_usage(cache_root).free
-    if free - need < keep_free:
-        raise SyncError("not enough disk for the copy: it needs %.1f GB, %.1f GB is free at %s, and %.1f GB must stay "
-                        "free (--keep-free-gb). Free some space, or narrow the run (--alert/--group, fewer --days)."
-                        % (need / GIB, free / GIB, cache_root, keep_free / GIB))
-    return free
-
-
-def make_read_only(directory):
-    for root, _dirs, files in os.walk(directory):
-        for name in files:
-            path = os.path.join(root, name)
-            os.chmod(path, os.stat(path).st_mode & ~0o222)
-
-
-def copy_blocks(cache, remote, generation, ulids):
-    """Copy the named blocks into blocks/, each accepted only when its meta.json is the listed one."""
-    if not ulids:
-        return
-    rsync("-a", "-r", "--partial", "--files-from=" + files_from(cache.incoming, ulids),
-          remote + "generations/" + generation + "/tsdb/", cache.incoming + "/", capture=False)
-    for ulid in ulids:
-        staged = os.path.join(cache.incoming, ulid)
-        with open(os.path.join(staged, "meta.json"), encoding="utf-8") as handle:
-            if json.load(handle) != cache.meta(ulid):
-                shutil.rmtree(staged, ignore_errors=True)
-                raise SyncError("block %s changed between its listing and its copy: run again" % ulid)
-        make_read_only(staged)
-        os.replace(staged, os.path.join(cache.blocks, ulid))
-    for name in os.listdir(cache.incoming):
-        if name.startswith(".files-"):
-            os.remove(os.path.join(cache.incoming, name))
-
-
-def prune(cache, keep=2):
-    """Drop what the newest `keep` generations no longer list: their blocks (compaction replaces a night's small
-    blocks with one bigger one, a new ulid), metas and the generations themselves -- as ci-runner's pull keeps two,
-    so a run that resolved the previous generation keeps its blocks."""
-    generations = sorted(n for n in os.listdir(cache.generations) if GENERATION.match(n))
-    kept = generations[-keep:]
-    listed = set()
-    for generation in kept:
-        listed |= set(cache.read(generation, "pull.json")["blocks"])
-    for ulid in cache.held() - listed:
-        shutil.rmtree(os.path.join(cache.blocks, ulid))
-    for name in os.listdir(cache.metas):
-        if name.endswith(".json") and name[:-5] not in listed:
-            os.remove(os.path.join(cache.metas, name))
-    for generation in generations[:-keep]:
-        shutil.rmtree(os.path.join(cache.generations, generation))
-
-
-def assemble(cache, generation, ulids, into):
-    """A snapshot directory as backtest-alerts reads one: tsdb/<ulid> links to the cached blocks, the generation's
-    rules and build info, and a pull.json whose range is THESE blocks' (the replay's floor must not claim history
-    the run did not copy)."""
-    os.makedirs(os.path.join(into, "tsdb"))
-    for ulid in ulids:
-        os.symlink(os.path.join(cache.blocks, ulid), os.path.join(into, "tsdb", ulid))
-    for name in ("rules.json", "buildinfo.json"):
-        shutil.copyfile(os.path.join(cache.generations, generation, name), os.path.join(into, name))
-    metas = [cache.meta(u) for u in ulids]
-    pull = cache.read(generation, "pull.json")
-    with open(os.path.join(into, "pull.json"), "w", encoding="utf-8") as handle:
-        json.dump({"pulled_at": pull.get("pulled_at"), "generation": generation, "blocks": ulids,
-                   "min_time": min(m["minTime"] for m in metas) / 1000.0,
-                   "max_time": max(m["maxTime"] for m in metas) / 1000.0}, handle, indent=2)
-    return into
-
-
 # ── THE RUN ──────────────────────────────────────────────────────────────────────────────────────
 
 
@@ -319,22 +130,42 @@ def prepare(args: argparse.Namespace, backtest_paths: List[str], out: TextIO = s
     `backtest_paths` are the backtest-alerts whose rules decide what is needed (a replay's base and head)."""
     started = time.time()
     cache = Cache(args.cache)
-    generation = cache.newest_generation() if args.offline else synced_generation(cache, args.remote)
-    pull = cache.read(generation, "pull.json")
-    metas = {u: cache.meta(u) for u in pull["blocks"]}
-    needed = needed_blocks(args, backtest_paths, metas, args.end_time or float(pull["max_time"]), failing_log(args))
-    missing = missing_blocks(cache, generation, needed, args.offline)
-    copied = copy_missing(args.remote, cache, generation, needed, missing, args.keep_free_gb, out)
-    if not args.offline:
-        prune(cache)
+    generation, metas, needed, missing, copied = bring_up_to_date(args, backtest_paths, out, cache)
     run_dir = tempfile.mkdtemp(prefix="run-", dir=cache.root)
     snapshot = assemble(cache, generation, needed, os.path.join(run_dir, "snapshot"))
     version = cache.read(generation, "buildinfo.json")["data"]["version"]
     binary = prometheus_for(version, cache.root)
-    window = (iso(min(metas[u]["minTime"] for u in needed)), iso(max(metas[u]["maxTime"] for u in needed)))
-    print("sync: generation %s, %d block(s) (%d copied, %.2f GB), %s .. %s, in %.0f s; prometheus %s"
-          % (generation, len(needed), len(missing), copied / GIB, *window, time.time() - started, version), file=out, flush=True)
+    print(sync_summary(generation, len(needed), len(missing), copied, window_of(metas, needed), time.time() - started, version), file=out, flush=True)
     return run_dir, snapshot, binary
+
+
+def bring_up_to_date(args: argparse.Namespace, backtest_paths: List[str], out: TextIO, cache: Cache
+                     ) -> Tuple[str, Dict[str, Any], List[str], List[str], int]:
+    """The cache synced (not with --offline) and pruned: (generation, the blocks' metas, the blocks this run needs,
+    those it had to copy, the bytes copied)."""
+    generation = chosen_generation(cache, args.offline, args.remote)
+    pull = cache.read(generation, "pull.json")
+    metas = {u: cache.meta(u) for u in pull["blocks"]}
+    needed = needed_blocks(args, backtest_paths, metas, window_end(args.end_time, pull), failing_log(args))
+    missing = missing_blocks(cache, generation, needed, args.offline)
+    copied = copy_missing(args.remote, cache, generation, needed, missing, args.keep_free_gb, out)
+    prune_when_online(cache, args.offline)
+    return generation, metas, needed, missing, copied
+
+
+def chosen_generation(cache: Cache, offline: bool, remote: str) -> str:
+    """The cache's newest generation with --offline, else the remote's newest, synced."""
+    return cache.newest_generation() if offline else synced_generation(cache, remote)
+
+
+def window_end(end_time: Optional[float], pull: Dict[str, Any]) -> float:
+    """The window's end: the asked one, else the cache's newest block's."""
+    return end_time or float(pull["max_time"])
+
+
+def prune_when_online(cache: Cache, offline: bool) -> None:
+    if not offline:
+        prune(cache)
 
 
 def missing_blocks(cache: Cache, generation: str, needed: List[str], offline: bool) -> List[str]:
@@ -393,10 +224,6 @@ def select(backtest, alerts, args, log_text):
     return sorted(args.alert) if args.alert else sorted(alerts)
 
 
-def iso(millis):
-    return datetime.datetime.fromtimestamp(millis / 1000.0, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
-
-
 def scope_arguments(args: argparse.Namespace) -> List[str]:
     scope = flags_of("--alert", args.alert) + flags_of("--group", args.group)
     if args.from_log:
@@ -446,18 +273,31 @@ def parse(argv):
 
 def ensure_yaml():
     """Re-run under a python that imports PyYAML (scripts/python-venv), as CI's job puts one on PATH."""
+    if not has_yaml():
+        reexec_with_yaml()
+
+
+def has_yaml():
     try:
         importlib.import_module("yaml")
-        return
     except ImportError:
-        pass
-    if os.environ.get("BACKTEST_LOCAL_REEXEC"):
+        return False
+    return True
+
+
+def refuse_second_reexec(flag):
+    if flag:
         sys.exit("PyYAML is still missing after scripts/python-venv: see its output")
+
+
+def reexec_with_yaml():
+    refuse_second_reexec(os.environ.get("BACKTEST_LOCAL_REEXEC"))
     venv = subprocess.run([os.path.join(ROOT, "scripts", "python-venv"),
                            os.path.join(ROOT, "scripts", "pyyaml-requirements.txt"), "yaml"],
                           capture_output=True, text=True)
-    if venv.returncode != 0:
-        sys.exit("cannot build the PyYAML venv: %s" % venv.stderr.strip()[-400:])
+    refusal = venv_refusal(venv.returncode, venv.stderr)
+    if refusal:
+        sys.exit(refusal)
     os.environ["BACKTEST_LOCAL_REEXEC"] = "1"
     python = os.path.join(venv.stdout.strip(), "python3")
     os.execv(python, [python] + sys.argv)

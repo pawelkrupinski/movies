@@ -1,13 +1,13 @@
 package services
 
 import scala.concurrent.Await
+import scala.jdk.CollectionConverters.*
 import scala.concurrent.duration.*
-import scala.util.Try
 
 import org.mongodb.scala.model.{Filters, Updates}
 import org.mongodb.scala.{Document, MongoCollection, MongoDatabase, documentToUntypedDocument}
 import play.api.Logging
-import tools.{HttpFetch, MongoTtlIndex, RememberingDetailFetch, TtlIndexMismatches}
+import tools.{HttpFetch, HttpReply, MongoTtlIndex, RememberingDetailFetch, TtlIndexMismatches}
 
 /**
  * [[HttpFetch]] decorator that caches successful GET bodies in the ONE Mongo collection every chain
@@ -56,32 +56,47 @@ class MongoCachingDetailFetch(
 
   // A remembered 404/410 is stored here, not only in-process: one server learning a page is gone spares the whole
   // fleet, which is the point of this class. Without a database nothing is remembered: every GET passes through.
-  protected def remembered(url: String): Option[Either[Int, String]] = coll.flatMap(cached(_, url))
+  protected def remembered(url: String): Option[Either[Int, HttpReply]] = coll.flatMap(cached(_, url))
 
-  protected def remember(url: String, outcome: Either[Int, String]): Unit = coll.foreach(store(_, url, outcome))
+  protected def remember(url: String, outcome: Either[Int, HttpReply]): Unit = coll.foreach(store(_, url, outcome))
 
-  /** `Right(body)` for a cached success, `Left(status)` for a remembered permanent
+  /** `Right(reply)` for a cached success, `Left(status)` for a remembered permanent
    *  failure, `None` for a URL this cache has nothing to say about. A document with
    *  neither field reads as `None` — the safe direction, since it just re-fetches. */
-  private def cached(c: MongoCollection[Document], url: String): Option[Either[Int, String]] =
+  private def cached(c: MongoCollection[Document], url: String): Option[Either[Int, HttpReply]] =
     // Not past its own expiry, whatever the TTL reaper (a ~60s sweep) has got round to.
-    Try(Await.result(c.find(Filters.and(Filters.eq("_id", idOf(url)), Filters.gt("expireAt", java.util.Date.from(clock.instant())))).headOption(), 10.seconds))
-      .toOption.flatten
+    tools.WarnedRead.option(logger, s"Detail-cache read of $url")(
+      Await.result(c.find(Filters.and(Filters.eq("_id", idOf(url)), Filters.gt("expireAt", java.util.Date.from(clock.instant())))).headOption(), 10.seconds))
+      .flatten
       .flatMap { document =>
         // The plain fields first: this code's every write leaves exactly one of the three, so a `body` or `goneStatus`
         // beside a `bodyGzip` is the later write of a pod running the code from before compression (2026-10-12) — a
         // rollback — which `$set` its own field and left the gzip. Such documents expire within one TTL of it.
-        Option(document.getString("body")).map(Right(_))
+        Option(document.getString("body")).map(body => Right(replyOf(document, body)))
           .orElse(Option(document.getInteger("goneStatus")).map(status => Left(status.intValue())))
-          .orElse(document.get("bodyGzip").flatMap(stored => Try(MongoCachingDetailFetch.decompress(stored.asBinary().getData)).toOption).map(Right(_)))
+          .orElse(document.get("bodyGzip").flatMap(stored => tools.WarnedRead.option(logger, s"Detail-cache body of $url")(tools.GzipText.decompress(stored.asBinary().getData)))
+            .map(body => Right(replyOf(document, body))))
       }
 
-  private def store(c: MongoCollection[Document], url: String, outcome: Either[Int, String]): Unit =
+  /** The body with what its first read said about itself (a document from before those fields has neither: plain body). */
+  private def replyOf(document: Document, body: String): HttpReply =
+    HttpReply(body, document.get("contentType").map(_.asString().getValue),
+      document.get("answeredBy").map(_.asArray().getValues.asScala.map(_.asString().getValue).toList).getOrElse(Nil))
+
+  // A body is stored gzipped ([[tools.GzipText]]): a refresh past a document's `expireAt` re-inserts it whole, so its size
+  // is paid in oplog once per URL per TTL -- a Flicks film page is 200-370 KB of HTML (`kinowo_us.detail_cache`, measured
+  // 2026-10-12: ~300 KB per insert, 107 MB/h of oplog) and ~25 KB gzipped. The whole page rather than the parsed fields,
+  // because this is an [[HttpFetch]]: a reader gets back exactly the string the site sent, hit or miss.
+  private def store(c: MongoCollection[Document], url: String, outcome: Either[Int, HttpReply]): Unit =
     tools.MongoDetachedWrite.start {
       val payload = outcome.fold(
-        status => Updates.combine(Updates.set("goneStatus", status), Updates.unset("bodyGzip"), Updates.unset("body")),
-        body   => Updates.combine(Updates.set("bodyGzip", new org.bson.BsonBinary(MongoCachingDetailFetch.compress(body))),
-                                  Updates.unset("body"), Updates.unset("goneStatus")))
+        status => Updates.combine(Updates.set("goneStatus", status), Updates.unset("bodyGzip"), Updates.unset("body"),
+                                  Updates.unset("contentType"), Updates.unset("answeredBy")),
+        reply  => Updates.combine(Updates.set("bodyGzip", new org.bson.BsonBinary(tools.GzipText.compress(reply.body))),
+                                  Updates.unset("body"), Updates.unset("goneStatus"),
+                                  reply.contentType.fold[org.bson.conversions.Bson](Updates.unset("contentType"))(Updates.set("contentType", _)),
+                                  if (reply.answeredBy.isEmpty) Updates.unset("answeredBy")
+                                  else Updates.set("answeredBy", reply.answeredBy.asJava)))
       val now = clock.millis()
       c.updateOne(
         Filters.eq("_id", idOf(url)),
@@ -103,22 +118,4 @@ final case class DetailCacheChain(name: String)
 object MongoCachingDetailFetch {
   /** The one collection every chain's detail cache shares. */
   val Collection = "detail_cache"
-
-  /** A body as stored: gzipped UTF-8. A refresh past a document's `expireAt` re-inserts it whole, so its
-   *  size is paid in oplog once per URL per TTL: a Flicks film page is 200-370 KB of HTML
-   *  (`kinowo_us.detail_cache`, measured 2026-10-12: ~300 KB per insert, 107 MB/h of oplog) and ~25 KB
-   *  gzipped. The whole page rather than the parsed fields because this is an [[HttpFetch]]: a reader
-   *  gets back exactly the string the site sent, hit or miss. */
-  private[services] def compress(body: String): Array[Byte] = {
-    val bytes = new java.io.ByteArrayOutputStream(body.length / 6 + 64)
-    val gzip  = new java.util.zip.GZIPOutputStream(bytes)
-    try gzip.write(body.getBytes(java.nio.charset.StandardCharsets.UTF_8)) finally gzip.close()
-    bytes.toByteArray
-  }
-
-  /** Throws on a corrupt payload, which [[MongoCachingDetailFetch]] reads as a miss and re-fetches. */
-  private[services] def decompress(stored: Array[Byte]): String = {
-    val gzip = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(stored))
-    try new String(gzip.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8) finally gzip.close()
-  }
 }

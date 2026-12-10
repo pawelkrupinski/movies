@@ -26,6 +26,7 @@ object HttpOutcome {
   val Timeout         = "timeout"           // connect or read/request timeout
   val ConnectionError = "connection_error"  // refused / unknown host / reset / TLS
   val Cancelled       = "cancelled"         // our own caller abandoned the call before the host answered (CallerCancelled)
+  val UnexpectedContent = "unexpected_content" // a 2xx whose body was not the JSON a read asked for (an HTML page); counted beside its Success
   val Other           = "other"             // anything unclassified (incl. 3xx that surfaced as an error)
 
   /**
@@ -48,7 +49,7 @@ object HttpOutcome {
   /** Every outcome, for seeding the metric at 0 so no Grafana gap opens before a
    *  category first fires. */
   val all: Seq[String] =
-    Seq(Success, Http400, Http401, Http403, Http404, Http410, Http429, Http4xx, Http5xx, Timeout, ConnectionError, Cancelled, Other)
+    Seq(Success, Http400, Http401, Http403, Http404, Http410, Http429, Http4xx, Http5xx, Timeout, ConnectionError, Cancelled, UnexpectedContent, Other)
 
   /** Classify a thrown failure. Order matters: [[HttpStatusException]] carries a
    *  status; `HttpConnectTimeoutException` is a subtype of `HttpTimeoutException`

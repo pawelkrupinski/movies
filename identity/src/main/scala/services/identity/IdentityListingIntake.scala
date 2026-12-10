@@ -103,7 +103,7 @@ final class IdentityListingIntake(
 
   private def projectedBy(live: Seq[Cinema], read: IdentityListingIntake.Read): Seq[(Cinema, Seq[ProjectedListing])] = {
     val wanted  = live.distinct.map(c => c.displayName -> c).toMap
-    val written = Iterator.continually(dirty.poll()).takeWhile(_ != null).toSet
+    val written = Iterator.continually(Option(dirty.poll())).takeWhile(_.isDefined).flatten.toSet
     val acceptedNow = heldAccepted.refresh(accepted, wanted, written, read, project)
     val archivedNow = heldArchived.refresh(archive, wanted.filter { case (name, _) => !acceptedNow.contains(name) }, written, read, project)
     IdentityListingIntake.acceptedElseArchived(live, c => acceptedNow.get(c.displayName), c => archivedNow.get(c.displayName))
@@ -151,7 +151,7 @@ final class IdentityListingIntake(
     val values          = new ListingValuePool
     val acceptedByVenue = IdentityListingIntake.lastListings(accepted, wanted, values, lean, onAccepted)
     val archivedByVenue = IdentityListingIntake.lastListings(archive, c => wanted(c) && !acceptedByVenue.contains(c), values, lean, onArchived)
-    IdentityListingIntake.acceptedElseArchived(live, acceptedByVenue.get, archivedByVenue.get)
+    IdentityListingIntake.acceptedElseArchived(live, acceptedByVenue.get(_), archivedByVenue.get(_))
   }
 
   override def recordCinemaScrape(cinema: Cinema, movies: Seq[CinemaMovie], listingIsComplete: Boolean, sourceKey: Option[String],

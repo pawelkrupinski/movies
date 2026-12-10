@@ -304,5 +304,37 @@ class CandidateOfTest(unittest.TestCase):
         self.assertEqual(t.candidate_of([]), (None, {}, {}))
 
 
+class PureDecisionsTest(unittest.TestCase):
+    def test_a_base_walk_is_parsed_from_its_lines(self):
+        walked, failed = t.parse_base(["# a: ok\n", "# b: FAILED boom\n", "a\tv\tT\tshape: path\n", "short\n"])
+        self.assertEqual({"a": {("v", "T"): "shape: path"}}, walked)
+        self.assertEqual({"b": "FAILED boom"}, failed)
+
+    def test_struck_listings_skip_the_header_comments_and_short_rows(self):
+        lines = ["country\tvenue\ttitle\n", "# note\n", "uk\tv\tT\tx\n", "uk\tshort\n", "\n"]
+        self.assertEqual({("uk", "v", "T")}, t.struck_from(lines))
+
+    def test_a_slice_is_brought_by_its_data_or_its_population_rows(self):
+        base = {"a": [("v", "T")], "b": [("v", "T")]}
+        head = {"a": [("v", "T")], "b": []}
+        self.assertEqual(["b", "c"], t.slices_brought([("a", False), ("b", False), ("c", True)], base, head))
+
+    def test_changed_slices_name_path_slices_and_changed_rows_without_the_unnamed(self):
+        paths = [f"{t.FIXTURES}/drift-slices/uk/x/a.json", f"{t.FIXTURES}/other/y", f"{t.FIXTURES}/drift-slices/uk"]
+        self.assertEqual(["drift-slices/uk/x", "z"], t.slices_changed(paths, {"z": [("v", "T")]}, {}))
+
+    def test_only_rows_no_backlog_row_holds_are_added_once_and_the_newline_is_kept(self):
+        held = "population\tuk\t\tS\tv\tT\t\td\to\tn\n"
+        mine = "population\tuk\t\tS\tv\tT\t\td\to\tn"
+        other = "population\tuk\t\tS\tv\tU\t\td\to\tn"
+        self.assertEqual([other], t.rows_to_add(held, [mine, other, other]))
+        self.assertEqual(other + "\n", t.appended(held, [other]))
+        self.assertEqual("\n" + other + "\n", t.appended("header", [other]))
+
+    def test_strict_names_the_row_to_add_with_the_day_it_is_given(self):
+        refusals, _ = t.strict("drift-slices/uk/x", {("v", "T"): "line"}, {}, "why", "brought", "2026-12-10")
+        self.assertIn("2026-12-10", refusals[0])
+
+
 if __name__ == "__main__":
     unittest.main()

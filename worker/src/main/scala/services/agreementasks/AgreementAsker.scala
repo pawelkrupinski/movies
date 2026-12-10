@@ -1,11 +1,11 @@
 package services.agreementasks
 
-import services.tmdb.{FamilyAnswerStore, QuestionMemory, QuestionPolicies}
+import models.{ImdbId, TmdbId}
+import services.tmdb.{FamilyAnswerStore, QuestionMemory}
 import java.time.{Clock, Instant}
 
 import play.api.Logging
 import services.identity.*
-import services.identity.vocabulary.PosterAnswers
 import services.identity.vocabulary.VoterFamily
 import services.identity.vocabulary.{CatalogueQuestion, Question}
 import services.tasks.HandlerOutcome.{Done, Skipped}
@@ -36,7 +36,7 @@ import tools.CircuitOpenException
  * The queue's handler of [[TaskType.AskQuestion]] — the four task types before it [[retired]] — and
  * what [[InlineFamilyAsks]] asks a new cluster's family questions through.
  */
-final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily, FamilySource], find: String => Unit, reread: Int => Unit,
+final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily, FamilySource], find: ImdbId => Unit, reread: TmdbId => Unit,
                            posters: AgreementPosterQuestions, catalogue: AgreementCatalogueQuestions, filed: () => Unit, memory: QuestionMemory,
                            clock: Clock, metrics: AgreementQuestionMetrics = AgreementQuestionMetrics.Silent) extends TaskHandler with Logging {
   import AgreementQuestionMetrics.{Fresh, Answered, Waiting}
@@ -66,7 +66,7 @@ final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily
     questions.filterNot(due).foreach(question => metrics.asked(AgreementQuestions.labelOf(question), Waiting))
     questions.filter(due) match {
       case Seq(question) => ask(question, announced, now)
-      case batch if batch.nonEmpty && batch.forall(_.isInstanceOf[Question.Catalogue]) =>
+      case batch if batch.nonEmpty && batch.forall { case _: Question.Catalogue => true; case _ => false } =>
         askCatalogue(batch.collect { case Question.Catalogue(question) => question }, announced, now)
       case _ => Skipped
     }
@@ -80,7 +80,7 @@ final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily
       answered(question, AgreementQuestionMetrics.TmdbRecord, s"TMDB record $film", filed, now)(reread(film))
     case Question.Poster(poster) =>
       if (!posters.wanted(poster)) fresh(AgreementQuestionMetrics.Poster)
-      else answered(question, AgreementQuestionMetrics.Poster, s"poster ${PosterAnswers.idOf(poster)}", filed, now)(posters.file(poster))
+      else answered(question, AgreementQuestionMetrics.Poster, posters.describe(poster), filed, now)(posters.file(poster))
     case Question.Catalogue(asked) => askCatalogue(Seq(asked), filed, now)
     case Question.Candidate(_) | Question.FilmRecord(_) | Question.Person(_) | Question.VenuePage(_) => Skipped
   }
@@ -144,15 +144,15 @@ final class AgreementAsker(families: FamilyAnswerStore, sources: Map[VoterFamily
    *  failure is (and released when the host is back), but counted as no failure, so a flapping host spends no poster's
    *  attempts; one blocked for TurnAwayGiveUp still ends, as a failure given up on. Each question's failures in a row. */
   private def remembered(questions: Seq[Question], label: String, e: Throwable, host: Option[String], now: Instant): Map[Question, Int] =
-    if (e.isInstanceOf[CircuitOpenException]) { metrics.asked(label, AgreementQuestionMetrics.Deferred); memory.turnedAway(questions, now, host) }
-    else { metrics.asked(label, AgreementQuestionMetrics.Failed); memory.failed(questions, now, host) }
+    e match {
+      case _: CircuitOpenException => metrics.asked(label, AgreementQuestionMetrics.Deferred); memory.turnedAway(questions, now, host)
+      case _                       => metrics.asked(label, AgreementQuestionMetrics.Failed); memory.failed(questions, now, host)
+    }
 
   /** The posters among `failures` whose last attempt failed too, reaching their give-up count: given up on, read as
    *  unread rather than waited on for ever. */
   private def givenUpPosters(failures: Map[Question, Int], now: Instant): Unit = {
-    val givenUp = failures.collect {
-      case (Question.Poster(poster), times) if times >= QuestionPolicies.PosterGiveUpAttempts => poster
-    }
+    val givenUp = posters.reachingGiveUp(failures)
     givenUp.foreach(posters.giveUp)
     if (givenUp.nonEmpty) memory.unanswered(givenUp.map(Question.Poster(_)), now)
   }

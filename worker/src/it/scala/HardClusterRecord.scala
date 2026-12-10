@@ -1,7 +1,7 @@
 package integration
 
 import models.Country
-import tools.{CommandLine, HardClusters, IntegrationMongoTarget}
+import tools.{CommandLine, HardClusters}
 
 import scala.util.Try
 
@@ -32,11 +32,7 @@ object HardClusterRecord {
     val arguments = commandLine.parseOrExit(args)
     val only = Option.when(arguments.positionals.nonEmpty)(arguments.positionals.map(code =>
       Country.byCode(code).getOrElse(arguments.fail(s"no country $code (one of ${Country.all.map(_.code).mkString(", ")})"))).toSet)
-    val configuration = settings.ProcessConfiguration.resolve()
-    val harness       = new settings.HarnessConfiguration(configuration.env)
-    val root   = arguments.path("fixtures").map(settings.FixtureRoot(_)).getOrElse(harness.fixtureRoot)
-    val target = IntegrationMongoTarget.from(configuration).getOrElse(arguments.fail("MONGODB_URI names no throwaway Mongo to run the passes in"))
-    target.requireThrowaway()
+    val ThrowawayRun(configuration, harness, root, target) = ThrowawayRun.resolve(arguments, "run the passes in")
     val countries = HardClusterPasses.countries(only)
     if (countries.isEmpty) arguments.fail("no hard clusters checked in for the countries named")
     val passes = new HardClusterPasses(target, root, configuration.env, countries, recording = true)

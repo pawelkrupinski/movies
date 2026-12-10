@@ -1,5 +1,6 @@
 package clients.enrichment
 
+import models.{ImdbId, TmdbId, WikidataId}
 import clients.{HttpTmdbClient, TmdbClient}
 import modules.wiring.HttpWiring
 import org.scalatest.flatspec.AnyFlatSpec
@@ -40,37 +41,37 @@ class TmdbClientWireSpec extends AnyFlatSpec with Matchers {
 
   "TmdbClient" should "have a transient TMDB 500 asked again by the chain, and succeed on the next try" in {
     val wire = new FakeWire(n => if (n == 1) throw status(500) else ExternalIds)
-    client(wire).imdbId(27205) shouldBe Some("tt1375666")
+    client(wire).imdbId(TmdbId(27205)) shouldBe Some("tt1375666")
     wire.calls shouldBe 2
   }
 
   it should "have a request timeout asked again by the chain" in {
     val wire = new FakeWire(n => if (n == 1) throw new java.net.http.HttpTimeoutException("request timed out") else ExternalIds)
-    client(wire).imdbId(27205) shouldBe Some("tt1375666")
+    client(wire).imdbId(TmdbId(27205)) shouldBe Some("tt1375666")
     wire.calls shouldBe 2
   }
 
   it should "send a 5xx that persists the chain's tries only, not a retry of its own around them" in {
     val wire = new FakeWire(_ => throw status(500))
-    a[HttpStatusException] should be thrownBy client(wire).imdbId(1)
+    a[HttpStatusException] should be thrownBy client(wire).imdbId(TmdbId(1))
     wire.calls shouldBe RetryingHttpFetch.Attempts
   }
 
   it should "NOT retry a 404 — TMDB's no-such-film fails at once" in {
     val wire = new FakeWire(_ => throw status(404))
-    a[HttpStatusException] should be thrownBy client(wire).imdbId(1)
+    a[HttpStatusException] should be thrownBy client(wire).imdbId(TmdbId(1))
     wire.calls shouldBe 1
   }
 
   it should "NOT retry a FileNotFoundException — a fixture-replay miss is permanent, not transient" in {
     val wire = new FakeWire(_ => throw new java.io.FileNotFoundException("fixtures/.../images.content"))
-    a[java.io.FileNotFoundException] should be thrownBy client(wire).imdbId(1)
+    a[java.io.FileNotFoundException] should be thrownBy client(wire).imdbId(TmdbId(1))
     wire.calls shouldBe 1
   }
 
   it should "wait out a 429 at the gate and read the answer after it" in {
     val wire = new FakeWire(n => if (n == 1) throw status(429, Some(2.seconds)) else ExternalIds)
-    client(wire).imdbId(27205) shouldBe Some("tt1375666")
+    client(wire).imdbId(TmdbId(27205)) shouldBe Some("tt1375666")
     wire.calls shouldBe 2
   }
 
@@ -78,12 +79,12 @@ class TmdbClientWireSpec extends AnyFlatSpec with Matchers {
 
   it should "parse both imdb_id and wikidata_id from one /external_ids call" in {
     val wire = new FakeWire(_ => """{"id":603,"imdb_id":"tt0133093","wikidata_id":"Q83495"}""")
-    client(wire).externalIds(603) shouldBe TmdbClient.ExternalIds(Some("tt0133093"), Some("Q83495"))
+    client(wire).externalIds(TmdbId(603)) shouldBe TmdbClient.ExternalIds(Some(ImdbId("tt0133093")), Some(WikidataId("Q83495")))
     wire.calls shouldBe 1 // both ids from the SAME round-trip
   }
 
   it should "leave wikidata_id None when TMDB records no Wikidata cross-reference" in {
     val wire = new FakeWire(_ => """{"id":1,"imdb_id":"tt0000001"}""")
-    client(wire).externalIds(1) shouldBe TmdbClient.ExternalIds(Some("tt0000001"), None)
+    client(wire).externalIds(TmdbId(1)) shouldBe TmdbClient.ExternalIds(Some(ImdbId("tt0000001")), None)
   }
 }

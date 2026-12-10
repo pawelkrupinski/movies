@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{BannerHouses, FactRelations, Film, IdentityMeasures, Measure, MeasuredListing, PinnedGateMeasures, RelayStage, SourceReliability, StageRelays}
 import services.identity.vocabulary.ListingDating
 
@@ -445,11 +446,11 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
   it should "date two listings of one re-release alike, one by the screening's year and one by the film's" in {
     val reRelease = MeasuredListing("Der mit dem Wolf tanzt (35-jähriges Jubiläum)", year = Some(2026))
     val original  = MeasuredListing("DER MIT DEM WOLF TANZT (35-JÄHRIGES JUBILÄUM)", year = Some(1991))
-    IdentityMeasures.listingListing(reRelease, original, sameVenue = false, None)("year.delta") shouldBe Missing("listing")
-    IdentityMeasures.listingListing(original, reRelease, sameVenue = false, None)("year.delta") shouldBe Missing("listing")
+    IdentityMeasures.listingListing(reRelease, original, IdentityMeasures.Venues.Different, IdentityMeasures.SharedChainId.Unshared)("year.delta") shouldBe Missing("listing")
+    IdentityMeasures.listingListing(original, reRelease, IdentityMeasures.Venues.Different, IdentityMeasures.SharedChainId.Unshared)("year.delta") shouldBe Missing("listing")
     // without an anniversary the 35 years stand
     IdentityMeasures.listingListing(MeasuredListing("Der mit dem Wolf tanzt", year = Some(2026)), original.copy(title = "Der mit dem Wolf tanzt"),
-      sameVenue = false, None)("year.delta") shouldBe Number(35)
+      IdentityMeasures.Venues.Different, IdentityMeasures.SharedChainId.Unshared)("year.delta") shouldBe Number(35)
   }
 
   // prod US 2026-11-15: Alamo Drafthouse ×15 "The Host: 20th Anniversary", screening in 2026 and stating no year, names
@@ -553,7 +554,7 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
     // Two listings' banners do not say which house staged the work: the Met's and the RBO's
     // "Carmen" of one season are not one production by title.
     IdentityMeasures.listingListing(MeasuredListing("Met Opera 2026-27: Carmen"), MeasuredListing("RBO Cinema Season 2026-27: Carmen"),
-      sameVenue = false, sharedChainId = None)("title") shouldBe Category("overlap")
+      IdentityMeasures.Venues.Different, sharedChainId = IdentityMeasures.SharedChainId.Unshared)("title") shouldBe Category("overlap")
   }
 
   "a house's record of a work" should "be a segment of a listing spelling it with a bracket year instead of the season" in {
@@ -1283,7 +1284,7 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
     IdentityMeasures.comparesAFact(IdentityMeasures.ListingFilm, measures(MeasuredListing("Vincent", originalTitle = Some("Vincent")), film)) shouldBe true
   }
 
-  private def pair(a: MeasuredListing, b: MeasuredListing) = IdentityMeasures.listingListing(a, b, sameVenue = false, sharedChainId = None)
+  private def pair(a: MeasuredListing, b: MeasuredListing) = IdentityMeasures.listingListing(a, b, IdentityMeasures.Venues.Different, sharedChainId = IdentityMeasures.SharedChainId.Unshared)
 
   "two listings' title relation" should "read one title as a whole delimited piece of the other's in either order" in {
     def title(a: String, b: String) = pair(MeasuredListing(a), MeasuredListing(b))("title")
@@ -1374,11 +1375,11 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
     // Between two listings, the one billing the event running longer says nothing either (DCA's "These Violent
     // Delights + Recorded Q&A", 20 minutes past Kendal's ballet), and the shorter one still does.
     IdentityMeasures.listingListing(MeasuredListing("These Violent Delights + Recorded Q&A", runtime = Some(110)), MeasuredListing("These Violent Delights", runtime = Some(90)),
-      sameVenue = false, None)("runtime.delta") shouldBe Missing("listing")
+      IdentityMeasures.Venues.Different, IdentityMeasures.SharedChainId.Unshared)("runtime.delta") shouldBe Missing("listing")
     IdentityMeasures.listingListing(MeasuredListing("These Violent Delights", runtime = Some(90)), MeasuredListing("These Violent Delights + Recorded Q&A", runtime = Some(110)),
-      sameVenue = false, None)("runtime.delta") shouldBe Missing("listing")
+      IdentityMeasures.Venues.Different, IdentityMeasures.SharedChainId.Unshared)("runtime.delta") shouldBe Missing("listing")
     IdentityMeasures.listingListing(MeasuredListing("These Violent Delights + Recorded Q&A", runtime = Some(60)), MeasuredListing("These Violent Delights", runtime = Some(90)),
-      sameVenue = false, None)("runtime.delta") shouldBe Number(30)
+      IdentityMeasures.Venues.Different, IdentityMeasures.SharedChainId.Unshared)("runtime.delta") shouldBe Number(30)
   }
 
   "the listing-film runtime.delta" should "be signed: the venue's minutes less the closest of the film's" in {
@@ -1393,7 +1394,7 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
     IdentityMeasures.runtimeContradicts(measures(MeasuredListing("Anora", runtime = Some(100)), film)) shouldBe true
     // between two listings it stays a distance
     IdentityMeasures.listingListing(MeasuredListing("Anora", runtime = Some(120)), MeasuredListing("Anora", runtime = Some(139)),
-      sameVenue = false, sharedChainId = None)("runtime.delta") shouldBe Number(19)
+      IdentityMeasures.Venues.Different, sharedChainId = IdentityMeasures.SharedChainId.Unshared)("runtime.delta") shouldBe Number(19)
   }
 
   "a runtime a title brackets with a minute mark" should "be the listing's runtime when it publishes none" in {
@@ -1409,7 +1410,7 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
     }
     // Between two listings too: the bracketed runtime is the listing's runtime.
     IdentityMeasures.listingListing(MeasuredListing("DZIADKU WIEJEMY (97’)"), MeasuredListing("Dziadku wiejemy", runtime = Some(97)),
-      sameVenue = false, sharedChainId = None)("runtime.delta") shouldBe Number(0)
+      IdentityMeasures.Venues.Different, sharedChainId = IdentityMeasures.SharedChainId.Unshared)("runtime.delta") shouldBe Number(0)
   }
 
   "a listing naming several directors" should "be the same person as a film crediting any ONE of them" in {
@@ -1588,8 +1589,8 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
       year = Some(1977)))("originalTitle") shouldBe Missing("listing")
     // two listings' originals compare as the films' titles they are
     IdentityMeasures.listingListing(MeasuredListing("Rocky", originalTitle = Some("Rocky (OmU)")), MeasuredListing("Rocky", originalTitle = Some("Rocky")),
-      sameVenue = false, None)("originalTitle") shouldBe IdentityMeasures.listingListing(MeasuredListing("Rocky", originalTitle = Some("Rocky")),
-      MeasuredListing("Rocky", originalTitle = Some("Rocky")), sameVenue = false, None)("originalTitle")
+      IdentityMeasures.Venues.Different, IdentityMeasures.SharedChainId.Unshared)("originalTitle") shouldBe IdentityMeasures.listingListing(MeasuredListing("Rocky", originalTitle = Some("Rocky")),
+      MeasuredListing("Rocky", originalTitle = Some("Rocky")), IdentityMeasures.Venues.Different, IdentityMeasures.SharedChainId.Unshared)("originalTitle")
   }
 
   "an original title copying the listing's own title" should "repeat it whether whole or a truncation" in {
@@ -1630,10 +1631,10 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
     val megalon = Film("Godzilla vs. Megalon", year = Some(1973))
     val remake  = Film("Godzilla vs. Megalon", year = Some(2031))
     val other   = Film("Godzilla vs. Mothra", year = Some(1964))
-    IdentityMeasures.exactTopHits(listing, Seq((1, megalon, Some(1)), (2, remake, Some(2)), (3, other, Some(1)))) shouldBe Seq(1)
+    IdentityMeasures.exactTopHits(listing, Seq((TmdbId(1), megalon, Some(1)), (TmdbId(2), remake, Some(2)), (TmdbId(3), other, Some(1)))) shouldBe Seq(1)
     // First only under a banner segment's search, or not first at all: no exact top hit.
-    IdentityMeasures.exactTopHits(MeasuredListing("Kino Nocne: Godzilla vs. Megalon"), Seq((1, megalon, Some(1)))) shouldBe Nil
-    IdentityMeasures.exactTopHits(listing, Seq((1, megalon, Some(2)), (3, other, Some(1)), (4, megalon, None))) shouldBe Nil
+    IdentityMeasures.exactTopHits(MeasuredListing("Kino Nocne: Godzilla vs. Megalon"), Seq((TmdbId(1), megalon, Some(1)))) shouldBe Nil
+    IdentityMeasures.exactTopHits(listing, Seq((TmdbId(1), megalon, Some(2)), (TmdbId(3), other, Some(1)), (TmdbId(4), megalon, None))) shouldBe Nil
   }
 
   "a sequel numeral" should "be compared by the NUMBER each title carries, however it is written" in {
@@ -1751,26 +1752,26 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
       MeasuredListing("André Rieu. Niech żyje Maastricht!"),
       // An original title repeating the listing's own title translates nothing.
       MeasuredListing("Nosferatu", originalTitle = Some("Nosferatu")))
-    IdentityMeasures.venueTitles(listings, Seq(1 -> concert, 2 -> Film("Nosferatu"))) shouldBe
-      Map(1 -> Seq("Andre Rieu. Niech żyje Maastricht!"))
+    IdentityMeasures.venueTitles(listings, Seq(TmdbId(1) -> concert, TmdbId(2) -> Film("Nosferatu"))) shouldBe
+      Map(TmdbId(1) -> Seq("Andre Rieu. Niech żyje Maastricht!"))
     IdentityMeasures.titleRelation(MeasuredListing("André Rieu. Niech żyje Maastricht!"),
       IdentityMeasures.withVenueTitles(concert, Seq("Andre Rieu. Niech żyje Maastricht!"))) shouldBe Category("alternative")
     // Two venues giving one title two originals name two films by it: it translates neither.
     val invitation = Seq(MeasuredListing("La invitación", originalTitle = Some("The Invitation")), MeasuredListing("La invitación", originalTitle = Some("The Invite")))
-    IdentityMeasures.venueTitles(invitation, Seq(1 -> Film("The Invitation"), 2 -> Film("The Invite"))) shouldBe Map.empty
+    IdentityMeasures.venueTitles(invitation, Seq(TmdbId(1) -> Film("The Invitation"), TmdbId(2) -> Film("The Invite"))) shouldBe Map.empty
     // A record already titled so gains nothing, nor one the title names already.
-    IdentityMeasures.venueTitles(Seq(MeasuredListing("Diuna", originalTitle = Some("Dune"))), Seq(1 -> Film("Diuna", Some("Dune")))) shouldBe Map.empty
-    IdentityMeasures.venueTitles(Seq(MeasuredListing("Coraline (2009)", originalTitle = Some("Coraline"))), Seq(1 -> Film("Coraline"))) shouldBe Map.empty
+    IdentityMeasures.venueTitles(Seq(MeasuredListing("Diuna", originalTitle = Some("Dune"))), Seq(TmdbId(1) -> Film("Diuna", Some("Dune")))) shouldBe Map.empty
+    IdentityMeasures.venueTitles(Seq(MeasuredListing("Coraline (2009)", originalTitle = Some("Coraline"))), Seq(TmdbId(1) -> Film("Coraline"))) shouldBe Map.empty
     // An original naming several records names none of them: the facts pick among namesakes.
     IdentityMeasures.venueTitles(Seq(MeasuredListing("Niebo nad Normandią", originalTitle = Some("Pressure"))),
-      Seq(1 -> Film("Pressure"), 2 -> Film("Pressure"))) shouldBe Map.empty
+      Seq(TmdbId(1) -> Film("Pressure"), TmdbId(2) -> Film("Pressure"))) shouldBe Map.empty
     IdentityMeasures.venueTitles(Seq(MeasuredListing("Diabły", originalTitle = Some("The Devils"))),
-      Seq(31767 -> Film("Diabły", Some("The Devils")), 1491681 -> Film("The Devils"))) shouldBe Map.empty
+      Seq(TmdbId(31767) -> Film("Diabły", Some("The Devils")), TmdbId(1491681) -> Film("The Devils"))) shouldBe Map.empty
     // DE UFA Palast, recorded 2026-10-15: an original title copied from last year's record numbers another instalment
     // than the billing — no translation of it.
     IdentityMeasures.venueTitles(Seq(MeasuredListing("League of Legends Worlds 26 - Finals in Cinema",
       originalTitle = Some("League of Legends Worlds25 - Finals in Cinema"))),
-      Seq(1552059 -> Film("League of Legends Worlds25 - Finals in Cinema"))) shouldBe Map.empty
+      Seq(TmdbId(1552059) -> Film("League of Legends Worlds25 - Finals in Cinema"))) shouldBe Map.empty
   }
   they should "also be a title whose listings' own director and year single out one record" in {
     // PL "Vincent. Legenda oceanu" [2025] {Reza Memari}: TMDB titles it "The Last Whale Singer" only, so its
@@ -1780,26 +1781,26 @@ class IdentityMeasuresSpec extends AnyFlatSpec with Matchers {
       // credits singling out two records here say nothing; credits singling out none say nothing either
       MeasuredListing("Vincent. Legenda oceanu", year = Some(2025), directors = Seq("Reza Memari", "Steven Majaury")),
       MeasuredListing("Vincent. Legenda oceanu", year = Some(2025), directors = Seq("Someone Else")))
-    IdentityMeasures.titlesByFacts(vincent, Seq(677558 -> whale, 9 -> Film("Other", year = Some(2025), directors = Some(Seq("Steven Majaury"))))) shouldBe
+    IdentityMeasures.titlesByFacts(vincent, Seq(TmdbId(677558) -> whale, TmdbId(9) -> Film("Other", year = Some(2025), directors = Some(Seq("Steven Majaury"))))) shouldBe
       Seq(677558 -> "Vincent. Legenda oceanu")
     // A title some record carries whole stays that record's: a 2026 "Obcy" by Ozon is not his "La Catastrophe".
     val ozon = Seq(MeasuredListing("Obcy", year = Some(2026), directors = Seq("François Ozon")))
-    IdentityMeasures.titlesByFacts(ozon, Seq(1 -> Film("Obcy", year = Some(2025), directors = Some(Seq("François Ozon"))),
-      2 -> Film("La Catastrophe", year = Some(2027), directors = Some(Seq("François Ozon"))))) shouldBe empty
+    IdentityMeasures.titlesByFacts(ozon, Seq(TmdbId(1) -> Film("Obcy", year = Some(2025), directors = Some(Seq("François Ozon"))),
+      TmdbId(2) -> Film("La Catastrophe", year = Some(2027), directors = Some(Seq("François Ozon"))))) shouldBe empty
     // A title pointing at another record its years do not rule out names that one, whoever its credit picks.
     IdentityMeasures.titlesByFacts(Seq(MeasuredListing("BTS World Tour 'ARIRANG' In Buenos Aires: Live", year = Some(2026), directors = Seq("Jungjae Ha"))),
-      Seq(1 -> Film("BTS World Tour 'Arirang' In São Paulo: Live Viewing", year = Some(2026), directors = Some(Seq("Ha Jung-jae"))),
-        2 -> Film("BTS World Tour 'Arirang' in Buenos Aires: Live Viewing", year = Some(2026)))) shouldBe empty
+      Seq(TmdbId(1) -> Film("BTS World Tour 'Arirang' In São Paulo: Live Viewing", year = Some(2026), directors = Some(Seq("Ha Jung-jae"))),
+        TmdbId(2) -> Film("BTS World Tour 'Arirang' in Buenos Aires: Live Viewing", year = Some(2026)))) shouldBe empty
     // A piece of the record's own title names the work it belongs to, never the record.
     IdentityMeasures.titlesByFacts(Seq(MeasuredListing("BTS World Tour 'ARIRANG'", year = Some(2026), directors = Seq("Jungjae Ha"))),
-      Seq(1 -> Film("BTS World Tour 'Arirang' In São Paulo: Live Viewing", year = Some(2026), directors = Some(Seq("Ha Jung-jae"))))) shouldBe empty
+      Seq(TmdbId(1) -> Film("BTS World Tour 'Arirang' In São Paulo: Live Viewing", year = Some(2026), directors = Some(Seq("Ha Jung-jae"))))) shouldBe empty
     // A double bill's facts may single out one of its films; its title is neither's.
     IdentityMeasures.titlesByFacts(Seq(MeasuredListing("Słonik w lesie + Tańczący przyjaciel", year = Some(2025), directors = Seq("Jane Doe"))),
-      Seq(1 -> Film("Olifantje in het bos", year = Some(2025), directors = Some(Seq("Jane Doe"))))) shouldBe empty
+      Seq(TmdbId(1) -> Film("Olifantje in het bos", year = Some(2025), directors = Some(Seq("Jane Doe"))))) shouldBe empty
     // Two listings of one title singling out two different records: the title names neither.
     IdentityMeasures.titlesByFacts(Seq(MeasuredListing("Nowy film", year = Some(2025), directors = Seq("Anna Nowak")),
       MeasuredListing("Nowy film", year = Some(2024), directors = Seq("Jan Kowalski"))),
-      Seq(1 -> Film("A", year = Some(2025), directors = Some(Seq("Anna Nowak"))), 2 -> Film("B", year = Some(2024), directors = Some(Seq("Jan Kowalski"))))) shouldBe empty
+      Seq(TmdbId(1) -> Film("A", year = Some(2025), directors = Some(Seq("Anna Nowak"))), TmdbId(2) -> Film("B", year = Some(2024), directors = Some(Seq("Jan Kowalski"))))) shouldBe empty
   }
 
   "a venue's one-letter typo in a long word" should "still name the film's title exactly" in {

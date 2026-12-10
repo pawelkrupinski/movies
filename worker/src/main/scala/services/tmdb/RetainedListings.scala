@@ -125,7 +125,7 @@ final class MongoRetainedListingStore private (documents: tools.MongoStoreDocume
    *  tool over the local mirror) makes none: it writes nothing. One that fails is logged; the reads still answer, unindexed. */
   def ensureIndex(): Unit =
     scala.util.Try(documents.createIndex(MongoRetainedListingStore.WipeIndex))
-      .failed.foreach(e => logger.warn(s"identity_retained: index ${MongoRetainedListingStore.WipeIndex.toBsonDocument} not made: $e"))
+      .failed.foreach(e => logger.error(s"identity_retained: index ${MongoRetainedListingStore.WipeIndex.toBsonDocument} not made: $e"))
 }
 
 object MongoRetainedListingStore {
@@ -143,7 +143,7 @@ object MongoRetainedListingStore {
   /** When a row was last written (epoch millis, the store's clock): on every insert, replace and expiry. */
   val Updated = "updatedAt"
   /** The live rows, the marker among them: what the store reads. `null` matches a missing field, and uses [[WipeIndex]]. */
-  val Live: org.bson.conversions.Bson = Filters.eq(Expired, null)
+  val Live: org.bson.conversions.Bson = Filters.eq(Expired, org.bson.BsonNull.VALUE)
   /** The expired rows last written before `at`: what a future wipe by age deletes. `expiredAt > 0`, not `$exists` (which
    *  the index answers only by reading every key), so both fields are ranges on [[WipeIndex]]. */
   def expiredBefore(at: Long): org.bson.conversions.Bson = Filters.and(Filters.gt(Expired, 0L), Filters.lt(Updated, at))

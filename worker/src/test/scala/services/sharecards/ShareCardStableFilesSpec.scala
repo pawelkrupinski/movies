@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ShareCardTestKit.*
@@ -44,7 +46,7 @@ class ShareCardStableFilesSpec extends AnyFlatSpec with Matchers {
     val stale = rig.service.current(movie).get
     rig.service.render(rig.service.inputs(rated(movie, 8.4)), Seq(ShareCardReason.Ratings))
     // The file behind `<film>.jpg?v=<stale>` is `<film>.jpg` — the new card.
-    rig.store.cardPath(stale.takeWhile(_ != '?').stripSuffix(".jpg")) shouldBe rig.store.cardPath(movie._id)
+    rig.store.cardPath(CardId(stale.takeWhile(_ != '?').stripSuffix(".jpg"))) shouldBe rig.store.cardPath(movie._id)
     rig.store.version(rig.store.cardPath(movie._id)) shouldBe Some(rig.service.inputs(rated(movie, 8.4)).version(Some(movie.posterUrl.get)))
   }
 

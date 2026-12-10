@@ -15,6 +15,7 @@ from typing import List, Optional
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib"))
 from harness import cli_harness  # noqa: E402
+import sbt_guard  # noqa: E402
 
 TOOL = cli_harness.tool_path("scripts/ci/sbt_guard.py", "scripts/ci/sbt-guard/sbt")
 GUARD_DIR = os.path.join(cli_harness.ROOT, "scripts", "ci", "sbt-guard")
@@ -26,6 +27,9 @@ case "$(sed -n "${n}p" "$FAKE_SBT_DIR/script")" in
   ok)      echo "out $*"; echo "err $*" >&2; exit 0 ;;
   fail)    echo "[error] Compilation failed"; exit 1 ;;
   stale)   echo "[warn] Ignoring analyses of \$anonfun due to error in reading TASTy."; exit 1 ;;
+  moved)   echo '[error]    |value value is not a member of settings.ConfigurationValues$package.MongoMaxPoolSize, but could be made available as an extension method.'
+           exit 1 ;;
+  member)  echo "[error]    |value value is not a member of settings.MongoTuning"; exit 1 ;;
   retried) echo "[warn] Ignoring analyses of x due to error in reading TASTy."
            echo "[warn] [stale TASTy] running the batch again: compile"; exit 1 ;;
   # lm-coursier's failures, as Main #2678 (a 404 from Central) and PR #275's run (a 429) printed them
@@ -83,6 +87,16 @@ class SbtGuardTest(cli_harness.ToolCase):
     def test_an_ordinary_failure_is_one_call_and_its_status(self) -> None:
         done = self.guard("fail")
         self.assertEqual((1, 1), (done.code, len(self.sbt_args())))
+
+    def test_a_type_read_from_where_it_no_longer_is_drops_then_runs_the_batch_again(self) -> None:
+        """Verify scrape recording #107: the first cycle typed a field by the opaque type an unchanged source's TASTy named."""
+        self.assertEqual(0, self.guard("moved", "ok", "ok").code)
+        self.assertEqual("-batch staleTastyDrop", self.sbt_args()[1])
+        self.assertEqual((1, 1), (self.guard("member").code, len(self.sbt_args())), "an ordinary missing member is no stale read")
+
+    def test_the_builds_plugin_drops_what_the_guard_takes_for_a_stale_read(self) -> None:
+        with open(os.path.join(cli_harness.ROOT, "project", "StaleTastyRetry.scala"), encoding="utf-8") as plugin:
+            self.assertIn(f'"""{sbt_guard.STALE_READ.pattern}""".r', plugin.read())
 
     def test_a_stale_read_the_build_did_not_retry_drops_then_runs_the_batch_again(self) -> None:
         done = self.guard("stale", "ok", "ok")

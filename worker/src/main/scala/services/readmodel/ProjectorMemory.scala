@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.{CityScreening, ResolvedMovie}
+import models.{CardId, CityScreening, FilmId, ResolvedMovie, ScreeningId}
 
 // What the projector remembers between projections, and the working state of one of
 // [[ReadModelSweeper]]'s passes — the value types both keep on the projector's writer.
@@ -21,13 +21,13 @@ private[readmodel] object WrittenScreening {
 
 /** One venue's screenings row as a projection plans it: rebuilt (`built`), or carried
  *  unbuilt because the row written from the same `input` is still current. */
-private[readmodel] final case class PlannedScreening(_id: String, input: Int, built: Option[CityScreening])
+private[readmodel] final case class PlannedScreening(_id: ScreeningId, input: Int, built: Option[CityScreening])
 
 /** One row the content check rewrote: the documents by cause, and what moved, for its WARN line. */
-private[readmodel] final case class RowDrift(rowId: String, causes: Seq[(String, Int)], detail: String)
+private[readmodel] final case class RowDrift(rowId: FilmId, causes: Seq[(String, Int)], detail: String)
 
 /** The screenings rows one card's diff wrote and removed, by id. */
-private[readmodel] final case class ScreeningDiff(upserted: Seq[String], deleted: Seq[String]) {
+private[readmodel] final case class ScreeningDiff(upserted: Seq[ScreeningId], deleted: Seq[ScreeningId]) {
   def documents: Int = upserted.size + deleted.size
 }
 
@@ -35,16 +35,16 @@ private[readmodel] final case class ScreeningDiff(upserted: Seq[String], deleted
  *  (`anchor`), the card each group's venues are filed under, and the venues whose row unioned two
  *  or more of the film's slots (a slot the venue read cannot see — one the `movies` document still
  *  embeds — would be among them). */
-private[readmodel] final case class RowGroups(anchor: String, cardByGroup: Map[String, String], multiSlot: Set[String])
+private[readmodel] final case class RowGroups(anchor: String, cardByGroup: Map[String, CardId], multiSlot: Set[ScreeningId])
 
 /** What [[ReadModelProjector.learn]] takes from a row, without the row: its title groups, and each
  *  card's venue rows as their ids, the content each projects to and the slot inputs it came from.
  *  Kept in place of the row so the boot hydrate's rows can be released before the seed is read. */
-private[readmodel] final case class Lesson(anchorKey: String, cardByGroup: Map[String, String],
-                                           cards: Seq[(String, Seq[Lesson.Venue])], multiSlot: Set[String])
+private[readmodel] final case class Lesson(anchorKey: String, cardByGroup: Map[String, CardId],
+                                           cards: Seq[(CardId, Seq[Lesson.Venue])], multiSlot: Set[ScreeningId])
 
 private[readmodel] object Lesson {
-  final case class Venue(id: String, output: Int, input: Int)
+  final case class Venue(id: ScreeningId, output: Int, input: Int)
 
   def of(partition: ReadModelProjection.Partition): Lesson = {
     val cards = partition.filmIds.zip(partition.venuesAll)
@@ -56,7 +56,7 @@ private[readmodel] object Lesson {
 
 /** One ready row of the boot hydrate's read, as the boot reads use it: what the missing-card check
  *  asks of it, and what [[ReadModelProjector.learn]] would take from it. */
-private[readmodel] final case class BootRow(id: models.FilmId, filmIds: Seq[String], screeningIds: Seq[String],
+private[readmodel] final case class BootRow(id: models.FilmId, filmIds: Seq[CardId], screeningIds: Seq[ScreeningId],
                                             metadataHash: Int, lesson: Lesson)
 
 /** What the projector remembers about a written card: one hash per part, so the next
@@ -88,7 +88,7 @@ private[readmodel] final class RowDriftLog {
   private val causes  = Seq.newBuilder[(String, Int)]
   private val drifted = Seq.newBuilder[String]
 
-  def card(id: String, parts: Set[String]): Unit = {
+  def card(id: CardId, parts: Set[String]): Unit = {
     val cause = ReadModelProjectionMetrics.cardWriteCause(parts)
     causes += cause -> 1
     drifted += s"card $id (${if (parts.isEmpty) cause else parts.toSeq.sorted.mkString("+")})"
@@ -99,13 +99,13 @@ private[readmodel] final class RowDriftLog {
     note(ReadModelProjectionMetrics.DriftCause.ScreeningDelete, diff.deleted)
   }
 
-  private def note(cause: String, ids: Seq[String]): Unit = if (ids.nonEmpty) {
+  private def note(cause: String, ids: Seq[ScreeningId]): Unit = if (ids.nonEmpty) {
     causes += cause -> ids.size
     drifted += s"$cause ${ids.size} (${ReadModelSweeper.idsForLog(ids)})"
   }
 
   /** The row's drift, when it had any. */
-  def of(rowId: String): Option[RowDrift] = {
+  def of(rowId: FilmId): Option[RowDrift] = {
     val drift = drifted.result()
     Option.when(drift.nonEmpty)(RowDrift(rowId, causes.result(), drift.mkString("; ")))
   }
@@ -114,19 +114,19 @@ private[readmodel] final class RowDriftLog {
 /** The read model's cards and screenings rows as a sweep found them before its scan. `cards` is None
  *  when the read did not answer (it heals and prunes no card); `screeningRefs` is None when the rows
  *  were not read, or could not be. */
-private[readmodel] final case class SweepBaseline(cards: Option[Seq[String]], screeningRefs: Option[Seq[ScreeningRef]]) {
+private[readmodel] final case class SweepBaseline(cards: Option[Seq[CardId]], screeningRefs: Option[Seq[ScreeningRef]]) {
   val cardsRead: Boolean                                      = cards.isDefined
-  val cardIds: Set[String]                                    = cards.fold(Set.empty[String])(_.toSet)
-  val screeningIds: Option[Set[String]]                       = screeningRefs.map(_.map(_._id).toSet)
-  val screeningsByCard: Option[Map[String, Seq[ScreeningRef]]] = screeningRefs.map(_.groupBy(_.filmId))
+  val cardIds: Set[CardId]                                    = cards.fold(Set.empty[CardId])(_.toSet)
+  val screeningIds: Option[Set[ScreeningId]]                     = screeningRefs.map(_.map(_._id).toSet)
+  val screeningsByCard: Option[Map[CardId, Seq[ScreeningRef]]] = screeningRefs.map(_.groupBy(_.filmId))
 }
 
 /** What one sweep has seen and done so far. */
 private[readmodel] final class SweepTally {
   /** The card ids the ready rows project to. */
-  val liveIds     = scala.collection.mutable.Set.empty[String]
+  val liveIds     = scala.collection.mutable.Set.empty[CardId]
   /** The source-row keys behind those cards — what `lastMetadata` is keyed by. */
-  val liveRowKeys = scala.collection.mutable.Set.empty[String]
+  val liveRowKeys = scala.collection.mutable.Set.empty[FilmId]
   /** The ids of the ready rows this scan saw — what the content check walks its slice of. */
   val liveRowIds  = scala.collection.mutable.ArrayBuffer.empty[models.FilmId]
   /** The venue rows a live card holds that its row no longer lists. */
@@ -135,7 +135,7 @@ private[readmodel] final class SweepTally {
    *  the sweep's verdict tells apart once the stream has applied what it held. */
   val prunedUnlisted = scala.collection.mutable.ArrayBuffer.empty[ScreeningRef]
   /** The rows a heal repaired. */
-  val healed      = scala.collection.mutable.ArrayBuffer.empty[String]
+  val healed      = scala.collection.mutable.ArrayBuffer.empty[FilmId]
   var reprojected = 0
   var prunedFilms      = 0
   var prunedScreenings = 0
@@ -151,8 +151,8 @@ private[readmodel] final class SweepTally {
 
 /** A ready row the boot check found short of a card or a venue, and whether every venue it lacks is
  *  one the read model serves under another city (`refile`). */
-private[readmodel] final case class MissingAtBoot(id: models.FilmId, metadataHash: Int, absentCards: Seq[String],
-                                                  absentVenues: Seq[String], refile: Boolean)
+private[readmodel] final case class MissingAtBoot(id: models.FilmId, metadataHash: Int, absentCards: Seq[CardId],
+                                                  absentVenues: Seq[ScreeningId], refile: Boolean)
 
 /** The rows the change stream changed while the boot reads ran, held to be projected once they are
  *  done. */
@@ -160,21 +160,28 @@ private[readmodel] final class BootHold {
   import BootHold.Hold
   // One immutable value, changed by compare-and-set: a row held and the hold's end can never interleave, so no row the
   // stream changes is held after the take that ended the hold (and so never projected).
-  private val hold = new java.util.concurrent.atomic.AtomicReference(Hold(booting = true, Vector.empty, Set.empty))
+  private val hold = new java.util.concurrent.atomic.AtomicReference[Hold](Hold.Booting(Vector.empty, Set.empty))
 
   /** Whether a change to `rowId` is held (and, if so, recorded). */
-  def holds(rowId: String): Boolean = hold.updateAndGet(_.holding(rowId)).booting
+  def holds(rowId: FilmId): Boolean = hold.updateAndGet(_.holding(rowId)) != Hold.Over
 
   /** The rows held since the last take; none ends the hold. */
-  def take(): Seq[String] = hold.getAndUpdate(_.taken).rows
+  def take(): Seq[FilmId] = hold.getAndUpdate(_.taken).rows
 }
 
 private[readmodel] object BootHold {
-  /** Whether the boot reads still run, and the rows held meanwhile, in the order first held. */
-  private final case class Hold(booting: Boolean, rows: Vector[String], held: Set[String]) {
-    def holding(rowId: String): Hold =
-      if (!booting || held(rowId)) this else copy(rows = rows :+ rowId, held = held + rowId)
+  private enum Hold {
+    /** The boot reads still run: the rows held meanwhile, in the order first held, and as a set. */
+    case Booting(inOrder: Vector[FilmId], held: Set[FilmId])
+    /** They are done: nothing is held any more. */
+    case Over
+
+    def rows: Seq[FilmId] = this match { case Booting(inOrder, _) => inOrder; case Over => Nil }
+    def holding(rowId: FilmId): Hold = this match {
+      case Booting(inOrder, held) if !held(rowId) => Booting(inOrder :+ rowId, held + rowId)
+      case _                                      => this
+    }
     /** After a take: nothing held, and the hold over once a take found nothing. */
-    def taken: Hold = Hold(booting = booting && rows.nonEmpty, Vector.empty, Set.empty)
+    def taken: Hold = if (rows.isEmpty) Over else Booting(Vector.empty, Set.empty)
   }
 }

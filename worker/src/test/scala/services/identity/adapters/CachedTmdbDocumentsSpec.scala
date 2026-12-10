@@ -1,6 +1,8 @@
 package services.identity
 package adapters
 
+import models.TmdbId
+import _root_.tools.DedicatedThreads
 import java.util.concurrent.atomic.AtomicReference
 import services.lookupfill.StoredTmdbLookups
 import services.tmdb.{CachedTmdbDocuments, CoalescedTmdbDocuments, IdentityTmdbLayer, InMemoryTmdbDocuments, TmdbDocumentRetention, TmdbDocuments, TmdbKind, TmdbStore}
@@ -41,7 +43,7 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
   }
 
   private val language = "en-US"
-  private def hit(id: Int, title: String) = Hit(id, title, None, Some(2020), 5.0)
+  private def hit(id: Int, title: String) = Hit(TmdbId(id), title, None, Some(2020), 5.0)
 
   /** The worker's own wiring: the store over the coalescing over the cache over the backend. */
   private final class World {
@@ -49,7 +51,7 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     val cached  = new CachedTmdbDocuments(backend)
     val store   = new TmdbStore(new CoalescedTmdbDocuments(cached), Clock.fixed(Instant.parse("2026-10-04T10:00:00Z"), ZoneOffset.UTC))
     val lookups = new StoredTmdbLookups(store, language, UnansweredTmdbLookups, new ObservationReads)
-    def tick(queries: Seq[CandidateQuery]): Seq[Option[Seq[Int]]] = {
+    def tick(queries: Seq[CandidateQuery]): Seq[Option[Seq[TmdbId]]] = {
       lookups.prefetch(queries, Nil, Nil)
       val answered = queries.map(q => lookups.candidates(q).answered.map(_.map(_.tmdbId)))
       lookups.prefetchAnswered()
@@ -90,16 +92,22 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
   private def recordDoc(film: Film) = new BsonDocument("record", IdentityAnswerBson.film(Some(film)))
   private val lalka = Film("Lalka", Some("Lalka"), year = Some(2025), popularity = Some(7.3))
 
-  // A resolve asks every film its questions name for its hit, and the hit of a recorded film is read off its record:
-  // keeping the record for it held the whole film beside the record the corpus keeps decoded — 31k of worker-uk's 33k
-  // cached film answers, 9.2 MiB of their 12.3 (heap dump 2026-10-07).
-  "a resolve's candidates" should "keep each named film's hit, not its record, answering it as the record reads it" in {
+  /** A world whose backend holds "Lalka"'s record and the title search finding it, and that search. */
+  private def lalkaFiled(): (World, CandidateQuery) = {
     val w = new World
     w.backend.put(TmdbKind.Film, Seq("1018" -> recordDoc(lalka)))
     w.store.question(TmdbStore.titleSearchId(language, "Lalka"), Seq(hit(1018, "Lalka")))
     val q = CandidateQuery.Title("Lalka")
+    (w, q)
+  }
+
+  // A resolve asks every film its questions name for its hit, and the hit of a recorded film is read off its record:
+  // keeping the record for it held the whole film beside the record the corpus keeps decoded — 31k of worker-uk's 33k
+  // cached film answers, 9.2 MiB of their 12.3 (heap dump 2026-10-07).
+  "a resolve's candidates" should "keep each named film's hit, not its record, answering it as the record reads it" in {
+    val (w, q) = lalkaFiled()
     w.lookups.prefetch(Seq(q), Nil, Nil)
-    w.lookups.candidates(q) shouldBe Answer.Known(TmdbStore.filmHit(1018, recordDoc(lalka)).toSeq)
+    w.lookups.candidates(q) shouldBe Answer.Known(TmdbStore.filmHit(TmdbId(1018), recordDoc(lalka)).toSeq)
     w.lookups.prefetchAnswered()
     w.heldNoAnswer(TmdbKind.Film, "1018")
     w.backend.drain()
@@ -108,10 +116,7 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "answer a rewritten film's new hit" in {
-    val w = new World
-    w.backend.put(TmdbKind.Film, Seq("1018" -> recordDoc(lalka)))
-    w.store.question(TmdbStore.titleSearchId(language, "Lalka"), Seq(hit(1018, "Lalka")))
-    val q = CandidateQuery.Title("Lalka")
+    val (w, q) = lalkaFiled()
     w.tick(Seq(q))
     w.cached.put(TmdbKind.Film, Seq("1018" -> recordDoc(lalka.copy(title = "Lalka (2025)", popularity = Some(9.9)))))
     w.lookups.prefetch(Seq(q), Nil, Nil)
@@ -123,8 +128,8 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
   "a record the corpus loads" should "be read through, not kept" in {
     val w = new World
     w.backend.put(TmdbKind.Film, Seq("1018" -> recordDoc(lalka)))
-    w.lookups.prefetch(Nil, Seq(1018), Nil)
-    w.lookups.film(1018).answered.flatten.map(_.title) shouldBe Some("Lalka")
+    w.lookups.prefetch(Nil, Seq(TmdbId(1018)), Nil)
+    w.lookups.film(TmdbId(1018)).answered.flatten.map(_.title) shouldBe Some("Lalka")
     w.lookups.prefetchAnswered()
     w.heldNoAnswer(TmdbKind.Film, "1018")
   }
@@ -132,9 +137,9 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
   "a record asked alone" should "still be answered from the cache when asked again" in {
     val w = new World
     w.backend.put(TmdbKind.Film, Seq("1018" -> recordDoc(lalka)))
-    w.lookups.film(1018).answered.flatten.map(_.title) shouldBe Some("Lalka")
+    w.lookups.film(TmdbId(1018)).answered.flatten.map(_.title) shouldBe Some("Lalka")
     w.backend.drain()
-    w.lookups.film(1018).answered.flatten.map(_.title) shouldBe Some("Lalka")
+    w.lookups.film(TmdbId(1018)).answered.flatten.map(_.title) shouldBe Some("Lalka")
     w.backend.drain() shouldBe empty
   }
 
@@ -166,8 +171,7 @@ class CachedTmdbDocumentsSpec extends AnyFlatSpec with Matchers {
     val readOld  = new java.util.concurrent.CountDownLatch(1)
     val landed   = new java.util.concurrent.CountDownLatch(1)
     w.backend.beforePut.set(() => { inFlight.countDown(); readOld.await() })
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    val writer = Thread.ofPlatform().unstarted(() => { w.cached.put(TmdbKind.Film, Seq("7" -> n(2))); landed.countDown() })
+    val writer = DedicatedThreads.unstarted(() => { w.cached.put(TmdbKind.Film, Seq("7" -> n(2))); landed.countDown() })
     writer.start()
     inFlight.await()
     w.backend.beforeAnswer.set(() => { w.backend.beforeAnswer.set(() => ()); readOld.countDown(); landed.await() })

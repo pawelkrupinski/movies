@@ -17,7 +17,7 @@ import argparse
 import os
 import subprocess
 import sys
-from typing import Optional
+from typing import Mapping, Optional
 
 import worktree_place
 
@@ -39,6 +39,12 @@ def ensure_links(projects: str, home: str, volume: str) -> None:
             os.symlink(link.target, link.link)
         elif step == "conflict":
             print(f"worktree-new: {link.link} exists and is not a link to {link.target}: left alone", file=sys.stderr)
+
+
+def volume_of(environ: Mapping[str, str]) -> str:
+    """KINOWO_WT_VOLUME, else the default: a variable set but EMPTY is no volume named (`environ.get(name, default)` would
+    return "" and the lane would silently take the sibling path)."""
+    return environ.get("KINOWO_WT_VOLUME") or worktree_place.VOLUME
 
 
 def volume_usable(volume: str) -> bool:
@@ -81,4 +87,4 @@ def main(argv: list[str], home: str, volume: str) -> int:
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:], os.path.expanduser(os.environ.get("HOME", "~")),
-                  os.environ.get("KINOWO_WT_VOLUME", worktree_place.VOLUME)))
+                  volume_of(os.environ)))

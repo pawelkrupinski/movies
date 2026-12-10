@@ -1,5 +1,7 @@
 package services.readmodel
 
+import models.{CardId, CitySlug}
+
 import java.util.concurrent.ConcurrentHashMap
 
 import scala.jdk.CollectionConverters.*
@@ -11,14 +13,14 @@ import scala.jdk.CollectionConverters.*
  * and [[rebuild]] makes it exact on every complete reload. Drift therefore only over-invalidates.
  */
 private[readmodel] final class FilmCities {
-  private val cities = new ConcurrentHashMap[String, java.util.Set[String]]()
+  private val cities = new ConcurrentHashMap[CardId, java.util.Set[CitySlug]]()
 
-  def of(filmId: String): Seq[String] = Option(cities.get(filmId)).fold(Seq.empty[String])(_.asScala.toSeq)
+  def of(filmId: CardId): Seq[CitySlug] = Option(cities.get(filmId)).fold(Seq.empty[CitySlug])(_.asScala.toSeq)
 
   // Atomic per film with `rebuild`'s pruning of it, so an add never lands in a set just dropped.
-  def add(filmId: String, city: String): Unit = {
+  def add(filmId: CardId, city: CitySlug): Unit = {
     cities.compute(filmId, (_, held) => {
-      val set = if (held == null) ConcurrentHashMap.newKeySet[String]() else held
+      val set = Option(held).getOrElse(ConcurrentHashMap.newKeySet[CitySlug]())
       set.add(city)
       set
     })
@@ -29,7 +31,7 @@ private[readmodel] final class FilmCities {
    *  cleared: a pair `next` holds is present throughout, so a movie change applied mid-rebuild still
    *  bumps that film's cities — cleared and refilled, it found none in between and bumped nothing,
    *  leaving those cities' cached pages stale behind a 304. */
-  def rebuild(next: java.util.Map[String, java.util.Set[String]], keep: (String, String) => Boolean): Unit = {
+  def rebuild(next: java.util.Map[CardId, java.util.Set[CitySlug]], keep: (CardId, CitySlug) => Boolean): Unit = {
     cities.keySet.forEach { filmId =>
       cities.computeIfPresent(filmId, (_, held) => {
         val wanted = Option(next.get(filmId))
@@ -41,6 +43,6 @@ private[readmodel] final class FilmCities {
     addAll(next)
   }
 
-  def addAll(next: java.util.Map[String, java.util.Set[String]]): Unit =
+  def addAll(next: java.util.Map[CardId, java.util.Set[CitySlug]]): Unit =
     next.forEach((filmId, set) => set.forEach(city => add(filmId, city)))
 }

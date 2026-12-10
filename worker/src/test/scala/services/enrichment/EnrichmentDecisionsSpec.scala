@@ -2,7 +2,7 @@ package services.enrichment
 
 import scala.util.{Failure, Success}
 
-import models.{CacheKey, MovieRecord}
+import models.{CacheKey, ImdbId, MovieRecord, TmdbId}
 import tools.ReadOutcome
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -12,28 +12,28 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
 class EnrichmentDecisionsSpec extends AnyFlatSpec with Matchers {
 
   private def key(title: String) = CacheKey(title, Some(2024), titleNormalizer)
-  private val searching = MovieRecord(tmdbId = Some(1))
+  private val searching = MovieRecord(tmdbId = Some(TmdbId(1)))
 
   "ImdbIdRecovery.recoverable" should "hold for a TMDB film with no imdbId only" in {
     ImdbIdRecovery.recoverable(searching) shouldBe true
-    ImdbIdRecovery.recoverable(searching.copy(imdbId = Some("tt1"))) shouldBe false
+    ImdbIdRecovery.recoverable(searching.copy(imdbId = Some(ImdbId("tt1")))) shouldBe false
     ImdbIdRecovery.recoverable(MovieRecord()) shouldBe false
   }
 
   "ImdbIdRecovery.decide" should "resolve a found id into a write that keeps an id another writer landed" in {
-    val outcome = ImdbIdRecovery.decide(Some("tt9"), key("A"), searching, Nil, "a")
+    val outcome = ImdbIdRecovery.decide(Some(ImdbId("tt9")), key("A"), searching, Nil, "a")
     outcome.refused shouldBe false
     outcome.write.map(_(searching).imdbId) shouldBe Some(Some("tt9"))
-    outcome.write.map(_(searching.copy(imdbId = Some("tt1"))).imdbId) shouldBe Some(Some("tt1"))
+    outcome.write.map(_(searching.copy(imdbId = Some(ImdbId("tt1")))).imdbId) shouldBe Some(Some("tt1"))
   }
 
   it should "refuse an id another film holds, but not the same TMDB film's own row" in {
-    val rows = Seq(key("B") -> MovieRecord(imdbId = Some("tt9"), tmdbId = Some(2)))
-    val refused = ImdbIdRecovery.decide(Some("tt9"), key("A"), searching, rows, "a")
+    val rows = Seq(key("B") -> MovieRecord(imdbId = Some(ImdbId("tt9")), tmdbId = Some(TmdbId(2))))
+    val refused = ImdbIdRecovery.decide(Some(ImdbId("tt9")), key("A"), searching, rows, "a")
     refused.refused shouldBe true
     refused.write shouldBe None
-    val sameFilm = Seq(key("B") -> MovieRecord(imdbId = Some("tt9"), tmdbId = Some(1)))
-    ImdbIdRecovery.decide(Some("tt9"), key("A"), searching, sameFilm, "a").refused shouldBe false
+    val sameFilm = Seq(key("B") -> MovieRecord(imdbId = Some(ImdbId("tt9")), tmdbId = Some(TmdbId(1))))
+    ImdbIdRecovery.decide(Some(ImdbId("tt9")), key("A"), searching, sameFilm, "a").refused shouldBe false
   }
 
   it should "write nothing for no match" in {
@@ -69,9 +69,9 @@ class EnrichmentDecisionsSpec extends AnyFlatSpec with Matchers {
   private def details(director: Seq[String]) = ImdbClient.Details(None, None, None, director, Nil, None, None, Nil, None)
 
   "ImdbClient.soleDirectorMatch" should "name the one candidate crediting a wanted director, never guess among several" in {
-    val read = Seq("tt1" -> Some(details(Seq("Jane Campion"))), "tt2" -> Some(details(Seq("Other Person"))), "tt3" -> None, "tt4" -> Some(details(Nil)))
-    ImdbClient.soleDirectorMatch(read, Set("Jane Campion")) shouldBe Some("tt1")
-    ImdbClient.soleDirectorMatch(read :+ ("tt5" -> Some(details(Seq("Jane Campion")))), Set("Jane Campion")) shouldBe None
+    val read = Seq(ImdbId("tt1") -> Some(details(Seq("Jane Campion"))), ImdbId("tt2") -> Some(details(Seq("Other Person"))), ImdbId("tt3") -> None, ImdbId("tt4") -> Some(details(Nil)))
+    ImdbClient.soleDirectorMatch(read, Set("Jane Campion")) shouldBe Some(ImdbId("tt1"))
+    ImdbClient.soleDirectorMatch(read :+ (ImdbId("tt5") -> Some(details(Seq("Jane Campion")))), Set("Jane Campion")) shouldBe None
     ImdbClient.soleDirectorMatch(Nil, Set("Jane Campion")) shouldBe None
   }
 
@@ -88,16 +88,16 @@ class EnrichmentDecisionsSpec extends AnyFlatSpec with Matchers {
   }
 
   "OMDbClient.soleCorroborated" should "name one corroborated candidate, none among several or none" in {
-    def candidate(id: String, directors: Set[String], year: Int) = OMDbClient.Candidate(id, "T", Some(year), directors)
+    def candidate(id: String, directors: Set[String], year: Int) = OMDbClient.Candidate(ImdbId(id), "T", Some(year), directors)
     val matching = candidate("tt1", Set("Jane Campion"), 2024)
-    OMDbClient.soleCorroborated(Seq(matching, candidate("tt2", Set("Other"), 2024)), Some(2024), Set("Jane Campion")) shouldBe Some("tt1")
+    OMDbClient.soleCorroborated(Seq(matching, candidate("tt2", Set("Other"), 2024)), Some(2024), Set("Jane Campion")) shouldBe Some(ImdbId("tt1"))
     OMDbClient.soleCorroborated(Seq(matching, candidate("tt3", Set("Jane Campion"), 2024)), Some(2024), Set("Jane Campion")) shouldBe None
     OMDbClient.soleCorroborated(Seq(candidate("tt4", Set("Jane Campion"), 1990)), Some(2024), Set("Jane Campion")) shouldBe None
   }
 
   "FilmwebRatings.searchesWithoutTmdb" should "hold only for a row with neither a TMDB id nor a Filmweb page" in {
     FilmwebRatings.searchesWithoutTmdb(MovieRecord()) shouldBe true
-    FilmwebRatings.searchesWithoutTmdb(MovieRecord(tmdbId = Some(1))) shouldBe false
+    FilmwebRatings.searchesWithoutTmdb(MovieRecord(tmdbId = Some(TmdbId(1)))) shouldBe false
     FilmwebRatings.searchesWithoutTmdb(MovieRecord(filmwebUrl = Some("https://www.filmweb.pl/film/X-2024-1"))) shouldBe false
   }
 

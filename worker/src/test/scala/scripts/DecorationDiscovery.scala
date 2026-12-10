@@ -140,15 +140,22 @@ object DecorationDiscovery {
 
   // ── judging ───────────────────────────────────────────────────────────────────────────────
 
+  /** A listing's take as a change names it: its film and title, "" for none. */
+  def shown(take: Option[UnmatchedClusters.Take]): String = take.fold("")(t => s"${t.film} ${t.title}")
+
   /** What became of one listing: `before` and `after` its takes ("" for none) — `None` when unmoved. A take where
    *  there was none is right or wrong by `labelled` (a double programme's is wrong whatever the labels say), else
    *  unjudged; a lost take is lost; a different film is switched. */
-  def judge(before: String, after: String, billsSeveral: => Boolean, labelled: => Option[Boolean]): Option[String] =
+  def judge(before: String, after: String, billsSeveral: => Boolean, labelled: => TakeJudgements.Verdict): Option[String] =
     if (before == after) None
     else if (after.isEmpty) Some(Lost)
     else if (before.nonEmpty) Some(Switched)
     else if (billsSeveral) Some(Wrong)
-    else Some(labelled.fold(Unjudged)(if (_) Right else Wrong))
+    else Some(labelled match {
+      case TakeJudgements.Verdict.Confirmed => Right
+      case TakeJudgements.Verdict.Denied    => Wrong
+      case TakeJudgements.Verdict.Unjudged  => Unjudged
+    })
 
   // ── measuring ─────────────────────────────────────────────────────────────────────────────
 
@@ -202,8 +209,8 @@ object DecorationDiscovery {
           val listing = billed.head
           judge(before, after.fold("")(_.film),
             ListingShape.billsSeveral(listing) || MultiFilmBill.billsTwoWorks(MeasuredListing(listing.title, Some(listing.rawTitle), decorations = TitleDecorations.resolver)),
-            after.flatMap(UnmatchedClusters.verdict(_, labels)))
-            .map(v => Change(country.code, venue, raw, was.get(k).fold("")(t => s"${t.film} ${t.title}"), after.fold("")(t => s"${t.film} ${t.title}"), v))
+            after.fold[TakeJudgements.Verdict](TakeJudgements.Verdict.Unjudged)(UnmatchedClusters.verdict(_, labels)))
+            .map(v => Change(country.code, venue, raw, shown(was.get(k)), shown(after), v))
         }
         Evaluation(proposal, changed.size, changes, math.max(0, gaps - controlGaps))
       }

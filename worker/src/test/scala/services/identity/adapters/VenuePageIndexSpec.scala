@@ -6,7 +6,7 @@ import services.movies.ProjectedRows
 import services.identityvenuepages.{IndexedVenuePageFacts, VenuePageDetails, VenuePageIndex}
 import services.tmdb.FiledAnswerFeed
 import services.venuepages.{EnrichDetailsHandlerOf, EnrichDetailsTasks}
-import models.{CinemaCityKinepolis, CinemaCityPoznanPlaza, CinemaMovie, KinoApollo, Movie, MovieRecord, Showtime, SourceData}
+import models.{CinemaCityKinepolis, CinemaCityPoznanPlaza, KinoApollo, MovieRecord, Showtime, SourceData}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.UptimeMonitor
@@ -14,7 +14,7 @@ import services.cinemas.FakeDetailEnricher
 import services.cinemas.common.FilmDetail
 import services.events.{RecordingEventBus, VenueDetailRead}
 import services.freshness.InMemoryFreshnessStore
-import services.movies.{CaffeineMovieCache, InMemoryMovieRepository}
+import services.movies.{InMemoryMovieRepository, HydratedMovieCache}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import services.tasks.{DueWindow, Task}
 import services.tasktypes.TaskType
@@ -26,7 +26,6 @@ import scala.concurrent.duration._
 import services.identity.vocabulary.ObservationReads
 import services.identity.vocabulary.Answer
 import services.identity.vocabulary.DetailFacts
-import services.identity.measures.Listing
 
 /** The identity model's venue detail, read from venue_pages: a page answers once it is read there, and
  *  its read is announced; answers move only at the model's settle, which reports every one that moved. */
@@ -215,23 +214,23 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
   "The detail enrichment" should "make the page answer through venue_pages, and announce it" in {
     val world    = new World
     val enricher = new FakeDetailEnricher(KinoApollo, Group, Some(Full))
-    val cache    = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+    val cache    = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
     val key      = cache.keyOf("Dune", None)
     ProjectedRows.write(cache, key, MovieRecord(data = Map(titleNormalizer.slotKey(KinoApollo, "Dune") -> SourceData(
       title = Some("Dune"), filmUrl = Some(Page),
       showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 7, 18, 0), Some("https://book")))))))
     val bus = new RecordingEventBus
-    EnrichDetailsHandlerOf(Map(Group -> enricher), cache, new InMemoryFreshnessStore, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), bus, new DueWindow(6.hours),
-      clock = clock, enrichmentLanguage = models.Country.Poland.language, pages = world.pages).handle(Task("id", TaskType.EnrichDetails, EnrichDetailsTasks.dedupKey(Group, key),
-      EnrichDetailsTasks.payload(enricher, key, Page), attempts = 1))
+    def enrich(taskId: String, by: FakeDetailEnricher, page: String): services.tasks.HandlerOutcome =
+      EnrichDetailsHandlerOf(Map(Group -> by), cache, new InMemoryFreshnessStore, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), bus, new DueWindow(6.hours),
+        clock = clock, enrichmentLanguage = models.Country.Poland.language, pages = world.pages).handle(Task(taskId, TaskType.EnrichDetails, EnrichDetailsTasks.dedupKey(Group, key),
+        EnrichDetailsTasks.payload(by, key, page), attempts = 1))
+    enrich("id", enricher, Page)
     bus.published should contain (VenueDetailRead(Group, Page))
     world.index.pageRead(Group, Page); world.index.settle()
     world.index.answer(enricher, Page) shouldBe Some(Some(Full))
 
     val gone = new FakeDetailEnricher(KinoApollo, Group, failure = Some(new HttpStatusException(404, "GET", "http://gone", None)))
-    EnrichDetailsHandlerOf(Map(Group -> gone), cache, new InMemoryFreshnessStore, new UptimeMonitor(clock = _root_.tools.SpecClock.Pinned, sleep = _ => ()), bus, new DueWindow(6.hours),
-      clock = clock, enrichmentLanguage = models.Country.Poland.language, pages = world.pages).handle(Task("id2", TaskType.EnrichDetails, EnrichDetailsTasks.dedupKey(Group, key),
-      EnrichDetailsTasks.payload(gone, key, "http://gone"), attempts = 1))
+    enrich("id2", gone, "http://gone")
     world.index.pageRead(Group, "http://gone"); world.index.settle()
     world.index.answer(gone, "http://gone") shouldBe Some(None)
   }
@@ -241,8 +240,7 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     val enricher = new FakeDetailEnricher(KinoApollo, Group, Some(Full))
     val reads    = new ObservationReads
     val lookups  = new services.lookupfill.VenueDetailLookups(VenuePageDetails.of(Seq(enricher), world.index, reads))
-    val listing  = Listing.of(KinoApollo, CinemaMovie(Movie("Dune"), KinoApollo, posterUrl = None, filmUrl = Some(Page),
-      synopsis = None, cast = Seq.empty, director = Seq.empty, showtimes = Nil), titleNormalizer)
+    val listing  = DuneAtKinoApollo.listing(Page)
 
     lookups.detail(listing) shouldBe Answer.Unknown
     world.store(Group, Page, VenuePage.Read(Full)); world.index.settle()
@@ -257,10 +255,8 @@ class VenuePageIndexSpec extends AnyFlatSpec with Matchers {
     val world    = new World
     val enricher = new FakeDetailEnricher(KinoApollo, Group, Some(Full))
     val lookups  = new services.lookupfill.VenueDetailLookups(VenuePageDetails.of(Seq(enricher), world.index))
-    def listingAt(page: String) = Listing.of(KinoApollo, CinemaMovie(Movie("Dune"), KinoApollo, posterUrl = None, filmUrl = Some(page),
-      synopsis = None, cast = Seq.empty, director = Seq.empty, showtimes = Nil), titleNormalizer)
     world.store(Group, Page, VenuePage.Read(Full)); world.index.settle()
-    val (read, unread) = (listingAt(Page), listingAt("http://unread"))
+    val (read, unread) = (DuneAtKinoApollo.listing(Page), DuneAtKinoApollo.listing("http://unread"))
     val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
     try {
       val answers = Seq.fill(20)(Seq(read, unread)).flatten.map(listing => pool.submit(() => listing -> lookups.detail(listing))).map(_.get)

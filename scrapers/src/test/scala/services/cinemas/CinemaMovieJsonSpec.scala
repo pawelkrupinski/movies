@@ -9,6 +9,13 @@ import java.time.LocalDateTime
 
 class CinemaMovieJsonSpec extends AnyFlatSpec with Matchers {
 
+  /** Two films with nothing but a title and a showtime. */
+  private val diuna  = listed("Diuna", LocalDateTime.of(2026, 6, 25, 18, 0))
+  private val wicked = listed("Wicked", LocalDateTime.of(2026, 6, 26, 20, 30))
+
+  private def listed(title: String, at: LocalDateTime): CinemaMovie =
+    CinemaMovie(Movie(title), Multikino, None, None, None, Nil, Nil, Seq(Showtime(at, None)))
+
   "CinemaMovieJson" should "round-trip a chunk slice, re-attaching the cinema on decode" in {
     val movies = Seq(
       CinemaMovie(
@@ -18,8 +25,7 @@ class CinemaMovieJsonSpec extends AnyFlatSpec with Matchers {
         synopsis = Some("Paul..."), cast = Seq("Timothée Chalamet"), director = Seq("Denis Villeneuve"),
         showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 25, 18, 0), Some("https://book/1"), Some("Sala 3"), List("2D", "NAP"))),
         externalIds = Map("tmdb" -> "693134"), trailerUrl = Some("https://yt/abc")),
-      CinemaMovie(Movie("Wicked"), Multikino, None, None, None, Nil, Nil,
-        Seq(Showtime(LocalDateTime.of(2026, 6, 26, 20, 30), None)), Map.empty, None))
+      wicked)
 
     CinemaMovieJson.decode(CinemaMovieJson.encode(movies), Multikino) shouldBe movies
   }
@@ -30,10 +36,8 @@ class CinemaMovieJsonSpec extends AnyFlatSpec with Matchers {
   // (Cineworld, Odeon, Vue) are exactly the ones scraped in chunks.
   it should "preserve the age rating across the chunk round-trip" in {
     val movies = Seq(
-      CinemaMovie(Movie("Diuna"), Multikino, None, None, None, Nil, Nil,
-        Seq(Showtime(LocalDateTime.of(2026, 6, 25, 18, 0), None)), Map.empty, None, ageRating = Some("15")),
-      CinemaMovie(Movie("Wicked"), Multikino, None, None, None, Nil, Nil,
-        Seq(Showtime(LocalDateTime.of(2026, 6, 26, 20, 30), None)), Map.empty, None, ageRating = None))
+      diuna.copy(ageRating = Some("15")),
+      wicked)
 
     val decoded = CinemaMovieJson.decode(CinemaMovieJson.encode(movies), Multikino)
     decoded.map(_.ageRating) shouldBe Seq(Some("15"), None)
@@ -44,8 +48,7 @@ class CinemaMovieJsonSpec extends AnyFlatSpec with Matchers {
   // synopsis, which the identity model matches on, would have reached the reduce as None.
   it should "preserve the synopsis excerpt across the chunk round-trip" in {
     val movies = Seq(
-      CinemaMovie(Movie("Diuna"), Multikino, None, None, None, Nil, Nil,
-        Seq(Showtime(LocalDateTime.of(2026, 6, 25, 18, 0), None)), Map.empty, None, synopsisExcerpt = Some("Paul Atryda...")))
+      diuna.copy(synopsisExcerpt = Some("Paul Atryda...")))
 
     CinemaMovieJson.decode(CinemaMovieJson.encode(movies), Multikino) shouldBe movies
   }

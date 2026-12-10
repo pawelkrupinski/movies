@@ -46,17 +46,17 @@ class MongoChunkScrapeStore(db: Option[MongoDatabase] = None) extends ChunkScrap
       Await.result(c.createIndex(Indexes.ascending("storedAt"),
         new JIndexOptions().expireAfter(TtlHours, TimeUnit.HOURS)).toFuture(), 10.seconds)
     }
-  }.recover { case e => logger.warn(s"scrape-run index creation failed: ${e.getMessage}") }
+  }.recover { case e => logger.error(s"scrape-run index creation failed: ${e.getMessage}") }
 
-  def startRun(cinema: String, expectedKeys: Seq[String], now: Instant, staleAfter: FiniteDuration): Option[String] =
+  def startRun(cinema: String, expectedKeys: Seq[String], now: Instant, staleAfter: FiniteDuration): Option[ChunkRunId] =
     runs.flatMap { c =>
-      val runId = java.util.UUID.randomUUID().toString
+      val runId = ChunkRunId(java.util.UUID.randomUUID().toString)
       val doc = runDoc(cinema, runId, expectedKeys, now)
       // 1) Try to claim by inserting the per-cinema doc. Winning the unique-_id
       //    race = no active run existed.
       val inserted = Try { Await.result(c.insertOne(doc).toFuture(), 10.seconds); true }.recover {
         case e: MongoWriteException if tools.MongoErrors.isDuplicateKey(e) => false
-        case e => logger.warn(s"startRun insert for $cinema failed: ${e.getMessage}"); false
+        case e => logger.error(s"startRun insert for $cinema failed: ${e.getMessage}"); false
       }.getOrElse(false)
       if (inserted) Some(runId)
       else {
@@ -66,7 +66,7 @@ class MongoChunkScrapeStore(db: Option[MongoDatabase] = None) extends ChunkScrap
         Try {
           Await.result(c.findOneAndReplace(filter, doc,
             FindOneAndReplaceOptions().returnDocument(ReturnDocument.AFTER)).headOption(), 10.seconds)
-        }.recover { case e => logger.warn(s"startRun replace for $cinema failed: ${e.getMessage}"); None }
+        }.recover { case e => logger.error(s"startRun replace for $cinema failed: ${e.getMessage}"); None }
           .getOrElse(None)
           .map(_ => runId)
       }
@@ -85,7 +85,7 @@ class MongoChunkScrapeStore(db: Option[MongoDatabase] = None) extends ChunkScrap
   // [[StoredChunk.replaces]] as a filter: the upsert matches the key only while no LATER attempt holds
   // it (a doc without an attempt predates them: attempt 0), and one that does turns the upsert's insert
   // into a duplicate key — that attempt's slice stands.
-  def storeChunk(cinema: String, runId: String, key: String, chunk: StoredChunk, now: Instant): Unit = chunks.foreach { c =>
+  def storeChunk(cinema: String, runId: ChunkRunId, key: String, chunk: StoredChunk, now: Instant): Unit = chunks.foreach { c =>
     val id = chunkId(cinema, runId, key)
     val update = Updates.combine(Updates.setOnInsert("_id", id), tools.MongoUpdates.setEach(chunkDoc(cinema, runId, key, chunk, now)))
     try {
@@ -99,17 +99,17 @@ class MongoChunkScrapeStore(db: Option[MongoDatabase] = None) extends ChunkScrap
 
   // Only the keys: asked on every chunk that lands, reading each stored chunk's parse (~7 KB) as well
   // made a run's completion checks quadratic in its chunks.
-  def storedKeys(cinema: String, runId: String): Set[String] = chunks.toSeq.flatMap { c =>
-    Await.result(c.find(Filters.and(Filters.eq("cinema", cinema), Filters.eq("runId", runId)))
+  def storedKeys(cinema: String, runId: ChunkRunId): Set[String] = chunks.toSeq.flatMap { c =>
+    Await.result(c.find(Filters.and(Filters.eq("cinema", cinema), Filters.eq("runId", runId.value)))
       .projection(org.mongodb.scala.model.Projections.include("key"))
       .batchSize(tools.MongoReplies.Default).toFuture(), 10.seconds)
   }.map(_.getString("key")).toSet
 
-  def loadChunks(cinema: String, runId: String): Map[String, StoredChunk] =
+  def loadChunks(cinema: String, runId: ChunkRunId): Map[String, StoredChunk] =
     loadDocs(cinema, runId).map(d => d.getString("key") -> toChunk(d)).toMap
 
-  private def loadDocs(cinema: String, runId: String): Seq[Document] = chunks.toSeq.flatMap { c =>
-    Await.result(c.find(Filters.and(Filters.eq("cinema", cinema), Filters.eq("runId", runId))).batchSize(tools.MongoReplies.Default).toFuture(), 10.seconds)
+  private def loadDocs(cinema: String, runId: ChunkRunId): Seq[Document] = chunks.toSeq.flatMap { c =>
+    Await.result(c.find(Filters.and(Filters.eq("cinema", cinema), Filters.eq("runId", runId.value))).batchSize(tools.MongoReplies.Default).toFuture(), 10.seconds)
   }
 
   def activeRuns(): Seq[ChunkRun] = runs.toSeq.flatMap { c =>
@@ -119,32 +119,32 @@ class MongoChunkScrapeStore(db: Option[MongoDatabase] = None) extends ChunkScrap
   // A failed delete THROWS: swallowed, a run doc left behind kept the venue from being planned again until its deadline,
   // which then reduced a run with nothing stored. The run goes first, so a retry finds no run and the chunks it could
   // not drop go with their TTL.
-  def completeRun(cinema: String, runId: String): Unit = {
-    runs.foreach(c => Await.result(c.deleteOne(Filters.and(Filters.eq("_id", cinema), Filters.eq("runId", runId))).toFuture(), 10.seconds))
-    chunks.foreach(c => Await.result(c.deleteMany(Filters.and(Filters.eq("cinema", cinema), Filters.eq("runId", runId))).toFuture(), 10.seconds))
+  def completeRun(cinema: String, runId: ChunkRunId): Unit = {
+    runs.foreach(c => Await.result(c.deleteOne(Filters.and(Filters.eq("_id", cinema), Filters.eq("runId", runId.value))).toFuture(), 10.seconds))
+    chunks.foreach(c => Await.result(c.deleteMany(Filters.and(Filters.eq("cinema", cinema), Filters.eq("runId", runId.value))).toFuture(), 10.seconds))
     ()
   }
 }
 
 object MongoChunkScrapeStore {
   private val TtlHours = 1L
-  private def chunkId(cinema: String, runId: String, key: String): String = s"$cinema|$runId|$key"
+  private def chunkId(cinema: String, runId: ChunkRunId, key: String): String = s"$cinema|$runId|$key"
 
-  private[tasks] def runDoc(cinema: String, runId: String, expectedKeys: Seq[String], now: Instant): Document =
-    Document("_id" -> cinema, "runId" -> runId,
+  private[tasks] def runDoc(cinema: String, runId: ChunkRunId, expectedKeys: Seq[String], now: Instant): Document =
+    Document("_id" -> cinema, "runId" -> runId.value,
       "expectedKeys" -> BsonArray.fromIterable(expectedKeys.map(BsonString(_))),
       "createdAt" -> new java.util.Date(now.toEpochMilli))
 
   private[tasks] def toRun(d: Document): ChunkRun = ChunkRun(
     cinema       = d.getString("_id"),
-    runId        = d.getString("runId"),
+    runId        = ChunkRunId(d.getString("runId")),
     expectedKeys = d.get("expectedKeys").filter(_.isArray)
       .map(_.asArray().getValues.asScala.iterator.map(_.asString().getValue).toVector).getOrElse(Vector.empty),
     createdAt    = Instant.ofEpochMilli(d.getDate("createdAt").getTime))
 
   /** A chunk's stored fields, `_id` aside. */
-  private[tasks] def chunkDoc(cinema: String, runId: String, key: String, chunk: StoredChunk, now: Instant): Document =
-    Document("cinema" -> cinema, "runId" -> runId, "key" -> key, "value" -> chunk.valueJson, "complete" -> chunk.complete,
+  private[tasks] def chunkDoc(cinema: String, runId: ChunkRunId, key: String, chunk: StoredChunk, now: Instant): Document =
+    Document("cinema" -> cinema, "runId" -> runId.value, "key" -> key, "value" -> chunk.valueJson, "complete" -> chunk.complete,
       "attempt" -> chunk.attempt, "storedAt" -> new java.util.Date(now.toEpochMilli))
 
   private[tasks] def toChunk(d: Document): StoredChunk = StoredChunk(

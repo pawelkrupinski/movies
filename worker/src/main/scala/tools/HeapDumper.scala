@@ -58,7 +58,7 @@ object HeapDumper extends Logging {
       path
     } match {
       case Success(path) =>
-        logger.error(s"HeapDumper: wrote ${reason.description} dump to $path")
+        logger.warn(s"HeapDumper: wrote ${reason.description} dump to $path")
         Some(path)
       case Failure(e) =>
         logger.error(s"HeapDumper: heap dump to $directory failed (${e.getClass.getSimpleName}: ${e.getMessage}) — continuing to restart without it.")

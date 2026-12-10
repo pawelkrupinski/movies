@@ -1,5 +1,7 @@
 package controllers
 
+import models.UserId
+
 import models.{User, UserState}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -29,11 +31,11 @@ class FacebookDataDeletionControllerSpec extends AnyFlatSpec with Matchers {
 
   private def seedFacebookUser(userRepository: InMemoryUserRepository, stateRepository: InMemoryUserStateRepository, fbId: String): Unit = {
     userRepository.upsert(User(
-      id = "alice@example.com", provider = "facebook", providerSub = fbId,
+      id = UserId("alice@example.com"), provider = "facebook", providerSub = fbId,
       email = Some("alice@example.com"), displayName = Some("Alice"), avatarUrl = None,
       createdAt = Instant.EPOCH, lastSeenAt = Instant.EPOCH
     ))
-    stateRepository.upsert(UserState("alice@example.com", Set("Conclave"), Set.empty, Instant.EPOCH))
+    stateRepository.upsert(UserState(UserId("alice@example.com"), Set("Conclave"), Set.empty, Instant.EPOCH))
   }
 
   // ── GET on the callback URL ────────────────────────────────────────────────
@@ -102,8 +104,8 @@ class FacebookDataDeletionControllerSpec extends AnyFlatSpec with Matchers {
     (js \ "confirmation_code").as[String] shouldBe "fb-777"
     (js \ "url").as[String]               should include ("/facebook/data-deletion/status?code=fb-777")
 
-    userRepository.findById("alice@example.com")  shouldBe empty
-    stateRepository.find("alice@example.com")     shouldBe empty
+    userRepository.findById(UserId("alice@example.com"))  shouldBe empty
+    stateRepository.find(UserId("alice@example.com"))     shouldBe empty
   }
 
   it should "still 200 (no-op) when no local account matches the Facebook id" in {
@@ -117,14 +119,14 @@ class FacebookDataDeletionControllerSpec extends AnyFlatSpec with Matchers {
     val (ctl, userRepository, stateRepository) = fixture()
     seedFacebookUser(userRepository, stateRepository, "fb-777")
     userRepository.upsert(User(
-      id = "bob@example.com", provider = "google", providerSub = "G-2",
+      id = UserId("bob@example.com"), provider = "google", providerSub = "G-2",
       email = Some("bob@example.com"), displayName = Some("Bob"), avatarUrl = None,
       createdAt = Instant.EPOCH, lastSeenAt = Instant.EPOCH
     ))
 
     ctl.callback()(callbackRequest(FacebookSignedRequestFixture.forUser(Secret, "fb-777")))
 
-    userRepository.findById("bob@example.com") should not be empty
+    userRepository.findById(UserId("bob@example.com")) should not be empty
   }
 
   it should "400 a request with no signed_request" in {
@@ -141,7 +143,7 @@ class FacebookDataDeletionControllerSpec extends AnyFlatSpec with Matchers {
 
     status(result) shouldBe BAD_REQUEST
     // The forged request must NOT have deleted anything.
-    userRepository.findById("alice@example.com") should not be empty
+    userRepository.findById(UserId("alice@example.com")) should not be empty
   }
 
   it should "503 when FACEBOOK_APP_SECRET is not configured" in {

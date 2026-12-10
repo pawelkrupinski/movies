@@ -48,7 +48,10 @@ final class BootCorpusStudy(normalizer: TitleNormalizer, clock: java.time.Clock,
     if (state.compareAndSet(State.Open, State.Studying(study.get.future))) {
       studyYear.set(Some(LatestTitleYear.of(clock)))
       derive(rows)
-    } else if (state.get.isInstanceOf[State.Studying]) derive(rows)
+    } else state.get match {
+      case _: State.Studying => derive(rows)
+      case _                => ()
+    }
 
   private def derive(rows: Seq[StoredMovieRecord]): Unit = studyYear.get().foreach { year =>
     given LatestTitleYear = year

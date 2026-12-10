@@ -1,12 +1,11 @@
 package scripts
 
-import models.FilmId
+import _root_.integration.{MongoMovieStores, StoredAnora}
 
-import models.{Multikino, MovieRecord, Showtime, Source, SourceData}
+import models.Multikino
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import modules.moviestore.{MongoMovies, MovieStoreSources}
-import services.movies.{MongoScreeningsRepository, MongoSlotsRepository}
+import modules.moviestore.MongoMovies
 import services.movies.SingleCountryNormalizer.titleNormalizer
 import tools.SpecClock.given
 
@@ -18,27 +17,17 @@ import tools.SpecClock.given
  */
 class AmbientMovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with tools.IntegrationMongoSuite {
 
-  private val when = java.time.LocalDateTime.parse("2031-06-12T18:00")
-
   "AmbientMovieRepository" should "read a film's title, slots and showtimes as the worker's split store wrote them" in {
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "ambient-movie-repository") { db =>
       val worker = MongoMovies.repository(
-        MovieStoreSources(
-          Some(db),
-          _root_.tools.SpecClock.Pinned,
-          screenings = Some(new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
-          slots = Some(new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
-          normalizer = titleNormalizer,
-          stopwatch = _root_.tools.Stopwatch.System))
-      worker.upsert("Anora", Some(2024), MovieRecord(tmdbId = Some(1064213), data = Map[Source, SourceData](
-        Multikino -> SourceData(title = Some("Anora"), filmUrl = Some("https://mk/anora"), showtimes = Seq(Showtime(when, None))))))
-      val id: FilmId = worker.findAll().head.id
+        MongoMovieStores.splitSources(db, _root_.tools.SpecClock.Pinned))
+      val id = StoredAnora.in(worker)
 
       val script = AmbientMovieRepository.over(Some(db), titleNormalizer, _root_.tools.SpecClock.Pinned)
       val read   = script.findById(id).getOrElse(fail(s"the script's store does not find $id"))
       read.title shouldBe "Anora"
       read.record.data.get(Multikino).flatMap(_.filmUrl) shouldBe Some("https://mk/anora")
-      read.record.data(Multikino).showtimes.map(_.dateTime) shouldBe Seq(when)
+      read.record.data(Multikino).showtimes.map(_.dateTime) shouldBe Seq(StoredAnora.when)
     }
   }
 }

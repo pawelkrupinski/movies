@@ -55,14 +55,14 @@ trait MovieChangeFeed {
   def watchChangesWithVenues(
     onUpsert: StoredMovieRecord => Unit,
     onDelete: FilmId => Unit,
-    @unused onVenues: VenueSlots => VenueVerdict
+    @unused onVenues: VenueSlots => VenueVerdict // default hands every change over whole: only venue-aware stores use it
   ): Option[AutoCloseable] = watchChanges(onUpsert, onDelete)
 
   /** [[watchChangesWithVenues]] fenced as [[watchChangesFenced]] is. */
   def watchChangesFencedWithVenues(
     onUpsert: (StoredMovieRecord, Long) => Unit,
     onDelete: FilmId => Unit,
-    @unused onVenues: (VenueSlots, Long) => VenueVerdict
+    @unused onVenues: (VenueSlots, Long) => VenueVerdict // default hands every change over whole: only venue-aware stores use it
   ): Option[AutoCloseable] = watchChangesFenced(onUpsert, onDelete)
 
   /** [[watchChangesWithVenues]] attached WITHOUT opening the stream: the consumer is dispatched

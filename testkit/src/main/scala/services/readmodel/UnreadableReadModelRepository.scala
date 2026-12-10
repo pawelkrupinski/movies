@@ -2,7 +2,7 @@ package services.readmodel
 
 import java.util.concurrent.atomic.AtomicBoolean
 
-import models.{CityScreening, ResolvedMovie}
+import models.{CardId, CityScreening, ResolvedMovie}
 import tools.contracts.FailsOnPurpose
 
 /**
@@ -49,7 +49,7 @@ class UnreadableReadModelRepository extends InMemoryReadModelRepository with Fai
 
   override def findAllMoviesChecked(): tools.ReadOutcome[Seq[ResolvedMovie]] =
     if (moviesFail) { findAllMoviesCalls.incrementAndGet(); failed("web_movies") } else super.findAllMoviesChecked()
-  override def findAllMovieIdsChecked(): tools.ReadOutcome[Seq[String]] =
+  override def findAllMovieIdsChecked(): tools.ReadOutcome[Seq[CardId]] =
     if (moviesFail) failed("web_movies") else super.findAllMovieIdsChecked()
   override def findAllShareCardRefsChecked(): tools.ReadOutcome[Seq[ShareCardRef]] =
     if (moviesFail) failed("web_movies") else super.findAllShareCardRefsChecked()
@@ -61,6 +61,6 @@ class UnreadableReadModelRepository extends InMemoryReadModelRepository with Fai
   override def streamCheckpoint(): tools.ReadOutcome[StreamCheckpoint] =
     if (failingCheckpoint.get) failed("stream checkpoint") else super.streamCheckpoint()
   // A card is read from both collections, and the Mongo store fails the read when either fails.
-  override def findCard(id: String): tools.ReadOutcome[StoredCard] =
+  override def findCard(id: CardId): tools.ReadOutcome[StoredCard] =
     if (moviesFail) failed("web_movies") else if (screeningsFail) failed("web_screenings") else super.findCard(id)
 }

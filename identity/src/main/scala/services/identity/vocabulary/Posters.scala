@@ -1,5 +1,6 @@
 package services.identity.vocabulary
 
+import models.TmdbId
 import java.awt.image.BufferedImage
 
 /**
@@ -73,7 +74,7 @@ trait PosterAnswers {
   /** The hash of the image at a venue's poster `url`. */
   def venue(url: String): Answer[Option[PosterHash]]
   /** The hashes of TMDB's posters of `tmdbId` ([[PosterEvidence.FilmPosters]] of them at most). */
-  def film(tmdbId: Int): Answer[Seq[PosterHash]]
+  def film(tmdbId: TmdbId): Answer[Seq[PosterHash]]
   /** Was `question`'s poster GIVEN UP on — filed as none because its fetch kept failing, not because there is none? It
    *  is no evidence either way: what it might have vetoed is read without it. */
   def unread(question: PosterQuestion): Boolean = false
@@ -86,7 +87,7 @@ object PosterAnswers {
   /** No poster anywhere: no evidence, and no gap. */
   val Silent: PosterAnswers = new PosterAnswers {
     def venue(url: String): Answer[Option[PosterHash]] = Answer.Known(None)
-    def film(tmdbId: Int): Answer[Seq[PosterHash]]     = Answer.Known(Nil)
+    def film(tmdbId: TmdbId): Answer[Seq[PosterHash]]     = Answer.Known(Nil)
   }
 
   /** TMDB's CDN at the small size a film's posters are hashed from (a hash is of a 32×32 grey image) — and shown at by the

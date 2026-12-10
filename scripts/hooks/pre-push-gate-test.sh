@@ -77,7 +77,7 @@ check "a Fixes-Red: line outside the closing trailer block is refused, main gree
 check "...naming the commit, and where the line belongs" "1 1" \
   "$(grep -c "${stray:0:9}: a Fixes-Red: line outside the message's closing trailer block" "$gate/err") $(grep -c 'beside' "$gate/err")"
 check "...with --fast-only too (a change about to be checked)" "1" \
-  "$(cd "$grepo" && PREPUSH_SKIP="$pathchecks" bash "$REPO_ROOT/scripts/hooks/pre-push" --fast-only "$fixing..$stray" >/dev/null 2>&1; echo $?)"
+  "$(cd "$grepo" && PREPUSH_SKIP="$pathchecks" "$REPO_ROOT/scripts/hooks/pre-push" --fast-only "$fixing..$stray" >/dev/null 2>&1; echo $?)"
 check "PREPUSH_SKIP=trailers bypasses it, said out loud" "0 1" \
   "$(PREPUSH_SKIP=trailers all_green push "$fixing..$stray") $(grep -c 'trailers SKIPPED' "$gate/err")"
 scratch_git "$grepo" reset -q --hard "$fixing"
@@ -136,9 +136,9 @@ check "...naming only the production commit" "1 0" \
   "$(grep -c "${plain:0:9} carries no Fixes-Red" "$gate/err") $(grep -c "${tools:0:9} carries no Fixes-Red" "$gate/err")"
 # --checks-only (agentctl's `waiting` branch while main is red): every check, no red gate -- it is judged at the push.
 check "--checks-only runs the checks without the red gate, said out loud" "0 1 0" \
-  "$(cd "$grepo" && GH_IMC="[$red]" PREPUSH_SKIP="$pathchecks" bash "$REPO_ROOT/scripts/hooks/pre-push" --checks-only "$gbase..$plain" >/dev/null 2>"$gate/err"; echo $?) $(grep -c 'red gate is not judged' "$gate/err") $(grep -c 'carries no Fixes-Red' "$gate/err")"
+  "$(cd "$grepo" && GH_IMC="[$red]" PREPUSH_SKIP="$pathchecks" "$REPO_ROOT/scripts/hooks/pre-push" --checks-only "$gbase..$plain" >/dev/null 2>"$gate/err"; echo $?) $(grep -c 'red gate is not judged' "$gate/err") $(grep -c 'carries no Fixes-Red' "$gate/err")"
 check "...while --range over the same commits is refused" "1" \
-  "$(cd "$grepo" && GH_IMC="[$red]" PREPUSH_SKIP="$pathchecks" bash "$REPO_ROOT/scripts/hooks/pre-push" --range "$gbase..$plain" >/dev/null 2>&1; echo $?)"
+  "$(cd "$grepo" && GH_IMC="[$red]" PREPUSH_SKIP="$pathchecks" "$REPO_ROOT/scripts/hooks/pre-push" --range "$gbase..$plain" >/dev/null 2>&1; echo $?)"
 check "PREPUSH_SKIP=redgate bypasses it, said out loud" "0 1" \
   "$(GH_IMC="[$red]" PREPUSH_SKIP=redgate push "$gbase..$plain") $(grep -c 'redgate SKIPPED' "$gate/err")"
 check "gh failing is said for each workflow, and refuses a production push (THE GATE FAILS CLOSED)" "1 3" "$(GH_FAILS=1 push "$gbase..$plain") $(grep -c 'HTTP 502' "$gate/err")"
@@ -150,7 +150,7 @@ check "gh failing is said for each workflow, and refuses a production push (THE 
 # of a stuck spec.
 hung="$gate/gh-hung"; : > "$hung"
 code="$(cd "$grepo" && GH_HANGS="$hung" PREPUSH_GH_SECONDS=1 PREPUSH_SKIP="$pathchecks" \
-         spec_bounded bash "$REPO_ROOT/scripts/hooks/pre-push" --range "$gbase..$plain" >/dev/null 2>"$gate/err"; echo $?)"
+         spec_bounded "$REPO_ROOT/scripts/hooks/pre-push" --range "$gbase..$plain" >/dev/null 2>"$gate/err"; echo $?)"
 check "gh hanging is cut off by its bound for each workflow, said out loud, and refuses a production push" "1 3 0" \
   "$code $(grep -c "gh did not answer .* within 1s (3 attempts): cut off" "$gate/err") $(spec_still_running "$hung")"
 # A CHECK GATES ONLY ONCE IT HAS BEEN GREEN: a red run whose failed jobs are all unproven in .github/gating-checks.tsv
@@ -187,25 +187,25 @@ check "gh failing refuses a production push, naming the commit it refuses" "1 1"
   "$(GH_FAILS=1 push "$gbase..$plain") $(grep -c "production commits land only on a green.*${plain:0:9}" "$gate/err")"
 check "...while a tools-only push lands" "0" "$(GH_FAILS=1 push "$plain..$tools")"
 out="$(cd "$grepo" && printf 'refs/heads/x %s refs/heads/x %s\n' "$plain" "$gbase" \
-        | GH_IMC="[$red]" PREPUSH_SKIP="$pathchecks" bash "$REPO_ROOT/scripts/hooks/pre-push" origin url 2>&1)"; code=$?
+        | GH_IMC="[$red]" PREPUSH_SKIP="$pathchecks" "$REPO_ROOT/scripts/hooks/pre-push" origin url 2>&1)"; code=$?
 check "a push to another branch than main is not gated" "0 0" "$code $(printf '%s\n' "$out" | grep -c 'RED on main')"
 out="$(cd "$grepo" && printf 'refs/heads/m %s refs/heads/measure/u/abc-1 %s\n' "$plain" 0000000000000000000000000000000000000000 \
-        | GH_IMC="[$red]" bash "$REPO_ROOT/scripts/hooks/pre-push" origin url 2>&1)"; code=$?
+        | GH_IMC="[$red]" "$REPO_ROOT/scripts/hooks/pre-push" origin url 2>&1)"; code=$?
 check "a measurement's measure/ branch alone is checked for nothing: it never lands" "0 1" \
   "$code $(printf '%s\n' "$out" | grep -c "measure/ or check/ branch: a CI run's ref")"
 out="$(cd "$grepo" && printf 'refs/heads/m %s refs/heads/check/20261027-1200-movies-wt-x-3 %s\n' "$plain" 0000000000000000000000000000000000000000 \
-        | GH_IMC="[$red]" bash "$REPO_ROOT/scripts/hooks/pre-push" origin url 2>&1)"; code=$?
+        | GH_IMC="[$red]" "$REPO_ROOT/scripts/hooks/pre-push" origin url 2>&1)"; code=$?
 check "...nor is a remote check's check/ branch: its run checks it on ci-runner" "0 1" \
   "$code $(printf '%s\n' "$out" | grep -c "measure/ or check/ branch: a CI run's ref")"
 out="$(cd "$grepo" && printf 'refs/heads/m %s refs/heads/land/20261028-1200-movies-wt-x-3 %s\n' "$plain" 0000000000000000000000000000000000000000 \
-        | GH_IMC="[$red]" bash "$REPO_ROOT/scripts/hooks/pre-push" origin url 2>&1)"; code=$?
+        | GH_IMC="[$red]" "$REPO_ROOT/scripts/hooks/pre-push" origin url 2>&1)"; code=$?
 check "...nor is a submitted change's land/ ref: the reconciler checks it (agentctl, design step 14)" "0 1" \
   "$code $(printf '%s\n' "$out" | grep -c "measure/ or check/ branch: a CI run's ref")"
 out="$(cd "$grepo" && printf 'refs/heads/m %s refs/heads/measure/u/abc-1 %s\nrefs/heads/main %s refs/heads/main %s\n' "$plain" 0000000000000000000000000000000000000000 "$plain" "$gbase" \
-        | GH_IMC="[$red]" PREPUSH_SKIP="$pathchecks" bash "$REPO_ROOT/scripts/hooks/pre-push" origin url 2>&1)"; code=$?
+        | GH_IMC="[$red]" PREPUSH_SKIP="$pathchecks" "$REPO_ROOT/scripts/hooks/pre-push" origin url 2>&1)"; code=$?
 check "…but beside a push to main, main is gated as ever" "1" "$code"
 out="$(cd "$grepo" && printf 'refs/heads/main %s refs/heads/main %s\n' "$plain" "$gbase" \
-        | GH_IMC="[$red]" PREPUSH_SKIP="$pathchecks" bash "$REPO_ROOT/scripts/hooks/pre-push" origin url 2>&1)"; code=$?
+        | GH_IMC="[$red]" PREPUSH_SKIP="$pathchecks" "$REPO_ROOT/scripts/hooks/pre-push" origin url 2>&1)"; code=$?
 check "a real push to main reads git's stdin and is gated" "1" "$code"
 # ── core.hooksPath: the hook leaves it as it found it, mends an absolute path to its own clone, and catches a mover ──
 # The shared config's relative core.hooksPath turned absolute between two pushes on 2026-10-14 with no IDE running. The
@@ -242,7 +242,7 @@ script_push() {
     *) floor_env=(PREPUSH_SKIP="${pathchecks/scripttests/}" PREPUSH_FLOOR_BASH="$floor") ;; esac
   # a Mac's push (PREPUSH_UNAME): on Linux the hook runs no Docker pass of its own (pre-push-test.sh holds that)
   rm -f "$gate/args"; (cd "$grepo" && all_green env -u PREPUSH_FLOOR_BASH "${floor_env[@]}" PREPUSH_UNAME=Darwin STUB_RUNNER_ARGS="$gate/args" "$@" \
-  bash "$REPO_ROOT/scripts/hooks/pre-push" "${mode:---range}" "$runner_base..$runner_head" >/dev/null 2>"$gate/err"); echo $?; }
+  "$REPO_ROOT/scripts/hooks/pre-push" "${mode:---range}" "$runner_base..$runner_head" >/dev/null 2>"$gate/err"); echo $?; }
 check "a script push runs the self-tests its changes select, from the push's base" "0 --changed $runner_base" \
   "$(script_push) $(cat "$gate/args")"
 check "...and a failing one blocks the push" "1 1" "$(script_push STUB_RUNNER_EXIT=1) $(grep -c 'scripttests FAILED' "$gate/err")"

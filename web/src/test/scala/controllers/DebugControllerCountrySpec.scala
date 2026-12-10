@@ -32,7 +32,7 @@ class DebugControllerCountrySpec extends AnyFlatSpec with Matchers {
 
   private def switchingController =
     TestDebugController.build(Seq.empty, Mode.Dev, debugCountries = Some(
-      DebugCountries.of(plStack, Map(Country.UnitedKingdom -> ukStack), devMode = true)))._1
+      DebugCountries.of(plStack, Map(Country.UnitedKingdom -> ukStack), play.api.Mode.Dev)))._1
 
   "GET /debug?country=uk" should "read the UK corpus and stamp the sticky cookie" in {
     val result = switchingController.debug().apply(FakeRequest(GET, "/debug?country=uk"))

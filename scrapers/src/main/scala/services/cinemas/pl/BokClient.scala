@@ -5,7 +5,6 @@ import java.util.Locale
 
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
@@ -14,6 +13,7 @@ import services.cinemas.common.CinemaScraper
 import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
+import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
 
@@ -52,8 +52,13 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
 
     // Fetch every day page (today's is the listing we already have); parse the
     // showing cards on each into per-slug, per-day screenings.
-    val dayHtml = listing :: days.tail.map(day => Try(HttpRead.page(http, day._2)).toOption.getOrElse(""))
-    val showings = showingsOf(days.map(_._1), dayHtml)
+    // dayLinks always holds today's tab, first or not; the listing in hand is the first tab's page.
+    val (listingDay, laterTabs) = days match {
+      case (first, _) :: rest => (first, rest)
+      case Nil                => (day, Nil)
+    }
+    val laterDays = ListingPages.readMore("bok-days", laterTabs, _._2)(url => HttpRead.page(http, url))
+    val showings  = showingsOf((listingDay -> listing) +: laterDays.map((tab, html) => tab._1 -> html))
     val slugs    = showings.map(_.slug).distinct
     val detailPages = ListingPages.readMore("bok-films", slugs, s => s"$BaseUrl/$prefix/$s", timeout = 1.minute) { url =>
       Option(HttpRead.page(http, url))
@@ -61,9 +66,9 @@ class BokClient(http: HttpFetch, prefix: String, override val cinema: Cinema,
     movies(showings, slugs.map(slug => slug -> detailPages.getOrElse(slug, None).map(Jsoup.parse)).toMap, day)
   }
 
-  /** The showing cards of each day page, `dates` paired with `dayHtml` in order, as per-slug, per-day screenings. */
-  private def showingsOf(dates: Seq[LocalDate], dayHtml: Seq[String]): Seq[DayShowing] =
-    dates.zip(dayHtml).flatMap((date, html) => showingsOn(html, date))
+  /** The showing cards of each day page (`dayHtml`, each day's date with its page), as per-slug, per-day screenings. */
+  private def showingsOf(dayHtml: Seq[(LocalDate, String)]): Seq[DayShowing] =
+    dayHtml.flatMap((date, html) => showingsOn(html, date))
 
   /** One CinemaMovie per slug, showtimes aggregated across the week, each matched to the Biletyna booking link its
    *  film's detail page (`details`) files under its date and time on the `movieshow-list` blocks. */
@@ -173,7 +178,7 @@ object BokClient {
   /** Clean a BoK card/h2 title: drop the trailing ALL-CAPS promo tag, keep any
    *  recurring-programme banner, and normalise whitespace. */
   def cleanTitle(raw: String, titles: TitleNormalizer): String =
-    titles.cinemaClean("bok", raw)
+    titles.cinemaClean(TitleRuleKey("bok"), raw)
 
   /** "05.06" (DD.MM, no year) → a date; year from `today`, rolling forward when
    *  the month is already behind us. */

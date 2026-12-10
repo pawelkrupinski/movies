@@ -21,11 +21,14 @@ private[identity] object YearRuntimeMeasures {
     val languages = Seq("pl", "en", "de", "es", "fr", "it").map(Locale.forLanguageTag)
     Locale.getISOCountries.iterator.flatMap { iso =>
       val l = Locale.of("", iso)
-      // A country with no alpha-3 code throws; it simply has no such spelling.
-      (languages.map(l.getDisplayCountry) ++ Seq(iso) ++ scala.util.Try(l.getISO3Country).toOption)
+      (languages.map(l.getDisplayCountry) ++ Seq(iso) ++ alpha3(l))
         .map(key).filter(_.nonEmpty).map(_ -> iso)
     }.toMap
   }
+
+  /** A country's alpha-3 code; one with none (the JDK throws MissingResourceException) simply has no such spelling. */
+  private def alpha3(country: Locale): Option[String] =
+    try Some(country.getISO3Country) catch { case _: java.util.MissingResourceException => None }
 
   /** The ISO code of a country as a venue spells it: the JDK's table, else a dissolved state's code under one of the
    *  spellings [[CountryLineage]] names ("Czechoslovakia" → XC, TMDB's own code for it). */

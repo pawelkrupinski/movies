@@ -1,5 +1,6 @@
 package services.tmdb
 
+import models.{ImdbId, TmdbId, TmdbPersonId}
 import java.util.concurrent.ConcurrentHashMap
 
 import scala.concurrent.Await
@@ -50,7 +51,7 @@ trait TmdbDocuments {
    *  store holds no hit of is left out. A store that keeps answers keeps these apart from the films' records: a
    *  resolve asks every film its questions name for its hit, and reads none of their records. */
   def filmHits(ids: Seq[String]): Map[String, Hit] =
-    answers(TmdbKind.Film, ids).flatMap { case (id, d) => TmdbStore.filmHit(id.toInt, d).map(id -> _) }
+    answers(TmdbKind.Film, ids).flatMap { case (id, d) => TmdbStore.filmHit(TmdbId(id.toInt), d).map(id -> _) }
   /** [[answers]], for a caller that keeps what it reads decoded (the corpus its records): a store that keeps answers
    *  need not keep these too. */
   def answersReadThrough(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = answers(kind, ids)
@@ -133,7 +134,7 @@ final class MongoTmdbDocuments(db: MongoDatabase) extends TmdbDocuments with Tmd
   /** Each film's hit, its document read for the hit's fields alone ([[TmdbStore.HitFields]]): every film a take-up's
    *  searches name is asked for its hit, and the whole record each was read and decoded for was most of their bytes. */
   override def filmHits(ids: Seq[String]): Map[String, Hit] =
-    read(TmdbKind.Film, ids, Some(TmdbStore.HitFields)).flatMap { case (id, d) => TmdbStore.filmHit(id.toInt, d).map(id -> _) }
+    read(TmdbKind.Film, ids, Some(TmdbStore.HitFields)).flatMap { case (id, d) => TmdbStore.filmHit(TmdbId(id.toInt), d).map(id -> _) }
 
   private def read(kind: TmdbKind, ids: Seq[String], fields: Option[Seq[String]]): Map[String, BsonDocument] =
     TmdbDocuments.inBatches(ids.distinct.grouped(Batch).toSeq, Timeout) { batch =>
@@ -200,7 +201,7 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
    *  written and released, so a listener never runs inside a document's chain. */
   private def updateAll(kind: TmdbKind, ids: Seq[String], renew: Boolean = true)(change: (String, Option[BsonDocument]) => BsonDocument): Unit = {
     val distinct = ids.distinct
-    val moved = writes.run(distinct.map(keyOf(kind, _))) { _ =>
+    val moved = writes.run(distinct.map(keyOf(kind, _))) {
       val now     = clock.millis()
       val before  = docs.get(kind, distinct)                          // read
       val written = rewrites(distinct, before, renew, now)(change)    // decide
@@ -220,18 +221,18 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
   /** A title search's (or find's) films, in its order, each hit's fields kept on its film. */
   private[services] def question(id: String, films: Seq[Hit]): Unit = {
     hitsSeen(films)
-    update(TmdbKind.Query, id)(_ => new BsonDocument("ids", ints(films.map(_.tmdbId))))
+    update(TmdbKind.Query, id)(_ => new BsonDocument("ids", ints(films.map(_.tmdbId.value))))
   }
 
   /** A person search's people, in the order the walk tries them. */
-  private[services] def people(id: String, persons: Seq[Int]): Unit =
-    update(TmdbKind.Query, id)(_ => new BsonDocument("ids", ints(persons)))
+  private[services] def people(id: String, persons: Seq[TmdbPersonId]): Unit =
+    update(TmdbKind.Query, id)(_ => new BsonDocument("ids", ints(persons.map(_.value))))
 
   /** IMDb's suggestions for a title, as `ImdbClient` reads them: its movies, and the directors among the people it
    *  suggests (`directors`, absent from a document filed before they were kept). */
   private[services] def suggestions(id: String, suggested: services.enrichment.ImdbClient.Suggested): Unit =
     update(TmdbKind.Query, id)(_ => new BsonDocument("suggestions", BsonArray.fromIterable(suggested.movies.map { s =>
-      val d = new BsonDocument("id", BsonString(s.id)).append("rank", BsonInt32(s.rank))
+      val d = new BsonDocument("id", BsonString(s.id.value)).append("rank", BsonInt32(s.rank))
       s.title.foreach(t => d.append("title", BsonString(t)))
       s.year.foreach(y => d.append("year", BsonInt32(y)))
       d
@@ -247,14 +248,14 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
     update(TmdbKind.Query, id)(_ => new BsonDocument("titles", BsonArray.fromIterable(titles.map(BsonString(_)))))
 
   /** A person's directing and writing credits. */
-  private[services] def person(id: Int, directed: Seq[Hit], wrote: Seq[Hit]): Unit = {
+  private[services] def person(id: TmdbPersonId, directed: Seq[Hit], wrote: Seq[Hit]): Unit = {
     hitsSeen(directed ++ wrote)
-    update(TmdbKind.Person, id.toString)(_ => new BsonDocument("directed", ints(directed.map(_.tmdbId))).append("wrote", ints(wrote.map(_.tmdbId))))
+    update(TmdbKind.Person, id.toString)(_ => new BsonDocument("directed", ints(directed.map(_.tmdbId.value))).append("wrote", ints(wrote.map(_.tmdbId.value))))
   }
 
   /** One of a film's two record responses — `Partial.Local` or `Partial.English` — as the minimal
    *  document `TmdbFilmRecord` reads; the record is re-parsed once both are known. */
-  private[services] def filmPartial(id: Int, partial: Partial, minimal: JsValue): Unit =
+  private[services] def filmPartial(id: TmdbId, partial: Partial, minimal: JsValue): Unit =
     update(TmdbKind.Film, id.toString)(withPartial(_, partial, minimal))
 
   /** A search or credit naming films: it files a hit where no record is held, and never renews a film it
@@ -269,7 +270,7 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
       val d = before.getOrElse(new BsonDocument())
       if (Option(d.get("record")).exists(_.isDocument)) d
       else {
-        val held = Option(d.get("hit")).map(h => hitOf(id.toInt, h.asDocument))
+        val held = Option(d.get("hit")).map(h => hitOf(TmdbId(id.toInt), h.asDocument))
         d.append("hit", hitDoc((held.toSeq :+ byId(id)).minBy(hitOrder)))
       }
     }
@@ -286,14 +287,14 @@ final class TmdbStore(docs: TmdbDocuments, clock: java.time.Clock,
   def answersReadThrough(kind: TmdbKind, ids: Seq[String]): Map[String, BsonDocument] = docs.answersReadThrough(kind, ids)
   /** The release date each of `ids`' records holds (TMDB's `release_date`), for those that hold one: the
    *  day the rating schedule watches a still-unrated film around ([[services.tasks.PremiereRatingWatch]]). */
-  def releasedOn(ids: Seq[Int]): Map[Int, java.time.LocalDate] =
+  def releasedOn(ids: Seq[TmdbId]): Map[TmdbId, java.time.LocalDate] =
     docs.answers(TmdbKind.Film, ids.map(_.toString)).flatMap { case (id, d) =>
-      Option(d.get("record")).flatMap(IdentityAnswerBson.filmOf).flatMap(_.released).map(id.toInt -> _)
+      Option(d.get("record")).flatMap(IdentityAnswerBson.filmOf).flatMap(_.released).map(TmdbId(id.toInt) -> _)
     }
   /** The film TMDB's find of `imdbId` named first — `Some(None)` when it named none, `None` while no find is held. */
-  def foundFirst(imdbId: String): Option[Option[Int]] = {
+  def foundFirst(imdbId: ImdbId): Option[Option[TmdbId]] = {
     val id = findId(imdbId)
-    docs.get(TmdbKind.Query, Seq(id)).get(id).map(d => BsonFields.intsOf(d.get("ids")).headOption)
+    docs.get(TmdbKind.Query, Seq(id)).get(id).map(d => BsonFields.intsOf(d.get("ids")).headOption.map(TmdbId(_)))
   }
 }
 
@@ -317,7 +318,7 @@ object TmdbStore {
 
   /** A film's hit as the questions naming it read it: from its record once known, else the hit
    *  fields a search or credit gave. `None` when neither is held (the film was never named). */
-  def filmHit(id: Int, film: BsonDocument): Option[Hit] =
+  def filmHit(id: TmdbId, film: BsonDocument): Option[Hit] =
     Option(film.get("record")).filter(_.isDocument).map(record => IdentityAnswerBson.hitOf(id, record.asDocument, PopularityBucket.rounded(0.0)))
       .orElse(Option(film.get("hit")).map(h => hitOf(id, h.asDocument)))
 
@@ -389,9 +390,9 @@ object TmdbStore {
   def personSearchId(query: String): String                  = s"person|$query"
   /** Is question id `id` a person search's ([[personSearchId]]), whose ids are people? */
   def isPersonSearch(id: String): Boolean                    = id.startsWith("person|")
-  def findId(imdbId: String): String                         = s"find|$imdbId"
-  def imdbTitlesId(imdbId: String): String                   = s"imdbtitles|$imdbId"
-  def imdbRecordId(imdbId: String): String                   = s"imdbrecord|$imdbId"
+  def findId(imdbId: ImdbId): String                         = s"find|$imdbId"
+  def imdbTitlesId(imdbId: ImdbId): String                   = s"imdbtitles|$imdbId"
+  def imdbRecordId(imdbId: ImdbId): String                   = s"imdbrecord|$imdbId"
   def suggestionsId(url: String): String                     = s"imdb|${url.stripPrefix(services.enrichment.ImdbClient.SuggestionBase)}"
   /** The suggestions document IMDb's suggestions for `title` are filed under. */
   def imdbSuggestionsId(title: String): String               = suggestionsId(services.enrichment.ImdbClient.suggestionUrl(title))
@@ -409,7 +410,7 @@ object TmdbStore {
    *  total order over what a hit document keeps, so the held hit is the same whatever order answers arrive in. */
   private def hitOrder(hit: Hit): (Int, String, String, Int) =
     (-PopularityBucket.of(hit.popularity), hit.title, hit.originalTitle.getOrElse(""), hit.year.getOrElse(0))
-  def hitOf(id: Int, d: BsonDocument): Hit =
+  def hitOf(id: TmdbId, d: BsonDocument): Hit =
     Hit(id, d.getString("title").getValue, Option(d.get("originalTitle")).map(_.asString.getValue),
       Option(d.get("year")).map(_.asInt32.getValue), PopularityBucket.representative(d.getInt32("popularity").getValue))
 

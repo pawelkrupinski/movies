@@ -1,9 +1,13 @@
 package tools.concurrent
 
-import java.util.concurrent.{CountDownLatch, Executors, TimeUnit}
+import java.util.concurrent.{CompletableFuture, CountDownLatch, Executors, TimeUnit}
+
+import scala.concurrent.Await
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+
+import _root_.tools.{DedicatedThreads, Eventually, SpecTimeouts}
 
 class SerialRunnerSpec extends AnyFlatSpec with Matchers {
   private val pool = Executors.newFixedThreadPool(2)
@@ -30,5 +34,50 @@ class SerialRunnerSpec extends AnyFlatSpec with Matchers {
     release.countDown()
     draining.get(_root_.tools.SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS)
     order.toArray.toSeq shouldBe Seq("first", "second")
+  }
+
+  /** A thread draining `runner` inside `held`'s task, and a second caller's `behind` queued behind it. */
+  private def heldWithOneBehind(runner: SerialRunner)(held: CountDownLatch => Unit)(behind: => Int): (Thread, CompletableFuture[Int]) = {
+    val inside   = new CountDownLatch(1)
+    val draining = DedicatedThreads.started(() => try runner.run(held(inside)) catch { case _: InterruptedException => () })
+    inside.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+    val answer  = new CompletableFuture[Int]
+    val waiting = DedicatedThreads.started(() => { answer.complete(runner.run(behind)); () })
+    Eventually.eventually(waiting.getState shouldBe Thread.State.WAITING)
+    (draining, answer)
+  }
+
+  // Record scrape fixtures #247: a slug probe interrupted while it drained left the probe queued behind it waiting for ever.
+  it should "run the task queued behind one whose thread is interrupted" in {
+    val (draining, answer) = heldWithOneBehind(new SerialRunner) { inside => inside.countDown(); new CountDownLatch(1).await() }(2)
+    draining.interrupt()
+    answer.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe 2
+  }
+
+  it should "answer a caller whose task ran on another caller's thread when that thread was interrupted" in {
+    val release = new CountDownLatch(1)
+    val starts  = new java.util.concurrent.atomic.AtomicInteger
+    val (draining, answer) = heldWithOneBehind(new SerialRunner) { inside => inside.countDown(); release.await() } {
+      if (starts.incrementAndGet() == 1) new CountDownLatch(1).await()   // on the draining thread: its interrupt ends this wait
+      2
+    }
+    release.countDown()
+    Eventually.eventually(starts.get shouldBe 1)
+    draining.interrupt()
+    answer.get(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe 2
+    starts.get shouldBe 2
+  }
+
+  it should "run the task queued behind a submitted one that fails, whose failure the draining caller gets" in {
+    val runner          = new SerialRunner
+    val inside, release = new CountDownLatch(1)
+    val behind          = new CountDownLatch(1)
+    val draining = DedicatedThreads.future(runner.run { inside.countDown(); release.await() })
+    inside.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+    runner.submit(throw new IllegalStateException("boom"))
+    runner.submit(behind.countDown())
+    release.countDown()
+    an[IllegalStateException] should be thrownBy Await.result(draining, SpecTimeouts.Io)
+    behind.getCount shouldBe 0
   }
 }

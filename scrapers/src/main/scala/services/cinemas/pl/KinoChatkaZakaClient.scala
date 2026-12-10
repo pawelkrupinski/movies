@@ -3,13 +3,12 @@ package services.cinemas.pl
 import java.time.LocalDateTime
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.{OnlyMovieEventsFilter, SlotsToMovies}
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, TimeValue}
 
 /**
  * Kino Chatka Żaka — the cinema of the UMCS student-culture centre (Akademickie
@@ -89,7 +88,7 @@ object KinoChatkaZakaClient {
     ScrapeDates.underDayHeaders(document.select("h3.header-light, div.box-row").asScala) {
       case h3 if h3.tagName == "h3" =>
         ListDatePat.findFirstMatchIn(h3.text)
-          .flatMap(m => Try(java.time.LocalDate.of(m.group(3).toInt, m.group(2).toInt, m.group(1).toInt)).toOption)
+          .flatMap(m => TimeValue.of(java.time.LocalDate.of(m.group(3).toInt, m.group(2).toInt, m.group(1).toInt)))
     } { (el, date) =>
       for {
         title <- Option(el.selectFirst("h4.header")).map(_.text.trim).filter(_.nonEmpty)
@@ -123,7 +122,7 @@ object KinoChatkaZakaClient {
       (pair: (ListEntry, Detail)) => cleanTitle(pair._1.rawTitle).title,
       (pair: (ListEntry, Detail)) => Showtime(LocalDateTime.of(pair._1.date, pair._2.time), Some(pair._1.detailUrl))
     ) { (_, group, showtimes) =>
-      val (entry, detail) = group.head
+      val (entry, detail) = group.first
       val parsed          = cleanTitle(entry.rawTitle)
       CinemaMovie(
         movie     = Movie(
@@ -150,7 +149,7 @@ object KinoChatkaZakaClient {
    *  trailing `reż. …` directors, lift a trailing `(Original)` into its own
    *  field, then sentence-case the ALL-CAPS title the calendar publishes. */
   private def cleanTitle(raw: String): CleanTitle = {
-    val withoutBanner   = raw.split('|').head.trim
+    val withoutBanner   = raw.split('|').headOption.getOrElse("").trim
     val withoutDirector = withoutBanner.replaceAll("""(?i)\s*reż\..*$""", "").trim
     val (title, original) = withoutDirector match {
       case OriginalTitlePat(t, orig) => (t.trim, Some(orig.trim))

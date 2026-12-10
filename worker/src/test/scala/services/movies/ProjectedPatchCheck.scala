@@ -49,7 +49,6 @@ object ProjectedPatchCheck {
   def patchesAsWrittenWhole(world: () => World): Either[String, Unit] = {
     val (patched, whole) = (world(), world())
     Seq(patched, whole).foreach(_.cache.writeProjected(id, key, first))
-    def resident(w: World) = w.cache.snapshot().find(_.id == id).map(_.record).get
     val before = resident(patched)
     patched.screenings.reset(); patched.slots.reset()
     val outcome = patched.cache.patchProjected(id, key, before, next(before))
@@ -63,11 +62,18 @@ object ProjectedPatchCheck {
     else Right(())
   }
 
+  private def resident(w: World): MovieRecord = w.cache.snapshot().find(_.id == id).map(_.record).get
+
+  /** The record `w`'s cache holds once the projection wrote `first`. */
+  private def holdingFirst(w: World): MovieRecord = {
+    w.cache.writeProjected(id, key, first)
+    resident(w)
+  }
+
   /** A patch from a record the cache no longer holds is written whole — the patch would be from the wrong state. */
   def writesWholeWhenResidentMoved(world: () => World): Either[String, Unit] = {
     val w = world()
-    w.cache.writeProjected(id, key, first)
-    val stale = w.cache.snapshot().find(_.id == id).map(_.record).get
+    val stale = holdingFirst(w)
     w.cache.putIfPresent(key, _.copy(metascore = Some(61)))
     w.screenings.reset(); w.slots.reset()
     val outcome = w.cache.patchProjected(id, key, stale, next(stale))
@@ -84,8 +90,7 @@ object ProjectedPatchCheck {
    *  record is stripped, its slots' showtimes gone — read as "none", every such patch rewrote the venue's unchanged row. */
   def movesShowtimesWithoutSlotWrites(world: () => World): Either[String, Unit] = {
     val w = world()
-    w.cache.writeProjected(id, key, first)
-    val before = w.cache.snapshot().find(_.id == id).map(_.record).get
+    val before = holdingFirst(w)
     w.screenings.reset(); w.slots.reset()
     val outcome = w.cache.patchProjected(id, key, before, before.copy(data = before.data + slot(Multikino, 0, 5)))
     if (outcome != WriteOutcome.Written) Left(s"the patch reported $outcome")
@@ -98,12 +103,11 @@ object ProjectedPatchCheck {
    *  patch of the film, handing it back at every venue that did not move, compares those venues by `eq` alone. */
   def keepsTheLeanSlotsItWrites(world: () => World): Either[String, Unit] = {
     val w = world()
-    w.cache.writeProjected(id, key, first)
-    val before = w.cache.snapshot().find(_.id == id).map(_.record).get
+    val before = holdingFirst(w)
     val (venue, held) = slot(Helios, 3)
     val lean = w.cache.stringPool.slot(ShowtimesDigest.stripSlot(held))   // equal to the resident slot, another object
     val outcome = w.cache.patchProjected(id, key, before, before.copy(data = before.data + (venue -> lean)))
-    val after = w.cache.snapshot().find(_.id == id).map(_.record).get
+    val after = resident(w)
     if (outcome != WriteOutcome.Written) Left(s"the patch reported $outcome")
     else if (!after.data.get(venue).exists(_ eq lean)) Left("the cache holds a copy of the lean slot it was handed")
     else if (!before.data.collect { case (s, sd) if s != venue => after.data.get(s).exists(_ eq sd) }.forall(identity))

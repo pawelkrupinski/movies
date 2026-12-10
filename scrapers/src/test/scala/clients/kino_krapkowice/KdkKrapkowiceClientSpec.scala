@@ -1,10 +1,12 @@
 package clients.kino_krapkowice
 
+import clients.tools.ListedFilms.*
 import org.scalatest.OptionValues
 import clients.tools.FakeHttpFetch
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import models.KinoKrapkowice
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KdkKrapkowiceClient
 
 import java.time.LocalDateTime
@@ -43,7 +45,7 @@ class KdkKrapkowiceClientSpec extends AnyFlatSpec with Matchers with OptionValue
   }
 
   it should "surface the version as Showtime.format tokens" in {
-    val mandalorian = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("mandalorian")).value
+    val mandalorian = movies.titledLike("mandalorian")
     val napScreening = mandalorian.showtimes.find(_.dateTime == LocalDateTime.of(2026, 6, 15, 19, 0)).value
     napScreening.format should contain allOf ("2D", "NAP")
     val dubScreening = mandalorian.showtimes.find(_.dateTime == LocalDateTime.of(2026, 6, 16, 19, 0)).value
@@ -53,7 +55,7 @@ class KdkKrapkowiceClientSpec extends AnyFlatSpec with Matchers with OptionValue
   it should "read a date+time off the visible time, not the offset datetime attr" in {
     // "Drzewo magii" screens 2026-06-16 17:00 — the datetime attr's TIME part is
     // unreliable (spurious Z), so the real 17:00 comes from div.kino-godziny.
-    val drzewo = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("drzewo magii")).value
+    val drzewo = movies.titledLike("drzewo magii")
     drzewo.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 6, 16, 17, 0))
   }
 }

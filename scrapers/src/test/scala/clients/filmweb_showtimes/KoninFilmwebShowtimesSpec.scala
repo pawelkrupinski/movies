@@ -5,7 +5,8 @@ import org.scalatest.OptionValues
 import clients.tools.FakeHttpFetch
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
-import services.cinemas.pl.FilmwebShowtimesClient
+import services.cinemas.UnreadLedger.unreadLedger
+import services.cinemas.pl.{FilmwebCinemaId, FilmwebShowtimesClient}
 
 import java.time.LocalDateTime
 
@@ -19,7 +20,7 @@ import java.time.LocalDateTime
 class KoninFilmwebShowtimesSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   private val http    = new FakeHttpFetch("filmweb-konin")
-  private lazy val movies = new FilmwebShowtimesClient(http, 2405, KinoZacheta).fetch()
+  private lazy val movies = new FilmwebShowtimesClient(http, FilmwebCinemaId(2405), KinoZacheta).fetch()
 
   "Kino Zachęta (Filmweb id 2405)" should "resolve to its own non-empty programme with a concrete, real title" in {
     movies.map(_.cinema).toSet shouldBe Set(KinoZacheta)

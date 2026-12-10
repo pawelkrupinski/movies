@@ -33,10 +33,10 @@ trait ResolutionWiring { self: WorkerWiring =>
       cinemeta = Some(new CinemetaClient(enrichmentFetch)))), clock)
   lazy val imdbIdResolver = managedResources.stopping(new ImdbIdResolver(imdbIdRecovery,
     backgroundBudget.executionContext("imdb-id-resolver"), retries = threadPools.scheduler("imdb-id-retry"),
-    retriesFailures = imdbIdRetriesFailures, stopwatch = stopwatch, sleep = sleep))
+    failedLookups = imdbIdFailedLookups, stopwatch = stopwatch, sleep = sleep))
   /** Whether a failed IMDb-id lookup is asked again later ([[ImdbIdResolver]]'s `retriesFailures`): always, but over a
    *  hermetic replay, which overrides it. */
-  protected def imdbIdRetriesFailures: Boolean = true
+  protected def imdbIdFailedLookups: services.enrichment.FailedLookups = services.enrichment.FailedLookups.Retried
 
   // Hint-keyed resolution caches (Caffeine + per-source Mongo collection, 24h
   // TTL): the same hints resolve once instead of hitting the upstream each cycle.
@@ -64,6 +64,6 @@ trait ResolutionWiring { self: WorkerWiring =>
     enqueueNewcomerRatings = (key, record) => { ratingEnqueuer.enqueueDueFor(key, record, clock.instant()); () },
     // A re-identified film forces every rating source due again: its record is rebuilt without
     // the ratings its former identity held, which the cadence would otherwise keep from re-fetching.
-    forceRatingRefresh = (key, record) => { ratingEnqueuer.enqueueDueFor(key, record, clock.instant(), force = true); () },
+    forceRatingRefresh = (key, record) => { ratingEnqueuer.enqueueForcedFor(key, record, clock.instant()); () },
     clock = clock)
 }

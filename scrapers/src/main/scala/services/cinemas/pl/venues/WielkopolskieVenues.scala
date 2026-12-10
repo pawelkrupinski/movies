@@ -12,8 +12,8 @@ object WielkopolskieVenues {
       own(kit => new CharlieMonroeClient(kit.http)),
       own(kit => new KinoPalacoweClient(kit.http, titles = kit.titles)),
       helios(HeliosVenues.Poznan),
-      cinemaCity("1078", CinemaCityPoznanPlaza),
-      cinemaCity("1081", CinemaCityKinepolis),
+      cinemaCity(CinemaCityId("1078"), CinemaCityPoznanPlaza),
+      cinemaCity(CinemaCityId("1081"), CinemaCityKinepolis),
       own(kit => new KinoMuzaClient(kit.http, kit.today, titles = kit.titles)),
       own(kit => new KinoBulgarskaClient(kit.http, kit.today)),
       own(kit => new KinoApolloClient(kit.http, titles = kit.titles)),
@@ -43,7 +43,7 @@ object WielkopolskieVenues {
       // intentionally not wired.
       helios(HeliosVenues.Konin),
       bilety24Subdomain(KinoOskard, "https://ckis-konin.bilety24.pl"),
-      filmweb(2405, KinoZacheta),   // Kleczew
+      filmweb(FilmwebCinemaId(2405), KinoZacheta),   // Kleczew
       bilety24("https://www.bilety24.pl/kino/organizator/koninskie-centrum-kultury-1626", KinoStudyjneCentrum),   // Konin
       bilety24("https://www.bilety24.pl/kino/organizator/miejski-dom-kultury-w-kole-1621", KinoNadWarta),   // Koło
       bilety24("https://www.bilety24.pl/kino/organizator/zajezdnia-kultury-w-pleszewie-1255", KinoHel),   // Pleszew
@@ -66,7 +66,7 @@ object WielkopolskieVenues {
   object KaliszVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
       helios(HeliosVenues.Kalisz),
-      multikino("0042", MultikinoKalisz),
+      multikino(MultikinoCinemaId("0042"), MultikinoKalisz),
     )
 
     override val filmwebCatchment: Seq[PolishVenue] = Seq(
@@ -81,7 +81,7 @@ object WielkopolskieVenues {
   /** The Polish venues wired near Leszno: see [[PolishVenueRegistry]]. */
   object LesznoVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      multikino("0044", MultikinoLeszno),   // Leszno
+      multikino(MultikinoCinemaId("0044"), MultikinoLeszno),   // Leszno
       bilety24("https://www.bilety24.pl/kino/organizator/teatr-miejski-w-lesznie-1653", KinoTeatrMiejskiLeszno),   // Leszno
       // The site's own repertoire is prose; its "Kup online" widget is this page.
       biletyna(KinoPromienRawicz, "https://biletyna.pl/Rawicz/Kino-Promien-w-Rawiczu"),   // Rawicz

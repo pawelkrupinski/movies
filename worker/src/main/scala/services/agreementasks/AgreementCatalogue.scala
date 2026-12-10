@@ -1,5 +1,6 @@
 package services.agreementasks
 
+import models.{ImdbId, TmdbId}
 import services.tmdb.{FamilyAnswerStore, QuestionPolicies, TmdbStore}
 import java.time.Clock
 
@@ -31,8 +32,8 @@ final class CatalogueAnswerStore(answers: FamilyAnswerStore, clock: Clock, pages
   def fileMapped(id: CatalogueId, hits: Seq[CatalogueHit]): Unit = answers.put(idOf(id), new BsonDocument("hits", BsonArray.fromIterable(hits.map { hit =>
     val d = new BsonDocument("via", BsonString(hit.via))
     hit.item.foreach(item => d.append("item", BsonString(item)))
-    hit.tmdb.foreach(tmdb => d.append("tmdb", BsonInt32(tmdb)))
-    hit.imdb.foreach(imdb => d.append("imdb", BsonString(imdb)))
+    hit.tmdb.foreach(tmdb => d.append("tmdb", BsonInt32(tmdb.value)))
+    hit.imdb.foreach(imdb => d.append("imdb", BsonString(imdb.value)))
     d
   })))
 
@@ -43,12 +44,8 @@ final class CatalogueAnswerStore(answers: FamilyAnswerStore, clock: Clock, pages
    *  `CatalogueMappedAge`, one Wikidata states on no item yet for `CatalogueUnmappedAge` (it gains items), a page's links
    *  for `CataloguePageAge`? */
   def wanted(question: CatalogueQuestion): Boolean = {
-    val (id, age) = question match {
-      case CatalogueQuestion.Page(url) => (pageId(url), QuestionPolicies.CataloguePageAge)
-      case CatalogueQuestion.Id(of) =>
-        (idOf(of), if (answers.document(idOf(of)).exists(d => hitsOf(d).nonEmpty)) QuestionPolicies.CatalogueMappedAge else QuestionPolicies.CatalogueUnmappedAge)
-    }
-    answers.document(id).forall(TmdbStore.olderThan(_, age, clock))
+    val held = answers.document(answerId(question))   // read once: its age is judged on this document
+    held.forall(TmdbStore.olderThan(_, ageOf(question, held), clock))
   }
 }
 
@@ -56,10 +53,22 @@ object CatalogueAnswerStore {
   def idOf(id: CatalogueId): String = s"catalogue|${id.source}|${id.id}"
   def pageId(page: String): String  = s"catalogue-page|$page"
 
+  /** The id a question's answer is filed under. */
+  private def answerId(question: CatalogueQuestion): String = question match {
+    case CatalogueQuestion.Page(url) => pageId(url)
+    case CatalogueQuestion.Id(of)    => idOf(of)
+  }
+
+  /** How long the question's `held` answer is kept: a page's links, a mapping found, or one Wikidata states on no item yet. */
+  private[agreementasks] def ageOf(question: CatalogueQuestion, held: Option[BsonDocument]): scala.concurrent.duration.FiniteDuration = question match {
+    case CatalogueQuestion.Page(_) => QuestionPolicies.CataloguePageAge
+    case CatalogueQuestion.Id(_)   => if (held.exists(d => hitsOf(d).nonEmpty)) QuestionPolicies.CatalogueMappedAge else QuestionPolicies.CatalogueUnmappedAge
+  }
+
   private def hitsOf(d: BsonDocument): Seq[CatalogueHit] =
     BsonFields.documentsOf(d, "hits").map { h =>
-      CatalogueHit(Option(h.get("item")).map(_.asString.getValue), Option(h.get("tmdb")).map(_.asInt32.getValue),
-        Option(h.get("imdb")).map(_.asString.getValue), h.getString("via").getValue)
+      CatalogueHit(Option(h.get("item")).map(_.asString.getValue), Option(h.get("tmdb")).map(id => TmdbId(id.asInt32.getValue)),
+        Option(h.get("imdb")).map(id => ImdbId(id.asString.getValue)), h.getString("via").getValue)
     }
   private def linksOf(d: BsonDocument): Seq[CatalogueId] =
     BsonFields.documentsOf(d, "links")
@@ -75,18 +84,29 @@ trait CatalogueMapping {
 /** Each catalogue Wikidata states ([[CatalogueSources.ByWikidata]]) mapped by one SPARQL query a batch, the items' TMDB
  *  and IMDb ids with them; a Letterboxd slug no item states, by its own film page's TMDB and IMDb ids. */
 final class WikidataCatalogueMapping(wikidata: WikidataClient, letterboxd: LetterboxdClient) extends CatalogueMapping {
+  import WikidataCatalogueMapping.{letterboxdHits, statedHits}
+
   def map(ids: Seq[CatalogueId]): Map[CatalogueId, Seq[CatalogueHit]] =
     ids.distinct.groupBy(_.source).toSeq.sortBy(_._1).flatMap { case (source, of) =>
-      CatalogueSources.ByWikidata.get(source).toSeq.flatMap { mapped =>
-        val stated = wikidata.itemsStating(mapped.properties, of.map(id => mapped.spelled(id.id)))
-        of.flatMap { id =>
-          val items = stated.getOrElse(mapped.spelled(id.id), Nil)
-          if (items.nonEmpty) Some(id -> items.map(i => CatalogueHit(Some(i.item), i.tmdbId, i.imdbId, s"Wikidata ${i.property}")))
-          else if (source == CatalogueSources.Letterboxd.source)
-            letterboxd.bySlug(id.id).filter(ids => ids.tmdbId.isDefined || ids.imdbId.isDefined)
-              .map(found => id -> Seq(CatalogueHit(None, found.tmdbId, found.imdbId, "Letterboxd")))
-          else None
-        }
-      }
+      CatalogueSources.ByWikidata.get(source).toSeq.flatMap(mapped => mapOf(mapped, of))
     }.toMap
+
+  /** One catalogue's ids, by one query: what Wikidata states of each, else — a Letterboxd slug — its own film page's ids. */
+  private def mapOf(mapped: CatalogueSources.Mapped, of: Seq[CatalogueId]): Seq[(CatalogueId, Seq[CatalogueHit])] = {
+    val stated = wikidata.itemsStating(mapped.properties, of.map(id => mapped.spelled(id.id)))
+    of.flatMap(id => statedHits(stated.getOrElse(mapped.spelled(id.id), Nil)).orElse(onItsPage(mapped, id)).map(id -> _))
+  }
+
+  private def onItsPage(mapped: CatalogueSources.Mapped, id: CatalogueId): Option[Seq[CatalogueHit]] =
+    if (mapped.source == CatalogueSources.Letterboxd.source) letterboxd.bySlug(id.id).flatMap(letterboxdHits) else None
+}
+
+object WikidataCatalogueMapping {
+  /** The hits of the items Wikidata states for an id: none when it states none. */
+  def statedHits(items: Seq[WikidataClient.StatingItem]): Option[Seq[CatalogueHit]] =
+    Option.when(items.nonEmpty)(items.map(i => CatalogueHit(Some(i.item), i.tmdbId, i.imdbId, s"Wikidata ${i.property}")))
+
+  /** The hit of a Letterboxd film page's ids: none when the page carries neither. */
+  def letterboxdHits(found: LetterboxdClient.FilmIds): Option[Seq[CatalogueHit]] =
+    Option.when(found.tmdbId.isDefined || found.imdbId.isDefined)(Seq(CatalogueHit(None, found.tmdbId, found.imdbId, "Letterboxd")))
 }

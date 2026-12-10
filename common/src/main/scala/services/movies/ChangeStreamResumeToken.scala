@@ -27,12 +27,12 @@ import play.api.Logging
  * a restart's resume is deterministic.
  */
 class ChangeStreamResumeToken(
-  streamId: String,
+  streamId: ChangeStreamId,
   store:    ResumeTokenStore,
   // The owner's monotonic clock: what the save throttle times the gap since the last save on.
   stopwatch: tools.Stopwatch
 ) extends Logging {
-  import ChangeStreamResumeToken.{Held, TokenSaveThrottleMs}
+  import ChangeStreamResumeToken.Held
 
   // The position and the generation it belongs to, ONE value so an advance and a clear never interleave.
   private val position = new AtomicReference(Held(0L, None))
@@ -88,23 +88,23 @@ class ChangeStreamResumeToken(
    *  the throttle — past each contiguous run of applied events ([[tools.AppliedPrefix]]). The generation is captured
    *  at delivery, so an event delivered before a [[clear]] cannot re-arm the token. One per cursor. */
   def acknowledgements(): BsonDocument => (() => Unit) = {
-    val prefix = new tools.AppliedPrefix((token, deliveredAt) => { advance(token, deliveredAt); save(force = false) })
+    val prefix = new tools.AppliedPrefix((token, deliveredAt) => { advance(token, deliveredAt); save(ResumeTokenSave.WhenDue) })
     token => prefix.deliver(token, generation)
   }
 
   /** The position a save would persist now — for specs. */
   private[movies] def current: Option[BsonDocument] = position.get().token
 
-  /** Persist the advanced position. `force` (clean shutdown) writes SYNCHRONOUSLY so a
+  /** Persist the advanced position. [[ResumeTokenSave.Now]] (clean shutdown) writes SYNCHRONOUSLY so a
    *  restart resumes deterministically; otherwise fire-and-forget + time-throttled. */
-  def save(force: Boolean): Unit = {
+  def save(mode: ResumeTokenSave): Unit = {
     def write(): Unit = position.get().token.foreach { token =>
-      if (force || lastSave.forall(_.millis >= TokenSaveThrottleMs)) {
+      if (ChangeStreamResumeToken.due(mode, lastSave.map(_.millis))) {
         lastSave = Some(stopwatch.start())
-        lastWrite = store.save(streamId, token, synchronously = force)
+        lastWrite = store.save(streamId, token, mode)
       }
     }
-    if (force) writes.run(write()) else writes.submit(write())
+    if (mode == ResumeTokenSave.Now) writes.run(write()) else writes.submit(write())
   }
 
   /** Drop the token so the next open starts fresh at "now" — for a too-old / invalidated
@@ -133,7 +133,17 @@ class ChangeStreamResumeToken(
         "persisted token; the backstop covers the meantime.")
 }
 
+/** When a resume-token save is made: [[Now]] (the clean shutdown's, written synchronously) or [[WhenDue]] (fire-and-forget,
+ *  once the throttle has passed). */
+enum ResumeTokenSave {
+  case Now, WhenDue
+}
+
 object ChangeStreamResumeToken {
+  /** Is a save due: a [[ResumeTokenSave.Now]] one (the clean shutdown's) always, else once the throttle has passed since the last save sent (`sinceLastSaveMillis`, none before any). */
+  def due(mode: ResumeTokenSave, sinceLastSaveMillis: Option[Long]): Boolean =
+    mode == ResumeTokenSave.Now || sinceLastSaveMillis.forall(_ >= TokenSaveThrottleMs)
+
   /** The position to save and the generation (bumped by each clear) it belongs to. */
   private[movies] final case class Held(generation: Long, token: Option[BsonDocument])
 
@@ -157,7 +167,7 @@ object ChangeStreamResumeToken {
   /** Where stream `streamId`'s cursor opens on the saved position's `read`, after `unreadableOpens` opens in a row
    *  found it unreadable: the saved position, or "now" when none was saved -- both resetting the count. An unreadable
    *  one defers the open (the count up), until [[MaxDeferredOpens]] deferrals in a row open it at now. */
-  def opening(read: tools.ReadOutcome[BsonDocument], unreadableOpens: Int, streamId: String): Opening = read match {
+  def opening(read: tools.ReadOutcome[BsonDocument], unreadableOpens: Int, streamId: ChangeStreamId): Opening = read match {
     case tools.ReadOutcome.Answered(token) => Opening(Position.At(Some(token)), 0, None)
     case tools.ReadOutcome.Absent(_)       => Opening(Position.At(None), 0, None)
     case tools.ReadOutcome.Failed(cause) if unreadableOpens + 1 <= MaxDeferredOpens =>

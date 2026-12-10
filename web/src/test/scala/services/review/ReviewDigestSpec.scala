@@ -1,5 +1,6 @@
 package services.review
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.Json
@@ -26,7 +27,7 @@ class ReviewDigestSpec extends AnyFlatSpec with Matchers with tools.ScratchDirec
   private val plain       = row("Abaton", "Enjô", "tmdb:97149", "right", "judged 10-13: Ichikawa's Enjō (1958)")
 
   private def candidate(cc: String, venue: String, raw: String, film: Int) =
-    DigestItem(cc, venue, raw, FilmRef.tmdb(film), Some("Short (2026)"), None, "2026-10-23", "looks wrong: a short's record")
+    DigestItem(cc, venue, raw, FilmRef.tmdb(TmdbId(film)), Some("Short (2026)"), None, "2026-10-23", "looks wrong: a short's record")
 
   private val dads      = candidate("us", "Rialto Cinemas Sebastopol", "The Dads", 1073659)
   private val latcho    = candidate("de", "Raststätte", "Latcho Drom", 1247239)
@@ -42,7 +43,7 @@ class ReviewDigestSpec extends AnyFlatSpec with Matchers with tools.ScratchDirec
       ("de", "Rose", "tmdb:846864", Some("right")),
       ("uk", "Screening: NTL - Hay Fever", "tmdb:1", Some("right")),
       ("us", "The Dads", "tmdb:1073659", None))
-    items.find(_.rawTitle == "Blade").get.shown shouldBe FilmFacts(FilmRef.tmdb(36647), Some("Blade"), Some(1998))
+    items.find(_.rawTitle == "Blade").get.shown shouldBe FilmFacts(FilmRef.tmdb(TmdbId(36647)), Some("Blade"), Some(1998))
   }
 
   it should "put the agent's least sure judgements first: low, then medium, then those it judged by an alternative title only" in {
@@ -70,13 +71,13 @@ class ReviewDigestSpec extends AnyFlatSpec with Matchers with tools.ScratchDirec
     ReviewAnswers.current(Seq(first, second, answerTo(items.head, ReviewVerdict.Undo, at.plusSeconds(2)))) shouldBe Seq(second)
     val index = new ReviewAnswers.Index(Seq(second))
     items.filter(i => index.answerFor(ReviewDigest.clusterOf(models.Country.byCode(i.country).get, i, Nil)).isEmpty).map(_.film) shouldBe
-      Seq(FilmRef.tmdb(1176962))
+      Seq(FilmRef.tmdb(TmdbId(1176962)))
   }
 
   "an answer on the digest" should "make a confirmed agent judgement the user's, flip an overruled one, and add a candidate's row" in {
     withLabels(Seq(agentRose, agentRoseNo, plain)) { path =>
       val items  = ReviewDigest.pending(LabelsTsv.read(path), Seq(latcho))
-      def item(film: Int) = items.find(_.film == FilmRef.tmdb(film)).get
+      def item(film: Int) = items.find(_.film == FilmRef.tmdb(TmdbId(film))).get
       val history = Seq(answerTo(item(846864), ReviewVerdict.Right, at), answerTo(item(1176962), ReviewVerdict.Right, at.plusSeconds(1)),
         answerTo(item(1247239), ReviewVerdict.Event, at.plusSeconds(2)))
       val summary = LabelsExport.exportTo(path, history)
@@ -91,7 +92,7 @@ class ReviewDigestSpec extends AnyFlatSpec with Matchers with tools.ScratchDirec
       // the confirmation undone: the agent's row is the agent's again, and back on the digest
       LabelsExport.exportTo(path, history :+ answerTo(item(846864), ReviewVerdict.Undo, at.plusSeconds(3)))
       LabelsTsv.read(path).find(_.film == "tmdb:846864").get.note shouldBe agentRose.note
-      ReviewDigest.pending(LabelsTsv.read(path), Nil).map(_.film) shouldBe Seq(FilmRef.tmdb(846864))
+      ReviewDigest.pending(LabelsTsv.read(path), Nil).map(_.film) shouldBe Seq(FilmRef.tmdb(TmdbId(846864)))
     }
   }
 
@@ -111,7 +112,7 @@ class ReviewDigestSpec extends AnyFlatSpec with Matchers with tools.ScratchDirec
     ReviewDigest.ofKind(items, Some("agent")).map(_.rawTitle) shouldBe Seq("Blade", "Rose", "Rose")
     ReviewDigest.ofKind(items, Some("candidate")).map(_.rawTitle) shouldBe Seq("Latcho Drom")
     ReviewDigest.ofKind(items, None) shouldBe items
-    ReviewDigest.otherJudgements(Seq(agentRose, agentRoseNo, blade), items.find(_.film == FilmRef.tmdb(846864)).get) shouldBe Seq(agentRoseNo)
+    ReviewDigest.otherJudgements(Seq(agentRose, agentRoseNo, blade), items.find(_.film == FilmRef.tmdb(TmdbId(846864))).get) shouldBe Seq(agentRoseNo)
   }
 
   it should "take from the judge cards the blocks naming its billing and film" in {
@@ -144,7 +145,7 @@ class ReviewDigestSpec extends AnyFlatSpec with Matchers with tools.ScratchDirec
     import models.ListingKey
     val hall    = ListingKey.Published("KiKuBi", "Rose", None, Nil)
     val sibling = ListingKey.Published("Other Kino", "Rose", None, Nil)
-    val decision = ResolverDecision(Seq(hall, sibling), Some(1176962), 0.9, ResolverDecision.Basis.OwnMatch, Seq("own match 1176962 at 90.0%"))()
+    val decision = ResolverDecision(Seq(hall, sibling), Some(TmdbId(1176962)), 0.9, ResolverDecision.Basis.OwnMatch, Seq("own match 1176962 at 90.0%"))()
     val item = ReviewDigest.pending(Seq(agentRose), Nil).head   // judged right: tmdb:846864
     val card = ReviewDigest.clusterOf(models.Country.Germany, item, Seq(decision))
     card.members shouldBe Seq(hall)                       // that listing alone: an answer labels no sibling
@@ -153,7 +154,7 @@ class ReviewDigestSpec extends AnyFlatSpec with Matchers with tools.ScratchDirec
     card.candidates.map(_.film) shouldBe Seq(846864, 1176962)  // the film judged, then the one the model took
     card.explanation shouldBe decision.explanation
     // the model's own take is the film judged: it stays the match
-    ReviewDigest.clusterOf(models.Country.Germany, item.copy(film = FilmRef.tmdb(1176962)), Seq(decision)).film shouldBe Some(1176962)
+    ReviewDigest.clusterOf(models.Country.Germany, item.copy(film = FilmRef.tmdb(TmdbId(1176962))), Seq(decision)).film shouldBe Some(1176962)
     // a listing the model holds no decision for still gets a card
     val bare = ReviewDigest.clusterOf(models.Country.Germany, item, Nil)
     (bare.members.map(_.venue), bare.shown) shouldBe ((Seq("KiKuBi"), Some(846864)))

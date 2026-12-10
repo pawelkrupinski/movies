@@ -21,7 +21,7 @@ limit	copies	0
 limit	clone-tokens	50
 limit	cycle	0
 limit	pyright	0
-pyright	infra/bin/backtest-alerts-local	121
+pyright	infra/bin/backtest-alerts-local	59
 pyright	infra/bin/backtest-alerts-replay	41
 pyright	infra/bin/fleet-ssh	13
 pyright	infra/bin/fleet_hosts.py	13
@@ -75,12 +75,11 @@ pyright	scripts/claude-hooks/unbounded-poll-guard	32
 pyright	scripts/convergence-findings.py	3
 pyright	scripts/dead_code.py	24
 pyright	scripts/deploy_watch.py	15
-pyright	scripts/discover-cinemas/discover.py	28
 pyright	scripts/identity-stage-works.py	2
 pyright	scripts/identity_boot_cost.py	12
 pyright	scripts/identity_measure.py	33
 pyright	scripts/identity_precision_sample.py	80
-pyright	scripts/identity_rule_ablation.py	125
+pyright	scripts/identity_rule_ablation.py	122
 pyright	scripts/identity_slice_diff.py	11
 pyright	scripts/identity_what_if.py	8
 pyright	scripts/ios-simulators	12

@@ -56,7 +56,7 @@ object DomKulturyLapyClient {
     val slots = document.select("div.wp-block-columns").asScala.toSeq.flatMap(parseBlock(_, today))
 
     SlotsToMovies.fold(slots, _.movie.title, s => Showtime(s.dateTime, None)) { (_, group, showtimes) =>
-      val first = group.head
+      val first = group.first
       CinemaMovie(
         movie     = first.movie,
         cinema    = cinema,

@@ -68,7 +68,7 @@ case class ApiFilm(
   provisional: Option[Boolean] = None,
   // The master-set id ([[models.GenreNames]]) of each of `genres` that has one, in order — a stable,
   // language-independent key beside the display names. Additive: clients that ignore it are unaffected.
-  genreIds: Seq[String] = Seq.empty
+  genreIds: Seq[models.GenreId] = Seq.empty
 )
 
 /** Detail-only payload for `GET /api/details`: the heavy text (synopsis) and
@@ -118,10 +118,10 @@ object ApiCityCinemas {
   implicit val writes: Writes[ApiCityCinemas] = Json.writes[ApiCityCinemas]
 
   /** `today` is the city's own day, off the injected clock: it decides `offSeason`. */
-  def from(city: City, today: java.time.LocalDate): ApiCityCinemas = ApiCityCinemas(
-    cinemas = city.cinemaDisplayNames,
-    areas   = city.areas.map(g => ApiCinemaArea(g.area.label, g.area.slug, g.cinemaDisplayNames)),
-    seasons = Option(CinemaSeasons.of(city.cinemas, today)).filter(_.nonEmpty),
+  def from(venues: models.ListedVenues, today: java.time.LocalDate): ApiCityCinemas = ApiCityCinemas(
+    cinemas = venues.cinemaDisplayNames,
+    areas   = venues.areas.map(g => ApiCinemaArea(g.area.label, g.area.slug, g.cinemaDisplayNames)),
+    seasons = Option(CinemaSeasons.of(venues.cinemas, today)).filter(_.nonEmpty),
   )
 }
 

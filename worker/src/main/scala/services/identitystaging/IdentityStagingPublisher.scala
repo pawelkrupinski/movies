@@ -3,6 +3,7 @@ package services.identitystaging
 import java.time.Clock
 
 import scala.concurrent.duration.*
+import scala.util.Try
 import scala.util.control.NonFatal
 
 import play.api.Logging
@@ -58,18 +59,20 @@ final class IdentityStagingPublisher(country: String, staging: IdentityStaging, 
    *  worker's memory. Only a worker killed outright loses the events of its last publish interval. The last publish is
    *  the schedule's last task, on its thread, after any tick still running; stopping waits for it (up to [[StopBudget]]). */
   override def stop(): Unit = {
-    val last = scala.util.Try(scheduler.submit((() => publish()): Runnable)).toOption   // refused once already stopped
+    val last = submitLast()
     scheduler.shutdown()
-    last.foreach { done =>
-      try { done.get(StopBudget.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS); () }
-      catch {
-        case e: java.util.concurrent.ExecutionException =>
-          logger.warn(s"identity staging ($country): the last publish before stopping failed", e.getCause)
-        case _: java.util.concurrent.TimeoutException =>
-          logger.warn(s"identity staging ($country): the last publish before stopping did not finish within $StopBudget")
-      }
-    }
+    last.foreach(awaitLast)
   }
+
+  /** The last publish, queued behind any tick still running; none once the schedule is already stopped. */
+  private def submitLast(): Option[java.util.concurrent.Future[?]] =
+    try Some(scheduler.submit((() => publish()): Runnable)) catch { case _: java.util.concurrent.RejectedExecutionException => None }
+
+  /** Waits for the last publish up to [[StopBudget]]; a failure or a wait too long is logged, never thrown. */
+  private def awaitLast(done: java.util.concurrent.Future[?]): Unit =
+    Try(done.get(StopBudget.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)).failed.foreach { failure =>
+      logger.error(s"identity staging ($country): the last publish before stopping ${lastPublishOutcome(failure)}", causeOf(failure))
+    }
 
   /** One snapshot: staging and recently resolved clusters worked out, the changed ones written. Nothing before the
    *  projection's first written take. On the schedule's thread only (a spec drives it from its own, alone). */
@@ -115,7 +118,7 @@ final class IdentityStagingPublisher(country: String, staging: IdentityStaging, 
   private def letGo(n: Long): Unit = if (n > 0) {
     dropped += n
     takeMetrics.dropped(n)
-    logger.warn(s"identity staging ($country): $n staging events let go before a publish wrote them")
+    logger.error(s"identity staging ($country): $n staging events let go before a publish wrote them")
   }
 }
 
@@ -147,4 +150,13 @@ object IdentityStagingPublisher {
   /** How many changes the projection's feed holds for the publisher between two publishes; the oldest go past it. */
   val FeedCapacity = 20000
   private val TickName = "identity-staging"
+
+  /** How the last publish before stopping ended badly: out of time, or failed (the failure's own cause logged). */
+  private[identitystaging] def lastPublishOutcome(failure: Throwable): String = failure match {
+    case _: java.util.concurrent.TimeoutException => s"did not finish within $StopBudget"
+    case _                                        => "failed"
+  }
+
+  /** What is logged with it: the publish's own failure, or the wait's. */
+  private[identitystaging] def causeOf(failure: Throwable): Throwable = Option(failure.getCause).getOrElse(failure)
 }

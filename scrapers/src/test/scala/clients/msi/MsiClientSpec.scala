@@ -1,5 +1,6 @@
 package clients.msi
 
+import clients.tools.ListedFilms.*
 import models._
 import org.scalatest.prop.TableDrivenPropertyChecks
 import clients.tools.{FailingHttpFetch, FakeHttpFetch, RequestLogHttpFetch, ScriptedByUrlHttpFetch}
@@ -7,6 +8,7 @@ import org.scalatest.OptionValues
 import tools.HttpStatusException
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.MsiClient
 import services.cinemas.common.ScrapeHorizon
 
@@ -32,7 +34,7 @@ class MsiClientSpec
     extends AnyFlatSpec
     with Matchers
     with OptionValues
-    with TableDrivenPropertyChecks {
+    with TableDrivenPropertyChecks with clients.tools.VenueListingBehaviours {
 
   // (label, fixtureDirectory, baseUrl, cinema, today, pinned title substring (lower-cased), pinned showtime)
   private val venues = Table(
@@ -100,14 +102,10 @@ class MsiClientSpec
     lazy val movies =
       new MsiClient(new FakeHttpFetch(directory), baseUrl, cinema, today = today).fetch()
 
-    it should s"return a non-empty, single-cinema film list — $label" in {
-      movies should not be empty
-      movies.map(_.cinema).toSet shouldBe Set(cinema)
-      all(movies.map(_.showtimes)) should not be empty
-    }
+    singleCinemaListing(label, movies, cinema)
 
     it should s"pin a concrete screening — $label" in {
-      val film = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains(titleSub)).value
+      val film = movies.titledLike(titleSub)
       film.showtimes.map(_.dateTime) should contain(when)
     }
   }
@@ -194,7 +192,7 @@ class MsiClientSpec
     // The "-KINO WYBRZEŻE" suffix is stripped from every cleaned title.
     all(movies.map(_.movie.title.toLowerCase(java.util.Locale.ROOT))) should not include "wybrzeże"
     // A concrete dubbed screening, with its buried format word recovered.
-    val toyStory = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("toy story 5")).value
+    val toyStory = movies.titledLike("toy story 5")
     toyStory.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 6, 20, 15, 0))
     toyStory.showtimes.map(_.format).head shouldBe List("DUB")
     // The portal's booking hrefs are root-relative, so `abs:href` resolves them
@@ -221,7 +219,7 @@ class MsiClientSpec
     val movies = new MsiClient(new FakeHttpFetch("kino-planeta"), "https://rezerwacja.planetabrzesko.pl",
       KinoPlaneta, today = LocalDate.of(2026, 6, 10), mvcPath = "/Rezerwacja/mvc/pl").fetch()
     movies should not be empty
-    val film = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("drzewo magii")).value
+    val film = movies.titledLike("drzewo magii")
     film.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 6, 11, 13, 50))
   }
 
@@ -234,7 +232,7 @@ class MsiClientSpec
       KinoMillenium, today = LocalDate.of(2026, 6, 8), mvcPath = "/Kino/mvc/pl").fetch()
     movies should not be empty
     movies.map(_.cinema).toSet shouldBe Set(KinoMillenium)
-    val film = movies.find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("backrooms")).value
+    val film = movies.titledLike("backrooms")
     film.showtimes.map(_.dateTime) should contain(LocalDateTime.of(2026, 6, 19, 20, 0))
   }
 
@@ -249,27 +247,30 @@ class MsiClientSpec
       new MsiClient(new FakeHttpFetch("kino-mok-kedzierzyn"), "https://bilety.mok.com.pl",
         cinema, today = LocalDate.of(2026, 6, 8), titlePrefix = Some(prefix)).fetch())
 
+  /** The titles of one hall's feed, which lists films and no other hall's. */
+  private def lowerCaseTitlesOf(feed: Seq[CinemaMovie], hall: Cinema): Seq[String] = {
+    feed should not be empty
+    feed.map(_.cinema).toSet shouldBe Set(hall)
+    feed.map(_.movie.title.toLowerCase(java.util.Locale.ROOT))
+  }
+
   it should "split the shared MOK portal into Chemik's own feed via titlePrefix" in {
     val movies = mokKedzierzyn(KinoChemik, "Chemik")
-    movies should not be empty
-    movies.map(_.cinema).toSet shouldBe Set(KinoChemik)
-    val titles = movies.map(_.movie.title.toLowerCase(java.util.Locale.ROOT))
+    val titles = lowerCaseTitlesOf(movies, KinoChemik)
     // A Chemik-only film is present; a Twierdza-only film ("Zawodowcy") is not.
     titles.exists(_.contains("mandalorian and grogu")) shouldBe true
     titles.exists(_.contains("zawodowcy")) shouldBe false
     // The venue prefix is stripped from the cleaned titles.
-    all(movies.map(_.movie.title.toLowerCase(java.util.Locale.ROOT))) should not include "chemik -"
+    all(titles) should not include "chemik -"
   }
 
   it should "split the shared MOK portal into Twierdza's own feed via titlePrefix" in {
     val movies = mokKedzierzyn(KinoTwierdza, "TWIERDZA")
-    movies should not be empty
-    movies.map(_.cinema).toSet shouldBe Set(KinoTwierdza)
-    val titles = movies.map(_.movie.title.toLowerCase(java.util.Locale.ROOT))
+    val titles = lowerCaseTitlesOf(movies, KinoTwierdza)
     // A Twierdza-only film is present; a Chemik-only film is not.
     titles.exists(_.contains("zawodowcy")) shouldBe true
     titles.exists(_.contains("mandalorian and grogu")) shouldBe false
-    all(movies.map(_.movie.title.toLowerCase(java.util.Locale.ROOT))) should not include "twierdza -"
+    all(titles) should not include "twierdza -"
   }
 
   it should "give the two MOK venues overlapping films but distinct cinema tags" in {
@@ -294,9 +295,7 @@ class MsiClientSpec
 
   it should "keep Chemik's feed when the portal drops the spaces around the venue dash" in {
     val movies = mokTightPrefix(KinoChemik, "Chemik")
-    movies should not be empty
-    movies.map(_.cinema).toSet shouldBe Set(KinoChemik)
-    val titles = movies.map(_.movie.title.toLowerCase(java.util.Locale.ROOT))
+    val titles = lowerCaseTitlesOf(movies, KinoChemik)
     titles.exists(_.contains("flavia de luce")) shouldBe true
     // The stray dots are separator noise, not title text.
     titles should contain("psi patrol i dinozaury")
@@ -425,8 +424,7 @@ class MsiClientSpec
   // the poster is built from the entry's PosterId, not read off the markup.
   it should "build the poster from PosterId on a skin that renders no poster img" in {
     val psiPatrol = new MsiClient(new FakeHttpFetch("kino-wolnosc-szczecinek"), "https://bilety.sapik.pl",
-      KinoWolnoscSzczecinek, today = LocalDate.of(2026, 9, 23)).fetch()
-      .find(_.movie.title.toLowerCase(java.util.Locale.ROOT).contains("psi patrol i dinozaury")).value
+      KinoWolnoscSzczecinek, today = LocalDate.of(2026, 9, 23)).fetch().titledLike("psi patrol i dinozaury")
     psiPatrol.posterUrl.value shouldBe "https://bilety.sapik.pl/MSI/ImageData.ashx?id=1104&mode=thumb"
     psiPatrol.synopsis.value should startWith("Podczas burzy statek Psiego Patrolu")
   }

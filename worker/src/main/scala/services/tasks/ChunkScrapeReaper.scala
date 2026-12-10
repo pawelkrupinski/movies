@@ -1,6 +1,6 @@
 package services.tasks
 
-import java.time.Clock
+import java.time.{Clock, Instant}
 import java.util.concurrent.{ScheduledExecutorService, TimeUnit}
 
 import scala.concurrent.duration.*
@@ -43,21 +43,29 @@ class ChunkScrapeReaper(
 ) extends Stoppable with Logging {
 
   def start(): Unit = {
-    scheduler.schedule((() => ScheduledTick.logged("ChunkScrapeReaper boot sweep", logger)(sweep())): Runnable,
-      initialDelay.value.toMillis, TimeUnit.MILLISECONDS)
-    PeriodicLoop.repeating("chunk-scrape-reaper", () => sweepIfClaimed().run, interval.value, initialDelay.value + interval.value, ticks,
-      logger, scheduler, pacing = PeriodicLoop.Pacing.FixedDelay).start()
+    scheduleBootSweep()
+    startHourlySweeps()
     logger.info(s"ChunkScrapeReaper started — a deadline per chunked run, a sweep in ${initialDelay.value.toSeconds}s " +
       s"and then every ${interval.value.toMinutes}min.")
   }
 
-  private[tasks] def sweepIfClaimed(): Enqueued = {
-    val key = OccurrenceKey.at("chunk-scrape", clock.millis(), interval.value, 0.seconds)
-    if (runStore.claim(key)) sweep() else Enqueued.Zero
+  private def scheduleBootSweep(): Unit = {
+    scheduler.schedule((() => ScheduledTick.logged("ChunkScrapeReaper boot sweep", logger)(sweep(clock.instant()))): Runnable,
+      initialDelay.value.toMillis, TimeUnit.MILLISECONDS)
+    ()
   }
 
-  /** [[ChunkRunDeadlines.sweep]]. Public so tests drive it directly. */
-  def sweep(): Enqueued = deadlines.sweep()
+  private def startHourlySweeps(): Unit =
+    PeriodicLoop.repeating("chunk-scrape-reaper", () => sweepIfClaimed(clock.instant()).run, interval.value, initialDelay.value + interval.value, ticks,
+      logger, scheduler, pacing = PeriodicLoop.Pacing.FixedDelay).start()
+
+  private[tasks] def sweepIfClaimed(now: Instant): Enqueued = {
+    val key = OccurrenceKey.at("chunk-scrape", now.toEpochMilli, interval.value, 0.seconds)
+    if (runStore.claim(key)) sweep(now) else Enqueued.Zero
+  }
+
+  /** [[ChunkRunDeadlines.sweep]] at `now`, the task's one read of the clock. Public so tests drive it directly. */
+  def sweep(now: Instant): Enqueued = deadlines.sweep(now)
 
   override def stop(): Unit = { scheduler.shutdown(); () }
 }

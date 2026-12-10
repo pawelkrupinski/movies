@@ -39,7 +39,7 @@ trait MongoMovieChangeFeed(
   clock:               java.time.Clock,
   stopwatch:           tools.Stopwatch,
   decodeFailures:      DecodeFailureMetrics,
-  readVenues:          (String, Set[models.Cinema]) => Option[VenueSlots],
+  readVenues:          (FilmId, Set[models.Cinema]) => Option[VenueSlots],
   options:             ChangeFeedOptions
 ) extends MovieRepository with MovieChangeFeed {
 
@@ -52,7 +52,7 @@ trait MongoMovieChangeFeed(
       },
       screenings          = screeningsStore,
       slots               = slotsStore,
-      reread              = id => findByIdChecked(FilmId(id))(using LatestTitleYear.of(clock)), // one read of the year per re-read (CLAUDE.md, "Read once")
+      reread              = id => findByIdChecked(id)(using LatestTitleYear.of(clock)), // one read of the year per re-read (CLAUDE.md, "Read once")
       fence               = writeFence,
       // The `screenings` and `movie_slots` streams each persist their own sibling token.
       resumeToken         = options.moviesResumeToken(stopwatch),
@@ -62,7 +62,7 @@ trait MongoMovieChangeFeed(
       changeDemandWindow  = options.changeDemandWindow,
       clock               = clock,
       // On the store's stamp sequence: a catch-up floor and a row's `updatedAt` are strictly ordered.
-      liveness            = new ChangeStreamLiveness(clock, Some(stamps)),
+      liveness            = ChangeStreamLiveness.opened(clock, Some(stamps)),
       // Decoded with the collection's own codecs; a document they refuse is counted and skipped.
       postImages          = ChangeEventDecoder.of[StoredMovieDto](ChangeStreamLiveness.Movies, c.codecRegistry, decodeFailures, stopwatch),
       debounce            = options.changeDebounce,
@@ -77,30 +77,30 @@ trait MongoMovieChangeFeed(
   override def watchChanges(
     onUpsert: StoredMovieRecord => Unit,
     onDelete: FilmId => Unit
-  ): Option[AutoCloseable] = changeStream.map(_.watch(onUpsert, id => onDelete(FilmId(id))))
+  ): Option[AutoCloseable] = changeStream.map(_.watch(onUpsert, onDelete))
 
   override def watchChangesFenced(
     onUpsert: (StoredMovieRecord, Long) => Unit,
     onDelete: FilmId => Unit
-  ): Option[AutoCloseable] = changeStream.map(_.watchFenced(onUpsert, id => onDelete(FilmId(id))))
+  ): Option[AutoCloseable] = changeStream.map(_.watchFenced(onUpsert, onDelete))
 
   override def watchChangesWithVenues(
     onUpsert: StoredMovieRecord => Unit,
     onDelete: FilmId => Unit,
     onVenues: VenueSlots => VenueVerdict
-  ): Option[AutoCloseable] = changeStream.map(_.watchFenced((film, _) => onUpsert(film), id => onDelete(FilmId(id)), (venues, _) => onVenues(venues)))
+  ): Option[AutoCloseable] = changeStream.map(_.watchFenced((film, _) => onUpsert(film), onDelete, (venues, _) => onVenues(venues)))
 
   override def watchChangesFencedWithVenues(
     onUpsert: (StoredMovieRecord, Long) => Unit,
     onDelete: FilmId => Unit,
     onVenues: (VenueSlots, Long) => VenueVerdict
-  ): Option[AutoCloseable] = changeStream.map(_.watchFenced(onUpsert, id => onDelete(FilmId(id)), onVenues))
+  ): Option[AutoCloseable] = changeStream.map(_.watchFenced(onUpsert, onDelete, onVenues))
 
   override def attachChangesWithVenues(
     onUpsert: StoredMovieRecord => Unit,
     onDelete: FilmId => Unit,
     onVenues: VenueSlots => VenueVerdict
-  ): Option[AutoCloseable] = changeStream.map(_.attachFenced((film, _) => onUpsert(film), id => onDelete(FilmId(id)), (venues, _) => onVenues(venues)))
+  ): Option[AutoCloseable] = changeStream.map(_.attachFenced((film, _) => onUpsert(film), onDelete, (venues, _) => onVenues(venues)))
 
   override def openChanges(): Unit = changeStream.foreach(_.open())
 

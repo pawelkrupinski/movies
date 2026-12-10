@@ -1,5 +1,7 @@
 package integration
 
+import models.UserId
+
 import tools.SpecTimeouts
 
 import models.{User, UserState}
@@ -41,8 +43,8 @@ class UserRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befor
     try {
       ownUsers.enabled  shouldBe false
       ownStates.enabled shouldBe false
-      ownUsers.findById("__integration-test-nobody") shouldBe None
-      ownStates.find("__integration-test-nobody") shouldBe None
+      ownUsers.findById(UserId("__integration-test-nobody")) shouldBe None
+      ownStates.find(UserId("__integration-test-nobody")) shouldBe None
     } finally { ownUsers.close(); ownStates.close() }
   }
 
@@ -61,7 +63,7 @@ class UserRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befor
   sessionVersionBehaviour("MongoUserRepository")
 
   private def sentinelUser(suffix: String, email: Option[String]) = User(
-    id          = s"__integration-test-$suffix",
+    id          = UserId(s"__integration-test-$suffix"),
     provider    = "google",
     providerSub = s"__integration-test-sub-$suffix",
     email       = email,
@@ -105,10 +107,10 @@ class UserRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befor
     val u = sentinelUser("unique-id")
     users.upsert(u)
     val raw = database.getCollection("users")
-    val second = org.mongodb.scala.Document("id" -> u.id, "provider" -> "facebook", "providerSub" -> "fb-race")
+    val second = org.mongodb.scala.Document("id" -> u.id.value, "provider" -> "facebook", "providerSub" -> "fb-race")
     val refused = scala.util.Try(Await.result(raw.insertOne(second).toFuture(), SpecTimeouts.Io))
     withClue("a second document under one id: ")(refused.failed.toOption.exists { case e: com.mongodb.MongoWriteException => tools.MongoErrors.isDuplicateKey(e); case _ => false } shouldBe true)
-    Await.result(raw.countDocuments(Filters.eq("id", u.id)).toFuture(), SpecTimeouts.Io) shouldBe 1L
+    Await.result(raw.countDocuments(Filters.eq("id", u.id.value)).toFuture(), SpecTimeouts.Io) shouldBe 1L
   }
 
   it should "keep serving, its plain index kept, over a database that already holds a duplicate id" in {
@@ -117,11 +119,11 @@ class UserRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befor
       Await.result(raw.createIndex(org.mongodb.scala.model.Indexes.ascending("id")).toFuture(), SpecTimeouts.Io)
       val rows = db.withCodecRegistry(UserCodecs.registry).getCollection[User]("users")
       Seq("google", "facebook").foreach(provider =>
-        Await.result(rows.insertOne(sentinelUser("dup").copy(id = "dup@example.com", provider = provider)).toFuture(), SpecTimeouts.Io))
+        Await.result(rows.insertOne(sentinelUser("dup").copy(id = UserId("dup@example.com"), provider = provider)).toFuture(), SpecTimeouts.Io))
       val logged = tools.LogCapture.thisThread("services.users") {
         val duplicated = new MongoUserRepository(Some(db))
         duplicated.enabled shouldBe true
-        noException should be thrownBy duplicated.findById("dup@example.com")
+        noException should be thrownBy duplicated.findById(UserId("dup@example.com"))
       }
       logged.map(_.getFormattedMessage).exists(_.contains("users has NO unique id index")) shouldBe true
       val index = Await.result(raw.listIndexes().toFuture(), SpecTimeouts.Io).map(_.toBsonDocument).find(_.getString("name").getValue == "id_1")
@@ -156,7 +158,7 @@ class UserRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befor
 
   it should "round-trip a UserState (Set[String] fields survive the BSON Array codec)" in {
     val s = UserState(
-      userId          = "__integration-test-state-rt",
+      userId          = UserId("__integration-test-state-rt"),
       hiddenFilms     = Set("Madagaskar"),
       disabledCinemas = Set("Kino Apollo", "Cinema City"),
       updatedAt       = Now
@@ -166,11 +168,11 @@ class UserRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befor
   }
 
   it should "return None for a userId with no row" in {
-    states.find("__integration-test-no-such-user") shouldBe empty
+    states.find(UserId("__integration-test-no-such-user")) shouldBe empty
   }
 
   it should "delete the state row by userId" in {
-    val s = UserState("__integration-test-state-delete", Set("X"), Set.empty, Now)
+    val s = UserState(UserId("__integration-test-state-delete"), Set("X"), Set.empty, Now)
     seed(s)
     states.find(s.userId) should be (defined)
     states.delete(s.userId)
@@ -193,9 +195,9 @@ class UserRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befor
     states.enabled shouldBe true   // the store builds its index on first use: run alone, nothing else has
     val coll   = database.withCodecRegistry(UserCodecs.registry).getCollection[UserState]("userStates")
     val userId = "__integration-test-state-unique"
-    Await.result(coll.insertOne(UserState(userId, Set("A"), Set.empty, Now)).toFuture(), SpecTimeouts.Io)
+    Await.result(coll.insertOne(UserState(UserId(userId), Set("A"), Set.empty, Now)).toFuture(), SpecTimeouts.Io)
     a[com.mongodb.MongoWriteException] should be thrownBy
-      Await.result(coll.insertOne(UserState(userId, Set("B"), Set.empty, Now.plusSeconds(1))).toFuture(), SpecTimeouts.Io)
+      Await.result(coll.insertOne(UserState(UserId(userId), Set("B"), Set.empty, Now.plusSeconds(1))).toFuture(), SpecTimeouts.Io)
     Await.result(database.getCollection("userStates").countDocuments(Filters.eq("userId", userId)).toFuture(), SpecTimeouts.Io) shouldBe 1
   }
 

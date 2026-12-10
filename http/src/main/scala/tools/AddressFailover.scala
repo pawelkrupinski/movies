@@ -8,6 +8,17 @@ import java.util.concurrent.ConcurrentHashMap
 
 import scala.jdk.CollectionConverters.*
 
+/** Whether a failed connect is one the host's next address may cure ([[HttpTransport.curableByNextAddress]]). */
+enum ConnectCure {
+  case Curable, Incurable
+}
+
+/** Whether a failed connect moves its address behind the others ([[Active]]) or only the lookup's order is kept
+ *  ([[OrderOnly]]: the JVM caches lookups, so which address a connect tried is unknown). */
+enum FailoverMode {
+  case Active, OrderOnly
+}
+
 /** WHICH OF A HOST'S ADDRESSES THE JVM CONNECTS TO, and the next one when that one will not connect.
  *
  *  The JDK's HttpClient connects to the FIRST address a host resolves to and fails when that one does not answer; it
@@ -23,9 +34,9 @@ import scala.jdk.CollectionConverters.*
  *  That needs the JVM to ask on every connect: its own lookup cache (`networkaddress.cache.ttl`, 30 s by default)
  *  would hand the failed address out again until it expired. The image sets it to 0 (Dockerfile, the linked runtime's
  *  `java.security`) and this class keeps the lookups instead, for [[cacheFor]]. A JVM that still caches gets the order
- *  but no failover ([[active]] false): which address it tried is then unknown, and blaming the wrong one would move a
+ *  but no failover ([[FailoverMode.OrderOnly]]): which address it tried is then unknown, and blaming the wrong one would move a
  *  live address behind a dead one. Through a proxy the proxy resolves, and nothing here applies. */
-final class AddressFailover(clock: Clock, val active: Boolean, remember: Duration = AddressFailover.Remember,
+final class AddressFailover(clock: Clock, val mode: FailoverMode, remember: Duration = AddressFailover.Remember,
                             cacheFor: Duration = AddressFailover.CacheFor) {
   private final case class Resolved(addresses: Seq[InetAddress], until: Instant)
   /** Each lookup, by (host, policy): handed out for [[cacheFor]], and kept [[remember]] past its write for
@@ -65,11 +76,12 @@ final class AddressFailover(clock: Clock, val active: Boolean, remember: Duratio
   /** A connect to `host`, begun at `startedAt`, failed: the address it went to — the first of the host's order, unless
    *  the order moved since it began (another connect's failure already moved that address back) — is unreachable for
    *  [[remember]]. Whether another of the host's addresses is still to be tried. */
-  def connectFailed(host: String, startedAt: Instant): Boolean = active && blamed(host.toLowerCase(Locale.ROOT), startedAt)
+  def connectFailed(host: String, startedAt: Instant): Boolean = mode == FailoverMode.Active && blamed(host.toLowerCase(Locale.ROOT), startedAt)
 
   /** Whether to send a failed request again, to `host`'s next address: only for a failure the next address may cure
-   *  (`curable`, decided by the caller), which then blames the address the connect begun at `startedAt` went to. */
-  def retryNext(curable: Boolean, host: String, startedAt: Instant): Boolean = curable && connectFailed(host, startedAt)
+   *  (`cure`, decided by the caller), which then blames the address the connect begun at `startedAt` went to. */
+  def retryNext(cure: ConnectCure, host: String, startedAt: Instant): Boolean =
+    cure == ConnectCure.Curable && connectFailed(host, startedAt)
 
   private def blamed(name: String, startedAt: Instant): Boolean = {
     val addresses = knownAddresses(name)
@@ -115,9 +127,10 @@ private[tools] object AddressOrder {
   /** Reachable first, each group in the resolver's order; of the unreachable, the longest-failed first. */
   def ordered[A](addresses: Seq[A], failure: A => Option[Instant], at: Instant,
               remember: Duration): Seq[A] = {
-    val recent     = (address: A) => failure(address).filter(failedRecently(_, at, remember))
-    val (down, up) = addresses.partition(recent(_).isDefined)
-    up ++ down.sortBy(address => failure(address).get)
+    val outcomes = addresses.map(address => address -> failure(address).filter(failedRecently(_, at, remember)))
+    val up       = outcomes.collect { case (address, None) => address }
+    val down     = outcomes.collect { case (address, Some(failedAt)) => address -> failedAt }.sortBy(_._2).map(_._1)
+    up ++ down
   }
 }
 
@@ -163,5 +176,5 @@ object FailoverAddressResolverProvider {
    *  `ServiceLoader`, no composition root to be handed anything), so the state it consults is the process's too, and
    *  this is its composition root: its one clock. [[RealHttpFetch]] reports to the same instance. */
   lazy val failover: AddressFailover =
-    new AddressFailover(java.time.Clock.systemUTC(), active = !AddressFailover.jvmCachesLookups())
+    new AddressFailover(java.time.Clock.systemUTC(), if (AddressFailover.jvmCachesLookups()) FailoverMode.OrderOnly else FailoverMode.Active)
 }

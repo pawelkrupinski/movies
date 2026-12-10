@@ -22,7 +22,7 @@ object StatefulFieldScan {
   /** A mutable map, set or Memo built (or typed) in a declaration, with its type arguments when it names them. */
   private val Stateful =
     ("""(?:\bmutable\.(?:HashMap|LinkedHashMap|Map|TreeMap|LongMap|HashSet|LinkedHashSet|Set|BitSet)|\bTrieMap|""" +
-      """\bConcurrentHashMap|\bIdentityHashMap|\bjava\.util\.HashMap|\bMemo(?=\[))\b(?:\.(?:empty|newKeySet|from))?\s*(\[)?""").r
+      """\bConcurrentHashMap|\bIdentityHashMap|\bjava\.util\.HashMap|\bFilmMap|\bMemo(?=\[))\b(?:\.(?:empty|newKeySet|from))?\s*(\[)?""").r
   /** An immutable map or set held in a `var`: state just the same, swapped whole. */
   private val SwappedWhole = """(?<![\w.])(?:Map|Set)\b(?:\.empty)?\s*(\[)""".r
 
@@ -48,9 +48,11 @@ object StatefulFieldScan {
 
   def fieldsIn(path: Path): Seq[Field] = fieldsIn(path.toString, ScalaSourceScan.codeOf(path))
 
-  /** What a collection is keyed by: its first type argument, the element of a set, `Long` for a LongMap. */
+  /** What a collection is keyed by: its first type argument, the element of a set, `Long` for a LongMap, the film for a
+   *  `LiveCorpus.FilmMap`. */
   private def keyOf(collection: String, typeArgs: Seq[String]): String =
     if (collection.contains("LongMap")) "Long"
+    else if (collection.contains("FilmMap")) "TmdbId"
     else if (collection.contains("BitSet")) "Int"
     else typeArgs.headOption.getOrElse("?")
 

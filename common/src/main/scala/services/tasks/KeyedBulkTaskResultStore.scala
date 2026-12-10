@@ -19,7 +19,7 @@ import tools.{DocCodec, KeyedStore, MongoStoreDocuments, StoreDocuments, StoreRe
 class KeyedBulkTaskResultStore(rows: StoreReader[String, BulkTaskResult] & StoreWriter[String, BulkTaskResult]) extends BulkTaskResultStore with Logging {
   override def record(result: BulkTaskResult): Unit =
     Try(rows.put(result.taskType.name, result))
-      .recover { case exception => logger.warn(s"BulkTaskResultStore.record(${result.taskType.name}) failed: ${exception.getMessage}") }
+      .recover { case exception => logger.error(s"BulkTaskResultStore.record(${result.taskType.name}) failed: ${exception.getMessage}") }
 
   override def latest(): Map[TaskType, BulkTaskResult] =
     Try(rows.all().map((_, r) => r.taskType -> r).toMap)

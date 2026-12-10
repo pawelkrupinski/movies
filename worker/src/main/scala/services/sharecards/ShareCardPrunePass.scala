@@ -1,5 +1,6 @@
 package services.sharecards
 
+import models.CitySlug
 import java.nio.file.Path
 import java.time.Instant
 
@@ -17,7 +18,7 @@ private[sharecards] final class ShareCardPrunePass(
   files:      Seq[StoredFile],
   cutoff:     Instant,
   liveTokens: Set[String],
-  cities:     Set[String]
+  cities:     Set[CitySlug]
 ) {
   import ShareCardMetrics.PruneReason
 

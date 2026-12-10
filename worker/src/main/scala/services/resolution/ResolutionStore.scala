@@ -146,8 +146,8 @@ class MongoResolutionStore(
     coll.flatMap { c =>
       val now    = clock.instant()
       val cutoff = new java.util.Date(now.minusMillis(ResolutionStore.Ttl.toMillis).toEpochMilli)
-      Try(Await.result(c.find(Filters.and(Filters.eq("_id", hintKey), Filters.gte("at", cutoff))).headOption(), 5.seconds))
-        .toOption.flatten
+      tools.WarnedRead.option(logger, s"Resolution read of $collectionName/$hintKey")(
+        Await.result(c.find(Filters.and(Filters.eq("_id", hintKey), Filters.gte("at", cutoff))).headOption(), 5.seconds)).flatten
         .flatMap(document => for {
           value <- Option(document.getString("value"))
           at    <- Option(document.getDate("at"))
@@ -188,14 +188,14 @@ class MongoResolutionStore(
         ids.size
       }
     }.recover { case exception =>
-      logger.warn(s"Resolution forget failed for $collectionName/'$cleanTitle': ${exception.getMessage}"); 0
+      logger.error(s"Resolution forget failed for $collectionName/'$cleanTitle': ${exception.getMessage}"); 0
     }.getOrElse(0)
   }
 
   /** A failure PROPAGATES: answered as "0 forgotten", an operator's bulk refresh reported itself
    *  dispatched while every stored resolution stayed, to be replayed instead of re-probed. */
   override def removeAll(): Int = coll.fold(0) { c =>
-    val n = Await.result(c.countDocuments().head(), 10.seconds).toInt
+    val n = Await.result(c.countDocuments().toFuture(), 10.seconds).headOption.getOrElse(0L).toInt
     Await.result(c.deleteMany(Filters.empty()).toFuture(), 30.seconds)
     if (n > 0) logger.info(s"Resolution cache: forgot all $n $collectionName entr(ies) for an operator bulk refresh.")
     n

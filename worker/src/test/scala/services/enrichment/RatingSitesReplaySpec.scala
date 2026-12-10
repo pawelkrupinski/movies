@@ -1,9 +1,8 @@
 package services.enrichment
 
 
-import clients.HttpTmdbClient
-import clients.tools.{FailingHttpFetch, FixtureFile}
-import models.{Filmweb, Imdb, Multikino, MovieRecord, Source, SourceData, Tmdb}
+import clients.tools.FixtureFile
+import models.{Filmweb, Imdb, ImdbId, MovieRecord, Multikino, Source, SourceData, Tmdb, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.enrichment.RatingReplay._
@@ -40,7 +39,7 @@ class RatingSitesReplaySpec extends AnyFlatSpec with Matchers {
       if (body.contains("broken")) throw new RuntimeException(s"HTTP 503 $url") else pages.post(url, body, contentType)
   }
 
-  private val disabledTmdb = new HttpTmdbClient(FailingHttpFetch.Unexpected, apiKey = None)
+  private val disabledTmdb = SiteRatingsOf.noTmdb
 
   private val nolan  = Map[Source, SourceData](Tmdb -> SourceData(director = Seq("Christopher Nolan")))
   private val holland = Map[Source, SourceData](Tmdb -> SourceData(director = Seq("Agnieszka Holland")))
@@ -55,16 +54,16 @@ class RatingSitesReplaySpec extends AnyFlatSpec with Matchers {
     "/movie/girl-climber"    -> fixture("metacritic/movie_girl_climber.html"),
     "/search/"               -> fixture("metacritic/search_top_gun.html"))
   private val mcRows = Seq(
-    Row("The Dark Knight", Some(2008), MovieRecord(tmdbId = Some(1), metacriticUrl = Some(mcKnight), metascore = Some(70))),
+    Row("The Dark Knight", Some(2008), MovieRecord(tmdbId = Some(TmdbId(1)), metacriticUrl = Some(mcKnight), metascore = Some(70))),
     Row("Knight Same", Some(2008), MovieRecord(tmdbId = None, metacriticUrl = Some(mcKnight), metascore = Some(85))),
     Row("Girl Climber", Some(2024), MovieRecord(tmdbId = None, metacriticUrl = Some(mcClimber), metascore = Some(60))),
     Row("Knight Denied", Some(2008), MovieRecord(tmdbId = None, metacriticUrl = Some(mcKnight), metascore = Some(70), data = holland)),
     Row("Knight Agreed", Some(2008), MovieRecord(tmdbId = None, metacriticUrl = Some(mcKnight), metascore = Some(70), data = nolan)),
-    Row("The Dark Knight", None, MovieRecord(tmdbId = Some(2))),
-    Row("Unknown Film", Some(2020), MovieRecord(tmdbId = Some(3), metascore = Some(50))),
+    Row("The Dark Knight", None, MovieRecord(tmdbId = Some(TmdbId(2)))),
+    Row("Unknown Film", Some(2020), MovieRecord(tmdbId = Some(TmdbId(3)), metascore = Some(50))),
     Row("The Dark Knight", Some(2009), MovieRecord(data = cinemaNolan)),
     Row("Broken Page", Some(2020), MovieRecord(tmdbId = None, metacriticUrl = Some("https://www.metacritic.com/movie/broken"), metascore = Some(40))),
-    Row("Top Gun", Some(1986), MovieRecord(tmdbId = Some(4))))
+    Row("Top Gun", Some(1986), MovieRecord(tmdbId = Some(TmdbId(4)))))
 
   // ── Rotten Tomatoes ────────────────────────────────────────────────────────
 
@@ -75,17 +74,17 @@ class RatingSitesReplaySpec extends AnyFlatSpec with Matchers {
     "/m/scorecard_film"  -> fixture("rottentomatoes/movie_scorecard_criticsscore.html"),
     "/search"            -> fixture("rottentomatoes/search_top_gun.html"))
   private val rtRows = Seq(
-    Row("The Dark Knight", Some(2008), MovieRecord(tmdbId = Some(1), rottenTomatoesUrl = Some(rtKnight), rottenTomatoes = Some(70))),
+    Row("The Dark Knight", Some(2008), MovieRecord(tmdbId = Some(TmdbId(1)), rottenTomatoesUrl = Some(rtKnight), rottenTomatoes = Some(70))),
     Row("Knight Same", Some(2008), MovieRecord(tmdbId = None, rottenTomatoesUrl = Some(rtKnight), rottenTomatoes = Some(94))),
     Row("Scorecard", None, MovieRecord(tmdbId = None, rottenTomatoesUrl = Some(rtScorecard), rottenTomatoes = Some(10))),
     Row("Knight Year", Some(1975), MovieRecord(tmdbId = None, rottenTomatoesUrl = Some(rtKnight), rottenTomatoes = Some(70))),
     Row("Knight Year Agreed", Some(1975), MovieRecord(tmdbId = None, rottenTomatoesUrl = Some(rtKnight), rottenTomatoes = Some(70), data = nolan)),
     Row("Knight Denied", None, MovieRecord(tmdbId = None, rottenTomatoesUrl = Some(rtKnight), rottenTomatoes = Some(70), data = holland)),
-    Row("The Dark Knight", None, MovieRecord(tmdbId = Some(2))),
-    Row("Unknown Film", Some(2020), MovieRecord(tmdbId = Some(3), rottenTomatoes = Some(50))),
+    Row("The Dark Knight", None, MovieRecord(tmdbId = Some(TmdbId(2)))),
+    Row("Unknown Film", Some(2020), MovieRecord(tmdbId = Some(TmdbId(3)), rottenTomatoes = Some(50))),
     Row("The Dark Knight", Some(2009), MovieRecord(data = cinemaNolan)),
     Row("Broken Page", Some(2020), MovieRecord(tmdbId = None, rottenTomatoesUrl = Some("https://www.rottentomatoes.com/m/broken"), rottenTomatoes = Some(40))),
-    Row("Top Gun", Some(1986), MovieRecord(tmdbId = Some(4))))
+    Row("Top Gun", Some(1986), MovieRecord(tmdbId = Some(TmdbId(4)))))
 
   // ── Filmweb ────────────────────────────────────────────────────────────────
 
@@ -99,12 +98,12 @@ class RatingSitesReplaySpec extends AnyFlatSpec with Matchers {
   private val skarpetki = "Niesamowite przygody skarpetek 4. Do roboty!"
   private val fwSlot = Map[Source, SourceData](Filmweb -> SourceData(originalTitle = Some("Skarpetki"), releaseYear = Some(2026)))
   private val fwRows = Seq(
-    Row(skarpetki, Some(2026), MovieRecord(tmdbId = Some(1), imdbId = Some("tt1"), filmwebUrl = Some(fwSkarpetki), filmwebRating = Some(1.0), data = fwSlot)),
-    Row("Skarpetki Whole", Some(2026), MovieRecord(tmdbId = Some(2), filmwebUrl = Some(fwSkarpetki), filmwebRating = Some(1.0))),
-    Row("Skarpetki Wrong Year", Some(1990), MovieRecord(tmdbId = Some(3), imdbId = Some("tt3"), filmwebUrl = Some(fwSkarpetki), filmwebRating = Some(1.0), data = fwSlot)),
-    Row(skarpetki, None, MovieRecord(tmdbId = Some(4))),
-    Row(skarpetki, Some(2025), MovieRecord(tmdbId = Some(5), imdbId = Some("tt5"))),
-    Row("Unknown Film", Some(2020), MovieRecord(tmdbId = Some(6), filmwebRating = Some(5.0))),
+    Row(skarpetki, Some(2026), MovieRecord(tmdbId = Some(TmdbId(1)), imdbId = Some(ImdbId("tt1")), filmwebUrl = Some(fwSkarpetki), filmwebRating = Some(1.0), data = fwSlot)),
+    Row("Skarpetki Whole", Some(2026), MovieRecord(tmdbId = Some(TmdbId(2)), filmwebUrl = Some(fwSkarpetki), filmwebRating = Some(1.0))),
+    Row("Skarpetki Wrong Year", Some(1990), MovieRecord(tmdbId = Some(TmdbId(3)), imdbId = Some(ImdbId("tt3")), filmwebUrl = Some(fwSkarpetki), filmwebRating = Some(1.0), data = fwSlot)),
+    Row(skarpetki, None, MovieRecord(tmdbId = Some(TmdbId(4)))),
+    Row(skarpetki, Some(2025), MovieRecord(tmdbId = Some(TmdbId(5)), imdbId = Some(ImdbId("tt5")))),
+    Row("Unknown Film", Some(2020), MovieRecord(tmdbId = Some(TmdbId(6)), filmwebRating = Some(5.0))),
     Row("Broken Page", Some(2020), MovieRecord(tmdbId = None, filmwebUrl = Some("https://www.filmweb.pl/film/Broken-2020-999"), filmwebRating = Some(4.0), data = fwSlot)))
 
   // ── IMDb ───────────────────────────────────────────────────────────────────
@@ -119,11 +118,11 @@ class RatingSitesReplaySpec extends AnyFlatSpec with Matchers {
       else """{"data":{"title":{"ratingsSummary":{"aggregateRating":null,"voteCount":0}}}}"""
   }
   private val imdbRows = Seq(
-    Row("Moved", Some(2024), MovieRecord(tmdbId = Some(1), imdbId = Some("tt1"), imdbRating = Some(5.0))),
-    Row("Same", Some(2024), MovieRecord(tmdbId = Some(2), imdbId = Some("tt2"), imdbRating = Some(6.0))),
-    Row("Unrated", Some(2024), MovieRecord(tmdbId = Some(3), imdbId = Some("tt3"), imdbRating = Some(3.0))),
-    Row("No Id", Some(2024), MovieRecord(tmdbId = Some(4))),
-    Row("Broken", Some(2024), MovieRecord(tmdbId = Some(5), imdbId = Some("broken"), imdbRating = Some(2.0))))
+    Row("Moved", Some(2024), MovieRecord(tmdbId = Some(TmdbId(1)), imdbId = Some(ImdbId("tt1")), imdbRating = Some(5.0))),
+    Row("Same", Some(2024), MovieRecord(tmdbId = Some(TmdbId(2)), imdbId = Some(ImdbId("tt2")), imdbRating = Some(6.0))),
+    Row("Unrated", Some(2024), MovieRecord(tmdbId = Some(TmdbId(3)), imdbId = Some(ImdbId("tt3")), imdbRating = Some(3.0))),
+    Row("No Id", Some(2024), MovieRecord(tmdbId = Some(TmdbId(4)))),
+    Row("Broken", Some(2024), MovieRecord(tmdbId = Some(TmdbId(5)), imdbId = Some(ImdbId("broken")), imdbRating = Some(2.0))))
 
   // ── The replay ─────────────────────────────────────────────────────────────
 

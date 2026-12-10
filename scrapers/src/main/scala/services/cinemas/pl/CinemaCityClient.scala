@@ -3,15 +3,15 @@ package services.cinemas.pl
 import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
-import scala.util.Try
 
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{AgeRating, DetailFetchOutcome, FilmDetail, ScraperParse}
+import services.titles.rules.TitleRuleKey
 import services.titles.FormatTags
 import services.titles.TitleNormalizer
-import tools.{HttpFetch, HttpRead}
+import tools.{HttpFetch, HttpRead, JsonText, TimeValue}
 
 class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, titles: TitleNormalizer) {
 
@@ -27,29 +27,29 @@ class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, ti
   // URL as filmUrl); the per-venue CinemaCityScraper enqueues an EnrichDetails
   // task that calls `fetchFilmDetail` for countries/genres/synopsis/cast/
   // director/trailer.
-  def fetch(cinemaId: String, cinema: Cinema): Seq[CinemaMovie] =
-    reduce(dates(cinemaId).flatMap(d => fetchDay(cinemaId, cinema, d)))
+  def fetch(cinemaId: CinemaCityId, cinema: Cinema): Seq[CinemaMovie] =
+    mergeDays(dates(cinemaId).flatMap(d => fetchDay(cinemaId, cinema, d)))
 
   /** The cinema's available screening dates = the chunk keys. A well-formed
    *  empty `dates` list is a venue with nothing scheduled (an empty plan); a
    *  failed fetch or an unparseable body THROWS, so the planner publishes the
    *  scrape as failed (red, with its cause) instead of as empty. */
-  def dates(cinemaId: String): Seq[LocalDate] = {
+  def dates(cinemaId: CinemaCityId): Seq[LocalDate] = {
     val datesUrl = s"$BaseApiUrl/dates/in-cinema/$cinemaId/until/$FarFuture?attr=&lang=pl_PL"
     (Json.parse(HttpRead.page(http, datesUrl)) \ "body" \ "dates").as[Seq[String]]
-      .flatMap(d => Try(LocalDate.parse(d)).toOption)
+      .flatMap(d => TimeValue.of(LocalDate.parse(d)))
   }
 
   /** One day's film-events response → that day's films (bare, with that day's
    *  showtimes). A throw reschedules just this day's chunk task. */
-  def fetchDay(cinemaId: String, cinema: Cinema, date: LocalDate): Seq[CinemaMovie] =
+  def fetchDay(cinemaId: CinemaCityId, cinema: Cinema, date: LocalDate): Seq[CinemaMovie] =
     parseDay(HttpRead.page(http, s"$BaseApiUrl/film-events/in-cinema/$cinemaId/at-date/$date?attr=&lang=pl_PL"), cinema)
 
   /** Merge per-day films by Cinema City film id (externalIds "cc"), concatenating
    *  + sorting their showtimes — the cross-day fold the old whole-venue scrape did
    *  (deterministic by id; the film metadata is the first row's in `movies`' order,
    *  which `CinemaCityScraper.reduceChunks` takes from its chunk map, not by day). */
-  def reduce(movies: Seq[CinemaMovie]): Seq[CinemaMovie] =
+  def mergeDays(movies: Seq[CinemaMovie]): Seq[CinemaMovie] =
     SlotsToMovies.mergeMovies(movies, m => m.externalIds.getOrElse("cc", m.movie.title),
       distinctBy = SlotsToMovies.keepEvery, order = SlotsToMovies.MovieOrder.byKey)
 
@@ -124,13 +124,13 @@ class CinemaCityClient(http: HttpFetch, detailHttp: Option[HttpFetch] = None, ti
       runtimeMinutes = (film \ "length").asOpt[Int],
       // releaseYear comes through as a String in the API (`"releaseYear":"2026"`);
       // asOpt[Int] silently fails on a String, so try String first.
-      releaseYear    = (film \ "releaseYear").asOpt[String].flatMap(s => Try(s.toInt).toOption)
+      releaseYear    = (film \ "releaseYear").asOpt[String].flatMap(s => s.toIntOption)
         .orElse((film \ "releaseYear").asOpt[Int]))
 
   private def slotOf(event: JsValue): Option[(String, Showtime)] =
     for {
       filmId   <- (event \ "filmId").asOpt[String]
-      dateTime <- Try(LocalDateTime.parse((event \ "eventDateTime").as[String])).toOption
+      dateTime <- TimeValue.of(LocalDateTime.parse((event \ "eventDateTime").as[String]))
     } yield filmId -> Showtime(
       dateTime,
       (event \ "bookingLink").asOpt[String].filter(_.nonEmpty),
@@ -173,7 +173,7 @@ object CinemaCityClient {
    *  screening, NOT a format variant: stripping only the trailing "dubbing" would
    *  leave a dangling "ukraiński", so that variant is left whole. */
   def cleanTitle(name: String, titles: TitleNormalizer): String = {
-    val decorated = titles.cinemaClean("cinema-city", name)
+    val decorated = titles.cinemaClean(TitleRuleKey("cinema-city"), name)
     if (LanguageDubSuffixRe.findFirstIn(decorated).isDefined) decorated
     else FormatTags.stripFormatTags(decorated)
   }
@@ -228,7 +228,7 @@ object CinemaCityClient {
 
   /** Parse the film-details page. Public for the spec. */
   def parseDetails(html: String): Details = {
-    val js  = FilmDetailsRe.findFirstMatchIn(html).flatMap(m => Try(Json.parse(m.group(1))).toOption)
+    val js  = FilmDetailsRe.findFirstMatchIn(html).flatMap(m => JsonText.parsed(m.group(1)))
     val castRaw   = js.flatMap(j => (j \ "cast").asOpt[String]).filter(_.nonEmpty)
     val cast      = castRaw.map(s => tools.TextNormalization.dropTrailingPartialNameIfLong(s))
                       .toSeq.flatMap(ScraperParse.commaItems)
@@ -262,8 +262,7 @@ object CinemaCityClient {
         .filter(_.nonEmpty))
     }
     val trailerUrl = videoLink.orElse(mediaVideo)
-      .flatMap(u => models.TrailerEmbed.youTubeId(u)
-        .map(id => s"https://www.youtube.com/watch?v=$id"))
+      .flatMap(ScraperParse.youTubeWatchUrl)
     // Polish age rating from `filmDetails.ageRestrictionName`: "na" means no
     // restriction (drop it — an unrated film stays unbadged), while "12-plus"
     // etc. carry the numeric core with a "-plus" suffix we strip to the bare

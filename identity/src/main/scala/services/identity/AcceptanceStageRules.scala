@@ -58,7 +58,7 @@ private[identity] final class AcceptanceStageRules(factRules: AcceptanceFactRule
       listing.dating.relayScreeningYear.exists(screened => f.released.map(_.getYear).orElse(f.year).exists(_ <= screened))
 
   /** The relay the listing bills: asked only by the rule requiring one. */
-  private def relayOf(weighing: Weighing): RelayStage.Billed = weighing.listing.relayBilled.get
+  private def relayOf(weighing: Weighing): RelayStage.Billed = weighing.listing.relayBilled.getOrElse(throw new IllegalStateException("the relay rules run only for a listing that bills a relay"))
   private[identity] def relaySeasons(weighing: Weighing): String = {
     val relay = relayOf(weighing)
     s"works ${relay.works.toSeq.sorted.mkString(",")}, seasons ${relay.seasons.toSeq.sorted.mkString(",")}"

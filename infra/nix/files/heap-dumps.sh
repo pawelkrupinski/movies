@@ -125,12 +125,26 @@ rotate_fixed_names() {
   done
 }
 
+# tally <dir>: "<files> <bytes> <newest>" of its dumps -- the newest being the write time of the newest DEATH (see
+# report), 0 for none. THE NEWEST DEATH, NOT THE NEWEST FILE: HeapDumpWritten reads this gauge, so only the names a
+# dying JVM writes count -- this start's -XX:HeapDumpPath (`dump-file`: <dir>_<pod>_<start>), the
+# liveness watchdog's wedge-<millis>, and a java_pid1 the prune renamed oom-*. Every other dump
+# (POST /heapdump's requested-*, or one taken by hand from the node under any name) is kept and
+# counted like any other, but is not a JVM dying. An allowlist because a denylist cannot know
+# what a person will call a dump: requested-* paged on 2026-09-29, and two hand-named ones
+# (uk-gc-creep-1007, uk-after-1007) paged as worker-uk deaths on 2026-10-07.
+tally() {
+  local files=0 bytes=0 newest=0 m s p
+  while read -r m s p; do
+    files=$((files + 1)); bytes=$((bytes + s))
+    case "${p##*/}" in "${1##*/}"_*|wedge-*|oom-*) [ "$m" -le "$newest" ] || newest=$m ;; esac
+  done < <(list_dumps "$1")
+  echo "$files $bytes $newest"
+}
+
 summary() {
-  local files=0 bytes=0 m s p listing
-  listing="$(list_dumps "$1")"
-  if [ -n "$listing" ]; then
-    while read -r m s p; do files=$((files + 1)); bytes=$((bytes + s)); done <<< "$listing"
-  fi
+  local files bytes
+  read -r files bytes _ <<< "$(tally "$1")"
   log "dir=$1 files=$files bytes=$bytes keep=$KEEP max_bytes=$MAX_BYTES"
 }
 
@@ -153,95 +167,97 @@ is_mount_point() {
   awk -v t="$target" '$5 == t { found = 1 } END { exit !found }' "$mountinfo"
 }
 
+# ------------------------------------------------------------------------------------------------
+# THE COMMANDS, one function each (a small decision and a loop at most); the dispatch at the end
+# ------------------------------------------------------------------------------------------------
+
+cmd_dump_file() {
+  local dir="${1:?usage: heap-dumps.sh dump-file <dir>}"
+  # POD, COUNTRY AND START TIME, so no two JVM starts can ever name the same file. The worker
+  # names its country KINOWO_COUNTRIES, the web KINOWO_COUNTRY.
+  echo "$dir/${BIN:-app}-${KINOWO_COUNTRY:-${KINOWO_COUNTRIES:-unknown}}_${HOSTNAME:-$(hostname)}_$(utc_stamp "$now").hprof"
+}
+
+cmd_prune() {
+  local dir="${1:?usage: heap-dumps.sh prune <dir>}"
+  if [ ! -d "$dir" ]; then log "dir=$dir absent, nothing to prune"; return 0; fi
+  rotate_fixed_names "$dir"
+  drop_stale_tmp "$dir"
+  if ! is_mount_point "$dir"; then
+    KEEP=1
+    log "dir=$dir is not the node's heap-dump hostPath (older manifests): keeping 1 dump so the pod's own volume cannot overflow"
+  fi
+  enforce "$KEEP" "$MAX_BYTES" "$dir" "$dir"
+  summary "$dir"
+}
+
+# The directories directly under <root>, one per line (no trailing slash).
+dump_directories() {
+  local d
+  for d in "$1"/*/; do if [ -d "$d" ]; then echo "${d%/}"; fi; done
+}
+
+cmd_prune_all() {
+  local root="${1:?usage: heap-dumps.sh prune-all <root>}" d
+  local dirs=()
+  if [ ! -d "$root" ]; then log "root=$root absent, nothing to prune"; return 0; fi
+  while IFS= read -r d; do dirs+=("$d"); done < <(dump_directories "$root")
+  [ "${#dirs[@]}" -gt 0 ] || { log "root=$root holds no dump directories"; return 0; }
+  for d in "${dirs[@]}"; do
+    rotate_fixed_names "$d"
+    drop_stale_tmp "$d"
+    enforce "$KEEP" "$MAX_BYTES" "$d" "$d"
+  done
+  # THE TOTAL LAST, across directories: a country that crash-loops must not keep another
+  # country's older evidence alive past the node's budget, and must not be spared its own.
+  enforce 2147483647 "$TOTAL_MAX_BYTES" "$root" "${dirs[@]}"
+  for d in "${dirs[@]}"; do summary "$d"; done
+}
+
+cmd_compress() {
+  local root="${1:?usage: heap-dumps.sh compress <root>}" f
+  [ -d "$root" ] || return 0
+  # hprof is mostly zeroed padding and repeated ids: gzip -1 takes a 1.4 GB dump to roughly a
+  # quarter in ~15s of one core, which is why it runs on the node's timer and never on a boot.
+  for f in "$root"/*.hprof "$root"/*/*.hprof; do
+    [ -f "$f" ] || continue
+    settled "$f" || continue
+    gzip -1 -c -- "$f" > "$f.gz.tmp"
+    touch -r "$f" "$f.gz.tmp"
+    mv -- "$f.gz.tmp" "$f.gz"
+    rm -f -- "$f"
+    log "compressed $f -> $f.gz ($(size_of "$f.gz") bytes)"
+  done
+}
+
+# report_directory <dir>: the three gauges of one app-country directory.
+report_directory() {
+  local name="${1##*/}" files bytes newest
+  read -r files bytes newest <<< "$(tally "$1")"
+  echo "kinowo_heapdumps_files{dir=\"$name\"} $files"
+  echo "kinowo_heapdumps_bytes{dir=\"$name\"} $bytes"
+  echo "kinowo_heapdumps_newest_timestamp_seconds{dir=\"$name\"} $newest"
+}
+
+cmd_report() {
+  local root="${1:?usage: heap-dumps.sh report <root>}" d
+  printf '# HELP kinowo_heapdumps_files %s\n# TYPE kinowo_heapdumps_files gauge\n' "Heap dumps kept on the node, per app-country directory."
+  printf '# HELP kinowo_heapdumps_bytes %s\n# TYPE kinowo_heapdumps_bytes gauge\n' "Bytes of heap dumps kept on the node, per app-country directory."
+  printf '# HELP kinowo_heapdumps_newest_timestamp_seconds %s\n# TYPE kinowo_heapdumps_newest_timestamp_seconds gauge\n' "Write time of the newest heap dump a JVM wrote as it died (OOM or wedged watchdog) per directory; requested and hand-taken dumps are excluded (0 = none)."
+  if [ -d "$root" ]; then
+    while IFS= read -r d; do report_directory "$d"; done < <(dump_directories "$root")
+  fi
+  printf '# HELP kinowo_heapdumps_budget_bytes %s\n# TYPE kinowo_heapdumps_budget_bytes gauge\n' "The total the node-side prune holds all heap dumps under."
+  echo "kinowo_heapdumps_budget_bytes $TOTAL_MAX_BYTES"
+}
+
 cmd="${1:-}"; shift || true
 case "$cmd" in
-  dump-file)
-    dir="${1:?usage: heap-dumps.sh dump-file <dir>}"
-    # POD, COUNTRY AND START TIME, so no two JVM starts can ever name the same file. The worker
-    # names its country KINOWO_COUNTRIES, the web KINOWO_COUNTRY.
-    country="${KINOWO_COUNTRY:-${KINOWO_COUNTRIES:-unknown}}"
-    echo "$dir/${BIN:-app}-${country}_${HOSTNAME:-$(hostname)}_$(utc_stamp "$now").hprof"
-    ;;
-  prune)
-    dir="${1:?usage: heap-dumps.sh prune <dir>}"
-    if [ ! -d "$dir" ]; then log "dir=$dir absent, nothing to prune"; exit 0; fi
-    rotate_fixed_names "$dir"
-    drop_stale_tmp "$dir"
-    if ! is_mount_point "$dir"; then
-      KEEP=1
-      log "dir=$dir is not the node's heap-dump hostPath (older manifests): keeping 1 dump so the pod's own volume cannot overflow"
-    fi
-    enforce "$KEEP" "$MAX_BYTES" "$dir" "$dir"
-    summary "$dir"
-    ;;
-  prune-all)
-    root="${1:?usage: heap-dumps.sh prune-all <root>}"
-    if [ ! -d "$root" ]; then log "root=$root absent, nothing to prune"; exit 0; fi
-    dirs=()
-    for d in "$root"/*/; do if [ -d "$d" ]; then dirs+=("${d%/}"); fi; done
-    [ "${#dirs[@]}" -gt 0 ] || { log "root=$root holds no dump directories"; exit 0; }
-    for d in "${dirs[@]}"; do
-      rotate_fixed_names "$d"
-      drop_stale_tmp "$d"
-      enforce "$KEEP" "$MAX_BYTES" "$d" "$d"
-    done
-    # THE TOTAL LAST, across directories: a country that crash-loops must not keep another
-    # country's older evidence alive past the node's budget, and must not be spared its own.
-    enforce 2147483647 "$TOTAL_MAX_BYTES" "$root" "${dirs[@]}"
-    for d in "${dirs[@]}"; do summary "$d"; done
-    ;;
-  compress)
-    root="${1:?usage: heap-dumps.sh compress <root>}"
-    [ -d "$root" ] || exit 0
-    # hprof is mostly zeroed padding and repeated ids: gzip -1 takes a 1.4 GB dump to roughly a
-    # quarter in ~15s of one core, which is why it runs on the node's timer and never on a boot.
-    for f in "$root"/*.hprof "$root"/*/*.hprof; do
-      [ -f "$f" ] || continue
-      settled "$f" || continue
-      gzip -1 -c -- "$f" > "$f.gz.tmp"
-      touch -r "$f" "$f.gz.tmp"
-      mv -- "$f.gz.tmp" "$f.gz"
-      rm -f -- "$f"
-      log "compressed $f -> $f.gz ($(size_of "$f.gz") bytes)"
-    done
-    ;;
-  report)
-    root="${1:?usage: heap-dumps.sh report <root>}"
-    echo "# HELP kinowo_heapdumps_files Heap dumps kept on the node, per app-country directory."
-    echo "# TYPE kinowo_heapdumps_files gauge"
-    echo "# HELP kinowo_heapdumps_bytes Bytes of heap dumps kept on the node, per app-country directory."
-    echo "# TYPE kinowo_heapdumps_bytes gauge"
-    # THE NEWEST DEATH, NOT THE NEWEST FILE: HeapDumpWritten reads this gauge, so only the names a
-    # dying JVM writes count -- this start's -XX:HeapDumpPath (`dump-file`: <dir>_<pod>_<start>), the
-    # liveness watchdog's wedge-<millis>, and a java_pid1 the prune renamed oom-*. Every other dump
-    # (POST /heapdump's requested-*, or one taken by hand from the node under any name) is kept and
-    # counted like any other, but is not a JVM dying. An allowlist because a denylist cannot know
-    # what a person will call a dump: requested-* paged on 2026-09-29, and two hand-named ones
-    # (uk-gc-creep-1007, uk-after-1007) paged as worker-uk deaths on 2026-10-07.
-    echo "# HELP kinowo_heapdumps_newest_timestamp_seconds Write time of the newest heap dump a JVM wrote as it died (OOM or wedged watchdog) per directory; requested and hand-taken dumps are excluded (0 = none)."
-    echo "# TYPE kinowo_heapdumps_newest_timestamp_seconds gauge"
-    if [ -d "$root" ]; then
-      for d in "$root"/*/; do
-        [ -d "$d" ] || continue
-        d="${d%/}"; name="${d##*/}"
-        files=0; bytes=0; newest=0
-        listing="$(list_dumps "$d")"
-        if [ -n "$listing" ]; then
-          while read -r m s p; do
-            files=$((files + 1)); bytes=$((bytes + s))
-            case "${p##*/}" in "${name}"_*|wedge-*|oom-*) ;; *) continue ;; esac
-            if [ "$m" -gt "$newest" ]; then newest=$m; fi
-          done <<< "$listing"
-        fi
-        echo "kinowo_heapdumps_files{dir=\"$name\"} $files"
-        echo "kinowo_heapdumps_bytes{dir=\"$name\"} $bytes"
-        echo "kinowo_heapdumps_newest_timestamp_seconds{dir=\"$name\"} $newest"
-      done
-    fi
-    echo "# HELP kinowo_heapdumps_budget_bytes The total the node-side prune holds all heap dumps under."
-    echo "# TYPE kinowo_heapdumps_budget_bytes gauge"
-    echo "kinowo_heapdumps_budget_bytes $TOTAL_MAX_BYTES"
-    ;;
+  dump-file) cmd_dump_file "$@" ;;
+  prune) cmd_prune "$@" ;;
+  prune-all) cmd_prune_all "$@" ;;
+  compress) cmd_compress "$@" ;;
+  report) cmd_report "$@" ;;
   *)
     echo "usage: heap-dumps.sh {dump-file|prune|prune-all|compress|report} <dir>" >&2
     exit 2

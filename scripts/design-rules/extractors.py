@@ -1,6 +1,7 @@
 """EVERY LANGUAGE'S MODULES, for the general rule core: the Python tools (python_facts.py over the quality report's
 own file list and import graph), the production JS/TS (scripts/js-quality-report's modules.json, facts.js) and the
-production Scala sources (scala_names.py). Self-tests are left out: they are reported, never held."""
+production Scala sources (scala_names.py), plus the Scala test-support trees (fixtures, testkit, itkit) for the optional-boolean
+rule alone. Self-tests are left out: they are reported, never held."""
 from __future__ import annotations
 
 import ast
@@ -94,7 +95,9 @@ def read_source(root: str, path: str) -> str:
 
 
 def scala_modules(root: str, added: Set[str]) -> Modules:
-    return {path: scala_names.module(path, read_source(root, path), path in added) for path in scala_names.sources(root)}
+    production = {path: scala_names.module(path, read_source(root, path), path in added) for path in scala_names.sources(root)}
+    support = {path: scala_names.support_module(path, read_source(root, path), path in added) for path in scala_names.support_sources(root)}
+    return production | support
 
 
 MOBILE_COUNTS = {"swift": optional_booleans.swift_count, "kotlin": optional_booleans.kotlin_count}

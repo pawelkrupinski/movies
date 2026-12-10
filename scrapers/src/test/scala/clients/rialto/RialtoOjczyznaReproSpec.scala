@@ -3,6 +3,7 @@ package clients.rialto
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
 import clients.tools.UrlFragmentHttpFetch
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.RialtoClient
 
 import java.time.LocalDateTime

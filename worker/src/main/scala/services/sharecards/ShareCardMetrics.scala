@@ -169,8 +169,8 @@ object ShareCardMetrics {
     private[sharecards] def posterFetchCount(country: String, reason: String): Double =
       posterFetch.labelValues(country, if (reason == PosterFailure.None) "ok" else "failed", reason).get()
     /** Test seam: how many films' poster loads ended `ok` or failed. */
-    private[sharecards] def posterLoadCount(country: String, ok: Boolean, retry: Boolean): Double =
-      posterLoad.labelValues(country, ShareCardMetrics.attempt(retry), if (ok) "ok" else "failed").get()
+    private[sharecards] def posterLoadCount(country: String, ok: Boolean, attempt: PosterAttempt): Double =
+      posterLoad.labelValues(country, ShareCardMetrics.attemptLabel(attempt), if (ok) "ok" else "failed").get()
     /** Test seam: renders counted by outcome and reason. */
     private[sharecards] def rescrapeCount(country: String, outcome: String): Double = rescrapes.labelValues(country, outcome).get()
     /** Test seam: the country's pages waiting in the fleet's re-scrape queue. */
@@ -195,7 +195,7 @@ object ShareCardMetrics {
   /** Records nothing — for specs that don't assert on metrics. */
   def noop: ShareCardMetrics = new ShareCardMetrics("xx", None)
 
-  private def attempt(retry: Boolean): String = if (retry) "retry" else "first"
+  private def attemptLabel(attempt: PosterAttempt): String = if (attempt == PosterAttempt.Retry) "retry" else "first"
 }
 
 /** One country's view of [[ShareCardMetrics.Series]]. */
@@ -204,14 +204,17 @@ final class ShareCardMetrics private[sharecards] (country: String, series: Optio
     series.foreach(s => reasons.foreach(reason => s.renders.labelValues(country, outcome, reason).inc()))
   def renderPath(path: String): Unit = series.foreach(_.paths.labelValues(country, path).inc())
   def pruned(kind: String, reason: String): Unit = series.foreach(_.pruned.labelValues(country, kind, reason).inc())
-  def posterCache(hit: Boolean): Unit = series.foreach(_.posterCache.labelValues(country, if (hit) "hit" else "miss").inc())
+  def posterCache(held: Option[?]): Unit = series.foreach(_.posterCache.labelValues(country, if (held.isDefined) "hit" else "miss").inc())
   /** A poster fetch's outcome: [[PosterFailure.None]] for one that worked, else why it failed. */
   def posterFetch(reason: String): Unit =
     series.foreach(_.posterFetch.labelValues(country, if (reason == PosterFailure.None) "ok" else "failed", reason).inc())
   /** A film's poster load on a cache miss: did any of its candidates work — on its first load, or a
    *  `retry` of a card drawn without one (a set that fails again by nature, so the alert leaves it out). */
-  def posterLoad(ok: Boolean, retry: Boolean): Unit =
-    series.foreach(_.posterLoad.labelValues(country, ShareCardMetrics.attempt(retry), if (ok) "ok" else "failed").inc())
+  def posterLoad(result: PosterLoadResult, attempt: PosterAttempt): Unit = result match {
+    case PosterLoadResult.Succeeded    => series.foreach(_.posterLoad.labelValues(country, ShareCardMetrics.attemptLabel(attempt), "ok").inc())
+    case PosterLoadResult.Failed       => series.foreach(_.posterLoad.labelValues(country, ShareCardMetrics.attemptLabel(attempt), "failed").inc())
+    case PosterLoadResult.NotAttempted => ()
+  }
   def rescrape(outcome: String): Unit = series.foreach(_.rescrapes.labelValues(country, outcome).inc())
   def appUsage(percent: Int): Unit = series.foreach(_.appUsage.labelValues(country).set(percent.toDouble))
   def rescrapesWaiting(pages: Long): Unit = series.foreach(_.rescrapesWaiting.labelValues(country).set(pages.toDouble))

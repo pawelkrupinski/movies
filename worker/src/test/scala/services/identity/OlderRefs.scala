@@ -14,6 +14,7 @@ object OlderRefs {
   import services.identity.measures.*
   // VoterFamily, in either package a ref keeps it: services.identity.agreement before 2026-11-20, services.identity since.
   import agreement.*
+  import tools.OlderRefTypes.FilmIds.{RefImdbId, RefTmdbId}
 
   /** IMDb as a voting family (`F`: its `FamilySource`, in whichever package the ref keeps it) over `fetch`: its client,
    *  and beside it -- since 2026-11-20 -- IMDb's own search (`services.enrichment.ImdbSearch`), which an older ref's
@@ -137,7 +138,7 @@ object OlderRefs {
    *  `attempted`: has a question been asked (none, or a ref whose stage takes no such function: the ref's own default).
    *  Optional, so an older ref's caller that passes none compiles against this one (the what-if's and the old-ref test's
    *  layout of a ref beside the head's tools). */
-  def agreementStage(families: AnyRef, venuePages: AnyRef, normalizer: AnyRef, calibration: AnyRef, tmdbOf: String => Answer[Option[Int]], stored: AnyRef,
+  def agreementStage(families: AnyRef, venuePages: AnyRef, normalizer: AnyRef, calibration: AnyRef, tmdbOf: RefImdbId => Answer[Option[RefTmdbId]], stored: AnyRef,
                      clock: AnyRef, posters: AnyRef, tmdb: AnyRef, identities: AnyRef, catalogue: AnyRef, listedOn: AnyRef,
                      correctionPostersAtOnce: Int, correctionsPerApply: Int, attempted: Option[Any => Boolean] = None): agreement.AgreementStage = {
     val passed = Map(0 -> families, 1 -> venuePages, 2 -> normalizer, 3 -> calibration, 4 -> tmdbOf, 5 -> stored, 8 -> clock,
@@ -166,9 +167,16 @@ object OlderRefs {
   /** The lookups added after the oldest ref a tool runs under, which its wrappers pass to their source ([[passing]]). */
   val NewerLookups: Set[String] = Set("overview", "numbersFilmsByTmdbId")
 
-  /** Stage A over `listings` (their order the walk's), its answers gathered from `lookups`: a ref from 2026-12-01 on
-   *  gathers them in rounds as its generation is built (no `lazyLookups`), an older one under its `lazyLookups = false`. */
-  def generation(listings: Seq[Listing], lookups: IdentityLookups, normalizer: AnyRef, pins: AnyRef, decorations: AnyRef): CandidateGeneration = {
+  /** Stage A over `listings` (their order the walk's), its answers gathered from `lookups`: a ref from 2026-12-09 on
+   *  through `CandidateGeneration.gathered` (its constructor asks nothing: CLAUDE.md, "No IO at construction"), one from
+   *  2026-12-01 in rounds as its generation is built (no `lazyLookups`), an older one under its `lazyLookups = false`. */
+  def generation(listings: Seq[Listing], lookups: IdentityLookups, normalizer: AnyRef, pins: AnyRef, decorations: AnyRef): CandidateGeneration =
+    CandidateGeneration.getClass.getMethods.find(m => m.getName == "gathered" && m.getParameterCount == 6) match {
+      case Some(gathered) => gathered.invoke(CandidateGeneration, listings, lookups, normalizer, pins, decorations, None).asInstanceOf[CandidateGeneration]
+      case None           => constructed(listings, lookups, normalizer, pins, decorations)
+    }
+
+  private def constructed(listings: Seq[Listing], lookups: IdentityLookups, normalizer: AnyRef, pins: AnyRef, decorations: AnyRef): CandidateGeneration = {
     val built = classOf[CandidateGeneration].getConstructors.maxBy(_.getParameterCount)
     val args  = Seq[AnyRef](listings, lookups, normalizer, pins, decorations) ++
       Option.when(built.getParameterCount == 7)(java.lang.Boolean.FALSE) :+ None

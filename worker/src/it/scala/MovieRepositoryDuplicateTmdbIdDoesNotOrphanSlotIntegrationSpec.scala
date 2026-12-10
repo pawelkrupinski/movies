@@ -1,6 +1,6 @@
 package integration
 
-import models.{FilmId, StoredMovieRecord}
+import models.{FilmId, StoredMovieRecord, TmdbId}
 
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
@@ -8,8 +8,7 @@ import models.{MovieRecord, SourceData, Tmdb}
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import modules.moviestore.{MongoMovies, MovieStoreSources}
-import services.movies.{MongoScreeningsRepository, MongoSlotsRepository}
+import modules.moviestore.MongoMovies
 import tools.SpecClock.given
 
 /**
@@ -37,15 +36,9 @@ class MovieRepositoryDuplicateTmdbIdDoesNotOrphanSlotIntegrationSpec extends Any
     super.afterAll()
   }
 
-  private val slots = new MongoSlotsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)
+  private val slots = MongoMovieStores.slots(db)
   private val repository = MongoMovies.repository(
-    MovieStoreSources(
-      Some(db),
-      _root_.tools.SpecClock.Pinned,
-      screenings = Some(new MongoScreeningsRepository(Some(db), clock = _root_.tools.SpecClock.Pinned, stopwatch = _root_.tools.Stopwatch.System)),
-      slots      = Some(slots),
-      normalizer = titleNormalizer,
-      stopwatch = _root_.tools.Stopwatch.System))
+    MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned, screenings = Some(MongoMovieStores.screenings(db)), slots      = Some(slots)))
 
   private val titleA = "__dup-tmdbid-sentinel-a__"
   private val titleB = "__dup-tmdbid-sentinel-b__"
@@ -58,7 +51,7 @@ class MovieRepositoryDuplicateTmdbIdDoesNotOrphanSlotIntegrationSpec extends Any
     val idB = StoredMovieRecord.keyFor(titleB, year, titleNormalizer)
     try {
       // Film A claims the tmdbId first.
-      repository.upsert(titleA, year, MovieRecord(tmdbId = Some(sharedTmdbId)))
+      repository.upsert(titleA, year, MovieRecord(tmdbId = Some(TmdbId(sharedTmdbId))))
       withClue("film A's own resolution must land: ") {
         repository.findByIdChecked(FilmId(idA)).answered.flatMap(_.record.tmdbId) shouldBe Some(sharedTmdbId)
       }
@@ -69,13 +62,13 @@ class MovieRepositoryDuplicateTmdbIdDoesNotOrphanSlotIntegrationSpec extends Any
       // Film B's own resolution now (wrongly) lands on the SAME tmdbId A already holds,
       // carrying a `Tmdb` slot along with it — the shape a real resolution takes.
       val wrongMatch = SourceData(title = Some(titleA), synopsis = Some("actually A's film"))
-      repository.upsert(titleB, year, MovieRecord(tmdbId = Some(sharedTmdbId), data = Map(Tmdb -> wrongMatch)))
+      repository.upsert(titleB, year, MovieRecord(tmdbId = Some(TmdbId(sharedTmdbId)), data = Map(Tmdb -> wrongMatch)))
 
       withClue("the colliding write must not set tmdbId on B: ") {
         repository.findByIdChecked(FilmId(idB)).answered.flatMap(_.record.tmdbId) shouldBe None
       }
       withClue("and must not leave a TMDB slot behind that B's movies document never recorded: ") {
-        slots.findForFilm(idB).get(Tmdb.displayName) shouldBe None
+        slots.findForFilm(FilmId(idB)).get(Tmdb.displayName) shouldBe None
       }
     } finally {
       repository.delete(titleA, year)

@@ -1,9 +1,6 @@
 package services.review
 
-import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, Path}
-
-import scala.jdk.CollectionConverters.*
+import java.nio.file.Path
 
 import play.api.libs.json.{JsObject, Json}
 
@@ -25,7 +22,7 @@ final case class DigestItem(country: String, venue: String, rawTitle: String, fi
   def titled(title: Option[String]): DigestItem = if (filmTitle.isDefined) this else copy(filmTitle = title)
 
   /** One id per listing AND film: two films judged for one billing are two items, each answered on its own. */
-  def id: String = ReviewClusterId.of(members :+ ReviewMember(ReviewDigest.FilmMember, film.render, None))
+  def id: ReviewClusterId = ReviewClusterId.of(members :+ ReviewMember(ReviewDigest.FilmMember, film.render, None))
 
   /** The film as the answer remembers it: `filmTitle` read as "Title (year)". */
   def shown: FilmFacts = filmTitle match {
@@ -96,9 +93,7 @@ object ReviewDigest {
       AlternativeTitle.findFirstIn(evidence).isDefined)
   }
 
-  def readCandidates(path: Path): Seq[DigestItem] =
-    if (!Files.exists(path)) Nil
-    else parseCandidates(Files.readAllLines(path, StandardCharsets.UTF_8).asScala.toSeq)
+  def readCandidates(path: Path): Seq[DigestItem] = parseCandidates(ReviewFiles.lines(path))
 
   /** The candidates of the file's `lines`: blank, comment and header lines skipped, the rest seven tab-separated fields. */
   def parseCandidates(lines: Seq[String]): Seq[DigestItem] =

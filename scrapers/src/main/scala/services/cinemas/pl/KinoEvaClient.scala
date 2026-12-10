@@ -60,7 +60,7 @@ object KinoEvaClient {
     }((table, date) => table.select("td.c1").asScala.toSeq.flatMap(slotOf(_, date)))
 
     SlotsToMovies.fold(slots, _.title, s => Showtime(s.dateTime, None)) { (title, group, showtimes) =>
-      val head = group.head
+      val head = group.first
       CinemaMovie(
         movie     = Movie(
           title          = title,
@@ -101,6 +101,6 @@ object KinoEvaClient {
 
   /** "1h 30min" → 90; "95min" → 95; anything without a number → None. */
   private def runtimeOf(text: String): Option[Int] =
-    Runtime.findAllMatchIn(text).find(m => m.group(1) != null || m.group(2) != null)
+    Runtime.findAllMatchIn(text).find(m => Option(m.group(1)).orElse(Option(m.group(2))).nonEmpty)
       .map(m => ScrapeRuntime.minutesOf(m.group(1), m.group(2)))
 }

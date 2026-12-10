@@ -21,6 +21,18 @@ final class Journaling(journal: Journal) {
   def log(): Instant = journal.append() // site: stamping
 }
 
+/** A lifecycle trait is no port: an orchestrator implementing only it is no adapter, so its clock read is a site. A port
+ *  inheriting an operation (`Relay` declares nothing itself) is one. */
+trait Halting { def stop(): Unit }
+final class Ticking(clock: Clock) extends Halting {
+  def stop(): Unit = ()
+  def tick(): Instant = clock.instant() // site: lifecycle only
+}
+trait Relay extends Stamps
+final class RelayClock(clock: Clock) extends Relay {
+  def now(): Instant = clock.instant()
+}
+
 /** The mixed shape: it reads through the port and decides in one method. */
 final class MixedRefresher(stamps: Stamps) {
   def refresh(counts: Seq[Int]): Int = {
@@ -91,6 +103,13 @@ object Handed {
     java.util.concurrent.CompletableFuture.supplyAsync(() => clock.instant()) // site: async
 }
 
+/** A run handed to a `tools.PeriodicLoop` is a task of the scheduler it arms, though it is a function value, not a Runnable. */
+object Looped {
+  def armed(clock: Clock, scheduler: java.util.concurrent.ScheduledExecutorService): Unit =
+    tools.PeriodicLoop.repeating("looped", () => { clock.instant(); tools.TickRun.Completed }, scala.concurrent.duration.Duration(1, "s"), // site: looped
+      scala.concurrent.duration.Duration(1, "s"), tools.TickRecorder.Unrecorded, play.api.Logger("looped"), scheduler).start()
+}
+
 /** Arming a task reaches the task's reads, which run later and are a unit of work of their own. */
 object Arming {
   def arm(pool: java.util.concurrent.Executor, clock: Clock): Unit = Handed.executed(pool, clock) // site: arming
@@ -118,6 +137,13 @@ final class Probing(root: Path) {
     Files.isDirectory(root) // site: operand field
     || Files.isDirectory(path) // site: operand beside field
   def computed(path: Path): Boolean = Files.isDirectory(path.resolve("a")) // site: operand computed
+  /** A local captured by lambdas: the compiler renames the copies (`path$1`, `path$2`), one source local. */
+  def capturedTwice(path: Path): Seq[Boolean] =
+    Seq(1).map(_ => Files.isDirectory(path)) // site: operand captured first
+      ++ Seq(2).map(_ => Files.isDirectory(path)) // site: operand captured second
+  def capturedTwo(path: Path, file: Path): Seq[Boolean] =
+    Seq(1).map(_ => Files.isDirectory(path)) // site: operand captured path
+      ++ Seq(2).map(_ => Files.isDirectory(file)) // site: operand captured file
 }
 
 /** A lazy val that only BUILDS a lambda it hands to a production class runs none: reading the val is no site, though the

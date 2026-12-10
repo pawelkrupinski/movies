@@ -145,16 +145,18 @@ class OauthSignInController(
     } yield base + SignInFlow.callbackPath(provider) + SignInFlow.relayQuery(request)
   }
 
-  private def complete(provider: String, request: RequestHeader): Result =
-    OauthSignInController.verifiedCallback(providers, provider, request, clock.instant(), OauthStateTtl).fold(
+  private def complete(provider: String, request: RequestHeader): Result = {
+    val now = clock.instant()
+    OauthSignInController.verifiedCallback(providers, provider, request, now, OauthStateTtl).fold(
       reason => {
         logger.warn(s"OAuth callback for $provider rejected: $reason")
         BadRequest(s"OAuth callback failed: $reason")
       },
       { case (p, code) =>
-        SignInFlow.signIn(accounts, provider, p.exchangeCode(code, SignInFlow.callbackUrl(provider, request)),
-          failed = InternalServerError("Couldn't complete sign-in. Please try again."))(signedInRedirect(_, request))
+        SignInFlow.signIn(accounts, provider, p.exchangeCode(code, SignInFlow.callbackUrl(provider, request)), now,
+          failed = InternalServerError("Couldn't complete sign-in. Please try again."))(signedInRedirect(_, request, now))
       })
+  }
 
   /** The finished flow's redirect, `user` signed in and the flow's own session keys spent.
    *
@@ -183,10 +185,10 @@ class OauthSignInController(
    *
    *  No pairing without a sibling, and none FROM the pairing leg itself —
    *  [[SsoController.ssoFinish]] never pairs, so the chain is one hop by construction. */
-  private def signedInRedirect(user: User, request: RequestHeader): Result = {
+  private def signedInRedirect(user: User, request: RequestHeader, now: java.time.Instant): Result = {
     val target =
       if (request.session.get("mobileClient").contains("1"))
-        s"kinowo://auth-done?code=${exchangeCodes.mint(user.id, challenge = request.session.get(SignInFlow.MobileChallengeKey))}"
+        s"kinowo://auth-done?code=${exchangeCodes.mint(user.id, now, challenge = request.session.get(SignInFlow.MobileChallengeKey))}"
       else SignInFlow.viaSibling(SsoController.SsoFinishPath, landingFor(request), request)
     PerUserResponse(Redirect(target).withSession(SignedInUser.establish(request.session -- SignInFlow.FlowKeys, user)))
   }

@@ -9,7 +9,6 @@ import org.scalatest.matchers.should.Matchers
 import services.movies.{InMemoryMovieRepository, UnreadableByIdMovieRepository}
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-import java.time.LocalDateTime
 
 /**
  * THE DERIVATION PASS. On 2026-09-24 a deploy changed which poster the projection picks for an
@@ -28,10 +27,7 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
   private val Films     = (1 to 12).map(n => s"Film $n")
 
   private def record(title: String, tmdbId: Int): MovieRecord =
-    MovieRecord(imdbRating = Some(7.0), tmdbId = Some(tmdbId), data = Map[Source, SourceData](
-      Multikino -> SourceData(title = Some(title), releaseYear = Some(2024), filmUrl = Some(s"https://mk/$tmdbId"),
-        posterUrl = Some(s"https://mk/poster-$tmdbId.jpg"),
-        showtimes = Seq(Showtime(LocalDateTime.parse("2026-06-12T20:00"), bookingUrl = Some("https://book"))))))
+    tools.MultikinoFilm.record(title, tmdbId, poster = s"https://mk/poster-$tmdbId.jpg")
 
   /** A corpus projected by the old code: the rows as they are, the cards with the old poster. */
   private def derivedByOldCode(repository: InMemoryMovieRepository): InMemoryReadModelRepository = {
@@ -117,7 +113,7 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
     // Written long before this boot, as a corpus derived by an older release is, and delivered
     // since — so the silent-cursor catch-up, overlap and all, has no reason to read it again.
     clock.advance(services.movies.MovieRepository.CatchUpOverlap.multipliedBy(3))
-    repository.changeStreamLiveness.delivered(tools.ChangeStreamLiveness.Movies)
+    val _ = repository.changeStreamLiveness.delivered(tools.ChangeStreamLiveness.Movies)
     val (boot, sweeper, pass) = booted(repository, rm, new InMemoryReadModelDerivationMarker(Some(ReadModelDerivation.current.value)))
 
     sweeper.pruneOrphans()   // repairs one slice at most
@@ -129,11 +125,17 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
     boot.stop()
   }
 
-  "a row that cannot be read during the pass" should "keep the old marker, so the next sweep runs the pass again" in {
+  /** A corpus the old code projected and marked, its rows readable until a test says otherwise. */
+  private def readableOldCorpus(): (UnreadableByIdMovieRepository, InMemoryReadModelRepository, InMemoryReadModelDerivationMarker) = {
     val repository = new UnreadableByIdMovieRepository(titleNormalizer = titleNormalizer)
     repository.failing.set(false)
     val rm         = derivedByOldCode(repository)
     val marker     = new InMemoryReadModelDerivationMarker(Some("an-older-derivation"))
+    (repository, rm, marker)
+  }
+
+  "a row that cannot be read during the pass" should "keep the old marker, so the next sweep runs the pass again" in {
+    val (repository, rm, marker) = readableOldCorpus()
     val (boot, sweeper, pass) = booted(repository, rm, marker)
 
     // Each slice as its tick runs it: a slice that missed a row is not a completed run, so a pass failing every slice
@@ -296,10 +298,7 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
   }
 
   "a pass that could not read a row" should "stop recording progress, so a restart re-reads from the slice that missed it" in {
-    val repository = new UnreadableByIdMovieRepository(titleNormalizer = titleNormalizer)
-    repository.failing.set(false)
-    val rm         = derivedByOldCode(repository)
-    val marker     = new InMemoryReadModelDerivationMarker(Some("an-older-derivation"))
+    val (repository, rm, marker) = readableOldCorpus()
     val (boot, sweeper, pass) = booted(repository, rm, marker, history = history(DerivationScope.Full))
     sweeper.pruneOrphans()
     val firstSliceWithARow = repository.findAll().map(row => SweptProjection.contentSliceOf(row.id)).min
@@ -320,14 +319,15 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
     val rm         = derivedByOldCode(repository)
     val pending    = rm.findAllMovies().head._id
     rm.upsertMovie(rm.findAllMovies().find(_._id == pending).get.copy(shareCardPending = true))
-    val landed     = scala.collection.mutable.Buffer.empty[String]
+    val landed     = scala.collection.mutable.Buffer.empty[CardId]
     val ledger     = new ShareCardLedger {
       def current(movie: ResolvedMovie): Option[String]          = Option.when(movie._id == pending)("/cards/landed.png")
       def readyToPublish(movie: ResolvedMovie): Boolean          = true
       def requestFirstCard(movie: ResolvedMovie, until: java.time.Instant): Unit = ()
-      def onPendingCardLanded(filmId: String): Unit              = landed += filmId
-      def onProjected(movie: ResolvedMovie, screened: Boolean): Unit = ()
-      def onRetired(filmId: String): Unit                        = ()
+      def onPendingCardLanded(filmId: CardId): Unit              = landed += filmId
+      def onProjected(movie: ResolvedMovie): Unit = ()
+      def onUnscreened(movie: ResolvedMovie): Unit = ()
+      def onRetired(filmId: CardId): Unit                        = ()
     }
     val marker    = new InMemoryReadModelDerivationMarker(Some("an-older-derivation"))
     val projector = ReadModelProjector(repository, rm, rm, stopwatch = _root_.tools.SpecStopwatch.Frozen, clock = tools.SpecClock.Pinned, shareCardGate = new ShareCardGate(ledger, settings.ShareCardFirstHold(ShareCardGate.DefaultFirstCardHold)))

@@ -1,5 +1,6 @@
 package services.identity.measures
 
+import models.{ImdbId, TmdbId}
 import services.titles.billing.Credits
 import services.titles.{TitleContainment, TitleSeason}
 
@@ -73,7 +74,7 @@ private[identity] object SearchMeasures {
       // — and by every other name of the work it is filed under, a house's own ("Samson et Dalila 2026"), the work billed
       // within the piece too ("Camille Saint-Saëns SAMSON ET DALILA")
       val translated = works.flatMap(work => (StageWorks.resolver.named(key(work)) ++ StageWorks.resolver.named(key(StageRelays.beforeItsSubtitle(work))) ++
-        StageRelays.stageWorksBilled(Seq(work), seasonNamed = true).toSeq).toSeq.sorted.distinct.flatMap(StageWorks.resolver.searchNames))
+        StageRelays.stageWorksBilledInSeason(Seq(work)).toSeq).toSeq.sorted.distinct.flatMap(StageWorks.resolver.searchNames))
       (works ++ translated).distinct.map(work => s"$work $season")
     }
 
@@ -159,10 +160,10 @@ private[identity] object SearchMeasures {
    *  names it as closely (`rivals`). */
   val Rivalling: Set[String] = Set("exact", "original", "alternative")
   /** An IMDb id's title number ("tt0064570" → 64570), 0 for anything else. */
-  def imdbNumber(imdbId: String): Int =
-    Option.when(imdbId.startsWith("tt"))(imdbId.drop(2)).flatMap(_.toIntOption).filter(_ > 0).getOrElse(0)
+  def imdbNumber(imdbId: ImdbId): Int =
+    Option.when(imdbId.value.startsWith("tt"))(imdbId.value.drop(2)).flatMap(_.toIntOption).filter(_ > 0).getOrElse(0)
   /** The IMDb id of a title number (64570 → "tt0064570"); none for 0, no number. */
-  def imdbId(imdbNumber: Int): Option[String] = Option.when(imdbNumber > 0)(f"tt$imdbNumber%07d")
+  def imdbId(imdbNumber: Int): Option[ImdbId] = Option.when(imdbNumber > 0)(ImdbId(f"tt$imdbNumber%07d"))
 
   /** The relations under which a film carries the listing's title as one of its own: whole, or as a delimited piece. */
   val TitlesItsOwn: Set[String] = Rivalling + "segment"
@@ -170,10 +171,10 @@ private[identity] object SearchMeasures {
    *  it: a title IMDb lists under several films names none of them ("Santiago", the original Helios publishes beside
    *  "Camino dla opornych", is a dozen films), and the films the rest name must be one. `titled`: each film with the
    *  titles IMDb lists it under. */
-  def soleImdbTitled(titled: Map[Int, Set[String]]): Option[(Int, Set[String])] = {
+  def soleImdbTitled(titled: Map[TmdbId, Set[String]]): Option[(TmdbId, Set[String])] = {
     val sole = titled.toSeq.flatMap { case (film, titles) => titles.filter(_.exists(_.isLetter)).map(_ -> film) }
       .groupMap(_._1)(_._2).collect { case (title, Seq(film)) => film -> title }.toSeq.groupMap(_._1)(_._2)
-    Option.when(sole.sizeIs == 1)(sole.head).map { case (film, titles) => film -> titles.toSet }
+    sole.headOption.filter(_ => sole.sizeIs == 1).map { case (film, titles) => film -> titles.toSet }
   }
 
   /** May the listing take a title IMDb lists `f` under (an AKA TMDB does not carry) as `f`'s own: no year the title
@@ -198,7 +199,7 @@ private[identity] object SearchMeasures {
 
   /** How many films of `pool` other than `film` the listing's title names as closely as a
    *  rival does — the `rivals` measure, over whatever pool the caller searched. */
-  def rivals(l: MeasuredListing, pool: Map[Int, Film], film: Int): Int =
+  def rivals(l: MeasuredListing, pool: Map[TmdbId, Film], film: TmdbId): Int =
     pool.count { case (id, f) => id != film && Rivalling(titleRelation(l, f).value) }
 
   /** The films a listing's title names EXACTLY that one of its own title searches returned FIRST,
@@ -206,7 +207,7 @@ private[identity] object SearchMeasures {
    *  none returned it). A banner segment's first hit is not one: the listing's whole title must be
    *  the film's. The resolver's top-hit acceptance and the evidence class it is measured as
    *  (`scripts.IdentityEvidenceClasses`) read this one definition. */
-  def exactTopHits(l: MeasuredListing, pool: Seq[(Int, Film, Option[Int])]): Seq[Int] =
+  def exactTopHits(l: MeasuredListing, pool: Seq[(TmdbId, Film, Option[Int])]): Seq[TmdbId] =
     pool.collect { case (id, f, Some(1)) if titleRelation(l, f) == Category("exact") => id }.distinct.sorted
 
   /** The title groups (by [[key]]) whose venues' listings corroborate `l`: its own title's, and the

@@ -74,7 +74,10 @@ final class VenueBacking(groups: Map[String, Seq[(String, MeasuredListing)]]) {
   /** How many of what `titleGroups` read as `as` back `f`, `but` and `besides` not counted. */
   private def countedBut(titleGroups: Seq[String], f: Film, act: Authority.Act, as: Read, but: String, besides: String): Int = {
     val sets = titleGroups.iterator.map(readOf(_, f, act, as)).filter(_.nonEmpty).toSeq
-    val all  = if (sets.sizeIs == 1) sets.head else sets.foldLeft(Set.empty[String])(_ ++ _)
+    val all  = sets match {
+      case Seq(only) => only
+      case _         => sets.foldLeft(Set.empty[String])(_ ++ _)
+    }
     all.size - (if (all(but)) 1 else 0) - (if (besides != but && all(besides)) 1 else 0)
   }
 }

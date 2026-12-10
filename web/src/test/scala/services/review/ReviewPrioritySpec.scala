@@ -1,6 +1,6 @@
 package services.review
 
-import models.Country
+import models.{Country, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.DecisionTrace
@@ -12,7 +12,7 @@ class ReviewPrioritySpec extends AnyFlatSpec with Matchers {
   import ReviewFixtures._
 
   private def cluster(d: ResolverDecision) = ReviewCluster.of(Country.Poland, d)
-  private def queue(ds: Seq[ResolverDecision], served: Map[ListingKey, Option[Int]] = Map.empty, labels: Seq[LabelRow] = Nil) =
+  private def queue(ds: Seq[ResolverDecision], served: Map[ListingKey, Option[TmdbId]] = Map.empty, labels: Seq[LabelRow] = Nil) =
     ReviewSelection.queue(ds.map(cluster), served.map { case (k, f) => ListingKey.serialised(k) -> f }, new JudgedListings(labels))
   private def at(n: Int, raw: String) = (1 to n).map(i => ListingKey.Published(s"Kino $i", raw, None, Nil))
 
@@ -41,7 +41,7 @@ class ReviewPrioritySpec extends AnyFlatSpec with Matchers {
   }
 
   it should "list a pooled take, unsure by 1 − its confidence, but not a member's own confident take" in {
-    val pooled = ResolverDecision(at(3, "Dolly"), Some(500), 0.7, Basis.PooledMatch, Nil)()
+    val pooled = ResolverDecision(at(3, "Dolly"), Some(TmdbId(500)), 0.7, Basis.PooledMatch, Nil)()
     val ranked = queue(Seq(pooled, matchedDecision))
     ranked.map(_._1.title) shouldBe Seq("Dolly")
     ranked.head._2.uncertainty shouldBe 0.3 +- 1e-9
@@ -50,7 +50,7 @@ class ReviewPrioritySpec extends AnyFlatSpec with Matchers {
 
   it should "list a take prod serves otherwise, at least half unsure, the served film a candidate to pick" in {
     val sure = matchedDecision.copy(confidence = 0.99)(DecisionTrace.Empty)
-    val ranked = queue(Seq(sure), served = Map(Matched -> Some(77)))
+    val ranked = queue(Seq(sure), served = Map(Matched -> Some(TmdbId(77))))
     ranked.map(_._1.title) shouldBe Seq("Klondike")
     val (c, p) = ranked.head
     p.uncertainty shouldBe 0.5
@@ -58,11 +58,11 @@ class ReviewPrioritySpec extends AnyFlatSpec with Matchers {
     p.reasons should contain("served as tmdb:77, the model decided tmdb:913760")
     c.candidates.map(_.film) shouldBe Seq(77)
     // served as it was decided: no disagreement, and an own take stays off the queue
-    queue(Seq(sure), served = Map(Matched -> Some(913760))) shouldBe empty
+    queue(Seq(sure), served = Map(Matched -> Some(TmdbId(913760)))) shouldBe empty
   }
 
   it should "read a no-match prod serves a film as the stages disagreeing, and put that film forward when the model weighed none" in {
-    val ranked = queue(Seq(nothingDecision), served = Map(Nothing -> Some(42)))
+    val ranked = queue(Seq(nothingDecision), served = Map(Nothing -> Some(TmdbId(42))))
     val (c, p) = ranked.head
     p.uncertainty shouldBe 0.5
     c.shown shouldBe Some(42)

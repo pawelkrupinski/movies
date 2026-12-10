@@ -20,6 +20,7 @@ import scala.concurrent.duration.*
 final class RetryingHttpFetch(underlying: HttpFetch, sleep: Long => Unit, attempts: Int = RetryingHttpFetch.Attempts,
                               initialBackoff: FiniteDuration = RetryingHttpFetch.InitialBackoff)
     extends ForwardingHttpFetch {
+  protected def next(url: String): HttpFetch = underlying
   protected def around[T](url: String)(call: HttpFetch => T): T = {
     val shown = RedactedUrl(url)
     def describe(failure: Throwable): String =
@@ -29,6 +30,9 @@ final class RetryingHttpFetch(underlying: HttpFetch, sleep: Long => Unit, attemp
   }
 
   override def post(url: String, body: String, contentType: String): String = underlying.post(url, body, contentType)
+
+  // HttpRead's POSTed JSON reads send through this one: a POST, sent once like the others.
+  override def postReply(url: String, body: String, contentType: String): HttpReply = underlying.postReply(url, body, contentType)
 
   override def post(url: String, body: String, contentType: String, headers: Map[String, String]): String =
     underlying.post(url, body, contentType, headers)
@@ -44,7 +48,8 @@ object RetryingHttpFetch {
   def recoverable(e: Throwable): Boolean = e match {
     case s: HttpStatusException  => s.code >= 500 && !HttpStatusException.isRateLimit(s)
     // an open breaker is the host down, asked again once it is not; a replayed fixture's miss is permanent
-    case io: java.io.IOException => !io.isInstanceOf[CircuitOpenException] && !io.isInstanceOf[java.io.FileNotFoundException]
+    case _: CircuitOpenException | _: java.io.FileNotFoundException => false
+    case _: java.io.IOException  => true
     case _                       => false
   }
 }

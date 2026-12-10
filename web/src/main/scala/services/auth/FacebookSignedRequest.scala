@@ -6,16 +6,14 @@ import java.util.Base64
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-import scala.util.Try
-
-import play.api.libs.json.Json
+import tools.JsonText
 
 /**
  * A verified Facebook `signed_request` payload. Today we only read
  * `userId` (the subject of a data-deletion callback); `issuedAt` is
  * carried for logging / future freshness checks.
  */
-case class FacebookSignedRequest(userId: String, issuedAt: Option[Long])
+case class FacebookSignedRequest(userId: FacebookUserId, issuedAt: Option[Long])
 
 object FacebookSignedRequest {
 
@@ -44,12 +42,12 @@ object FacebookSignedRequest {
           _            <- Either.cond(MessageDigest.isEqual(expectedSig, actualSig), (),
                             "signed_request signature mismatch")
           payloadBytes <- decode(encodedPayload).toRight("signed_request payload is not base64url")
-          json         <- Try(Json.parse(payloadBytes)).toOption.toRight("signed_request payload is not JSON")
+          json         <- JsonText.parsed(payloadBytes).toRight("signed_request payload is not JSON")
           algo          = (json \ "algorithm").asOpt[String].getOrElse("")
           _            <- Either.cond(algo.equalsIgnoreCase(Algorithm), (),
                             s"signed_request has unexpected algorithm: $algo")
           userId       <- (json \ "user_id").asOpt[String].toRight("signed_request missing user_id")
-        } yield FacebookSignedRequest(userId, (json \ "issued_at").asOpt[Long])
+        } yield FacebookSignedRequest(FacebookUserId(userId), (json \ "issued_at").asOpt[Long])
       case _ =>
         Left("signed_request is not in '<signature>.<payload>' form")
     }
@@ -58,7 +56,7 @@ object FacebookSignedRequest {
   // URL decoder treats trailing padding as optional, so this handles
   // either form.
   private def decode(segment: String): Option[Array[Byte]] =
-    Try(Base64.getUrlDecoder.decode(segment)).toOption
+    try Some(Base64.getUrlDecoder.decode(segment)) catch { case _: IllegalArgumentException => None }
 
   private def hmac(payloadSegment: String, appSecret: String): Array[Byte] = {
     val mac = Mac.getInstance(HmacName)

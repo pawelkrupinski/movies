@@ -3,15 +3,14 @@ package views
 import tools.SpecClock.given
 
 import controllers.TestDebugController
-import models.MovieRecord
-import org.scalatest.BeforeAndAfterAll
+import models.{MovieRecord, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.Mode
 import play.api.libs.json.JsString
 import play.api.test.FakeRequest
 import play.api.test.Helpers.{GET, contentAsString, defaultAwaitTimeout}
-import tools.{CdpPage, Chrome, TestHttpServer}
+import tools.{CdpPage, ServedPageSuite, TestHttpServer}
 
 /**
  * JS-behaviour regression for `/debug/readmodel`'s `filterRows`/row-click
@@ -21,12 +20,12 @@ import tools.{CdpPage, Chrome, TestHttpServer}
  *
  * Skips gracefully when Chrome isn't installed.
  */
-class DebugReadModelFilterSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.SuiteConfiguration {
+class DebugReadModelFilterSpec extends AnyFlatSpec with Matchers with ServedPageSuite {
 
   // Two resolved movies with distinct, non-overlapping titles so a query can
   // isolate one and hide the other.
   private val records = Seq(
-    ("Pending Film",    Some(2024), MovieRecord(tmdbId = Some(1))),
+    ("Pending Film",    Some(2024), MovieRecord(tmdbId = Some(TmdbId(1)))),
     ("Unresolved Film", Some(2023), MovieRecord()),
   )
 
@@ -35,26 +34,9 @@ class DebugReadModelFilterSpec extends AnyFlatSpec with Matchers with BeforeAndA
     contentAsString(ctrl.debugReadModel().apply(FakeRequest(GET, "/debug/readmodel")))
   }
 
-  private var chrome: Option[Chrome] = None
-  private var server: TestHttpServer = _
+  protected def servePages(): TestHttpServer = new TestHttpServer({ case "/debug/readmodel" => readModelHtml })
 
-  override def beforeAll(): Unit = {
-    chrome = Chrome.tryStart(harness.cdpBrowserBinary)
-    if (chrome.nonEmpty) server = new TestHttpServer({ case "/debug/readmodel" => readModelHtml })
-  }
-
-  override def afterAll(): Unit = {
-    if (server != null) server.close()
-    chrome.foreach(_.close())
-  }
-
-  private def onReadModel(body: CdpPage => Any): Unit = chrome match {
-    case Some(c) => c.openPage(server.baseUrl + "/debug/readmodel") { page =>
-      Seq("common/dom.js", "debug/read-model-table.js").foreach(page.useScript)
-      body(page)
-    }
-    case None    => cancel("Chrome not installed — skipping /debug/readmodel filter JS behaviour test")
-  }
+  private def onReadModel(body: CdpPage => Any): Unit = openPage("/debug/readmodel", "common/dom.js", "debug/read-model-table.js")(body)
 
   private def typeFilter(q: String): String = s"__dom.type('#q', ${JsString(q)})"
 

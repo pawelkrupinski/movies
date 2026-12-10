@@ -1,5 +1,7 @@
 package tools
 
+import models.UserId
+
 import models.{User, UserState}
 import org.scalatest.flatspec.AnyFlatSpec
 import services.users.{InMemoryUserRepository, InMemoryUserStateRepository, UserRepository, UserStateRepository}
@@ -28,7 +30,7 @@ class SharedUsersMigrationSpec extends AnyFlatSpec with Matchers {
     displayName: Option[String] = Some("Alice"),
     avatarUrl: Option[String]   = Some("https://lh3/avatar"),
     provider: String            = "google"
-  ) = User(id, provider, s"sub-$provider-$id", Some(id), displayName, avatarUrl, createdAt, lastSeenAt)
+  ) = User(UserId(id), provider, s"sub-$provider-$id", Some(id), displayName, avatarUrl, createdAt, lastSeenAt)
 
   // ── Users ────────────────────────────────────────────────────────────────
 
@@ -38,7 +40,7 @@ class SharedUsersMigrationSpec extends AnyFlatSpec with Matchers {
       user("alice@example.com", Mid,   Late),
       user("bob@example.com",   Mid,   Mid)))
 
-    merged.map(_.id) shouldBe Seq("alice@example.com", "bob@example.com")
+    merged.map(_.id.value) shouldBe Seq("alice@example.com", "bob@example.com")
   }
 
   it should "keep the EARLIEST signup — the account is as old as the first country it was made on" in {
@@ -85,7 +87,7 @@ class SharedUsersMigrationSpec extends AnyFlatSpec with Matchers {
   // ── User state ───────────────────────────────────────────────────────────
 
   private def state(
-    userId: String, updatedAt: Instant,
+    userId: models.UserId, updatedAt: Instant,
     hidden: Set[String] = Set.empty, cinemas: Set[String] = Set.empty
   ) = UserState(userId, hidden, cinemas, updatedAt)
 
@@ -95,8 +97,8 @@ class SharedUsersMigrationSpec extends AnyFlatSpec with Matchers {
   // newer row would throw a country's worth of choices away on a timestamp.
   "mergeStates" should "union what the visitor chose on each country" in {
     val merged = SharedUsersMigration.mergeState(Seq(
-      state("alice@example.com", Mid,  hidden = Set("Madagaskar"), cinemas = Set("Helios Posnania")),
-      state("alice@example.com", Late, hidden = Set("Dune"),       cinemas = Set("Cineworld Kent"))))
+      state(UserId("alice@example.com"), Mid,  hidden = Set("Madagaskar"), cinemas = Set("Helios Posnania")),
+      state(UserId("alice@example.com"), Late, hidden = Set("Dune"),       cinemas = Set("Cineworld Kent"))))
 
     merged.hiddenFilms     shouldBe Set("Madagaskar", "Dune")
     merged.disabledCinemas shouldBe Set("Helios Posnania", "Cineworld Kent")
@@ -104,31 +106,31 @@ class SharedUsersMigrationSpec extends AnyFlatSpec with Matchers {
 
   it should "union what both accounts hold" in {
     val merged = SharedUsersMigration.mergeState(Seq(
-      state("alice@example.com", Mid,  hidden = Set("Dune"),   cinemas = Set("Helios Posnania")),
-      state("alice@example.com", Late, hidden = Set("Wicked"), cinemas = Set("Cineworld Kent"))))
+      state(UserId("alice@example.com"), Mid,  hidden = Set("Dune"),   cinemas = Set("Helios Posnania")),
+      state(UserId("alice@example.com"), Late, hidden = Set("Wicked"), cinemas = Set("Cineworld Kent"))))
     merged.hiddenFilms     shouldBe Set("Dune", "Wicked")
     merged.disabledCinemas shouldBe Set("Helios Posnania", "Cineworld Kent")
   }
 
   it should "carry the latest updatedAt of the rows it folded" in {
     SharedUsersMigration.mergeState(Seq(
-      state("alice@example.com", Late),
-      state("alice@example.com", Mid))).updatedAt shouldBe Late
+      state(UserId("alice@example.com"), Late),
+      state(UserId("alice@example.com"), Mid))).updatedAt shouldBe Late
   }
 
   it should "keep separate people separate" in {
     val merged = SharedUsersMigration.mergeStates(Seq(
-      state("alice@example.com", Mid, hidden = Set("Dune")),
-      state("bob@example.com",   Mid, hidden = Set("Wicked"))))
+      state(UserId("alice@example.com"), Mid, hidden = Set("Dune")),
+      state(UserId("bob@example.com"),   Mid, hidden = Set("Wicked"))))
 
-    merged.map(_.userId)      shouldBe Seq("alice@example.com", "bob@example.com")
+    merged.map(_.userId.value) shouldBe Seq("alice@example.com", "bob@example.com")
     merged.map(_.hiddenFilms) shouldBe Seq(Set("Dune"), Set("Wicked"))
   }
 
   it should "be idempotent — merging the merged result changes nothing" in {
     val rows = Seq(
-      state("alice@example.com", Mid,  hidden = Set("Madagaskar")),
-      state("alice@example.com", Late, hidden = Set("Dune")))
+      state(UserId("alice@example.com"), Mid,  hidden = Set("Madagaskar")),
+      state(UserId("alice@example.com"), Late, hidden = Set("Dune")))
     val once = SharedUsersMigration.mergeStates(rows)
     SharedUsersMigration.mergeStates(once) shouldBe once
   }
@@ -147,20 +149,20 @@ class SharedUsersMigrationSpec extends AnyFlatSpec with Matchers {
    *  indistinguishable from success to the caller. */
   private class DroppingUserRepository extends UserRepository {
     def enabled                                             = true
-    def findById(id: String): Option[User]                  = None
+    def findById(id: models.UserId): Option[User]                  = None
     def findByProviderSub(p: String, sub: String): Option[User] = None
-    def delete(id: String): Unit                            = ()
+    def delete(id: models.UserId): Unit                            = ()
     def upsert(user: User): User                            = user
-    def revokeSessions(id: String): Option[User]            = None
+    def revokeSessions(id: models.UserId): Option[User]            = None
     def close(): Unit                                       = ()
   }
 
   private class DroppingUserStateRepository extends UserStateRepository {
     def enabled                                       = true
-    def find(userId: String): Option[UserState]       = None
-    def setLanguage(userId: String, language: Option[String], now: java.time.Instant): Option[UserState] = None
-    def changeHiddenFilms(userId: String, country: String, change: services.users.HiddenFilmsChange, now: java.time.Instant): Option[UserState] = None
-    def delete(userId: String): Unit                  = ()
+    def find(userId: models.UserId): Option[UserState]       = None
+    def setLanguage(userId: models.UserId, language: Option[String], now: java.time.Instant): Option[UserState] = None
+    def changeHiddenFilms(userId: models.UserId, country: String, change: services.users.HiddenFilmsChange, now: java.time.Instant): Option[UserState] = None
+    def delete(userId: models.UserId): Unit                  = ()
     def close(): Unit                                 = ()
   }
 
@@ -177,7 +179,7 @@ class SharedUsersMigrationSpec extends AnyFlatSpec with Matchers {
     val store = new DroppingUserRepository
     rows.foreach(store.upsert)
 
-    SharedUsersMigration.unwrittenUsers(rows, store) shouldBe Seq("alice@example.com", "bob@example.com")
+    SharedUsersMigration.unwrittenUsers(rows, store).map(_.value) shouldBe Seq("alice@example.com", "bob@example.com")
   }
 
   it should "name only the rows that went missing" in {
@@ -186,11 +188,11 @@ class SharedUsersMigrationSpec extends AnyFlatSpec with Matchers {
     val store = new InMemoryUserRepository
     store.upsert(alice)
 
-    SharedUsersMigration.unwrittenUsers(Seq(alice, bob), store) shouldBe Seq("bob@example.com")
+    SharedUsersMigration.unwrittenUsers(Seq(alice, bob), store).map(_.value) shouldBe Seq("bob@example.com")
   }
 
   "unwrittenStates" should "report nothing when every row reads back" in {
-    val rows  = Seq(state("alice@example.com", Mid), state("bob@example.com", Mid))
+    val rows  = Seq(state(UserId("alice@example.com"), Mid), state(UserId("bob@example.com"), Mid))
     val store = new InMemoryUserStateRepository
     rows.foreach(store.upsert)
 
@@ -198,9 +200,9 @@ class SharedUsersMigrationSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "name every row when the store silently kept none" in {
-    val rows  = Seq(state("alice@example.com", Mid), state("bob@example.com", Mid))
+    val rows  = Seq(state(UserId("alice@example.com"), Mid), state(UserId("bob@example.com"), Mid))
     val store = new DroppingUserStateRepository   // the writes went nowhere it can read back
 
-    SharedUsersMigration.unwrittenStates(rows, store) shouldBe Seq("alice@example.com", "bob@example.com")
+    SharedUsersMigration.unwrittenStates(rows, store).map(_.value) shouldBe Seq("alice@example.com", "bob@example.com")
   }
 }

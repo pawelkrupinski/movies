@@ -1,7 +1,8 @@
 package services.identity
 
+import models.TmdbId
 import services.identity.measures.{CastEvidence, EvidenceNode, IdentityMeasures, Scored, StageSeasonRecords, YearRuntimeMeasures}
-import services.identity.vocabulary.ResolverEdge
+import services.identity.vocabulary.{NodeId, ResolverEdge}
 
 /** Does a listing's OWN evidence corroborate the film its cluster took — at least one fact independent of the title and
  *  of the search that found the film? A bare title with nothing else takes whichever namesake TMDB ranks first or the
@@ -46,7 +47,7 @@ private[identity] object Corroboration {
 
   /** The facts by which `own` — the node's scoring of the film — corroborates it, `rivals` being the node's other
    *  scored candidates, by name; empty when none does. */
-  def facts(node: EvidenceNode, own: Scored, rivals: Seq[Scored], linked: EvidenceNode => Option[Int]): Seq[String] = {
+  def facts(node: EvidenceNode, own: Scored, rivals: Seq[Scored], linked: EvidenceNode => Option[TmdbId]): Seq[String] = {
     val (agree, _) = IdentityMeasures.ownAgreement(own.measures)
     val original   = agree("originalTitle") && originalOfItsOwn(node)
     val runtime    = inBand(own) && !namesakeWhere(own, rivals)(fits)
@@ -82,8 +83,8 @@ private[identity] object Corroboration {
    *  credits Pálfi; once the solver left it alone as ambiguous across tiers (84cba51ce03) it took nothing, Pálfi's
    *  film lost its standing, and Mowlem's bare 110-minute "Purbeck Film Festival - Hen" took the Afrikaans namesake by
    *  search rank alone (Main #2128). */
-  def support(clusters: Seq[Seq[EvidenceNode]], filmOf: Seq[EvidenceNode] => Option[Int], scored: EvidenceNode => Seq[Scored],
-              linked: EvidenceNode => Option[Int]): Map[Int, Int] =
+  def support(clusters: Seq[Seq[EvidenceNode]], filmOf: Seq[EvidenceNode] => Option[TmdbId], scored: EvidenceNode => Seq[Scored],
+              linked: EvidenceNode => Option[TmdbId]): Map[TmdbId, Int] =
     clusters.flatMap(cluster => filmOf(cluster) match {
       case Some(film) => cluster.filter(node =>
         scored(node).find(_.candidate.tmdbId == film).exists(facts(node, _, scored(node), linked).nonEmpty)).map(_ => film)
@@ -92,7 +93,7 @@ private[identity] object Corroboration {
 
   /** The one film a node's title names that a fact of its own corroborates — none where its facts corroborate no such
    *  film, or two (they tell the namesakes apart no better than its title). */
-  private def ownlyNamed(node: EvidenceNode, scored: EvidenceNode => Seq[Scored], linked: EvidenceNode => Option[Int]): Option[Int] = {
+  private def ownlyNamed(node: EvidenceNode, scored: EvidenceNode => Seq[Scored], linked: EvidenceNode => Option[TmdbId]): Option[TmdbId] = {
     val all = scored(node)
     all.filter(candidate => candidate.titleNamesIt && facts(node, candidate, all, linked).nonEmpty).map(_.candidate.tmdbId).distinct match {
       case Seq(film) => Some(film)
@@ -149,8 +150,8 @@ private[identity] object Corroboration {
    *  judged right). Neither is a fact of its own against the film enough: a feed's link of another film is often the
    *  operator's wrong pick (DE Cineamo's "Das Piano", "Persona", "Rent"), and TMDB's credits often name another director
    *  than the venue (PL "Tedi i magiczna lampa"). */
-  def refused(cluster: Seq[EvidenceNode], film: Int, scored: EvidenceNode => Seq[Scored], linked: EvidenceNode => Option[Int],
-              edges: Seq[ResolverEdge], support: Map[Int, Int]): Seq[(EvidenceNode, String)] = {
+  def refused(cluster: Seq[EvidenceNode], film: TmdbId, scored: EvidenceNode => Seq[Scored], linked: EvidenceNode => Option[TmdbId],
+              edges: Seq[ResolverEdge], support: Map[TmdbId, Int]): Seq[(EvidenceNode, String)] = {
     val own = cluster.map(node => node -> scored(node).find(_.candidate.tmdbId == film).fold(Seq.empty[String])(facts(node, _, scored(node), linked))).toMap
     // A title vouches only for a node no evidenced namesake shares it with: where the family takes another film its title
     // names as closely (or heads, [[headedBy]]) on more nodes' facts, under any spelling, the title is that film's at least
@@ -164,7 +165,7 @@ private[identity] object Corroboration {
 
   /** Why a node's take of `film` is disputed: an evidenced namesake the family takes on more nodes' own facts that its
    *  title names as closely, heads, or relays bare. */
-  private def namesake(scored: Seq[Scored], film: Int, support: Map[Int, Int]): Option[String] = {
+  private def namesake(scored: Seq[Scored], film: TmdbId, support: Map[TmdbId, Int]): Option[String] = {
     val backing = support.getOrElse(film, 0)
     val own     = scored.find(_.candidate.tmdbId == film)
     lazy val taken  = own.fold(0)(naming)
@@ -180,8 +181,8 @@ private[identity] object Corroboration {
 
   /** The nodes the film is vouched for: those corroborating it, those sharing a title with one undisputed, and those a
    *  [[Vouching]] must-link reaches from them — through a disputed node only by a catalogue id. */
-  private def vouchedNodes(cluster: Seq[EvidenceNode], own: Map[EvidenceNode, Seq[String]], disputed: Map[String, String],
-                           edges: Seq[ResolverEdge]): scala.collection.Set[String] = {
+  private def vouchedNodes(cluster: Seq[EvidenceNode], own: Map[EvidenceNode, Seq[String]], disputed: Map[NodeId, String],
+                           edges: Seq[ResolverEdge]): scala.collection.Set[NodeId] = {
     val ids    = cluster.map(_.id).toSet
     val joined = edges.filter(edge => edge.must && Vouching(edge.reason) && ids(edge.a) && ids(edge.b))
       .flatMap(edge => Seq(edge.a -> (edge.b, edge.reason), edge.b -> (edge.a, edge.reason))).groupMap(_._1)(_._2)

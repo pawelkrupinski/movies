@@ -1,5 +1,7 @@
 package services.sharecards
 
+import models.CardId
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ShareCardTestKit.*
@@ -13,7 +15,7 @@ class ShareCardStampSpec extends AnyFlatSpec with Matchers {
 
   "A stamped card" should "read back the version, publication and ask it was written with" in {
     val store = tempStore()
-    val card  = store.cardPath("film-1")
+    val card  = store.cardPath(CardId("film-1"))
     store.writeAtomically(card, posterJpeg, "v7", published = Some(T0), asked = Some(T0.plusMillis(1234)))
     store.version(card) shouldBe Some("v7")
     store.published(card) shouldBe Some(T0)
@@ -23,14 +25,14 @@ class ShareCardStampSpec extends AnyFlatSpec with Matchers {
 
   it should "leave out what it was not written with" in {
     val store = tempStore()
-    val card  = store.cardPath("film-2")
+    val card  = store.cardPath(CardId("film-2"))
     store.writeAtomically(card, posterJpeg, "v1")
     (store.version(card), store.published(card), store.asked(card)) shouldBe (Some("v1"), None, None)
   }
 
   "A file with no stamp" should "read as none: an absent file, a plain JPEG, another program's comment, no JPEG" in {
     val store = tempStore()
-    val path  = store.cardPath("film-3")
+    val path  = store.cardPath(CardId("film-3"))
     store.version(path) shouldBe None
     Files.write(path, posterJpeg)
     store.version(path) shouldBe None

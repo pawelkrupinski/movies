@@ -1,10 +1,9 @@
 package services.enrichment
 
 
-import clients.HttpTmdbClient
-import models.{MovieRecord, Source, SourceData, Tmdb}
+import models.{MovieRecord, Source, SourceData, Tmdb, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
-import clients.tools.{FailingHttpFetch, FixtureFile, ScriptedByUrlHttpFetch}
+import clients.tools.{FixtureFile, ScriptedByUrlHttpFetch}
 import org.scalatest.matchers.should.Matchers
 import services.movies.{CaffeineMovieCache, InMemoryMovieRepository}
 import services.movies.SingleCountryNormalizer.titleNormalizer
@@ -25,16 +24,16 @@ class RatingPageIdentitySpec extends AnyFlatSpec with Matchers {
 
   private def http(pages: Map[String, String]) = new ScriptedByUrlHttpFetch(url => pages.getOrElse(url, UpstreamNotFound(url)))
 
-  private val tmdb = new HttpTmdbClient(FailingHttpFetch.Unexpected, apiKey = None)
+  private val tmdb = SiteRatingsOf.noTmdb
 
   private def bogaci(rtUrl: Option[String] = None, rt: Option[Int] = None,
                      mcUrl: Option[String] = None, mc: Option[Int] = None) = {
-    val row = MovieRecord(tmdbId = Some(1284186), rottenTomatoesUrl = rtUrl, rottenTomatoes = rt,
+    val row = MovieRecord(tmdbId = Some(TmdbId(1284186)), rottenTomatoesUrl = rtUrl, rottenTomatoes = rt,
       metacriticUrl = mcUrl, metascore = mc,
       data = Map[Source, SourceData](Tmdb -> SourceData(title = Some("Bogaci i martwi"), originalTitle = Some("Sacrifice"),
         releaseYear = Some(2026), director = Seq("Romain Gavras"))))
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Bogaci i martwi", Some(2026), row)),
-      normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+      normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
     (cache, cache.keyOf("Bogaci i martwi", Some(2026)))
   }
 

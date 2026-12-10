@@ -51,7 +51,7 @@ class ScrapeCinemaHandler(
     val chunked    = chunkPlanner.filter(_.scraper(cinemaName).isDefined)
     chunkPlanner.flatMap(_.scraper(cinemaName)).orElse(scrapersByKey.get(cinemaName)) match {
       case None =>
-        // Cinema no longer in the catalogue (deploy changed it) — drop the task.
+        // Cinema no longer in the catalogue (deploy changed it) — drop the task: a policy, nothing to act on.
         logger.warn(s"No scraper for task $key; dropping.")
       // A gone venue is stamped as it skips — an unstamped cinema is what makes the reaper
       // re-enqueue it every tick and jump the queue ahead of healthy ones. Checked before the

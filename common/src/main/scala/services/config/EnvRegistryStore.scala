@@ -33,11 +33,11 @@ object EnvRegistryStore {
    *  the whole slice every config-refresh tick (~30s), which was ~46% of the
    *  worker's change-stream traffic and 100% redundant (every re-insert was
    *  byte-identical to the row it replaced). */
-  final case class ReconcilePlan(deleteIds: Seq[String], upserts: Seq[RegisteredKnob]) {
+  final case class ReconcilePlan(deleteIds: Seq[KnobId], upserts: Seq[RegisteredKnob]) {
     def isNoOp: Boolean = deleteIds.isEmpty && upserts.isEmpty
   }
 
-  private def idOf(k: RegisteredKnob): String = s"${k.app}|${k.key}"
+  private def idOf(k: RegisteredKnob): KnobId = KnobId(s"${k.app}|${k.key}")
 
   def reconcile(current: Seq[RegisteredKnob], desired: Seq[RegisteredKnob]): ReconcilePlan = {
     val cur = current.map(k => idOf(k) -> k).toMap
@@ -77,7 +77,7 @@ class MongoEnvRegistryStore(sharedDb: Option[MongoDatabase]) extends EnvRegistry
       val current = Await.result(c.find(Filters.eq("app", app)).batchSize(tools.MongoReplies.Default).toFuture(), 10.seconds).flatMap(fromDoc)
       val plan    = EnvRegistryStore.reconcile(current, knobs)
       if (plan.deleteIds.nonEmpty)
-        Await.result(c.deleteMany(Filters.in("_id", plan.deleteIds*)).toFuture(), 10.seconds)
+        Await.result(c.deleteMany(Filters.in("_id", plan.deleteIds.map(_.value)*)).toFuture(), 10.seconds)
       plan.upserts.foreach { k =>
         Await.result(
           c.replaceOne(Filters.eq("_id", idOf(k)), toDoc(k), ReplaceOptions().upsert(true)).toFuture(),
@@ -85,11 +85,11 @@ class MongoEnvRegistryStore(sharedDb: Option[MongoDatabase]) extends EnvRegistry
       }
       ()
     }
-    written.failed.foreach(e => logger.warn(s"EnvRegistryStore.publish($app) failed: ${e.getMessage}"))
+    written.failed.foreach(e => logger.error(s"EnvRegistryStore.publish($app) failed: ${e.getMessage}"))
     written.isSuccess
   }
 
-  private def idOf(k: RegisteredKnob): String = s"${k.app}|${k.key}"
+  private def idOf(k: RegisteredKnob): KnobId = KnobId(s"${k.app}|${k.key}")
 
   // A failed read THROWS: answered as no knobs, the admin page listed none and refused every
   // override as an unknown key.
@@ -118,7 +118,7 @@ object MongoEnvRegistryStore {
     for {
       app  <- str(d, "app")
       key  <- str(d, "key")
-      kind <- str(d, "kind").flatMap(s => Try(Env.Kind.valueOf(s)).toOption)
+      kind <- str(d, "kind").flatMap(s => Env.Kind.values.find(_.toString == s))
     } yield RegisteredKnob(app, key, kind, str(d, "default"), str(d, "current"))
 
   private def str(d: Document, key: String): Option[String] =

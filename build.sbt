@@ -313,6 +313,8 @@ lazy val base = (project in file("base"))
       jsoup,                 // TextNormalization's HTML-to-text
       scalatestPlay % Test,
     ),
+    // testkit's one source for a spec's raw threads (testkit builds on base, so base's specs compile the file themselves).
+    Test / unmanagedSources += (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / "tools" / "DedicatedThreads.scala",
   )
   .settings(unitReportSettings, testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "512m"))
@@ -370,6 +372,9 @@ lazy val common = (project in file("common"))
       prometheusCore,
       prometheusText,
       prometheusJvm,
+      // The log-level counter's appender (services.metrics.LogLevelMetrics) is a logback class. Provided: the
+      // worker declares logback itself and the web gets it from Play, so common names the API without shipping a copy.
+      logbackClassic % Provided,
       // common's test config covers ONLY its own specs (models, codecs, Mongo,
       // DaemonExecutors, …) — the shared fakes live in `testkit`, not here, so
       // common's test surface stays lean and self-contained.
@@ -393,16 +398,16 @@ lazy val common = (project in file("common"))
 // are compiled into their test configs as well. A test classpath is never on another module's, so the compilations
 // never meet.
 lazy val sharedTestDoubles = Def.setting(Seq("tools/MutableClock", "tools/ManualScheduler", "tools/SpecThreadPools", "tools/Eventually", "tools/SpecClock",
-  "tools/SpecTimeouts", "tools/Answered", "tools/DedicatedThreads", "tools/costs/CpuMeter", "tools/costs/AllocationMeter", "tools/costs/PerformanceBudget",
+  "tools/SpecTimeouts", "tools/Answered", "tools/DedicatedThreads", "tools/costs/CpuMeter", "tools/costs/AllocationMeter", "tools/costs/HeapMeter", "tools/costs/PerformanceBudget",
   "tools/costs/PerformanceBudgets", "tools/RecordingTickRecorder", "services/movies/SingleCountryNormalizer", "services/IdentityPropertySpec",
   "services/movies/SplitBookingUrlShapes", "services/movies/StoredRowsRepository", "settings/HarnessConfiguration", "settings/HarnessValues",
-  "testsupport/SourceTrees", "tools/Equivalence").map { name =>
+  "testsupport/SourceTrees", "tools/Equivalence", "services/readmodel/BareResolvedMovie", "services/movies/EnrichedFilm", "models/PosteredFilm").map { name =>
   (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / s"$name.scala"
 })
 
 // The identity stores' in-memory fakes and the specs' agreement-stage builder, in testkit beside the rest, compiled into identity's own test config as the
 // time doubles are.
-lazy val identityTestDoubles = Def.setting(Seq("InMemoryIdentityTraceStore", "InMemoryPinStore", "agreement/AgreementStageFixture").map { name =>
+lazy val identityTestDoubles = Def.setting(Seq("InMemoryIdentityTraceStore", "InMemoryPinStore", "StubIdentityLookups", "ModelResolution", "KeptListings", "measures/RootsFilm", "agreement/AgreementStageFixture").map { name =>
   (LocalRootProject / baseDirectory).value / "testkit" / "src" / "main" / "scala" / "services" / "identity" / s"$name.scala"
 })
 
@@ -464,7 +469,7 @@ lazy val identity = (project in file("identity"))
       // ICU's Any-Latin transliteration: the identity measures compare a director credited in
       // another script (TMDB's "毕赣") with a venue's Latin spelling ("Bi Gan"). The JDK has none.
       Dependencies.icu4j,
-      scalatestPlay % Test, scalatestScalaCheck % Test),
+      scalatestPlay % Test, scalatestScalaCheck % Test, Dependencies.jol % Test),
     Test / unmanagedSources ++= sharedTestDoubles.value ++ identityTestDoubles.value,
     // The build's source digest and stamp carry (the identity rules and venue slot versions) and the test-impact selection's reader
     // names, compiled here too so their specs check the very code the build runs.
@@ -472,6 +477,9 @@ lazy val identity = (project in file("identity"))
   )
   .settings(unitReportSettings, testOrderSettings)
   .settings(ForkedTests.settings(Test, heap = "1g"))
+  // The footprint bounds' JOL reads field offsets its "magic" way: the plain one cannot read a hidden class's (a lambda's),
+  // which a corpus's normalizer holds (services.identity.Footprint).
+  .settings(Test / javaOptions += "-Djol.magicFieldOffset=true")
   .settings(UnitClasspathGuard.settings)
   .settings(noApiDocs)
 
@@ -546,6 +554,9 @@ lazy val repochecks = (project in file("repochecks"))
 // Every venue client (`services.cinemas.{pl,uk,us,de,es,roster}`), the catalogues that list them, and the scrape
 // contract the worker drives them through (`services.cinemas.common`). A module of its own so an edit to one scraper
 // recompiles the scrapers, not the rest of the worker. Built on common and identity; the worker depends on it.
+// `CinemaScraper.fetch` has no default ledger, so a production call site that forgets its ledger does not compile; a
+// spec that reads no page outcome imports `services.cinemas.UnreadLedger.unreadLedger` (scrapers' fixtures) itself.
+
 lazy val scrapers = (project in file("scrapers"))
   .dependsOn(common, identity, testkit % "test;fixtures->compile")
   .configs(Fixtures)
@@ -695,6 +706,7 @@ lazy val web = (project in file("web"))
     // Play forks web's Test JVM, which doesn't read .jvmopts: the same pins as every other test JVM (headless, so AWT
     // rendering never steals focus; production's en_US number format) — project/ForkedTests.scala.
     Test / javaOptions ++= ForkedTests.options(Test, heap = "1g").value,
+    ForkedTests.deathWatch(Test),
     // Suites in parallel inside that fork, as every other module's run (ForkedTests.settings): sbt's default for a forked
     // run is one suite at a time, which made web's 198 suites a serial 3.7 min of the `worker` row (CI, 2026-10-27).
     // BOTH keys: sbt's forked run reads `parallelExecution` too, which PlayScala sets false, so with only

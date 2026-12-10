@@ -5,6 +5,7 @@ import clients.tools.FakeHttpFetch
 import models.KinoMDKMyszkow
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.flatspec.AnyFlatSpec
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoMDKMyszkowClient
 
 import java.time.LocalDateTime

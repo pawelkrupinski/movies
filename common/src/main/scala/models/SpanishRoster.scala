@@ -22,7 +22,7 @@ object SpanishRoster {
       // Qualified with the PROVINCE, as they were when a page was one, so a re-cluster
       // never changes a venue's wire key.
       val venues = cinemas.map { case (disp, pill, theaterId, ocineServer) =>
-        val opening = Opening.generated(SpanishRosterData.seasonal(disp), SeasonWindow.Spain)
+        val opening = Opening.generated(Option.when(SpanishRosterData.seasonal(disp))(SeasonWindow.Spain))
         (new SpanishCinema(GeneratedRoster.wireName(claimedElsewhere, disp, s"$disp $province"), pill, opening),
          theaterId, ocineServer)
       }
@@ -37,8 +37,8 @@ object SpanishRoster {
 
   /** Each SensaCine-listed venue's `theaterId`. The Ocine venues SensaCine does
    *  not list (`data/spain/ocine.json`'s `unlisted`) have none, and are absent. */
-  val theaterIdByCinema: Map[Cinema, String] =
-    built.venues.collect { case (c, Some(theaterId), _) => (c: Cinema) -> theaterId }.toMap
+  val theaterIdByCinema: Map[Cinema, WebediaTheaterId] =
+    built.venues.collect { case (c, Some(theaterId), _) => (c: Cinema) -> WebediaTheaterId(theaterId) }.toMap
 
   /** Each Ocine venue's ticketing-server slug (`tickets.ocine<slug>.es`), the
    *  scrape primary for every venue named here — SensaCine carries no programme

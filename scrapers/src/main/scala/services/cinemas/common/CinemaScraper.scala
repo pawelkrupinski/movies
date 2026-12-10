@@ -31,7 +31,7 @@ import models.{Cinema, CinemaMovie}
  */
 trait CinemaScraper {
   def cinema: Cinema
-  def fetch()(using ledger: ListingLedger = ListingLedger.Unread): Seq[CinemaMovie]
+  def fetch()(using ledger: ListingLedger): Seq[CinemaMovie]
   def scrapeHosts: Set[String]
 
   /** How many times the production wrapper (`RetryingCinemaScraper`) attempts
@@ -121,7 +121,7 @@ trait CinemaScraper {
    *  `sourceId`, Cinema City's externalCode, Multikino's cinema id — for the
    *  online roster audit to look the venue up in that list. `None` for a venue
    *  no chain lists. */
-  def chainVenueId: Option[String] = None
+  def chainVenueId: Option[ChainVenueId] = None
 
   /** One scrape as `CinemaScrapeRunner` records it: [[fetch]]'s listing, and whether a
    *  FALLBACK served it rather than this venue's own source. Always its own for every

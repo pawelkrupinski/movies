@@ -16,7 +16,7 @@ object ProjectionIndexing {
   def index(listings: Seq[ProjectedListing], resolution: Resolution, stored: Seq[StoredMovieRecord], counters: FilmIdCounters,
             normalizer: TitleNormalizer)(using LatestTitleYear): ProjectionIndex = {
     val byKey      = oneByKey(listings)
-    val storedById = stored.map(r => r.id.value -> r).toMap
+    val storedById = stored.map(r => r.id -> r).toMap
 
     // The stored films as listing sets, numbered.
     val (previousOf, listingsOf) = StoredFilmListings.of(byKey, stored, normalizer)

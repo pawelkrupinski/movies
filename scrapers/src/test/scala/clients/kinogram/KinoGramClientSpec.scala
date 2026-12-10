@@ -4,15 +4,15 @@ import org.scalatest.matchers.should.Matchers
 import clients.tools.FakeHttpFetch
 import org.scalatest.flatspec.AnyFlatSpec
 import models.{KinoGram, Showtime}
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoGramClient
 
 import java.time.LocalDateTime
 
-class KinoGramClientSpec extends AnyFlatSpec with Matchers {
+class KinoGramClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new KinoGramClient(new FakeHttpFetch("kinogram"))
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   "KinoGramClient.fetch" should "return 14 films and 84 showtimes from the GraphQL API" in {
     results.size shouldBe 14

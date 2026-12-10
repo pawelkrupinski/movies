@@ -34,4 +34,10 @@ class AlongsideSpec extends AnyFlatSpec with Matchers {
     val sweep = Alongside.start("sweep")(throw new IllegalStateException("sweep failed"))
     the[IllegalStateException] thrownBy sweep.join() should have message "sweep failed"
   }
+
+  it should "end the join when the work was interrupted, instead of waiting for it" in {
+    val sweep = Alongside.start("sweep")(throw new InterruptedException("stopped"))
+    val ended = the[java.util.concurrent.ExecutionException] thrownBy sweep.join(SpecTimeouts.Io)
+    ended.getCause shouldBe an[InterruptedException]
+  }
 }

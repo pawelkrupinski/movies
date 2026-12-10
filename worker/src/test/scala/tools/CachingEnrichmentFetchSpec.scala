@@ -223,8 +223,7 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers {
   it should "put only one live call on the wire when several passes miss at once" in {
     val calls   = new java.util.concurrent.atomic.AtomicInteger(0)
     val cache   = new EnrichmentCache(new InMemoryEnrichmentCacheStore(), _root_.tools.SpecStopwatch.Frozen)
-    // A raw thread: the case races or blocks this thread against the test's own, and needs its handle (join, state, interrupt).
-    lazy val threads: Seq[Thread] = (1 to 4).map(_ => Thread.ofPlatform().unstarted(() => {
+    lazy val threads: Seq[Thread] = (1 to 4).map(_ => DedicatedThreads.unstarted(() => {
       new CachingEnrichmentFetch(cache, slowDelegate).get("https://example.test/contended")
       ()
     }))
@@ -404,6 +403,14 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers {
     delegate.calls shouldBe 1
   }
 
+  /** A recording run over an empty store, its one page answering `answer`. */
+  private def recordingOf(answer: () => String): (InMemoryEnrichmentCacheStore, CachingEnrichmentFetch) = {
+    val store = new InMemoryEnrichmentCacheStore()
+    (store, new CachingEnrichmentFetch(
+      new EnrichmentCache(store, _root_.tools.SpecStopwatch.Frozen, persistSuccesses = false, transients = EnrichmentCache.Transients.Recorded),
+      new ScriptedHttpFetch(Map("https://example.test/t" -> answer))))
+  }
+
   // A HERMETIC replay can only answer what the recording wrote down, and a transient
   // failure left unwritten is a request the replay has no answer for: measured on Poland's
   // and the UK's samples, every gap a hermetic replay of the published tree hit was one of
@@ -411,10 +418,7 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers {
   // down — and still asks them again next time, exactly as if it had not.
   transientCases.foreach { case (label, boom) =>
     it should s"write a $label failure down for a hermetic replay, but ask it again on the next recording" in {
-      val store = new InMemoryEnrichmentCacheStore()
-      val recording = new CachingEnrichmentFetch(
-        new EnrichmentCache(store, _root_.tools.SpecStopwatch.Frozen, persistSuccesses = false, transients = EnrichmentCache.Transients.Recorded),
-        new ScriptedHttpFetch(Map("https://example.test/t" -> boom)))
+      val (store, recording) = recordingOf(boom)
       the [Exception] thrownBy recording.get("https://example.test/t")
       withClue("recorded for the hermetic replay: ") { store.writes shouldBe 1 }
 
@@ -426,10 +430,7 @@ class CachingEnrichmentFetchSpec extends AnyFlatSpec with Matchers {
     }
 
     it should s"replay a recorded $label failure in a hermetic run without asking" in {
-      val store = new InMemoryEnrichmentCacheStore()
-      val recording = new CachingEnrichmentFetch(
-        new EnrichmentCache(store, _root_.tools.SpecStopwatch.Frozen, persistSuccesses = false, transients = EnrichmentCache.Transients.Recorded),
-        new ScriptedHttpFetch(Map("https://example.test/t" -> boom)))
+      val (store, recording) = recordingOf(boom)
       val original = the [Exception] thrownBy recording.get("https://example.test/t")
 
       val hermetic = new EnrichmentCache(store, _root_.tools.SpecStopwatch.Frozen, persistSuccesses = false, transients = EnrichmentCache.Transients.Replayed)

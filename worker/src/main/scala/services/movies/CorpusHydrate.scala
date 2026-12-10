@@ -2,9 +2,8 @@ package services.movies
 
 import scala.concurrent.duration.FiniteDuration
 
-import models.MovieRecordMerge
 import models.{CacheKey, FilmId, StoredMovieRecord}
-import models.{MovieRecord, ShowtimesDigest}
+import models.MovieRecord
 import services.evidence.LatestTitleYear
 import settings.{BootHydrateMaxAttempts, BootHydrateRetryInterval}
 import tools.TickRun
@@ -24,7 +23,7 @@ private[movies] final class CorpusHydrate(
   sleep:                  FiniteDuration => Unit,
   logger:                 play.api.Logger
 ) {
-  import corpus.{asHeld, evict, held as get, idOf, keyOf, repository, store, touch, writeFence}
+  import corpus.{asHeld, evict, holdsLeanEqual, idOf, keyOf, store, touch, writeFence}
 
   // Set once a rehydrate's corpus read has been answered whole — an empty corpus included — and
   // never cleared: from then on a failed read only leaves the cache a little stale. Initialised
@@ -32,7 +31,7 @@ private[movies] final class CorpusHydrate(
   private val wholeCorpusRead = new java.util.concurrent.atomic.AtomicBoolean(false)
   def hydrated: Boolean = wholeCorpusRead.get
 
-  // Hydrate from Mongo on construction (the cache calls this, through its mirror, from its constructor).
+  // Hydrate from Mongo at boot (the cache's `bootHydrated`, which its root calls as it builds it, calls this through its mirror).
   // Synchronous: Wiring builds the cache during `start()`, so the first HTTP request only lands after the initial
   // findAll has completed. Pages render against a fully-populated cache; no
   // first-request flicker, no scrape-vs-hydrate race.
@@ -55,7 +54,7 @@ private[movies] final class CorpusHydrate(
     while (CorpusHydrate.readAgain(read, attempt, bootHydrateMaxAttempts.value)) {
       bootReaders.foreach(_.bootReadEnded(BootReadEnd.Retrying))
       attempt += 1
-      sleep(bootHydrateRetry.value) // an interrupt (shutdown mid-boot) ends the construction
+      sleep(bootHydrateRetry.value) // an interrupt (shutdown mid-boot) ends the boot hydrate
       read = rehydrateFrom(offer).getOrElse(0)
     }
     bootReaders.foreach(_.bootReadEnded(CorpusHydrate.bootEnd(read)))
@@ -155,8 +154,8 @@ private[movies] final class CorpusHydrate(
       // Several documents under one key are the same film twice; the lowest id is the
       // survivor, deterministically, and the others are reconciled later.
       val survivor = held.ids.minBy(_.value)
-      writeFence.ifUndisturbed(survivor.value, marks.of(survivor.value)) {
-        if (!get(k).exists(ShowtimesDigest.leanEqual(_, held.record))) changed += 1
+      writeFence.ifUndisturbed(survivor, marks.of(survivor)) {
+        if (!holdsLeanEqual(k, held.record)) changed += 1
         store(k, held.record, survivor)
       }
     }
@@ -168,7 +167,7 @@ private[movies] final class CorpusHydrate(
    *  because it is NEWER, not gone. */
   private def evictGone(byKey: java.util.LinkedHashMap[CacheKey, CorpusHydrate.HydratedRows], marks: FilmWriteFence.Marks): Int = {
     corpus.heldKeys.filterNot(byKey.containsKey).count { k =>
-      idOf(k).fold { evict(k); true }(id => writeFence.ifUndisturbed(id.value, marks.of(id.value))(evict(k)))
+      idOf(k).fold { evict(k); true }(id => writeFence.ifUndisturbed(id, marks.of(id))(evict(k)))
     }
   }
 
@@ -201,7 +200,7 @@ private[movies] final class CorpusHydrate(
       : (java.util.LinkedHashMap[CacheKey, CorpusHydrate.HydratedRows], Int, tools.ScanOutcome) = {
     val byKey = new java.util.LinkedHashMap[CacheKey, CorpusHydrate.HydratedRows]()
     var rows  = 0
-    val scan  = repository.foreachPage { page =>
+    val scan  = corpus.reader.foreachPage { page =>
       page.foreach { row =>
         val held = CorpusHydrate.HydratedRows(row.id, asHeld(row.record))
         byKey.merge(keyOf(row), held, (first, next) => first.and(next.ids))
@@ -224,10 +223,10 @@ private[movies] final class CorpusHydrate(
   private def unionCollided(collided: Seq[(CacheKey, Seq[FilmId])])(using LatestTitleYear): Option[Seq[(CacheKey, MovieRecord)]] = {
     // ONE batched read of every collided document, then each key's slice of it.
     val allIds = collided.flatMap(_._2)
-    val read   = allIds.zip(repository.findManyChecked(allIds)).toMap
+    val read   = allIds.zip(corpus.reader.findManyChecked(allIds)).toMap
     collided.foldLeft(Option(Vector.empty[(CacheKey, MovieRecord)])) { case (acc, (key, ids)) =>
       acc.flatMap { done =>
-        CorpusHydrate.unionOf(ids.map(read)).map(_.fold(done)(whole => done :+ (key -> asHeld(whole))))
+        CollidedDocuments.unionOf(ids.map(read)).map(_.fold(done)(whole => done :+ (key -> asHeld(whole))))
       }
     }
   }
@@ -245,17 +244,6 @@ private[movies] object CorpusHydrate {
     import scala.jdk.CollectionConverters.*
     byKey.asScala.collect { case (key, held) if held.ids.sizeIs > 1 => key -> held.ids }.toSeq
   }
-
-  /** The union of one collided key's documents `reads` again, or None when one of them could not be read (a union of what
-   *  could be read would drop the rest's showtimes); Some(None) when none is left, a document deleted since the scan
-   *  being no longer part of the film. */
-  def unionOf(reads: Seq[tools.ReadOutcome[StoredMovieRecord]]): Option[Option[MovieRecord]] =
-    Option.when(reads.forall(read => read.answered.isDefined || read.isInstanceOf[tools.ReadOutcome.Absent])) {
-      reads.flatMap(_.answered).map(_.record) match {
-        case Seq() => None
-        case whole => Some(MovieRecordMerge.unionAll(whole))
-      }
-    }
 
   /** The documents a rehydrate read under one key, and the record the cache keeps for them: the
    *  first document's, until the documents' union replaces it (see `rehydrateFrom`). */

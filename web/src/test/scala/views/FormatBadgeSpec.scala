@@ -37,6 +37,11 @@ class FormatBadgeSpec extends AnyFlatSpec with Matchers {
 
   private val baseTime = LocalDateTime.of(2026, 5, 13, 18, 0)
 
+  /** Two showtimes at one film's venue, two hours apart in Sala 1 and Sala 2, listed with these formats. */
+  private def twoSlots(first: List[String], second: List[String]): Seq[Showtime] = Seq(
+    Showtime(baseTime,              Some("https://example.com/a"), Some("Sala 1"), first),
+    Showtime(baseTime.plusHours(2), Some("https://example.com/b"), Some("Sala 2"), second))
+
   "_filmCards" should "render multi-token format with a space separator (not slash)" in {
     val showtimes = Seq(
       Showtime(baseTime,             Some("https://example.com/a"), Some("Sala 1"), List("2D", "NAP", "ATMOS")),
@@ -61,10 +66,7 @@ class FormatBadgeSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "render no badge when every showtime shares the same single token" in {
-    val showtimes = Seq(
-      Showtime(baseTime,              Some("https://example.com/a"), Some("Sala 1"), List("2D")),
-      Showtime(baseTime.plusHours(2), Some("https://example.com/b"), Some("Sala 2"), List("2D")),
-    )
+    val showtimes = twoSlots(List("2D"), List("2D"))
     val html = views.html._filmCards(Seq(schedule(showtimes))).body
     html should not include "badge-fmt"
   }
@@ -78,10 +80,7 @@ class FormatBadgeSpec extends AnyFlatSpec with Matchers {
   // cinema or between two.
 
   it should "drop a version token the whole card shares, like any other common token" in {
-    val showtimes = Seq(
-      Showtime(baseTime,              Some("https://example.com/a"), Some("Sala 1"), List("2D", "DUB")),
-      Showtime(baseTime.plusHours(2), Some("https://example.com/b"), Some("Sala 2"), List("2D", "DUB")),
-    )
+    val showtimes = twoSlots(List("2D", "DUB"), List("2D", "DUB"))
     val html = views.html._filmCards(Seq(schedule(showtimes))).body
     // Nothing separates the two slots, so neither carries a badge at all.
     html should not include "badge-fmt"
@@ -90,19 +89,13 @@ class FormatBadgeSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "drop the country's own voice-over token too when it is shared" in {
-    val showtimes = Seq(
-      Showtime(baseTime,              Some("https://example.com/a"), Some("Sala 1"), List("2D", "LEK")),
-      Showtime(baseTime.plusHours(2), Some("https://example.com/b"), Some("Sala 2"), List("2D", "LEK")),
-    )
+    val showtimes = twoSlots(List("2D", "LEK"), List("2D", "LEK"))
     val html = views.html._filmCards(Seq(schedule(showtimes))).body
     html should not include "badge-fmt"
   }
 
   it should "keep a version that differs between slots on each pill" in {
-    val showtimes = Seq(
-      Showtime(baseTime,              Some("https://example.com/a"), Some("Sala 1"), List("2D", "NAP")),
-      Showtime(baseTime.plusHours(2), Some("https://example.com/b"), Some("Sala 2"), List("2D", "DUB")),
-    )
+    val showtimes = twoSlots(List("2D", "NAP"), List("2D", "DUB"))
     val html = views.html._filmCards(Seq(schedule(showtimes))).body
     html should include ("""<span class="badge-fmt">NAP</span>""")
     html should include ("""<span class="badge-fmt">DUB</span>""")
@@ -112,10 +105,7 @@ class FormatBadgeSpec extends AnyFlatSpec with Matchers {
     // Multikino screens it only dubbed, Helios only subtitled. Each cinema on
     // its own says nothing; the card is exactly what a visitor is choosing
     // between, so every pill keeps its version.
-    val dubbed = Seq(
-      Showtime(baseTime,              Some("https://example.com/a"), Some("Sala 1"), List("2D", "DUB")),
-      Showtime(baseTime.plusHours(2), Some("https://example.com/b"), Some("Sala 2"), List("2D", "DUB")),
-    )
+    val dubbed = twoSlots(List("2D", "DUB"), List("2D", "DUB"))
     val subtitled = Seq(
       Showtime(baseTime.plusHours(1), Some("https://example.com/c"), Some("Sala 3"), List("2D", "NAP")),
       Showtime(baseTime.plusHours(3), Some("https://example.com/d"), Some("Sala 4"), List("2D", "NAP")),
@@ -128,10 +118,7 @@ class FormatBadgeSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "still drop a screen format the whole card shares" in {
-    val showtimes = Seq(
-      Showtime(baseTime,              Some("https://example.com/a"), Some("Sala 1"), List("IMAX", "NAP")),
-      Showtime(baseTime.plusHours(2), Some("https://example.com/b"), Some("Sala 2"), List("IMAX", "3D", "NAP")),
-    )
+    val showtimes = twoSlots(List("IMAX", "NAP"), List("IMAX", "3D", "NAP"))
     val html = views.html._filmCards(Seq(schedule(showtimes))).body
     // IMAX and NAP are on both slots; only the 3D that separates them is said.
     html should include ("""<span class="badge-fmt">3D</span>""")
@@ -142,10 +129,7 @@ class FormatBadgeSpec extends AnyFlatSpec with Matchers {
   // ── data-format attribute (drives the navbar format filter JS) ────────────
 
   it should "carry the full unstripped format list on each badge's data-format attribute" in {
-    val showtimes = Seq(
-      Showtime(baseTime,              Some("https://example.com/a"), Some("Sala 1"), List("IMAX", "2D", "NAP")),
-      Showtime(baseTime.plusHours(2), Some("https://example.com/b"), Some("Sala 2"), List("3D", "DUB")),
-    )
+    val showtimes = twoSlots(List("IMAX", "2D", "NAP"), List("3D", "DUB"))
     val html = views.html._filmCards(Seq(schedule(showtimes))).body
     html should include ("""data-format="IMAX 2D NAP"""")
     html should include ("""data-format="3D DUB"""")
@@ -158,10 +142,7 @@ class FormatBadgeSpec extends AnyFlatSpec with Matchers {
     // `(badge.dataset.format || '')` and the navbar filter selects on `.badge-time`,
     // not on `[data-format]` -- so the empty spelling bought nothing. This mirrors
     // `data-room` on the same element, which has always been omitted when absent.
-    val showtimes = Seq(
-      Showtime(baseTime,              Some("https://example.com/a"), Some("Sala 1"), Nil),
-      Showtime(baseTime.plusHours(2), Some("https://example.com/b"), Some("Sala 2"), List("2D")),
-    )
+    val showtimes = twoSlots(Nil, List("2D"))
     val html = views.html._filmCards(Seq(schedule(showtimes))).body
     html should not include ("""data-format=""""")
     html should include ("""data-format="2D"""")

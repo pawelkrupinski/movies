@@ -16,6 +16,9 @@ import tools.HttpFetch
  *
  * flicks.co.uk, these venues' only source until now, is retired. A failure throws, the scrape fails and the venue keeps its
  * last listing.
+ *
+ * Veezi writes its days in the language the request prefers, and the worker's fetch prefers Polish: each page is asked for in
+ * British English (`Accept-Language`), the language its parser reads ("Sunday 20, December", 24-hour times).
  */
 class VeeziSessionsClient(
   source:     HttpFetch,
@@ -34,21 +37,23 @@ class VeeziSessionsClient(
 
   protected def films(today: LocalDate): Seq[CinemaMovie] =
     VeeziSessionsClient.merged(tokens.flatMap { token =>
-      val html = page(sessionsPath(token))
+      val html = page(sessionsPath(token), VeeziSessionsClient.InEnglish)
       VeeziSessionsParser.films(html, base, cinema, today, Option.when(tokens.size > 1)(VeeziSessionsParser.siteName(html)).flatten)
     })
 }
 
 object VeeziSessionsClient {
 
+  /** The language every sessions page is asked in: the one [[VeeziSessionsParser]] reads. */
+  private val InEnglish = Map("Accept-Language" -> "en-GB,en;q=0.9")
+
   /** One listing a title, the sessions of every site it shows on in time order; the first site's facts, a later site's filling what it lacks. */
   def merged(films: Seq[CinemaMovie]): Seq[CinemaMovie] =
-    films.groupBy(_.movie.title).values.toSeq.map { same =>
-      val first = same.head
-      first.copy(
+    films.groupBy(_.movie.title).values.toSeq.flatMap { same =>
+      same.headOption.map(_.copy(
         posterUrl = same.flatMap(_.posterUrl).headOption,
         synopsis  = same.flatMap(_.synopsis).headOption,
         ageRating = same.flatMap(_.ageRating).headOption,
-        showtimes = same.flatMap(_.showtimes).distinct.sortBy(_.dateTime))
-    }.sortBy(_.showtimes.head.dateTime)
+        showtimes = same.flatMap(_.showtimes).distinct.sortBy(_.dateTime)))
+    }.sortBy(_.showtimes.headOption.map(_.dateTime))
 }

@@ -1,7 +1,6 @@
 package settings
 
 import scala.concurrent.duration.*
-import scala.util.Try
 
 import org.mongodb.scala.MongoClientSettings
 
@@ -59,7 +58,7 @@ object MongoMirror {
    *  guarded so a malformed URI flows through to
    *  `MongoConnection`'s own required/optional handling instead of throwing here. */
   def databaseFromUri(uri: String, fallback: => String): String =
-    Try(Option(new com.mongodb.ConnectionString(uri).getDatabase)).toOption.flatten
+    (try Option(new com.mongodb.ConnectionString(uri).getDatabase) catch { case _: IllegalArgumentException => None })
       .filter(_.nonEmpty)
       .getOrElse(fallback)
 }

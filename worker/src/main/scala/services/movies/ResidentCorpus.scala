@@ -96,7 +96,7 @@ private[movies] final class ResidentCorpus(
       val film = Option(held).map(storedAt(key, _))
       // A listener that throws must not fail the write it is told of: the row is already held.
       to.forEach(listener => try listener(key, film) catch {
-        case scala.util.control.NonFatal(e) => logger.warn(s"MovieCache: a resident listener failed on '${key.cleanTitle}': ${e.getMessage}")
+        case scala.util.control.NonFatal(e) => logger.error(s"MovieCache: a resident listener failed on '${key.cleanTitle}': ${e.getMessage}")
       })
       held
     }); () }
@@ -117,7 +117,7 @@ private[movies] final class ResidentCorpus(
    *  watching for is the SHAPE, a count that tracks the corpus rather than climbing
    *  past it. */
   def occupancy: tools.CacheOccupancy =
-    tools.CacheOccupancy.of(positive, weighted = false)
+    tools.CacheOccupancy.of(positive)
 
   // Read from the injected clock, like every other stamp this cache takes — strictly monotonic, so a
   // put in the same instant as the last one still moves it.

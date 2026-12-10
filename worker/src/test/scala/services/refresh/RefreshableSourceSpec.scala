@@ -1,12 +1,12 @@
 package services.refresh
 
-import models.CacheKey
+import models.{CacheKey, TmdbId}
 
 import models.MovieRecord
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.enrichment.CacheRefresher
-import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, MovieCache}
+import services.movies.{CaffeineMovieCache, HydratedMovieCache, InMemoryMovieRepository, MovieCache}
 import services.titles.TitleNormalizer
 import services.resolution.ResolutionCache
 import services.tasks.{BulkRefreshResult, HandlerOutcome, InMemoryBulkTaskResultStore, RefreshableSource, RefreshableSources, Task}
@@ -77,7 +77,7 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
   /** A rating source whose every refresh moves its row's badge, recording each row it was asked. */
   private final class Refresher(rows: MovieCache, cadence: mutable.Buffer[(String, Option[Int], Option[String])] = mutable.Buffer.empty,
                                 failing: Set[String] = Set.empty)
-      extends CacheRefresher(rows, (key, tmdbId, value) => cadence += ((key.cleanTitle, tmdbId, value))) {
+      extends CacheRefresher(rows, (key, tmdbId, value) => cadence += ((key.cleanTitle, tmdbId.map(_.value), value))) {
     val refreshed = mutable.Buffer.empty[String]
     protected def sourceName: String = "RT"
     protected def refreshOne(key: CacheKey): Option[String] = {
@@ -93,11 +93,13 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
     override def forget(cleanTitle: String): Unit = forgotten += cleanTitle
   }
 
+  private val oczyGhany = ("Oczy Ghany", Some(2025), MovieRecord(tmdbId = Some(TmdbId(1525208))))
+  private val zar       = ("Żar", Some(2025), MovieRecord(tmdbId = Some(TmdbId(1658185))))
+
   "a rating source" should "forget the links of the named films' rows and refresh exactly those rows" in {
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(
-      ("Oczy Ghany", Some(2025), MovieRecord(tmdbId = Some(1525208))),
-      ("Żar", Some(2025), MovieRecord(tmdbId = Some(1658185))),
-      ("Lalka", Some(2026), MovieRecord(tmdbId = Some(42)))), normalizer = normalizer), normalizer = normalizer, clock = tools.SpecClock.Pinned)
+    val cache = HydratedMovieCache.holding(
+      oczyGhany, zar,
+      ("Lalka", Some(2026), MovieRecord(tmdbId = Some(TmdbId(42)))))
     val (refresher, links) = (new Refresher(cache), new Links)
     val result = new RatingRefreshSource("rt", refresher, cache, links).refresh(Seq("1525208", "1658185", "999"))
     // the rows as the cache keys them: the two films', never Lalka's
@@ -111,8 +113,7 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
   // a move it made unreported was the gap a later per-row refresh mis-reads as a fresh change (CacheRefresher's
   // recordBulkChange, which the full-corpus walk reports through for the same reason).
   it should "tell the adaptive cadence of each badge it moved, under the row's TMDB id" in {
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(
-      ("Żar", Some(2025), MovieRecord(tmdbId = Some(1658185)))), normalizer = normalizer), normalizer = normalizer, clock = tools.SpecClock.Pinned)
+    val cache = HydratedMovieCache.holding(zar)
     val cadence = mutable.Buffer.empty[(String, Option[Int], Option[String])]
     new RatingRefreshSource("rt", new Refresher(cache, cadence), cache, new Links).refresh(Seq("1658185"))
     cadence.map { case (title, tmdbId, value) => (title.toLowerCase(java.util.Locale.ROOT), tmdbId, value) } shouldBe
@@ -122,9 +123,7 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
   // One row's failure ended the task: the rows after it went unasked, the ratings already moved went unreported, and the
   // queue's retry forgot and fetched every row again.
   it should "count a row whose refresh throws as failed and refresh the rest" in {
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(
-      ("Oczy Ghany", Some(2025), MovieRecord(tmdbId = Some(1525208))),
-      ("Żar", Some(2025), MovieRecord(tmdbId = Some(1658185)))), normalizer = normalizer), normalizer = normalizer, clock = tools.SpecClock.Pinned)
+    val cache = HydratedMovieCache.holding(oczyGhany, zar)
     val refresher = new Refresher(cache, failing = Set("oczyghany"))
     val result    = new RatingRefreshSource("rt", refresher, cache, new Links).refresh(Seq("1525208", "1658185"))
     refresher.refreshed.map(_.toLowerCase(java.util.Locale.ROOT)).sorted shouldBe Seq("oczyghany", "zar")
@@ -138,13 +137,21 @@ class RefreshableSourceSpec extends AnyFlatSpec with Matchers {
   it should "derive a URL-keyed source's link again for a row that already holds one, as the full-corpus walk does" in {
     val stored = "https://www.rottentomatoes.com/m/the_odyssey"
     val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(
-      ("The Odyssey", Some(2026), MovieRecord(tmdbId = Some(1368337), rottenTomatoesUrl = Some(stored)))), normalizer = normalizer),
-      normalizer = normalizer, clock = tools.SpecClock.Pinned)
+      ("The Odyssey", Some(2026), MovieRecord(tmdbId = Some(TmdbId(1368337)), rottenTomatoesUrl = Some(stored)))), normalizer = normalizer),
+      normalizer = normalizer, clock = tools.SpecClock.Pinned).bootHydrated()
     val asked = mutable.Set.empty[String]
     val rt = services.enrichment.SiteRatingsOf.rottenTomatoes(cache, new clients.HttpTmdbClient(clients.tools.FailingHttpFetch.Unexpected, apiKey = None),
       new services.enrichment.RottenTomatoesClient(http = new clients.tools.ScriptedByUrlHttpFetch(url => { asked += url; tools.UpstreamNotFound(url) })))
     new RatingRefreshSource("rt", rt, cache, new Links).refresh(Seq("1368337"))
     asked should contain("https://www.rottentomatoes.com/m/theodyssey")   // the link derived again
     asked should contain(stored)                                           // and the score still read off the row's URL
+  }
+
+  it should "report the rows walked, the ratings moved, the failures and the films no row holds" in {
+    val result = BulkRefreshResult.counts(walked = 2, changed = 1, discovered = 0, failed = 1, message = "")
+    val report = RatingRefreshSource.report(Set(TmdbId(1), TmdbId(2), TmdbId(999), TmdbId(7)), held = Set(TmdbId(1), TmdbId(2), TmdbId(3)), rows = 2, result)
+    (report.walked, report.changed, report.failed) shouldBe (Some(2), Some(1), Some(1))
+    report.message shouldBe "2 rows of 4 films refreshed, 1 ratings moved, 1 failed; no row holds 7,999"
+    RatingRefreshSource.report(Set(TmdbId(1)), Set(TmdbId(1)), 1, BulkRefreshResult.counts(1, 0, 0, 0, "")).message shouldBe "1 rows of 1 films refreshed, 0 ratings moved"
   }
 }

@@ -1,7 +1,7 @@
 package services.identity.measures
 
-import models.ListingKey
-import services.identity.vocabulary.{CandidateQuery, Question, ResolverEdge}
+import models.{ListingKey, TmdbId}
+import services.identity.vocabulary.{CandidateQuery, Question, ResolverEdge, RuleId}
 
 /**
  * The resolver's verdict on one CLUSTER (`IdentityResolver`): which listings are one film, which
@@ -33,7 +33,7 @@ import services.identity.vocabulary.{CandidateQuery, Question, ResolverEdge}
  *    title ([[NonFilmEvents.filmTitled]]: "Skid Row Marathon", 2017): films, not the night their title reads
  *    as -- what the agreement stage reads of them, the model's own answers, never a search of its own.
  */
-final case class ResolverDecision(members: Seq[ListingKey], film: Option[Int], confidence: Double,
+final case class ResolverDecision(members: Seq[ListingKey], film: Option[TmdbId], confidence: Double,
                                   basis: ResolverDecision.Basis, explanation: Seq[String],
                                   contradictions: Seq[String] = Nil, fallback: Option[ResolverDecision.Fallback] = None,
                                   leaning: Option[ResolverDecision.Leaning] = None,
@@ -45,6 +45,8 @@ final case class ResolverDecision(members: Seq[ListingKey], film: Option[Int], c
   def withTraceKept: ResolverDecision = copy()(DecisionTrace.kept(this))
 
   lazy val listings: Set[ListingKey] = members.toSet
+  /** The first member: a decision decides at least one listing, and it is the one decisions are filed and ordered by. */
+  def firstMember: ListingKey = members.headOption.getOrElse(throw new IllegalStateException("a resolver decision decides at least one listing"))
   /** The rule the first member whose node accepted the film alone accepted it by ([[DecidedBy]]'s fallback for a listing
    *  whose own node accepted none): the same for every member, so worked out once a decision, not once a listing — asked
    *  per listing it walked the members each time, 3% of a US order row's CPU (JFR, run 41302893834). */
@@ -55,7 +57,7 @@ final case class ResolverDecision(members: Seq[ListingKey], film: Option[Int], c
     if (awaits.nonEmpty) TakeOutcome.Pending(awaits)
     else film.map(id => TakeOutcome.Taken(s"tmdb:$id")).orElse(fallback.map(f => TakeOutcome.Taken(s"${f.source}:${f.id}")))
       .getOrElse(TakeOutcome.NoFilm(basis))
-  def tmdbId: Option[Int]            = film
+  def tmdbId: Option[TmdbId]            = film
   /** The verdict in one line, as every screen and script names it: its film (for a no-match, the fallback's `source:id`
    *  it takes, if any), its confidence and its basis. */
   def headline: String =
@@ -125,7 +127,7 @@ object ResolverDecision {
    *  year as the source files them — what a link to a page keyed by both (Filmweb's) is built of. */
   final case class Fallback(source: String, id: String, probability: Double, title: Option[String] = None, year: Option[Int] = None)
   /** The film a no-match leans to, and IMDb's title number for it ([[Film.imdbNumber]]). */
-  final case class Leaning(film: Int, imdbNumber: Int)
+  final case class Leaning(film: TmdbId, imdbNumber: Int)
 }
 
 /** A resolve's result over a listing set. `violations` counts cannot-linked pairs inside one
@@ -136,7 +138,7 @@ object ResolverDecision {
 final case class Resolution(decisions: Seq[ResolverDecision], nodes: Int, familyOf: Map[ListingKey, Int],
                             edges: Seq[ResolverEdge], queries: Seq[CandidateQuery], filmLookups: Int,
                             unknownQueries: Int, unknownDetails: Int, unknownFilms: Int, violations: Int,
-                            films: Map[Int, Film],
+                            films: Map[TmdbId, Film],
                             /** How many listings — nodes alone, clusters pooled — the families scored
                              *  against their pools: the resolve's dominant cost. 0 where no family scored. */
                             scorings: Int = 0,
@@ -146,7 +148,7 @@ final case class Resolution(decisions: Seq[ResolverDecision], nodes: Int, family
                             /** Each listing of a facts-free cluster whose title family backs two films or more by its
                              *  siblings' own statements, with those films and their venues ([[ClusterVoting.ownBacked]]):
                              *  what the population report counts as a contested bare listing. No take reads it. */
-                            contested: Map[ListingKey, Map[Int, Set[String]]] = Map.empty) {
+                            contested: Map[ListingKey, Map[TmdbId, Set[String]]] = Map.empty) {
   def families: Int = familyOf.values.toSet.size
   /** The partition over listing keys — what the order-independence properties compare. */
   lazy val partition: Set[Set[ListingKey]] = decisions.map(_.listings).toSet
@@ -156,7 +158,7 @@ final case class Resolution(decisions: Seq[ResolverDecision], nodes: Int, family
 object Resolution {
   /** The identity model's resolution ([[IncrementalResolver.resolution]]): its `decisions` and the `films` they took, over
    *  its `nodes`, with no families, edges or lookups -- those are a whole resolve's. */
-  def ofModel(decisions: Seq[ResolverDecision], nodes: Int, films: Map[Int, Film]): Resolution =
+  def ofModel(decisions: Seq[ResolverDecision], nodes: Int, films: Map[TmdbId, Film]): Resolution =
     Resolution(decisions, nodes, Map.empty, Nil, Nil, 0, 0, 0, 0, 0, films)
 }
 
@@ -173,10 +175,10 @@ final case class DecisionTrace(pooled: Option[String], vetoed: Option[DecisionTr
                                stage: Option[String] = None) {
   /** `key`'s rule ids, by kind: `accept:`, `pooled:`, `veto:`, `join:`, `apart:`, and for a member no rule took alone,
    *  `refused:<rule>:<the first condition that stopped it>` for each rule. */
-  def rulesOf(key: ListingKey): Seq[String] = {
+  def rulesOf(key: ListingKey): Seq[RuleId] = {
     val node = nodes.get(key)
-    (node.flatMap(_.accepted).map("accept:" + _) ++ pooled.map("pooled:" + _) ++ vetoed.map(v => "veto:" + DecisionTrace.id(v.reason)) ++
-      node.toSeq.flatMap(_.joins.map("join:" + _)) ++ node.toSeq.flatMap(_.apart.map(reason => "apart:" + DecisionTrace.id(reason))) ++
+    ((node.flatMap(_.accepted).map("accept:" + _) ++ pooled.map("pooled:" + _) ++ vetoed.map(v => "veto:" + DecisionTrace.id(v.reason)) ++
+      node.toSeq.flatMap(_.joins.map("join:" + _)) ++ node.toSeq.flatMap(_.apart.map(reason => "apart:" + DecisionTrace.id(reason)))).map(RuleId(_)) ++
       node.toSeq.flatMap(_.refusals.map(_.ruleId))).toSeq.distinct
   }
 
@@ -190,16 +192,16 @@ object DecisionTrace {
    *  none) — the same map its scoring holds, rendered into weights only when a trace is written. `score`: the node's own
    *  probability of that film (`candidate`); `runnerUp`: the best other candidate it weighed, and its probability. */
   final case class Node(accepted: Option[String], joins: Seq[String], apart: Seq[String],
-                        measures: Map[String, Measure] = Map.empty, candidate: Option[Int] = None,
+                        measures: Map[String, Measure] = Map.empty, candidate: Option[TmdbId] = None,
                         refusals: Seq[Refusal] = Nil, searched: Seq[String] = Nil, candidates: Seq[String] = Nil,
                         blocker: Option[String] = None, score: Option[Double] = None, runnerUp: Option[Rival] = None)
   /** A candidate a node weighed beside the one its trace is of: its TMDB id and the node's probability of it. */
-  final case class Rival(film: Int, score: Double)
+  final case class Rival(film: TmdbId, score: Double)
   /** Why `rule` refused a node no rule took alone: the condition that stopped it (`why`, a fixed phrase), the
    *  candidate it was weighing then, and what that candidate's evidence said ("p 26.6% < 40.0%", the facts against
    *  it, the rival it lost to). `ruleId` is the indexed `refused:<rule>:<why>`. */
-  final case class Refusal(rule: String, why: String, film: Option[Int] = None, detail: String = "") {
-    def ruleId: String = s"refused:$rule:${DecisionTrace.id(why)}"
+  final case class Refusal(rule: String, why: String, film: Option[TmdbId] = None, detail: String = "") {
+    def ruleId: RuleId = RuleId(s"refused:$rule:${DecisionTrace.id(why)}")
   }
   final case class Veto(reason: String, by: Option[String])
   /** The vetoes of members the model decides apart, as none of their cluster's film (`ResolverRun`): billing several
@@ -259,4 +261,10 @@ enum TakeOutcome {
   case Taken(film: String)
   case NoFilm(basis: ResolverDecision.Basis)
   case Pending(awaits: Set[Question])
+
+  /** Is it still waiting on something? */
+  def isPending: Boolean = this match {
+    case Pending(_) => true
+    case _          => false
+  }
 }

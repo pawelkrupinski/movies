@@ -1,10 +1,12 @@
 package services.identity
 
-import models.{Cinema, Filmweb, FilmwebPages, Imdb, MovieRecord, Source, SourceData}
+import java.time.Instant
+
+import models.{Cinema, FilmId, Filmweb, FilmwebId, FilmwebPages, Imdb, ImdbId, MovieRecord, Source, SourceData, TmdbAttempt, WikidataId}
 import services.identity.measures.ResolverDecision
 import services.titles.TitleNormalizer
 
-import IdentityProjectionPlan.ResolverAttempt
+import FilmRecordDrafts.ResolverAttempt
 import FilmPlans.Planned
 
 /** Each planned film's record, for one draft ([[ScopeDrafting]]): its venues' slots as `venueSlots` built them,
@@ -12,7 +14,7 @@ import FilmPlans.Planned
  *  draft. `within`: the scope's clusters; `previousIdOf`: the stored film a counter numbered, if any. */
 private[identity] final class FilmRecordDrafts(index: ProjectionIndex, within: ProjectionIndex.Within, shapes: FilmShapes,
                                                normalizer: TitleNormalizer, venueSlots: LeanVenueSlots,
-                                               previousIdOf: Long => Option[String]) {
+                                               previousIdOf: Long => Option[FilmId]) {
   import index.storedById
 
   private val filmOf        = within.clusters.iterator.map(c => c.members -> c.film).toMap
@@ -40,7 +42,7 @@ private[identity] final class FilmRecordDrafts(index: ProjectionIndex, within: P
       tmdbAttempt   = Option.when(film.isEmpty)(ResolverAttempt),
       // its take Pending -- the decision on the inputs as they stand, an answer it reads not filed yet: served marked
       // provisional, never held to an earlier take (step 6, the owner 2026-10-31)
-      tmdbProvisional = Option.when(provisionalOf.getOrElse(members, false))(true),
+      tmdbProvisional = provisionalOf.getOrElse(members, false),
       // The one exception, still carried: the title its first draft read, while it is the same film. It decides no
       // take, only what the IMDb id resolver searches for a film TMDB links no IMDb id for — and that id, kept with the
       // film, would move with it ("Samson i Dalila" (2026) is found as its first listing's "Opera-samson i dalila", not
@@ -78,7 +80,7 @@ private[identity] final class FilmRecordDrafts(index: ProjectionIndex, within: P
     val venueShapes = plan.groups.iterator.map {
       case (cinema, Left(venue))            => cinema -> venue
       case (cinema, Right((group, previous, priors))) => cinema -> FilmShape.reused(kept.flatMap(_.venues.get(cinema)),
-        VenueShape(group.rows.map(_.listing.key), group.key, venueSlots(group.key), VenueShape.inputs(previous, priors, group.key.pages)))
+        group.shape(venueSlots(group.key), previous, priors))
     }.toMap
     // Over the kept map: only a venue that is not the shape held is put in — a wide film moved at a few venues built its
     // map of thousands anew each projection, kept until the next one (dead in the old generation, heap dump 2026-10-05).
@@ -90,6 +92,15 @@ private[identity] final class FilmRecordDrafts(index: ProjectionIndex, within: P
 }
 
 private[identity] object FilmRecordDrafts {
+  /** What a no-match concluded by the resolver records: not a search's fingerprint (the resolver's
+   *  lookups are observations, re-asked on their own TTL), only that the verdict was reached. */
+  val ResolverVerdict: String = "identity-resolver"
+
+  /** The no-match a film the resolver matched to no TMDB film records: its verdict, at no time — a record is worked out
+   *  from its inputs alone, and the time a verdict was first reached is none of them (a projection from scratch would
+   *  stamp its own). */
+  val ResolverAttempt: TmdbAttempt = TmdbAttempt(ResolverVerdict, Instant.EPOCH)
+
   /** The ids an unmatched film is linked by, from its cluster's decision alone: a film TMDB has no record of carries the
    *  IMDb id of the fallback film the resolver took for it, else none. The TMDB film its listings' evidence leans to though
    *  no rule took it ([[ResolverDecision.Leaning]]) links nothing: no rule took it — "Łowca androidów: Final Cut" leans to
@@ -101,13 +112,13 @@ private[identity] object FilmRecordDrafts {
    *  Wikidata item, which nothing but such a stand gives a film TMDB has no record of. Without a stand, its Filmweb page
    *  is Filmweb's own search's (`TmdbLessRatingLinks`), which keeps or drops it. */
   def heldLinks(cluster: Cluster, base: MovieRecord, anchor: String): MovieRecord = {
-    val imdb = cluster.fallback.filter(_.source == "imdb").map(_.id)
+    val imdb = cluster.fallback.filter(_.source == "imdb").map(fallback => ImdbId(fallback.id))
     val linked = (if (imdb == base.imdbId) base else base.copy(imdbId = imdb, imdbRating = None, data = base.data - Imdb))
-      .copy(wikidataId = cluster.fallback.collect { case ResolverDecision.Fallback("wikidata", id, _, _, _) => id })
+      .copy(wikidataId = cluster.fallback.collect { case ResolverDecision.Fallback("wikidata", id, _, _, _) => WikidataId(id) })
     cluster.fallback match {
       case Some(ResolverDecision.Fallback("filmweb", id, _, title, year))
           if !linked.filmwebUrl.flatMap(FilmwebPages.idOf).map(_.toString).contains(id) =>
-        linked.copy(filmwebUrl = id.toIntOption.map(FilmwebPages.url(_, "film", title.getOrElse(anchor), year)), filmwebRating = None,
+        linked.copy(filmwebUrl = id.toIntOption.map(film => FilmwebPages.url(FilmwebId(film), "film", title.getOrElse(anchor), year)), filmwebRating = None,
           data = linked.data - Filmweb)
       case _ => linked
     }

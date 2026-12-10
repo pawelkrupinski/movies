@@ -1100,11 +1100,16 @@ class DataGuardTest(RatchetHarness):
         rc, out = self.verdict_check({"services.a.Rules": "data"}, rng=f"{base}..{head}")
         self.assertEqual(0, rc, out)
 
-    def test_a_flip_to_a_collaborator_is_said_and_passes(self):
-        self.record(**{"models.Row": "data"})
+    def test_a_flip_to_a_collaborator_is_said_and_refused_until_recorded_without_a_trailer(self):
+        base = self.record(**{"models.Row": "data"})
         rc, out = self.verdict_check({"models.Row": "collaborator"})
-        self.assertEqual(0, rc, out)
+        self.assertEqual(1, rc, out)
         self.assertIn("models.Row is a collaborator now, was data", out)
+        self.assertIn("THE CLASSIFICATION IS NOT RECORDED", out)
+        self.assertIn("models.Row: recorded data, measured collaborator", out)
+        head = self.commit({VERDICTS: "models.Row\tcollaborator\n"}, "record it")  # no trailer: the tightening direction
+        rc, out = self.verdict_check({"models.Row": "collaborator"}, rng=f"{base}..{head}")
+        self.assertEqual(0, rc, out)
 
     def test_a_data_type_flipped_by_its_logic_is_named_as_the_cause_of_the_fan_out_rises(self):
         self.record(**{"tools.ScanOutcome": "data", "services.a.User": "collaborator"})
@@ -1117,9 +1122,18 @@ class DataGuardTest(RatchetHarness):
         self.assertIn("services.a.User", cause)
         self.assertNotIn("services.a.Other", cause)
 
-    def test_a_new_or_deleted_type_is_no_flip(self):
-        self.record(**{"services.a.Gone": "collaborator"})
+    def test_a_new_or_deleted_type_is_no_flip_but_is_refused_until_recorded(self):
+        # the file never lags the code (else every later --update rewrites rows its change did not move)
+        base = self.record(**{"services.a.Gone": "collaborator"})
         rc, out = self.verdict_check({"models.Fresh": "data"})
+        self.assertEqual(1, rc, out)
+        self.assertNotIn("A TYPE MOVED INTO THE DATA BUCKET", out)
+        self.assertIn("THE CLASSIFICATION IS NOT RECORDED", out)
+        self.assertIn("models.Fresh: new, measured data", out)
+        self.assertIn("services.a.Gone: recorded collaborator, gone", out)
+        self.assertIn("scripts/coupling-report --update", out)
+        head = self.commit({VERDICTS: "models.Fresh\tdata\n"}, "record it")  # a new data type needs no trailer
+        rc, out = self.verdict_check({"models.Fresh": "data"}, rng=f"{base}..{head}")
         self.assertEqual(0, rc, out)
 
     def test_the_verdict_file_folds_named_types_into_their_top_level_type(self):
@@ -1178,6 +1192,37 @@ class UpdateSaysRisesTest(RatchetHarness):
         done = self.update(ROWS)
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertNotIn("RISES", done.stderr)
+
+    def written(self) -> str:
+        with open(os.path.join(self.repo, BASELINE)) as f:
+            return f.read()
+
+    def test_update_writes_a_module_edge_as_its_pair_alone(self):
+        # only the pair is held (a new pair is a new edge kind): its weight is the report's, never the baseline's
+        done = self.update(ROWS)
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertIn("module-edge\tworker->common\t1\n", self.written())
+        self.assertNotIn("\t40\n", self.written())
+
+    def test_update_over_an_unchanged_tree_is_a_no_op_though_the_edge_weights_moved(self):
+        self.update(ROWS)
+        recorded = self.written()
+        self.commit({BASELINE: recorded}, "recorded")
+        done = self.update(ROWS.replace("worker->common\t40", "worker->common\t57"))  # another lane's references
+        self.assertEqual(0, done.returncode, done.stdout + done.stderr)
+        self.assertEqual(recorded, self.written())
+
+    def test_update_still_records_a_fall_and_the_check_still_refuses_a_rise(self):
+        self.update(ROWS)
+        self.commit({BASELINE: self.written()}, "recorded")
+        fell = ROWS.replace("fanout\tservices.movies.MovieService\t35", "fanout\tservices.movies.MovieService\t34")
+        self.assert_fails(fell, "UNRECORDED", "fanout services.movies.MovieService 35 -> 34")
+        self.update(fell)
+        self.assertIn("fanout\tservices.movies.MovieService\t34\n", self.written())
+        self.assert_passes(fell)
+        self.assert_fails(ROWS.replace("fanout\tservices.movies.MovieService\t35", "fanout\tservices.movies.MovieService\t36"),
+                          "36 past its frozen row 34")
+        self.assert_fails(ROWS + "module-edge\tcommon->worker\t1\n", "a new cross-module edge kind: common->worker")
 
 
 if __name__ == "__main__":

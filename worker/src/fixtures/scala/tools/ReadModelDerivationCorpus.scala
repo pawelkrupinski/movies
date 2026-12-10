@@ -113,7 +113,7 @@ object ReadModelDerivationCorpus {
   def hashes(row: StoredMovieRecord, normalizer: TitleNormalizer)(using LatestTitleYear): RowHashes = {
     val projected = ReadModelProjection.partition(row, normalizer).projectAll
     val cards     = projected.map(_._1)
-    def part(f: ResolvedMovie => Any): String = sha(cards.map(card => card._id + ":" + canon(f(card))).mkString("|"))
+    def part(f: ResolvedMovie => Any): String = sha(cards.map(card => card._id.value + ":" + canon(f(card))).mkString("|"))
     val parts = (CardSet -> sha(cards.map(_._id).mkString("|"))) +:
       CardParts.map { case (name, f) => name -> part(f) } :+
       (Screenings -> sha(projected.flatMap(_._2).map(canon).sorted.mkString("|")))

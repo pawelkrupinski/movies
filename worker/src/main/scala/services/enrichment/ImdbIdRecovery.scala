@@ -1,6 +1,6 @@
 package services.enrichment
 
-import models.CacheKey
+import models.{CacheKey, ImdbId}
 import models.MovieRecord
 import play.api.Logging
 import services.evidence.LatestTitleYear
@@ -40,7 +40,7 @@ object ImdbIdRecovery {
   def recoverable(record: MovieRecord): Boolean = record.imdbId.isEmpty && record.tmdbId.isDefined
 
   /** The outcome of `found` for `record` at `key`, `rows` being the cache's entries (read when the search found an id). */
-  def decide(found: Option[String], key: CacheKey, record: MovieRecord,
+  def decide(found: Option[ImdbId], key: CacheKey, record: MovieRecord,
              rows: Iterable[(CacheKey, MovieRecord)], searchTitle: String): Outcome = {
     val label = s"'${key.cleanTitle}' (${key.year.getOrElse("?")})"
     found match {
@@ -56,7 +56,7 @@ object ImdbIdRecovery {
 
   /** Whether a row other than `key`'s — and not the same TMDB film — already carries `id`. Two
    *  films sharing an imdbId show one's ratings on the other, so the second never takes it. */
-  private def heldByAnotherFilm(id: String, key: CacheKey, record: MovieRecord, rows: Iterable[(CacheKey, MovieRecord)]): Boolean =
+  private def heldByAnotherFilm(id: ImdbId, key: CacheKey, record: MovieRecord, rows: Iterable[(CacheKey, MovieRecord)]): Boolean =
     rows.exists { case (other, row) =>
       other != key && row.imdbId.contains(id) && !(record.tmdbId.isDefined && row.tmdbId == record.tmdbId)
     }

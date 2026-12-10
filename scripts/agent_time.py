@@ -81,9 +81,31 @@ LAUNCH_KINDS = ((LAND, "land"), (re.compile(WHAT_IF), "what-if"), (re.compile("i
                 (CI_WAIT, "CI wait"), (re.compile(r"mongodump|mongoexport|\bdump\b"), "dump"), (re.compile("git push"), "pre-push"))
 
 
+# what the table above leaves "other": tried after it, so no command already named changes kind; gov-run last (it wraps another command)
+EXTRA_LAUNCH_KINDS = ((re.compile(r"history-watch"), "land"), (re.compile("identity-ci-run"), "measure"),
+                      (re.compile(r"run-script-tests"), "script tests"), (re.compile(r"coupling-report|quality-report"), "report"),
+                      (re.compile(r"(?:^|[\s/;&|])wait-for\b"), "wait-for"), (re.compile(r"pre-push"), "pre-push"),
+                      (re.compile(r"gov-run"), "gov-run"))
+# first words that are shell syntax, not a tool: a polling loop, or a file written (a script's heredoc, an edit) before it runs
+SHELL_WORDS = {"for": "shell loop", "while": "shell loop", "until": "shell loop", "cat": "file write", "sed": "file write",
+               "tee": "file write", "python3 -": "file write", "<<'E": "file write", "<<'EOF'": "file write"}
+WRAPPERS = {"bash", "sh", "zsh", "python3", "python", "env", "exec", "time", "nohup"}
+
+
+def first_word(command: str) -> str:
+    """The command's own name: after `cd x &&`, VAR=value and an interpreter, its basename; \"?\" when there is none."""
+    line = re.sub(r"^\s*cd\s+[^;&\n]+(?:;|&&)\s*", "", command.strip().split("\n")[0])
+    words = [w for w in line.split() if "=" not in w.split("/")[0] and not w.startswith("-")]
+    while len(words) > 1 and os.path.basename(words[0]) in WRAPPERS:
+        words = words[1:]
+    word = os.path.basename(words[0].strip("\"'")) if words else "?"
+    return SHELL_WORDS.get(word, word)
+
+
 def launch_kind(command: str) -> str:
-    """What a background command was, for the waits on it."""
-    return next((kind for pattern, kind in LAUNCH_KINDS if pattern.search(command)), "other")
+    """What a background command was, for the waits on it; unnamed ones are `other: <first word>`."""
+    named = next((kind for table in (LAUNCH_KINDS, EXTRA_LAUNCH_KINDS) for pattern, kind in table if pattern.search(command)), None)
+    return named or "other: " + first_word(command)
 
 
 WRITES = re.compile(r"(?:>>?|\btee(?: -a)?)\s*\"?([^\s;|&\"<>()]+)")
@@ -178,13 +200,13 @@ FOREGROUND_BUCKETS = ((re.compile("git push"), "pre-push (git push)"), (LAND, "l
 
 
 def poll_bucket(command: str, launches: Launches) -> str:
-    kind = launches.waited_on(command)
-    if kind and kind != "other":
-        return "poll: " + kind
+    launched = launches.waited_on(command)
+    if launched and not launched.startswith("other"):
+        return "poll: " + launched
     kind = wait_kind(command)
     if kind:
         return "poll: " + kind
-    return next((bucket for pattern, bucket in POLL_KINDS if pattern.search(command)), "poll: other")
+    return next((bucket for pattern, bucket in POLL_KINDS if pattern.search(command)), "poll: " + (launched or "other"))
 
 
 def bash_bucket(command: str, launches: Launches) -> str:
@@ -338,7 +360,7 @@ class Agent:
         if following[1] == "notify":
             task = str(following[2])
             bucket = "bg wait: " + ("monitor" if task in monitors else "subagent" if re.fullmatch(r"a[0-9a-f]{16}", task)
-                                    else launches.by_task.get(task, "other"))
+                                    else launches.by_task.get(task, "other: unknown task"))
             self.steps.append((at, gap, bucket, "until task " + task))
             return bucket
         if gap > IDLE_GAP_SECONDS:

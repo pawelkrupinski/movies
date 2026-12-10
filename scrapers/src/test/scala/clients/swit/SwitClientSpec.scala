@@ -4,15 +4,15 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import clients.tools.FakeHttpFetch
 import models.{KinoSwit, Showtime}
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.SwitClient
 
 import java.time.LocalDateTime
 
-class SwitClientSpec extends AnyFlatSpec with Matchers {
+class SwitClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new SwitClient(new FakeHttpFetch("kino-swit"))
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   "SwitClient.fetch" should "return 2 films and 10 showtimes from the single listing page" in {
     results.size shouldBe 2

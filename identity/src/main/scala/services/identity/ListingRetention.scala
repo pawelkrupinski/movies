@@ -57,7 +57,7 @@ object ListingRetention {
    *  joined the 2024/25 one and came back: 11 flips in the drift rows, 2026-10-30). The showings drop from the cinema data
    *  the site serves, not from the facts the model reads. Marked kept ([[Listing.kept]]): an input fact the resolve reads,
    *  so a kept listing never overrules, nor joins, what the present listings' own sources decide (DE "Eternity"). */
-  def kept(listing: Listing): Listing = listing.copy(kept = true)
+  def kept(listing: Listing): Listing = listing.asKept
 
   /** The listings kept of `departed` (those that left) against `present` (those billed now), each marked [[kept]]: every
    *  departed listing no present one is under whose title a present listing relates to ([[TitleRelation.related]]). A

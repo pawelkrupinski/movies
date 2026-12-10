@@ -60,4 +60,18 @@ class RetryingHttpFetchSpec extends AnyFlatSpec with Matchers {
     a[CircuitOpenException] should be thrownBy fetch.get(url)         // the 4th trips it; the open breaker is not retried
     wire.calls shouldBe 4
   }
+
+  // HttpRead's POSTed JSON reads ask through postReply: a POST may not be safe to send twice, whichever member sends it.
+  "a POST" should "be sent once, never retried, whether as post or as postReply" in {
+    val posts = new java.util.concurrent.atomic.AtomicInteger
+    val wire = new HttpFetch {
+      override def get(url: String): String = "answer"
+      override def post(url: String, body: String, contentType: String): String = {
+        posts.incrementAndGet(); throw new HttpStatusException(503, "POST", url, None)
+      }
+    }
+    an[HttpStatusException] should be thrownBy retrying(wire).post(url, "{}", "application/json")
+    an[HttpStatusException] should be thrownBy retrying(wire).postReply(url, "{}", "application/json")
+    posts.get shouldBe 2
+  }
 }

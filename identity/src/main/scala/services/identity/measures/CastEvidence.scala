@@ -23,12 +23,14 @@ object CastEvidence {
    *  other doing so — a preference among namesakes, never a take of a lone candidate. A rival named by one name does not
    *  stand in its way (sequels and remakes share an actor), nor is a rival named by none held against it: only two names
    *  decide. Nothing while fewer than two candidates tie, or one's cast is not known: it might be the one named. */
-  def tieBreak[K](venue: VenueNames, sameTitled: Seq[(K, Option[Seq[String]])]): Option[(K, Seq[String])] =
-    if (venue.isEmpty || sameTitled.sizeIs < 2 || sameTitled.exists(_._2.isEmpty)) Option.empty
-    else sameTitled.map { case (candidate, names) => candidate -> names.get.filter(venue.names).distinct }.filter(_._2.sizeIs >= Names) match {
+  def tieBreak[K](venue: VenueNames, sameTitled: Seq[(K, Option[Seq[String]])]): Option[(K, Seq[String])] = {
+    val known = sameTitled.flatMap { case (candidate, names) => names.map(cast => candidate -> cast.filter(venue.names).distinct) }
+    if (venue.isEmpty || sameTitled.sizeIs < 2 || known.sizeIs < sameTitled.size) Option.empty
+    else known.filter(_._2.sizeIs >= Names) match {
       case Seq(only) => Some(only)
       case _         => Option.empty
     }
+  }
 
   /** The MISMATCH: why the venues' own cast FIELDS rule `film` out, if they do — each
    *  listing listing a cast ([[ListedCast]]) names none of the film's top-billed cast ([[FilmCast]]), and no listing states
@@ -41,16 +43,16 @@ object CastEvidence {
   def mismatch(listings: Seq[Listing], film: Film, language: Option[String], castIsTheFilms: => Boolean): Option[String] = {
     val listing = listings.filter(_.listedCast.nonEmpty)
     if (listing.isEmpty || film.cast.isEmpty || language.isEmpty || film.originalLanguage != language || !onScreenCast(film) || !castIsTheFilms) None
-    else {
+    else film.cast.flatMap { filmCast =>
       def ownFact(l: Listing) = l.year.exists(y => film.year.exists(f => math.abs(f - y) <= 1)) ||
         (l.directors.nonEmpty && FactRelations.samePerson(l.directors, film.directors.getOrElse(Nil)))
-      Option.when(listing.forall(l => film.cast.get.namedBy(l.listedCast) == 0) && !listings.exists(ownFact))(
+      Option.when(listing.forall(l => filmCast.namedBy(l.listedCast) == 0) && !listings.exists(ownFact))(
         "its venue's own cast field names none of its top-billed cast, and no fact the venue states agrees with it")
     }
   }
 
   /** TMDB's genres whose cast is no on-screen cast of the film: Animation (a dub's voices), Documentary (whoever appears). */
-  val VoiceOrContributorGenres: Seq[Int] = Seq(16, 99)
+  val VoiceOrContributorGenres: Seq[TmdbGenreId] = Seq(16, 99).map(TmdbGenreId(_))
 
   /** Is the film's TMDB cast the people a venue's cast field would list — its genres KNOWN (a record filed before records
    *  kept them reads as unknown, and the mismatch stands down) and none of [[VoiceOrContributorGenres]]? */

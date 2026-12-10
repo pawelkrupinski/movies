@@ -8,6 +8,7 @@ import models.{CinemaMovie, UkRoster}
 import org.scalatest.OptionValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.uk.SaffronScreenClient
 
 import scala.jdk.CollectionConverters.*
@@ -17,7 +18,7 @@ import scala.jdk.CollectionConverters.*
  * whole (100 and 21 screenings, past ones included) and the film collection's films that have a screening on sale (30 of
  * its 127, one short page). NEVER hits the network.
  */
-class SaffronScreenClientSpec extends AnyFlatSpec with Matchers with OptionValues {
+class SaffronScreenClientSpec extends AnyFlatSpec with Matchers with OptionValues with _root_.clients.tools.FilmsByTitle {
 
   private val origin = "https://saffronscreen.com"
   private val asked  = new ConcurrentLinkedQueue[String]
@@ -25,9 +26,8 @@ class SaffronScreenClientSpec extends AnyFlatSpec with Matchers with OptionValue
   private val http   = new FakeHttpFetch("saffron") {
     override def get(url: String): String = { asked.add(url); super.get(url.replaceAll("""\?.*page=(\d+).*""", "/page-$1")) }
   }
-  private val films: Seq[CinemaMovie] = new SaffronScreenClient(http, origin, UkRoster("SaffronScreen"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
+  protected val films: Seq[CinemaMovie] = new SaffronScreenClient(http, origin, UkRoster("SaffronScreen"), () => Instant.parse("2026-12-04T10:00:00Z")).fetch()
 
-  private def film(title: String): CinemaMovie = films.find(_.movie.title == title).value
 
   "Saffron Screen" should "read each collection a page at a time, a short page being the last, never a film or a day alone" in {
     asked.asScala.toSeq.map(_.replaceAll("""\&_fields=.*""", "")) shouldBe Seq(

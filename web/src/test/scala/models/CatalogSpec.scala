@@ -21,6 +21,10 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
     """\{"slug":"([^"]+)","pageSlug":"([^"]+)",[^{}]*?"country":"([a-z]{2})"""".r
       .findAllMatchIn(Catalog.json).map(m => Row(m.group(1), m.group(2), m.group(3))).toSeq
 
+  /** The catalog json's entry of the city `slug`: what lies between its opening brace and the next. */
+  private def cityEntry(slug: String): String =
+    Catalog.json.split("\\{").find(_.contains(s""""slug":"$slug"""")).getOrElse(fail(s"no $slug entry"))
+
   "Catalog.json" should "list every deployed country, keyed by the server country code" in {
     val j = Catalog.json
     j should include("""{"code":"pl","name":"Polska","baseUrl":"https://kinowo.net","language":"pl","brand":"Kinowo","timezone":"Europe/Warsaw","versionTokens":{"subtitled":"NAP","dubbed":"DUB"}}""")
@@ -60,7 +64,7 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
     // and every suite stayed green. Pinned here so the next reshuffle says so.
     val us = Catalog.json.split("\\{").find(_.contains(""""code":"us"""")).getOrElse(fail("no us entry"))
     us should include(""""timezone":"America/New_York"""")   // New York, 67 venues
-    Country.UnitedStates.cities.maxBy(c => (c.cinemas.size, c.slug)).slug shouldBe "new-york"
+    Country.UnitedStates.cities.maxBy(c => (c.cinemas.size, c.slug)).slug shouldBe CitySlug("new-york")
     // …and a single-zone country is unaffected by which city is biggest.
     Catalog.json should include(""""code":"pl"""")
     Catalog.json should include(""""timezone":"Europe/Warsaw"""")
@@ -76,8 +80,6 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
     // The US spans six zones, so every page off the country's own carries its.
     // This is the whole point: an app pruning a Los Angeles showtime on the
     // country's Eastern would drop it three hours early.
-    def cityEntry(slug: String) =
-      j.split("\\{").find(_.contains(s""""slug":"$slug"""")).getOrElse(fail(s"no $slug entry"))
     cityEntry("los-angeles") should include(""""timezone":"America/Los_Angeles"""")
     cityEntry("el-paso")     should include(""""timezone":"America/Denver"""")
     cityEntry("juneau")      should include(""""timezone":"America/Juneau"""")
@@ -88,8 +90,6 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
 
   it should "name on each city the slugs the web redirects onto it, so an app can open their links" in {
     val j = Catalog.json
-    def cityEntry(slug: String) =
-      j.split("\\{").find(_.contains(s""""slug":"$slug"""")).getOrElse(fail(s"no $slug entry"))
     // A retired Polish page: its URLs 301 onto the page that holds its town now,
     // but a link an app claims never reaches that redirect.
     cityEntry("biala-podlaska") should include(""""formerSlugs":["miedzyrzec-podlaski"]""")
@@ -124,15 +124,15 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
     otherSlugs("us", "potsdam") should contain ("potsdam-new-york")
     // The UK's retired Kent county: a US page now, but the UK's `kent` to the builds
     // that saved it (the US page is `kent-washington` to them), so both lists carry it.
-    val kentPage = Country.UnitedKingdom.redirectFor("kent").getOrElse(fail("kent is not a UK slug"))
-    formerSlugs("uk", kentPage) should contain ("kent")
-    otherSlugs("uk", kentPage) should contain ("kent")
+    val kentPage = Country.UnitedKingdom.redirectFor(CitySlug("kent")).getOrElse(fail("kent is not a UK slug"))
+    formerSlugs("uk", kentPage.value) should contain ("kent")
+    otherSlugs("uk", kentPage.value) should contain ("kent")
     // A town a page covers, and the page's qualified slug: the aliases the web 301s.
-    val ilkleyPage = Country.UnitedKingdom.redirectFor("ilkley").getOrElse(fail("ilkley is not a UK alias"))
-    otherSlugs("uk", ilkleyPage) should contain ("ilkley")
+    val ilkleyPage = Country.UnitedKingdom.redirectFor(CitySlug("ilkley")).getOrElse(fail("ilkley is not a UK alias"))
+    otherSlugs("uk", ilkleyPage.value) should contain ("ilkley")
     // Every slug a country answers to besides its pages is on exactly one of its pages.
     Country.switchable.foreach { c =>
-      val onWire = c.cities.flatMap(city => otherSlugs(c.code, city.slug))
+      val onWire = c.cities.flatMap(city => otherSlugs(c.code, city.slug.value))
       onWire.sorted shouldBe (c.renamedSlugs.keySet ++ c.slugAliases.keySet).toSeq.sorted
     }
   }
@@ -152,9 +152,6 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "name the group a GROUPED country finds a city through, and only there" in {
-    val j = Catalog.json
-    def cityEntry(slug: String) =
-      j.split("\\{").find(_.contains(s""""slug":"$slug"""")).getOrElse(fail(s"no $slug entry"))
     // The apps offer the same two-step pick the web does, so they need the same
     // headings: the US by state, the UK by nation.
     cityEntry("los-angeles") should include(""""region":"California"""")
@@ -172,9 +169,6 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "carry no region where the TOP group collapsed onto its one city" in {
-    val j = Catalog.json
-    def cityEntry(slug: String) =
-      j.split("\\{").find(_.contains(s""""slug":"$slug"""")).getOrElse(fail(s"no $slug entry"))
     // Berlin and Hamburg are Germany's single-page city-states; Washington is
     // the District of Columbia's one page. Naming their one
     // Bundesland/state as a `region` a visitor would only ever open to reach
@@ -191,9 +185,6 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "keep a collapsed group's own names searchable as the city's aliases" in {
-    val j = Catalog.json
-    def cityEntry(slug: String) =
-      j.split("\\{").find(_.contains(s""""slug":"$slug"""")).getOrElse(fail(s"no $slug entry"))
     // The web folds these into the picker search (`data-alias`, from
     // `CityGroup.searchAliases`); without them in the catalog, an app user who
     // types "guam" finds nothing, because the row reads "Dededo Village area".
@@ -214,9 +205,6 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "name the SUB-group only where it holds more than one city" in {
-    val j = Catalog.json
-    def cityEntry(slug: String) =
-      j.split("\\{").find(_.contains(s""""slug":"$slug"""")).getOrElse(fail(s"no $slug entry"))
     // A UK county holding several pages is the level `region` alone can't carry
     // (it names only the nation, "Wales"/"England").
     cityEntry("cardiff")    should include(""""region":"Wales","subregion":"Glamorgan"""")
@@ -262,7 +250,7 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
     qualified.size shouldBe 45
     qualified.foreach { c =>
       val country = Country.byCode(c.country).getOrElse(fail(c.country))
-      withClue(s"${c.country}/${c.slug}")(country.resolve(c.slug).map(_.slug) shouldBe Some(c.pageSlug))
+      withClue(s"${c.country}/${c.slug}")(country.resolve(CitySlug(c.slug)).map(_.slug) shouldBe Some(c.pageSlug))
     }
     qualified.map(c => c.country -> c.pageSlug).sorted shouldBe
       InstalledBuildSlugs.displaced.map { case (country, city) => country.code -> city.slug }.sorted
@@ -287,7 +275,7 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
   // catalog they could not parse, the build none the wiser.
   "A city row" should "carry a name with a quote or a backslash in it as that name" in {
     val name = "The \"Odeon\" \\ Luxe"
-    val row  = Catalog.cityRow("a", "a", name, 51.5, -0.12, "uk", Some("Eng\"land"), None, Seq("x\"y"), None, Nil, Nil)
+    val row  = Catalog.cityRow(Catalog.CityRow(CitySlug("a"), CitySlug("a"), name, 51.5, -0.12, "uk", Some("Eng\"land"), None, Seq("x\"y"), None, Nil, Nil))
     val read = Json.parse(Json.stringify(row))
     ((read \ "name").as[String], (read \ "region").as[String], (read \ "aliases").as[Seq[String]]) shouldBe
       ((name, "Eng\"land", Seq("x\"y")))
@@ -298,7 +286,7 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
   // every spelling, so the app reads the link's spelling as its id.
   it should "carry every spelling of each master genre under its id, the display names first" in {
     val genres = (Json.parse(Catalog.json) \ "genres").as[Map[String, Seq[String]]]
-    genres.keySet shouldBe models.GenreNames.All.map(_.id).toSet
+    genres.keySet shouldBe models.GenreNames.All.map(_.id.value).toSet
     genres("adventure").take(4) shouldBe Seq("Przygodowy", "Adventure", "Abenteuer", "Aventura")
     genres("adventure") should contain ("przygoda")
     genres("tvmovie") should contain allOf ("Film TV", "TV Movie", "film telewizyjny", "fernsehfilm")

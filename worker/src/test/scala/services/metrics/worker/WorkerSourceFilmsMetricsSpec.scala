@@ -1,5 +1,6 @@
 package services.metrics.worker
 
+import models.CitySlug
 import services.metrics.{ExpositionSamples, PrometheusExposition}
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import org.scalatest.flatspec.AnyFlatSpec
@@ -25,18 +26,18 @@ class WorkerSourceFilmsMetricsSpec extends AnyFlatSpec with Matchers {
     val counts = reading(upcomingCorpus).served
 
     // Poznań: 2 films with a future showing (past-only drops out); 1 shows tomorrow.
-    counts.getOrElse(("poznan", Scope.All), 0)      shouldBe 2
-    counts.getOrElse(("poznan", Scope.Tomorrow), 0) shouldBe 1
+    counts.getOrElse((CitySlug("poznan"), Scope.All), 0)      shouldBe 2
+    counts.getOrElse((CitySlug("poznan"), Scope.Tomorrow), 0) shouldBe 1
     // Wrocław: 1 film, showing tomorrow.
-    counts.getOrElse(("wroclaw", Scope.All), 0)      shouldBe 1
-    counts.getOrElse(("wroclaw", Scope.Tomorrow), 0) shouldBe 1
+    counts.getOrElse((CitySlug("wroclaw"), Scope.All), 0)      shouldBe 1
+    counts.getOrElse((CitySlug("wroclaw"), Scope.Tomorrow), 0) shouldBe 1
   }
 
   it should "exclude a film whose TMDB enrichment hasn't concluded (not ready to project)" in {
     val counts = reading(Seq(pendingInPoznan)).served
 
-    counts.getOrElse(("poznan", Scope.All), 0)      shouldBe 0
-    counts.getOrElse(("poznan", Scope.Tomorrow), 0) shouldBe 0
+    counts.getOrElse((CitySlug("poznan"), Scope.All), 0)      shouldBe 0
+    counts.getOrElse((CitySlug("poznan"), Scope.Tomorrow), 0) shouldBe 0
   }
 
   "Its publish" should "publish the per-city counts onto the shared registry" in {

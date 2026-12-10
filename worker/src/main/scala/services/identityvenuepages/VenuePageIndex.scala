@@ -23,7 +23,7 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
 
   /** What `page` of `reader`'s group said: `None` while unread; `Some(None)` when gone; `Some(Some(detail))` otherwise. */
   def answer(reader: PageReader, page: String): Option[Option[FilmDetail]] = {
-    if (!state.get().scanned) settle()
+    if (state.get().scan == VenuePageIndex.Scan.Unscanned) settle()
     state.get().answers.get((reader.detailGroup, page))
   }
 
@@ -36,9 +36,15 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
   /** Take in what was announced since the last settle, telling the model of every page whose answer moved. One settle
    *  at a time, on [[settling]]: a caller waits for its own, run after any under way, no monitor held across the reads. */
   def settle(): Unit = settling.run {
-    if (!state.get().complete) rescan()
-    else if (!pending.isEmpty) rereadPending()
+    next() match {
+      case Settlement.Rescan => rescan()
+      case Settlement.Reread => rereadPending()
+      case Settlement.Nothing => ()
+    }
   }
+
+  /** What the next settle does, by what the index holds now. */
+  private def next(): Settlement = settlement(state.get().complete, noted = !pending.isEmpty)
 
   private val settling = new tools.concurrent.SerialRunner
 
@@ -54,7 +60,7 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
     // the whole store: the pages past it stay gaps only until the next settle scans again, which
     // reports every answer it moved — a page the model found a gap is re-asked then.
     // announced once in place, as `rereadOne` does: a read at or after a change's position reads its content
-    val before = state.getAndSet(Held(read, scanned = true, complete = reachedEnd.isComplete))
+    val before = state.getAndSet(Held(read, Scan.Scanned, complete = reachedEnd.isComplete))
     before.movedBy(read).foreach(key => changed(keyOf(key._1, key._2)))
   }
 
@@ -78,15 +84,24 @@ final class VenuePageIndex(pages: VenuePageStore, changed: String => Unit = _ =>
 
   /** The answers, whether a scan of the whole store has run at all, and whether one reached every page: one immutable
    *  value, swapped whole by [[settle]]'s one writer (the [[settling]] runner) and read from any thread. */
-  private val state = new java.util.concurrent.atomic.AtomicReference(Held(Map.empty, scanned = false, complete = false))
+  private val state = new java.util.concurrent.atomic.AtomicReference(Held(Map.empty, Scan.Unscanned, complete = false))
   private val pending = ConcurrentHashMap.newKeySet[(String, String)]()
 }
 
 object VenuePageIndex {
-  private[identityvenuepages] final case class Held(answers: Map[(String, String), Option[FilmDetail]], scanned: Boolean, complete: Boolean) {
+  /** What a settle does: the whole store again until a scan reached every page, then the pages announced since. */
+  private enum Settlement { case Rescan, Reread, Nothing }
+
+  private def settlement(scanComplete: Boolean, noted: Boolean): Settlement =
+    if (!scanComplete) Settlement.Rescan else if (noted) Settlement.Reread else Settlement.Nothing
+
+  /** Whether a scan of the store has been read yet: the first is the baseline. */
+  private[identityvenuepages] enum Scan { case Unscanned, Scanned }
+
+  private[identityvenuepages] final case class Held(answers: Map[(String, String), Option[FilmDetail]], scan: Scan, complete: Boolean) {
     /** The keys whose answer a fresh scan `read` moved: none for the first scan, which is the baseline. */
     def movedBy(read: Map[(String, String), Option[FilmDetail]]): Set[(String, String)] =
-      if (!scanned) Set.empty else (read.keySet ++ answers.keySet).filter(key => read.get(key) != answers.get(key))
+      if (scan == Scan.Unscanned) Set.empty else (read.keySet ++ answers.keySet).filter(key => read.get(key) != answers.get(key))
 
     /** This index with `key`'s answer now read as `now` (None: the page is gone), or None when it already holds it. */
     def reconciled(key: (String, String), now: Option[Option[FilmDetail]]): Option[Held] =
@@ -105,8 +120,11 @@ object VenuePageIndex {
     Option.when(isKey(key) && key.endsWith(s" $detailGroup") && key.length > KeyPrefix.length + detailGroup.length + 1)(
       key.substring(KeyPrefix.length, key.length - detailGroup.length - 1))
 
+  /** The page's answer as the model reads it ([[VenuePageDetails]], [[IndexedVenuePageFacts]]): its facts, not the poster, the
+   *  trailer or the language badge, which no reader of the index reads. Held so, a page whose poster alone moved is no
+   *  answer that moved, and each held page costs the facts only (UK 2026-12-07: ~5 MB of the worker's heap). */
   private def answerOf(page: VenuePage): Option[FilmDetail] = page.outcome match {
-    case VenuePage.Read(detail) => Some(detail)
+    case VenuePage.Read(detail) => Some(detail.copy(posterUrl = None, trailerUrl = None, format = Nil))
     case VenuePage.Gone(_)      => None
   }
 }

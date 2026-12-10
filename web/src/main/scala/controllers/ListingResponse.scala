@@ -96,7 +96,7 @@ final class ListingResponse(cityRequests: CityRequests, movieControllerService: 
   // city has not moved, without promising any cache it may serve the copy
   // unasked.
   //
-  // `cacheBody = false` is the other half of the decision above: these
+  // `BodyCache.Bypassed` is the other half of the decision above: these
   // variants stay out of the shared gzip cache, which is an LRU over BYTES,
   // so one-off filter combinations cannot evict the bare city pages that
   // earn their place there. The GzipFilter still compresses on the way out.
@@ -121,7 +121,7 @@ final class ListingResponse(cityRequests: CityRequests, movieControllerService: 
   private def serveFilteredListing(city: City, request: RequestHeader): Result =
     conditionalResponse.serve(request, HtmlContentType, CachePolicy.BrowserOnly,
                               cacheKey = "|q=" + request.rawQueryString, city = Some(city),
-                              cacheBody = false)(listingBody(city, request))
+                              bodyCache = BodyCache.Bypassed)(listingBody(city, request))
       .withCookies(cityCookie(city))
 
   /** The listing's body, its allocation reported as `listing`. */

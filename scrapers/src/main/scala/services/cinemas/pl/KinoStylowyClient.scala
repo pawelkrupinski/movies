@@ -4,15 +4,14 @@ import java.time.{LocalDate, LocalDateTime}
 import java.util.Locale
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.SynopsisProse
-import services.cinemas.common.{AgeRating, BookedScreening, CinemaScraper, DayPickerProgramme, DetailEnricher, DetailFetchOutcome, FilmDetail, ListingLedger, ScrapeClock, ScrapeImages, ScraperParse, ScrapeRuntime, SlotsToMovies}
+import services.cinemas.common.{AgeRating, BookedScreening, CinemaScraper, DayPickerProgramme, PageDetails, FilmDetail, ListingLedger, ScrapeClock, ScrapeImages, ScraperParse, ScrapeRuntime, SlotsToMovies}
 import services.titles.FormatTags
-import tools.HttpFetch
+import tools.{HttpFetch, TimeValue}
 
 /**
  * CKF Stylowy (Zamość). A bespoke site whose repertoire is one page per day,
@@ -39,10 +38,10 @@ import tools.HttpFetch
  * [[DetailEnricher]] with resolution deferred until the detail lands.
  */
 class KinoStylowyClient(
-  http:  HttpFetch,
+  protected val http:  HttpFetch,
   override val cinema: Cinema = KinoStylowy,
   today: => LocalDate
-) extends CinemaScraper with DetailEnricher {
+) extends CinemaScraper with PageDetails {
 
   import KinoStylowyClient._
 
@@ -54,9 +53,7 @@ class KinoStylowyClient(
 
   override val detailGroup: String = "kino-stylowy"
 
-  /** See [[DetailFetchOutcome.page]]. */
-  override def fetchFilmDetail(ref: String): Option[FilmDetail] =
-    DetailFetchOutcome.page(http, ref).map(parseDetail)
+  protected def detailParser: String => FilmDetail = parseDetail
 }
 
 object KinoStylowyClient {
@@ -85,13 +82,13 @@ object KinoStylowyClient {
   private[pl] def programmedDays(page: Document): Seq[LocalDate] =
     page.select("a[href*='rep_date=']").asScala.toSeq
       .flatMap(a => RepDate.findFirstMatchIn(a.attr("href")))
-      .flatMap(m => Try(LocalDate.parse(m.group(1))).toOption)
+      .flatMap(m => TimeValue.of(LocalDate.parse(m.group(1))))
       .distinct
 
   private[pl] def parse(pages: Seq[(LocalDate, Document)], cinema: Cinema): Seq[CinemaMovie] = {
     val slots = pages.flatMap { case (day, page) => page.select("#startRepertuar div.card").asScala.toSeq.flatMap(filmCard(_, day)) }
     SlotsToMovies.fold(slots, _.title, _.showtime) { (title, group, showtimes) =>
-      val head = group.head
+      val head = group.first
       CinemaMovie(
         movie      = Movie(title, genres = head.genres),
         cinema     = cinema,

@@ -1,8 +1,9 @@
 package clients.tools
 
-import models.SpanishRoster
+import models.{SpanishRoster, WebediaTheaterId}
 import play.api.libs.json._
-import services.cinemas.es.{TaquillaClient, TaquillaVenue}
+import services.cinemas.UnreadLedger.unreadLedger
+import services.cinemas.es.{TaquillaClient, TaquillaVenue, TaquillaVenueId}
 import tools.RealHttpFetch
 
 import java.nio.charset.StandardCharsets
@@ -26,19 +27,15 @@ import scala.jdk.CollectionConverters._
  * dropped — ~100KB of SEO copy and promotions a day the client never reads.
  */
 object RecordTaquilla {
-  val Venue: TaquillaVenue = TaquillaVenue("33333", "/velez-malaga/mk2-cines-el-ingenio-velez-malaga")
-  val TheaterId = "E0433"
+  val Venue: TaquillaVenue = TaquillaVenue(TaquillaVenueId("33333"), "/velez-malaga/mk2-cines-el-ingenio-velez-malaga")
+  val TheaterId = WebediaTheaterId("E0433")
 
   def main(args: Array[String]): Unit = {
-    val cinema = SpanishRoster.theaterIdByCinema.collectFirst { case (c, TheaterId) => c }
-      .getOrElse(sys.error(s"no Spanish roster venue with SensaCine id $TheaterId (mk2 El Ingenio)"))
+    val cinema = WebediaVenues.at(SpanishRoster.theaterIdByCinema, TheaterId)
     val client = new TaquillaClient(new RecordingHttpFetch("taquilla", new RealHttpFetch()), Venue, cinema,
       today = models.VenueClock.system.today(TaquillaClient.Zone))
     val films     = client.fetch()
-    val showtimes = films.flatMap(_.showtimes)
-    val days      = showtimes.map(_.dateTime.toLocalDate).distinct.sorted
-    println(s"mk2 El Ingenio: ${films.size} films, ${showtimes.size} showtimes, ${days.size} days " +
-      s"${days.headOption.getOrElse("-")} .. ${days.lastOption.getOrElse("-")}")
+    RecordingRun.reportDays("mk2 El Ingenio", films)
 
     val root = Paths.get(settings.FixtureRoot.RepositoryRelative.of("taquilla"), "www.taquilla.com", "json2", "search")
     Files.list(root).iterator.asScala.filter(_.getFileName.toString.startsWith("events")).foreach(trim)

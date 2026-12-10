@@ -3,11 +3,11 @@ package services.cinemas.common
 import java.time.LocalDateTime
 import java.util.Locale
 
-import scala.util.Try
 
 import models.*
 import play.api.libs.json.*
 import services.cinemas.common.ScraperParse.jsonText
+import tools.TimeValue
 
 /** One `/_/showtimes/theater-<id>/d-<date>/p-<n>/` JSON page of a Webedia site ([[WebediaShowtimesClient]]) read
  *  into its films, their showtimes and each showtime's format tokens. */
@@ -19,7 +19,7 @@ object WebediaShowtimesPage {
 
   /** The fields this client needs off one `results[]` element. */
   case class RawWebediaFilm(
-    internalId:     Long,
+    internalId:     SiteFilmId,
     title:          String,
     originalTitle:  Option[String],
     year:           Option[Int],
@@ -48,7 +48,7 @@ object WebediaShowtimesPage {
   private def parseResult(js: JsValue, market: WebediaMarket): Option[RawWebediaFilm] = {
     val movie = js \ "movie"
     for {
-      id    <- (movie \ "internalId").asOpt[Long]
+      id    <- (movie \ "internalId").asOpt[Long].map(id => SiteFilmId(id.toString))
       title <- jsonText(movie \ "title")
     } yield RawWebediaFilm(
       internalId     = id,
@@ -187,20 +187,20 @@ object WebediaShowtimesPage {
     // the market's own subtitled token is the one its "subtitles" filter reads.
     val other   = subtitles.exists(!_.endsWith("english"))
     (english, other) match {
-      case (true, true)   => List(market.subtitledToken, market.englishSubtitledToken)
-      case (true, false)  => List(market.englishSubtitledToken)
-      case (false, true)  => List(market.subtitledToken)
-      case (false, false) => List(market.originalVersionToken)
+      case (true, true)   => List(market.versions.subtitled, market.versions.englishSubtitled)
+      case (true, false)  => List(market.versions.englishSubtitled)
+      case (false, true)  => List(market.versions.subtitled)
+      case (false, false) => List(market.versions.original)
     }
   }
 
   private def dubbedToken(tags: Seq[String], market: WebediaMarket): String =
-    market.dubbedLanguageTokens.collectFirst {
+    market.versions.dubbedInto.collectFirst {
       case (language, token) if tags.exists(_.contains(s"localization.language.$language")) => token
-    }.getOrElse(market.dubbedToken)
+    }.getOrElse(market.versions.dubbed)
 
   private def parseLocalDateTime(s: String): Option[LocalDateTime] =
-    Try(LocalDateTime.parse(s.trim)).toOption
+    TimeValue.of(LocalDateTime.parse(s.trim))
 
   /** German "1 Std. 56 Min." → 116, Spanish "1h 56min" → 116, "56 Min." → 56.
    *  `None` when neither part is present.

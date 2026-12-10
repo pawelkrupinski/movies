@@ -259,6 +259,10 @@ class RealHttpFetchSpec extends AnyFlatSpec with Matchers {
     // 301/302 turn a POST into a GET, as browsers (and the JDK's own redirect filter) do.
     server.createContext("/form", e => respond(302, "Location" -> "/method")("")(e))
     server.createContext("/method", e => respond(200)(e.getRequestMethod)(e))
+    // A JSON document served as a web page (the content type says markup, the body does not), JSON as itself, and a reply with no type at all.
+    server.createContext("/json-as-page", e => respond(200, "Content-Type" -> "text/html; charset=utf-8")("""{"a":1}""")(e))
+    server.createContext("/json", e => respond(200, "Content-Type" -> "application/json")("""{"a":1}""")(e))
+    server.createContext("/untyped", e => respond(200)("""{"a":1}""")(e))
     server.createContext("/stalled-body", e => stall(e))
     server.createContext("/slow-body", e => dribble(e))
     server.start()
@@ -426,6 +430,14 @@ class RealHttpFetchSpec extends AnyFlatSpec with Matchers {
       acceptor.shutdownNow()
       held.forEach(_.close())
     }
+  }
+
+  "getReply" should "report the content type the reply carries, and none when it carries none" in withServer { base =>
+    val http = new RealHttpFetch()
+    http.getReply(s"$base/json-as-page", Map.empty) shouldBe HttpReply("""{"a":1}""", Some("text/html; charset=utf-8"))
+    http.getReply(s"$base/json", Map.empty).contentType shouldBe Some("application/json")
+    http.postReply(s"$base/json-as-page", "{}", "application/json").contentType shouldBe Some("text/html; charset=utf-8")
+    http.getReply(s"$base/untyped", Map.empty) shouldBe HttpReply("""{"a":1}""")
   }
 
   // Far past the slow body's under-a-second answer: only a deadlocked read gets near it.

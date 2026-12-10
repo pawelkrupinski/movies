@@ -38,7 +38,7 @@ object ResidentialProxy {
 
   /** Comma-separated port list → ints, silently dropping blanks/garbage. */
   private[tools] def parsePorts(raw: String): Seq[Int] =
-    raw.split(",").map(_.trim).filter(_.nonEmpty).flatMap(s => scala.util.Try(s.toInt).toOption).toSeq
+    raw.split(",").map(_.trim).filter(_.nonEmpty).flatMap(s => s.toIntOption).toSeq
 
   private[tools] def loadProperties(resource: String): Properties = {
     val props = new Properties()

@@ -9,7 +9,7 @@ import models.*
 import models.CountryNames
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Document, Element}
-import services.cinemas.common.SynopsisProse
+import services.cinemas.common.{SiteFilmId, SynopsisProse}
 import services.cinemas.common.{AgeRating, ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse, SingleSiteScraper, SlotsToMovies}
 import services.titles.FormatTags
 import services.titles.NonMovieEventClassifier
@@ -84,7 +84,7 @@ class KinoIskraClient(
         ),
         cinema    = cinema,
         posterUrl = record.poster,
-        filmUrl   = Some(s"$BaseUrl/zapowiedzi/#${group.head.movieId}"),
+        filmUrl   = Some(s"$BaseUrl/zapowiedzi/#${group.first.movieId}"),
         synopsis  = record.synopsis,
         cast      = record.cast,
         director  = record.director,
@@ -105,12 +105,12 @@ object KinoIskraClient {
   val RepertoireUrl = s"$BaseUrl/repertuar/"
   val TicketingUrl  = "https://bilety.kino-iskra.pl/MSI/mvc/pl"
 
-  def movieUrl(movieId: String): String = s"$BaseUrl/ajax/user/get_movie.php?movie=$movieId"
+  def movieUrl(movieId: SiteFilmId): String = s"$BaseUrl/ajax/user/get_movie.php?movie=$movieId"
 
   /** The MSI portal's page for one day's screenings. */
   def ticketingDayUrl(date: LocalDate): String = s"$TicketingUrl?sort=Name&date=$date"
 
-  private[pl] case class Slot(movieId: String, title: String, showtime: Showtime)
+  private[pl] case class Slot(movieId: SiteFilmId, title: String, showtime: Showtime)
 
   /** What a film's `get_movie.php` record states. */
   private[pl] case class Record(
@@ -147,15 +147,15 @@ object KinoIskraClient {
     Jsoup.parse(html, BaseUrl).select("div.list-by-movie h2.movie-title[data-movie]").asScala.toSeq.flatMap { heading =>
       val title  = heading.ownText.trim
       val format = FormatTags.formatTokensIn(heading.select("sup").asScala.map(_.text).mkString(" ").toLowerCase(Locale.ROOT))
-      val block  = heading.closest("div.bg-gray-light")
-      if (title.isEmpty || block == null) Seq.empty
-      else block.select("button.event-button").asScala.toSeq.flatMap { button =>
+      val buttons = Option(heading.closest("div.bg-gray-light")).toSeq.flatMap(_.select("button.event-button").asScala)
+      if (title.isEmpty) Seq.empty
+      else buttons.flatMap { button =>
         val spans = button.select("span").asScala.toSeq.map(_.text.trim)
         for {
           dayMonth <- spans.headOption.flatMap(ScrapeDates.parseDayMonth)
           date     <- ScrapeDates.upcomingDate(dayMonth, today)
           time     <- spans.lift(1).flatMap(ScrapeClock.parseHHmm)
-        } yield Slot(heading.attr("data-movie"), title,
+        } yield Slot(SiteFilmId(heading.attr("data-movie")), title,
           Showtime(LocalDateTime.of(date, time), Some(ticketingDayUrl(date)), format = format))
       }
     }
@@ -163,7 +163,7 @@ object KinoIskraClient {
   private[pl] def record(html: String): Record = {
     val document = Jsoup.parse(html, BaseUrl)
     val lines    = document.select("p.text-dark").asScala.toSeq
-    val production = lines.find(_.selectFirst("b") == null).map(_.text.trim).getOrElse("")
+    val production = lines.find(element => Option(element.selectFirst("b")).isEmpty).map(_.text.trim).getOrElse("")
     val (genrePart, rest) = production.split(",", 2) match {
       case Array(genres, tail) => (genres, tail)
       case Array(genres)       => (genres, "")
@@ -191,6 +191,6 @@ object KinoIskraClient {
 
   /** The synopsis: the record's small paragraph that carries no `<b>` label. */
   private def synopsisOf(document: Document): Option[String] =
-    document.select("p.small.mb-3").asScala.find(_.selectFirst("b") == null)
+    document.select("p.small.mb-3").asScala.find(element => Option(element.selectFirst("b")).isEmpty)
       .map(SynopsisProse.cleanSynopsis(_)).filter(_.nonEmpty)
 }

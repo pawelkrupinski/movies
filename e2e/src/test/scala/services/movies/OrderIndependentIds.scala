@@ -1,6 +1,6 @@
 package services.movies
 
-import models.{FilmId, StoredMovieRecord}
+import models.{CardId, FilmId, StoredMovieRecord}
 
 import services.titles.TitleNormalizer
 
@@ -26,16 +26,16 @@ object OrderIndependentIds {
     val stableRecords: Seq[StoredMovieRecord] = records.map(r => r.copy(id = FilmId(r.key(normalizer))))
       .sortBy(r => (r.title, r.year.fold("")(_.toString), r.id.value))
 
-    def cardId(id: String): String = id.split("~", 2) match {
-      case Array(film, variant) => s"${keyById.getOrElse(film, film)}~$variant"
-      case _                    => keyById.getOrElse(id, id)
+    def cardId(card: CardId): CardId = card.value.split("~", 2) match {
+      case Array(film, variant) => CardId(s"${keyById.getOrElse(film, film)}~$variant")
+      case _                    => CardId(keyById.getOrElse(card.value, card.value))
     }
 
     def row(schedule: FilmSchedule): FilmSchedule =
       schedule.copy(resolved = schedule.resolved.copy(_id = cardId(schedule.resolved._id)))
 
-    def screenings(byFilm: Map[String, Map[String, Seq[Showtime]]]): Map[String, Map[String, Seq[Showtime]]] =
-      byFilm.map { case (id, slots) => cardId(id) -> slots }
+    def screenings(byFilm: Map[models.FilmId, Map[String, Seq[Showtime]]]): Map[String, Map[String, Seq[Showtime]]] =
+      byFilm.map { case (id, slots) => cardId(CardId.of(id)).value -> slots }
   }
 
   def apply(records: Seq[StoredMovieRecord], normalizer: TitleNormalizer): Keyed = new Keyed(records, normalizer)

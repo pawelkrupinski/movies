@@ -36,14 +36,18 @@ object CacheOccupancy {
   /**
    * Read a Caffeine cache's occupancy, asking it only what it can answer.
    *
-   * `weightedSize` is present iff the cache was built with a weigher, and
    * `getMaximum` means entries on a `maximumSize` cache and weight on a
-   * `maximumWeight` one — the same call with two different units. `weighted`
-   * says which, so a byte-weighted cache reports bytes and a count-bounded one
-   * reports entries, rather than both landing in one gauge that silently mixes
+   * `maximumWeight` one — the same call with two different units. This is the
+   * count-bounded kind: its maximum is reported as entries ([[ofWeighted]] for a
+   * byte-weighted one), rather than both landing in one gauge that silently mixes
    * units across caches.
    */
-  def of(cache: Cache[?, ?], weighted: Boolean): CacheOccupancy = {
+  def of(cache: Cache[?, ?]): CacheOccupancy = occupancy(cache, weighted = false)
+
+  /** A cache built with a weigher: `weightedSize` is its held bytes and `getMaximum` its byte budget. */
+  def ofWeighted(cache: Cache[?, ?]): CacheOccupancy = occupancy(cache, weighted = true)
+
+  private def occupancy(cache: Cache[?, ?], weighted: Boolean): CacheOccupancy = {
     val eviction = cache.policy().eviction().toScala
     val maximum  = eviction.map(_.getMaximum)
     val stats    = cache.stats()

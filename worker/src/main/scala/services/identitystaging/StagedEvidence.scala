@@ -1,5 +1,6 @@
 package services.identitystaging
 
+import models.TmdbId
 import services.identity.*
 import services.identity.measures.{DecisionTrace, Listing, ResolverDecision}
 import services.identity.measures.{Film, Measure}
@@ -34,7 +35,7 @@ object StagedEvidence {
     "page"             -> l.page,
     "poster"           -> l.poster)
 
-  def film(id: Int, f: Film): Seq[StagedFact] = facts(
+  def film(id: TmdbId, f: Film): Seq[StagedFact] = facts(
     "tmdb"               -> Some(id.toString),
     "imdb"               -> Option.when(f.imdbNumber > 0)(f"tt${f.imdbNumber}%07d"),
     "title"              -> Some(f.title),
@@ -55,9 +56,9 @@ object StagedEvidence {
 
   /** A decision's trace of `key`, its films titled by `titleOf`: the rule that decided it (`decidedBy`) and the stage
    *  (`stage`) when known, then the node's own. */
-  def node(key: models.ListingKey, n: DecisionTrace.Node, titleOf: Int => Option[String],
+  def node(key: models.ListingKey, n: DecisionTrace.Node, titleOf: TmdbId => Option[String],
            decidedBy: Option[String] = None, stage: Option[String] = None): StagedNode = {
-    def film(id: Int) = s"tmdb $id${titleOf(id).fold("")(" " + _)}"
+    def film(id: TmdbId) = s"tmdb $id${titleOf(id).fold("")(" " + _)}"
     StagedNode(key.venue, key.rawTitle, facts(
       "decided by" -> decidedBy,
       "stage"      -> stage,

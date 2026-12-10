@@ -48,6 +48,23 @@ class FallbackHttpFetch(
 
   override def get(url: String): String = tryEach("get", url, _.get(url))(identity)
 
+  // The legs' replies carry which leg answered, so a read's verdict on a body ([[noteUnexpectedContent]]) reaches that leg.
+  override def getReply(url: String, headers: Map[String, String]): HttpReply =
+    answeredBy(tryEachNamed("get", url, _.getReply(url, headers))(_.body))
+
+  override def postReply(url: String, body: String, contentType: String): HttpReply =
+    answeredBy(tryEachNamed("post", url, _.postReply(url, body, contentType))(_.body))
+
+  /** The leg that answered `reply` is told, so its own counter records it; a reply no leg is named in is nobody's. */
+  override def noteUnexpectedContent(url: String, answeredBy: List[String]): Unit =
+    answeredBy match {
+      case leg :: rest => backends.collectFirst { case (`leg`, backend) => backend }.foreach(_.noteUnexpectedContent(url, rest))
+      case Nil         => ()
+    }
+
+  private def answeredBy(answer: (String, HttpReply)): HttpReply =
+    answer._2.copy(answeredBy = answer._1 :: answer._2.answeredBy)
+
   // Headers must ride the chain — must NOT inherit the base default
   // (`get(url, headers) = get(url)`), which silently DROPS them. Odeon
   // authenticates its Vista ocapi with an `Authorization: Bearer`, so inheriting
@@ -75,14 +92,18 @@ class FallbackHttpFetch(
    *  is that leg FAILING, not answering: a challenged residential exit IP is exactly what the
    *  next route (Zyte) exists to get past, and returning the interstitial skipped it, failed the
    *  read anyway, and booked the proxy leg as having served. `text` is how a body is searched. */
-  private def tryEach[T](verb: String, url: String, call: HttpFetch => T)(text: T => String): T = {
+  private def tryEach[T](verb: String, url: String, call: HttpFetch => T)(text: T => String): T =
+    tryEachNamed(verb, url, call)(text)._2
+
+  /** [[tryEach]], with the name of the leg that answered. */
+  private def tryEachNamed[T](verb: String, url: String, call: HttpFetch => T)(text: T => String): (String, T) = {
     val ask = new Ask(verb, url)
     @scala.annotation.tailrec
-    def from(legs: List[(String, HttpFetch)], failed: Vector[FallbackHttpFetch.LegFailure]): T = legs match {
+    def from(legs: List[(String, HttpFetch)], failed: Vector[FallbackHttpFetch.LegFailure]): (String, T) = legs match {
       case Nil => ask.allFailed(failed)
       case (name, backend) :: rest =>
         ask.leg(name, call(backend), text) match {
-          case Right(answer) => ask.answered(); answer
+          case Right(answer) => ask.answered(); (name, answer)
           case Left(failure) => from(rest, failed :+ failure)
         }
     }
@@ -194,7 +215,7 @@ class FallbackHttpFetch(
 
   // A metering callback must never break the fetch it's observing.
   private def safeOutcome(name: String, error: Option[String]): Unit =
-    try onOutcome(name, error) catch { case NonFatal(_) => () }
+    try onOutcome(name, error) catch { case NonFatal(e) => logger.warn(s"the outcome callback for leg $name failed: ${e.getMessage}", e) }
 }
 
 /** Every leg of a [[FallbackHttpFetch]] failed. Still the `RuntimeException` callers have always caught; typed so a
@@ -211,25 +232,26 @@ object AllBackendsFailedException {
    *  than count the failure against the work: it is the composite form of a bare [[CircuitOpenException]]. */
   def hostDown(error: Throwable): Option[CircuitOpenException] = composite(error).flatMap { all =>
     val open = all.legFailures.collect { case c: CircuitOpenException => c }
-    if (open.nonEmpty && all.legFailures.forall(f => f.isInstanceOf[CircuitOpenException] || RetryingHttpFetch.recoverable(f)))
+    if (open.nonEmpty && all.legFailures.forall { case _: CircuitOpenException => true; case f => RetryingHttpFetch.recoverable(f) })
       Some(open.minBy(_.openForMs))
     else None
   }
 
   /** The composite `error` is, or carries as its cause (a client re-raising it with context). */
   private def composite(error: Throwable): Option[AllBackendsFailedException] =
-    Iterator.iterate(error)(_.getCause).take(8).takeWhile(_ != null).collectFirst { case all: AllBackendsFailedException => all }
+    Iterator.iterate(Option(error))(_.flatMap(carrier => Option(carrier.getCause))).take(8).flatten
+      .collectFirst { case all: AllBackendsFailedException => all }
 
   /** Did a [[FallbackHttpFetch]] somewhere in `error` — itself, its causes, or what they carry suppressed (a
    *  retrying scraper's earlier attempts, a rate limit's composite) — fail on its leg named `leg`? */
   def legFailed(error: Throwable, leg: String): Boolean = {
     val seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap[Throwable, java.lang.Boolean]())
     def visit(t: Throwable): Boolean =
-      t != null && seen.add(t) && (t match {
+      seen.add(t) && (t match {
         case all: AllBackendsFailedException if all.failedLegs.contains(leg) => true
-        case _                                                               => visit(t.getCause) || t.getSuppressed.exists(visit)
+        case _ => Option(t.getCause).exists(visit) || t.getSuppressed.exists(visit)
       })
-    visit(error)
+    Option(error).exists(visit)
   }
 }
 

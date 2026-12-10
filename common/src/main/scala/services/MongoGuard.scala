@@ -50,20 +50,28 @@ object MongoGuard {
   /** The write that takes `field`'s count one on, creating it at 1: what every write of a versioned row carries. */
   def bumped(field: String): Bson = Updates.inc(field, 1L)
 
-  /** `update` only where `guard` matches — whether it landed. With `insert`, a row absent when read is
+  /** What a guarded write does with a row that was absent when read. */
+  enum AbsentRow {
+    /** Create it; a duplicate `_id` then is the guard's insert meeting a row another writer created since the read. */
+    case Create
+    /** A row deleted since the read stays deleted. */
+    case StayDeleted
+  }
+
+  /** `update` only where `guard` matches — whether it landed. With [[AbsentRow.Create]], a row absent when read is
    *  created; a duplicate `_id` then is the guard's insert meeting a row another writer created since
-   *  the read: a mismatch, not a failure. Without it, a row deleted since the read stays deleted.
+   *  the read: a mismatch, not a failure. With [[AbsentRow.StayDeleted]], a row deleted since the read stays deleted.
    *  Anything else thrown propagates. */
   def updateIfUnchanged[T](collection: MongoCollection[T], guard: Bson, update: Bson, timeout: FiniteDuration,
-                           insert: Boolean): Boolean =
-    landed(MongoWriteErrors.counted(collection)(Await.result(collection.updateOne(guard, update, new UpdateOptions().upsert(insert)).toFuture(), timeout)))
+                           absent: AbsentRow): Boolean =
+    landed(MongoWriteErrors.counted(collection)(Await.result(collection.updateOne(guard, update, new UpdateOptions().upsert(absent == AbsentRow.Create)).toFuture(), timeout)))
 
-  /** `document` in place of the row only where `guard` matches — whether it landed; `insert` as for
+  /** `document` in place of the row only where `guard` matches — whether it landed; `absent` as for
    *  [[updateIfUnchanged]]. */
   def replaceIfUnchanged[T](collection: MongoCollection[T], guard: Bson, document: T, timeout: FiniteDuration,
-                            insert: Boolean): Boolean =
-    landed(MongoWriteErrors.counted(collection)(Await.result(collection.replaceOne(guard, document, new ReplaceOptions().upsert(insert)).toFuture(), timeout)))
+                            absent: AbsentRow): Boolean =
+    landed(MongoWriteErrors.counted(collection)(Await.result(collection.replaceOne(guard, document, new ReplaceOptions().upsert(absent == AbsentRow.Create)).toFuture(), timeout)))
 
   private def landed(write: => com.mongodb.client.result.UpdateResult): Boolean =
-    MongoErrors.unlessDuplicateKey(write).exists(result => result.getMatchedCount > 0 || result.getUpsertedId != null)
+    MongoErrors.unlessDuplicateKey(write).exists(result => result.getMatchedCount > 0 || Option(result.getUpsertedId).isDefined)
 }

@@ -5,7 +5,8 @@ import java.util.Locale
 import play.api.Logging
 import play.api.libs.json.Json
 import play.api.mvc.*
-import services.auth.FacebookSignedRequest
+import models.UserId
+import services.auth.{FacebookSignedRequest, FacebookUserId}
 import services.users.{AccountDeletion, UserLookup}
 
 /**
@@ -70,16 +71,16 @@ class FacebookDataDeletionController(
    *  account was found and deleted, or found absent. A lookup or a delete that
    *  FAILED is neither: answer 503 so Meta retries, instead of confirming a
    *  deletion that never ran. */
-  private def deleteAccountOf(facebookUserId: String): Either[Result, Unit] = {
-    val attempt = scala.util.Try(userLookup.findByProviderSub("facebook", facebookUserId).map { user => accountDeletion.delete(user.id); user.id })
+  private def deleteAccountOf(facebookUserId: FacebookUserId): Either[Result, Unit] = {
+    val attempt = scala.util.Try(userLookup.findByProviderSub("facebook", facebookUserId.value).map { user => accountDeletion.delete(user.id); user.id })
     val outcome = FacebookDataDeletionController.outcomeOf(facebookUserId, attempt.toEither.left.map(_.getMessage))
     outcome.log(logger)
     outcome.answer
   }
 
-  private def receipt(request: RequestHeader, facebookUserId: String): Result = {
-    val statusUrl = ForwardedUrl.base(request) + routes.FacebookDataDeletionController.status(facebookUserId).url
-    Ok(Json.obj("url" -> statusUrl, "confirmation_code" -> facebookUserId))
+  private def receipt(request: RequestHeader, facebookUserId: FacebookUserId): Result = {
+    val statusUrl = ForwardedUrl.base(request) + routes.FacebookDataDeletionController.status(facebookUserId.value).url
+    Ok(Json.obj("url" -> statusUrl, "confirmation_code" -> facebookUserId.value))
   }
 
   /** `GET /facebook/data-deletion` — the human-readable deletion instructions,
@@ -116,9 +117,9 @@ class FacebookDataDeletionController(
 object FacebookDataDeletionController {
   /** What a deletion attempt came to, and what the callback answers for it. */
   private[controllers] enum Outcome {
-    case Failed(facebookUserId: String, message: String)
-    case Removed(facebookUserId: String, accountId: String)
-    case NoAccount(facebookUserId: String)
+    case Failed(facebookUserId: FacebookUserId, message: String)
+    case Removed(facebookUserId: FacebookUserId, accountId: UserId)
+    case NoAccount(facebookUserId: FacebookUserId)
 
     def answer: Either[Result, Unit] = this match {
       case Failed(_, _) => Left(Results.ServiceUnavailable(Json.obj("error" -> "account store unavailable, retry later")))
@@ -126,13 +127,13 @@ object FacebookDataDeletionController {
     }
 
     def log(logger: play.api.Logger): Unit = this match {
-      case Failed(fb, message)  => logger.warn(s"Facebook data-deletion: deleting the account of fb $fb failed: $message")
+      case Failed(fb, message)  => logger.error(s"Facebook data-deletion: deleting the account of fb $fb failed: $message")
       case Removed(fb, account) => logger.info(s"Facebook data-deletion: removed account $account (fb $fb)")
       case NoAccount(fb)        => logger.info(s"Facebook data-deletion: no local account for fb $fb — nothing to delete")
     }
   }
 
-  private[controllers] def outcomeOf(facebookUserId: String, attempt: Either[String, Option[String]]): Outcome = attempt match {
+  private[controllers] def outcomeOf(facebookUserId: FacebookUserId, attempt: Either[String, Option[UserId]]): Outcome = attempt match {
     case Left(message)         => Outcome.Failed(facebookUserId, message)
     case Right(Some(account))  => Outcome.Removed(facebookUserId, account)
     case Right(None)           => Outcome.NoAccount(facebookUserId)

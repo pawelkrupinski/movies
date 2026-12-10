@@ -1,5 +1,6 @@
 package services.identity
 
+import models.TmdbId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.{Film, Listing}
@@ -21,11 +22,11 @@ class CandidateGenerationRoundsSpec extends AnyFlatSpec with Matchers {
     val asked = mutable.ArrayBuffer.empty[String]
     override def detail(listing: Listing): Answer[Option[DetailFacts]] = { asked += s"page ${listing.key}"; super.detail(listing) }
     override def candidates(query: CandidateQuery): Answer[Seq[Hit]]   = { asked += s"search $query"; super.candidates(query) }
-    override def film(tmdbId: Int): Answer[Option[Film]]               = { asked += s"record $tmdbId"; super.film(tmdbId) }
+    override def film(tmdbId: TmdbId): Answer[Option[Film]]               = { asked += s"record $tmdbId"; super.film(tmdbId) }
   }
 
   private def generation(listings: Seq[Listing], lookups: IdentityLookups, corpus: Option[CorpusContext] = None) =
-    new CandidateGeneration(listings.sorted.distinctBy(_.key), lookups, normalizer, PinConstraints(Nil), TitleDecorations.None, corpus)
+    CandidateGeneration.gathered(listings.sorted.distinctBy(_.key), lookups, normalizer, PinConstraints(Nil), TitleDecorations.None, corpus)
 
   /** Every read a decision makes of the generation. */
   private def decide(generation: CandidateGeneration): Unit = {
@@ -37,7 +38,7 @@ class CandidateGenerationRoundsSpec extends AnyFlatSpec with Matchers {
 
   "a whole resolve's generation" should "ask every question while it is built, and none while it is decided over" in {
     (1L to 6L).foreach { seed =>
-      val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
+      val corpus  = GeneratedIdentityCorpus.standard(seed, normalizer)
       val lookups = new Counting(corpus.lookups)
       val built   = generation(corpus.listings, lookups)
       val asked   = lookups.asked.size
@@ -50,7 +51,7 @@ class CandidateGenerationRoundsSpec extends AnyFlatSpec with Matchers {
 
   "a region's generation" should "read each of its hits' records once, the one its denials and its scores both read" in {
     (1L to 6L).foreach { seed =>
-      val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
+      val corpus  = GeneratedIdentityCorpus.standard(seed, normalizer)
       // A context that has heard of none of them: every hit is filed since it last heard.
       val unheard = IdentityResolver.contextOf(Nil, corpus.lookups, normalizer, PinConstraints(Nil), TitleDecorations.None)
       val lookups = new Counting(corpus.lookups)

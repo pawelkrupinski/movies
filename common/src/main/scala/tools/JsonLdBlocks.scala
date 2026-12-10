@@ -1,10 +1,9 @@
 package tools
 
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
 
 import org.jsoup.nodes.Element
-import play.api.libs.json.{JsValue, Json}
+import play.api.libs.json.JsValue
 
 /**
  * A page's `<script type="application/ld+json">` blocks — the schema.org data a cinema page publishes its
@@ -40,5 +39,5 @@ object JsonLdBlocks {
   /** Every JSON-LD block of a raw HTML page that is JSON, in page order. */
   def parsed(html: String): Seq[JsValue] = scripts(html).flatMap(asJson)
 
-  private def asJson(raw: String): Option[JsValue] = Try(Json.parse(raw)).toOption
+  private def asJson(raw: String): Option[JsValue] = JsonText.parsed(raw)
 }

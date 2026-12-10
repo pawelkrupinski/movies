@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import clients.tools.FakeHttpFetch
 import models.{KinoCentrum3DPrzemysl, Showtime}
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.KinoCentrum3DPrzemyslClient
 
 import java.time.LocalDateTime
@@ -12,11 +13,10 @@ import java.time.LocalDateTime
   * https://ck.przemysl.pl/kino-centrum/repertuar (IcAgenda event list) — the
   * venue's OWN site, which lists a full repertoire while its old Filmweb source
   * (cinemaId 1786) returns `[]`, painting the uptime bar white. */
-class KinoCentrum3DPrzemyslClientSpec extends AnyFlatSpec with Matchers {
+class KinoCentrum3DPrzemyslClientSpec extends AnyFlatSpec with Matchers with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new KinoCentrum3DPrzemyslClient(new FakeHttpFetch("kino-centrum-3d-przemysl"), KinoCentrum3DPrzemysl)
-  private val results = client.fetch()
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
+  protected val results = client.fetch()
 
   "KinoCentrum3DPrzemyslClient.fetch" should "fold the IcAgenda list into 8 films / 50 showtimes" in {
     results.size shouldBe 8

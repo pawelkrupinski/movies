@@ -34,5 +34,5 @@ object LegFailures {
       .maxByOption(_.retryAfter.fold(0L)(_.toMillis))
 
   /** Did a leg find its host's breaker open? Then the failure is the host's, not the URL's. */
-  def hostWide(failures: Seq[Throwable]): Boolean = failures.exists(_.isInstanceOf[CircuitOpenException])
+  def hostWide(failures: Seq[Throwable]): Boolean = failures.exists { case _: CircuitOpenException => true; case _ => false }
 }

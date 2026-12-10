@@ -20,7 +20,7 @@ object DolnoslaskieVenues {
   /** The Polish venues wired near Walbrzych: see [[PolishVenueRegistry]]. */
   object WalbrzychVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      cinemaCity("1091", CinemaCityWalbrzych),
+      cinemaCity(CinemaCityId("1091"), CinemaCityWalbrzych),
       bilety24Subdomain(KinoApolloWalbrzych, "https://kino-apollo.bilety24.pl"),
     )
 
@@ -29,8 +29,8 @@ object DolnoslaskieVenues {
       ekobilet("mokis-bielawa", KinoMOKiS),
       own(kit => new KinoSlezaClient(kit.http, KinoSleza)),
       own(kit => new KinoZbyszekClient(kit.http, KinoZbyszek)),
-      multikino("0041", MultikinoKlodzko),
-      multikino("0043", MultikinoSwidnica),
+      multikino(MultikinoCinemaId("0041"), MultikinoKlodzko),
+      multikino(MultikinoCinemaId("0043"), MultikinoSwidnica),
     )
 
     override val nearbyTowns: Seq[PolishVenue] = Seq(
@@ -57,7 +57,7 @@ object DolnoslaskieVenues {
     override val nearbyTowns: Seq[PolishVenue] = Seq(
       biletyna(KinoMOKGlogow, "https://biletyna.pl/Glogow/Miejski-Osrodek-Kultury"),   // Głogów
       biletyna(TeatrGryphius, "https://biletyna.pl/Glogow/Teatr-im-Andreasa-Gryphiusa"),   // Głogów
-      multikino("0048", MultikinoGlogow),   // Głogów
+      multikino(MultikinoCinemaId("0048"), MultikinoGlogow),   // Głogów
       own(kit => new KinoKulturaChojnowClient(kit.http, KinoKulturaChojnow)),   // Chojnów
     )
   }
@@ -65,9 +65,9 @@ object DolnoslaskieVenues {
   /** The Polish venues wired near Wroclaw: see [[PolishVenueRegistry]]. */
   object WroclawVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      cinemaCity("1097", CinemaCityWroclavia),
-      cinemaCity("1067", CinemaCityKorona),
-      multikino("0010", MultikinoPasazGrunwaldzki),
+      cinemaCity(CinemaCityId("1097"), CinemaCityWroclavia),
+      cinemaCity(CinemaCityId("1067"), CinemaCityKorona),
+      multikino(MultikinoCinemaId("0010"), MultikinoPasazGrunwaldzki),
       helios(HeliosVenues.Magnolia),
       helios(HeliosVenues.AlejaBielany),
       own(kit => new NoweHoryzontyClient(kit.http, kit.today)),
@@ -76,7 +76,7 @@ object DolnoslaskieVenues {
 
     override val filmwebCatchment: Seq[PolishVenue] = Seq(
       own(kit => new Bilety24SubdomainClient(kit.http, "https://kulturalne-oborniki.bilety24.pl/repertuar/", KinoAstra, today = kit.today, titles = kit.titles)),
-      filmweb(1645, KinoDyskusyjnyKlubFilmowyPolitechnika),
+      filmweb(FilmwebCinemaId(1645), KinoDyskusyjnyKlubFilmowyPolitechnika),
     )
 
     override val nearbyTowns: Seq[PolishVenue] = Seq(
@@ -93,7 +93,7 @@ object DolnoslaskieVenues {
   /** The Polish venues wired near Zgorzelec: see [[PolishVenueRegistry]]. */
   object ZgorzelecVenues extends PolishVenueRegistry {
     val venues: Seq[PolishVenue] = Seq(
-      multikino("0031", MultikinoZgorzelec),   // Zgorzelec
+      multikino(MultikinoCinemaId("0031"), MultikinoZgorzelec),   // Zgorzelec
       bilety24("https://www.bilety24.pl/kino/organizator/bogatynski-osrodek-kultury-1659", KinoKadrBogatynia),   // Bogatynia
     )
   }

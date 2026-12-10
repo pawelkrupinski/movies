@@ -1,12 +1,14 @@
 package services.identity
+import services.identity.vocabulary.NodeId
+import models.TmdbId
 import services.identity.measures.{DecisionTrace, EvidenceNode, ResolverDecision}
 
 /** The DECIDING stage of a resolve ([[IdentityResolver]]): each final cluster of a family decided ([[ResolverDecisions]])
  *  -- its film, or, where some of its members bill several works, bill its film as one piece beside another thing
  *  ([[NoFilmMembers]]) or take it uncorroborated ([[Corroboration]]), the rest's film and each such group's none.
- *  `pieces`: whether a member billing its cluster's film as one piece beside another thing is decided apart, as no film
+ *  `pieces`: whether (`Apart`) a member billing its cluster's film as one piece beside another thing is decided apart, as no film
  *  -- the model's own takes; not a family's verdict ([[IdentityResolver.resolveScored]]). */
-private[identity] final class Deciding(stages: ResolveStages, voting: ClusterVoting, pieces: Boolean) {
+private[identity] final class Deciding(stages: ResolveStages, voting: ClusterVoting, pieces: Deciding.Pieces) {
   import stages.{acceptance, families, generation, scoring}
   import Deciding.Clustered
 
@@ -18,7 +20,6 @@ private[identity] final class Deciding(stages: ResolveStages, voting: ClusterVot
   final class FamilyDecisions(family: Clustered) {
     import family.{accepted, members, scope, votes}
     private val edges        = family.round.edges
-    private val clusterIndex = family.round.clusterIndex
 
     // A member billing several works is none of them, whichever film its cluster took or voted
     // ("We're Going on a Bear Hunt + The Tiger Who Came to Tea" {Joanna Harrison, Robin Shaw}, joined by its
@@ -45,7 +46,7 @@ private[identity] final class Deciding(stages: ResolveStages, voting: ClusterVot
       val weak   = film.filterNot(_ => pinned).toSeq.flatMap(Corroboration.refused(placed, _, scope.of, linked, edges, backed)).toMap
       val rest   = placed.filterNot(weak.contains)
       if ((bills.isEmpty && piecesOf.isEmpty && weak.isEmpty) || film.isEmpty)
-        Seq(decisions.of(cluster, scope, family.filmOf, accepted, votes, edges, clusterIndex))
+        Seq(decisions.of(cluster, scope, accepted, votes, family.round))
       else
         restDecided(rest, film) ++
           Option.when(bills.nonEmpty)(none(bills, Seq("bills several works: none of them"), DecisionTrace.BillsBoth)) ++
@@ -54,12 +55,12 @@ private[identity] final class Deciding(stages: ResolveStages, voting: ClusterVot
     }
 
     /** The members of `unbilled` billing `film` as one piece beside another thing, or beside their screening, with why. */
-    private def billedAsPieces(unbilled: Seq[EvidenceNode], film: Option[Int], pinned: Boolean): Map[EvidenceNode, String] =
-      film.filterNot(_ => pinned || !pieces).fold(Map.empty[EvidenceNode, String])(apart.billedAsPieces(unbilled, _))
+    private def billedAsPieces(unbilled: Seq[EvidenceNode], film: Option[TmdbId], pinned: Boolean): Map[EvidenceNode, String] =
+      film.filterNot(_ => pinned || pieces == Deciding.Pieces.Kept).fold(Map.empty[EvidenceNode, String])(apart.billedAsPieces(unbilled, _))
 
     // a cluster of bills or pieces alone takes no film its vote reaches either
     private def none(nodes: Seq[EvidenceNode], why: Seq[String], veto: String): ResolverDecision = {
-      val neither = decisions.of(nodes, scope, _ => None, Map.empty, Map.empty, edges, clusterIndex)
+      val neither = decisions.of(nodes, scope, Map.empty, Map.empty, family.round)
       neither.copy(explanation = why ++ neither.explanation)(neither.trace.copy(vetoed = Some(DecisionTrace.Veto(veto, None))))
     }
 
@@ -68,7 +69,7 @@ private[identity] final class Deciding(stages: ResolveStages, voting: ClusterVot
      *  it alone, no pin, no family majority), the rest vote again on their own evidence and keep the film only if it still
      *  wins. DE: KAP-Torgau's "TACHELES – Kurzfilmprogramm" (a bill, kinoheld page endlich-tacheles) carried Endlich
      *  Tacheles onto the bare "Kurzfilmprogramm" billings. */
-    private def restDecided(rest: Seq[EvidenceNode], film: Option[Int]): Seq[ResolverDecision] = {
+    private def restDecided(rest: Seq[EvidenceNode], film: Option[TmdbId]): Seq[ResolverDecision] = {
       val pooledOnly = rest.exists(node => votes.contains(node.id)) && rest.forall(node => !accepted.contains(node.id) &&
         !families.pinnedFilm.contains(node.id) && votes.get(node.id).forall(_.majority.isEmpty))
       val restVotes =
@@ -76,15 +77,19 @@ private[identity] final class Deciding(stages: ResolveStages, voting: ClusterVot
         else votes -- rest.map(_.id) ++ voting.vote(rest, scope).collect {
           case (id, (taken, probability)) if film.contains(taken) => id -> ResolverDecisions.Vote(taken, probability, None)
         }
-      val restFilm: String => Option[Int] = id => accepted.get(id).orElse(restVotes.get(id).map(_.film))
-      Option.when(rest.nonEmpty)(decisions.of(rest, scope, restFilm, accepted, restVotes, edges, clusterIndex)).toSeq
+      Option.when(rest.nonEmpty)(decisions.of(rest, scope, accepted, restVotes, family.round)).toSeq
     }
   }
 }
 
 private[identity] object Deciding {
+  /** Whether a member billing its cluster's film as one piece beside another thing is decided `Apart`, as no film, or `Kept` with its cluster. */
+  enum Pieces { case Apart, Kept }
+
   /** A family as clustering and voting left it: its members and scope, the films they took alone (`accepted`) or voted
    *  (`votes`) -- `filmOf` either --, and its final round of clusters. */
-  final case class Clustered(members: Seq[EvidenceNode], scope: FamilyScope, accepted: Map[String, Int],
-                             votes: Map[String, ResolverDecisions.Vote], filmOf: String => Option[Int], round: Clustering.Round)
+  final case class Clustered(members: Seq[EvidenceNode], scope: FamilyScope, accepted: Map[NodeId, TmdbId],
+                             votes: Map[NodeId, ResolverDecisions.Vote], round: Clustering.Round) {
+    val filmOf: NodeId => Option[TmdbId] = ResolverDecisions.filmOf(accepted, votes)
+  }
 }

@@ -1,7 +1,7 @@
 package tools
 
 import services.identityvenuepages.{VenuePageDetails, VenuePageIndex}, services.lookupfill.{LiveAsks, StoredFirstLookups, StoredTmdbLookups, VenueDetailLookups}, services.tmdb.{InMemoryTmdbDocuments, MongoTmdbDocuments, QuestionMemory, TmdbDocumentRetention, TmdbDocuments, TmdbKind, TmdbStore}
-import models.{CinemaMovie, Country}
+import models.{CinemaMovie, Country, TmdbId}
 import org.bson.BsonDocument
 import org.bson.json.{JsonMode, JsonWriterSettings}
 import org.mongodb.scala.model.Filters
@@ -112,7 +112,7 @@ object ProdLookupInputs {
     def hasDetail(listing: Listing): Boolean                       = false
     def detail(listing: Listing): Answer[Option[DetailFacts]]      = Answer.Unknown
     def candidates(query: CandidateQuery): Answer[Seq[Hit]]        = Answer.Unknown
-    def film(tmdbId: Int): Answer[Option[Film]]  = Answer.Unknown
+    def film(tmdbId: TmdbId): Answer[Option[Film]]  = Answer.Unknown
   }
 
   private object NoFetch extends HttpFetch {

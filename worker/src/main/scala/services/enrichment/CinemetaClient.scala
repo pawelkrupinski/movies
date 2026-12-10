@@ -1,10 +1,11 @@
 package services.enrichment
 
+import models.ImdbId
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
 import play.api.libs.json.*
-import services.titles.{TitleMatch, YearWindow}
+import services.titles.{TitleMatch, YearAgreement, YearWindow}
 import tools.JsonScalars
 import tools.{HttpFetch, HttpRead, ReadOutcome, TextNormalization}
 
@@ -32,12 +33,12 @@ class CinemetaClient(http: HttpFetch) {
 
   /** IMDb id for the first title spelling Cinemeta corroborates, or None. Pass the
    *  original/English title first — Cinemeta indexes primarily on that. */
-  def findImdbId(titles: Seq[String], year: Option[Int]): Option[String] =
+  def findImdbId(titles: Seq[String], year: Option[Int]): Option[ImdbId] =
     titles.map(_.trim).filter(_.nonEmpty).distinct.iterator
       .flatMap(t => resolveTitle(t, year).iterator)
       .nextOption()
 
-  private def resolveTitle(title: String, year: Option[Int]): Option[String] = {
+  private def resolveTitle(title: String, year: Option[Int]): Option[ImdbId] = {
     val url = searchUrl(title)
     HttpRead.jsonObject(http, url)(metasOf(url, _)).toOptionOrThrow.flatMap { metas =>
       metas.iterator.flatMap(m => candidate(m)).find(c => corroborated(c, title, year)).map(_.imdbId)
@@ -48,13 +49,13 @@ class CinemetaClient(http: HttpFetch) {
     for {
       id   <- (meta \ "id").asOpt[String].map(_.trim).filter(_.startsWith("tt"))
       name <- JsonScalars.text(meta \ "name")
-    } yield Candidate(id, name, (meta \ "releaseInfo").asOpt[String].flatMap(firstYear))
+    } yield Candidate(ImdbId(id), name, (meta \ "releaseInfo").asOpt[String].flatMap(firstYear))
 
   private def corroborated(c: Candidate, queryTitle: String, year: Option[Int]): Boolean = {
     val q = TextNormalization.alphanumericFold(queryTitle); val n = TextNormalization.alphanumericFold(c.name)
     val exact         = q.nonEmpty && q == n
     val titleContains = TitleMatch.oneStartsWithTheOther(q, n)
-    val yearMatch     = YearWindow.agrees(year, c.year, YearTolerance).contains(true)
+    val yearMatch     = YearWindow.agrees(year, c.year, YearTolerance) == YearAgreement.Agrees
     // A year off by >1 vetoes even an EXACT title — two different films share a
     // name often enough ("Alpha" 2015 vs 2026) that a title-only resolver must not
     // bind across a year gap. When either year is unknown there's nothing to
@@ -67,7 +68,7 @@ object CinemetaClient {
   private val Base = "https://v3-cinemeta.strem.io/catalog/movie/top"
   private val YearTolerance = 1
 
-  private final case class Candidate(imdbId: String, name: String, year: Option[Int])
+  private final case class Candidate(imdbId: ImdbId, name: String, year: Option[Int])
 
   /** The catalogue's `metas`: an empty array is Cinemeta's "no such film"; a document
    *  without one is not the catalogue answering. */

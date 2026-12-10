@@ -4,7 +4,7 @@ import java.util.concurrent.{Executor, ForkJoinPool, TimeUnit}
 
 import scala.concurrent.duration.*
 
-import com.github.benmanes.caffeine.cache.{Cache, Ticker, Weigher}
+import com.github.benmanes.caffeine.cache.{Cache, Interner, Ticker, Weigher}
 
 /**
  * [[HttpFetch]] decorator that caches successful GET bodies for a TTL, keyed by
@@ -56,21 +56,29 @@ class CachingDetailFetch(
       .ticker(ticker)
       .build()
 
-  protected def remembered(url: String): Option[Either[Int, String]] = Option(cache.getIfPresent(url)).map {
-    case CachingDetailFetch.Body(body) => Right(body)
-    case CachingDetailFetch.Gone(code) => Left(code)
+  protected def remembered(url: String): Option[Either[Int, HttpReply]] = Option(cache.getIfPresent(url)).map {
+    case CachingDetailFetch.Body(body, meta) => Right(HttpReply(body, meta.contentType, meta.answeredBy))
+    case CachingDetailFetch.Gone(code)       => Left(code)
   }
 
-  protected def remember(url: String, outcome: Either[Int, String]): Unit =
-    cache.put(url, outcome.fold(CachingDetailFetch.Gone(_), CachingDetailFetch.Body(_)))
+  protected def remember(url: String, outcome: Either[Int, HttpReply]): Unit =
+    cache.put(url, outcome.fold(CachingDetailFetch.Gone(_), reply => CachingDetailFetch.Body(reply.body, CachingDetailFetch.Meta.shared(reply))))
 }
 
 object CachingDetailFetch {
 
   /** What the cache holds for a URL: the body, or the permanent failure that URL gives. */
   private[tools] sealed trait Outcome
-  private[tools] final case class Body(body: String) extends Outcome
+  private[tools] final case class Body(body: String, meta: Meta = Meta(None, Nil)) extends Outcome
   private[tools] final case class Gone(code: Int)    extends Outcome
+
+  /** What a reply said besides its body: the content type and the legs that answered. Few distinct values exist (a handful
+   *  of content types, each leg chain), so every entry points at ONE shared instance: an entry costs a reference, not a copy. */
+  private[tools] final case class Meta(contentType: Option[String], answeredBy: List[String])
+  private[tools] object Meta {
+    private val interner = Interner.newWeakInterner[Meta]()
+    def shared(reply: HttpReply): Meta = interner.intern(Meta(reply.contentType, reply.answeredBy))
+  }
 
   /**
    * SHORTER THAN THE DETAIL REFRESH WINDOW, and that relationship is the whole
@@ -142,7 +150,7 @@ object CachingDetailFetch {
   private[tools] val RetainedBytes: Weigher[String, Outcome] =
     (_: String, outcome: Outcome) =>
       outcome match {
-        case Body(body) =>
+        case Body(body, _) =>
           val perChar = if (body.chars().anyMatch(_ > 0xFF)) 2 else 1
           math.max(1, math.min(Int.MaxValue.toLong, body.length.toLong * perChar).toInt)
         case Gone(_) => 1

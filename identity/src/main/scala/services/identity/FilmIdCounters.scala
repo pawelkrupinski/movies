@@ -1,5 +1,7 @@
 package services.identity
 
+import models.FilmId
+
 import scala.concurrent.duration.*
 
 import org.mongodb.scala.bson.collection.immutable.Document
@@ -9,7 +11,7 @@ import play.api.Logging
 
 /** One film's entry in the FilmId map: today's opaque string id (legacy `title|year` or `f…`) and
  *  the counter [[IdAssigner]] knows the film by. */
-final case class FilmIdCounter(filmId: String, counter: Long)
+final case class FilmIdCounter(filmId: FilmId, counter: Long)
 
 /**
  * The persisted, APPEND-ONLY map between today's string FilmIds and [[IdAssigner]]'s `Long`
@@ -31,8 +33,8 @@ final class FilmIdCounters private (val entries: Seq[FilmIdCounter]) {
   private val byFilm    = entries.iterator.map(e => e.filmId -> e.counter).toMap
   private val byCounter = entries.iterator.map(e => e.counter -> e.filmId).toMap
 
-  def counterOf(filmId: String): Option[Long] = byFilm.get(filmId)
-  def filmIdOf(counter: Long): Option[String] = byCounter.get(counter)
+  def counterOf(filmId: FilmId): Option[Long] = byFilm.get(filmId)
+  def filmIdOf(counter: Long): Option[FilmId] = byCounter.get(counter)
   def size: Int = entries.size
 
   /** The first counter no entry holds: one past the largest ever handed out. Computed once: a
@@ -96,7 +98,7 @@ trait FilmIdCounterStore {
 
 /** The map in a keyed store ([[tools.KeyedStore]]) of counters by film id: `{_id: filmId, counter}`, `counter` unique
  *  (in Mongo a unique index, in memory a unique field). */
-abstract class KeyedFilmIdCounterStore(entries: tools.KeyedStore[String, Long]) extends FilmIdCounterStore with Logging {
+abstract class KeyedFilmIdCounterStore(entries: tools.KeyedStore[FilmId, Long]) extends FilmIdCounterStore with Logging {
   def allChecked(): tools.ReadOutcome[Seq[FilmIdCounter]] = {
     val read = tools.ReadOutcome.of(entries.all().map { case (filmId, counter) => FilmIdCounter(filmId, counter) })
     if (read.isFailed) logger.warn(s"${MongoFilmIdCounterStore.Collection}: read ${read.explain}")
@@ -107,7 +109,7 @@ abstract class KeyedFilmIdCounterStore(entries: tools.KeyedStore[String, Long]) 
    *  Any other failure throws — the seeding tool must not read it as "nothing to add". */
   def insert(counters: Seq[FilmIdCounter]): Int = {
     val landed = entries.insertAll(counters.map(e => e.filmId -> e.counter))
-    if (landed < counters.size) logger.warn(s"${MongoFilmIdCounterStore.Collection}: ${counters.size - landed} entr(ies) refused as already mapped")
+    if (landed < counters.size) logger.error(s"${MongoFilmIdCounterStore.Collection}: ${counters.size - landed} entr(ies) refused as already mapped")
     landed
   }
 }
@@ -118,10 +120,10 @@ object KeyedFilmIdCounterStore {
 
   /** A film id is its `_id` text; an `_id` that is no text is read as a film id no film has, so its counter stays reserved
    *  ([[MongoFilmIdCounterStore.decode]]). */
-  val Keys: tools.KeyCodec[String] = new tools.KeyCodec[String] {
-    def id(filmId: String): org.bson.BsonValue = new org.bson.BsonString(filmId)
-    def key(id: org.bson.BsonValue): Option[String] =
-      Some(if (id.isString) id.asString.getValue else s"${MongoFilmIdCounterStore.UndecodedPrefix}$id")
+  val Keys: tools.KeyCodec[FilmId] = new tools.KeyCodec[FilmId] {
+    def id(filmId: FilmId): org.bson.BsonValue = new org.bson.BsonString(filmId.value)
+    def key(id: org.bson.BsonValue): Option[FilmId] =
+      Some(FilmId(if (id.isString) id.asString.getValue else s"${MongoFilmIdCounterStore.UndecodedPrefix}$id"))
   }
 
   /** The counter beside the `_id`; a document with none that decodes (below 1, or no number) is skipped and logged. */
@@ -147,7 +149,7 @@ object MongoFilmIdCounterStore extends Logging {
 
   /** An entry's document: `{_id: filmId, counter}`. */
   private[identity] def encode(entry: FilmIdCounter): org.bson.BsonDocument =
-    new org.bson.BsonDocument("_id", new org.bson.BsonString(entry.filmId)).append("counter", new org.bson.BsonInt64(entry.counter))
+    new org.bson.BsonDocument("_id", new org.bson.BsonString(entry.filmId.value)).append("counter", new org.bson.BsonInt64(entry.counter))
 
   /** The entries `docs` hold, one by one. A document that does not decode is logged and skipped —
    *  failing the whole read on it stopped every film id being assigned until someone edited the
@@ -162,11 +164,11 @@ object MongoFilmIdCounterStore extends Logging {
     val id      = Option(doc.get("_id"))
     val counter = Option(doc.get("counter")).filter(_.isNumber).map(_.asNumber.longValue).filter(_ >= 1)
     (id.filter(_.isString).map(_.asString.getValue), counter) match {
-      case (Some(filmId), Some(c)) => Some(FilmIdCounter(filmId, c))
+      case (Some(filmId), Some(c)) => Some(FilmIdCounter(FilmId(filmId), c))
       case (_, reserved) =>
-        logger.warn(s"$Collection: entry ${id.getOrElse("(no _id)")} does not decode (${doc.toJson.take(200)}) — skipped" +
+        logger.error(s"$Collection: entry ${id.getOrElse("(no _id)")} does not decode (${doc.toJson.take(200)}) — skipped" +
           reserved.fold("")(c => s", its counter $c kept reserved"))
-        reserved.map(c => FilmIdCounter(s"$UndecodedPrefix${id.fold("")(_.toString)}", c))
+        reserved.map(c => FilmIdCounter(FilmId(s"$UndecodedPrefix${id.fold("")(_.toString)}"), c))
     }
   }
 

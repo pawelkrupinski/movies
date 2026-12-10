@@ -5,18 +5,18 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.LoneElement
 import org.scalatest.flatspec.AnyFlatSpec
 import models.{Rialto, Showtime}
+import services.cinemas.UnreadLedger.unreadLedger
 import services.cinemas.pl.RialtoClient
 
 import java.time.LocalDateTime
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-class RialtoClientSpec extends AnyFlatSpec with Matchers with LoneElement {
+class RialtoClientSpec extends AnyFlatSpec with Matchers with LoneElement with _root_.clients.tools.ResultsByTitle {
 
   private val client  = new RialtoClient(new FakeHttpFetch("rialto"))
   // casing is applied centrally now (TitleNormalizer.recase); apply it here so assertions read display titles
-  private val results = client.fetch()
+  protected val results = client.fetch()
     .map(cm => cm.copy(movie = cm.movie.copy(title = titleNormalizer.recase(cm.movie.title))))
-  private val byTitle = results.map(cm => cm.movie.title -> cm).toMap
 
   // ── Totals ────────────────────────────────────────────────────────────────
 

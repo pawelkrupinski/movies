@@ -49,11 +49,13 @@ class MovieApiController(cc: ControllerComponents,
     }
   }
 
-  /** The city's cinema universe + area grouping (static). Mobile fetches this
+  /** The city's listed cinemas + area grouping (its scraped venues, and an unscraped one while it has showtimes). Mobile fetches this
    *  once per city to render the collapsible, per-area cinema filter — the
    *  counterpart of the server-side `CINEMA_AREAS` the web page is handed. */
   def apiCinemas(city: String): Action[AnyContent] = Action { request =>
-    withCity(city, request)(c => conditionalJson(request, c)(CityJsonPayloads.cinemas(c, today(c))))
+    withCity(city, request) { c =>
+      conditionalJson(request, c)(CityJsonPayloads.cinemas(MovieControllerService.listedVenues(c, movieControllerService.toSchedules(c)), today(c)))
+    }
   }
 
   /** The city's own calendar day, off the injected clock. */

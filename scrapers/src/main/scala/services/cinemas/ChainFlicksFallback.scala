@@ -1,5 +1,6 @@
 package services.cinemas
 
+import models.FlicksCinemaSlug
 import services.cinemas.common.FlicksMarket
 
 /**
@@ -17,5 +18,5 @@ object ChainFlicksFallback {
   /** Which Flicks MARKET a venue's fallback slug belongs to, alongside the slug.
    *  The ccTLDs are separate sites on separate Cloudflare zones, so a fallback has
    *  to name which one it means — a US venue looked up on `flicks.co.uk` would 404. */
-  case class FlicksFallback(market: FlicksMarket, slug: String)
+  case class FlicksFallback(market: FlicksMarket, slug: FlicksCinemaSlug)
 }

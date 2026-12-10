@@ -1,11 +1,11 @@
 package services.tasks
 
-import models.MovieRecord
+import models.{ImdbId, MovieRecord, TmdbId}
 import tools.SpecClock.given
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.freshness.{FreshnessKind, FreshnessStore, InMemoryFreshnessStore}
-import services.movies.{CaffeineMovieCache, InMemoryMovieRepository}
+import services.movies.{CaffeineMovieCache, InMemoryMovieRepository, HydratedMovieCache}
 import services.schedule.{InMemoryScheduledRunStore, NeverClaimScheduledRunStore, ScheduledRunStore}
 
 import java.time.Instant
@@ -16,7 +16,7 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
 
   private val t0 = Instant.parse("2026-06-18T00:00:00Z").toEpochMilli
 
-  private def newCache() = new CaffeineMovieCache(new InMemoryMovieRepository(normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)
+  private def newCache() = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
 
   private def seedRow(cache: CaffeineMovieCache, title: String)(edit: MovieRecord => MovieRecord): Unit =
     services.movies.ListingSeed.row(cache, title)(edit)
@@ -24,7 +24,7 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
   /** The reaper over its own enqueuer, as the wiring builds the pair: `queue` and `fresh` behind `dueWindow`. */
   private def reaperOver(cache: CaffeineMovieCache, queue: TaskProducer, fresh: FreshnessStore, dueWindow: DueWindow = new DueWindow(4.hours),
                      maxEnqueuePerTick: => settings.EnrichmentMaxEnqueuePerTick = settings.EnrichmentMaxEnqueuePerTick(Int.MaxValue)) =
-    new EnrichmentReaper(cache, fresh, new RatingEnqueuer(queue, fresh, dueWindow),
+    new EnrichmentReaper(cache, fresh, new RatingEnqueuer(queue, fresh, dueWindow, new RatingGiveUps),
       maxEnqueuePerTick, clock = _root_.tools.SpecClock.Pinned)
 
   /** `reaper` on the schedule the wiring runs it on: claimed per window in `runStore`, held until it is ready. */
@@ -37,7 +37,7 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
 
   "EnrichmentReaper.tick" should "enqueue a task per source for a fully-resolved row, and dedup on a re-tick" in {
     val cache = newCache(); val queue = new InMemoryTaskQueue
-    seedRow(cache, "Resolved")(_.copy(imdbId = Some("tt1"), tmdbId = Some(2))) // eligible for all 4 sources
+    seedRow(cache, "Resolved")(_.copy(imdbId = Some(ImdbId("tt1")), tmdbId = Some(TmdbId(2)))) // eligible for all 4 sources
     val reaper = reaperOver(cache, queue, new InMemoryFreshnessStore)
     reaper.tick(t0).added shouldBe 4
     reaper.tick(t0).added shouldBe 0 // same instant, tasks still waiting → deduped
@@ -46,7 +46,7 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
 
   it should "enqueue only the non-IMDb ratings for a TMDB-resolved row without an imdbId" in {
     val cache = newCache(); val queue = new InMemoryTaskQueue
-    seedRow(cache, "TmdbOnly")(_.copy(tmdbId = Some(2)))
+    seedRow(cache, "TmdbOnly")(_.copy(tmdbId = Some(TmdbId(2))))
     reaperOver(cache, queue, new InMemoryFreshnessStore).tick(t0).added shouldBe 3
   }
 
@@ -60,13 +60,13 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
 
   it should "treat a never-refreshed eligible row as due immediately" in {
     val cache = newCache(); val queue = new InMemoryTaskQueue
-    seedRow(cache, "Fresh")(_.copy(imdbId = Some("tt1"))) // IMDb-only eligible
+    seedRow(cache, "Fresh")(_.copy(imdbId = Some(ImdbId("tt1")))) // IMDb-only eligible
     reaperOver(cache, queue, new InMemoryFreshnessStore).tick(t0).added shouldBe 1
   }
 
   it should "not re-enqueue a row refreshed inside the current window, but does once a period boundary passes" in {
     val cache = newCache(); val queue = new InMemoryTaskQueue; val fresh = new InMemoryFreshnessStore
-    seedRow(cache, "Stamped")(_.copy(imdbId = Some("tt1")))
+    seedRow(cache, "Stamped")(_.copy(imdbId = Some(ImdbId("tt1"))))
     fresh.markFresh(RatingTasks.dedupKey(FreshnessKind.ImdbRating, cache.keyOf("Stamped", None)),
       FreshnessKind.ImdbRating, Instant.ofEpochMilli(t0))
     val reaper = reaperOver(cache, queue, fresh, dueWindow = new DueWindow(4.hours))
@@ -76,14 +76,14 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
 
   it should "keep a row's rating freshness across a TITLE re-key (same tmdbId) and not re-enqueue" in {
     val cache = newCache(); val queue = new InMemoryTaskQueue; val fresh = new InMemoryFreshnessStore
-    seedRow(cache, "Tangled")(_.copy(imdbId = Some("tt0398286"), tmdbId = Some(38757)))
+    seedRow(cache, "Tangled")(_.copy(imdbId = Some(ImdbId("tt0398286")), tmdbId = Some(TmdbId(38757))))
     val reaper = reaperOver(cache, queue, fresh)
     reaper.tick(t0).added shouldBe 4
     // Simulate the four handlers refreshing: stamp each enqueued task's key fresh.
-    Iterator.continually(queue.claim("w", 1.minute, Instant.ofEpochMilli(t0)))
+    Iterator.continually(queue.claim(WorkerId("w"), 1.minute, Instant.ofEpochMilli(t0)))
       .takeWhile(_.isDefined).flatten.foreach { task =>
         fresh.markFresh(task.dedupKey, FreshnessKind.ImdbRating, Instant.ofEpochMilli(t0))
-        queue.complete(task.id, "w")
+        queue.complete(task.id, WorkerId("w"))
       }
     // The SAME film is re-listed under its Polish title — a cross-language fold /
     // title-rule merge: same tmdbId, NEW cache key. Rating freshness is keyed on the
@@ -91,13 +91,13 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
     // on title|year, every such re-key orphaned the stamp and re-queued all four
     // sources — the corpus-wide surge that pinned the worker after the merge waves.)
     cache.invalidate(cache.keyOf("Tangled", None))
-    seedRow(cache, "Zaplątani")(_.copy(imdbId = Some("tt0398286"), tmdbId = Some(38757)))
+    seedRow(cache, "Zaplątani")(_.copy(imdbId = Some(ImdbId("tt0398286")), tmdbId = Some(TmdbId(38757))))
     reaper.tick(t0).added shouldBe 0
   }
 
   it should "honour a legacy title-keyed stamp so switching to tmdbId keys doesn't re-queue the corpus" in {
     val cache = newCache(); val queue = new InMemoryTaskQueue; val fresh = new InMemoryFreshnessStore
-    seedRow(cache, "Resolved")(_.copy(imdbId = Some("tt1"), tmdbId = Some(2)))
+    seedRow(cache, "Resolved")(_.copy(imdbId = Some(ImdbId("tt1")), tmdbId = Some(TmdbId(2))))
     // Stamps written by the OLD title-keyed code, still fresh in this window. The
     // reaper must treat the row as fresh under the new tmdbId key via the fallback.
     Seq(FreshnessKind.ImdbRating, FreshnessKind.RtRating, FreshnessKind.McRating, FreshnessKind.FilmwebRating)
@@ -116,7 +116,7 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
     val cache = newCache(); val queue = new InMemoryTaskQueue; val fresh = new InMemoryFreshnessStore
     (0 until n).foreach { i =>
       val title = f"Film$i%03d"
-      seedRow(cache, title)(_.copy(imdbId = Some(s"tt$i")))
+      seedRow(cache, title)(_.copy(imdbId = Some(ImdbId(s"tt$i"))))
       fresh.markFresh(RatingTasks.dedupKey(FreshnessKind.ImdbRating, cache.keyOf(title, None)),
         FreshnessKind.ImdbRating, Instant.ofEpochMilli(t0))
     }
@@ -152,7 +152,7 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
 
   it should "read maxEnqueuePerTick live each tick, so an /admin/config cap flip applies mid-flight" in {
     val cache = newCache(); val queue = new InMemoryTaskQueue
-    (0 until 10).foreach(i => seedRow(cache, f"Live$i%03d")(_.copy(imdbId = Some(s"tt$i")))) // 10 cold → due
+    (0 until 10).foreach(i => seedRow(cache, f"Live$i%03d")(_.copy(imdbId = Some(ImdbId(s"tt$i"))))) // 10 cold → due
     var cap = 1
     val reaper = reaperOver(cache, queue, new InMemoryFreshnessStore, maxEnqueuePerTick = settings.EnrichmentMaxEnqueuePerTick(cap))
     reaper.tick(t0).added shouldBe 1   // cap = 1
@@ -162,7 +162,7 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
 
   it should "cap enqueues per tick so a cold corpus drains over several ticks instead of all at once" in {
     val cache = newCache(); val queue = new InMemoryTaskQueue
-    (0 until 50).foreach(i => seedRow(cache, f"Cold$i%03d")(_.copy(imdbId = Some(s"tt$i")))) // all never-refreshed → due
+    (0 until 50).foreach(i => seedRow(cache, f"Cold$i%03d")(_.copy(imdbId = Some(ImdbId(s"tt$i"))))) // all never-refreshed → due
     val reaper = reaperOver(cache, queue, new InMemoryFreshnessStore, maxEnqueuePerTick = settings.EnrichmentMaxEnqueuePerTick(10))
     reaper.tick(t0).added shouldBe 10                   // first batch only
     reaper.tick(t0).added shouldBe 10                   // next batch (first 10 still waiting → deduped)
@@ -171,18 +171,22 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
 
   // ── cluster occurrence claim ─────────────────────────────────────────────────
 
-  "EnrichmentReaper on its claimed schedule" should "not enqueue when another machine has claimed the tick window" in {
+  /** One tick claimed from `runs`, over a cache holding one film every rating source can be asked about: its outcome and the queue. */
+  private def tickOverOneResolvedRow(runs: ScheduledRunStore): (Option[tools.TickRun], InMemoryTaskQueue) = {
     val cache = newCache(); val queue = new InMemoryTaskQueue
-    seedRow(cache, "Resolved")(_.copy(imdbId = Some("tt1"), tmdbId = Some(2)))
-    scheduled(reaperOver(cache, queue, new InMemoryFreshnessStore), NeverClaimScheduledRunStore).tickIfClaimed() shouldBe None
+    seedRow(cache, "Resolved")(_.copy(imdbId = Some(ImdbId("tt1")), tmdbId = Some(TmdbId(2))))
+    (scheduled(reaperOver(cache, queue, new InMemoryFreshnessStore), runs).tickIfClaimed(_root_.tools.SpecClock.Pinned.millis()), queue)
+  }
+
+  "EnrichmentReaper on its claimed schedule" should "not enqueue when another machine has claimed the tick window" in {
+    val (ticked, queue) = tickOverOneResolvedRow(NeverClaimScheduledRunStore)
+    ticked shouldBe None
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
   }
 
   it should "tick when it wins the claim" in {
-    val cache = newCache(); val queue = new InMemoryTaskQueue
-    seedRow(cache, "Resolved")(_.copy(imdbId = Some("tt1"), tmdbId = Some(2)))
-    scheduled(reaperOver(cache, queue, new InMemoryFreshnessStore), new InMemoryScheduledRunStore).tickIfClaimed() shouldBe
-      Some(tools.TickRun.Completed)
+    val (ticked, queue) = tickOverOneResolvedRow(new InMemoryScheduledRunStore)
+    ticked shouldBe Some(tools.TickRun.Completed)
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 4L
   }
 
@@ -193,13 +197,13 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
     // corpus — the recurring per-deploy rating spike. It holds BEFORE claiming the window, so a replica whose stamps
     // have loaded still walks it.
     val cache = newCache(); val queue = new InMemoryTaskQueue; val windows = new InMemoryScheduledRunStore
-    seedRow(cache, "Resolved")(_.copy(imdbId = Some("tt1"), tmdbId = Some(2)))
+    seedRow(cache, "Resolved")(_.copy(imdbId = Some(ImdbId("tt1")), tmdbId = Some(TmdbId(2))))
     val hydrating = new InMemoryFreshnessStore {
       override def whenReady(kind: FreshnessKind): scala.concurrent.Future[Unit] = scala.concurrent.Promise[Unit]().future
     }
-    scheduled(reaperOver(cache, queue, hydrating), windows).tickIfClaimed() shouldBe None
+    scheduled(reaperOver(cache, queue, hydrating), windows).tickIfClaimed(_root_.tools.SpecClock.Pinned.millis()) shouldBe None
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 0L
-    scheduled(reaperOver(cache, queue, new InMemoryFreshnessStore), windows).tickIfClaimed() shouldBe Some(tools.TickRun.Completed)
+    scheduled(reaperOver(cache, queue, new InMemoryFreshnessStore), windows).tickIfClaimed(_root_.tools.SpecClock.Pinned.millis()) shouldBe Some(tools.TickRun.Completed)
     queue.countByState().getOrElse(TaskState.Waiting, 0L) shouldBe 4L
   }
 
@@ -207,7 +211,7 @@ class EnrichmentReaperSpec extends AnyFlatSpec with Matchers {
   // tick whose every enqueue failed completed, and the stale alert could not fire while the queue kept failing.
   it should "say a tick whose enqueues failed did not complete" in {
     val cache = newCache(); val queue = new FailingEnqueueTaskQueue
-    seedRow(cache, "Resolved")(_.copy(imdbId = Some("tt1"), tmdbId = Some(2)))
+    seedRow(cache, "Resolved")(_.copy(imdbId = Some(ImdbId("tt1")), tmdbId = Some(TmdbId(2))))
     val walk = reaperOver(cache, queue, new InMemoryFreshnessStore)
     walk.tick(t0) shouldBe Enqueued(added = 0, failed = 4)
     walk.tick(t0).run shouldBe tools.TickRun.Incomplete

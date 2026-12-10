@@ -124,7 +124,7 @@ object LogisticFit {
   }
 
   /** `a x = b` by Gaussian elimination with partial pivoting. */
-  private def solve(a0: Array[Array[Double]], b0: Array[Double]): Array[Double] = {
+  def solve(a0: Array[Array[Double]], b0: Array[Double]): Array[Double] = {
     val n = b0.length
     val a = a0.map(_.clone); val b = b0.clone
     (0 until n).foreach { c =>
