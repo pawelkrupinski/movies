@@ -25,10 +25,15 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
 
   private def watch(clock: Clock, releases: Map[Int, LocalDate] = Map(TmdbId -> Release),
                     country: Country = Country.default): PremiereRatingWatch = {
-    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
-    // IMDb already rated it (a festival screening); Filmweb, RT and Metacritic have nothing.
-    ListingSeed.row(cache, "Jak żyć, żeby nie zwariować")(_.copy(tmdbId = Some(TmdbId), imdbId = Some("tt1"), imdbRating = Some(6.8)))
+    val cache = cacheWithJakZycRatedOnlyByImdb()
     new PremiereRatingWatch(cache, ids => releases.view.filterKeys(ids.toSet).toMap, country, clock)
+  }
+
+  /** A cache holding "Jak żyć, żeby nie zwariować", already rated by IMDb (a festival screening): Filmweb, RT and Metacritic have nothing. */
+  private def cacheWithJakZycRatedOnlyByImdb() = {
+    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
+    ListingSeed.row(cache, "Jak żyć, żeby nie zwariować")(_.copy(tmdbId = Some(TmdbId), imdbId = Some("tt1"), imdbRating = Some(6.8)))
+    cache
   }
 
   "PremiereRatingWatch" should "flag a still-unrated source of a film the day before its release" in {
@@ -45,8 +50,7 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
     val entered = new java.util.concurrent.CountDownLatch(1)
     val opened  = new java.util.concurrent.CountDownLatch(1)
     val reads   = new java.util.concurrent.atomic.AtomicInteger(0)
-    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
-    ListingSeed.row(cache, "Jak żyć, żeby nie zwariować")(_.copy(tmdbId = Some(TmdbId), imdbId = Some("tt1"), imdbRating = Some(6.8)))
+    val cache = cacheWithJakZycRatedOnlyByImdb()
     val w = new PremiereRatingWatch(cache, ids => {
       if (reads.incrementAndGet() > 1) { entered.countDown(); opened.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) }
       Map(TmdbId -> Release).view.filterKeys(ids.toSet).toMap
@@ -63,8 +67,7 @@ class PremiereRatingWatchSpec extends AnyFlatSpec with Matchers {
   it should "keep the last set when a rebuild fails, trying again only a full period later" in {
     val clock = new _root_.tools.MutableClock(Instant.parse("2026-10-22T09:00:00Z"))
     val reads = new java.util.concurrent.atomic.AtomicInteger(0)
-    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
-    ListingSeed.row(cache, "Jak żyć, żeby nie zwariować")(_.copy(tmdbId = Some(TmdbId), imdbId = Some("tt1"), imdbRating = Some(6.8)))
+    val cache = cacheWithJakZycRatedOnlyByImdb()
     val w = new PremiereRatingWatch(cache, ids => {
       if (reads.incrementAndGet() > 1) throw new java.io.IOException("mongo down")
       Map(TmdbId -> Release).view.filterKeys(ids.toSet).toMap

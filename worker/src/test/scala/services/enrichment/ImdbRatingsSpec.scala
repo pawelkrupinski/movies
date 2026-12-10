@@ -37,9 +37,14 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
 
   // ── refreshOneSync ──────────────────────────────────────────────────────────
 
+  /** A repository holding "Foo" (2024) as IMDb tt1 rated 5.0, and a cache over it. */
+  private def fooRatedFive() = {
+    val repository = new InMemoryMovieRepository(Seq(("Foo", Some(2024), mkEnrichment("tt1", rating = Some(5.0)))), normalizer = titleNormalizer)
+    (repository, HydratedMovieCache.over(repository))
+  }
+
   "refreshOneSync" should "fetch the rating and write it back when it differs from the cached value" in {
-    val repository  = new InMemoryMovieRepository(Seq(("Foo", Some(2024), mkEnrichment("tt1", rating = Some(5.0)))), normalizer = titleNormalizer)
-    val cache = HydratedMovieCache.over(repository)
+    val (_, cache) = fooRatedFive()
     val ratings = ImdbSourcesOf.ratings(cache, imdbStub(Map("tt1" -> 7.4)))
 
     ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
@@ -170,8 +175,7 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
   private def blockedImdb(code: Int): ImdbClient = new ImdbClient(http = new FailingHttpFetch(code))
 
   "refreshOneSync" should "propagate a blocked source instead of reporting 'no rating'" in {
-    val repository = new InMemoryMovieRepository(Seq(("Foo", Some(2024), mkEnrichment("tt1", rating = Some(5.0)))), normalizer = titleNormalizer)
-    val cache = HydratedMovieCache.over(repository)
+    val (_, cache) = fooRatedFive()
     val ratings = ImdbSourcesOf.ratings(cache, blockedImdb(403))
 
     a[tools.HttpStatusException] should be thrownBy ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
@@ -180,8 +184,7 @@ class ImdbRatingsSpec extends AnyFlatSpec with Matchers {
   it should "leave the previously stored rating untouched when the source is blocked" in {
     // The freeze-don't-blank guarantee, asserted rather than assumed: a failed
     // refresh must never degrade a rating we already had.
-    val repository = new InMemoryMovieRepository(Seq(("Foo", Some(2024), mkEnrichment("tt1", rating = Some(5.0)))), normalizer = titleNormalizer)
-    val cache = HydratedMovieCache.over(repository)
+    val (_, cache) = fooRatedFive()
     val ratings = ImdbSourcesOf.ratings(cache, blockedImdb(403))
 
     an[Exception] should be thrownBy ratings.refreshOneSync(cache.keyOf("Foo", Some(2024)))
