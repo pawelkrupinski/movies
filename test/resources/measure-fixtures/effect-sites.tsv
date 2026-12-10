@@ -10,19 +10,19 @@ common/src/test/scala/tools/measurefixture/FalsePositives.scala	122	tools.measur
 common/src/test/scala/tools/measurefixture/FalsePositives.scala	123	tools.measurefixture.SizedNow#<init>	tools.measurefixture.SizedNow#size -> tools.measurefixture.SizedNow#size$lzyINIT2 -> java.nio.file.Files#size	tools.measurefixture.SizedNow#size$lzyINIT2			L:this
 common/src/test/scala/tools/measurefixture/FalsePositives.scala	20	tools.measurefixture.Destructuring#destructured	java.nio.file.Files#exists	java.nio.file.Files#exists			L:this.root,?
 common/src/test/scala/tools/measurefixture/FalsePositives.scala	24	tools.measurefixture.Destructuring#refuted	java.nio.file.Files#exists	java.nio.file.Files#exists			L:this.root,?
-common/src/test/scala/tools/measurefixture/FalsePositives.scala	31	tools.measurefixture.Arming$#handOver$$anonfun$1	java.time.Clock#instant	java.time.Clock#instant		body	L:clock$1
+common/src/test/scala/tools/measurefixture/FalsePositives.scala	31	tools.measurefixture.Arming$#handOver$$anonfun$1	java.time.Clock#instant	java.time.Clock#instant		body	L:clock
 common/src/test/scala/tools/measurefixture/FalsePositives.scala	32	tools.measurefixture.Arming$#at	java.time.Clock#instant	java.time.Clock#instant			L:clock
 common/src/test/scala/tools/measurefixture/FalsePositives.scala	34	tools.measurefixture.Arming$#armed	tools.measurefixture.Arming$#handOver -> tools.measurefixture.Arming$#handOver$$anonfun$1 -> java.time.Clock#instant()	tools.measurefixture.Arming$#handOver$$anonfun$1		through	L:this,L:pool,L:clock
 common/src/test/scala/tools/measurefixture/FalsePositives.scala	38	tools.measurefixture.Arming$#called	tools.measurefixture.Arming$#at -> java.time.Clock#instant()	tools.measurefixture.Arming$#at			L:this,L:clock
-common/src/test/scala/tools/measurefixture/FalsePositives.scala	47	tools.measurefixture.Ticking$#armed$$anonfun$1	java.time.Clock#instant	java.time.Clock#instant		body	L:clock$2
+common/src/test/scala/tools/measurefixture/FalsePositives.scala	47	tools.measurefixture.Ticking$#armed$$anonfun$1	java.time.Clock#instant	java.time.Clock#instant		body	L:clock
 common/src/test/scala/tools/measurefixture/FalsePositives.scala	49	tools.measurefixture.Ticking$#armed	java.time.Clock#instant	java.time.Clock#instant			L:clock
-common/src/test/scala/tools/measurefixture/FalsePositives.scala	52	tools.measurefixture.Ticking$#inline$$anonfun$1	java.time.Clock#instant	java.time.Clock#instant			L:clock$3
-common/src/test/scala/tools/measurefixture/FalsePositives.scala	52	tools.measurefixture.Ticking$#inline$$anonfun$adapted$1	tools.measurefixture.Ticking$#inline$$anonfun$1 -> java.time.Clock#instant()	tools.measurefixture.Ticking$#inline$$anonfun$1			L:clock$4,?
+common/src/test/scala/tools/measurefixture/FalsePositives.scala	52	tools.measurefixture.Ticking$#inline$$anonfun$1	java.time.Clock#instant	java.time.Clock#instant			L:clock
+common/src/test/scala/tools/measurefixture/FalsePositives.scala	52	tools.measurefixture.Ticking$#inline$$anonfun$adapted$1	tools.measurefixture.Ticking$#inline$$anonfun$1 -> java.time.Clock#instant()	tools.measurefixture.Ticking$#inline$$anonfun$1			L:clock,?
 common/src/test/scala/tools/measurefixture/FalsePositives.scala	53	tools.measurefixture.Ticking$#inline	java.time.Clock#instant	java.time.Clock#instant			L:clock
 common/src/test/scala/tools/measurefixture/FalsePositives.scala	60	tools.measurefixture.Waiting#reading	scala.concurrent.package$#blocking	scala.concurrent.package$#blocking			S:scala.concurrent.package$.MODULE$,L:body
-common/src/test/scala/tools/measurefixture/FalsePositives.scala	62	tools.measurefixture.Waiting#$anonfun$1	java.nio.file.Files#exists	java.nio.file.Files#exists			L:first$1,?
+common/src/test/scala/tools/measurefixture/FalsePositives.scala	62	tools.measurefixture.Waiting#$anonfun$1	java.nio.file.Files#exists	java.nio.file.Files#exists			L:first,?
 common/src/test/scala/tools/measurefixture/FalsePositives.scala	62	tools.measurefixture.Waiting#distinct	tools.measurefixture.Waiting#reading -> scala.concurrent.package$#blocking	tools.measurefixture.Waiting#reading			
-common/src/test/scala/tools/measurefixture/FalsePositives.scala	63	tools.measurefixture.Waiting#$anonfun$2	java.nio.file.Files#isDirectory	java.nio.file.Files#isDirectory			L:second$1,?
+common/src/test/scala/tools/measurefixture/FalsePositives.scala	63	tools.measurefixture.Waiting#$anonfun$2	java.nio.file.Files#isDirectory	java.nio.file.Files#isDirectory			L:second,?
 common/src/test/scala/tools/measurefixture/FalsePositives.scala	63	tools.measurefixture.Waiting#distinct	tools.measurefixture.Waiting#reading -> scala.concurrent.package$#blocking	tools.measurefixture.Waiting#reading			
 common/src/test/scala/tools/measurefixture/FalsePositives.scala	68	tools.measurefixture.Waiting#$anonfun$3	java.nio.file.Files#exists	java.nio.file.Files#exists			L:this.root,?
 common/src/test/scala/tools/measurefixture/FalsePositives.scala	68	tools.measurefixture.Waiting#repeated	tools.measurefixture.Waiting#reading -> scala.concurrent.package$#blocking	tools.measurefixture.Waiting#reading			
