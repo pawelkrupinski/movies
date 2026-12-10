@@ -135,7 +135,6 @@ test-copies	web/src/test/scala/controllers/UserStateControllerSpec.scala	4
 test-copies	web/src/test/scala/modules/CountryIsolationMatrixSpec.scala	2
 test-copies	web/src/test/scala/services/auth/AuthExchangeCodesSpec.scala	2
 test-copies	web/src/test/scala/services/facebook/FacebookFetchRecorderSpec.scala	2
-test-copies	web/src/test/scala/services/readmodel/WebReadModelSpec.scala	6
 test-copies	web/src/test/scala/views/FilmShowingsMarkupSpec.scala	2
 test-copies	web/src/test/scala/views/UptimeBarPayloadSpec.scala|web/src/test/scala/views/UptimeViewSpec.scala	2
 test-copies	worker/src/it/scala/AmbientMovieRepositoryIntegrationSpec.scala|worker/src/it/scala/FindByIdWithSlotsIntegrationSpec.scala	2
