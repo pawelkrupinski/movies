@@ -43,24 +43,41 @@ REFERENCE = re.compile(r"(?<!!)(?:\./)?((?:\.github|scripts)/[\w./*-]*[\w*])")  
 EXCLUSION = re.compile(r"!((?:\.github|scripts)/[\w./*-]*[\w*])")
 
 
+def named(text, globs_count):
+    """PURE: (plain references, wildcard references, exclusion wildcards) a file's text names, comment lines aside."""
+    lines = [l for l in text.splitlines() if not l.strip().startswith("#")]
+    refs = [r for line in lines for r in REFERENCE.findall(line)]
+    wild = [r for r in refs if globs_count and "*" in r and "**" not in r]
+    return [r for r in refs if r not in wild], wild, [r for line in lines for r in EXCLUSION.findall(line)]
+
+
+def candidates(ref):
+    """PURE: the files a plain reference may mean: itself, or the composite action it names."""
+    return [ref, f"{ref}/action.yml"]
+
+
 def referenced_by(root, path):
     try:
-        with open(os.path.join(root, path), encoding="utf-8") as f:
-            lines = [l for l in f.read().splitlines() if not l.strip().startswith("#")]
+        text = read(root, path)
     except OSError:
         return set()
-    found = set()
-    excluded = {os.path.relpath(m, root) for line in lines for ref in EXCLUSION.findall(line)
-                for m in glob.glob(os.path.join(root, ref))}
-    for line in lines:
-        for ref in REFERENCE.findall(line):
-            if "*" in ref and "**" not in ref and path.endswith(".yml"):
-                found |= {os.path.relpath(m, root) for m in glob.glob(os.path.join(root, ref)) if os.path.isfile(m)} - excluded
-            elif os.path.isfile(os.path.join(root, ref)):
-                found.add(ref)
-            elif os.path.isfile(os.path.join(root, ref, "action.yml")):
-                found.add(f"{ref}/action.yml")
-    return found
+    plain, wild, out = named(text, path.endswith(".yml"))
+    excluded = {m for pattern in out for m in matching(root, pattern)}
+    found = {c for ref in plain for c in candidates(ref) if is_file(root, c)}
+    return found | {m for pattern in wild for m in matching(root, pattern)} - excluded
+
+
+def read(root, path):
+    with open(os.path.join(root, path), encoding="utf-8") as f:
+        return f.read()
+
+
+def is_file(root, rel):
+    return os.path.isfile(os.path.join(root, rel))
+
+
+def matching(root, pattern):
+    return {rel for rel in (os.path.relpath(m, root) for m in glob.glob(os.path.join(root, pattern))) if is_file(root, rel)}
 
 
 def run_by_workflows(root):
