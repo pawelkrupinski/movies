@@ -35,6 +35,12 @@
       "groupName": "OkHttp"
     },
     {
+      "description": "haze (the source and its state) and haze-blur (the effect drawn from it) are one Haze release and must move in lockstep: PR #314 bumped haze alone. Pinned by android/scripts/renovate_config_test.py.",
+      "matchManagers": ["gradle"],
+      "matchPackageNames": ["dev.chrisbanes.haze:**"],
+      "groupName": "Haze"
+    },
+    {
       "description": "kotlinx-coroutines-android + kotlinx-coroutines-test share the coroutines version (1.11.0) and must bump together.",
       "matchManagers": ["gradle"],
       "matchPackageNames": ["org.jetbrains.kotlinx:kotlinx-coroutines-**"],

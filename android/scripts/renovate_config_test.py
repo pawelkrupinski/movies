@@ -22,6 +22,7 @@ BUILD = os.path.join(ROOT, "android", "app", "build.gradle.kts")
 
 LOCKSTEP = {
     "Robolectric": ["org.robolectric:robolectric", "org.robolectric:android-all-instrumented"],
+    "Haze": ["dev.chrisbanes.haze:haze", "dev.chrisbanes.haze:haze-blur"],
 }
 
 
