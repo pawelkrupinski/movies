@@ -118,12 +118,12 @@ if [ -z "${BOUNDED_STEP:-}" ]; then
   # A runner that does signal the step (github.com cancels this way) ends the whole group, not this shell alone.
   # A step that ignores TERM is killed after BOUNDED_STEP_GRACE seconds (30): this wrapper never waits on it for ever.
   # Trapped before the step starts: a signal in between would end this shell and leave the step running. One that
-  # arrives before the step's pid is noted is kept, and passed on once it is.
+  # arrives before the step's pid is noted is handled once it is (_bounded_once_noted: nothing, or the handler).
   _bounded_pid=""
-  _bounded_early=""
+  _bounded_once_noted=:
   _bounded_killer=""
   _bounded_signalled() {
-    if [ -z "$_bounded_pid" ]; then _bounded_early=1; return 0; fi
+    if [ -z "$_bounded_pid" ]; then _bounded_once_noted=_bounded_signalled; return 0; fi
     kill -TERM -- "-$_bounded_pid" 2>/dev/null || true
     if [ -z "$_bounded_killer" ]; then
       ( sleep "${BOUNDED_STEP_GRACE:-30}"; kill -KILL -- "-$_bounded_pid" 2>/dev/null ) &
@@ -136,12 +136,12 @@ if [ -z "${BOUNDED_STEP:-}" ]; then
   _bounded_pid=$!
   set +m
   echo "$_bounded_pid $0" > "$(bounded_step_dir)/$BOUNDED_STEP"
-  if [ -n "$_bounded_early" ]; then _bounded_signalled; fi
+  "$_bounded_once_noted"
   _bounded_rc=0
   wait "$_bounded_pid" || _bounded_rc=$?
   # A trapped signal interrupts `wait`; wait for the group's leader to actually end.
   while kill -0 "$_bounded_pid" 2>/dev/null; do wait "$_bounded_pid" || _bounded_rc=$?; done
-  if [ -n "$_bounded_killer" ]; then kill "$_bounded_killer" 2>/dev/null || true; fi
+  kill "$_bounded_killer" 2>/dev/null || true  # none started, or ended already: nothing to stop
   rm -f "$(bounded_step_dir)/$BOUNDED_STEP"
   exit "$_bounded_rc"
 fi
