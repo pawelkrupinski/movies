@@ -58,12 +58,17 @@ object TitleRuleTable {
       val scope = scopeOf(kind)
       if ((kind == "venue") != cinema.nonEmpty) fail("a venue row names its cinema, and only a venue row does")
       val rule = TitleRule(id, scope, Option.when(cinema.nonEmpty)(TitleRuleKey(cinema)), pattern, replacement,
-        reach = if (flagSet("all")) MatchReach.EveryMatch else MatchReach.FirstMatch,
+        reach = reachOf(flagSet),
         order = position, tag = Option.when(kind == "banner")("programmePrefix"), note = Option.when(note.nonEmpty)(note),
         countries = countriesOf(countries),
-        writes = if (kind == "name") ReplacementWords.ProperName else ReplacementWords.LanguageWords)
+        writes = wordsOf(kind))
       Row(rule, effect, Option.when(season.nonEmpty)(season), flagSet("seed"), examplesOf(examples))
     }
+
+    /** Every match for a row flagged `all`, else the first. */
+    private def reachOf(flags: Set[String]): MatchReach = if (flags("all")) MatchReach.EveryMatch else MatchReach.FirstMatch
+    /** A `name` row's replacement is a proper name; every other kind's, one language's words. */
+    private def wordsOf(kind: String): ReplacementWords = if (kind == "name") ReplacementWords.ProperName else ReplacementWords.LanguageWords
 
     private def flagsOf(flags: String): Set[String] = {
       val flagSet = flags.split(',').map(_.trim).filter(_.nonEmpty).toSet
