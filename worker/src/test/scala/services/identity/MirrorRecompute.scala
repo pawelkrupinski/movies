@@ -69,9 +69,9 @@ object MirrorRecompute {
 
   def main(args: Array[String]): Unit = {
     val clock   = Clock.systemUTC()
-    val cc      = args.headOption.getOrElse(sys.error("a country code"))
-    val country = Country.all.find(_.code == cc).getOrElse(sys.error(s"no country $cc"))
-    def opt(name: String) = args.toList.sliding(2).collectFirst { case List(`name`, value) => value }
+    val mirrorArgs = new MirrorToolArgs(args.toSeq)
+    val country    = mirrorArgs.country
+    def opt(name: String) = mirrorArgs.opt(name)
     val to      = opt("--to").map(Instant.parse).getOrElse(clock.instant())
     val from    = opt("--from").map(Instant.parse).getOrElse(to.minus(Duration.ofHours(opt("--hours-back").fold(6L)(_.toLong))))
     val threads = opt("--threads").fold(6)(_.toInt)
@@ -86,12 +86,12 @@ object MirrorRecompute {
       def seconds    = f"${started.seconds}%.0fs"
       val before     = corpusAt(db, country, from, normalizer)
       val index      = FamilyIndex.build(before.listings, before.lookups, normalizer, inputs, threads)
-      System.err.println(s"[mirror-recompute] $cc at $from: ${before.listings.size} listings, ${index.index.entries.size} families indexed ($seconds)")
+      System.err.println(s"[mirror-recompute] ${country.code} at $from: ${before.listings.size} listings, ${index.index.entries.size} families indexed ($seconds)")
       val after      = corpusAt(db, country, to, normalizer)
       val recomputing = tools.Stopwatch.start()
       val result     = recompute(index.index, after, normalizer, inputs)
       val recomputeSeconds = recomputing.seconds
-      System.err.println(f"[mirror-recompute] $cc at $to: ${after.listings.size} listings; ${result.recomputed.size} families re-resolved " +
+      System.err.println(f"[mirror-recompute] ${country.code} at $to: ${after.listings.size} listings; ${result.recomputed.size} families re-resolved " +
         f"(${result.recomputed.map(_.size).sum} listings, ${result.rounds} round(s)) in $recomputeSeconds%.0fs")
       val resolving  = tools.Stopwatch.start()
       val whole      = IdentityResolver.resolve(after.listings, after.lookups, normalizer, inputs)
@@ -106,15 +106,15 @@ object MirrorRecompute {
       java.nio.file.Files.createDirectories(out)
       val lines = moved.map { k =>
         val prodTake = sides.get(k).map(_.take._1).getOrElse("-")
-        Seq(cc, k.venue, k.rawTitle, was.get(k).flatten.fold("absent")(identity), show(result.takes.get(k).flatten), prodTake,
+        Seq(country.code, k.venue, k.rawTitle, was.get(k).flatten.fold("absent")(identity), show(result.takes.get(k).flatten), prodTake,
           result.why.getOrElse(k, Nil).take(3).mkString("; ")).mkString("\t")
       }
-      java.nio.file.Files.writeString(out.resolve(s"takes-diff-$cc.tsv"),
+      java.nio.file.Files.writeString(out.resolve(s"takes-diff-${country.code}.tsv"),
         ("country\tvenue\ttitle\tfrom\tto\tprod\twhy" +: lines).mkString("", "\n", "\n"))
-      println(f"## $cc $from -> $to: ${after.listings.size} listings, ${index.index.entries.size} families; " +
+      println(f"## ${country.code} $from -> $to: ${after.listings.size} listings, ${index.index.entries.size} families; " +
         f"${result.recomputed.size} re-resolved (${result.recomputed.map(_.size).sum} listings) in $recomputeSeconds%.0fs vs whole resolve " +
         f"$wholeSeconds%.0fs; ${unsound.size} listing(s) where the recompute and the whole resolve differ; ${moved.size} take(s) moved " +
-        f"(${out.resolve(s"takes-diff-$cc.tsv")})")
+        f"(${out.resolve(s"takes-diff-${country.code}.tsv")})")
       // which fields moved under the members re-read as moved: what a member digest should, or should not, hold
       val beforeByKey = before.listings.map(l => l.key -> l).toMap
       val fieldsMoved = after.listings.flatMap(l => beforeByKey.get(l.key).filter(b => FamilyIndex.modelDigest(b) != FamilyIndex.modelDigest(l)).toSeq

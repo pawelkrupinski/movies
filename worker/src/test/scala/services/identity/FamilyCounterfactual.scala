@@ -1,6 +1,5 @@
 package services.identity
 
-import models.Country
 import org.mongodb.scala.MongoClient
 import models.ListingKey
 import services.titles.TitleNormalizer
@@ -74,13 +73,13 @@ object FamilyCounterfactual {
   }
 
   def main(args: Array[String]): Unit = {
-    val cc      = args.headOption.getOrElse(sys.error("a country code"))
-    val country = Country.all.find(_.code == cc).getOrElse(sys.error(s"no country $cc"))
-    def opt(name: String) = args.toList.sliding(2).collectFirst { case List(`name`, value) => value }
+    val mirrorArgs = new MirrorToolArgs(args.toSeq)
+    val country    = mirrorArgs.country
+    def opt(name: String) = mirrorArgs.opt(name)
     val at      = Instant.parse(opt("--at").getOrElse(sys.error("--at ISO")))
     val threads = opt("--threads").fold(4)(_.toInt)
     val maxAdds = opt("--max-adds").fold(10)(_.toInt)
-    val out     = java.nio.file.Path.of(opt("--out").getOrElse(s"target/family-counterfactual-$cc.tsv"))
+    val out     = java.nio.file.Path.of(opt("--out").getOrElse(s"target/family-counterfactual-${country.code}.tsv"))
     val client  = MongoClient("mongodb://127.0.0.1:28017/?directConnection=true")
     try {
       val db         = client.getDatabase(_root_.settings.MongoMirror.databaseFor(country.mongoDb))
@@ -88,11 +87,11 @@ object FamilyCounterfactual {
       val inputs     = ResolveInputs.of(new MongoPinStore(Some(db)).all())
       val started    = tools.Stopwatch.start()
       val corpus     = MirrorRecompute.corpusAt(db, country, at, normalizer)
-      System.err.println(f"[family-counterfactual] $cc at $at: ${corpus.listings.size} listings (${started.seconds}%.0fs)")
+      System.err.println(f"[family-counterfactual] ${country.code} at $at: ${corpus.listings.size} listings (${started.seconds}%.0fs)")
       val result     = rows(corpus.listings, corpus.lookups, normalizer, inputs, threads, maxAdds)
       java.nio.file.Files.createDirectories(out.toAbsolutePath.getParent)
       java.nio.file.Files.writeString(out, (Header +: result.map(_.tsv)).mkString("", "\n", "\n"))
-      println(f"## $cc $at: ${result.size} listings in families of 2+, ${result.count(_.canFlip)} can flip -> $out (${started.seconds}%.0fs)")
+      println(f"## ${country.code} $at: ${result.size} listings in families of 2+, ${result.count(_.canFlip)} can flip -> $out (${started.seconds}%.0fs)")
     } finally client.close()
   }
 }

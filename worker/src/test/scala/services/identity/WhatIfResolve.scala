@@ -254,9 +254,9 @@ object WhatIfResolve {
 
   /** One side of a what-if (the arguments above), over `kept`'s corpus when it holds this one. */
   def run(args: Array[String], kept: Kept, clock: Clock): Unit = {
-    val cc      = args.headOption.getOrElse(sys.error("a country code"))
-    val country = Country.all.find(_.code == cc).getOrElse(sys.error(s"no country $cc"))
-    def opt(name: String) = args.toList.sliding(2).collectFirst { case List(`name`, value) => value }
+    val mirrorArgs = new MirrorToolArgs(args.toSeq)
+    val country    = mirrorArgs.country
+    def opt(name: String) = mirrorArgs.opt(name)
     val at      = Instant.parse(opt("--at").getOrElse(sys.error("--at ISO: the mirror snapshot both sides resolve")))
     val out     = Path.of(opt("--out").getOrElse(sys.error("--out DIR")))
     val threads = opt("--threads").fold(6)(_.toInt)
@@ -270,7 +270,7 @@ object WhatIfResolve {
       val started = tools.Stopwatch.start()
       val result  = body
       timings += Seq(phase, f"${started.seconds}%.1f")
-      System.err.println(f"[what-if] $cc $phase: ${started.seconds}%.1fs")
+      System.err.println(f"[what-if] ${country.code} $phase: ${started.seconds}%.1fs")
       result
     }
     {
@@ -278,7 +278,7 @@ object WhatIfResolve {
       val normalizer = TitleNormalizer.forCountry(country)
       // the mirror's seed generation (identity-what-if passes it): a corpus loaded off one copy is never served against
       // another, whose listings the same moment replays otherwise
-      val loadKey    = Seq(cc, at.toString, opt("--answers").getOrElse("offline"), opt("--answers-dir").getOrElse(""),
+      val loadKey    = Seq(country.code, at.toString, opt("--answers").getOrElse("offline"), opt("--answers-dir").getOrElse(""),
         opt("--mirror-generation").getOrElse("")).mkString("|")
       val (loaded, warm) = kept.loaded(loadKey) { WhatIfAnswers.patient(Pause) {
         val inputs  = ResolveInputs.of(new MongoPinStore(Some(db)).all())
@@ -286,7 +286,7 @@ object WhatIfResolve {
         val context = timed("context")(OlderRefs.generation(corpus.listings, corpus.lookups, normalizer, inputs.pins, inputs.decorations).context)
         Loaded(corpus, context, inputs)
       } }
-      if (warm) System.err.println(s"[what-if] $cc: the corpus and its context kept from an earlier request")
+      if (warm) System.err.println(s"[what-if] ${country.code}: the corpus and its context kept from an earlier request")
       val Loaded(corpus, context, inputs) = loaded
       val byKey      = corpus.listings.map(l => l.key -> l).toMap
       val bySerial   = corpus.listings.map(l => keyOf(l.key) -> l).toMap
@@ -341,7 +341,7 @@ object WhatIfResolve {
           }
       }
       val asked = corpus.answers.report()
-      if (asked.nonEmpty) System.err.println(s"[what-if] $cc answers: $asked")
+      if (asked.nonEmpty) System.err.println(s"[what-if] ${country.code} answers: $asked")
       Files.writeString(out.resolve("answers.txt"), asked + "\n", StandardCharsets.UTF_8)
       tsv(out.resolve("timings.tsv"), "phase\tseconds", timings.toSeq :+ Seq("listings", corpus.listings.size.toString) :+
         Seq("warm", if (warm) "1" else "0"))
