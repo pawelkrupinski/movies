@@ -270,6 +270,7 @@ models.DolnoslaskieCentrumFilmowe	data
 models.DomKulturyLapy	data
 models.Elblag	data
 models.EmbeddedYear	data
+models.EmptyListing	data
 models.EnrichmentAttempt	data
 models.EnrichmentUptimeService	data
 models.FilmId$package	data
@@ -1065,7 +1066,6 @@ services.cinemas.common.DelegatingCinemaScraper	collaborator
 services.cinemas.common.DetailEnricher	collaborator
 services.cinemas.common.DetailFetchOutcome	data
 services.cinemas.common.DocumentDetails	collaborator
-services.cinemas.common.EmptyListing	data
 services.cinemas.common.FallbackAfter	collaborator
 services.cinemas.common.FallbackEligibility	data
 services.cinemas.common.FilmDetail	collaborator
