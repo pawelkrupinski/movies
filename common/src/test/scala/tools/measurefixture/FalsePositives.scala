@@ -134,6 +134,10 @@ object Records {
   final class SevenWithName(label: String, sinks: Seq[Sink], one: Sink, two: Sink, three: Sink, four: Sink, five: Sink) { // must count: parameters
     def names: String = label + sinks.size + Seq(one, two, three, four, five).size
   }
+  opaque type Knob = Int // a settings value: the primitive it is, data
+  final class SevenWithKnob(clock: java.time.Clock, knob: Knob, s1: Sink, s2: Sink, s3: Sink, s4: Sink, s5: Sink) { // must count: parameters
+    def wired: Seq[Any] = Seq(clock, knob, s1, s2, s3, s4, s5)
+  }
   trait Sink
   final case class EightFields(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int) // must not count: parameters
   final class EightParameters(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int) { // must count: parameters

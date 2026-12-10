@@ -98,6 +98,14 @@ class SafetySpec extends AnyFlatSpec with Matchers {
       .signature.parameters shouldBe 7
   }
 
+  it should "read an opaque alias of a primitive as data, so a constructor taking one still counts" in {
+    val source = tree("object S { opaque type Knob = Int; opaque type Ids = Seq[String]; opaque type Handle = Repo }")
+    Safety.dataAliases(source) shouldBe Set("Knob", "Ids")
+    val wired = "final class W(a: Clock, b: Repo, c: Sink, d: Pool, e: Clock, f: Repo, knob: Knob)"
+    Safety.constructors(tree(wired)).map(_.signature.parameters) shouldBe Seq(0)
+    Safety.constructors(tree(wired), Safety.dataAliases(source)).map(_.signature.parameters) shouldBe Seq(7)
+  }
+
   "the rows" should "key a constructor `<Owner.Class>.this` and hold every kind to its limit" in {
     val source = QualityReport.SourceFile("m/src/main/scala/C.scala",
       "object O {\n  class C(a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, on: Boolean) { def x = Try(a).toOption.get }\n}")

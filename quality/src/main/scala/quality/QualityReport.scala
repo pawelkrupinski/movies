@@ -143,13 +143,16 @@ object QualityReport {
 
   /** Every source parsed once, and measured; a source scalameta cannot parse fails the measure, naming it. */
   def measureAll(sources: Seq[SourceFile], dataTypes: Set[String] = Set.empty): Measurement = {
-    val parsed = sources.par(s => s.path -> MethodMeasures.parse(s.path, s.text).map { tree =>
-      (keyed(s.path, MethodMeasures.methods(tree)), keyedConstructors(s.path, Safety.constructors(tree, dataTypes)), Safety.partialCalls(tree),
-        TypedIds.of(tree))
-    })
-    val errors = parsed.collect { case (_, Left(error)) => error }
+    val trees  = sources.par(s => s.path -> MethodMeasures.parse(s.path, s.text))
+    val errors = trees.collect { case (_, Left(error)) => error }
     if (errors.nonEmpty) throw new IllegalStateException(s"quality: cannot parse ${errors.size} source(s):\n${errors.mkString("\n")}")
-    val measured = parsed.collect { case (path, Right(each)) => path -> each }
+    val parsed = trees.collect { case (path, Right(tree)) => path -> tree }
+    val data   = dataTypes ++ parsed.flatMap { case (_, tree) => Safety.dataAliases(tree, dataTypes) }
+    val measuredTrees = parsed.par { case (path, tree) =>
+      path -> (keyed(path, MethodMeasures.methods(tree)), keyedConstructors(path, Safety.constructors(tree, data)), Safety.partialCalls(tree),
+        TypedIds.of(tree))
+    }
+    val measured = measuredTrees
     Measurement(measured.map { case (path, each) => path -> each._1 }.toMap, measured.map { case (path, each) => path -> each._2 }.toMap,
       measured.map { case (path, each) => path -> each._3 }.toMap, measured.map { case (path, each) => path -> each._4 }.toMap)
   }

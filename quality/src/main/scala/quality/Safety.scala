@@ -27,7 +27,7 @@ import scala.meta.transversers.XtensionCollectionLikeUI
  *     parameter is a COLLABORATOR counts none (the owner, 2026-12-10: dependency injection makes the list the class's
  *     collaborator list, which the fan-out limit of 9 already holds); one data parameter and it counts them all. A
  *     parameter is data when its type is a [[StandardValues]] name, a production type test/resources/coupling-collaborators.tsv
- *     records as `data` (and no type of that simple name as a collaborator), or a container of such (`Option`, `Seq`,
+ *     records as `data` (and no type of that simple name as a collaborator), an opaque alias of such (`opaque type FilmId = String`), or a container of such (`Option`, `Seq`,
  *     `Map`, ... of data); every other type, a function and a by-name parameter are collaborators.
  *
  * A method is [[MethodMeasures]]' own (a member def, val, var or given alias, what it holds folded in); a constructor is a
@@ -244,6 +244,12 @@ object Safety {
   /** A constructor's signature: none of its parameters count when every one is a collaborator. */
   private def signature(params: Seq[Term.Param], data: Set[String]): Signature =
     Signature(if (params.forall(p => p.decltpe.exists(collaborator(_, data)))) 0 else params.size, booleans(params))
+
+  /** The opaque types a tree declares as an alias of data (`opaque type FilmId = String`, a settings value, an alias of a
+   *  `Seq[Int]`): each stands for the primitive it is, as coupling counts a typed id (`Coupling.primitiveAliases`), so a
+   *  parameter of one is data. `data`: the data type names known so far. */
+  def dataAliases(tree: Tree, data: Set[String] = Set.empty): Set[String] =
+    tree.collect { case d: Defn.Type if d.mods.exists(_.is[Mod.Opaque]) && !collaborator(d.body, data ++ StandardValues) => d.name.value }.toSet
 
   /** Names of the standard value types: a parameter of one is data, never a collaborator. */
   val StandardValues: Set[String] = Set("String", "Int", "Long", "Double", "Float", "Short", "Byte", "Char", "Boolean", "BigDecimal",
