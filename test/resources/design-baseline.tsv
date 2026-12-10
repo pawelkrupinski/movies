@@ -623,15 +623,6 @@ mixed	scripts/ci/baseline_ratchet.py:run	4
 mixed	scripts/ci/build_image.py:ImageBuild.run	4
 mixed	scripts/ci/build_image.py:RegistryWait.answer	3
 mixed	scripts/ci/build_image.py:RegistryWait.why	3
-mixed	scripts/ci/cgroup_sampler.py:Machine.free_kb	5
-mixed	scripts/ci/cgroup_sampler.py:Machine.series_line	3
-mixed	scripts/ci/cgroup_sampler.py:Sampler.headers	4
-mixed	scripts/ci/cgroup_sampler.py:Sampler.keep_maxima	5
-mixed	scripts/ci/cgroup_sampler.py:Sampler.loop	6
-mixed	scripts/ci/cgroup_sampler.py:Sampler.report	3
-mixed	scripts/ci/cgroup_sampler.py:Sampler.sample	5
-mixed	scripts/ci/cgroup_sampler.py:process_rows	6
-mixed	scripts/ci/cgroup_sampler.py:start	3
 mixed	scripts/ci/check-security-headers.py:_opener	3
 mixed	scripts/ci/check-security-headers.py:fetch	5
 mixed	scripts/ci/ci_http_calls.py:otlp_payload	3
