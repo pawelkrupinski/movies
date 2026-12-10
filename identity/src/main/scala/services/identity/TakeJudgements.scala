@@ -20,7 +20,7 @@ object TakeJudgements {
 
   /** A billing as every judgement keys it: runs of whitespace one space, none at the ends. */
   def normalise(raw: String): String =
-    if (!raw.headOption.exists(space) && !raw.lastOption.exists(space) && !hasOtherSpace(raw)) raw
+    if (raw.isEmpty || (!space(raw.charAt(0)) && !space(raw.charAt(raw.length - 1)) && !hasOtherSpace(raw))) raw
     else raw.replaceAll("(?U)\\s+", " ").stripPrefix(" ").stripSuffix(" ")
 
   /** What `(?U)\s` matches: a no-break space too. */
