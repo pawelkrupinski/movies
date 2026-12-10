@@ -759,14 +759,6 @@ mixed	scripts/ci/identity_takes_check_verdict.py:Gate.ask	6
 mixed	scripts/ci/identity_takes_check_verdict.py:Verdict.python	3
 mixed	scripts/ci/identity_takes_check_verdict.py:Verdict.shadow	8
 mixed	scripts/ci/identity_takes_check_verdict.py:refresh_marker	3
-mixed	scripts/ci/job_metrics.py:artifact_name	4
-mixed	scripts/ci/job_metrics.py:finish	9
-mixed	scripts/ci/job_metrics.py:gc_of	7
-mixed	scripts/ci/job_metrics.py:jvm_commands	3
-mixed	scripts/ci/job_metrics.py:jvms	8
-mixed	scripts/ci/job_metrics.py:rate_limit	3
-mixed	scripts/ci/job_metrics.py:start	4
-mixed	scripts/ci/job_metrics.py:table	8
 mixed	scripts/ci/js_quality_ratchet.py:production_paths	6
 mixed	scripts/ci/landing_check_for_tree.py:runs	5
 mixed	scripts/ci/lint_per_file_check.py:mutated	6

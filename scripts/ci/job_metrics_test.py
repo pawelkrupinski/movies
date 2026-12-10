@@ -82,6 +82,60 @@ class Parsers(unittest.TestCase):
             self.assertEqual([], jm.junit(root))
 
 
+class PureDecisions(unittest.TestCase):
+    def test_gc_figures_read_the_lines_alone(self):
+        figures = jm.gc_figures(GC_LOG.splitlines())
+        self.assertEqual((4, 1, 210), (figures["gc_count"], figures["gc_full"], figures["heap_after_max_mb"]))
+        self.assertIsNone(jm.gc_figures([])["gc_overhead"])
+
+    def test_a_table_parses_from_text_and_drops_ragged_rows(self):
+        self.assertEqual((["a", "b"], [[1, 2.5], [None, "x"]]), jm.parse_table("a\tb\n1\t2.5\n\tx\n1\n\n"))
+        self.assertEqual((None, []), jm.parse_table("\n"))
+
+    def test_jvm_commands_by_pid(self):
+        self.assertEqual({"1": "java -x", "2": ""}, jm.parse_commands("1\tjava -x\n2\n"))
+
+    def test_a_silent_jvm_has_no_line_and_a_busy_one_has_its_command(self):
+        quiet = jm.gc_figures(["[0.500s][info][gc] Using G1"])
+        busy = jm.gc_figures(GC_LOG.splitlines())
+        self.assertIsNone(jm.jvm_line("/t/gc-7.log", quiet, {}))
+        line = jm.jvm_line("/t/gc-7.log", busy, {"7": "java -Xmx1g a.Main"})
+        self.assertEqual(("7", "a.Main", "-Xmx1g"), (line["pid"], line["main"], line["flags"]))
+        self.assertEqual([line], jm.jvm_lines([("/t/gc-7.log", busy), ("/t/gc-8.log", None), ("/t/gc-9.log", quiet)],
+                                             {"7": "java -Xmx1g a.Main"}))
+
+    def test_the_gc_flag_is_added_once(self):
+        added = jm.jdk_options_with_gc_log("-Xmx1g", "/d")
+        self.assertEqual("-Xmx1g -Xlog:gc:file=/d/gc-%p.log:uptime,level,tags", added)
+        self.assertIsNone(jm.jdk_options_with_gc_log(added, "/d"))
+
+    def test_the_start_line_carries_the_remaining_calls_only_when_known(self):
+        who = {"github_job": "t"}
+        self.assertEqual({"kind": "job_start", "t": 1.0, "github_job": "t"}, jm.job_start_line(1.0, who, None))
+        self.assertEqual(7, jm.job_start_line(1.0, who, {"remaining": 7})["rate_remaining"])
+
+    def test_the_rate_limit_request_needs_a_token_and_core_is_picked(self):
+        self.assertIsNone(jm.rate_limit_request(None))
+        self.assertEqual("Bearer t", jm.rate_limit_request("t").get_header("Authorization"))
+        self.assertEqual({"remaining": 1, "limit": 2, "used": None}, jm.core_limits({"remaining": 1, "limit": 2}))
+
+    def test_the_artifact_slug_names_job_runner_and_finish_second(self):
+        self.assertEqual("ci-metrics-job-42-5", jm.artifact_slug(None, None, 42, 5.9))
+        self.assertEqual("ci-metrics-t-A-b-5", jm.artifact_slug("t", "A b", 42, 5.9))
+
+    def test_the_metric_lines_skip_what_was_not_measured_and_end_with_job_end(self):
+        end = {"kind": "job_end"}
+        self.assertEqual([end], jm.metric_lines((None, []), (None, []), [], [], None, end))
+        kinds = [l["kind"] for l in jm.metric_lines((["t"], [[1]]), (["c"], []), [{"kind": "jvm"}], [{"kind": "tests"}],
+                                                    {"remaining": 3}, end)]
+        self.assertEqual(["series", "procs", "jvm", "tests", "rate_limit", "job_end"], kinds)
+
+    def test_gc_logs_are_kept_for_a_failed_job_or_on_request(self):
+        self.assertTrue(jm.keeps_gc_logs({"CI_JOB_STATUS": "failure"}))
+        self.assertTrue(jm.keeps_gc_logs({"CI_KEEP_GC_LOGS": "true"}))
+        self.assertFalse(jm.keeps_gc_logs({"CI_JOB_STATUS": "success"}))
+
+
 class Finish(unittest.TestCase):
     def test_finish_writes_every_kind_and_the_artifact_name(self):
         with tempfile.TemporaryDirectory() as temp:
