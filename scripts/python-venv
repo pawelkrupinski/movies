@@ -28,7 +28,7 @@ from typing import List, Mapping, Optional, Sequence, Tuple
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
 from cli import tool_cli, tool_conventions  # noqa: E402
 from processes import machine  # noqa: E402
-from seams.tool_files import Files, LocalDisk, Scratch  # noqa: E402
+from seams.tool_files import Files, Scratch  # noqa: E402
 
 TOOL = "python-venv"
 USAGE = "usage: python-venv <requirements.txt> <module>"
@@ -102,19 +102,19 @@ def build_in(python: str, build: str, request: Request) -> bool:
 
 
 def tail_of(log: str) -> str:
-    return "".join(Files(LocalDisk(), "/").read_text(log).splitlines(keepends=True)[-LOG_TAIL:])
+    return "".join(Files.here().read_text(log).splitlines(keepends=True)[-LOG_TAIL:])
 
 
 def placed(aside: str, venv: str) -> bool:
     """The venv renamed into place (what was there goes first): two agents building at once each finish, and one rename wins."""
-    files = Files(LocalDisk(), "/")
+    files = Files.here()
     files.remove_tree(venv)
     return files.rename(f"{aside}/venv", venv) or files.is_file(f"{venv}/bin/python3")
 
 
 def scratch_in(venvs: str) -> Scratch:
     """A build directory beside the venvs (made if need be), removed when the block ends."""
-    files = Files(LocalDisk(), "/")
+    files = Files.here()
     files.make_directories(venvs)
     return files.scratch(f"{venvs}/.build.")
 
@@ -141,7 +141,7 @@ def locate(python: str, request: Request, env: Mapping[str, str]) -> Tuple[str, 
     """(the python's version, the venvs' directory, this lock's venv): what the build or the reuse is keyed by."""
     version = machine.output([python, "-c", VERSION_PROBE])[1].strip()
     venvs = venvs_directory(env, env.get("HOME") or machine.home())
-    return version, venvs, os.path.join(venvs, venv_key(version, Files(LocalDisk(), "/").read_bytes(request.lock)))
+    return version, venvs, os.path.join(venvs, venv_key(version, Files.here().read_bytes(request.lock)))
 
 
 def serve(request: Request, python: str, env: Mapping[str, str]) -> int:
@@ -161,7 +161,7 @@ def main(argv: Sequence[str]) -> int:
     if tool_cli.help_asked(argv, __file__):
         return 0
     try:
-        request = parse(argv, env, Files(LocalDisk(), "/").is_file(argv[0]) if argv else False)
+        request = parse(argv, env, Files.here().is_file(argv[0]) if argv else False)
     except tool_cli.UsageError as error:
         return tool_cli.usage_failed(TOOL, error)
     python: Optional[str] = machine.on_path("python3", env.get("PATH", ""))

@@ -38,7 +38,10 @@ def backtest(env: Mapping[str, str], files: Files, capture: Callable[[Sequence[s
              stream: Callable[[Sequence[str], Callable[[str], None]], int], say: Callable[[str], None]) -> int:
     status, venv_bin = capture(["scripts/python-venv", "scripts/pyyaml-requirements.txt", "yaml"])
     if status != 0:
-        raise SystemExit(2)
+        error = f"TOOL ERROR -- no python with PyYAML: scripts/python-venv exited {status}, its error is above"
+        say(error)
+        files.append_text(env["GITHUB_STEP_SUMMARY"], summary(error, "", 2))
+        return 2
     lines: List[str] = []
     status = stream(["env", f"PATH={venv_bin.rstrip(chr(10))}:{env['PATH']}", "infra/bin/backtest-alerts", "--source",
                      "snapshot"], lines.append)
@@ -56,7 +59,8 @@ def backtest(env: Mapping[str, str], files: Files, capture: Callable[[Sequence[s
 
 
 def capture(argv: Sequence[str]) -> Tuple[int, str]:
-    done = ci_machine.run(argv, capture_output=True)
+    """Its status and stdout; its stderr goes to the step's log (kept back, #75's red said nothing but "exit code 2")."""
+    done = ci_machine.run(argv, stdout=ci_machine.PIPE)
     return done.returncode, done.stdout
 
 
@@ -64,8 +68,6 @@ def crash_is_tool_error(run: Callable[[], int]) -> int:
     """`run`'s status; its unexpected exception is the TOOL's error (2), never a verdict (1)."""
     try:
         return run()
-    except SystemExit:
-        raise
     except Exception as err:
         traceback.print_exc()
         print("TOOL ERROR -- %s: %s" % (type(err).__name__, err))

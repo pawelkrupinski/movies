@@ -98,6 +98,11 @@ class PythonVenvTest(ToolCase):
         second = self.venv(self.lock, MODULE)
         self.assertEqual((0, f"{venv}/bin\n", ""), (second.code, second.stdout, second.stderr))
 
+    def test_a_relative_requirements_file_is_read_from_where_the_tool_runs(self):
+        # Every caller in the repository names it so (scripts/pyyaml-requirements.txt): Alert backtest #75.
+        done = self.venv("good.txt", MODULE)
+        self.assertEqual((0, f"{os.path.join(self.venvs, self.key_for(self.lock))}/bin\n"), (done.code, done.stdout), done.output)
+
     def test_a_venv_that_no_longer_imports_the_module_is_built_again(self):
         venv = os.path.join(self.venvs, self.key_for(self.lock))
         stale = os.path.join(venv, "bin", "python3")
