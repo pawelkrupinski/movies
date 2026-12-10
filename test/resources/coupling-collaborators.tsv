@@ -254,6 +254,7 @@ models.CityListing	data
 models.CityPath	data
 models.CityPickerGroups	collaborator
 models.CityScreening	data
+models.CitySlug$package	data
 models.CitySlugIndexData	data
 models.CitySlugSuccession	collaborator
 models.ClientSupport	data
@@ -281,6 +282,7 @@ models.FlicksCinemaSlug$package	data
 models.GdynskieCentrumFilmowe	data
 models.GeneratedRoster	data
 models.GeneratedTable	data
+models.GenreId$package	data
 models.GenreNames	data
 models.GeoPoint	data
 models.GermanCinema	data
@@ -343,6 +345,7 @@ models.HeliosWolomin	data
 models.HeliosZory	data
 models.Imdb	data
 models.ImdbId$package	data
+models.ImdbPersonId$package	data
 models.InstalledBuildSlugs	collaborator
 models.JeleniaGora	data
 models.Kalisz	data
@@ -819,6 +822,7 @@ models.Rybnik	data
 models.Rzeszow	data
 models.ScrapeAttempt	data
 models.ScrapeOutcome	data
+models.ScreeningId$package	data
 models.SeasonWindow	data
 models.SeparateRuns	data
 models.Showtime	collaborator
@@ -1563,6 +1567,7 @@ services.config.EnvRegistryStore	collaborator
 services.config.FlipOutcome	data
 services.config.InMemoryEnvOverrideStore	collaborator
 services.config.InMemoryEnvRegistryStore	collaborator
+services.config.KnobId$package	data
 services.config.MongoEnvOverrideStore	collaborator
 services.config.MongoEnvRegistryStore	collaborator
 services.config.MongoOverrideDocuments	collaborator
@@ -1800,6 +1805,7 @@ services.identity.SettledFamily	collaborator
 services.identity.ShortFilms	collaborator
 services.identity.SourceCannotLinks	collaborator
 services.identity.StoredFamily	data
+services.identity.StoredFamilyId$package	data
 services.identity.StoredFilmListings	data
 services.identity.StoredFilmRef	data
 services.identity.StoredFilmSlots	collaborator
@@ -1955,12 +1961,14 @@ services.identity.measures.SearchMeasures	collaborator
 services.identity.measures.SourceReliability	collaborator
 services.identity.measures.StageRelays	collaborator
 services.identity.measures.StageSeasonRecords	collaborator
+services.identity.measures.StageWorkId$package	data
 services.identity.measures.StageWorks	collaborator
 services.identity.measures.TakeOutcome	data
 services.identity.measures.TitleRelationMeasures	collaborator
 services.identity.measures.TitleShapeMeasures	collaborator
 services.identity.measures.TitleTextMeasures	collaborator
 services.identity.measures.TmdbFilmRecord	collaborator
+services.identity.measures.TmdbGenreId$package	data
 services.identity.measures.WaitingOn	data
 services.identity.measures.WorkMeasures	data
 services.identity.measures.YearRuntimeMeasures	collaborator
@@ -2011,6 +2019,7 @@ services.identity.vocabulary.ListingLanding	data
 services.identity.vocabulary.ListingValuePool	collaborator
 services.identity.vocabulary.Memo	collaborator
 services.identity.vocabulary.MultiMaps	data
+services.identity.vocabulary.NodeId$package	data
 services.identity.vocabulary.ObservationReads	collaborator
 services.identity.vocabulary.Pin	data
 services.identity.vocabulary.PinClaim	data
@@ -2027,6 +2036,7 @@ services.identity.vocabulary.QuestionSystem	data
 services.identity.vocabulary.RateBounds	data
 services.identity.vocabulary.Receipt	collaborator
 services.identity.vocabulary.ResolverEdge	data
+services.identity.vocabulary.RuleId$package	data
 services.identity.vocabulary.RuleKind	data
 services.identity.vocabulary.ScreeningDays	collaborator
 services.identity.vocabulary.SortedHashes	collaborator
@@ -2235,6 +2245,7 @@ services.movies.SideChangeCursor	collaborator
 services.movies.SideCollectionChangeMetrics	collaborator
 services.movies.SideCollectionWatch	collaborator
 services.movies.SideFilms	data
+services.movies.SideRowId$package	data
 services.movies.SlotKeyed	collaborator
 services.movies.SlotKeyedRowFields	collaborator
 services.movies.SlotKeyedRows	collaborator
@@ -2367,6 +2378,7 @@ services.review.KeyedReviewAnswerStore	collaborator
 services.review.LabelRow	collaborator
 services.review.LabelsExport	collaborator
 services.review.LabelsTsv	collaborator
+services.review.LegacyAnswerId$package	data
 services.review.ListingExplain	collaborator
 services.review.ListingFeed	collaborator
 services.review.ListingReasons	data
@@ -2380,6 +2392,7 @@ services.review.MongoReviewAnswerStore	collaborator
 services.review.MongoReviewReads	collaborator
 services.review.MongoReviewSource	collaborator
 services.review.ReviewAnswer	data
+services.review.ReviewAnswer$package	data
 services.review.ReviewAnswerStore	collaborator
 services.review.ReviewAnswers	collaborator
 services.review.ReviewBson	collaborator
@@ -2389,7 +2402,6 @@ services.review.ReviewCardFacts	collaborator
 services.review.ReviewCardPayload	data
 services.review.ReviewCards	collaborator
 services.review.ReviewCluster	collaborator
-services.review.ReviewClusterId	data
 services.review.ReviewCollections	collaborator
 services.review.ReviewDigest	collaborator
 services.review.ReviewFiles	collaborator
@@ -2649,7 +2661,7 @@ services.titles.rules.ExtraTitleRules	data
 services.titles.rules.PlaceholderExpander	data
 services.titles.rules.RuleScope	data
 services.titles.rules.TitleRule	data
-services.titles.rules.TitleRuleKey	data
+services.titles.rules.TitleRuleKey$package	data
 services.titles.rules.TitleRulePlaceholders	data
 services.titles.rules.TitleRuleSet	collaborator
 services.titles.rules.TitleRuleTable	collaborator

@@ -8,7 +8,7 @@ import scala.util.{Failure, Success, Try}
 
 import models.Country
 import services.identity.measures.ResolverDecision
-import services.review.{DigestItem, LabelRow, ReviewAnswers, ReviewCard, ReviewCards, ReviewCluster, ReviewDigest, ReviewSource, DecisionScope}
+import services.review.{DigestItem, LabelRow, ReviewAnswers, ReviewCard, ReviewCards, ReviewCluster, ReviewClusterId, ReviewDigest, ReviewSource, DecisionScope}
 
 /**
  * What the dev-only review pages read, country by country: each country's [[ReviewSource]] over the LOCAL read-mirror
@@ -66,7 +66,7 @@ final class ReviewReads(sources: Map[Country, ReviewSource]) {
   }
 
   /** The cluster `id` of `country`'s decisions: none when it is not there, the failure when they could not be read. */
-  def cluster(country: Country, id: String): Try[Option[ReviewCluster]] =
+  def cluster(country: Country, id: ReviewClusterId): Try[Option[ReviewCluster]] =
     Try(sourceOf(country).allDecisions()).map(_.iterator.map(ReviewCluster.of(country, _)).find(_.id == id))
 
   /** The cards of `shown`, each country's built from its own source on its own thread. */

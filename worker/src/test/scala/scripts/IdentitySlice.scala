@@ -187,7 +187,7 @@ object IdentitySlice {
     lazy val enrichers: Seq[services.cinemas.common.DetailEnricher] = {
       val catalog = new services.cinemas.CinemaScraperCatalog(fetch, venueClock, clock, normalizer)
       // filed by City since 89fc69800, by the city's slug before it: this file is dropped into refs from either side
-      def filedUnder(key: Any, city: models.City) = key match { case slug: String => slug == city.slug; case other => other == city }
+      def filedUnder(key: Any, city: models.City) = key match { case slug: String => slug == city.slug.toString; case other => other == city }
       val venues = country.cities.flatMap(c => catalog.byCity.collect { case (key, scrapers) if filedUnder(key, c) => scrapers }.flatten)
         .collect { case de: services.cinemas.common.DetailEnricher => de }.distinct
       // the market readers since PageReader (none in an older ref): page readers, not enrichers, carried in this one Seq
@@ -444,7 +444,7 @@ object IdentitySlice {
           .orElse(d.fallback.filter(_.source == "imdb").map(_.id)), d.basis.toString, title, d.agreed, d.fallback.filter(_.source != "imdb").map(f => s"${f.source}:${f.id}"))
         val verdict = if (d.film.isEmpty && d.fallback.isEmpty) "-" else tools.OlderRefTypes.judgementWord(UnmatchedClusters.verdict(take, labels))
         TakeRow(selector, key, filmOf(d), title, d.basis.toString, d.confidence, model.decisionOf.get(key).map(filmOf).getOrElse("none"),
-          d.trace.rulesOf(key) ++ model.decisionOf.get(key).toSeq.flatMap(_.trace.rulesOf(key)).distinct, node.flatMap(_.blocker).getOrElse(""),
+          (d.trace.rulesOf(key) ++ model.decisionOf.get(key).toSeq.flatMap(_.trace.rulesOf(key)).distinct).map(_.toString), node.flatMap(_.blocker).getOrElse(""),
           // the stage that decided last appends its why; the model's first line is its own
           node.flatMap(_.candidates.headOption).getOrElse(""), (d.explanation.headOption ++ d.explanation.filterNot(_.startsWith("node ")).lastOption).toSeq.distinct.mkString(" … "), verdict)
       }

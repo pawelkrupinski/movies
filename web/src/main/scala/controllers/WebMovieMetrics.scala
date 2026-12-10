@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 import scala.util.Try
 
-import models.{City, Country}
+import models.{City, CitySlug, Country}
 import play.api.Logging
 import tools.{ThreadPools, ScheduledTick, TickRecorder}
 
@@ -90,7 +90,7 @@ object WebMovieMetrics {
 
   private val Name = "kinowo_web_movies_served"
 
-  case class CityCounts(citySlug: String, all: Int, tomorrow: Int)
+  case class CityCounts(citySlug: CitySlug, all: Int, tomorrow: Int)
 
   /** A served film's [[PosterCensus]] entry: its key, and the poster its card draws (`FilmSchedule.posterHref`). */
   private def posterOf(film: ServedFilm): (String, Option[String]) =
@@ -118,7 +118,7 @@ object WebMovieMetrics {
     sb.toString
   }
 
-  private def appendLine(sb: StringBuilder, country: String, citySlug: String, scope: String, value: Int): Unit =
+  private def appendLine(sb: StringBuilder, country: String, citySlug: CitySlug, scope: String, value: Int): Unit =
     sb.append(Name).append("{country=\"").append(country).append("\",city=\"").append(citySlug)
       .append("\",scope=\"").append(scope).append("\"} ").append(value).append('\n')
 }

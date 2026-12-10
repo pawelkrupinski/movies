@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.{CardId, FilmId, StoredMovieRecord}
+import models.{CardId, FilmId, ScreeningId, StoredMovieRecord}
 import play.api.Logging
 import services.evidence.LatestTitleYear
 
@@ -162,7 +162,7 @@ private[readmodel] final class CorpusSweep(
     val metadataHash = ReadModelProjection.metadataHash(row)
     val absentCards  = ids.filterNot(baseline.cardIds)
     val absentVenues =
-      baseline.screeningIds.fold(Seq.empty[String])(has => partition.screeningIds.filterNot(has))
+      baseline.screeningIds.fold(Seq.empty[ScreeningId])(has => partition.screeningIds.filterNot(has))
         .filterNot(projection.phantomsOf(row.id, metadataHash))   // looked already; nothing to write
     if (absentCards.nonEmpty || absentVenues.nonEmpty)
       continuing(s"read-model $kind: a row missing a projection failed to project") {

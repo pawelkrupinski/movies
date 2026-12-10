@@ -1,6 +1,6 @@
 package controllers
 
-import models.{SourceData, Tmdb}
+import models.{CitySlug, SourceData, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.Json
@@ -68,7 +68,7 @@ class ApiCinemasSpec extends AnyFlatSpec with Matchers {
     val result = controller(models.Country.UnitedStates).api.apiCinemas("los-angeles")(FakeRequest())
     status(result) shouldBe OK
     val json = Json.parse(contentAsString(result))
-    (json \ "cinemas").as[Seq[String]] shouldBe models.Country.UnitedStates.bySlug.get("los-angeles").get.cinemaDisplayNames
+    (json \ "cinemas").as[Seq[String]] shouldBe models.Country.UnitedStates.bySlug.get(CitySlug("los-angeles")).get.cinemaDisplayNames
     (json \ "areas").as[Seq[play.api.libs.json.JsValue]] shouldBe empty
   }
 
@@ -84,7 +84,7 @@ class ApiCinemasSpec extends AnyFlatSpec with Matchers {
     TestCityControllers.build(Seq.empty, servingCountry = models.Country.Germany, clock = clock)
 
   it should "name a city's seasonal venues with their window as month numbers, and whether today is outside it" in {
-    val json      = Json.parse(contentAsString(germanController(at("2026-11-20T12:00:00Z")).api.apiCinemas(berlin.slug)(FakeRequest())))
+    val json      = Json.parse(contentAsString(germanController(at("2026-11-20T12:00:00Z")).api.apiCinemas(berlin.slug.value)(FakeRequest())))
     val seasons   = (json \ "seasons").as[Seq[play.api.libs.json.JsValue]]
     seasons should contain (Json.obj("cinema" -> "Freiluftkino Kreuzberg", "opens" -> 5, "closes" -> 9, "offSeason" -> true))
     seasons.map(s => (s \ "cinema").as[String]) should not contain "Kino Central Berlin"
@@ -92,14 +92,14 @@ class ApiCinemasSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "read the server's own clock: in July the open-air screen is in season" in {
-    val json = Json.parse(contentAsString(germanController(at("2026-07-15T12:00:00Z")).api.apiCinemas(berlin.slug)(FakeRequest())))
+    val json = Json.parse(contentAsString(germanController(at("2026-07-15T12:00:00Z")).api.apiCinemas(berlin.slug.value)(FakeRequest())))
     (json \ "seasons").as[Seq[play.api.libs.json.JsValue]].find(s => (s \ "cinema").as[String] == "Freiluftkino Kreuzberg")
       .map(s => (s \ "offSeason").as[Boolean]) shouldBe Some(false)
   }
 
   // The web filter panel reads the same verdict off the listing page, never re-deriving it.
   "the listing page" should "hand its script the seasonal venues with the server's off-season verdict" in {
-    val html = contentAsString(germanController(at("2026-11-20T12:00:00Z")).movie.index(berlin.slug)(FakeRequest()))
+    val html = contentAsString(germanController(at("2026-11-20T12:00:00Z")).movie.index(berlin.slug.value)(FakeRequest()))
     html should include ("window.CINEMA_SEASONS")
     html should include (""""Freiluftkino Kreuzberg":{"opens":5,"closes":9,"offSeason":true}""")
   }
@@ -119,23 +119,23 @@ class ApiCinemasSpec extends AnyFlatSpec with Matchers {
       (Json.parse(contentAsString(result)) \ "seasons").as[Seq[play.api.libs.json.JsValue]]
         .find(s => (s \ "cinema").as[String] == "Freiluftkino Kreuzberg").map(s => (s \ "offSeason").as[Boolean])
 
-    val september = controller.api.apiCinemas(berlin.slug)(FakeRequest())
+    val september = controller.api.apiCinemas(berlin.slug.value)(FakeRequest())
     kreuzbergOffSeason(september) shouldBe Some(false)
     val etag = header("ETag", september).get
-    status(controller.api.apiCinemas(berlin.slug)(FakeRequest().withHeaders("If-None-Match" -> etag))) shouldBe NOT_MODIFIED
+    status(controller.api.apiCinemas(berlin.slug.value)(FakeRequest().withHeaders("If-None-Match" -> etag))) shouldBe NOT_MODIFIED
 
     clock.setTo(java.time.Instant.parse("2026-09-30T22:30:00Z"))                               // 00:30 on 1 October
-    val october = controller.api.apiCinemas(berlin.slug)(FakeRequest().withHeaders("If-None-Match" -> etag))
+    val october = controller.api.apiCinemas(berlin.slug.value)(FakeRequest().withHeaders("If-None-Match" -> etag))
     status(october) shouldBe OK
     kreuzbergOffSeason(october) shouldBe Some(true)
     header("ETag", october) should not be Some(etag)
 
     // The listing page's `window.CINEMA_SEASONS` rides the same validator.
     clock.setTo(java.time.Instant.parse("2026-09-30T21:30:00Z"))
-    val page = controller.movie.index(berlin.slug)(FakeRequest())
+    val page = controller.movie.index(berlin.slug.value)(FakeRequest())
     contentAsString(page) should include (""""Freiluftkino Kreuzberg":{"opens":5,"closes":9,"offSeason":false}""")
     clock.setTo(java.time.Instant.parse("2026-09-30T22:30:00Z"))
-    val nextPage = controller.movie.index(berlin.slug)(FakeRequest().withHeaders("If-None-Match" -> header("ETag", page).get))
+    val nextPage = controller.movie.index(berlin.slug.value)(FakeRequest().withHeaders("If-None-Match" -> header("ETag", page).get))
     status(nextPage) shouldBe OK
     contentAsString(nextPage) should include (""""Freiluftkino Kreuzberg":{"opens":5,"closes":9,"offSeason":true}""")
   }

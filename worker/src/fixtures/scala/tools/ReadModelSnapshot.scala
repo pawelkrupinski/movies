@@ -1,6 +1,6 @@
 package tools
 
-import models.{CityScreening, ResolvedMovie, ResolvedRatings, Showtime}
+import models.{CityScreening, ResolvedMovie, ResolvedRatings, ScreeningId, Showtime}
 import play.api.libs.json._
 import services.readmodel.{ReadModelReader, ReadModelWriter}
 
@@ -83,7 +83,7 @@ object ReadModelSnapshot {
       snapshot.movies.map(m => m.copy(_id = rewrite(m._id))).sortBy(_._id),
       snapshot.screenings.map { s =>
         val filmId = rewrite(s.filmId)
-        s.copy(_id = filmId.value + s._id.stripPrefix(s.filmId.value), filmId = filmId)
+        s.copy(_id = ScreeningId(filmId.value + s._id.value.stripPrefix(s.filmId.value)), filmId = filmId)
       }.sortBy(_._id))
   }
 

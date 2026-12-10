@@ -17,12 +17,12 @@ import services.identity.vocabulary.{BsonFields, CandidateQuery, DocumentDigest,
  *  [[IncrementalResolver]] needs, after a restart, to tell whether the family still stands. After one under other title
  *  rules, also the titles it read through the title forms and the digest of its members as the model read them
  *  ([[TitleRuleChange]]): `None` for a family stored before either was kept, which such a restart re-resolves. */
-final case class StoredFamily(id: String, family: IdentityResolver.RegionFamily, digest: Long,
+final case class StoredFamily(id: StoredFamilyId, family: IdentityResolver.RegionFamily, digest: Long,
                               titles: Option[TitleFormInputs] = None, members: Option[Long] = None)
 
 object StoredFamily {
   /** A family's id: its smallest listing, stable for as long as that listing is its member. */
-  def idOf(listings: Iterable[ListingKey]): String = ListingKey.serialised(listings.min(using ListingKey.ordering))
+  def idOf(listings: Iterable[ListingKey]): StoredFamilyId = StoredFamilyId(ListingKey.serialised(listings.min(using ListingKey.ordering)))
 }
 
 /**
@@ -33,7 +33,7 @@ object StoredFamily {
 trait IdentityModelStore {
   def families(): Seq[StoredFamily]
   /** Drop the families `removed` names, then keep `added`. */
-  def replace(removed: Set[String], added: Seq[StoredFamily]): Unit
+  def replace(removed: Set[StoredFamilyId], added: Seq[StoredFamily]): Unit
   /** The rules the stored families were decided under ([[IncrementalResolver.rulesVersion]]). */
   def rulesVersion: Option[String]
   def recordRulesVersion(version: String): Unit
@@ -45,12 +45,12 @@ trait IdentityModelStore {
 
 /** The families as [[MongoIdentityModelStore]] would hold them: each written through its codec to BSON and read back. */
 final class InMemoryIdentityModelStore extends IdentityModelStore {
-  private val kept = new tools.concurrent.AtomicState(scala.collection.immutable.VectorMap.empty[String, StoredFamily])
+  private val kept = new tools.concurrent.AtomicState(scala.collection.immutable.VectorMap.empty[StoredFamilyId, StoredFamily])
   private val rules  = new java.util.concurrent.atomic.AtomicReference[Option[String]](None)
   private val titles = new java.util.concurrent.atomic.AtomicReference[Option[String]](None)
   private val stored = tools.BsonRoundTrip.via(MongoIdentityModelStore.encode, MongoIdentityModelStore.decode)
   def families(): Seq[StoredFamily] = kept.get.values.toSeq
-  def replace(removed: Set[String], added: Seq[StoredFamily]): Unit = {
+  def replace(removed: Set[StoredFamilyId], added: Seq[StoredFamily]): Unit = {
     val written = added.map(f => f.id -> stored(f))
     kept.update(held => held -- removed ++ written)
   }
@@ -92,10 +92,10 @@ final class MongoIdentityModelStore(db: MongoDatabase) extends IdentityModelStor
    *  moves by a listing joining it or its corpus digest changing, and its document is up to ~1.6 MB (US): written
    *  whole, each such move was its whole document in the oplog, ~230 MB/h across the countries — the oplog's largest
    *  source. The arrays a listing joins are [[bucketed]] so that the diff stays the size of what moved. */
-  def replace(removed: Set[String], added: Seq[StoredFamily]): Unit = {
-    if (removed.nonEmpty) Await.result(collection.deleteMany(Filters.in("_id", removed.toSeq*)).toFuture(), Timeout)
+  def replace(removed: Set[StoredFamilyId], added: Seq[StoredFamily]): Unit = {
+    if (removed.nonEmpty) Await.result(collection.deleteMany(Filters.in("_id", removed.toSeq.map(_.value)*)).toFuture(), Timeout)
     added.grouped(WriteBatch).foreach { batch =>
-      val docs    = batch.map(family => family.id -> DocumentDigest.of(encode(family), ContentField))
+      val docs    = batch.map(family => family.id.value -> DocumentDigest.of(encode(family), ContentField))
       val written = DocumentDigest.writeMoved(collection, docs, ContentField, Timeout) { (id, doc) =>
         UpdateOneModel(Filters.equal("_id", id), Seq(Document("$replaceWith" -> Document("$literal" -> doc))), UpdateOptions().upsert(true))
       }
@@ -176,7 +176,7 @@ object MongoIdentityModelStore {
     val family = stored.family
     val reads  = family.reads
     val document = new BsonDocument()
-      .append("_id", BsonString(stored.id))
+      .append("_id", BsonString(stored.id.value))
       .append("listings", bucketed(family.listings.toSeq.sorted(using ListingKey.ordering))(identity, ListingKeyBson.encode))
       .append("decisions", BsonArray.fromIterable(family.decisions.map(ResolverDecisionBson.encodeWith(_, members))))
       .append("blockKeys", strings(family.blockKeys))
@@ -229,7 +229,7 @@ object MongoIdentityModelStore {
       case _           => titles.read(reader)
     }
     val held = BsonFields.required(listings, "listings")
-    StoredFamily(BsonFields.required(id, "_id"), IdentityResolver.RegionFamily(
+    StoredFamily(StoredFamilyId(BsonFields.required(id, "_id")), IdentityResolver.RegionFamily(
       held, BsonFields.required(decisions, "decisions"), BsonFields.required(blockKeys, "blockKeys"),
       BsonFields.required(queries, "queries"), BsonFields.required(films, "films"), BsonFields.required(reads, "reads"),
       sharedNodes(held, BsonFields.required(nodes, "nodes"))),

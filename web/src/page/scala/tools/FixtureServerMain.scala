@@ -2,7 +2,7 @@ package tools
 
 import testsupport.TestMessages.given
 
-import models.City
+import models.{City, CitySlug}
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Paths}
@@ -193,7 +193,7 @@ object FixtureServerMain {
       def segment(path: String) = path.stripPrefix("/").takeWhile(ch => ch != '/' && ch != '?')
       def within(country: models.Country, path: String): Option[(City, String)] = {
         val slug = segment(path)
-        country.bySlug.get(slug).map { c =>
+        country.bySlug.get(CitySlug(slug)).map { c =>
           val prefix = "/" + slug
           (c, if (path == prefix) "/" else path.stripPrefix(prefix))
         }
@@ -243,9 +243,9 @@ object FixtureServerMain {
 
     def apiAction(c: City, sub: String, request: play.api.mvc.RequestHeader): Option[play.api.mvc.Action[play.api.mvc.AnyContent]] =
       sub.takeWhile(_ != '?') match {
-        case "/api/repertoire" => Some(api.apiRepertoire(c.slug, request.getQueryString("days").flatMap(_.toIntOption)))
-        case "/api/details"    => Some(api.apiDetails(c.slug))
-        case "/api/cinemas"    => Some(api.apiCinemas(c.slug))
+        case "/api/repertoire" => Some(api.apiRepertoire(c.slug.value, request.getQueryString("days").flatMap(_.toIntOption)))
+        case "/api/details"    => Some(api.apiDetails(c.slug.value))
+        case "/api/cinemas"    => Some(api.apiCinemas(c.slug.value))
         case _                 => None
       }
 

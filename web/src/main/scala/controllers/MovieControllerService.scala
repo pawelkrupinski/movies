@@ -185,7 +185,7 @@ class MovieControllerService(
         .orElse(buildSchedule(city, key, screenings, resolved, asOf, cutoff))
     }
 
-  private def buildSchedule(city: City, key: (String, CardId), screenings: Vector[CityScreening], resolved: ResolvedMovie,
+  private def buildSchedule(city: City, key: (CitySlug, CardId), screenings: Vector[CityScreening], resolved: ResolvedMovie,
                             asOf: LocalDate, cutoff: StartedShowtimeCut): Option[(LocalDateTime, FilmSchedule)] = {
     val byDate = MovieControllerService.showingsByDate(screenings, cutoff)
     // A film with no future showing in this city drops out of its list view (its
@@ -241,9 +241,9 @@ class MovieControllerService(
     }
   }
 
-  private val built: com.github.benmanes.caffeine.cache.Cache[(String, CardId), Built] =
+  private val built: com.github.benmanes.caffeine.cache.Cache[(CitySlug, CardId), Built] =
     tools.BoundedCache.ofSize(MovieControllerService.BuiltSchedules)
-      .build[(String, CardId), Built]()
+      .build[(CitySlug, CardId), Built]()
 
   /** Assemble a [[FilmSchedule]] from a resolved movie + its (possibly empty)
    *  showings. Shared by the live `toSchedules` join and the deep-link

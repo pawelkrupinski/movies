@@ -3,7 +3,7 @@ package services.metrics.worker
 import java.time.{Clock, ZoneId}
 
 import models.Country
-import services.movies.{ScreeningsRepository, SlotKeyed, VenueRoster}
+import services.movies.{ScreeningsRepository, SideRowId, SlotKeyed, VenueRoster}
 
 /** The upcoming showtimes on screenings rows filed under venues the roster no longer lists — what
  *  [[RetiredVenueCensus]] reports as `kinowo_worker_retired_venue_future_showtimes`. */
@@ -20,7 +20,7 @@ final class RetiredVenueShowtimes(screenings: ScreeningsRepository, country: Cou
     models.City.all.find(_.cinemas.exists(_.displayName == venue)).fold(fallbackZone)(_.zoneId)
 
   /** Upcoming showtimes on `retiredRows`, or None when their showtimes could not be read. */
-  def on(retiredRows: Set[String]): Option[Int] =
+  def on(retiredRows: Set[SideRowId]): Option[Int] =
     if (retiredRows.isEmpty) Some(0)
     else {
       val slotKeysByFilm = retiredRows.groupMap(SlotKeyed.filmIdOf)(SlotKeyed.slotKeyOf)

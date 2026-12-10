@@ -39,7 +39,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
   // A family keeps the DIGEST of the corpus facts it read, not the facts: comparing digests tells
   // whether it still reads the same, and it holds no copy of another family's records.
   private final case class Family(resolved: RegionFamily, digest: Long) {
-    val storeId: String = StoredFamily.idOf(resolved.listings)
+    val storeId: StoredFamilyId = StoredFamily.idOf(resolved.listings)
     lazy val nodes: Int = resolved.nodeKeys.values.toSet.size
   }
 
@@ -123,7 +123,7 @@ final class IncrementalResolver(lookups: IdentityLookups, normalizer: TitleNorma
     listings.foreach(hold)
     clock.context(corpus.seen(listings, answers))
     val since = titleRulesSince
-    val (stored, outruled) = since.fold((Seq.empty[StoredFamily], store.families().map(_.id).toSet))(_ => (store.families(), Set.empty[String]))
+    val (stored, outruled) = since.fold((Seq.empty[StoredFamily], store.families().map(_.id).toSet))(_ => (store.families(), Set.empty[StoredFamilyId]))
     val titles = since.flatten
     // The keys two stored families claim, found in one pass — not by grouping every stored key.
     val claimed = { val once = mutable.HashSet.empty[ListingKey]

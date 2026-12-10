@@ -2,13 +2,13 @@ package services.identity
 
 import models.TmdbId
 import services.identity.measures.{EvidenceNode, IdentityMeasures, ResolverDecision}
-import services.identity.vocabulary.Question
+import services.identity.vocabulary.{NodeId, Question}
 
 /** What one cluster's decision reads: its film, its pooled scoring, the confidence and basis they make, and what it
  *  falls back to, leans to or waits on. */
 private[identity] final class ClusterDecisionFacts(scoring: CandidateScoring, families: Families, acceptance: Acceptance,
                                           val cluster: Seq[EvidenceNode], val scope: FamilyScope, val film: Option[TmdbId],
-                                          accepted: Map[String, TmdbId], val votes: Map[String, ResolverDecisions.Vote]) {
+                                          accepted: Map[NodeId, TmdbId], val votes: Map[NodeId, ResolverDecisions.Vote]) {
   import scoring.generation.{awaitsAnswer, queriesOf}
   import families.pinnedFilm
 

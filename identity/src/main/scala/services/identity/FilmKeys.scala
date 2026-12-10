@@ -24,13 +24,13 @@ object FilmKeys {
       val key = if (firstHolder(plainKey(d.counter)) == d.counter) plainKey(d.counter)
                 else s"${normalizer.sanitize(title)}~${d.counter}|${year.fold("")(_.toString)}"
       val id = d.inherited.getOrElse {
-        val fresh = FilmId.fresh(CacheKey.stored(title, key), id => taken(id) || minted(id) || draft.counters.counterOf(id.value).isDefined)
+        val fresh = FilmId.fresh(CacheKey.stored(title, key), id => taken(id) || minted(id) || draft.counters.counterOf(id).isDefined)
         minted += fresh
         fresh
       }
       ProjectedFilm(id, d.counter, title, year, key, d.record, d.members, d.touched)
     }
-    val freshEntries = films.filter(f => draft.counters.filmIdOf(f.counter).isEmpty).map(f => FilmIdCounter(f.id.value, f.counter))
+    val freshEntries = films.filter(f => draft.counters.filmIdOf(f.counter).isEmpty).map(f => FilmIdCounter(f.id, f.counter))
     ProjectionPlan(films, draft.retired, draft.additions ++ freshEntries, draft.regroupings)
   }
 }

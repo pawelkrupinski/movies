@@ -29,7 +29,7 @@ object TitleRuleExamples {
     case RuleScope.GlobalStructural                      => rules.query(input)
     case RuleScope.Canonical if rule.writesProperName    => rules.properNamed(input)
     case RuleScope.Canonical                             => rules.canonical(input)
-    case _                                               => rules.perCinema(rule.cinemaId.getOrElse(""), input)
+    case _                                               => rules.perCinema(rule.cinemaId.getOrElse(TitleRuleKey("")), input)
   }
 
   /** The table's rule set for `country`, less the rows `drop` names. */
@@ -40,7 +40,7 @@ object TitleRuleExamples {
   private def fires(rule: TitleRule, rules: TitleRuleSet, input: String): Boolean = rule.scope match {
     case RuleScope.GlobalStructural => rules.firedSearch(input).contains(rule.id)
     case RuleScope.Canonical        => rules.firedCanonical(input).contains(rule.id)
-    case _                          => rules.firedPerCinema(rule.cinemaId.getOrElse(""), input).contains(rule.id)
+    case _                          => rules.firedPerCinema(rule.cinemaId.getOrElse(TitleRuleKey("")), input).contains(rule.id)
   }
 
   private def clean(s: String): Boolean =

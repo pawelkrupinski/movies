@@ -1,7 +1,7 @@
 package services.identity.measures
 
 import models.{ListingKey, TmdbId}
-import services.identity.vocabulary.{CandidateQuery, Question, ResolverEdge}
+import services.identity.vocabulary.{CandidateQuery, Question, ResolverEdge, RuleId}
 
 /**
  * The resolver's verdict on one CLUSTER (`IdentityResolver`): which listings are one film, which
@@ -175,10 +175,10 @@ final case class DecisionTrace(pooled: Option[String], vetoed: Option[DecisionTr
                                stage: Option[String] = None) {
   /** `key`'s rule ids, by kind: `accept:`, `pooled:`, `veto:`, `join:`, `apart:`, and for a member no rule took alone,
    *  `refused:<rule>:<the first condition that stopped it>` for each rule. */
-  def rulesOf(key: ListingKey): Seq[String] = {
+  def rulesOf(key: ListingKey): Seq[RuleId] = {
     val node = nodes.get(key)
-    (node.flatMap(_.accepted).map("accept:" + _) ++ pooled.map("pooled:" + _) ++ vetoed.map(v => "veto:" + DecisionTrace.id(v.reason)) ++
-      node.toSeq.flatMap(_.joins.map("join:" + _)) ++ node.toSeq.flatMap(_.apart.map(reason => "apart:" + DecisionTrace.id(reason))) ++
+    ((node.flatMap(_.accepted).map("accept:" + _) ++ pooled.map("pooled:" + _) ++ vetoed.map(v => "veto:" + DecisionTrace.id(v.reason)) ++
+      node.toSeq.flatMap(_.joins.map("join:" + _)) ++ node.toSeq.flatMap(_.apart.map(reason => "apart:" + DecisionTrace.id(reason)))).map(RuleId(_)) ++
       node.toSeq.flatMap(_.refusals.map(_.ruleId))).toSeq.distinct
   }
 
@@ -201,7 +201,7 @@ object DecisionTrace {
    *  candidate it was weighing then, and what that candidate's evidence said ("p 26.6% < 40.0%", the facts against
    *  it, the rival it lost to). `ruleId` is the indexed `refused:<rule>:<why>`. */
   final case class Refusal(rule: String, why: String, film: Option[TmdbId] = None, detail: String = "") {
-    def ruleId: String = s"refused:$rule:${DecisionTrace.id(why)}"
+    def ruleId: RuleId = RuleId(s"refused:$rule:${DecisionTrace.id(why)}")
   }
   final case class Veto(reason: String, by: Option[String])
   /** The vetoes of members the model decides apart, as none of their cluster's film (`ResolverRun`): billing several

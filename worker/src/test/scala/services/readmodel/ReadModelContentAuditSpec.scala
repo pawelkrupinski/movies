@@ -104,7 +104,7 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
     def deleteMovie(id: CardId): Unit = store.deleteMovie(id)
     def upsertScreening(s: CityScreening): Unit =
       if (!dropping.get) store.upsertScreening(s) else if (throwing) throw new RuntimeException("write failed")
-    def deleteScreening(id: String): Unit = store.deleteScreening(id)
+    def deleteScreening(id: ScreeningId): Unit = store.deleteScreening(id)
     def close(): Unit = ()
   }
 
@@ -154,8 +154,8 @@ class ReadModelContentAuditSpec extends AnyFlatSpec with Matchers {
     val movie = ResolvedMovie(_id = CardId("f1"), title = "Foo", originalTitle = None, posterUrl = None, fallbackPosterUrls = Nil,
       runtimeMinutes = None, releaseYear = Some(2024), genres = Nil, countries = Nil, directors = Nil, cast = Nil,
       synopsis = None, trailerUrls = Nil, ratings = ResolvedRatings(None, None, None, "", None, "", None, ""), weightedRating = 0.0)
-    val row   = CityScreening("f1|poznan|Muza", CardId("f1"), "poznan", "Muza", None, Seq(at("2026-06-12T20:00")))
-    val other = row.copy(_id = "f1|krakow|Kijow", city = "krakow", cinema = "Kijow")
+    val row   = CityScreening(ScreeningId("f1|poznan|Muza"), CardId("f1"), CitySlug("poznan"), "Muza", None, Seq(at("2026-06-12T20:00")))
+    val other = row.copy(_id = ScreeningId("f1|krakow|Kijow"), city = CitySlug("krakow"), cinema = "Kijow")
     ReadModelContentAudit.differences((movie, Seq(row)), (movie, Seq(other))) shouldBe
       Seq("screenings[f1|poznan|Muza] missing", "screenings[f1|krakow|Kijow] unexpected")
     ReadModelContentAudit.differences((movie, Seq(row)), (movie.copy(title = "Bar"), Seq(row.copy(filmUrl = Some("u"))))) shouldBe

@@ -44,9 +44,9 @@ class UnreadableScreeningsRepository(store: ScreeningsRepository = new InMemoryS
   /** A READ, so it fails like the others: the stranded-row sweep must skip this store,
    *  not clear it on the strength of an id list it never saw. */
   def filmIdsChecked(): tools.ReadOutcome[Set[FilmId]]                                  = UnreadableRepositories.failed
-  def rowIdsChecked(): tools.ReadOutcome[Set[String]]                                   = UnreadableRepositories.failed
-  def rowWrittenAtChecked(): tools.ReadOutcome[Map[String, java.time.Instant]]          = UnreadableRepositories.failed
-  def deleteRows(ids: Set[String]): Long                                        = store.deleteRows(ids)
+  def rowIdsChecked(): tools.ReadOutcome[Set[SideRowId]]                                   = UnreadableRepositories.failed
+  def rowWrittenAtChecked(): tools.ReadOutcome[Map[SideRowId, java.time.Instant]]          = UnreadableRepositories.failed
+  def deleteRows(ids: Set[SideRowId]): Long                                        = store.deleteRows(ids)
   // DELEGATED LIKE EVERY OTHER NON-READ. These two were missing until 2026-09-06, so decorating a
   // real Mongo store — which is the case this class documents itself as existing for — silently
   // dropped the screenings change stream and never persisted its resume token: the spec looked

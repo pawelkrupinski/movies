@@ -2,7 +2,7 @@ package services.identity
 
 import models.{ListingKey, TmdbId}
 import services.identity.measures.{EvidenceNode, Resolution, ResolverDecision}
-import services.identity.vocabulary.ResolverEdge
+import services.identity.vocabulary.{NodeId, ResolverEdge}
 
 import IdentityResolver.Mutation
 
@@ -48,12 +48,12 @@ private[identity] final class ResolverRun(stages: ResolveStages, mutation: Mutat
     private val accepted   = clustering.acceptedIn(members)
     private val roundA     = clustering.roundA(family, members, accepted)
     private val unaccepted = roundA.clusters.filter(_.forall(node => !accepted.contains(node.id)))
-    private val votes: Map[String, ResolverDecisions.Vote] =
+    private val votes: Map[NodeId, ResolverDecisions.Vote] =
       if (mutation == Mutation.NoVoting) Map.empty else voting.votes(unaccepted, members, accepted, roundA.titleEdges, scope)
     /** Each listing of a facts-free cluster whose title family backs two films or more by its siblings' own statements
      *  ([[ClusterVoting.contested]]), with those films and their venues: report only. */
     def contested: Seq[(ListingKey, Map[TmdbId, Set[String]])] = voting.contested(unaccepted, members, accepted, roundA.titleEdges)
-    private val filmOf: String => Option[TmdbId] = id => accepted.get(id).orElse(votes.get(id).map(_.film))
+    private val filmOf: NodeId => Option[TmdbId] = id => accepted.get(id).orElse(votes.get(id).map(_.film))
     private val finalRound = clustering.finalRound(members, filmOf)
     private val decisions  = deciding.of(Deciding.Clustered(members, scope, accepted, votes, filmOf, finalRound))
 

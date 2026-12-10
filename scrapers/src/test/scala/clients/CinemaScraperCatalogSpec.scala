@@ -68,9 +68,9 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
 
   /** The slug of the page a cinema is listed on. */
   private def pageOf(cinema: Cinema): City = City.forCinema(cinema).value
-  private def de(slug: String): City = Country.Germany.bySlug(slug)
-  private def us(slug: String): City = Country.UnitedStates.bySlug(slug)
-  private def pl(slug: String): City = Country.Poland.bySlug(slug)
+  private def de(slug: String): City = Country.Germany.bySlug(CitySlug(slug))
+  private def us(slug: String): City = Country.UnitedStates.bySlug(CitySlug(slug))
+  private def pl(slug: String): City = Country.Poland.bySlug(CitySlug(slug))
 
   /** An HttpFetch that fails every GET and POST with a uniquely-identifiable
    *  message, so a test can prove WHICH seam a scraper egressed through by catching
@@ -991,7 +991,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     val c = catalog()
     UnlistedOcine.foreach { case (page, name, cartelera) =>
       withClue(s"$name: ") {
-        val venue = Country.Spain.bySlug(page).cinemas.find(_.displayName == name)
+        val venue = Country.Spain.bySlug(CitySlug(page)).cinemas.find(_.displayName == name)
           .getOrElse(fail(s"not in the roster under $page"))
         val scrapers = c.all.filter(_.cinema == venue)
         scrapers should have size 1
@@ -1094,7 +1094,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     val c      = catalog()
     val hudson = UsRoster.byDisplayName("Hudson 12 Theatre")
     c.byCity(us("woodbury")).map(_.cinema) should contain (hudson)
-    Country.UnitedStates.bySlug.get("minneapolis-st-paul-wisconsin") shouldBe None
+    Country.UnitedStates.bySlug.get(CitySlug("minneapolis-st-paul-wisconsin")) shouldBe None
     // Every US page the web tier serves has its scrapers under the same slug.
     Country.UnitedStates.cities.foreach { city =>
       withClue(s"${city.slug}: ")(c.byCity.get(city).value.map(_.cinema).toSet shouldBe city.cinemas.toSet)

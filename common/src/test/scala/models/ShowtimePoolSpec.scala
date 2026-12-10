@@ -43,7 +43,7 @@ class ShowtimePoolSpec extends AnyFlatSpec with Matchers {
     b.bookingUrl shouldBe Some("https://web.picturehouses.com/order/showtimes/021-98558/seats")
   }
 
-  private def screening(showtimes: Seq[Showtime]) = CityScreening("f|2026#poznan#Muza", CardId("f|2026"), "poznan", "Muza", None, showtimes)
+  private def screening(showtimes: Seq[Showtime]) = CityScreening(ScreeningId("f|2026#poznan#Muza"), CardId("f|2026"), CitySlug("poznan"), "Muza", None, showtimes)
 
   "a pool's row" should "take the shared instants and split every booking URL at the prefix the row's URLs share" in {
     val pool   = new ShowtimePool

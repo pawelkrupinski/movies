@@ -10,7 +10,7 @@ import org.mongodb.scala.bson.{BsonArray, BsonDocument, BsonInt32, BsonNull, Bso
 import org.mongodb.scala.model.{Filters, IndexModel, Indexes, Projections, ReplaceOneModel, ReplaceOptions}
 import org.mongodb.scala.{MongoCollection, MongoDatabase, ObservableFuture, SingleObservableFuture}
 import services.identity.measures.{DecisionTrace, IdentityMeasures}
-import services.identity.vocabulary.{BsonFields, DocumentDigest, ListingKeyBson}
+import services.identity.vocabulary.{BsonFields, DocumentDigest, ListingKeyBson, RuleId}
 
 /** Which rules decided one listing ([[DecisionTrace]], plus the title rules its title took), filed under its
  *  family: the record `identity_traces` keeps per listing, so a listing's rules and a rule's listings are each
@@ -23,7 +23,7 @@ import services.identity.vocabulary.{BsonFields, DocumentDigest, ListingKeyBson}
  *  @param candidates its best candidates as scored (five when no rule took it; the runner-up it beat when one did)
  *  @param blocker  for a listing left with no film, what stopped it ([[DecisionTrace.blockerOf]]) — what the
  *                  unresolved listings are ranked by, the next win first */
-final case class ListingTrace(listing: ListingKey, family: String, film: Option[TmdbId], basis: String, rules: Seq[String],
+final case class ListingTrace(listing: ListingKey, family: StoredFamilyId, film: Option[TmdbId], basis: String, rules: Seq[RuleId],
                               vetoedBy: Option[String], evidence: Seq[String] = Nil, weighedFilm: Option[TmdbId] = None,
                               refusals: Seq[DecisionTrace.Refusal] = Nil, searched: Seq[String] = Nil,
                               candidates: Seq[String] = Nil, blocker: Option[String] = None)
@@ -31,12 +31,12 @@ final case class ListingTrace(listing: ListingKey, family: String, film: Option[
 object ListingTrace {
   /** The traces of `family`'s listings: each decision's rules for its members ([[DecisionTrace.rulesOf]]), and
    *  the title rules each member's title took (`titleRules`, by venue and raw title). */
-  def of(familyId: String, family: IdentityResolver.RegionFamily, titleRules: ListingKey => Seq[String],
+  def of(familyId: StoredFamilyId, family: IdentityResolver.RegionFamily, titleRules: ListingKey => Seq[String],
          calibration: Option[IdentityCalibration] = None): Seq[ListingTrace] =
     family.decisions.flatMap { decision =>
       decision.members.map { key =>
         val node = decision.trace.nodes.get(key)
-        ListingTrace(key, familyId, decision.film, decision.basis.toString, decision.trace.rulesOf(key) ++ titleRules(key),
+        ListingTrace(key, familyId, decision.film, decision.basis.toString, decision.trace.rulesOf(key) ++ titleRules(key).map(RuleId(_)),
           decision.trace.vetoed.flatMap(_.by),
           calibration.zip(node).fold(Seq.empty[String]) { case (c, n) => c.evidence(IdentityMeasures.ListingFilm, n.measures) },
           node.flatMap(_.candidate), node.fold(Seq.empty[DecisionTrace.Refusal])(_.refusals),
@@ -49,7 +49,7 @@ object ListingTrace {
 /** One family's traces as a store receives them (from a settled family, [[IdentityTraceStore.settle]]): its id, and
  *  how to BUILD them — lazily, by the store, off the resolver's thread for one that writes them
  *  ([[MongoIdentityTraceStore]]), so a store writing in batches holds one batch, not a restore's whole corpus. */
-final case class FamilyTraces(family: String, build: () => IterableOnce[ListingTrace])
+final case class FamilyTraces(family: StoredFamilyId, build: () => IterableOnce[ListingTrace])
 
 object FamilyTraces {
   /** Traces already built, filed by their family. */
@@ -60,19 +60,19 @@ object FamilyTraces {
 /** Where the traces go: replaced a family at a time, as the families themselves are. */
 trait IdentityTraceStore extends IdentityTraceSink {
   /** The settled families' traces, each built by [[ListingTrace.of]] when the store asks for it. */
-  final def settle(removed: Set[String], settled: Seq[SettledFamily]): Unit =
+  final def settle(removed: Set[StoredFamilyId], settled: Seq[SettledFamily]): Unit =
     replace(removed, settled.map(s => FamilyTraces(s.id, () => ListingTrace.of(s.id, s.family, s.titleRules, s.calibration))))
 
   /** Drop the traces of the families `removed` names, then keep what `added` builds. A family handed over again is
    *  removed in the same call or an earlier one (the model re-resolved it), so its earlier traces never stand beside. */
-  def replace(removed: Set[String], added: Seq[FamilyTraces]): Unit
+  def replace(removed: Set[StoredFamilyId], added: Seq[FamilyTraces]): Unit
   /** Stop writing: what is still queued is dropped, and a later [[replace]] keeps nothing. */
   def close(): Unit = ()
 }
 
 object IdentityTraceStore {
   /** Keeps nothing, and builds nothing: a model whose decisions no one reads the rules of. */
-  val Discard: IdentityTraceStore = (_: Set[String], _: Seq[FamilyTraces]) => ()
+  val Discard: IdentityTraceStore = (_: Set[StoredFamilyId], _: Seq[FamilyTraces]) => ()
 }
 
 /** The traces in `identity_traces`: one document per listing, `_id` its serialised key, indexed on its rule ids
@@ -88,7 +88,7 @@ final class MongoIdentityTraceStore(db: MongoDatabase, threadPools: tools.Thread
     logger.error(s"identity traces: ${removed.size} family drop(s) and their re-resolved traces not written: $e"),
     threadPools.singleThreadExecutor("identity-traces", CoalescedTraceWrites.Queued))
 
-  def replace(removed: Set[String], added: Seq[FamilyTraces]): Unit = writes.replace(removed, added)
+  def replace(removed: Set[StoredFamilyId], added: Seq[FamilyTraces]): Unit = writes.replace(removed, added)
 
   /** Its thread stopped, before the Mongo connection it writes through closes: what waits is dropped unbuilt. */
   override def close(): Unit = writes.close()
@@ -113,9 +113,9 @@ final class MongoIdentityTraceStore(db: MongoDatabase, threadPools: tools.Thread
   // family's documents are deleted only where no new trace names them. A rules change re-resolves every family on
   // the next boot, and rewrote all ~165k traces as a delete and an upsert each, 500-1,100 Mongo writes a second for
   // minutes, for decisions that had not changed (`IncrementalResolver.restore` drops only what it did not decide again).
-  private def write(removed: Set[String], added: IterableOnce[ListingTrace]): Unit = {
+  private def write(removed: Set[StoredFamilyId], added: IterableOnce[ListingTrace]): Unit = {
     val before = if (removed.isEmpty) Set.empty[String] else
-      Await.result(collection.find(Filters.in("family", removed.toSeq*)).projection(Projections.include("_id"))
+      Await.result(collection.find(Filters.in("family", removed.toSeq.map(_.value)*)).projection(Projections.include("_id"))
         .batchSize(tools.MongoReplies.Default).toFuture(), Timeout)
         .flatMap(_.get("_id").collect { case id if id.isString => id.asString.getValue }).toSet
     val kept = scala.collection.mutable.HashSet.empty[String]
@@ -144,8 +144,8 @@ final class MongoIdentityTraceStore(db: MongoDatabase, threadPools: tools.Thread
  * turn would: a family's traces handed over after a removal are written after it, and one removed after its
  * hand-over is dropped from what waits.
  */
-private[identity] final class CoalescedTraceWrites(write: (Set[String], Iterator[ListingTrace]) => Unit,
-                                                   failed: (Set[String], Throwable) => Unit,
+private[identity] final class CoalescedTraceWrites(write: (Set[StoredFamilyId], Iterator[ListingTrace]) => Unit,
+                                                   failed: (Set[StoredFamilyId], Throwable) => Unit,
                                                    /** The one writer thread ([[CoalescedTraceWrites.Queued]] deep), which [[close]] stops. */
                                                    writer: java.util.concurrent.ExecutorService) {
   import CoalescedTraceWrites.Waiting
@@ -156,7 +156,7 @@ private[identity] final class CoalescedTraceWrites(write: (Set[String], Iterator
   // writer's queue holds at most a drain and the flushes' markers.
   private val scheduled = new java.util.concurrent.atomic.AtomicBoolean(false)
 
-  def replace(gone: Set[String], added: Seq[FamilyTraces]): Unit = if (held.modify(_.handedOver(gone, added))) wake()
+  def replace(gone: Set[StoredFamilyId], added: Seq[FamilyTraces]): Unit = if (held.modify(_.handedOver(gone, added))) wake()
 
   /** A drain queued on the writer, unless one is queued or running already. */
   private def wake(): Unit = if (scheduled.compareAndSet(false, true)) writer.execute(() => drain())
@@ -200,16 +200,16 @@ private[identity] object CoalescedTraceWrites {
   val CloseWithin: scala.concurrent.duration.FiniteDuration = scala.concurrent.duration.Duration(10, "seconds")
 
   /** The removals and each family's latest hand-over, in hand-over order; `closed`: nothing is kept any more. */
-  final case class Waiting(removed: Set[String], pending: scala.collection.immutable.VectorMap[String, () => IterableOnce[ListingTrace]],
+  final case class Waiting(removed: Set[StoredFamilyId], pending: scala.collection.immutable.VectorMap[StoredFamilyId, () => IterableOnce[ListingTrace]],
                            closed: Boolean) {
     def isEmpty: Boolean = removed.isEmpty && pending.isEmpty
     /** `gone` removed (a pending hand-over of one dropped), then `added` handed over, each replacing its family's. */
-    def handed(gone: Set[String], added: Seq[FamilyTraces]): Waiting = {
+    def handed(gone: Set[StoredFamilyId], added: Seq[FamilyTraces]): Waiting = {
       val kept = pending -- gone
       copy(removed = removed ++ gone, pending = added.foldLeft(kept)((p, family) => p.updated(family.family, family.build)))
     }
     /** [[handed]], and whether it was taken: closed, a drain racing the stop keeps nothing, and builds nothing. */
-    def handedOver(gone: Set[String], added: Seq[FamilyTraces]): (Waiting, Boolean) =
+    def handedOver(gone: Set[StoredFamilyId], added: Seq[FamilyTraces]): (Waiting, Boolean) =
       if (closed) (this, false) else (handed(gone, added), true)
     /** Nothing waiting: what a drain leaves when it takes everything. */
     def taken: Waiting = copy(removed = Set.empty, pending = scala.collection.immutable.VectorMap.empty)
@@ -231,8 +231,8 @@ object MongoIdentityTraceStore {
   def decode(d: BsonDocument): ListingTrace = {
     def strings(name: String) = BsonFields.stringsOf(d, name)
     def int(name: String)     = Option(d.get(name)).filter(_.isInt32).map(_.asInt32.getValue)
-    ListingTrace(ListingKeyBson.decode(d.getDocument("listing")), d.getString("family").getValue, int("film").map(TmdbId(_)),
-      d.getString("basis").getValue, strings("rules"), Option(d.get("vetoedBy")).filter(_.isString).map(_.asString.getValue),
+    ListingTrace(ListingKeyBson.decode(d.getDocument("listing")), StoredFamilyId(d.getString("family").getValue), int("film").map(TmdbId(_)),
+      d.getString("basis").getValue, strings("rules").map(RuleId(_)), Option(d.get("vetoedBy")).filter(_.isString).map(_.asString.getValue),
       strings("evidence"), int("weighedFilm").map(TmdbId(_)),
       BsonFields.elementsOf(d, "refusals").map { value =>
         val r = value.asDocument
@@ -244,10 +244,10 @@ object MongoIdentityTraceStore {
   private[identity] def encode(trace: ListingTrace): BsonDocument = new BsonDocument()
     .append("_id", BsonString(ListingKey.serialised(trace.listing)))
     .append("listing", ListingKeyBson.encode(trace.listing))
-    .append("family", BsonString(trace.family))
+    .append("family", BsonString(trace.family.value))
     .append("film", trace.film.fold[BsonValue](BsonNull())(id => BsonInt32(id.value)))
     .append("basis", BsonString(trace.basis))
-    .append("rules", BsonArray.fromIterable(trace.rules.map(BsonString(_))))
+    .append("rules", BsonArray.fromIterable(trace.rules.map(rule => BsonString(rule.value))))
     .append("vetoedBy", trace.vetoedBy.fold[BsonValue](BsonNull())(BsonString(_)))
     // why: each measure of the listing against `weighedFilm` (its decision's film, else its best candidate), with its weight
     .append("weighedFilm", trace.weighedFilm.fold[BsonValue](BsonNull())(id => BsonInt32(id.value)))

@@ -103,20 +103,6 @@ object RemovalAudit {
         s"reason=$reason ids=[${sample(all)}]")
   }
 
-  /** A single cinema's scrape pruned some of its slots off still-known films — the
-   *  summary the served-films sawtooth needed: which cinema, how many films/slots. */
-  def scrapePruned(cinema: String, films: Int, slots: Int, sampleFilmIds: Iterable[String], reason: String): Unit =
-    if (slots > 0)
-      logger.info(s"[scrape-prune] cinema='$cinema' pruned $slots slot(s) across $films film(s): " +
-        s"reason=$reason films=[${sample(sampleFilmIds)}]")
-
-  /** The partial-scrape guard SKIPPED a prune (a degraded tick returned implausibly
-   *  few films) — logs the decision so a "would have dropped N" is on the record
-   *  even though nothing was removed. The counterpart signal to [[scrapePruned]]. */
-  def scrapePruneSkipped(cinema: String, batchFilms: Int, knownSlots: Int, consecutive: Int, reason: String): Unit =
-    logger.info(s"[scrape-prune] cinema='$cinema' SKIPPED prune (looks partial): " +
-      s"batch=$batchFilms known=$knownSlots consecutive=$consecutive reason=$reason")
-
   /** Screening slots removed from a film, `remaining` being how many it still has: all of them cleared
    *  at once (none remain) — INFO; a partial stale-slot trim on a healthy write is routine — DEBUG. */
   def screeningsCleared(source: String, filmId: FilmId | CardId, slots: Int, remaining: Int, reason: String,

@@ -24,7 +24,7 @@ class IncrementalResolverTitleRulesSpec extends AnyFlatSpec with Matchers {
   private def edited(edit: Seq[TitleRule] => Seq[TitleRule]): TitleNormalizer =
     new TitleNormalizer(TitleRuleSet(edit(before.rules.rules)), facts = before.facts, country = before.country)
 
-  private def rule(id: String, scope: RuleScope, pattern: String, replacement: String = "", cinema: Option[String] = None) =
+  private def rule(id: String, scope: RuleScope, pattern: String, replacement: String = "", cinema: Option[TitleRuleKey] = None) =
     TitleRule(id, scope, cinema, pattern, replacement, applyAll = false, order = Int.MaxValue, countries = Some(Set(Country.Poland)))
 
   /** A query rule taking off the release-night prefix "Oficjalna premiera: " the corpus bills: dropped, those listings

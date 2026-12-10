@@ -79,7 +79,7 @@ class SitemapBuilderSpec extends AnyFlatSpec with Matchers {
     // One build per country, because a sitemap is always single-country: the
     // controller feeds it `servingCountry.cities`, and each `<loc>` picks that
     // country's mount point up from its city.
-    val losAngeles = City.all.find(_.slug == "los-angeles").get
+    val losAngeles = City.all.find(_.slug == CitySlug("los-angeles")).get
     val Brand      = "https://showtimes.cc"
 
     val us = SitemapBuilder.build(Brand, Country.UnitedStates, Seq(losAngeles -> Nil))

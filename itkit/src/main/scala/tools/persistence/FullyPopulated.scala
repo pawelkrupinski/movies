@@ -59,6 +59,8 @@ object FullyPopulated extends DerivedFullyPopulated {
   given FullyPopulated[models.TmdbId] = leaves => models.TmdbId(leaves.next())
   given FullyPopulated[models.ImdbId] = leaves => models.ImdbId(s"value-${leaves.next()}")
   given FullyPopulated[models.WikidataId] = leaves => models.WikidataId(s"value-${leaves.next()}")
+  given FullyPopulated[models.CitySlug] = leaves => models.CitySlug(s"value-${leaves.next()}")
+  given FullyPopulated[models.ScreeningId] = leaves => models.ScreeningId(s"value-${leaves.next()}")
 
   given [A](using a: FullyPopulated[A]): FullyPopulated[Option[A]] = leaves => Some(a.make(leaves))
   given [A](using a: FullyPopulated[A]): FullyPopulated[Seq[A]]    = leaves => Seq(a.make(leaves), a.make(leaves))

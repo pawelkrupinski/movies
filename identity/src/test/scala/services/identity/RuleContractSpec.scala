@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.agreement.Correction
 import models.{ListingKey, TmdbId}
-import services.identity.vocabulary.{RuleKind, VoterFamily}
+import services.identity.vocabulary.{RuleId, RuleKind, VoterFamily}
 import services.identity.measures.{DecisionTrace, ResolverDecision}
 
 /** Every rule a closed list names declares its kind in [[RuleContract]]: a new rule with none fails here (the population
@@ -12,7 +12,7 @@ import services.identity.measures.{DecisionTrace, ResolverDecision}
 class RuleContractSpec extends AnyFlatSpec with Matchers {
   private val muza = ListingKey.Published("Kino Muza", "Ojciec chrzestny '72", Some(1972), Nil)
 
-  private def undeclared(ids: Iterable[String]): Seq[String] = ids.filter(RuleContract.kindOf(_).isEmpty).toSeq.distinct.sorted
+  private def undeclared(ids: Iterable[String]): Seq[String] = ids.filter(id => RuleContract.kindOf(RuleId(id)).isEmpty).toSeq.distinct.sorted
 
   "Every acceptance rule" should "declare its kind, alone and pooled" in {
     val acceptance = new Acceptance(IdentityCalibration.resolver)
@@ -32,7 +32,7 @@ class RuleContractSpec extends AnyFlatSpec with Matchers {
 
   "Every learned cannot-link" should "be declared population-independent, whatever a refit names it" in {
     val learned = IdentityCalibration.resolver.cannotLinks
-      .map(rule => "veto:" + DecisionTrace.id(s"Learned(${rule.name})"))
+      .map(rule => RuleId("veto:" + DecisionTrace.id(s"Learned(${rule.name})")))
     learned should not be empty
     learned.map(RuleContract.kindOf).distinct shouldBe Seq(Some(RuleKind.PopulationIndependent))
   }
@@ -44,8 +44,8 @@ class RuleContractSpec extends AnyFlatSpec with Matchers {
     val against  = (1 to kinds.size).flatMap(kinds.combinations).map(_.map(kind => s"$kind: says so").mkString("; ")) ++ Seq("relay: newer")
     val corrected = for (says <- against; film <- Seq(Some(1), None)) yield Correction.ruleOf(Correction.Outcome(film.map(TmdbId(_)), s"x — $says"))
     undeclared(agreed ++ corrected) shouldBe empty
-    RuleContract.kindOf("withdrawal:judged-wrong") shouldBe Some(RuleKind.PopulationIndependent)
-    RuleContract.kindOf("withdrawal:filmweb") shouldBe Some(RuleKind.NonMonotone)
+    RuleContract.kindOf(RuleId("withdrawal:judged-wrong")) shouldBe Some(RuleKind.PopulationIndependent)
+    RuleContract.kindOf(RuleId("withdrawal:filmweb")) shouldBe Some(RuleKind.NonMonotone)
   }
 
   "The declarations" should "name each id once, and no id two patterns" in {
@@ -54,19 +54,19 @@ class RuleContractSpec extends AnyFlatSpec with Matchers {
     val patterns = all.filterNot(_.exact)
     patterns.foreach { pattern =>
       val example = pattern.pattern.replace("*", "x")
-      withClue(s"$example: ")(patterns.filter(_.matches(example)).map(_.pattern) shouldBe Seq(pattern.pattern))
+      withClue(s"$example: ")(patterns.filter(_.matches(RuleId(example))).map(_.pattern) shouldBe Seq(pattern.pattern))
     }
   }
 
   "An undeclared rule" should "have no kind, and decide no namesake-ambiguous listing" in {
-    RuleContract.kindOf("accept:a-rule-nobody-declared") shouldBe None
-    RuleContract.mayDecideNamesakeAmbiguous("accept:a-rule-nobody-declared") shouldBe false
+    RuleContract.kindOf(RuleId("accept:a-rule-nobody-declared")) shouldBe None
+    RuleContract.mayDecideNamesakeAmbiguous(RuleId("accept:a-rule-nobody-declared")) shouldBe false
   }
 
   "A namesake-ambiguous listing" should "be decided only by a population-independent or monotone rule" in {
-    RuleContract.mayDecideNamesakeAmbiguous("pin") shouldBe true                     // (ii)
-    RuleContract.mayDecideNamesakeAmbiguous("veto:seasonsapart") shouldBe true       // (i)
-    RuleContract.mayDecideNamesakeAmbiguous("accept:exact-top-hit") shouldBe false   // (iii)
-    RuleContract.mayDecideNamesakeAmbiguous("fill:family.facts") shouldBe false      // (iii)
+    RuleContract.mayDecideNamesakeAmbiguous(RuleId("pin")) shouldBe true                     // (ii)
+    RuleContract.mayDecideNamesakeAmbiguous(RuleId("veto:seasonsapart")) shouldBe true       // (i)
+    RuleContract.mayDecideNamesakeAmbiguous(RuleId("accept:exact-top-hit")) shouldBe false   // (iii)
+    RuleContract.mayDecideNamesakeAmbiguous(RuleId("fill:family.facts")) shouldBe false      // (iii)
   }
 }

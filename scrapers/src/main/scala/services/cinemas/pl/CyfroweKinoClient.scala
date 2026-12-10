@@ -8,6 +8,7 @@ import models.*
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 import services.cinemas.common.{ListingPageScraper, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
+import services.titles.rules.TitleRuleKey
 import services.titles.FormatTags
 import services.titles.TitleNormalizer
 import tools.HttpFetch
@@ -52,7 +53,7 @@ object CyfroweKinoClient {
   private def parseMovie(item: Element, cinema: Cinema, titles: TitleNormalizer): Option[CinemaMovie] =
     for {
       rawTitle <- Option(item.selectFirst("h3.amy-movie-field-title a")).map(_.text)
-      title     = titles.cinemaClean("cyfrowe-kino", cleanTitle(rawTitle)) if title.nonEmpty
+      title     = titles.cinemaClean(TitleRuleKey("cyfrowe-kino"), cleanTitle(rawTitle)) if title.nonEmpty
       showtimes = parseShowtimes(item).map(_.copy(format = versionOf(rawTitle)))
       if showtimes.nonEmpty
     } yield CinemaMovie(

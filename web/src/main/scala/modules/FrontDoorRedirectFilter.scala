@@ -3,7 +3,7 @@ package modules
 import scala.concurrent.Future
 
 import controllers.{PageMeta, ServedCity}
-import models.{BareSlugTarget, Country}
+import models.{BareSlugTarget, CitySlug, Country}
 import org.apache.pekko.stream.Materializer
 import play.api.i18n.Messages
 import play.api.mvc.{Filter, RequestHeader, Result, Results}
@@ -49,8 +49,8 @@ class FrontDoorRedirectFilter(country: Country, legacy: LegacyAddressMetrics, fr
     Option.when(country.servesApex(PageMeta.host(request))) {
       request.path.stripPrefix("/").split('/').toList match {
         case slug :: Nil if slug.nonEmpty =>
-          Country.bareSlugTarget(slug).map(target => if (target.country == country) notHere(slug) else moved(target, request))
-        case place :: _ if country.resolve(place).isDefined => Some(notHere(place))
+          Country.bareSlugTarget(CitySlug(slug)).map(target => if (target.country == country) notHere(slug) else moved(target, request))
+        case place :: _ if country.resolve(CitySlug(place)).isDefined => Some(notHere(place))
         case _ => None
       }
     }.flatten

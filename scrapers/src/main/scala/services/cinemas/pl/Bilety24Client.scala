@@ -9,6 +9,7 @@ import org.jsoup.Jsoup
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, ScrapeRuntime, SingleSiteScraper, SiteEventId}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{ChunkedCinemaScraper, FilmDetail, VenueCredits}
+import services.titles.rules.TitleRuleKey
 import services.titles.FormatTags
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
@@ -102,7 +103,7 @@ object Bilety24Client {
   private def titleAndFormat(document: org.jsoup.nodes.Document, cinema: Cinema, titles: TitleNormalizer): Option[(String, List[String])] =
     Option(document.selectFirst("div.title-name[title]")).map(_.attr("title").trim)
       .orElse(Option(document.selectFirst(".title-name")).map(_.text.trim))
-      .map(t => titles.cinemaClean(cinema.slug, t))
+      .map(t => titles.cinemaClean(TitleRuleKey(cinema.slug), t))
       .filter(_.nonEmpty)
       .map(FormatTags.extractFormatTags)
 

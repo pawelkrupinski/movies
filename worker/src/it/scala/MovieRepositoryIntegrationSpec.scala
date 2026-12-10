@@ -1,6 +1,6 @@
 package integration
 
-import models.{CardId, ImdbId, TmdbId}
+import models.{CardId, ImdbId, ScreeningId, TmdbId}
 import tools.ChangeStreamLiveness
 
 import models.{FilmId, StoredMovieRecord}
@@ -1849,7 +1849,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val title  = "__integration-test-reconcile-noprune__"
     val year   = Some(1907)
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)
-    var expectedScrIds = Set.empty[String]
+    var expectedScrIds = Set.empty[ScreeningId]
     var expectedMovIds = Set.empty[CardId]
     try {
       // A split film: showtimes go to screenings, movies is stripped. KinoMuranow maps

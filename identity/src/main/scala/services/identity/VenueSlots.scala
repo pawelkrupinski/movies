@@ -1,6 +1,6 @@
 package services.identity
 
-import models.MovieRecordMerge
+import models.{FilmId, MovieRecordMerge}
 import models.StoredMovieRecord
 import models.{Cinema, CinemaMovie, CinemaShowing, MovieRecord, Source, SourceData, ListingKey, ShowtimesDigest}
 import services.evidence.LatestTitleYear
@@ -266,7 +266,7 @@ object VenueSlots {
    *  the venue's rows unioned as the landing's fold unions them (every showtime kept), built over the slot the
    *  representative listing's previous film held there and what its page states. */
   private[identity] def buildVenue(cinema: Cinema, keys: Seq[ListingKey], venue: VenueRows, previousOf: Map[ListingKey, StoredFilmRef],
-                         storedById: Map[String, StoredMovieRecord], normalizer: TitleNormalizer, slots: CinemaSlotBuilder,
+                         storedById: Map[FilmId, StoredMovieRecord], normalizer: TitleNormalizer, slots: CinemaSlotBuilder,
                          tokens: ScreeningTokens)(using LatestTitleYear): Seq[(Source, SourceData)] = {
     val rows     = keys.flatMap(key => venue.byKey.get(key).map(merged(cinema, _, normalizer)))
     val apart    = filmPages(cinema, rows, normalizer, venue)

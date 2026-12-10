@@ -1,6 +1,6 @@
 package controllers
 
-import models.Poznan
+import models.{CitySlug, Poznan}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -44,7 +44,7 @@ class FilmHrefSpec extends AnyFlatSpec with Matchers {
    *  addressing rule true for every country at once instead of only the one this
    *  JVM happens to be configured as. */
   "a city in a country mounted under a country segment" should "carry that segment in every form of the link" in {
-    val canterbury = models.Country.UnitedKingdom.cities.find(_.slug == "canterbury").get
+    val canterbury = models.Country.UnitedKingdom.cities.find(_.slug == CitySlug("canterbury")).get
     FilmHref("Belle", canterbury) shouldBe "/uk/canterbury/movie/belle"
     FilmHref.legacy("!!!", canterbury) shouldBe "/uk/canterbury/movie?title=%21%21%21"
   }

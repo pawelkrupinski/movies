@@ -2,7 +2,7 @@ package services.identity
 
 import java.time.Instant
 
-import models.{Cinema, Filmweb, FilmwebId, FilmwebPages, Imdb, ImdbId, MovieRecord, Source, SourceData, TmdbAttempt, WikidataId}
+import models.{Cinema, FilmId, Filmweb, FilmwebId, FilmwebPages, Imdb, ImdbId, MovieRecord, Source, SourceData, TmdbAttempt, WikidataId}
 import services.identity.measures.ResolverDecision
 import services.titles.TitleNormalizer
 
@@ -14,7 +14,7 @@ import FilmPlans.Planned
  *  draft. `within`: the scope's clusters; `previousIdOf`: the stored film a counter numbered, if any. */
 private[identity] final class FilmRecordDrafts(index: ProjectionIndex, within: ProjectionIndex.Within, shapes: FilmShapes,
                                                normalizer: TitleNormalizer, venueSlots: LeanVenueSlots,
-                                               previousIdOf: Long => Option[String]) {
+                                               previousIdOf: Long => Option[FilmId]) {
   import index.storedById
 
   private val filmOf        = within.clusters.iterator.map(c => c.members -> c.film).toMap

@@ -2,7 +2,7 @@ package services.identity
 
 import models.TmdbId
 import services.identity.measures.{BannerHouses, Candidate, Evidence, EvidenceNode, Film, IdentityMeasures, Listing, MeasuredListing, StageRelays}
-import services.identity.vocabulary.{CandidateQuery, ContentHash, TitleDecorations}
+import services.identity.vocabulary.{CandidateQuery, ContentHash, NodeId, TitleDecorations}
 
 /**
  * What a family's resolve reads from the WHOLE corpus rather than from its own listings — the
@@ -49,7 +49,7 @@ private[identity] trait CorpusContext {
    *  "Nakarmić kruki | Złote gody" beside "Wszyscy ludzie prezydenta | Złote gody")? */
   final def repeatedSegment(sanitised: String): Boolean = !wholeTitle(sanitised) && segmentSpread(sanitised) >= CorpusContext.PieceSpread
   /** Every node carrying title key `key`, with the candidates its own evidence reached, in node order. */
-  def reachedBy(key: String): Seq[(String, Set[TmdbId])]
+  def reachedBy(key: String): Seq[(NodeId, Set[TmdbId])]
   /** The films `query`'s answer names, best first; `None` when the answer is not known. */
   def ranked(query: CandidateQuery): Option[Seq[TmdbId]]
   /** The evidence the context already holds for `listing` — one instance kept across resolves, so
@@ -91,7 +91,7 @@ private[identity] final class WholeCorpusContext(
   houseEvidence:  Seq[StageRelays.Billing],
   titleGroups:    Map[String, Seq[(String, MeasuredListing)]],
   wholeTitles:    Set[String],
-  reachedByTitle: Map[String, Seq[(String, Set[TmdbId])]],
+  reachedByTitle: Map[String, Seq[(NodeId, Set[TmdbId])]],
   segmentSpreads: Map[String, Int]
 ) extends CorpusContext {
   def segmentSpread(sanitised: String): Int = segmentSpreads.getOrElse(sanitised, 0)
@@ -100,7 +100,7 @@ private[identity] final class WholeCorpusContext(
   lazy val houseRanking: Map[String, Seq[BannerHouses.Contender]] = BannerHouses.ranking(houseEvidence)
   def titleGroup(key: String): Seq[(String, MeasuredListing)] = titleGroups.getOrElse(key, Nil)
   def wholeTitle(sanitised: String): Boolean = wholeTitles(sanitised)
-  def reachedBy(key: String): Seq[(String, Set[TmdbId])] = reachedByTitle.getOrElse(key, Nil)
+  def reachedBy(key: String): Seq[(NodeId, Set[TmdbId])] = reachedByTitle.getOrElse(key, Nil)
   def ranked(query: CandidateQuery): Option[Seq[TmdbId]] = answers(query)
 }
 
@@ -175,7 +175,7 @@ private[identity] object CorpusContext {
   object Changed { val None: Changed = Changed(Set.empty, Set.empty, Set.empty, Set.empty) }
 
   /** The values a family read, as [[CorpusContext.slice]] cut them. */
-  final case class Slice(reached: Map[String, Seq[(String, Set[TmdbId])]], groups: Map[String, Seq[(String, MeasuredListing)]],
+  final case class Slice(reached: Map[String, Seq[(NodeId, Set[TmdbId])]], groups: Map[String, Seq[(String, MeasuredListing)]],
                          wholeTitles: Set[String], bannerSegments: Set[String], recurringSegments: Set[String],
                          repeatedSegments: Set[String], houses: Map[String, String],
                          candidates: Map[TmdbId, Candidate],

@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.{CardId, CityScreening, FilmId, ResolvedMovie}
+import models.{CardId, CityScreening, FilmId, ResolvedMovie, ScreeningId}
 
 // What the projector remembers between projections, and the working state of one of
 // [[ReadModelSweeper]]'s passes — the value types both keep on the projector's writer.
@@ -21,13 +21,13 @@ private[readmodel] object WrittenScreening {
 
 /** One venue's screenings row as a projection plans it: rebuilt (`built`), or carried
  *  unbuilt because the row written from the same `input` is still current. */
-private[readmodel] final case class PlannedScreening(_id: String, input: Int, built: Option[CityScreening])
+private[readmodel] final case class PlannedScreening(_id: ScreeningId, input: Int, built: Option[CityScreening])
 
 /** One row the content check rewrote: the documents by cause, and what moved, for its WARN line. */
 private[readmodel] final case class RowDrift(rowId: FilmId, causes: Seq[(String, Int)], detail: String)
 
 /** The screenings rows one card's diff wrote and removed, by id. */
-private[readmodel] final case class ScreeningDiff(upserted: Seq[String], deleted: Seq[String]) {
+private[readmodel] final case class ScreeningDiff(upserted: Seq[ScreeningId], deleted: Seq[ScreeningId]) {
   def documents: Int = upserted.size + deleted.size
 }
 
@@ -35,16 +35,16 @@ private[readmodel] final case class ScreeningDiff(upserted: Seq[String], deleted
  *  (`anchor`), the card each group's venues are filed under, and the venues whose row unioned two
  *  or more of the film's slots (a slot the venue read cannot see — one the `movies` document still
  *  embeds — would be among them). */
-private[readmodel] final case class RowGroups(anchor: String, cardByGroup: Map[String, CardId], multiSlot: Set[String])
+private[readmodel] final case class RowGroups(anchor: String, cardByGroup: Map[String, CardId], multiSlot: Set[ScreeningId])
 
 /** What [[ReadModelProjector.learn]] takes from a row, without the row: its title groups, and each
  *  card's venue rows as their ids, the content each projects to and the slot inputs it came from.
  *  Kept in place of the row so the boot hydrate's rows can be released before the seed is read. */
 private[readmodel] final case class Lesson(anchorKey: String, cardByGroup: Map[String, CardId],
-                                           cards: Seq[(CardId, Seq[Lesson.Venue])], multiSlot: Set[String])
+                                           cards: Seq[(CardId, Seq[Lesson.Venue])], multiSlot: Set[ScreeningId])
 
 private[readmodel] object Lesson {
-  final case class Venue(id: String, output: Int, input: Int)
+  final case class Venue(id: ScreeningId, output: Int, input: Int)
 
   def of(partition: ReadModelProjection.Partition): Lesson = {
     val cards = partition.filmIds.zip(partition.venuesAll)
@@ -56,7 +56,7 @@ private[readmodel] object Lesson {
 
 /** One ready row of the boot hydrate's read, as the boot reads use it: what the missing-card check
  *  asks of it, and what [[ReadModelProjector.learn]] would take from it. */
-private[readmodel] final case class BootRow(id: models.FilmId, filmIds: Seq[CardId], screeningIds: Seq[String],
+private[readmodel] final case class BootRow(id: models.FilmId, filmIds: Seq[CardId], screeningIds: Seq[ScreeningId],
                                             metadataHash: Int, lesson: Lesson)
 
 /** What the projector remembers about a written card: one hash per part, so the next
@@ -99,7 +99,7 @@ private[readmodel] final class RowDriftLog {
     note(ReadModelProjectionMetrics.DriftCause.ScreeningDelete, diff.deleted)
   }
 
-  private def note(cause: String, ids: Seq[String]): Unit = if (ids.nonEmpty) {
+  private def note(cause: String, ids: Seq[ScreeningId]): Unit = if (ids.nonEmpty) {
     causes += cause -> ids.size
     drifted += s"$cause ${ids.size} (${ReadModelSweeper.idsForLog(ids)})"
   }
@@ -117,7 +117,7 @@ private[readmodel] final class RowDriftLog {
 private[readmodel] final case class SweepBaseline(cards: Option[Seq[CardId]], screeningRefs: Option[Seq[ScreeningRef]]) {
   val cardsRead: Boolean                                      = cards.isDefined
   val cardIds: Set[CardId]                                    = cards.fold(Set.empty[CardId])(_.toSet)
-  val screeningIds: Option[Set[String]]                       = screeningRefs.map(_.map(_._id).toSet)
+  val screeningIds: Option[Set[ScreeningId]]                     = screeningRefs.map(_.map(_._id).toSet)
   val screeningsByCard: Option[Map[CardId, Seq[ScreeningRef]]] = screeningRefs.map(_.groupBy(_.filmId))
 }
 
@@ -152,7 +152,7 @@ private[readmodel] final class SweepTally {
 /** A ready row the boot check found short of a card or a venue, and whether every venue it lacks is
  *  one the read model serves under another city (`refile`). */
 private[readmodel] final case class MissingAtBoot(id: models.FilmId, metadataHash: Int, absentCards: Seq[CardId],
-                                                  absentVenues: Seq[String], refile: Boolean)
+                                                  absentVenues: Seq[ScreeningId], refile: Boolean)
 
 /** The rows the change stream changed while the boot reads ran, held to be projected once they are
  *  done. */

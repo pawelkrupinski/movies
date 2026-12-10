@@ -21,7 +21,7 @@ class MixedSplitDecisionsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "name none for a film-level row, another collection or an unknown slot" in {
-    SideChangeCursor.venueOf(ChangeStreamLiveness.Screenings, "film", FilmId("film")) shouldBe None
+    SideChangeCursor.venueOf(ChangeStreamLiveness.Screenings, SideRowId("film"), FilmId("film")) shouldBe None
     SideChangeCursor.venueOf(ChangeStreamLiveness.Slots, SlotKeyed.idOf(FilmId("film"), slot), FilmId("film")) shouldBe None
     SideChangeCursor.venueOf(ChangeStreamLiveness.Screenings, SlotKeyed.idOf(FilmId("film"), "nowhere"), FilmId("film")) shouldBe None
   }

@@ -464,7 +464,7 @@ object IdentityProjection {
 
   /** The stored films of `stored` that `scope` holds: all of them when it is the whole corpus. */
   private[services] def storedIn(scope: ProjectionScope, stored: Seq[StoredMovieRecord]): Seq[StoredMovieRecord] =
-    if (scope.whole) stored else stored.filter(s => scope.films(s.id.value))
+    if (scope.whole) stored else stored.filter(s => scope.films(s.id))
 
   /** What a projection is run as, and so what it reads and does besides projecting. */
   private[services] enum Mode(val label: String) {

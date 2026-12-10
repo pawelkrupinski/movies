@@ -3,7 +3,7 @@ package services.identity
 import models.TmdbId
 import services.identity.measures.Scored.Accepted
 import services.identity.measures.{Candidate, EvidenceNode, IdentityMeasures, ResolverDecision, Scored}
-import services.identity.vocabulary.{Denial, RateBounds, ResolverEdge}
+import services.identity.vocabulary.{Denial, NodeId, RateBounds, ResolverEdge}
 
 /** GROUP-LEVEL VOTING for the clusters no member matched alone: a facts-free cluster in a split
  *  title family follows the family's clear majority ([[familyMajority]]); every other cluster votes
@@ -92,7 +92,7 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
    *  when their OWN pooled facts carry it past the calibration's cut by themselves
    *  ([[EvidenceWeights.carriedByOwnFacts]]): bare siblings never outvote a member's denial on a
    *  title and the database's ranking. */
-  def vote(cluster: Seq[EvidenceNode], scope: FamilyScope): Seq[(String, (TmdbId, Double))] = {
+  def vote(cluster: Seq[EvidenceNode], scope: FamilyScope): Seq[(NodeId, (TmdbId, Double))] = {
     def to(voters: Seq[EvidenceNode], accepted: Accepted) = voters.map(node => node.id -> (accepted._1.candidate.tmdbId, accepted._2))
     val ranked = scope.pooled(cluster)
     votedFor(cluster, ranked).map(to(cluster, _)).getOrElse(ranked.headOption.filter(winner => winner.denied && weights.carriedByOwnFacts(winner)).toSeq.flatMap { vetoed =>
@@ -106,8 +106,8 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
   /** The VOTING stage of a family ([[IdentityResolver]]): each node's vote among round A's `unaccepted` clusters -- those no
    *  member took a film alone in (`accepted`) --, a facts-free cluster in a split title family following the family's clear
    *  majority ([[familyMajority]]), every other cluster its pooled evidence ([[vote]]). */
-  def votes(unaccepted: Seq[Seq[EvidenceNode]], members: Seq[EvidenceNode], accepted: Map[String, TmdbId], titleEdges: Seq[ResolverEdge],
-            scope: FamilyScope): Map[String, ResolverDecisions.Vote] = {
+  def votes(unaccepted: Seq[Seq[EvidenceNode]], members: Seq[EvidenceNode], accepted: Map[NodeId, TmdbId], titleEdges: Seq[ResolverEdge],
+            scope: FamilyScope): Map[NodeId, ResolverDecisions.Vote] = {
     val familyTaken = unaccepted.flatMap(cluster =>
       familyMajority(cluster, members, accepted, titleEdges).toSeq.flatMap(taken => cluster.map(_.id -> taken))).toMap
     unaccepted.flatMap { cluster =>
@@ -119,7 +119,7 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
 
   /** Each listing of an `unaccepted` facts-free cluster whose title family backs two films or more by its siblings' own
    *  statements ([[ownBacked]]), with those films and their venues: report only. */
-  def contested(unaccepted: Seq[Seq[EvidenceNode]], members: Seq[EvidenceNode], accepted: Map[String, TmdbId],
+  def contested(unaccepted: Seq[Seq[EvidenceNode]], members: Seq[EvidenceNode], accepted: Map[NodeId, TmdbId],
                 titleEdges: Seq[ResolverEdge]): Seq[(models.ListingKey, Map[TmdbId, Set[String]])] =
     unaccepted.flatMap { cluster =>
       val backed = ownBacked(cluster, members, accepted, titleEdges)
@@ -128,7 +128,7 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
 
 
   /** The nodes outside `cluster` that a title edge links one of its members to. */
-  private def titleLinkedOutside(cluster: Seq[EvidenceNode], titleEdges: Seq[ResolverEdge]): Set[String] = {
+  private def titleLinkedOutside(cluster: Seq[EvidenceNode], titleEdges: Seq[ResolverEdge]): Set[NodeId] = {
     val inside = cluster.map(_.id).toSet
     titleEdges.flatMap(edge => if (inside(edge.a)) Seq(edge.b) else if (inside(edge.b)) Seq(edge.a) else Nil).toSet -- inside
   }
@@ -139,7 +139,7 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
    *  fact: its own evidence decides. What the flip-unification design (docs/investigations/2026-11-01-flip-unification.md,
    *  stage 5) calls a CONTESTED family when it names two films or more: a bare listing there borrows no film by a
    *  majority. Read by the population report only ([[Resolution.contested]]); no take reads it yet. */
-  def ownBacked(cluster: Seq[EvidenceNode], members: Seq[EvidenceNode], accepted: Map[String, TmdbId],
+  def ownBacked(cluster: Seq[EvidenceNode], members: Seq[EvidenceNode], accepted: Map[NodeId, TmdbId],
                 titleEdges: Seq[ResolverEdge]): Map[TmdbId, Set[String]] =
     if (cluster.exists(_.evidence.measured.publishesAFact)) Map.empty
     else {
@@ -168,7 +168,7 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
    *
    *  Siblings whose titles name a season do not count (Kino Amok's bare "Manon", a Met broadcast, beside 16 venues'
    *  "RBO Sezon Kinowy 2026-27: Manon"). `None` also when a member publishes a fact, or a member denies the film. */
-  def familyMajority(cluster: Seq[EvidenceNode], members: Seq[EvidenceNode], accepted: Map[String, TmdbId],
+  def familyMajority(cluster: Seq[EvidenceNode], members: Seq[EvidenceNode], accepted: Map[NodeId, TmdbId],
                      titleEdges: Seq[ResolverEdge]): Option[(TmdbId, Double, String)] =
     Option.when(!cluster.exists(_.evidence.measured.publishesAFact)) {
       val linked   = titleLinkedOutside(cluster, titleEdges)
@@ -205,7 +205,7 @@ private[identity] final class ClusterVoting(scoring: CandidateScoring, families:
    *    title, original or alternative, whole): one word carried in a longer title is a namesake's as often as the film's.
    *
    *  Read off the family's listings and the cluster's own searches alone, whatever order they arrived in. */
-  private def unanimous(cluster: Seq[EvidenceNode], members: Seq[EvidenceNode], accepted: Map[String, TmdbId], linked: Set[String],
+  private def unanimous(cluster: Seq[EvidenceNode], members: Seq[EvidenceNode], accepted: Map[NodeId, TmdbId], linked: Set[NodeId],
                         own: Set[String]): Option[(TmdbId, Double, String)] = {
     val inside   = cluster.map(_.id).toSet
     val carries  = carriedBy(cluster)

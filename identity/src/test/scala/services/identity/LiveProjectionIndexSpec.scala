@@ -106,7 +106,7 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
             ResolverDecision(members, Option.when(g % 2 == 0)(TmdbId(g)), 0.9, ResolverDecision.Basis.OwnMatch, Nil)())
         }
         val held    = (k: ListingKey) => !unheld(k)
-        val counters = FilmIdCounters.of(stored.keys.toSeq.sorted.zipWithIndex.map { case (id, i) => FilmIdCounter(id, i + 1L) }).toOption.get
+        val counters = FilmIdCounters.of(stored.keys.toSeq.sorted.zipWithIndex.map { case (id, i) => FilmIdCounter(FilmId(id), i + 1L) }).toOption.get
         live.update(objects.toSeq, objects.values.flatten.map(_.listing.key).filter(held), decisions.values.toSeq, stored.values.toSeq, SpecYear)
         // Now and then a projection writes: a stored film as written, one retired.
         if (rng.nextInt(3) == 0 && stored.nonEmpty) {
@@ -208,7 +208,7 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     val decided = read.map(l => ResolverDecision(Seq(copy(l.listing.key)), Some(TmdbId(1)), 0.9, ResolverDecision.Basis.OwnMatch, Nil)())
     val stored  = Seq(film(new Random(3), "f1", read))
     live.update(read.groupBy(_.listing.venue).toSeq, read.map(_.listing.key), decided, stored, SpecYear)
-    val index   = live.index(FilmIdCounters.of(Seq(FilmIdCounter("f1", 1L))).toOption.get)
+    val index   = live.index(FilmIdCounters.of(Seq(FilmIdCounter(FilmId("f1"), 1L))).toOption.get)
     val own     = read.map(l => l.listing.key -> l.listing.key).toMap
     index.clusterOf.keySet should not be empty
     keyObjectsOf(index).foreach(k => withClue(k)(k should be theSameInstanceAs own(k)))
@@ -225,17 +225,17 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
         filmUrl = Some(s"https://multikino.pl/filmy/lalka-$id")))),
       FilmId(id), Some(s"lalka$id|"))
     val decided  = Seq(ResolverDecision(read.map(_.listing.key), None, 0.9, ResolverDecision.Basis.OwnMatch, Nil)())
-    val counters = FilmIdCounters.of(Seq(FilmIdCounter("f1", 1L), FilmIdCounter("f2", 2L))).toOption.get
+    val counters = FilmIdCounters.of(Seq(FilmIdCounter(FilmId("f1"), 1L), FilmIdCounter(FilmId("f2"), 2L))).toOption.get
     var stored   = Map("f1" -> film("f1", 2026, "Maciej Kawalski"), "f2" -> film("f2", 1968, "Wojciech Has"))
     live.update(Seq(Multikino.displayName -> read), read.map(_.listing.key), decided, stored.values.toSeq, SpecYear)
-    live.index(counters).previousOf(read.head.listing.key).id shouldBe "f2"
+    live.index(counters).previousOf(read.head.listing.key).id shouldBe FilmId("f2")
     val rewritten = film("f2", 2025, "Wojciech Has")
     stored += "f2" -> rewritten
     live.written(Seq(ProjectedFilm(rewritten.id, 2, rewritten.title, rewritten.year, rewritten.key(normalizer), rewritten.record, Nil)), Nil, SpecYear)
     live.update(Seq(Multikino.displayName -> read), read.map(_.listing.key), decided, stored.values.toSeq, SpecYear)
     val built = ProjectionIndexing.index(read, Resolution(decided, 0, Map.empty, Nil, Nil, 0, 0, 0, 0, 0, Map.empty), stored.values.toSeq,
       counters, normalizer)
-    built.previousOf(read.head.listing.key).id shouldBe "f1"
+    built.previousOf(read.head.listing.key).id shouldBe FilmId("f1")
     live.index(counters).previousOf shouldBe built.previousOf
   }
 
@@ -247,7 +247,7 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     live.update(Seq(Multikino.displayName -> read), read.map(_.listing.key), decided, Seq(f1), SpecYear)
     live.unplaced shouldBe empty
     live.written(Nil, Seq(FilmId("f1")), SpecYear) shouldBe empty
-    live.unplaced shouldBe Seq(TakeChange.Unplaced(read.head.listing.key, "f1", Some(TmdbId(7))))
+    live.unplaced shouldBe Seq(TakeChange.Unplaced(read.head.listing.key, FilmId("f1"), Some(TmdbId(7))))
     // a quiet write after it names none again
     live.written(Nil, Nil, SpecYear) shouldBe empty
     live.unplaced shouldBe empty
@@ -277,7 +277,7 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     live.update(Seq(Multikino.displayName -> first), first.map(_.listing.key), decided, stored, SpecYear)
     val again = read()
     live.update(Seq(Multikino.displayName -> again), again.map(_.listing.key), decided, stored, SpecYear)
-    val index = live.index(FilmIdCounters.of(Seq(FilmIdCounter("f1", 1L))).toOption.get)
+    val index = live.index(FilmIdCounters.of(Seq(FilmIdCounter(FilmId("f1"), 1L))).toOption.get)
     val own   = again.map(l => l.listing.key -> l.listing.key).toMap
     (index.byKey.keysIterator ++ keyObjectsOf(index)).foreach(k => withClue(k)(k should be theSameInstanceAs own(k)))
   }
@@ -290,7 +290,7 @@ class LiveProjectionIndexSpec extends AnyFlatSpec with Matchers {
     val read    = projected(rows)
     val decided = ownMatches(read)
     val stored  = film(new Random(3), "f1", read)
-    val counters = FilmIdCounters.of(Seq(FilmIdCounter("f1", 1L))).toOption.get
+    val counters = FilmIdCounters.of(Seq(FilmIdCounter(FilmId("f1"), 1L))).toOption.get
     live.update(read.groupBy(_.listing.venue).toSeq, read.map(_.listing.key), decided, Seq(stored), SpecYear)
     val before  = live.index(counters).storedById
     val changes = live.update(read.groupBy(_.listing.venue).toSeq, read.map(_.listing.key), decided, Seq(stored.copy()), SpecYear)

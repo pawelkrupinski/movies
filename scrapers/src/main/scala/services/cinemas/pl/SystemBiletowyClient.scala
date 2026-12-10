@@ -9,6 +9,7 @@ import play.api.libs.json.*
 import services.cinemas.common.ScraperParse
 import services.cinemas.common.ScraperParse.jsonText
 import services.cinemas.common.{ListingLedger, OnlyMovieEventsFilter, SingleSiteScraper, SlotsToMovies}
+import services.titles.rules.TitleRuleKey
 import services.titles.FormatTags
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead, TimeValue, UnexpectedBodyException}
@@ -168,7 +169,7 @@ object SystemBiletowyClient {
       // The trailing `dubbing`/`napisy`/… tag is peeled into the showtime's
       // format so a film's dubbed and subtitled screenings fold onto one row.
       peeled    = FilmBoilerplate.replaceFirstIn(stripGroupPrefix(rawTitle.trim, group), "")
-      title     = titles.cinemaClean(cinema.slug, recase(FormatTags.stripFormatTags(peeled)))
+      title     = titles.cinemaClean(TitleRuleKey(cinema.slug), recase(FormatTags.stripFormatTags(peeled)))
       if title.nonEmpty
       dateTime <- (r \ "date").asOpt[String].flatMap(d => TimeValue.of(OffsetDateTime.parse(d).toLocalDateTime))
     } yield RawSlot(

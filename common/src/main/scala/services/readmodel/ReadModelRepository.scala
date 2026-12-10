@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.{CardId, CityScreening, ResolvedMovie}
+import models.{CardId, CityScreening, CitySlug, ResolvedMovie, ScreeningId}
 
 /**
  * A live change-stream subscription. `live` reports whether the stream is still
@@ -26,12 +26,12 @@ final case class StreamCheckpoint(value: Long)
  * so [[ReadModelReader.findAllScreeningRefs]] projects them server-side instead of
  * decoding the whole `web_screenings` corpus (6k+ documents) onto the heap.
  */
-final case class ScreeningRef(_id: String, filmId: CardId) {
+final case class ScreeningRef(_id: ScreeningId, filmId: CardId) {
   /** The city the row is filed under, read back off its `_id` — `<card>|<city>|<cinema>`, the card
    *  being the film id or `<film>~<variant>` (`ReadModelProjection.screeningId`). A film id may
    *  itself hold a `|` (a legacy `title|year` id), so the city is found AFTER the film id, never by
    *  splitting the whole id. None for an id not shaped so. */
-  def citySlug: Option[String] = parts.map(_._2)
+  def citySlug: Option[CitySlug] = parts.map((_, city, _) => CitySlug(city))
 
   /** The card and the venue the row is for, without the city it is filed under: two rows with the
    *  same key are one venue's showings of one card, filed under two cities. */
@@ -39,7 +39,7 @@ final case class ScreeningRef(_id: String, filmId: CardId) {
 
   /** (card, city, venue) off `<card>|<city>|<venue>`. */
   private def parts: Option[(String, String, String)] =
-    Option.when(_id.startsWith(filmId.value))(_id.substring(filmId.value.length)).flatMap { rest =>
+    Option.when(_id.value.startsWith(filmId.value))(_id.value.substring(filmId.value.length)).flatMap { rest =>
       val afterCard = rest.indexOf('|')
       val end       = if (afterCard < 0) -1 else rest.indexOf('|', afterCard + 1)
       Option.when(end > afterCard + 1)(
@@ -151,7 +151,7 @@ trait ReadModelReader {
   def streamCheckpoint(): tools.ReadOutcome[StreamCheckpoint]
   def watchMovies(onUpsert: ResolvedMovie => Unit, onDelete: CardId => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription]
   /** Delivers each row as the web serves it ([[ServedScreening]]): its only consumer is the web's model. */
-  def watchScreenings(onUpsert: CityScreening => Unit, onDelete: String => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription]
+  def watchScreenings(onUpsert: CityScreening => Unit, onDelete: ScreeningId => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription]
   def close(): Unit
 }
 
@@ -174,6 +174,6 @@ trait ReadModelWriter {
    *  screenings are written together (a wide US release has one per city), and a round trip
    *  apiece was most of a country's first projection. Throws as [[upsertScreening]] does. */
   def upsertScreenings(screenings: Seq[CityScreening]): Unit = screenings.foreach(upsertScreening)
-  def deleteScreening(id: String): Unit
+  def deleteScreening(id: ScreeningId): Unit
   def close(): Unit
 }

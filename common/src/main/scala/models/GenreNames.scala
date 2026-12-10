@@ -17,7 +17,7 @@ import java.util.Locale
  */
 object GenreNames {
 
-  final case class Genre(id: String, pl: String, en: String, de: String, es: String) {
+  final case class Genre(id: GenreId, pl: String, en: String, de: String, es: String) {
     def name(language: Locale): String = language.getLanguage match {
       case "pl" => pl
       case "de" => de
@@ -26,39 +26,41 @@ object GenreNames {
     }
   }
 
+  private def genre(id: String, pl: String, en: String, de: String, es: String): Genre = Genre(GenreId(id), pl, en, de, es)
+
   /** TMDB's 19 movie genres, then what venues add. */
   val All: Seq[Genre] = Seq(
-    Genre("action",      "Akcja",         "Action",          "Action",         "Acción"),
-    Genre("adventure",   "Przygodowy",    "Adventure",       "Abenteuer",      "Aventura"),
-    Genre("animation",   "Animacja",      "Animation",       "Animation",      "Animación"),
-    Genre("comedy",      "Komedia",       "Comedy",          "Komödie",        "Comedia"),
-    Genre("crime",       "Kryminał",      "Crime",           "Krimi",          "Crimen"),
-    Genre("documentary", "Dokumentalny",  "Documentary",     "Dokumentarfilm", "Documental"),
-    Genre("drama",       "Dramat",        "Drama",           "Drama",          "Drama"),
-    Genre("family",      "Familijny",     "Family",          "Familie",        "Familia"),
-    Genre("fantasy",     "Fantasy",       "Fantasy",         "Fantasy",        "Fantasía"),
-    Genre("history",     "Historyczny",   "History",         "Historie",       "Historia"),
-    Genre("horror",      "Horror",        "Horror",          "Horror",         "Terror"),
-    Genre("music",       "Muzyczny",      "Music",           "Musik",          "Música"),
-    Genre("mystery",     "Tajemnica",     "Mystery",         "Mystery",        "Misterio"),
-    Genre("romance",     "Romans",        "Romance",         "Liebesfilm",     "Romance"),
-    Genre("scifi",       "Sci-Fi",        "Science Fiction", "Science Fiction", "Ciencia ficción"),
-    Genre("tvmovie",     "Film TV",       "TV Movie",        "TV-Film",        "Película de TV"),
-    Genre("thriller",    "Thriller",      "Thriller",        "Thriller",       "Suspense"),
-    Genre("war",         "Wojenny",       "War",             "Kriegsfilm",     "Bélica"),
-    Genre("western",     "Western",       "Western",         "Western",        "Western"),
-    Genre("opera",       "Opera",         "Opera",           "Oper",           "Ópera"),
-    Genre("concert",     "Koncert",       "Concert",         "Konzert",        "Concierto"),
-    Genre("ballet",      "Balet",         "Ballet",          "Ballett",        "Ballet"),
-    Genre("theatre",     "Teatr",         "Theatre",         "Theater",        "Teatro"),
-    Genre("musical",     "Musical",       "Musical",         "Musical",        "Musical"),
-    Genre("biography",   "Biograficzny",  "Biography",       "Biographie",     "Biografía"),
-    Genre("short",       "Krótkometrażowy", "Short",         "Kurzfilm",       "Cortometraje"),
-    Genre("sport",       "Sportowy",      "Sport",           "Sport",          "Deporte"),
-    Genre("live",        "Na żywo",       "Live performance", "Liveveranstaltung", "En directo"),
-    Genre("event",       "Wydarzenie",    "Event",           "Special Event",  "Evento"),
-    Genre("comedydrama", "Komediodramat", "Comedy-drama",    "Tragikomödie",   "Tragicomedia"),
-    Genre("erotic",      "Erotyczny",     "Erotic",          "Erotik",         "Erótico"),
+    genre("action",      "Akcja",         "Action",          "Action",         "Acción"),
+    genre("adventure",   "Przygodowy",    "Adventure",       "Abenteuer",      "Aventura"),
+    genre("animation",   "Animacja",      "Animation",       "Animation",      "Animación"),
+    genre("comedy",      "Komedia",       "Comedy",          "Komödie",        "Comedia"),
+    genre("crime",       "Kryminał",      "Crime",           "Krimi",          "Crimen"),
+    genre("documentary", "Dokumentalny",  "Documentary",     "Dokumentarfilm", "Documental"),
+    genre("drama",       "Dramat",        "Drama",           "Drama",          "Drama"),
+    genre("family",      "Familijny",     "Family",          "Familie",        "Familia"),
+    genre("fantasy",     "Fantasy",       "Fantasy",         "Fantasy",        "Fantasía"),
+    genre("history",     "Historyczny",   "History",         "Historie",       "Historia"),
+    genre("horror",      "Horror",        "Horror",          "Horror",         "Terror"),
+    genre("music",       "Muzyczny",      "Music",           "Musik",          "Música"),
+    genre("mystery",     "Tajemnica",     "Mystery",         "Mystery",        "Misterio"),
+    genre("romance",     "Romans",        "Romance",         "Liebesfilm",     "Romance"),
+    genre("scifi",       "Sci-Fi",        "Science Fiction", "Science Fiction", "Ciencia ficción"),
+    genre("tvmovie",     "Film TV",       "TV Movie",        "TV-Film",        "Película de TV"),
+    genre("thriller",    "Thriller",      "Thriller",        "Thriller",       "Suspense"),
+    genre("war",         "Wojenny",       "War",             "Kriegsfilm",     "Bélica"),
+    genre("western",     "Western",       "Western",         "Western",        "Western"),
+    genre("opera",       "Opera",         "Opera",           "Oper",           "Ópera"),
+    genre("concert",     "Koncert",       "Concert",         "Konzert",        "Concierto"),
+    genre("ballet",      "Balet",         "Ballet",          "Ballett",        "Ballet"),
+    genre("theatre",     "Teatr",         "Theatre",         "Theater",        "Teatro"),
+    genre("musical",     "Musical",       "Musical",         "Musical",        "Musical"),
+    genre("biography",   "Biograficzny",  "Biography",       "Biographie",     "Biografía"),
+    genre("short",       "Krótkometrażowy", "Short",         "Kurzfilm",       "Cortometraje"),
+    genre("sport",       "Sportowy",      "Sport",           "Sport",          "Deporte"),
+    genre("live",        "Na żywo",       "Live performance", "Liveveranstaltung", "En directo"),
+    genre("event",       "Wydarzenie",    "Event",           "Special Event",  "Evento"),
+    genre("comedydrama", "Komediodramat", "Comedy-drama",    "Tragikomödie",   "Tragicomedia"),
+    genre("erotic",      "Erotyczny",     "Erotic",          "Erotik",         "Erótico"),
   )
 
   /** Spellings that are not a genre's display name in some language (lowercase) -> its id: each once, and never a
@@ -83,27 +85,27 @@ object GenreNames {
     "live show" -> "live", "comedy live" -> "live",
     "festival" -> "event", "festiwal" -> "event", "spotkanie" -> "event", "pokaz specjalny" -> "event", "retransmisja" -> "event", "alternativer content" -> "event",
   )
-  private val Aliases: Map[String, String] = AliasRows.toMap
+  private val Aliases: Map[String, GenreId] = AliasRows.map((spelling, id) => spelling -> GenreId(id)).toMap
 
   /** What a feed prints where it has no genre: not a genre, so not served as one. */
   private val Placeholders = Set("unknown", "undefiniert", "default", "laufzeit: k. a.", "n/a", "-")
 
   def isPlaceholder(genre: String): Boolean = Placeholders(genre.trim.toLowerCase(Locale.ROOT))
 
-  private val ById: Map[String, Genre] = All.map(g => g.id -> g).toMap
+  private val ById: Map[GenreId, Genre] = All.map(g => g.id -> g).toMap
 
-  private val IdOfSpelling: Map[String, String] =
+  private val IdOfSpelling: Map[String, GenreId] =
     Aliases ++ All.flatMap(g => Seq(g.pl, g.en, g.de, g.es).map(_.toLowerCase(Locale.ROOT) -> g.id))
 
   /** Each genre's id -> every spelling [[idOf]] reads as it, its display names first, each once by case (in [[All]]
    *  order): the table the apps read a `?genre=` link through (`/api/catalog`'s `genres`), as the web's 301 does. */
-  lazy val spellings: Seq[(String, Seq[String])] = All.map { g =>
+  lazy val spellings: Seq[(GenreId, Seq[String])] = All.map { g =>
     val aliases = Aliases.collect { case (spelling, id) if id == g.id => spelling }.toSeq.sorted
     g.id -> (Seq(g.pl, g.en, g.de, g.es) ++ aliases).distinctBy(_.toLowerCase(Locale.ROOT))
   }
 
   /** The id of the master genre `genre` is a spelling of, if any. */
-  def idOf(genre: String): Option[String] = IdOfSpelling.get(genre.trim.toLowerCase(Locale.ROOT))
+  def idOf(genre: String): Option[GenreId] = IdOfSpelling.get(genre.trim.toLowerCase(Locale.ROOT))
 
   /** `genre` as the deployment `language` names its master genre, or — outside the set — with a capital first letter. */
   def canonical(genre: String, language: Locale): String = {

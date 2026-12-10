@@ -100,7 +100,7 @@ object IdentityExplain {
       explained.find(_._1.contains(key)).foreach { case (_, (decision, lines)) =>
         println("re-resolved by this code over the capture's listings:")
         lines.foreach(line => println(s"  $line"))
-        decision.trace.rulesOf(key).filter(_.nonEmpty) match {
+        decision.trace.rulesOf(key).map(_.toString).filter(_.nonEmpty) match {
           case Nil   => ()
           case rules => println(s"  rules: ${rules.mkString(", ")}")
         }

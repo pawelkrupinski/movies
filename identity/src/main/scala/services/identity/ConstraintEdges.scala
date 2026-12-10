@@ -2,7 +2,7 @@ package services.identity
 
 import models.TmdbId
 import services.identity.measures.{DecisionTrace, EvidenceNode, RelayStage, SourceReliability, StageRelays}
-import services.identity.vocabulary.{CatalogueId, ResolverEdge}
+import services.identity.vocabulary.{CatalogueId, NodeId, ResolverEdge, RuleId}
 
 /** The constraint edges between nodes sharing a block key ([[of]]): must-links by tier (0 pinned,
  *  1 same accepted film, 2 same catalogue id or same sanitised title, 3 same search form — unless either title carries
@@ -67,7 +67,7 @@ private[identity] final class ConstraintEdges(scoring: CandidateScoring, familie
   }
 
   /** The edges between `members`, each node's film (accepted or voted) given by `filmOf`. */
-  def of(members: Seq[EvidenceNode], filmOf: String => Option[TmdbId]): Seq[ResolverEdge] =
+  def of(members: Seq[EvidenceNode], filmOf: NodeId => Option[TmdbId]): Seq[ResolverEdge] =
     pinned.of(members, filmOf) ++ pairsSharingAKey(members).flatMap { case (first, second) =>
       val pair = ConstraintEdges.Pair(first, second, filmOf(first.id), filmOf(second.id))
       def edge(must: Boolean, tier: Int, reason: String) = ResolverEdge(first.id, second.id, must, tier, reason)
@@ -90,7 +90,7 @@ private[identity] final class ConstraintEdges(scoring: CandidateScoring, familie
       Option.when(sources.keptBesideOverruled(first, second) || sources.keptBesideOverruled(second, first))(ConstraintEdges.KeptOverruledApart),
       Option.when(sources.linkedApart(first, second))(ConstraintEdges.LinkedApart),
       Option.when(pair.eitherWay((node, _, nodeFilm, otherFilm) => sources.creditDeniesHeld(node, otherFilm, nodeFilm)))(ConstraintEdges.CreditApart)
-    ).flatten.filterNot(reason => ablation.disables("apart:" + DecisionTrace.id(reason)))
+    ).flatten.filterNot(reason => ablation.disables(RuleId("apart:" + DecisionTrace.id(reason))))
   }
 
   /** The must-links a pair's evidence draws, by tier: the strongest is the pair's edge. */
@@ -111,7 +111,7 @@ private[identity] final class ConstraintEdges(scoring: CandidateScoring, familie
       // (UK "CBeebies Panto 2026: Treasure Island", "Cbeebies Panto: Treasure Island", "The CBeebies Panto 2026: …").
       Option.when(firstFilm.isEmpty && secondFilm.isEmpty && apart.oneEvent(first, second) && apart.sameEventName(first, second))(
         (3, ConstraintEdges.SameEvent))
-    ).flatten.filterNot { case (_, reason) => ablation.disables("join:" + reason) }
+    ).flatten.filterNot { case (_, reason) => ablation.disables(RuleId("join:" + reason)) }
   }
 
   /** The titles' must-link, by the one title relation (TitleRelation.tier: same title, same search form, original

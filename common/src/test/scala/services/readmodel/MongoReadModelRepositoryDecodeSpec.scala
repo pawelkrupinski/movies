@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.CardId
+import models.{CardId, CitySlug, ScreeningId}
 
 import models.{ResolvedMovie, ResolvedRatings}
 import org.bson.codecs.{DecoderContext, EncoderContext}
@@ -104,7 +104,7 @@ class MongoReadModelRepositoryDecodeSpec extends AnyFlatSpec with Matchers {
     val screeningCodec = ReadModelCodecs.registry.get(classOf[models.CityScreening])
     val out = new BsonDocument()
     screeningCodec.encode(new BsonDocumentWriter(out),
-      models.CityScreening(_id = "s1", filmId = CardId("b|2"), city = "poznan", cinema = "Kino", filmUrl = None,
+      models.CityScreening(_id = ScreeningId("s1"), filmId = CardId("b|2"), city = CitySlug("poznan"), cinema = "Kino", filmUrl = None,
         showtimes = Seq(models.Showtime(java.time.LocalDateTime.parse("2027-01-01T18:00"), None))),
       EncoderContext.builder().build())
     out.getArray("showtimes").get(0).asDocument().remove("dateTime")

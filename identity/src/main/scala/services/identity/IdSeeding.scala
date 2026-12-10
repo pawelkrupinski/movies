@@ -1,6 +1,6 @@
 package services.identity
 
-import models.ListingKey
+import models.{FilmId, ListingKey}
 
 /**
  * The migration's first id assignment (docs/design/identity-resolver.md §8, phase 4 "ID seeding"):
@@ -20,7 +20,7 @@ import models.ListingKey
  */
 object IdSeeding {
 
-  final case class Film(id: String, listings: Set[ListingKey])
+  final case class Film(id: FilmId, listings: Set[ListingKey])
 
   /** What seeding would do.
    *
@@ -30,8 +30,8 @@ object IdSeeding {
    *  @param split       films whose listings the resolver spreads over two or more clusters
    *  @param fresh       clusters that get a new id, each with the films it overlaps (none: unseen listings)
    */
-  final case class Review(keeps: Map[String, Set[ListingKey]], unmatched: Seq[Film], mergedAway: Seq[(Film, String)],
-                          split: Seq[(Film, Seq[Set[ListingKey]])], fresh: Seq[(Set[ListingKey], Seq[String])])
+  final case class Review(keeps: Map[FilmId, Set[ListingKey]], unmatched: Seq[Film], mergedAway: Seq[(Film, FilmId)],
+                          split: Seq[(Film, Seq[Set[ListingKey]])], fresh: Seq[(Set[ListingKey], Seq[FilmId])])
 
   def review(films: Seq[Film], clusters: Seq[Set[ListingKey]], ids: FilmIdCounters = FilmIdCounters.empty): Review = {
     val present  = films.filter(_.listings.nonEmpty).distinctBy(_.id)

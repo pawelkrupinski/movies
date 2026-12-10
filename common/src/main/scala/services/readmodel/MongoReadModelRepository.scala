@@ -11,7 +11,7 @@ import scala.util.{Failure, Success, Try}
 import com.mongodb.WriteConcern
 import com.mongodb.client.model.ReplaceOptions
 import com.mongodb.client.model.changestream.{ChangeStreamDocument, FullDocument, OperationType}
-import models.{CardId, CityScreening, ResolvedMovie}
+import models.{CardId, CityScreening, ResolvedMovie, ScreeningId}
 import org.bson.codecs.{Codec, DecoderContext}
 import org.bson.{BsonDocumentReader, BsonTimestamp}
 import org.mongodb.scala.bson.BsonDocument
@@ -198,7 +198,7 @@ class MongoReadModelRepository(
     val films = new java.util.concurrent.ConcurrentHashMap[CardId, CardId]()
     pagedIdsChecked(screenings, "ReadModelRepository.findAllScreeningRefs", Projections.include("_id", "filmId")) { d =>
       val film = CardId(d.getString("filmId").getValue)
-      ScreeningRef(d.getString("_id").getValue, Option(films.putIfAbsent(film, film)).getOrElse(film))
+      ScreeningRef(ScreeningId(d.getString("_id").getValue), Option(films.putIfAbsent(film, film)).getOrElse(film))
     }
   }
 
@@ -252,7 +252,7 @@ class MongoReadModelRepository(
     replace(movies, m._id.value, m, "upsertMovie")
 
   def upsertScreening(s: CityScreening): Unit =
-    replace(screenings, s._id, s, "upsertScreening")
+    replace(screenings, s._id.value, s, "upsertScreening")
 
   override def upsertScreenings(batch: Seq[CityScreening]): Unit =
     batch match {
@@ -263,7 +263,7 @@ class MongoReadModelRepository(
     }
 
   def deleteMovie(id: CardId): Unit     = removeById(movies, id.value, "deleteMovie")
-  def deleteScreening(id: String): Unit = removeById(screenings, id, "deleteScreening")
+  def deleteScreening(id: ScreeningId): Unit = removeById(screenings, id.value, "deleteScreening")
 
   private def replace[T](coll: Option[MongoCollection[T]], id: String, document: T, op: String): Unit =
     coll.foreach(c => write(c, op, id)(c.replaceOne(Filters.eq("_id", id), document, new ReplaceOptions().upsert(true)).toFuture()))
@@ -306,8 +306,8 @@ class MongoReadModelRepository(
   def watchMovies(onUpsert: ResolvedMovie => Unit, onDelete: CardId => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] =
     movies.map(watch(_, onUpsert, id => onDelete(CardId(id)), MongoReadModelRepository.MoviesCollection, from, pipeline = Nil))
 
-  def watchScreenings(onUpsert: CityScreening => Unit, onDelete: String => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] =
-    screenings.map(watch(_, onUpsert, onDelete, MongoReadModelRepository.ScreeningsCollection, from,
+  def watchScreenings(onUpsert: CityScreening => Unit, onDelete: ScreeningId => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] =
+    screenings.map(watch(_, onUpsert, id => onDelete(ScreeningId(id)), MongoReadModelRepository.ScreeningsCollection, from,
       pipeline = Seq(Aggregates.project(Projections.exclude(ServedScreening.WorkerOnlyFields.map(field => s"fullDocument.$field")*)))))
 
   /** Route each insert / update / replace to `onUpsert` (full post-image via

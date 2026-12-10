@@ -19,7 +19,7 @@ import tools.{HttpStatusException, MutableClock, TestWiring}
 import scala.collection.mutable
 import scala.jdk.CollectionConverters._
 import scala.util.{Failure, Success}
-import services.identity.measures.{FallbackIds, Film, Listing, ReleaseDating, TmdbFilmRecord}
+import services.identity.measures.{FallbackIds, Film, Listing, ReleaseDating, TmdbFilmRecord, TmdbGenreId}
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, ObservationReads, PopularityBucket}
 import services.identity.vocabulary.ProseWords
 
@@ -745,7 +745,7 @@ class TmdbStoreSpec extends AnyFlatSpec with Matchers {
     val onceUpon = filedOnceUponATime(w)
     val film = w.lookups.film(TmdbId(onceUpon)).answered.flatten
     film.map(_.genreIds) shouldBe Some(Set(18, 80))   // Drama, Crime
-    film.exists(_.hasGenre(16)) shouldBe false
+    film.exists(_.hasGenre(TmdbGenreId(16))) shouldBe false
   }
 
   // "Frauen bildet Banden" (DE Museum-Lichtspiele Tübingen bills it "- Eine Spurensuche zur Geschichte der Roten Zora"): TMDB's

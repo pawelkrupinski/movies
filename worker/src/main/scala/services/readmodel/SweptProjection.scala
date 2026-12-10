@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.{CardId, FilmId, StoredMovieRecord}
+import models.{CardId, FilmId, ScreeningId, StoredMovieRecord}
 import services.evidence.LatestTitleYear
 import services.movies.{MovieChangeFeed, MovieRepositoryReader}
 
@@ -46,9 +46,9 @@ trait SweptProjection {
   def projectCards(partition: ReadModelProjection.Partition)(using LatestTitleYear): Int
   /** Re-project a row some of whose cards or venues are missing: whether it repaired one, or
    *  [[HealOutcome.NotProjected]] when nothing was projected. */
-  def heal(id: FilmId, metadataHash: Int, absentCards: Seq[CardId], absentVenues: Seq[String])(using LatestTitleYear): HealOutcome
+  def heal(id: FilmId, metadataHash: Int, absentCards: Seq[CardId], absentVenues: Seq[ScreeningId])(using LatestTitleYear): HealOutcome
   /** The venues a heal found to be phantoms of this row, while its metadata is what it was. */
-  def phantomsOf(rowId: FilmId, metadataHash: Int): Set[String]
+  def phantomsOf(rowId: FilmId, metadataHash: Int): Set[ScreeningId]
   /** The card ids a row projects to, remembered when the projector has none for it yet. */
   def noteRowCards(rowId: FilmId, cards: Set[CardId]): Unit
   /** The card ids a row projects to, remembered over whatever the projector had. */

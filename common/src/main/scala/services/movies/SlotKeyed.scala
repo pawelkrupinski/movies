@@ -33,19 +33,19 @@ trait SlotKeyedRows {
   /** Every row `_id` here (`filmId + IdSep + slotKey`), failed when the read did not succeed —
    *  the id strings only, never the rows. The stranded sweep compares the two side
    *  collections' id sets: a `screenings` row with no `movie_slots` twin projects nothing. */
-  def rowIdsChecked(): tools.ReadOutcome[Set[String]]
+  def rowIdsChecked(): tools.ReadOutcome[Set[SideRowId]]
 
   /** Which of `ids` are rows here, failed when the read did not succeed — an existence check that
    *  never reads the rows. A store that can look the ids up directly overrides it. */
-  def existingRowIdsChecked(ids: Set[String]): tools.ReadOutcome[Set[String]] = rowIdsChecked().map(_.intersect(ids))
+  def existingRowIdsChecked(ids: Set[SideRowId]): tools.ReadOutcome[Set[SideRowId]] = rowIdsChecked().map(_.intersect(ids))
 
   /** Every row `_id` with the instant it was last WRITTEN (`updatedAt`, which the no-op write
    *  guards leave alone), failed when the read did not succeed. A sweep that must not touch rows
    *  a newer deploy may have just written — [[RetiredVenueRows]] — ages them by this. */
-  def rowWrittenAtChecked(): tools.ReadOutcome[Map[String, Instant]]
+  def rowWrittenAtChecked(): tools.ReadOutcome[Map[SideRowId, Instant]]
 
   /** Drop the rows with exactly these `_id`s in one write; returns the rows removed. */
-  def deleteRows(ids: Set[String]): Long
+  def deleteRows(ids: Set[SideRowId]): Long
 
   /** Drop one slot's row (the slot left the film's listings). */
   def deleteSlot(filmId: FilmId, slotKey: String): WriteOutcome
@@ -82,8 +82,8 @@ trait SlotKeyedRows {
   /** [[watchApplied]] naming the changed ROW — its composite `_id` ([[SlotKeyed.idOf]]) — where
    *  the store knows it, so a caller can tell which of a film's rows moved; else the film id, as
    *  [[watchApplied]] does ([[SlotKeyed.filmIdOf]] reads both). */
-  def watchRowsApplied(onChange: (String, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] =
-    watchApplied((film, applied) => onChange(film.value, applied), demand)
+  def watchRowsApplied(onChange: (SideRowId, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] =
+    watchApplied((film, applied) => onChange(SideRowId(film.value), applied), demand)
 
   def close(): Unit = ()
 }
@@ -115,7 +115,7 @@ trait WatchedSlotKeyedRows[Dto: ClassTag](
   override def watchApplied(onChange: (FilmId, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] =
     changes.map(_.watch((rowId, applied) => onChange(SlotKeyed.filmIdOf(rowId), applied), demand))
 
-  override def watchRowsApplied(onChange: (String, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] =
+  override def watchRowsApplied(onChange: (SideRowId, () => Unit) => Unit, demand: ChangeStreamDemand): Option[AutoCloseable] =
     changes.map(_.watch(onChange, demand))
 
   override def close(): Unit = resumeToken.save(ResumeTokenSave.Now)
@@ -138,21 +138,21 @@ object SlotKeyed {
    *  (which itself uses `␟` between cinema and title). */
   val IdSep: Char = '\u001f'
 
-  def idOf(filmId: FilmId, slotKey: String): String = s"$filmId$IdSep$slotKey"
+  def idOf(filmId: FilmId, slotKey: String): SideRowId = SideRowId(s"$filmId$IdSep$slotKey")
 
   /** The `filmId` prefix of a composite `_id` — how a DELETE change event, which
    *  carries no post-image, recovers which film changed. */
-  def filmIdOf(compositeId: String): FilmId = FilmId(compositeId.takeWhile(_ != IdSep))
+  def filmIdOf(rowId: SideRowId): FilmId = FilmId(rowId.value.takeWhile(_ != IdSep))
 
   /** The slot-key suffix of a composite `_id` — [[idOf]]'s other half. */
-  def slotKeyOf(compositeId: String): String = compositeId.drop(filmIdOf(compositeId).value.length + 1)
+  def slotKeyOf(rowId: SideRowId): String = rowId.value.drop(filmIdOf(rowId).value.length + 1)
 
   /** The rows of one film at the venues named `cinemas` (`Cinema.displayName`s), in either side
    *  collection: an `_id` range per venue — a venue's slot keys are its name, `␟`, the title key —
    *  served by the `_id` index, so a change at one venue of a wide film reads that venue's rows. */
   def atCinemasFilter(filmId: FilmId, cinemas: Set[String]): Bson =
     if (cinemas.isEmpty) Filters.in("_id", Seq.empty[String]*) // matches nothing; an empty `$or` the server refuses
-    else Filters.or(cinemas.toSeq.map(cinema => prefixRange("_id", idOf(filmId, s"$cinema${models.CinemaShowing.Separator}")))*)
+    else Filters.or(cinemas.toSeq.map(cinema => prefixRange("_id", idOf(filmId, s"$cinema${models.CinemaShowing.Separator}").value))*)
 
   /** Every string starting with `prefix`, as an index range: from the prefix up to (excluding) the
    *  prefix with its last character's successor — Mongo orders strings by their UTF-8 bytes, which
@@ -235,17 +235,17 @@ object SlotKeyed {
    *  server-side, so the showtimes never cross the wire. Same failure contract as
    *  [[distinctFilmIdsChecked]]. */
   def rowIdsChecked[T](c: MongoCollection[T], label: String, warn: String => Unit,
-                       paging: tools.MongoReplies.Paging): tools.ReadOutcome[Set[String]] =
-    projectedRowsChecked(c, s"$label.rowIds", warn, paging, Projections.include("_id")).map(_.flatMap(idOfDoc).toSet)
+                       paging: tools.MongoReplies.Paging): tools.ReadOutcome[Set[SideRowId]] =
+    projectedRowsChecked(c, s"$label.rowIds", warn, paging, Projections.include("_id")).map(_.flatMap(rowIdOfDoc).toSet)
 
   /** [[SlotKeyedRows.existingRowIdsChecked]] for a Mongo side collection: `_id $in`, `_id`s only,
    *  a thousand ids a read — an index lookup per id, whatever the rows hold. */
-  def existingRowIdsChecked[T](c: MongoCollection[T], ids: Set[String], label: String,
-                               warn: String => Unit): tools.ReadOutcome[Set[String]] =
-    logged(ids.toSeq.sorted.grouped(1000).foldLeft[tools.ReadOutcome[Set[String]]](tools.ReadOutcome.Answered(Set.empty)) { (found, batch) =>
+  def existingRowIdsChecked[T](c: MongoCollection[T], ids: Set[SideRowId], label: String,
+                               warn: String => Unit): tools.ReadOutcome[Set[SideRowId]] =
+    logged(ids.toSeq.sorted.grouped(1000).foldLeft[tools.ReadOutcome[Set[SideRowId]]](tools.ReadOutcome.Answered(Set.empty)) { (found, batch) =>
       found.flatMap(soFar => tools.MongoRead(30.seconds)(
-        c.find[Document](Filters.in("_id", batch*)).projection(Projections.include("_id")).batchSize(tools.MongoReplies.Default).toFuture())
-        .map(docs => soFar ++ docs.flatMap(idOfDoc)))
+        c.find[Document](Filters.in("_id", batch.map(_.value)*)).projection(Projections.include("_id")).batchSize(tools.MongoReplies.Default).toFuture())
+        .map(docs => soFar ++ docs.flatMap(rowIdOfDoc)))
     }, s"$label.existingRowIds", warn)
 
   /** How many films one side-collection read asks for. A 200-film page of US screenings was
@@ -292,12 +292,14 @@ object SlotKeyed {
    *  projected server-side. A row with no `updatedAt` (none is written without one) reads as
    *  the epoch — as old as it gets, since nothing current could have written it. */
   def rowWrittenAtChecked[T](c: MongoCollection[T], label: String, warn: String => Unit,
-                             paging: tools.MongoReplies.Paging): tools.ReadOutcome[Map[String, Instant]] =
+                             paging: tools.MongoReplies.Paging): tools.ReadOutcome[Map[SideRowId, Instant]] =
     projectedRowsChecked(c, s"$label.rowWrittenAt", warn, paging, Projections.include("_id", "updatedAt")).map(_.flatMap(writtenAtOf).toMap)
 
-  private def writtenAtOf(d: Document): Option[(String, Instant)] =
-    idOfDoc(d).map(_ -> d.get("updatedAt").collect { case at if at.isDateTime =>
+  private def writtenAtOf(d: Document): Option[(SideRowId, Instant)] =
+    rowIdOfDoc(d).map(_ -> d.get("updatedAt").collect { case at if at.isDateTime =>
       Instant.ofEpochMilli(at.asDateTime.getValue) }.getOrElse(Instant.EPOCH))
+
+  private def rowIdOfDoc(d: Document): Option[SideRowId] = idOfDoc(d).map(SideRowId(_))
 
   private def idOfDoc(d: Document): Option[String] =
     d.get("_id").collect { case id if id.isString => id.asString.getValue }
@@ -329,11 +331,11 @@ object SlotKeyed {
 
   /** [[SlotKeyedRows.deleteRows]] for a Mongo side collection: one `_id $in` delete. A
    *  failure is logged and counted through [[RepositoryWrite]] and reported as 0 rows. */
-  def deleteRows[T](c: MongoCollection[T], ids: Set[String], collection: String,
+  def deleteRows[T](c: MongoCollection[T], ids: Set[SideRowId], collection: String,
                     metrics: RepositoryWriteMetrics, logger: play.api.Logger): Long =
     if (ids.isEmpty) 0L
     else RepositoryWrite.guarded(collection, "deleteRows", s"$collection.deleteRows(${sample(ids, "row")})", metrics, logger)(
-      Await.result(c.deleteMany(Filters.in("_id", ids.toSeq*)).toFuture(), 60.seconds).getDeletedCount)(_ => 0L)
+      Await.result(c.deleteMany(Filters.in("_id", ids.toSeq.map(_.value)*)).toFuture(), 60.seconds).getDeletedCount)(_ => 0L)
 
   /** [[SlotKeyedRows.deleteFilms]] for a Mongo side collection: one `filmId $in` delete.
    *  Best-effort like every other side-collection write — a failure is logged and counted

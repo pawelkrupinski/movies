@@ -1,6 +1,6 @@
 package services.sharecards
 
-import models.CardId
+import models.{CardId, CitySlug}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -119,7 +119,7 @@ class ShareCardJanitorSpec extends AnyFlatSpec with Matchers {
     withCard("flive")
     val room = new ShareCardRoom(4096L, () => 123456L)
     new ShareCardJanitor(new ShareCardStore(store.root, room), new LiveShareCards(readModel), settings.ShareCardStorageBudget(1L << 30), series.forCountry("pl"),
-      clock, _ => (), cities = Set("poznan", "krakow")).enforceBudget()
+      clock, _ => (), cities = Set(CitySlug("poznan"), CitySlug("krakow"))).enforceBudget()
     series.directoryFor("pl", ShareCardStore.Kind.City) shouldBe (100.0, 2.0)
     series.directoryFor("pl", ShareCardStore.Kind.Card) shouldBe (5.0, 1.0)
     val (free, size, floor) = series.volumeFor("pl")
@@ -138,7 +138,7 @@ object ShareCardJanitorSpec {
     val young: Instant = T0.minusSeconds(600)
 
     def janitor(budget: Long = 1L << 30, refresh: CardId => Unit = _ => (), cities: Set[String] = Set.empty) =
-      new ShareCardJanitor(store, new LiveShareCards(readModel), settings.ShareCardStorageBudget(budget), metrics, clock, refresh, cities = cities)
+      new ShareCardJanitor(store, new LiveShareCards(readModel), settings.ShareCardStorageBudget(budget), metrics, clock, refresh, cities = cities.map(CitySlug(_)))
 
     def cityCard(slug: String): String = s"city-$slug.jpg"
 

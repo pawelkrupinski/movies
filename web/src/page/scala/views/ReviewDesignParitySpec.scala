@@ -55,7 +55,7 @@ class ReviewDesignParitySpec extends AnyFlatSpec with Matchers with BeforeAndAft
   /** [[ReviewFixtures]]' held Kafka cluster as the template's items store holds one. */
   private val items: Seq[JsObject] = Seq(Json.obj(
     "id" -> "kafka", "title" -> "FRANZ KAFKA", "country" -> "pl", "confidence" -> 86,
-    "members" -> Json.arr(Json.obj("venue" -> ReviewFixtures.Held.venue, "page" -> ReviewFixtures.Held.nativeId,
+    "members" -> Json.arr(Json.obj("venue" -> ReviewFixtures.Held.venue, "page" -> ReviewFixtures.Held.page,
       "venueFacts" -> Json.obj("year" -> 2025, "directors" -> Json.arr("Agnieszka Holland"), "runtime" -> 127, "cast" -> Json.arr("Idan Weiss"),
         "catalogueIds" -> "bilety24:165208", "screenings" -> Json.obj("count" -> 1, "first" -> "2026-10-10 18:00", "last" -> "2026-10-10 18:00")))),
     "synopsis" -> "Biografia Kafki.",

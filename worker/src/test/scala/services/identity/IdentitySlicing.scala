@@ -53,9 +53,9 @@ object IdentitySlicing {
       PinConstraints(Nil), TitleDecorations.resolver)
     val nodes      = nodesOf(listings, lookups, normalizer)
     Index(listings, resolution.familyOf,
-      nodes.flatMap(node => node.listings.map(_.key -> node.id)).toMap,
-      nodes.map(node => node.id -> keysOf(node, normalizer)).toMap,
-      nodes.map(node => node.id -> node.listings.map(_.key)).toMap)
+      nodes.flatMap(node => node.listings.map(_.key -> node.id.toString)).toMap,
+      nodes.map(node => node.id.toString -> keysOf(node, normalizer)).toMap,
+      nodes.map(node => node.id.toString -> node.listings.map(_.key)).toMap)
   }
 
   private def nodesOf(listings: Seq[Listing], lookups: IdentityLookups, normalizer: TitleNormalizer): Seq[EvidenceNode] =

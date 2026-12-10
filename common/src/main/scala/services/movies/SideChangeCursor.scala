@@ -70,7 +70,7 @@ final class SideChangeCursor(
    *  the film's entry stays pending and its demand is never released. That is deliberate, not an
    *  oversight: the repository is being discarded and nobody is waiting on its cursor any more.
    *  Anything that resurrects a closed repository would have to clear `MovieChangeApply`' `pending` first. */
-  private def applyChange(rowId: String, applied: () => Unit): Unit = {
+  private def applyChange(rowId: SideRowId, applied: () => Unit): Unit = {
     val arrived = liveness.delivered(collection)
     val filmId = SlotKeyed.filmIdOf(rowId)
     // A `screenings` row at a known venue can be applied from that venue alone — see `MovieChangeApply.applyVenues`.
@@ -86,7 +86,7 @@ final class SideChangeCursor(
 object SideChangeCursor {
   /** The cinema a `screenings` row at a known venue names (so its film is applied from that venue alone), none for a
    *  film-level row, another collection's row or a slot that is no cinema's. */
-  def venueOf(collection: String, rowId: String, filmId: FilmId): Option[models.Cinema] =
-    Option.when(collection == ChangeStreamLiveness.Screenings && rowId != filmId.value)(SlotKeyed.slotKeyOf(rowId))
+  def venueOf(collection: String, rowId: SideRowId, filmId: FilmId): Option[models.Cinema] =
+    Option.when(collection == ChangeStreamLiveness.Screenings && rowId.value != filmId.value)(SlotKeyed.slotKeyOf(rowId))
       .flatMap(models.Source.byWireKey).collect { case showing: models.CinemaShowing => showing.cinema }
 }

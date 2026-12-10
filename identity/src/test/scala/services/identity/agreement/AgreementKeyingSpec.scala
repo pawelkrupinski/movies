@@ -121,8 +121,8 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     val (verdicts, keys) = (new InMemoryAgreementVerdicts, new InMemoryAgreementKeys)
     val before  = new Stage(verdicts, keys)
     val Seq(kept, gone) = before.apply(ModelResolution.of(unmatched(second), unmatched(third)), version = 1)
-    keys.all().keys.map(k => k.key.toString -> k.first).toSet shouldBe Set(before.stage.keyOf(kept) -> StoredFamily.idOf(Seq(second.key)),
-      before.stage.keyOf(gone) -> StoredFamily.idOf(Seq(third.key)))
+    keys.all().keys.map(k => k.key.toString -> k.first).toSet shouldBe Set(before.stage.keyOf(kept) -> StoredFamily.idOf(Seq(second.key)).value,
+      before.stage.keyOf(gone) -> StoredFamily.idOf(Seq(third.key)).value)
     // the clusters the resolver was asked about again: one apply's answers are read once whoever reads them
     // ([[AgreementSnapshot]]), so two clusters billing one title read alike as many answers as one does
     var resolved = 0
@@ -154,7 +154,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
     val decided  = new Stage(verdicts).apply(ModelResolution.of(unmatched(second)), version = 1).head
     decided.film shouldBe Some(913760)
     // as a build before keys stored it
-    val legacy = StoredFamily.idOf(Seq(second.key))
+    val legacy = StoredFamily.idOf(Seq(second.key)).value
     verdicts.replace(verdicts.all().map(_.id).toSet, verdicts.all().map(_.copy(id = legacy)))
     var read = 0
     val s       = new Stage(verdicts, counted = () => read += 1)
@@ -167,7 +167,7 @@ class AgreementKeyingSpec extends AnyFlatSpec with Matchers {
   it should "be decided again under the cluster's key where its listings moved, the old document deleted" in {
     val verdicts = new InMemoryAgreementVerdicts
     new Stage(verdicts).apply(ModelResolution.of(unmatched(second)), version = 1)
-    val legacy = StoredFamily.idOf(Seq(second.key))
+    val legacy = StoredFamily.idOf(Seq(second.key)).value
     val stored = verdicts.all()
     verdicts.replace(stored.map(_.id).toSet, stored.map(_.copy(id = legacy, listings = 42L)))
     var read = 0

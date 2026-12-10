@@ -1,5 +1,6 @@
 package services.identity
 
+import services.identity.vocabulary.RuleId
 import java.util.concurrent.atomic.AtomicLong
 import tools.SpecTimeouts
 
@@ -19,7 +20,7 @@ class MongoIdentityTraceStoreIntegrationSpec extends AnyFlatSpec with Matchers w
 
   private def key(n: Int) = ListingKey.Published(s"Venue $n", s"Film $n", None, Nil)
   private def trace(n: Int, family: String, rules: Seq[String]) =
-    ListingTrace(key(n), family, Some(TmdbId(100 + n % 2)), "OwnMatch", rules, None, Seq("director=same_person +4.22", "title=exact +1.50"), Some(TmdbId(100 + n % 2)))
+    ListingTrace(key(n), StoredFamilyId(family), Some(TmdbId(100 + n % 2)), "OwnMatch", rules.map(RuleId(_)), None, Seq("director=same_person +4.22", "title=exact +1.50"), Some(TmdbId(100 + n % 2)))
 
   private val Refused = DecisionTrace.Refusal("favoured-calibrated", "below the rating cut", Some(TmdbId(49258)), "26.6% < 40.0%")
 
@@ -30,7 +31,7 @@ class MongoIdentityTraceStoreIntegrationSpec extends AnyFlatSpec with Matchers w
       val store = new MongoIdentityTraceStore(db, tools.ThreadPools.Unmanaged)
       store.replace(Set.empty, FamilyTraces.of(Seq(trace(1, "f1", Seq("accept:imdb-suggested", "title:xtra-pokaz-filmu")),
         trace(2, "f1", Seq("join:same-film")), trace(3, "f3", Seq("accept:imdb-suggested")),
-        trace(4, "f4", Seq(Refused.ruleId)).copy(film = None, refusals = Seq(Refused), blocker = Some("search:found-nothing"),
+        trace(4, "f4", Seq(Refused.ruleId.value)).copy(film = None, refusals = Seq(Refused), blocker = Some("search:found-nothing"),
           searched = Seq("title \"Film 4\": 0 film(s)")),
         trace(5, "f4", Nil).copy(film = None, blocker = Some("search:found-nothing")),
         trace(6, "f4", Nil).copy(film = None, blocker = Some("veto:x"), candidates = Seq("9 2.4% rank 1 DENIED (x) 'Nine'")))))
@@ -61,7 +62,7 @@ class MongoIdentityTraceStoreIntegrationSpec extends AnyFlatSpec with Matchers w
       // a resolved listing carries no blocker field at all, so the sparse index holds only the unresolved
       Await.result(c.countDocuments(Filters.exists("blocker")).toFuture(), SpecTimeouts.Io) shouldBe 3L
       // re-resolving family f1 replaces its traces: listing 2 left it
-      store.replace(Set("f1"), FamilyTraces.of(Seq(trace(1, "f1", Seq("accept:sole-result")))))
+      store.replace(Set(StoredFamilyId("f1")), FamilyTraces.of(Seq(trace(1, "f1", Seq("accept:sole-result")))))
       store.flush()
       ids(Filters.equal("family", "f1")) shouldBe Set(ListingKey.serialised(key(1)))
       ids(Filters.equal("rules", "accept:imdb-suggested")) shouldBe Set(ListingKey.serialised(key(3)))
@@ -76,7 +77,7 @@ class MongoIdentityTraceStoreIntegrationSpec extends AnyFlatSpec with Matchers w
       val c     = db.getCollection[Document](MongoIdentityTraceStore.Collection)
       // how many traces were already stored when the 1001st was built — built lazily, as a restore's hand-over is
       val storedWhenBuilt = new AtomicLong(-1L)
-      val traces = (0 until 2500).map(n => FamilyTraces(s"f$n", () => {
+      val traces = (0 until 2500).map(n => FamilyTraces(StoredFamilyId(s"f$n"), () => {
         if (n == MongoIdentityTraceStore.WriteBatch) storedWhenBuilt.set(Await.result(c.countDocuments().toFuture(), SpecTimeouts.Io))
         Seq(trace(n, s"f$n", Seq("accept:sole-result")))
       }))

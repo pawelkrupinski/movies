@@ -15,7 +15,7 @@ class ReviewAnswersSpec extends AnyFlatSpec with Matchers {
   private val at = Instant.parse("2026-10-06T08:00:00Z")
   private val m1 = ReviewMember("Kino A", "Film", Some("https://a/film"))
   private val m2 = ReviewMember("Kino B", "Film", None)
-  private def answer(verdict: ReviewVerdict, members: Seq[ReviewMember] = Seq(m1), clusterId: Option[String] = None) =
+  private def answer(verdict: ReviewVerdict, members: Seq[ReviewMember] = Seq(m1), clusterId: Option[ReviewClusterId] = None) =
     ReviewAnswer(clusterId.getOrElse(ReviewClusterId.of(members)), "pl", ReviewPage.Queue, verdict, None,
       Some(FilmFacts(FilmRef.tmdb(TmdbId(1)))), "Film", members, "dev", at)
 
@@ -61,7 +61,7 @@ class ReviewAnswersSpec extends AnyFlatSpec with Matchers {
 
   "importing" should "add each answer once, however often it runs" in {
     val answers = new ReviewAnswers(new InMemoryReviewAnswerStore)
-    val first   = answer(ReviewVerdict.Right).copy(legacyId = Some("a"))
+    val first   = answer(ReviewVerdict.Right).copy(legacyId = Some(LegacyAnswerId("a")))
     answers.importAll(Seq(first)) shouldBe 1
     answers.importAll(Seq(first)) shouldBe 0
     answers.history() should have size 1
@@ -79,14 +79,14 @@ class ReviewAnswersSpec extends AnyFlatSpec with Matchers {
       (ReviewPage.Recent, ReviewVerdict.Bill) -> 1)
     parsed.forall(_.legacyId.isDefined) shouldBe true
 
-    val streetcar = parsed.find(_.legacyId.contains("a3d2a998c98ae2c6")).get
+    val streetcar = parsed.find(_.legacyId.contains(LegacyAnswerId("a3d2a998c98ae2c6"))).get
     streetcar.shown.map(_.ref.render) shouldBe Some("tmdb:291289")
     streetcar.members.map(_.venue) shouldBe Seq("Prince Charles London")
-    val macbeth = parsed.find(_.legacyId.contains("458ee358a5f7de86")).get
+    val macbeth = parsed.find(_.legacyId.contains(LegacyAnswerId("458ee358a5f7de86"))).get
     macbeth.ref.map(_.render) shouldBe Some("tmdb:1703622")
-    val lotr = parsed.find(_.legacyId.contains("67a6f0aebd11b498")).get
+    val lotr = parsed.find(_.legacyId.contains(LegacyAnswerId("67a6f0aebd11b498"))).get
     lotr.shown.map(_.ref.render) shouldBe Some("tmdb:122")                  // recently matched: the matched film
-    val kafka = parsed.find(_.legacyId.contains("54db3d68e38702ef")).get
+    val kafka = parsed.find(_.legacyId.contains(LegacyAnswerId("54db3d68e38702ef"))).get
     kafka.shown.map(_.ref.render) shouldBe Some("filmweb:10008278")         // matchable: the labelled film
 
     // every answer becomes rows (or says why not), and its export is idempotent

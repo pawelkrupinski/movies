@@ -26,7 +26,7 @@ final class StagingSnapshots(waitingOn: ResolverDecision => WaitingOn,
                              read: () => Iterator[Listing] = () => Iterator.empty,
                              /** A cluster's key: the agreement stage's ([[agreement.AgreementStage.keyOf]]), which
                               *  a listing sorting first, or leaving, does not move. */
-                             clusterKey: ResolverDecision => String = decision => StoredFamily.idOf(decision.members),
+                             clusterKey: ResolverDecision => String = decision => StoredFamily.idOf(decision.members).value,
                              stagingCap: Int = StagingSnapshots.StagingCap) {
   import StagingSnapshots.*
 

@@ -3,7 +3,6 @@ package services.auth
 import tools.HttpFetch
 
 class AppleTokenValidator(http: HttpFetch, appleBundleId: settings.AppleBundleId, clock: java.time.Clock) {
-  private val bundleId = appleBundleId.value
 
   // The keys and when they were loaded, ONE value: one request refreshes at a time and the rest read the last keys.
   private val keys = new tools.concurrent.ExpiringSnapshot[(Map[String, java.security.PublicKey], Long)]
@@ -13,7 +12,7 @@ class AppleTokenValidator(http: HttpFetch, appleBundleId: settings.AppleBundleId
     val now   = clock.millis() // once per request: the key cache's age and the token's expiry are judged on one instant
     val token = AppleJwt.parse(identityToken)
     AppleJwt.verifySignature(token, getKey(token.kid, now))
-    AppleJwt.profile(token, bundleId, now, fullName)
+    AppleJwt.profile(token, appleBundleId, now, fullName)
   }
 
   private def getKey(kid: String, now: Long): java.security.PublicKey = {

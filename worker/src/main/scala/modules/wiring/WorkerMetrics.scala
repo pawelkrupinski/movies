@@ -171,9 +171,9 @@ class WorkerMetrics(countryCodes: Seq[String], poolSize: settings.WorkerPoolSize
     val c = country.code
     WorkerCorpusMetrics.Subset.all.foreach(subset => corpusGauge.labelValues(c, subset).set(Double.NaN))
     country.cities.foreach { city =>
-      WorkerSourceFilmsMetrics.Scope.all.foreach(scope => servedGauge.labelValues(c, city.slug, scope).set(0.0))
-      showtimesGauge.labelValues(c, city.slug).set(0.0)
-      cityOffSeasonGauge.labelValues(c, city.slug).set(0.0)
+      WorkerSourceFilmsMetrics.Scope.all.foreach(scope => servedGauge.labelValues(c, city.slug.value, scope).set(0.0))
+      showtimesGauge.labelValues(c, city.slug.value).set(0.0)
+      cityOffSeasonGauge.labelValues(c, city.slug.value).set(0.0)
     }
     widestSlotsGauge.labelValues(c).set(0.0)
     services.tasks.RatingSources.forCountry(country).foreach { source =>

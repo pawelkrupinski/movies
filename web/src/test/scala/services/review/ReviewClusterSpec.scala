@@ -49,7 +49,7 @@ class ReviewClusterSpec extends AnyFlatSpec with Matchers {
     val a = heldDecision.copy(members = Seq(Held, Matched))(services.identity.measures.DecisionTrace.Empty)
     val b = heldDecision.copy(members = Seq(Matched, Held))(services.identity.measures.DecisionTrace.Empty)
     ReviewCluster.of(Country.Poland, a).id shouldBe ReviewCluster.of(Country.Poland, b).id
-    ReviewCluster.of(Country.Poland, a).id should have length 16
+    ReviewCluster.of(Country.Poland, a).id.value should have length 16
   }
 
   "the queue" should "list unmatched clusters, of one listing each the most confident candidate first, and leave an own take out" in {

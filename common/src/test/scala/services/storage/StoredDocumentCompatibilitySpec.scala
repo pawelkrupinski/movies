@@ -1,6 +1,6 @@
 package services.storage
 
-import models.{CardId, ImdbId, TmdbId, WikidataId}
+import models.{CardId, CitySlug, ImdbId, ScreeningId, TmdbId, WikidataId}
 
 import models.FilmId
 
@@ -149,7 +149,7 @@ class StoredDocumentCompatibilitySpec extends AnyFlatSpec with Matchers {
   }
 
   "a `web_screenings` document" should "decode with any field absent" in {
-    val screening = CityScreening("film|2026|poznan|Multikino", CardId("film|2026"), "poznan", "Multikino",
+    val screening = CityScreening(ScreeningId("film|2026|poznan|Multikino"), CardId("film|2026"), CitySlug("poznan"), "Multikino",
       filmUrl = Some("https://f"), showtimes = Seq(showtime))
     check("CityScreening", ReadModelCodecs.registry.get(classOf[CityScreening]), screening,
       // PAID OFF alongside `ResolvedMovie` — see above. A row lacking `filmId`/`city` is

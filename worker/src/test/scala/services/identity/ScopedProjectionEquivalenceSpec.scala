@@ -2,7 +2,7 @@ package services.identity
 
 import services.movies.ProjectedRows
 
-import models.{CacheKey, TmdbId}
+import models.{CacheKey, FilmId, TmdbId}
 
 import tools.SpecPool
 import services.identityprojection.IdentityProjection
@@ -204,7 +204,7 @@ class ScopedProjectionEquivalenceSpec extends AnyFlatSpec with Matchers {
     after.toSeq.flatMap { case (listing, now) =>
       val kind = before.get(listing) match {
         case Some(was) if was == now => None
-        case Some(was) => Some(TakeChange(listing, Some("film"), was, now).kind)
+        case Some(was) => Some(TakeChange(listing, Some(FilmId("film")), was, now).kind)
         case None      => Some(TakeChange(listing, None, None, now, joined = clusterOf.getOrElse(listing, Set.empty).exists(before.contains)).kind)
       }
       kind.map(k => s"${k.label} ${ListingKey.serialised(listing)} ${before.get(listing).flatten} -> $now")

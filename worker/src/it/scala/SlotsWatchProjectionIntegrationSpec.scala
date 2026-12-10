@@ -53,7 +53,7 @@ class SlotsWatchProjectionIntegrationSpec extends AnyFlatSpec with Matchers with
       val when       = LocalDateTime.now().plusDays(3).withHour(20).withMinute(0).withSecond(0).withNano(0)
 
       def venueRows(venue: Source): Seq[String] =
-        readModel.findAllScreenings().filter(s => s.filmId == CardId(id) && s.cinema == venue.displayName).map(_._id)
+        readModel.findAllScreenings().filter(s => s.filmId == CardId(id) && s.cinema == venue.displayName).map(_._id.value)
 
       // The projector on the repository's shared cursor — the production subscription
       // (`ReadModelProjector.start` does exactly this) without its scheduled sweeps. The second

@@ -1,7 +1,7 @@
 package services.cinemas
 
 import clients.tools.FakeHttpFetch
-import models.{Cinema, City, Country, Helios, KinoApollo, Multikino}
+import models.{Cinema, City, CitySlug, Country, Helios, KinoApollo, Multikino}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -9,8 +9,8 @@ import org.scalatest.matchers.should.Matchers
  *  every scraper it builds ends up somewhere, none dropped and none overwritten. */
 class ScraperFilingSpec extends AnyFlatSpec with Matchers {
 
-  private val poznan  = Country.Poland.bySlug("poznan")
-  private val wroclaw = Country.Poland.bySlug("wroclaw")
+  private val poznan  = Country.Poland.bySlug(CitySlug("poznan"))
+  private val wroclaw = Country.Poland.bySlug(CitySlug("wroclaw"))
 
   "Filing" should "keep every scraper, two of one page side by side rather than one over the other" in {
     val a = new StubCinemaScraper(Helios)

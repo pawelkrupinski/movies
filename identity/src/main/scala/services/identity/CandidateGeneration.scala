@@ -4,7 +4,7 @@ import scala.collection.mutable
 
 import models.{ListingKey, TmdbId}
 import services.identity.measures.{Candidate, Evidence, EvidenceNode, FallbackIds, Film, Listing}
-import services.identity.vocabulary.{Answer, CandidateQuery, Hit, PinConstraints, Question, TitleDecorations}
+import services.identity.vocabulary.{Answer, CandidateQuery, Hit, NodeId, PinConstraints, Question, TitleDecorations}
 import services.titles.TitleForms
 
 /** Stage A of [[IdentityResolver]], decided over its answers: each listing's own detail page merged into its
@@ -33,7 +33,7 @@ private[identity] final class CandidateGeneration(rounds: CandidateRounds.Gather
   /** Each listing's node. */
   lazy val nodeOfListing: Map[ListingKey, EvidenceNode] = nodes.flatMap(node => node.listings.map(_.key -> node)).toMap
 
-  val queriesOf: Map[String, Seq[CandidateQuery]] = rounds.queriesOf
+  val queriesOf: Map[NodeId, Seq[CandidateQuery]] = rounds.queriesOf
   /** The searches asked, in the order asked. */
   val issued: Seq[CandidateQuery] = rounds.asked
   val answers: Map[CandidateQuery, Answer[Seq[Hit]]] =
@@ -48,7 +48,7 @@ private[identity] final class CandidateGeneration(rounds: CandidateRounds.Gather
   def answeredHits(query: CandidateQuery): Seq[Hit] = answers.get(query).flatMap(_.answered).getOrElse(Nil)
 
   /** What each node's own queries reached ([[CandidateGeneration.Reach]]). */
-  val reach: Map[String, CandidateGeneration.Reach] = nodes.map(node => node.id -> reachOf(queriesOf(node.id))).toMap
+  val reach: Map[NodeId, CandidateGeneration.Reach] = nodes.map(node => node.id -> reachOf(queriesOf(node.id))).toMap
   /** What `queries` reached, from the answers this resolve holds: a node's own, or those of the evidence a family's scope
    *  reads it by (`FamilyScope.reach`) — a query no node asked is not answered (Unknown, never "answered empty"), and
    *  reaches nothing: [[CandidateGeneration.Reach.of]] reads only what answers hold. */
@@ -57,10 +57,10 @@ private[identity] final class CandidateGeneration(rounds: CandidateRounds.Gather
   /** The films a fallback source lists under a node's search titles that TMDB holds no record of (the fallback ids an
    *  [[CandidateQuery.ImdbTitled]] answer carries): never in a TMDB pool, only what a cluster no TMDB film was taken for
    *  may fall back to. */
-  val fallbackOf: Map[String, Seq[TmdbId]] = nodes.map(node => node.id -> hitsOf(node.id).map(_.tmdbId).filter(FallbackIds.isFallback).distinct.sorted).toMap
+  val fallbackOf: Map[NodeId, Seq[TmdbId]] = nodes.map(node => node.id -> hitsOf(node.id).map(_.tmdbId).filter(FallbackIds.isFallback).distinct.sorted).toMap
   val hitsById = nodes.flatMap(node => hitsOf(node.id)).groupBy(_.tmdbId)
   /** Every hit a node's own queries' answers hold — none for a query not answered. */
-  def hitsOf(nodeId: String): Seq[Hit] = queriesOf(nodeId).flatMap(query => answers(query).answered.getOrElse(Nil))
+  def hitsOf(nodeId: NodeId): Seq[Hit] = queriesOf(nodeId).flatMap(query => answers(query).answered.getOrElse(Nil))
   /** The record of every hit (round 3). A region reads its candidates from the corpus's context, which holds every
    *  record already, but its families' denials read the records its own hits name (`CopiedTitleDenial`), and a hit the
    *  context does not hold yet -- an answer filed after the context last heard of it (the fill files while the model

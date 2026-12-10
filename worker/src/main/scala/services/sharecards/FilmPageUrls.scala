@@ -2,7 +2,7 @@ package services.sharecards
 
 import java.time.Clock
 
-import models.{CardId, City, CityPath, Country}
+import models.{CardId, City, CityPath, CitySlug, Country, ScreeningId}
 import services.readmodel.{FilmSlugs, ReadModelReader}
 
 /**
@@ -37,8 +37,8 @@ class FilmPageUrls(reader: ReadModelReader, country: Country, clock: Clock) exte
 
 object FilmPageUrls {
   /** The country's cities `filmId` screens in, from the `_id`s of its screenings rows (`<filmId>|<city slug>|...`). */
-  private[sharecards] def citiesScreening(country: Country, filmId: CardId, screeningIds: Seq[String]): Seq[City] = {
-    val slugs = screeningIds.map(_.stripPrefix(s"$filmId|").takeWhile(_ != '|')).toSet
+  private[sharecards] def citiesScreening(country: Country, filmId: CardId, screeningIds: Seq[ScreeningId]): Seq[City] = {
+    val slugs = screeningIds.map(id => CitySlug(id.value.stripPrefix(s"$filmId|").takeWhile(_ != '|'))).toSet
     country.cities.filter(c => slugs(c.slug))
   }
 

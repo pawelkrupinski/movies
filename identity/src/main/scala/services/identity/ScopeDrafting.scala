@@ -23,7 +23,7 @@ private[identity] final class ScopeDrafting(index: ProjectionIndex, scope: Proje
 
   // 2. Ids by overlap.
   private val assigned = IdAssigner.assign(numbered, clusters.map(_._1), covered.nextCounter)
-  private def previousIdOf(c: Long): Option[String] = Option.when(c < covered.nextCounter)(covered.filmIdOf(c)).flatten
+  private def previousIdOf(c: Long): Option[FilmId] = Option.when(c < covered.nextCounter)(covered.filmIdOf(c)).flatten
 
   // 3. Each film's record. Its venue slots are LEAN, each venue's from the memo when nothing it is built from
   // moved, else built from the venue's rows, read a batch of venues at a time and let go ([[LeanVenueSlots]]); the
@@ -38,7 +38,7 @@ private[identity] final class ScopeDrafting(index: ProjectionIndex, scope: Proje
     val kept    = drafts.flatMap(_.inherited).toSet
     val retired = stored.map(_.id).filterNot(kept).distinct.sortBy(_.value)
 
-    ProjectionDraft(drafts, retired, retired.filterNot(id => index.placed(id.value)), covered, index.additions,
+    ProjectionDraft(drafts, retired, retired.filterNot(id => index.placed(id)), covered, index.additions,
       regroupings(drafts, retired), venues)
   }
 

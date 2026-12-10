@@ -236,7 +236,7 @@
         @for(f <- c.reasons.fallback){<li>fallback: @f.source:@f.id at @pct(f.probability)@for(t <- f.title){ · @t}@for(y <- f.year){ (@y)}</li>}
         @for((family, id) <- c.reasons.agreed.toSeq.sorted){<li>agreement: @family named @id</li>}
         @if(c.reasons.unanswered > 0){<li>@c.reasons.unanswered question(s) unanswered</li>}
-      </ul>@if(card.item.isEmpty){<div class="traces" data-src="/debug/review/why?country=@c.country.code&amp;cluster=@java.net.URLEncoder.encode(c.id, "UTF-8")"></div>}</details>
+      </ul>@if(card.item.isEmpty){<div class="traces" data-src="/debug/review/why?country=@c.country.code&amp;cluster=@java.net.URLEncoder.encode(c.id.value, "UTF-8")"></div>}</details>
       @if(card.otherCandidates.nonEmpty) {
         @if(card.shown.isDefined){<div class="s">Other candidates</div>}
         <div class="cands">

@@ -69,7 +69,7 @@ class ReviewPagesIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAn
         .append("externalIds", new BsonDocument("bilety24", BsonString("165208"))).append("posterUrl", BsonString("https://b24/kafka.jpg"))
         .append("showtimes", BsonArray.fromIterable(Seq(new BsonDocument("dateTime", BsonDateTime(Instant.parse("2026-10-10T18:00:00Z").toEpochMilli))))),
       new BsonDocument("movie", new BsonDocument("title", BsonString("Other"))).append("showtimes", BsonArray())))))
-    insert("venue_pages", new BsonDocument("_id", BsonString("b24|" + Held.nativeId)).append("page", BsonString(Held.nativeId))
+    insert("venue_pages", new BsonDocument("_id", BsonString("b24|" + Held.page)).append("page", BsonString(Held.page))
       .append("runtimeMinutes", BsonInt32(127)).append("readAt", BsonDateTime(now.toEpochMilli)))
   }
 
@@ -83,7 +83,7 @@ class ReviewPagesIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAn
     source.feeds(Seq("Kino Opalenica" -> "FRANZ KAFKA")) shouldBe
       Map(("Kino Opalenica", "FRANZ KAFKA") -> ListingFeed(Seq(services.identity.vocabulary.CatalogueId("bilety24", "165208")), 1, Some("2026-10-10 18:00"), Some("2026-10-10 18:00"),
         Some("https://b24/kafka.jpg")))
-    source.venuePages(Seq(Held.nativeId)).values.map(_.runtime) shouldBe Seq(Some(127))
+    source.venuePages(Seq(Held.page)).values.map(_.runtime) shouldBe Seq(Some(127))
     source.films(Seq(TmdbId(1157322), TmdbId(42))) shouldBe Map(1157322 ->
       FilmCard(TmdbId(1157322), Some(ImdbId("tt22963134")), Some("Franz"), None, Some(2025), Seq("Agnieszka Holland"), None, None, None))
   }

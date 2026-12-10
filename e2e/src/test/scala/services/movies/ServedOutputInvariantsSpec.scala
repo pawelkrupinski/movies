@@ -131,7 +131,7 @@ class ServedOutputInvariantsSpec extends AnyFlatSpec with Matchers with StopsIts
     ServedOutputAllowlist.judge(Country.Poland, SingleCountryNormalizer.titleNormalizer, Seq(diuna)).unexplained shouldBe
       Seq("pl / poznan / 'Diuna': showtime-repeated: Kino Rialto 2026-06-08T18:00 ×2")
     ServedOutputAllowlist.judge(Country.Poland, SingleCountryNormalizer.titleNormalizer,
-      Seq(card(title = "Bez końca 2d pl lolo", variants = 2, city = Country.Poland.cities.find(_.slug == "slawno").get))).stale shouldBe
+      Seq(card(title = "Bez końca 2d pl lolo", variants = 2, city = Country.Poland.cities.find(_.slug == CitySlug("slawno")).get))).stale shouldBe
       Seq("AllowedCard(slawno,Bez końca 2d pl lolo)")
   }
 

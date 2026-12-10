@@ -4,7 +4,7 @@ import scala.collection.concurrent.TrieMap
 
 import models.{ListingKey, TmdbId}
 import services.identity.measures.{BannerHouses, Candidate, Evidence, Film, Listing, MeasuredListing, Resolution}
-import services.identity.vocabulary.{Answer, CandidateQuery, ContentHash, Dependency, DetailFacts, Hit, PinConstraints, ProseWords, Question}
+import services.identity.vocabulary.{Answer, CandidateQuery, ContentHash, Dependency, DetailFacts, Hit, NodeId, PinConstraints, ProseWords, Question, RuleId}
 import services.titles.TitleForms
 
 /**
@@ -37,7 +37,7 @@ object FamilyIndex {
     case TitleGroup(key: String) extends ContextRead[Seq[(String, MeasuredListing)]]
     case WholeTitle(sanitised: String) extends ContextRead[Boolean]
     case SegmentSpread(sanitised: String) extends ContextRead[Int]
-    case ReachedBy(key: String) extends ContextRead[Seq[(String, Set[TmdbId])]]
+    case ReachedBy(key: String) extends ContextRead[Seq[(NodeId, Set[TmdbId])]]
     case Ranked(query: CandidateQuery) extends ContextRead[Option[Seq[TmdbId]]]
 
     /** What `context` answers for this read: the one function the recorder and a re-read both digest. */
@@ -67,7 +67,7 @@ object FamilyIndex {
     def titleGroup(key: String): Seq[(String, MeasuredListing)] = read(ContextRead.TitleGroup(key))
     def wholeTitle(sanitised: String): Boolean = read(ContextRead.WholeTitle(sanitised))
     def segmentSpread(sanitised: String): Int = read(ContextRead.SegmentSpread(sanitised))
-    def reachedBy(key: String): Seq[(String, Set[TmdbId])] = read(ContextRead.ReachedBy(key))
+    def reachedBy(key: String): Seq[(NodeId, Set[TmdbId])] = read(ContextRead.ReachedBy(key))
     def ranked(query: CandidateQuery): Option[Seq[TmdbId]] = read(ContextRead.Ranked(query))
 
     /** The houses' map, each banner read on its own; walked whole, read as [[ContextRead.Houses]]. */
@@ -199,7 +199,7 @@ object FamilyIndex {
    *  the rule ids that decided it. */
   final case class Entry(members: Map[ListingKey, Long], blockKeys: Set[String], context: Map[ContextRead[?], Long],
                          answers: Map[Dependency, Long], pins: Set[String], takes: Map[ListingKey, Option[String]],
-                         rules: Map[ListingKey, Seq[String]]) {
+                         rules: Map[ListingKey, Seq[RuleId]]) {
     /** The content digest of everything it read — equal digests under one rules version, equal decisions. */
     lazy val digest: Long = ContentHash.of((members, context.map { case (read, d) => read.id -> d },
       answers.map { case (dependency, d) => Dependency.encode(dependency) -> d }, pins, blockKeys))
@@ -253,7 +253,7 @@ object FamilyIndex {
       val decided  = regions.flatMap(_.decisions).flatMap(decision => decision.members.map(_ -> decision)).toMap
       val keys     = members.map(_.key)
       val takes    = keys.map(key => key -> decided.get(key).flatMap(PopulationMonotonicity.takeOf)).toMap
-      val rules    = keys.map(key => key -> decided.get(key).toSeq.flatMap(d => d.trace.rulesOf(key) ++ d.trace.stage)).toMap
+      val rules    = keys.map(key => key -> decided.get(key).toSeq.flatMap(d => d.trace.rulesOf(key) ++ d.trace.stage.map(RuleId(_)))).toMap
       val apart    = keys.filter(key => whole.decisionOf.get(key).flatMap(PopulationMonotonicity.takeOf) != takes(key))
       (Entry(members.map(l => l.key -> modelDigest(l)).toMap, regions.flatMap(_.blockKeys).toSet, context.reads,
         ledger.reads, inputs.pins.idsTouching(keys.toSet), takes, rules), apart,
@@ -293,7 +293,7 @@ final class FamilyIndex(val entries: Seq[FamilyIndex.Entry]) {
   private lazy val byContext: Map[ContextRead[?], Seq[Entry]] = entries.flatMap(entry => entry.context.keys.map(_ -> entry)).groupMap(_._1)(_._2)
   private lazy val byAnswer: Map[Dependency, Seq[Entry]] = entries.flatMap(entry => entry.answers.keys.map(_ -> entry)).groupMap(_._1)(_._2)
   private lazy val byBlockKey: Map[String, Seq[Entry]] = entries.flatMap(entry => entry.blockKeys.map(_ -> entry)).groupMap(_._1)(_._2)
-  private lazy val byRule: Map[String, Seq[Entry]] =
+  private lazy val byRule: Map[RuleId, Seq[Entry]] =
     entries.flatMap(entry => entry.rules.values.flatten.toSeq.distinct.map(_ -> entry)).groupMap(_._1)(_._2)
 
   def familyOf(key: ListingKey): Option[Entry] = byListing.get(key)
@@ -301,8 +301,8 @@ final class FamilyIndex(val entries: Seq[FamilyIndex.Entry]) {
   def readersOf(dependency: Dependency): Seq[Entry] = byAnswer.getOrElse(dependency, Nil)
   def holdersOf(blockKey: String): Seq[Entry] = byBlockKey.getOrElse(blockKey, Nil)
   /** The families a rule id ([[DecisionTrace.rulesOf]], a stage's) decided a member of. */
-  def firing(ruleId: String): Seq[Entry] = byRule.getOrElse(ruleId, Nil)
-  def rules: Set[String] = byRule.keySet
+  def firing(ruleId: RuleId): Seq[Entry] = byRule.getOrElse(ruleId, Nil)
+  def rules: Set[RuleId] = byRule.keySet
   /** Each entry that no longer stands against `now`, with why ([[Entry.stale]]). */
   private[identity] def stale(now: Now): Seq[(Entry, Seq[String])] = entries.map(entry => entry -> entry.stale(now)).filter(_._2.nonEmpty)
 }

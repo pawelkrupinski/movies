@@ -2,7 +2,7 @@ package services.identity
 
 import models.TmdbId
 import services.identity.measures.{Evidence, EvidenceNode, Listing}
-import services.identity.vocabulary.{Answer, CandidateQuery, Hit, PinConstraints, TitleDecorations}
+import services.identity.vocabulary.{Answer, CandidateQuery, Hit, NodeId, PinConstraints, TitleDecorations}
 
 /** Stage A's answers, gathered from `source` in ROUNDS before anything decides (docs/design/resolver-answer-snapshot.md):
  *  the listings' venue pages, then every node's searches, then the record of every hit -- each round one
@@ -32,13 +32,13 @@ private[identity] final class CandidateRounds(source: AnswerSource, pins: PinCon
       .sortBy(_.id)
 
   /** Round 3's questions: the film every answered search names, each once, sorted. */
-  private def recordsAsked(queriesOf: Map[String, Seq[CandidateQuery]], answers: Map[CandidateQuery, Answer[Seq[Hit]]]): Seq[TmdbId] =
+  private def recordsAsked(queriesOf: Map[NodeId, Seq[CandidateQuery]], answers: Map[CandidateQuery, Answer[Seq[Hit]]]): Seq[TmdbId] =
     queriesOf.values.flatten.flatMap(query => answers(query).answered.getOrElse(Nil)).map(_.tmdbId).toSeq.distinct.sorted
 }
 
 private[identity] object CandidateRounds {
   /** What the rounds gathered: the nodes the listings make, each node's searches, every search asked (sorted), and the
    *  answers -- with how the source numbers its films. */
-  final case class Gathered(nodes: Seq[EvidenceNode], queriesOf: Map[String, Seq[CandidateQuery]], asked: Seq[CandidateQuery],
+  final case class Gathered(nodes: Seq[EvidenceNode], queriesOf: Map[NodeId, Seq[CandidateQuery]], asked: Seq[CandidateQuery],
                             snapshot: AnswerSnapshot, numbersFilmsByTmdbId: Boolean)
 }

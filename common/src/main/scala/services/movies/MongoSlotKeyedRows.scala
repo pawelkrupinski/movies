@@ -32,7 +32,7 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
   auditedRows:    String,
   paging:         tools.MongoReplies.Paging,
   writeMetrics:   RepositoryWriteMetrics,
-  rowId:          Dto => String
+  rowId:          Dto => SideRowId
 ) extends SlotKeyedRows with play.api.Logging {
   /** The collection, with the movie codecs, unjournaled W1 writes and the slot-keyed indexes; `None` (no database)
    *  holds no rows. */
@@ -49,7 +49,7 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
 
   def deleteSlot(filmId: FilmId, slotKey: String): WriteOutcome = onRows[WriteOutcome](WriteOutcome.Declined("no-store")) { c =>
     write("deleteSlot", s"$storeName.deleteSlot($filmId,$slotKey)") {
-      Await.result(c.deleteOne(Filters.eq("_id", SlotKeyed.idOf(filmId, slotKey))).toFuture(), 10.seconds)
+      Await.result(c.deleteOne(Filters.eq("_id", SlotKeyed.idOf(filmId, slotKey).value)).toFuture(), 10.seconds)
       RemovalAudit.slotRemoved(s"$collectionName.deleteSlot", filmId, slotKey, "slot-deleted")
       WriteOutcome.Written
     }
@@ -67,11 +67,11 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
 
   /** `dto` written whole over its row, which is created when absent. */
   protected def replacement(dto: Dto): ReplaceOneModel[Dto] =
-    ReplaceOneModel(Filters.eq("_id", rowId(dto)), dto, new ReplaceOptions().upsert(true))
+    ReplaceOneModel(Filters.eq("_id", rowId(dto).value), dto, new ReplaceOptions().upsert(true))
 
   /** [[replacement]] of one row, in a round-trip of its own. */
   protected def replaceRow(c: MongoCollection[Dto], dto: Dto): Unit = {
-    Await.result(c.replaceOne(Filters.eq("_id", rowId(dto)), dto, new ReplaceOptions().upsert(true)).toFuture(), 10.seconds); ()
+    Await.result(c.replaceOne(Filters.eq("_id", rowId(dto).value), dto, new ReplaceOptions().upsert(true)).toFuture(), 10.seconds); ()
   }
 
   /** A `replaceFilm`'s write: ONE ordered bulk round-trip of every row of `rows` replaced, then a single `deleteMany` of
@@ -91,16 +91,16 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
   def filmIdsChecked(): tools.ReadOutcome[Set[FilmId]] =
     onRows(tools.ReadOutcome.Answered(Set.empty[FilmId]))(SlotKeyed.distinctFilmIdsChecked(_, storeName, logger.warn(_)))
 
-  def rowIdsChecked(): tools.ReadOutcome[Set[String]] =
-    onRows(tools.ReadOutcome.Answered(Set.empty[String]))(SlotKeyed.rowIdsChecked(_, storeName, logger.warn(_), paging))
+  def rowIdsChecked(): tools.ReadOutcome[Set[SideRowId]] =
+    onRows(tools.ReadOutcome.Answered(Set.empty[SideRowId]))(SlotKeyed.rowIdsChecked(_, storeName, logger.warn(_), paging))
 
-  def rowWrittenAtChecked(): tools.ReadOutcome[Map[String, java.time.Instant]] =
-    onRows(tools.ReadOutcome.Answered(Map.empty[String, java.time.Instant]))(SlotKeyed.rowWrittenAtChecked(_, storeName, logger.warn(_), paging))
+  def rowWrittenAtChecked(): tools.ReadOutcome[Map[SideRowId, java.time.Instant]] =
+    onRows(tools.ReadOutcome.Answered(Map.empty[SideRowId, java.time.Instant]))(SlotKeyed.rowWrittenAtChecked(_, storeName, logger.warn(_), paging))
 
-  override def existingRowIdsChecked(ids: Set[String]): tools.ReadOutcome[Set[String]] =
-    onRows(tools.ReadOutcome.Answered(Set.empty[String]))(SlotKeyed.existingRowIdsChecked(_, ids, storeName, logger.warn(_)))
+  override def existingRowIdsChecked(ids: Set[SideRowId]): tools.ReadOutcome[Set[SideRowId]] =
+    onRows(tools.ReadOutcome.Answered(Set.empty[SideRowId]))(SlotKeyed.existingRowIdsChecked(_, ids, storeName, logger.warn(_)))
 
-  def deleteRows(ids: Set[String]): Long = onRows(0L)(SlotKeyed.deleteRows(_, ids, collectionName, writeMetrics, logger))
+  def deleteRows(ids: Set[SideRowId]): Long = onRows(0L)(SlotKeyed.deleteRows(_, ids, collectionName, writeMetrics, logger))
 
   def deleteFilms(filmIds: Set[FilmId]): Long = onRows(0L)(SlotKeyed.deleteFilms(_, filmIds, collectionName, writeMetrics, logger))
 
@@ -112,7 +112,7 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
     tools.KeysetScan.collect[Dto, Dto](tools.KeysetScan.scan[Dto](
       label          = s"$storeName keyset batch",
       paging         = paging,
-      keyOf          = rowId,
+      keyOf          = rowId(_).value,
       fetchPage      = (afterId, limit) => Await.result(
         c.find(afterId.fold(Filters.empty())(Filters.gt("_id", _))).sort(Sorts.ascending("_id")).limit(limit).batchSize(replies).toFuture(), 60.seconds),
       onIncomplete   = exception =>
@@ -123,5 +123,5 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
    *  because both mean "we cannot say this write is redundant". */
   protected def storedRow(c: MongoCollection[Dto], filmId: FilmId, slotKey: String): Option[Dto] =
     tools.WarnedRead.option(logger, s"$storeName read of $filmId/$slotKey")(
-      Await.result(c.find(Filters.eq("_id", SlotKeyed.idOf(filmId, slotKey))).first().toFuture(), 10.seconds)).flatMap(Option(_))
+      Await.result(c.find(Filters.eq("_id", SlotKeyed.idOf(filmId, slotKey).value)).first().toFuture(), 10.seconds)).flatMap(Option(_))
 }

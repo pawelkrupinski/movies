@@ -43,7 +43,7 @@ class ListingExplainSpec extends AnyFlatSpec with Matchers with tools.ScratchDir
     html should include("<h1>Rise Fly Fishing Film Tour</h1>")
     html should include(s"""<span class="tag">${cluster.basis}</span>""")
     html should include(s"<tr><th>stage</th><td>${rise.basis}")
-    for (rule <- rise.rules) html should include(esc(rule))
+    for (rule <- rise.rules) html should include(esc(rule.value))
     html should include(s"<tr><th>runner-up</th><td>${esc(rise.candidates.head)}</td></tr>")
     html should include(s"<tr><th>vetoed by</th><td>${esc(rise.vetoedBy.get)}</td></tr>")
     for (line <- rise.evidence) html should include(esc(line))               // the Why fold-out's trace, whole
@@ -119,7 +119,7 @@ class ListingExplainSpec extends AnyFlatSpec with Matchers with tools.ScratchDir
     val cluster = ProdReviewSample.decisions.collectFirst {
       case (country, d) if d.listings.contains(rise.listing) => ReviewCluster.of(country, d)
     }.get
-    contentAsString(sample.why("uk", cluster.id)(FakeRequest())) should include(
+    contentAsString(sample.why("uk", cluster.id.value)(FakeRequest())) should include(
       s"""<a class="explain" href="${esc(ListingExplain.path(Country.UnitedKingdom, rise.listing))}">explain</a>""")
   }
 }

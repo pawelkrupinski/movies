@@ -8,6 +8,7 @@ import org.jsoup.nodes.Document
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScrapeImages, SingleSiteScraper}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{DocumentDetails, FilmDetail, ScrapedSlot, SlotsToMovies, VenueCredits}
+import services.titles.rules.TitleRuleKey
 import services.titles.FormatTags
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
@@ -161,7 +162,7 @@ object Bilety24OrganizerClient {
       .sortBy(s => !s.bookingUrl.exists(_.contains("/kino/")))
       .distinctBy(s => (s.dateTime, s.bookingUrl.flatMap(EventId.findFirstMatchIn(_)).map(_.group(1)).orElse(s.bookingUrl)))
 
-    SlotsToMovies.basic(slots.filter(_.title.nonEmpty).map(s => s.copy(title = titles.cinemaClean(cinema.slug, s.title))), cinema)
+    SlotsToMovies.basic(slots.filter(_.title.nonEmpty).map(s => s.copy(title = titles.cinemaClean(TitleRuleKey(cinema.slug), s.title))), cinema)
   }
 
   // ── Per-film event page (deferred display enrichment) ───────────────────────

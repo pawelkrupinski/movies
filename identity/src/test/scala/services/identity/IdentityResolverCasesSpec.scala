@@ -1,5 +1,6 @@
 package services.identity
 
+import services.titles.rules.TitleRuleKey
 import services.identity.measures.{Evidence, EvidenceNode, FallbackIds, Film, IdentityMeasures, Listing, ListingShape, Measure, MeasuredListing, MultiFilmBill, Resolution, ResolverDecision, TmdbFilmRecord}
 import services.titles.billing.BillingParse
 
@@ -488,7 +489,7 @@ class IdentityResolverCasesSpec extends AnyFlatSpec with Matchers {
     // billing in `rawTitle`, and the model reads the venue's credit off it, over the feed's copied one
     val germany = services.titles.TitleNormalizer.forCountry(models.Country.Germany)
     val raw     = "Alpha (dir. Ducournau)"
-    val row = models.CinemaMovie(models.Movie(germany.cinemaClean("kinoheld", raw), rawTitle = Some(raw), releaseYear = Some(2026)),
+    val row = models.CinemaMovie(models.Movie(germany.cinemaClean(TitleRuleKey("kinoheld"), raw), rawTitle = Some(raw), releaseYear = Some(2026)),
       KinoApollo, None, None, None, Nil, Seq("Shiv Rawail"), Nil)
     val read = Listing.of(KinoApollo, row, germany)
     (read.title, read.directors) shouldBe ("Alpha", Seq("Ducournau"))

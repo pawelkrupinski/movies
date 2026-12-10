@@ -2,7 +2,7 @@ package services.identity
 
 import models.ListingKey
 import services.identity.measures.{EvidenceNode, Listing, ResolverDecision}
-import services.identity.vocabulary.{PinConstraints, TitleDecorations}
+import services.identity.vocabulary.{NodeId, PinConstraints, TitleDecorations}
 import services.titles.TitleForms
 
 /** Why a listing resolved as it did and sits where it does — the resolve's own stages, told:
@@ -49,7 +49,7 @@ object ListingExplanation {
   /** The links that put `node` in its family: breadth-first over the keys `members` share (`keysOf`), from the node to
    *  the family's `anchor`, each key with the member it leads to. */
   private def chain(node: EvidenceNode, anchor: EvidenceNode, members: Seq[EvidenceNode],
-                    keysOf: String => Set[String]): List[(String, String)] = {
+                    keysOf: NodeId => Set[String]): List[(String, String)] = {
     val byKey = members.flatMap(member => keysOf(member.id).map(_ -> member)).groupMap(_._1)(_._2)
     val via   = scala.collection.mutable.HashMap(node.id -> Option.empty[(String, EvidenceNode)])
     val queue = scala.collection.mutable.Queue(node)

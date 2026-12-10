@@ -10,6 +10,7 @@ import org.jsoup.Jsoup
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScraperParse}
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{CinemaScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
+import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
 
@@ -313,7 +314,7 @@ class KinoApolloClient(http: HttpFetch, titles: TitleNormalizer
   // (TitleRules); this delegates so the day-page dedup grouping still
   // collapses decorated variants onto the bare film.
   def cleanTitle(title: String): String =
-    titles.cinemaClean("kino-apollo", title)
+    titles.cinemaClean(TitleRuleKey("kino-apollo"), title)
 
   // WordPress generates many size variants for each poster (e.g.
   // `..._plakat-200x300.jpg`, `..._plakat-683x1024.jpg`, `..._plakat-scaled.jpg`,

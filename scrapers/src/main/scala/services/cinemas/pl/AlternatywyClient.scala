@@ -12,6 +12,7 @@ import org.jsoup.nodes.Element
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{OnlyMovieEventsFilter, PageDetails, FilmDetail, SlotsToMovies}
+import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
 
@@ -127,7 +128,7 @@ object AlternatywyClient {
    *  "kino-alternatywy" rules (see TitleRules); this delegates so it stays
    *  unit-testable here. */
   def cleanTitle(alt: String, titles: TitleNormalizer): String =
-    titles.cinemaClean("kino-alternatywy", alt)
+    titles.cinemaClean(TitleRuleKey("kino-alternatywy"), alt)
 
   /** Parse a `/<slug>/` detail page into a [[FilmDetail]]. The synopsis prose is
    *  the post-content widget; the director + production countries/year sit in a

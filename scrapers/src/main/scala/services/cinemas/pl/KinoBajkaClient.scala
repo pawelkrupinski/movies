@@ -8,6 +8,7 @@ import org.jsoup.Jsoup
 import play.api.libs.json.{JsObject, Json}
 import services.cinemas.common.{ScrapeClock, ScrapeRuntime}
 import services.cinemas.common.{ListingPageScraper, SlotsToMovies}
+import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, TimeValue}
 
@@ -95,7 +96,7 @@ object KinoBajkaClient {
   /** Parse one film object under a day into its screenings. */
   private def parseFilm(film: JsObject, date: LocalDate, booking: Option[String], titles: TitleNormalizer): Seq[RawSlot] = {
     val title   = (film \ "t").asOpt[String]
-                    .map(t => titles.cinemaClean("kino-bajka", t.trim)).filter(_.nonEmpty)
+                    .map(t => titles.cinemaClean(TitleRuleKey("kino-bajka"), t.trim)).filter(_.nonEmpty)
     val filmUrl = (film \ "u").asOpt[String].filter(_.nonEmpty)
     val poster  = (film \ "p").asOpt[String].filter(_.nonEmpty).map(ResizedPoster.fullSize)
     val runtime = (film \ "m").asOpt[String]

@@ -125,7 +125,7 @@ class BackfillReadModelSpec extends AnyFlatSpec with Matchers {
     BackfillReadModel.run(movieRepository, readModel)
     // A second cinema's screening for the SAME film, no longer in the corpus.
     val extra = readModel.findAllScreenings().head
-    readModel.upsertScreening(extra.copy(_id = extra._id + "|Gone", cinema = "Kino Gone"))
+    readModel.upsertScreening(extra.copy(_id = ScreeningId(extra._id.value + "|Gone"), cinema = "Kino Gone"))
     readModel.findAllScreenings() should have size 2
 
     val (_, _, _, prunedS) = BackfillReadModel.run(movieRepository, readModel)

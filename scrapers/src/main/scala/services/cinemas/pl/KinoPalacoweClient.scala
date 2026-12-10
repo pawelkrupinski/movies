@@ -11,6 +11,7 @@ import play.api.libs.json.*
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{ListingLedger, ScraperParse, SynopsisProse}
 import services.cinemas.common.{SingleSiteScraper, DetailEnricher, DetailFetchOutcome, FilmDetail}
+import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
 
@@ -318,5 +319,5 @@ object KinoPalacoweClient {
    *  shape here so both cinemas' screenings land on one row, not two). Public
    *  so the strip is unit-testable directly. */
   def cleanTitle(title: String, titles: TitleNormalizer): String =
-    titles.cinemaClean("kino-palacowe", title)
+    titles.cinemaClean(TitleRuleKey("kino-palacowe"), title)
 }

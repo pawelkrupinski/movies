@@ -88,7 +88,7 @@ object TitleRelationSpec {
   private def pairs(r: Read): (Seq[(Listing, Listing, String)], Seq[(Listing, Listing, String)]) = {
     val bySortKey = r.all.map(l => l.sortKey -> l).toMap
     val linked = r.resolution.edges.filter(edge => edge.must && TitleReasons(edge.reason)).flatMap(edge =>
-      for { a <- bySortKey.get(edge.a); b <- bySortKey.get(edge.b) } yield (a, b, edge.reason))
+      for { a <- bySortKey.get(edge.a.value); b <- bySortKey.get(edge.b.value) } yield (a, b, edge.reason))
     // the backing's own reading of the groups, not the relation's: a listing's title groups, searches and shapes
     def measured(l: Listing) = Evidence.of(l, None, TitleDecorations.resolver).measured
     val keyOf  = r.all.map(l => l -> IdentityMeasures.key(l.title)).toMap

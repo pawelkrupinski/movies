@@ -1,7 +1,7 @@
 package integration
 
 
-import models.ListingKey
+import models.{FilmId, ListingKey}
 import tools.SpecClock.given
 
 import org.scalatest.BeforeAndAfterAll
@@ -52,7 +52,7 @@ class IdentitySeedingIntegrationSpec extends AnyFlatSpec with Matchers with Befo
 
   private def filmsFrom(file: java.nio.file.Path): Seq[IdSeeding.Film] =
     (Json.parse(Files.readString(file)) \ "films").as[Map[String, Seq[String]]].toSeq.map { case (id, keys) =>
-      IdSeeding.Film(id, keys.flatMap(ListingKey.parse).toSet)
+      IdSeeding.Film(FilmId(id), keys.flatMap(ListingKey.parse).toSet)
     }
 
   private def show(k: ListingKey): String = k match {

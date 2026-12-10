@@ -1,5 +1,6 @@
 package controllers
 
+import models.CitySlug
 import com.github.benmanes.caffeine.cache.Cache
 import play.twirl.api.Html
 import tools.CacheOccupancy
@@ -38,7 +39,7 @@ trait FilmCardFragments {
 
 object FilmCardFragments {
 
-  final case class Key(city: String, language: String, film: FilmSchedule)
+  final case class Key(city: CitySlug, language: String, film: FilmSchedule)
 
   /** Renders every time and keeps nothing — what every template gets unless a caller
    *  hands it a cache. Its cards are written straight into the body (their showings

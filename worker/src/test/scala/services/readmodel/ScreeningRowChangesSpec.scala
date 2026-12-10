@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.CardId
+import models.{CardId, CitySlug, ScreeningId}
 
 import java.time.LocalDateTime
 
@@ -10,7 +10,7 @@ import org.scalatest.matchers.should.Matchers
 
 /** What a card's diff writes, decided from the remembered rows and the plan alone. */
 class ScreeningRowChangesSpec extends AnyFlatSpec with Matchers {
-  private def row(venue: String, url: Option[String] = None) = CityScreening(s"f|c|$venue", CardId("f"), "c", venue, url, Nil)
+  private def row(venue: String, url: Option[String] = None) = CityScreening(ScreeningId(s"f|c|$venue"), CardId("f"), CitySlug("c"), venue, url, Nil)
   private def planned(r: CityScreening, input: Int) = PlannedScreening(r._id, input, Some(r))
 
   "A card's changes" should "upsert a row whose hash moved and leave an unmoved one" in {

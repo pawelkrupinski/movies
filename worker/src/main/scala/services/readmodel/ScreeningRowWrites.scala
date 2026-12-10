@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.{CardId, CityScreening}
+import models.{CardId, CityScreening, ScreeningId}
 
 /**
  * The screenings half of the [[ReadModelProjector]]'s writes: which of a card's venue rows to build — only those whose
@@ -57,10 +57,10 @@ private[readmodel] final class ScreeningRowWrites(writer: ReadModelWriter, metri
 private[readmodel] object ScreeningRowWrites {
   /** What a card's diff writes: the rows to upsert, the venues whose rows to delete, and what the projector
    *  remembers of the card afterwards. */
-  final case class Changes(upserts: Seq[CityScreening], deletes: Seq[String], memory: Map[String, WrittenScreening])
+  final case class Changes(upserts: Seq[CityScreening], deletes: Seq[ScreeningId], memory: Map[ScreeningId, WrittenScreening])
 
   /** What a venue-only apply writes: the memo rows it leaves, and the screenings whose document moved. */
-  final case class VenuesApplied(updated: Seq[(String, WrittenScreening)], upserts: Seq[CityScreening])
+  final case class VenuesApplied(updated: Seq[(ScreeningId, WrittenScreening)], upserts: Seq[CityScreening])
 
   /** A venue whose input hash is the one remembered is kept as it stands; any other is rebuilt, and written only when
    *  its output differs from the remembered one. `prior` is the memo's row for a venue; one it does not
@@ -84,7 +84,7 @@ private[readmodel] object ScreeningRowWrites {
   /** The writes taking a card from what was `previous`ly written to `next`: a rebuilt row is written only when its
    *  hash moved; a row not rebuilt keeps its remembered output (`plan` only skips a venue whose entry vouches for
    *  its row); a venue no longer planned is deleted. */
-  def changesOf(previous: Map[String, WrittenScreening], next: Seq[PlannedScreening]): Changes = {
+  def changesOf(previous: Map[ScreeningId, WrittenScreening], next: Seq[PlannedScreening]): Changes = {
     val upserts = Seq.newBuilder[CityScreening]
     val memory = next.map { planned =>
       val output = planned.built match {

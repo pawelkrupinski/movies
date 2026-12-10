@@ -10,9 +10,9 @@ import org.scalatest.matchers.should.Matchers
  *  and [[GermanRoster]]. The German counterpart of [[SpanishPagesSpec]]. */
 class GermanPagesSpec extends AnyFlatSpec with Matchers with OptionValues {
 
-  private def page(slug: String): City = Country.Germany.bySlug.get(slug).value
+  private def page(slug: String): City = Country.Germany.bySlug.get(CitySlug(slug)).value
   private def venue(name: String): Cinema = Cinema.byDisplayName.get(name).value
-  private def pageOf(name: String): String = City.forCinema(venue(name)).value.slug
+  private def pageOf(name: String): String = City.forCinema(venue(name)).value.slug.value
 
   "a major city" should "list only the venues inside it" in {
     page("koeln").cinemas should contain (venue("Cinedom"))
@@ -76,24 +76,24 @@ class GermanPagesSpec extends AnyFlatSpec with Matchers with OptionValues {
 
   "a German page" should "keep its own name, whatever another country calls a town" in {
     // Each country owns its slugs; a page's Land-qualified slug 301s to it.
-    Country.Germany.bySlug("potsdam").country shouldBe Country.Germany
-    Country.Germany.redirectFor("koeln-nordrhein-westfalen") shouldBe Some("koeln")
+    Country.Germany.bySlug(CitySlug("potsdam")).country shouldBe Country.Germany
+    Country.Germany.redirectFor(CitySlug("koeln-nordrhein-westfalen")) shouldBe Some("koeln")
   }
 
   "a region that is no longer a page" should "redirect to the page holding the town it was named after" in {
     // Vechta clusters with Cloppenburg; most of the old region's venues are on
     // Wildeshausen's page, but a visitor typing /vechta/ wants Vechta.
-    Country.Germany.renamedSlugs.get("vechta").value shouldBe "cloppenburg"
-    Country.Germany.renamedSlugs.get("korbach").value shouldBe "meschede"
-    Country.Germany.renamedSlugs.get("itzehoe").value shouldBe "elmshorn"
-    Country.Germany.renamedSlugs.get("dorsten").value shouldBe "marl"
-    Country.Germany.renamedSlugs.get("sassnitz").value shouldBe "stralsund"
-    Country.Germany.bySlug.get("vechta") shouldBe None
+    Country.Germany.renamedSlugs.get(CitySlug("vechta")).value shouldBe CitySlug("cloppenburg")
+    Country.Germany.renamedSlugs.get(CitySlug("korbach")).value shouldBe CitySlug("meschede")
+    Country.Germany.renamedSlugs.get(CitySlug("itzehoe")).value shouldBe CitySlug("elmshorn")
+    Country.Germany.renamedSlugs.get(CitySlug("dorsten")).value shouldBe CitySlug("marl")
+    Country.Germany.renamedSlugs.get(CitySlug("sassnitz")).value shouldBe CitySlug("stralsund")
+    Country.Germany.bySlug.get(CitySlug("vechta")) shouldBe None
   }
 
   it should "fall back to the page holding most of its venues when its town has none left" in {
     // Sigmaringen's own cinema closed; most of its region's venues are on Tuttlingen's page.
-    Country.Germany.renamedSlugs.get("sigmaringen").value shouldBe "tuttlingen"
+    Country.Germany.renamedSlugs.get(CitySlug("sigmaringen")).value shouldBe CitySlug("tuttlingen")
   }
 
   it should "leave no old region slug unanswered" in {
@@ -120,10 +120,10 @@ class GermanPagesSpec extends AnyFlatSpec with Matchers with OptionValues {
       "wuppertal")
     regions should have size 158
     forAll(regions) { slug =>
-      val landing = Country.Germany.renamedSlugs.getOrElse(slug, slug)
+      val landing = Country.Germany.renamedSlugs.getOrElse(CitySlug(slug), CitySlug(slug))
       Country.Germany.bySlug.get(landing).value.country shouldBe Country.Germany
     }
-    regions.count(Country.Germany.bySlug.get(_).isDefined) shouldBe 138
+    regions.map(CitySlug(_)).count(Country.Germany.bySlug.contains) shouldBe 138
   }
 
   it should "never redirect a slug another country serves" in {

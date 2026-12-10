@@ -1,5 +1,6 @@
 package services.identity
 
+import services.identity.vocabulary.RuleId
 import models.TmdbId
 import services.identity.AcceptanceRule.Weighing
 import services.identity.measures.Scored.Accepted
@@ -32,7 +33,7 @@ private[identity] final class Acceptance(private[identity] val calibration: Iden
   private[identity] type Verdict = AcceptanceRule.Verdict
 
   /** Is the acceptance rule called `rule` switched off for an ablation run ([[RuleAblation]], as `accept:<rule>`)? */
-  private def ablated(rule: String): Boolean = ablation.disables("accept:" + rule)
+  private def ablated(rule: String): Boolean = ablation.disables(RuleId("accept:" + rule))
 
   /** `ranked` as the rules weigh it. */
   private[identity] def weighing(ranked: Seq[Scored]): Weighing = new Weighing(ranked, weights)

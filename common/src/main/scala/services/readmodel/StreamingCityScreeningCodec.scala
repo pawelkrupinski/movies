@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.{CardId, CityScreening, Showtime}
+import models.{CardId, CityScreening, CitySlug, ScreeningId, Showtime}
 import org.bson.codecs.{Codec, DecoderContext, EncoderContext}
 import org.bson.{BsonReader, BsonType, BsonWriter}
 import services.movies.ShowtimeCodec
@@ -21,9 +21,9 @@ private[readmodel] object StreamingCityScreeningCodec extends Codec[CityScreenin
    *  split at their row's prefix ([[ShowtimeCodec.writeShowtimes]]). */
   override def encode(w: BsonWriter, v: CityScreening, c: EncoderContext): Unit = {
     w.writeStartDocument()
-    w.writeString("_id", v._id)
+    w.writeString("_id", v._id.value)
     w.writeString("filmId", v.filmId.value)
-    w.writeString("city", v.city)
+    w.writeString("city", v.city.value)
     w.writeString("cinema", v.cinema)
     v.filmUrl.foreach(w.writeString("filmUrl", _))
     ShowtimeCodec.writeShowtimes(w, v.showtimes, c)
@@ -62,7 +62,7 @@ private final class CityScreeningFields(r: BsonReader, c: DecoderContext) {
   }
 
   def result: CityScreening =
-    CityScreening(id, CardId(filmId), city, cinema, filmUrl, if (shows == null) null else ShowtimeCodec.completed(shows, urlPrefix), listingKeys)
+    CityScreening(ScreeningId(id), CardId(filmId), CitySlug(city), cinema, filmUrl, if (shows == null) null else ShowtimeCodec.completed(shows, urlPrefix), listingKeys)
 
   // A stored null reads as the macro reads it: `None` for the optional, null for anything else.
   private def nullable[A](read: => A): A = if (r.getCurrentBsonType == BsonType.NULL) { r.readNull(); null.asInstanceOf[A] } else read

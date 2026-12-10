@@ -1,7 +1,7 @@
 package modules
 
 import io.prometheus.metrics.model.registry.PrometheusRegistry
-import models.{Country, DeploymentOrigins}
+import models.{CitySlug, Country, DeploymentOrigins}
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.Materializer
 import org.scalatest.BeforeAndAfterAll
@@ -102,9 +102,9 @@ class LegacyAddressUsageSpec extends AnyFlatSpec with Matchers with BeforeAndAft
 
   it should "count a bare slug as old-owner only where the table changes the answer" in {
     // York: the UK has a page and comes first in order, but the table says the US.
-    Country.bareSlugTarget("york").map(t => t.country.code -> t.tableChangedAnswer) shouldBe Some("us" -> true)
+    Country.bareSlugTarget(CitySlug("york")).map(t => t.country.code -> t.tableChangedAnswer) shouldBe Some("us" -> true)
     // Kent: in the table, and the UK is the one the rule without it would pick too.
-    Country.bareSlugTarget("kent").map(t => t.country.code -> t.tableChangedAnswer) shouldBe Some("uk" -> false)
+    Country.bareSlugTarget(CitySlug("kent")).map(t => t.country.code -> t.tableChangedAnswer) shouldBe Some("uk" -> false)
   }
 
   it should "not count a Polish place's 404 on the apex, which is no legacy address" in {

@@ -1,6 +1,6 @@
 package controllers
 
-import models.{ImdbId, MovieRecord, Showtime, Source, SourceData, Tmdb}
+import models.{CitySlug, ImdbId, MovieRecord, Showtime, Source, SourceData, Tmdb}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.libs.json.{JsValue, Json}
@@ -26,7 +26,7 @@ import java.nio.file.Files
  */
 class ApiRepertoireUsWireSpec extends AnyFlatSpec with Matchers {
 
-  private val newYork = models.Country.UnitedStates.bySlug.get("new-york").getOrElse(fail("no new-york city"))
+  private val newYork = models.Country.UnitedStates.bySlug.get(CitySlug("new-york")).getOrElse(fail("no new-york city"))
   private val venue   = newYork.cinemas.head
   private val today   = java.time.LocalDate.of(2026, 6, 10) // TestCityControllers.clock's date
 
@@ -57,7 +57,7 @@ class ApiRepertoireUsWireSpec extends AnyFlatSpec with Matchers {
   }
 
   private lazy val body: String = {
-    val result = wired.api.apiRepertoire(newYork.slug)(FakeRequest())
+    val result = wired.api.apiRepertoire(newYork.slug.value)(FakeRequest())
     status(result) shouldBe OK
     contentAsString(result)
   }
@@ -84,7 +84,7 @@ class ApiRepertoireUsWireSpec extends AnyFlatSpec with Matchers {
   }
 
   "A US city's listing page" should "offer no Filmweb link or score, in the cards or the JSON-LD" in {
-    val html = contentAsString(wired.movie.index(newYork.slug)(FakeRequest("GET", s"/${newYork.slug}/")))
+    val html = contentAsString(wired.movie.index(newYork.slug.value)(FakeRequest("GET", s"/${newYork.slug}/")))
     html should include ("Wire Test")
     // Links and pills only: the page also embeds the Polish language pack, whose copy names Filmweb.
     // Links and pills only: the page also carries the pill's CSS and the Polish language

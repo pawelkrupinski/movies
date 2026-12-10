@@ -2,7 +2,7 @@ package modules
 
 import tools.SpecTimeouts
 
-import models.Country
+import models.{CitySlug, Country}
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.Materializer
 import org.scalatest.flatspec.AnyFlatSpec
@@ -85,7 +85,7 @@ class RenamedCityRedirectFilterSpec extends AnyFlatSpec with Matchers {
   "A town a page covers, or a page's qualified slug," should "301 to the page" in {
     // Ilkley is on a cluster page; the UK's York page is `/uk/york/`, never
     // `/uk/york-north-yorkshire/`.
-    val ilkley = Country.UnitedKingdom.slugAliases("ilkley")
+    val ilkley = Country.UnitedKingdom.slugAliases(CitySlug("ilkley"))
     run("/uk/ilkley/", Country.UnitedKingdom).header.headers("Location") shouldBe s"/uk/$ilkley/"
     run("/uk/york-north-yorkshire/movie/dune", Country.UnitedKingdom).header.headers("Location") shouldBe
       "/uk/york/movie/dune"

@@ -256,7 +256,7 @@ object StoredSlotDto {
   /** The ONE way a `movie_slots` row is built for writing, so no write path can land a slot
    *  without its listing key (`ListingKeyWritePathLintSpec` keeps it the only constructor call). */
   def of(filmId: FilmId, slotKey: String, slot: SourceData, now: Instant): StoredSlotDto =
-    StoredSlotDto(SlotKeyed.idOf(filmId, slotKey), filmId, slotKey, slot, now, listingKeyOf(slotKey, slot))
+    StoredSlotDto(SlotKeyed.idOf(filmId, slotKey).value, filmId, slotKey, slot, now, listingKeyOf(slotKey, slot))
 
   /** The `listingKey` a slot row is stamped with: [[ListingKey.serialised]] of [[ListingKey.ofSlotRow]]. */
   def listingKeyOf(slotKey: String, slot: SourceData): Option[String] =
@@ -294,7 +294,7 @@ class MongoSlotsRepository(
 ) extends SlotsRepository
     with WatchedSlotKeyedRows[StoredSlotDto](SlotsRepository.Collection, _.filmId, resumeTokens, metrics, decodeFailures, stopwatch)
     with MongoSlotKeyedRows[StoredSlotDto](sharedDb, "SlotsRepository", SlotsRepository.Collection, "slots",
-      paging, writeMetrics, _._id) {
+      paging, writeMetrics, row => SideRowId(row._id)) {
   import SlotKeyed.idOf
 
  /** A FAILED read is answered as one rather than passing an empty map off as "this film has
@@ -401,7 +401,7 @@ class MongoSlotsRepository(
 
   /** The stored slots among `slotKeys` of one film, by slot key. */
   private def storedSlots(c: MongoCollection[StoredSlotDto], filmId: FilmId, slotKeys: Set[String]): tools.ReadOutcome[Map[String, SourceData]] =
-    tools.MongoRead(10.seconds)(c.find(Filters.in("_id", slotKeys.toSeq.map(idOf(filmId, _))*))
+    tools.MongoRead(10.seconds)(c.find(Filters.in("_id", slotKeys.toSeq.map(idOf(filmId, _).value)*))
       .batchSize(tools.MongoReplies.Default).toFuture()).map(_.map(row => row.slotKey -> row.slot).toMap)
 
   /** What [[WatchedSlotKeyedRows]] watches, ringing `onChange(filmId)` for every change: the caller re-reads and stitches the film. */

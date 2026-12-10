@@ -3,7 +3,7 @@ package services.identity
 import models.TmdbId
 import services.identity.measures.IdentityMeasures.ListingFilm
 import services.identity.measures.{DecisionTrace, EvidenceNode, Measure, ResolverDecision, Scored}
-import services.identity.vocabulary.ResolverEdge
+import services.identity.vocabulary.{NodeId, ResolverEdge}
 
 /** Each final cluster as a [[ResolverDecision]]: its film, confidence, basis and explanation. */
 private[identity] final class ResolverDecisions(scoring: CandidateScoring, families: Families, acceptance: Acceptance) {
@@ -11,8 +11,8 @@ private[identity] final class ResolverDecisions(scoring: CandidateScoring, famil
   import scoring.generation.{filmsFound, nodeById, queriesOf}
   import families.bestOf
 
-  def of(cluster: Seq[EvidenceNode], scope: FamilyScope, filmOf: String => Option[TmdbId], accepted: Map[String, TmdbId],
-         votes: Map[String, ResolverDecisions.Vote], edges: Seq[ResolverEdge], clusterIndex: Map[String, Int]): ResolverDecision = {
+  def of(cluster: Seq[EvidenceNode], scope: FamilyScope, filmOf: NodeId => Option[TmdbId], accepted: Map[NodeId, TmdbId],
+         votes: Map[NodeId, ResolverDecisions.Vote], edges: Seq[ResolverEdge], clusterIndex: Map[NodeId, Int]): ResolverDecision = {
     val films = cluster.flatMap(node => filmOf(node.id)).distinct
     require(films.sizeIs <= 1, s"a cluster holds two films ${films.mkString(",")}: a cannot-link was not drawn")
     val read  = new ClusterDecisionFacts(scoring, families, acceptance, cluster, scope, films.headOption, accepted, votes)
@@ -26,7 +26,7 @@ private[identity] final class ResolverDecisions(scoring: CandidateScoring, famil
   }
 
   /** The decision's explanation, line by line. */
-  private def explanation(read: ClusterDecisionFacts, edges: Seq[ResolverEdge], ids: Set[String], apart: Seq[String]): Seq[String] = {
+  private def explanation(read: ClusterDecisionFacts, edges: Seq[ResolverEdge], ids: Set[NodeId], apart: Seq[String]): Seq[String] = {
     import read.cluster
     val own = ownMatches(cluster, read.scope)
     (overruledLines(read) ++ own.take(4) ++ Option.when(own.size > 4)(s"… ${own.size - 4} more own match(es)") ++ voteLine(read) ++
@@ -46,11 +46,11 @@ private[identity] final class ResolverDecisions(scoring: CandidateScoring, famil
         scope.acceptedBy(node, scored.candidate.tmdbId).fold("")(rule => s" by $rule") + " " +
         s"(${calibration.explain(ListingFilm, scored.measures)})" })
 
-  private def joinLines(edges: Seq[ResolverEdge], ids: Set[String]): Seq[String] =
+  private def joinLines(edges: Seq[ResolverEdge], ids: Set[NodeId]): Seq[String] =
     edges.filter(edge => edge.must && ids(edge.a) && ids(edge.b)).groupBy(_.reason).toSeq.sortBy(_._1)
       .map { case (reason, reasonEdges) => s"joined by ${reason} ×${reasonEdges.size}" }
 
-  private def keptApart(edges: Seq[ResolverEdge], ids: Set[String], clusterIndex: Map[String, Int]): Seq[String] =
+  private def keptApart(edges: Seq[ResolverEdge], ids: Set[NodeId], clusterIndex: Map[NodeId, Int]): Seq[String] =
     edges.filter(edge => !edge.must && (ids(edge.a) ^ ids(edge.b))).map { edge =>
       val other = if (ids(edge.a)) edge.b else edge.a
       s"kept apart from ${nodeById(other).label} (cluster ${clusterIndex(other)}): ${edge.reason}"
@@ -71,7 +71,7 @@ private[identity] final class ResolverDecisions(scoring: CandidateScoring, famil
   /** The rules behind a cluster's decision ([[DecisionTrace]]): each node's own accepting rule, joins and cannot-links,
    *  the pooled rule when the pooled scoring decided, and which member's own evidence denied a vetoed film. */
   private def traceOf(cluster: Seq[EvidenceNode], scope: FamilyScope, scored: Seq[Scored], film: Option[TmdbId],
-                      basis: ResolverDecision.Basis, edges: Seq[ResolverEdge], ids: Set[String]): DecisionTrace = {
+                      basis: ResolverDecision.Basis, edges: Seq[ResolverEdge], ids: Set[NodeId]): DecisionTrace = {
     val nodes = cluster.flatMap { node =>
       val traced = nodeTrace(node, scope, film, edges, ids)
       node.listings.map(_.key -> traced)
@@ -82,7 +82,7 @@ private[identity] final class ResolverDecisions(scoring: CandidateScoring, famil
   /** One node's part of the trace. Computed here, not when the trace is written: a thunk would keep `own` — every scored
    *  candidate of the node — alive until the trace writer got to it, and a restore hands the whole corpus over at once. */
   private def nodeTrace(node: EvidenceNode, scope: FamilyScope, film: Option[TmdbId], edges: Seq[ResolverEdge],
-                        ids: Set[String]): DecisionTrace.Node = {
+                        ids: Set[NodeId]): DecisionTrace.Node = {
     val accepted = bestOf.get(node.id).flatMap { case (best, _) => scope.acceptedBy(node, best.candidate.tmdbId) }
     val touching = edges.filter(edge => edge.a == node.id || edge.b == node.id)
     val joins    = touching.filter(edge => edge.must && ids(edge.a) && ids(edge.b)).map(_.reason).distinct.sorted

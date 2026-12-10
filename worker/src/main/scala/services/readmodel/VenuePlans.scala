@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.CardId
+import models.{CardId, ScreeningId}
 
 import services.movies.ChangeStreamMetrics.VenueDecline as Why
 
@@ -15,7 +15,7 @@ private[readmodel] object VenuePlans {
    *  process has not projected it; `held` and `published` say of a card whether the share-card gate holds it and
    *  whether the read model serves it. */
   def plan(groups: Option[RowGroups], venues: services.movies.VenueSlots, sanitize: String => String,
-           served: (CardId, String) => Boolean, held: CardId => Boolean, published: CardId => Boolean): Plan =
+           served: (CardId, ScreeningId) => Boolean, held: CardId => Boolean, published: CardId => Boolean): Plan =
     scala.util.boundary {
       val known   = groups.getOrElse(refuse(Why.ProjectorRowUnprojected))
       val cards   = known.cardByGroup.values.toSeq.distinct
@@ -34,7 +34,7 @@ private[readmodel] object VenuePlans {
    *  (`served(card, id)`) under the same id, from one slot. */
   private def ofCinema(groups: RowGroups, cards: Seq[CardId], cinema: models.Cinema,
                slots: Seq[(models.CinemaShowing, models.SourceData)], sanitize: String => String,
-               served: (CardId, String) => Boolean)
+               served: (CardId, ScreeningId) => Boolean)
               (using scala.util.boundary.Label[Plan]): Seq[(CardId, ReadModelProjection.VenueScreening)] = {
     val byCard = slots.map { case (_, slot) =>
       groups.cardByGroup.getOrElse(slot.title.map(sanitize).getOrElse(groups.anchor), refuse(Why.ProjectorTitleGroup)) -> slot

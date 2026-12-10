@@ -3,7 +3,7 @@ package services.identity
 import models.Country
 import play.api.libs.json.{JsArray, JsObject, JsString, Json}
 import services.titles.TitleNormalizer
-import services.titles.rules.{RuleScope, TitleRule, TitleRuleSet, TitleRuleTable}
+import services.titles.rules.{RuleScope, TitleRule, TitleRuleKey, TitleRuleSet, TitleRuleTable}
 import tools.JsonText
 
 /**
@@ -42,7 +42,7 @@ object TitleRuleRecord {
     "id" -> JsString(rule.id), "scope" -> JsString(rule.scope.name), "pattern" -> JsString(rule.pattern),
     "replacement" -> JsString(rule.replacement), "all" -> Json.toJson(rule.applyAll), "rank" -> Json.toJson(rank),
     "enabled" -> Json.toJson(rule.enabled), "properName" -> Json.toJson(rule.writesProperName)) ++
-    rule.cinemaId.map("cinema" -> JsString(_)) ++ rule.tag.map("tag" -> JsString(_)) ++
+    rule.cinemaId.map(key => "cinema" -> JsString(key.value)) ++ rule.tag.map("tag" -> JsString(_)) ++
     rule.countries.map(countries => "countries" -> JsArray(countries.toSeq.map(_.code).sorted.map(JsString(_)))))
 
   /** A rule as [[encode]] wrote it; none for a field missing or of another type, a scope or a country this code does
@@ -62,7 +62,7 @@ object TitleRuleRecord {
       enabled     <- flag("enabled")
       properName  <- flag("properName")
       if codes.map(_.size) == known.map(_.size)
-    } yield TitleRule(id = id, scope = scope, cinemaId = (js \ "cinema").asOpt[String], pattern = pattern,
+    } yield TitleRule(id = id, scope = scope, cinemaId = (js \ "cinema").asOpt[String].map(TitleRuleKey(_)), pattern = pattern,
       replacement = replacement, applyAll = applyAll, order = order, enabled = enabled, tag = (js \ "tag").asOpt[String],
       countries = known.map(_.toSet), writesProperName = properName)
   }

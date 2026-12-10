@@ -180,7 +180,7 @@ object StoredScreeningsDto {
   /** The ONE way a `screenings` row is built for writing, so no write path can land a row
    *  without its listing key (`ListingKeyWritePathLintSpec` keeps it the only constructor call). */
   def of(filmId: FilmId, slotKey: String, row: ListedShowtimes, now: Instant): StoredScreeningsDto =
-    StoredScreeningsDto(SlotKeyed.idOf(filmId, slotKey), filmId, slotKey, row.showtimes, now, row.listingKey.map(ListingKey.serialised))
+    StoredScreeningsDto(SlotKeyed.idOf(filmId, slotKey).value, filmId, slotKey, row.showtimes, now, row.listingKey.map(ListingKey.serialised))
 }
 
 /**
@@ -220,7 +220,7 @@ class MongoScreeningsRepository(
 ) extends ScreeningsRepository
     with WatchedSlotKeyedRows[StoredScreeningsDto](ScreeningsRepository.Collection, _.filmId, resumeTokens, metrics, decodeFailures, stopwatch)
     with MongoSlotKeyedRows[StoredScreeningsDto](sharedDb, "ScreeningsRepository", ScreeningsRepository.Collection, "screenings",
-      paging, writeMetrics, _._id) {
+      paging, writeMetrics, row => SideRowId(row._id)) {
   import SlotKeyed.idOf
 
   /** One `_id` range per venue, so only those venues' rows are read and decoded. */
@@ -344,7 +344,7 @@ class MongoScreeningsRepository(
     write("restampSlot", s"ScreeningsRepository.restampSlot($filmId,$slotKey)") {
       val key = ListingKey.serialised(listingKey)
       val modified = Await.result(c.updateOne(
-        Filters.and(Filters.eq("_id", idOf(filmId, slotKey)), Filters.ne(SlotKeyed.ListingKeyField, key)),
+        Filters.and(Filters.eq("_id", idOf(filmId, slotKey).value), Filters.ne(SlotKeyed.ListingKeyField, key)),
         Updates.combine(Updates.set(SlotKeyed.ListingKeyField, key), Updates.set("updatedAt", at))).toFuture(), 10.seconds).getModifiedCount
       metrics.recordWrite(if (modified > 0) ScreeningsMetrics.Outcome.Written else ScreeningsMetrics.Outcome.Unchanged, 1)
       WriteOutcome.Written

@@ -2,7 +2,7 @@ package services.metrics.worker
 
 import models.FilmId
 
-import services.movies.ListedShowtimes
+import services.movies.{ListedShowtimes, SideRowId}
 
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import models.{Country, KinoMuranow, Showtime, SourceData}
@@ -100,7 +100,7 @@ class RetiredVenueCensusSpec extends AnyFlatSpec with Matchers {
   // load, not a country whose every venue retired: neither may publish a count.
   it should "publish nothing when a read failed or the roster is empty" in {
     val screenings = new InMemoryScreeningsRepository() {
-      override def rowIdsChecked(): tools.ReadOutcome[Set[String]] = services.movies.UnreadableRepositories.failed
+      override def rowIdsChecked(): tools.ReadOutcome[Set[SideRowId]] = services.movies.UnreadableRepositories.failed
     }
     val slots = new InMemorySlotsRepository()
     slots.upsertSlot(foo, s"$retired␟foo", SourceData(title = Some("Foo")), _root_.tools.SpecClock.PinnedInstant)

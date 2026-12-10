@@ -1,5 +1,6 @@
 package diagnostics
 
+import models.CitySlug
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -19,7 +20,7 @@ class FilmwebDiffArgumentsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "read the paths in any order, default what is left out, and restrict to the cities named" in {
-    FilmwebDiff.parse(Seq("out.csv", "poznan"), slugs) shouldBe Right(FilmwebDiff.Options(csv = "out.csv", cities = Set("poznan")))
+    FilmwebDiff.parse(Seq("out.csv", "poznan"), slugs) shouldBe Right(FilmwebDiff.Options(csv = "out.csv", cities = Set(CitySlug("poznan"))))
     FilmwebDiff.parse(Nil, slugs) shouldBe Right(FilmwebDiff.Options())
   }
 

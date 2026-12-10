@@ -1,5 +1,6 @@
 package controllers
 
+import services.review.ReviewClusterId
 import models.Country
 import play.api.Mode
 import play.api.mvc.*
@@ -32,7 +33,7 @@ class ReviewListingController(cc: ControllerComponents, environment: Mode, reads
    *  searched. */
   def why(country: String, cluster: String): Action[AnyContent] = Action {
     DevMode.gate(environment) {
-      ReviewListingAnswer.why(country, cluster, Country.byCode(country).flatMap(reads.why(_, cluster)))
+      ReviewListingAnswer.why(country, cluster, Country.byCode(country).flatMap(reads.why(_, ReviewClusterId(cluster))))
     }
   }
 }

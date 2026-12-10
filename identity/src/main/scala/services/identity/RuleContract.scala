@@ -1,7 +1,7 @@
 package services.identity
 
 import services.identity.measures.Resolution
-import services.identity.vocabulary.RuleKind
+import services.identity.vocabulary.{RuleId, RuleKind}
 
 /**
  * THE PER-RULE MONOTONICITY CONTRACT (structural step 4 of docs/investigations/2026-11-01-flip-unification.md): every rule
@@ -37,7 +37,7 @@ object RuleContract {
   final case class Declared(pattern: String, why: String) {
     val exact: Boolean = !pattern.contains('*')
     private val regex  = pattern.split("\\*", -1).map(java.util.regex.Pattern.quote).mkString(".*").r
-    def matches(ruleId: String): Boolean = if (exact) pattern == ruleId else regex.matches(ruleId)
+    def matches(ruleId: RuleId): Boolean = if (exact) pattern == ruleId.value else regex.matches(ruleId.value)
   }
 
   /** A refusal's declaration: the why Decision.scala names a rule's refusal by (`rule:<DecisionTrace.id(why)>`), and why
@@ -223,12 +223,12 @@ object RuleContract {
   private val patterns                       = declared.filterNot(_._1.exact)
 
   /** `ruleId`'s declared kind: its exact declaration's, else the one pattern it matches; none when undeclared. */
-  def kindOf(ruleId: String): Option[RuleKind] =
-    exactly.get(ruleId).orElse(patterns.collectFirst { case (d, kind) if d.matches(ruleId) => kind })
+  def kindOf(ruleId: RuleId): Option[RuleKind] =
+    exactly.get(ruleId.value).orElse(patterns.collectFirst { case (d, kind) if d.matches(ruleId) => kind })
 
   /** May a rule of this id decide a namesake-ambiguous listing? Only a declared kind (i) or (ii) one: a namesake's take
    *  must not hang on which of its title's other listings are present. */
-  def mayDecideNamesakeAmbiguous(ruleId: String): Boolean = kindOf(ruleId).exists(_ != RuleKind.NonMonotone)
+  def mayDecideNamesakeAmbiguous(ruleId: RuleId): Boolean = kindOf(ruleId).exists(_ != RuleKind.NonMonotone)
 
   /** The listings of `resolution` the model marked NAMESAKE-AMBIGUOUS. None until structural step 3
    *  (identity/namesake-ambiguous) lands: its `Resolution.namesakeAmbiguous` is read here then, and every check of the
@@ -236,9 +236,9 @@ object RuleContract {
   def namesakeAmbiguous(@scala.annotation.unused resolution: Resolution): Set[models.ListingKey] = Set.empty
 
   /** The namesake-ambiguous listings of `resolution` a rule outside kinds (i) and (ii) decided: (listing, its rule). */
-  def namesakeBreaches(resolution: Resolution): Seq[(models.ListingKey, String)] = {
+  def namesakeBreaches(resolution: Resolution): Seq[(models.ListingKey, RuleId)] = {
     val ambiguous = namesakeAmbiguous(resolution)
-    resolution.decisions.flatMap(d => d.members.filter(ambiguous).map(key => key -> DecidedBy.of(d, key)))
+    resolution.decisions.flatMap(d => d.members.filter(ambiguous).map(key => key -> RuleId(DecidedBy.of(d, key))))
       .filterNot { case (_, rule) => mayDecideNamesakeAmbiguous(rule) }
   }
 }

@@ -5,6 +5,7 @@ import java.time.LocalDateTime
 import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
 import services.cinemas.common.{SiteEventId, SlotsToMovies}
+import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 import tools.JsonText
 
@@ -59,7 +60,7 @@ object HeliosNuxt {
   // this loses nothing.
   def cleanTitle(title: String, titles: TitleNormalizer): String = {
     val collapsed = InteriorWhitespace.replaceAllIn(title, " ")
-    val cleaned   = titles.cinemaClean("helios", collapsed)
+    val cleaned   = titles.cinemaClean(TitleRuleKey("helios"), collapsed)
     if (FormatTail.findFirstMatchIn(cleaned).isDefined) FormatTail.replaceFirstIn(cleaned, "").trim
     else cleaned
   }

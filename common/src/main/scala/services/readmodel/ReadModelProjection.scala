@@ -109,7 +109,7 @@ object ReadModelProjection {
   private def synopsisByCity(r: MovieRecord): Map[String, String] = {
     val fallback = r.synopsisNonCinema
     r.synopsesForCities(r.cities).flatMap { case (city, scoped) =>
-      if (scoped != fallback) scoped.map(city.slug -> _) else None
+      if (scoped != fallback) scoped.map(city.slug.value -> _) else None
     }.toMap
   }
 
@@ -146,8 +146,8 @@ object ReadModelProjection {
     venuesFor(showings, fid).map(_.screening)
 
   /** A venue row's id: its card's, the city's slug and the venue's display name. */
-  private[readmodel] def screeningId(card: CardId, city: City, cinema: Cinema): String =
-    s"$card|${city.slug}|${cinema.displayName}"
+  private[readmodel] def screeningId(card: CardId, city: City, cinema: Cinema): ScreeningId =
+    ScreeningId(s"$card|${city.slug}|${cinema.displayName}")
 
   /** The venues [[screeningsFor]] builds a row for, each with its inputs gathered but the
    *  row not yet built — what lets the projector skip building a venue whose inputs it has
@@ -198,7 +198,7 @@ object ReadModelProjection {
    *  the slots' own order. The row is a pure function of those, so two venues with equal
    *  [[inputHash]]es build equal rows (bar a 32-bit collision, which leaves one row stale
    *  until its venue changes again — the tolerance the projector's hash diff already has). */
-  final class VenueScreening private[readmodel] (val _id: String, fid: CardId, city: City, cinema: Cinema, slots: Seq[SourceData]) {
+  final class VenueScreening private[readmodel] (val _id: ScreeningId, fid: CardId, city: City, cinema: Cinema, slots: Seq[SourceData]) {
     /** Over the fields the row reads, spelled out: `SourceData`'s own hash deliberately
      *  leaves its showtimes out (identity is showtime-agnostic), so hashing the slots whole
      *  would call a showtime change "unchanged" — exactly the change this must see. */
@@ -213,7 +213,7 @@ object ReadModelProjection {
     def slotCount: Int = slots.size
 
     /** The city this venue's row is filed under. */
-    def citySlug: String = city.slug
+    def citySlug: CitySlug = city.slug
 
     /** The venue's showtimes across its slots, each once — the SET its row lists, before the
      *  row's canonical ordering. Derived once, and the row built from it. */
@@ -278,8 +278,8 @@ object ReadModelProjection {
      *  last projection stayed invisible while nothing else touched the row (Palace
      *  Cinema Kent, 2026-09-07). A slot that turns out to carry no showtimes projects
      *  nothing, so over-asking costs one idempotent re-projection, never a wrong row. */
-    def screeningIds: Seq[String] = {
-      def idsFor(showings: Seq[(Cinema, SourceData)], fid: CardId): Seq[String] =
+    def screeningIds: Seq[ScreeningId] = {
+      def idsFor(showings: Seq[(Cinema, SourceData)], fid: CardId): Seq[ScreeningId] =
         showings.flatMap { case (cinema, _) => City.forCinema(cinema).map(screeningId(fid, _, cinema)) }
       if (split.isEmpty) idsFor(stored.record.cinemaShowings, filmId(stored))
       else split.flatMap(variant => idsFor(variant.scoped.cinemaShowings, variant.filmId))
@@ -383,7 +383,7 @@ object ReadModelProjection {
    *  one thing. A caller asking two or more derives the partition once instead. */
   def filmIds(stored: StoredMovieRecord, normalizer: TitleNormalizer)(using LatestTitleYear): Seq[CardId] =
     partition(stored, normalizer).filmIds
-  def screeningIds(stored: StoredMovieRecord, normalizer: TitleNormalizer)(using LatestTitleYear): Seq[String] =
+  def screeningIds(stored: StoredMovieRecord, normalizer: TitleNormalizer)(using LatestTitleYear): Seq[ScreeningId] =
     partition(stored, normalizer).screeningIds
   def projectAll(stored: StoredMovieRecord, normalizer: TitleNormalizer)(using LatestTitleYear): Seq[(ResolvedMovie, Seq[CityScreening])] =
     partition(stored, normalizer).projectAll

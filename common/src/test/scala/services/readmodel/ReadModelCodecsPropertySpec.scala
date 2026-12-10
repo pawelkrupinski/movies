@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.CardId
+import models.{CardId, CitySlug, ScreeningId}
 
 import models.{CityScreening, ResolvedMovie, ResolvedRatings}
 import org.bson.codecs.{Codec, DecoderContext, EncoderContext}
@@ -32,7 +32,7 @@ class ReadModelCodecsPropertySpec extends IdentityPropertySpec {
     filmUrl     <- Gen.option(genUrl)
     showtimes   <- Gen.listOf(genShowtime)
     listingKeys <- Gen.listOf(genText)
-  } yield CityScreening(id, CardId(filmId), city, cinema, filmUrl, showtimes, listingKeys)
+  } yield CityScreening(ScreeningId(id), CardId(filmId), CitySlug(city), cinema, filmUrl, showtimes, listingKeys)
 
   private val genRatings: Gen[ResolvedRatings] = for {
     imdb       <- Gen.option(Gen.choose(0.0, 10.0))

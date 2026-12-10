@@ -134,7 +134,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     val map   = counters(first)
     // retired: no stored film holds the id any more, the map keeps it for good
     val again = plan(obcy, r, stored = Nil, counters = map)
-    again.films.map(_.id).filter(id => map.counterOf(id.value).isDefined) shouldBe empty
+    again.films.map(_.id).filter(id => map.counterOf(FilmId(id.value)).isDefined) shouldBe empty
     val store = new InMemoryFilmIdCounterStore
     store.insert(map.entries) shouldBe map.size
     store.insert(again.counterAdditions) shouldBe again.counterAdditions.size
@@ -182,7 +182,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     p.films.head.record.imdbRating shouldBe Some(7.1)
     p.films.head.record.data.keySet should contain(Tmdb)
     p.regroupings shouldBe Regroupings(0, 0, 0, 0, 0)
-    p.counterAdditions shouldBe Seq(FilmIdCounter("lalka|2026", 1))
+    p.counterAdditions shouldBe Seq(FilmIdCounter(FilmId("lalka|2026"), 1))
   }
 
   it should "lose the old film's ratings and details when the resolver names another film" in {
@@ -324,7 +324,7 @@ class IdentityProjectionPlanSpec extends AnyFlatSpec with Matchers {
     val newer = StoredMovieRecord("Lalka 2D PL", None, MovieRecord(tmdbAttempt = Some(models.TmdbAttempt.Legacy),
       data = Map(slotOf(lalka(1)), slotOf(lalka(2)))),
       FilmId("f-newer"), Some("lalka2dpl|"))
-    val map = FilmIdCounters.of(Seq(FilmIdCounter("f-older", 1), FilmIdCounter("f-newer", 2))).toOption.get
+    val map = FilmIdCounters.of(Seq(FilmIdCounter(FilmId("f-older"), 1), FilmIdCounter(FilmId("f-newer"), 2))).toOption.get
     val p = plan(lalka, resolution(decision(Some(1), lalka*)), Seq(newer, older), map)
     p.films.map(_.id) shouldBe Seq(FilmId("f-older"))
     p.retired shouldBe Seq(FilmId("f-newer"))

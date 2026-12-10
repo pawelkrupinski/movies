@@ -35,7 +35,7 @@ sealed trait ListingKey {
 
 object ListingKey {
 
-  final case class Native(venue: String, nativeId: String, rawTitle: String) extends ListingKey
+  final case class Native(venue: String, page: String, rawTitle: String) extends ListingKey
 
   final case class Published(venue: String, rawTitle: String, year: Option[Int], directors: Seq[String]) extends ListingKey
 
@@ -119,7 +119,7 @@ object ListingKey {
       }
     }
     private def natives(a: Native, b: Native): Int = {
-      val byPage = a.nativeId.compareTo(b.nativeId)
+      val byPage = a.page.compareTo(b.page)
       if (byPage != 0) byPage else a.rawTitle.compareTo(b.rawTitle)
     }
     private def publisheds(a: Published, b: Published): Int = {

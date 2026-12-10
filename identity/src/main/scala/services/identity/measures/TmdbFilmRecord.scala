@@ -100,7 +100,7 @@ object TmdbFilmRecord {
   /** TMDB's `genres` of the film, off the first answer stating them, as [[Film.genreBits]]; 0 when none does. */
   def genreBits(answers: Seq[JsValue]): Int =
     unwrapped(answers).flatMap(d => (d \ "genres").asOpt[Seq[JsValue]]).find(_.nonEmpty)
-      .fold(0)(genres => Film.genreBitsOf(genres.flatMap(g => (g \ "id").asOpt[Int])))
+      .fold(0)(genres => Film.genreBitsOf(genres.flatMap(g => (g \ "id").asOpt[Int].map(TmdbGenreId(_)))))
 
   /** How many of a film's cast count as its top-billed: as many as the offline measure read (2026-10-06). */
   val TopBilled = 10

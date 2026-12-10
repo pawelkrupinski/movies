@@ -77,11 +77,11 @@ final class InMemorySlotRows[A](stored: (FilmId, String, A) => A) {
 
   /** Every row's composite `_id` with the instant it last changed — what both fakes answer
    *  [[SlotKeyedRows.rowIdsChecked]] and [[SlotKeyedRows.rowWrittenAtChecked]] from. */
-  def writtenAt(): Map[String, Instant] =
+  def writtenAt(): Map[SideRowId, Instant] =
     byFilm.asScala.flatMap { case (filmId, film) => film.stamps.map { case (k, at) => SlotKeyed.idOf(filmId, k) -> at } }.toMap
 
   /** Drop the rows with exactly these composite `_id`s; returns how many existed. */
-  def deleteRows(ids: Set[String]): Long = {
+  def deleteRows(ids: Set[SideRowId]): Long = {
     val present = ids.filter(writtenAt().contains)
     present.foreach(id => delete(SlotKeyed.filmIdOf(id), SlotKeyed.slotKeyOf(id)))
     present.size.toLong
@@ -121,11 +121,11 @@ trait InMemorySlotKeyedRows[A] extends SlotKeyedRows {
 
   def filmIdsChecked(): tools.ReadOutcome[Set[FilmId]] = tools.ReadOutcome.Answered(rows.all().keySet)
 
-  def rowIdsChecked(): tools.ReadOutcome[Set[String]] = tools.ReadOutcome.Answered(rows.writtenAt().keySet)
+  def rowIdsChecked(): tools.ReadOutcome[Set[SideRowId]] = tools.ReadOutcome.Answered(rows.writtenAt().keySet)
 
-  def rowWrittenAtChecked(): tools.ReadOutcome[Map[String, Instant]] = tools.ReadOutcome.Answered(rows.writtenAt())
+  def rowWrittenAtChecked(): tools.ReadOutcome[Map[SideRowId, Instant]] = tools.ReadOutcome.Answered(rows.writtenAt())
 
-  def deleteRows(ids: Set[String]): Long = rows.deleteRows(ids)
+  def deleteRows(ids: Set[SideRowId]): Long = rows.deleteRows(ids)
 
   def deleteFilms(filmIds: Set[FilmId]): Long = rows.deleteFilms(filmIds)
 

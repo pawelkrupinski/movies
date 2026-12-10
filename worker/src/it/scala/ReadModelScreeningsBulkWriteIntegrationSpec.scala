@@ -2,7 +2,7 @@ package integration
 
 import tools.SpecTimeouts
 
-import models.CityScreening
+import models.{CityScreening, CitySlug, ScreeningId}
 import org.mongodb.scala.SingleObservableFuture
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -21,13 +21,13 @@ class ReadModelScreeningsBulkWriteIntegrationSpec extends AnyFlatSpec with Match
     val db = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "readmodel-bulk-screenings"))
     val rm = new MongoReadModelRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
     def screening(i: Int, cinema: String) =
-      CityScreening(_id = s"film|venue-$i", filmId = models.CardId("film"), city = "poznan", cinema = cinema, filmUrl = None, showtimes = Nil)
+      CityScreening(_id = ScreeningId(s"film|venue-$i"), filmId = models.CardId("film"), city = CitySlug("poznan"), cinema = cinema, filmUrl = None, showtimes = Nil)
     try {
       rm.upsertScreenings((1 to 3).map(screening(_, "Before")))
       commands.clear()
       rm.upsertScreenings((1 to 40).map(screening(_, "After")))
       commands.asScala.count(_ == "update") shouldBe 1
-      rm.findAllScreenings().map(s => s._id -> s.cinema).toMap shouldBe (1 to 40).map(i => s"film|venue-$i" -> "After").toMap
+      rm.findAllScreenings().map(s => s._id.value -> s.cinema).toMap shouldBe (1 to 40).map(i => s"film|venue-$i" -> "After").toMap
     } finally { rm.close(); Await.result(db.drop().toFuture(), SpecTimeouts.Io); client.close() }
   }
 }

@@ -1,5 +1,6 @@
 package integration
 
+import services.movies.SideRowId
 import java.time.{Duration, Instant, LocalDateTime}
 
 import models.{KinoMuranow, MovieRecord, Multikino, Showtime, Source, SourceData, TmdbId}
@@ -34,7 +35,7 @@ class WriteStampedOnceIntegrationSpec extends AnyFlatSpec with Matchers with Bef
 
   private def screened = SourceData(title = Some(title), showtimes = Seq(Showtime(when, None)))
 
-  private def rowStamps: Seq[(String, Instant)] =
+  private def rowStamps: Seq[(SideRowId, Instant)] =
     screenings.rowWrittenAtChecked().required.toSeq ++ slots.rowWrittenAtChecked().required.toSeq
 
   "MovieRepository.upsert" should "stamp every side row of one write with one instant" in {

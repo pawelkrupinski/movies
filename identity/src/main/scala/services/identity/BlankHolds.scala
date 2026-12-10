@@ -27,7 +27,7 @@ object BlankHolds {
 
   /** [[held]] over the store: each listing's stored film (`previousAt`) read as [[shownOn]] its record (`stored`, by id). */
   def heldOverStore(decisions: Seq[ResolverDecision], unsettled: ResolverDecision => Boolean,
-                    previousAt: ListingKey => Option[StoredFilmRef], stored: String => Option[models.StoredMovieRecord]): Seq[ResolverDecision] =
+                    previousAt: ListingKey => Option[StoredFilmRef], stored: models.FilmId => Option[models.StoredMovieRecord]): Seq[ResolverDecision] =
     held(decisions, unsettled, previousAt(_).flatMap(ref => shownOn(ref.tmdbId, stored(ref.id).map(_.record))))
 
   /** `decisions` with each take of no film that `unsettled` holds split by the film `shown` its listings on: those on a

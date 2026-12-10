@@ -256,7 +256,7 @@ class ReviewPageSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll wi
       page.evalString(s"$kafka.querySelector('.listing dl.facts').textContent") should (include ("Year2025") and include ("Runtime127 min") and
         include ("Catalogue idsbilety24=165208") and include ("Screenings1 · 2026-10-10 18:00"))
       page.evalString(s"$kafka.querySelector('.syn').textContent") shouldBe "Biografia Kafki."
-      page.evalString(s"$kafka.querySelector('.listing .meta a').getAttribute('href')") shouldBe ReviewFixtures.Held.nativeId
+      page.evalString(s"$kafka.querySelector('.listing .meta a').getAttribute('href')") shouldBe ReviewFixtures.Held.page
       // the film the model leaned to, with Right / Wrong; the rest of its candidates below, each with "This film"
       page.evalString(s"$kafka.querySelector('.lead .t b').textContent") shouldBe "Franz"
       page.evalString(s"$kafka.querySelector('.lead .pct').textContent") shouldBe "86.4%"

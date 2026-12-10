@@ -2,7 +2,7 @@ package services.identity
 
 import models.TmdbId
 import services.identity.measures.{CastEvidence, EvidenceNode, IdentityMeasures, Scored, StageSeasonRecords, YearRuntimeMeasures}
-import services.identity.vocabulary.ResolverEdge
+import services.identity.vocabulary.{NodeId, ResolverEdge}
 
 /** Does a listing's OWN evidence corroborate the film its cluster took — at least one fact independent of the title and
  *  of the search that found the film? A bare title with nothing else takes whichever namesake TMDB ranks first or the
@@ -181,8 +181,8 @@ private[identity] object Corroboration {
 
   /** The nodes the film is vouched for: those corroborating it, those sharing a title with one undisputed, and those a
    *  [[Vouching]] must-link reaches from them — through a disputed node only by a catalogue id. */
-  private def vouchedNodes(cluster: Seq[EvidenceNode], own: Map[EvidenceNode, Seq[String]], disputed: Map[String, String],
-                           edges: Seq[ResolverEdge]): scala.collection.Set[String] = {
+  private def vouchedNodes(cluster: Seq[EvidenceNode], own: Map[EvidenceNode, Seq[String]], disputed: Map[NodeId, String],
+                           edges: Seq[ResolverEdge]): scala.collection.Set[NodeId] = {
     val ids    = cluster.map(_.id).toSet
     val joined = edges.filter(edge => edge.must && Vouching(edge.reason) && ids(edge.a) && ids(edge.b))
       .flatMap(edge => Seq(edge.a -> (edge.b, edge.reason), edge.b -> (edge.a, edge.reason))).groupMap(_._1)(_._2)

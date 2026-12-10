@@ -49,13 +49,13 @@ class TitleNormalizer(val rules: TitleRuleSet, memoEntries: Long = TitleRuleSet.
   private val tidied       = tools.BoundedCache.ofSize(memoEntries).build[String, String]()
   private val factsPeeled  = tools.BoundedCache.ofSize(memoEntries).build[String, TitleFacts.Peeled]()
   private val formatPeeled = tools.BoundedCache.ofSize(memoEntries).build[String, FormatTags.Peeled]()
-  private val ruleKeys     = new ConcurrentHashMap[String, String]()
+  private val ruleKeys     = new ConcurrentHashMap[String, TitleRuleKey]()
 
   /** Apply a cinema's per-cinema cleanup rules to a raw scraped title, after the
    *  shared tidy-up every scraped title needs (see [[TitleText.tidy]]) and the facts the country's venues bill in a
    *  title taken off it ([[TitleFacts]], [[titleFacts]]). */
-  def cinemaClean(cinemaId: String, raw: String): String =
-    seen("cinemaClean", Array(cinemaId, raw))(rules.perCinema(cinemaId, peeledFacts(raw).title))
+  def cinemaClean(cinemaId: TitleRuleKey, raw: String): String =
+    seen("cinemaClean", Array(cinemaId.value, raw))(rules.perCinema(cinemaId, peeledFacts(raw).title))
 
   /** `raw` tidied ([[TitleText.tidy]]) and its billed facts taken off ([[TitleFacts]]): the title before the venue's rules —
    *  what the identity model reads a listing's title as. */

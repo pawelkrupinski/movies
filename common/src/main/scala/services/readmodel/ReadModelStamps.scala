@@ -1,5 +1,6 @@
 package services.readmodel
 
+import models.CitySlug
 import java.util.concurrent.ConcurrentHashMap
 
 import scala.jdk.CollectionConverters.*
@@ -7,7 +8,7 @@ import scala.jdk.CollectionConverters.*
 /** [[WebReadModel]]'s change stamps: the model-wide `lastModified`, and each city's conditional-GET
  *  validator under it, each moving only when what it covers changes. `formerSlugs` names the slugs
  *  a city used to answer at, whose rows it still serves. */
-private[readmodel] final class ReadModelStamps(clock: java.time.Clock, formerSlugs: String => Seq[String], opened: java.time.Instant) {
+private[readmodel] final class ReadModelStamps(clock: java.time.Clock, formerSlugs: CitySlug => Seq[CitySlug], opened: java.time.Instant) {
   // ATOMIC, NOT @volatile. Advancing a stamp is a read-modify-write, and the two
   // change streams deliver on different threads (the backstop scheduler and
   // /rehydrate touch the model too). @volatile would publish the write but not
@@ -35,7 +36,7 @@ private[readmodel] final class ReadModelStamps(clock: java.time.Clock, formerSlu
   //
   // Stamps are only ever allowed to run FAST, never slow: an over-eager bump
   // costs one revalidation, a missed one serves stale showtimes behind a 304.
-  private val cityStamps = new ConcurrentHashMap[String, java.time.Instant]()
+  private val cityStamps = new ConcurrentHashMap[CitySlug, java.time.Instant]()
 
   // The floor under every city's stamp: changes no per-city bump can scope.
   //
@@ -55,7 +56,7 @@ private[readmodel] final class ReadModelStamps(clock: java.time.Clock, formerSlu
    *  only then drops them, so a stamp found gone means the floor already covers it. Read floor
    *  first, a request racing the reload took the floor from before it and the stamp from after,
    *  and answered a validator older than one already handed out. */
-  def lastModifiedFor(citySlug: String): java.time.Instant = {
+  def lastModifiedFor(citySlug: CitySlug): java.time.Instant = {
     val stamps = (citySlug +: formerSlugs(citySlug)).flatMap(slug => Option(cityStamps.get(slug)))
     stamps.foldLeft(_globalFloor.get())(laterOf)
   }
@@ -70,7 +71,7 @@ private[readmodel] final class ReadModelStamps(clock: java.time.Clock, formerSlu
   /** Bump one city's validator (and the model-wide stamp with it): past its own stamp AND
    *  the floor, so `lastModifiedFor` moves even when the clock reads no later than the floor
    *  a reload just advanced (a stamp under the floor is no move at all). */
-  def touchCity(citySlug: String): Unit = {
+  def touchCity(citySlug: CitySlug): Unit = {
     touch()
     cityStamps.compute(citySlug, (_, previous) => {
       val floor = _globalFloor.get()
@@ -81,7 +82,7 @@ private[readmodel] final class ReadModelStamps(clock: java.time.Clock, formerSlu
 
   /** A deleted row left the cities that held it: bump exactly those. A delete of a row no city held still moves the
    *  model-wide stamp, as it always did; no city's bytes changed, so no city stamp does. */
-  def touchRemoved(cities: Seq[String]): Unit = if (cities.isEmpty) touch() else cities.foreach(touchCity)
+  def touchRemoved(cities: Seq[CitySlug]): Unit = if (cities.isEmpty) touch() else cities.foreach(touchCity)
 
   /** Bump the floor, and with it every city. */
   def touchEveryCity(): Unit = {

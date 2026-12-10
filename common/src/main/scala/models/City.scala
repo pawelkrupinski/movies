@@ -12,7 +12,7 @@ import java.util.Locale
  * a URL path prefix `/{slug}/`. See `MovieControllerService` for the scoping.
  */
 sealed abstract class City(
-  val slug:   String,
+  val slug:   CitySlug,
   val labels: CityLabels,
   val lat:    Double,
   val lon:    Double,
@@ -124,7 +124,7 @@ sealed abstract class City(
 // Shadowing is deliberate: the 41 cities pass `slug = ..., lat = ...` by name (read by build_pages.py), so the parameters keep City's names
 @annotation.nowarn("msg=shadows field")
 abstract class MajorPolishCity private[models] (slug: String, labels: CityLabels, lat: Double, lon: Double)
-  extends City(slug, labels, lat, lon, TimeZones.Poland) {
+  extends City(CitySlug(slug), labels, lat, lon, TimeZones.Poland) {
   val cinemas: Seq[Cinema] = PolishPages.majorCinemas(slug)
 }
 
@@ -138,7 +138,7 @@ abstract class MajorPolishCity private[models] (slug: String, labels: CityLabels
  *  places that would use one speak of "kin w Turku i okolicach" instead (see
  *  [[genitivePluralLabel]] and `FilterDescription`). */
 final class PolishPage private[models] (row: PolishPages.Row)
-  extends City(row.slug, CityLabels(row.nominative, genitivePlural = "", row.locative), row.lat, row.lon,
+  extends City(CitySlug(row.slug), CityLabels(row.nominative, genitivePlural = "", row.locative), row.lat, row.lon,
                TimeZones.Poland) {
   // Its content's hash, as a `case object` city's is (its name's): Object's identity hash differs between JVMs, and
   // so would every hash-keyed collection of pages' iteration order (`SourceHashDeterminismSpec`).
@@ -171,7 +171,7 @@ final class PolishPage private[models] (row: PolishPages.Row)
  *  `case object` cities. Every page except [[London]], which keeps its compass
  *  areas. */
 final class UkPage private[models] (row: UkPages.Row)
-  extends City(row.slug, UkPage.labels(row), row.lat, row.lon, TimeZones.UnitedKingdom) {
+  extends City(CitySlug(row.slug), UkPage.labels(row), row.lat, row.lon, TimeZones.UnitedKingdom) {
   // Its content's hash, as a `case object` city's is (its name's): Object's identity hash differs between JVMs, and
   // so would every hash-keyed collection of pages' iteration order (`SourceHashDeterminismSpec`).
   override def hashCode: Int = slug.hashCode
@@ -196,7 +196,7 @@ private[models] object UkPage {
  *  it (Croydon, Romford, Kingston) is London (`data/uk/scripts/geocode_towns.py`).
  *  Hand-declared rather than a [[UkPage]] for the one thing no other UK page has,
  *  its compass areas. */
-case object London extends City("london", CityLabels.undeclined("London"),
+case object London extends City(CitySlug("london"), CityLabels.undeclined("London"),
                                 UkPages.london.lat, UkPages.london.lon, TimeZones.UnitedKingdom) {
   val cinemas: Seq[Cinema] = UkPages.london.cinemas
   override val areas: Seq[CinemaAreaGroup] = LondonAreas.groups
@@ -214,7 +214,7 @@ case object London extends City("london", CityLabels.undeclined("London"),
  *  declines a place name, so all three label slots carry the page's name — "<town> <suffix>" for
  *  a cluster ([[RosterStyle]]). The zone is the place's: the US spans six and Spain two. */
 final class RosterPage private[models] (pageSlug: String, place: RosterPlace, style: RosterStyle)
-  extends City(pageSlug, RosterPage.labels(place, style), place.lat, place.lon, place.zoneId) {
+  extends City(CitySlug(pageSlug), RosterPage.labels(place, style), place.lat, place.lon, place.zoneId) {
   // Its content's hash, as a `case object` city's is (its name's): Object's identity hash differs between JVMs, and
   // so would every hash-keyed collection of pages' iteration order (`SourceHashDeterminismSpec`).
   override def hashCode: Int = slug.hashCode

@@ -64,7 +64,7 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
     // and every suite stayed green. Pinned here so the next reshuffle says so.
     val us = Catalog.json.split("\\{").find(_.contains(""""code":"us"""")).getOrElse(fail("no us entry"))
     us should include(""""timezone":"America/New_York"""")   // New York, 67 venues
-    Country.UnitedStates.cities.maxBy(c => (c.cinemas.size, c.slug)).slug shouldBe "new-york"
+    Country.UnitedStates.cities.maxBy(c => (c.cinemas.size, c.slug)).slug shouldBe CitySlug("new-york")
     // …and a single-zone country is unaffected by which city is biggest.
     Catalog.json should include(""""code":"pl"""")
     Catalog.json should include(""""timezone":"Europe/Warsaw"""")
@@ -124,15 +124,15 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
     otherSlugs("us", "potsdam") should contain ("potsdam-new-york")
     // The UK's retired Kent county: a US page now, but the UK's `kent` to the builds
     // that saved it (the US page is `kent-washington` to them), so both lists carry it.
-    val kentPage = Country.UnitedKingdom.redirectFor("kent").getOrElse(fail("kent is not a UK slug"))
-    formerSlugs("uk", kentPage) should contain ("kent")
-    otherSlugs("uk", kentPage) should contain ("kent")
+    val kentPage = Country.UnitedKingdom.redirectFor(CitySlug("kent")).getOrElse(fail("kent is not a UK slug"))
+    formerSlugs("uk", kentPage.value) should contain ("kent")
+    otherSlugs("uk", kentPage.value) should contain ("kent")
     // A town a page covers, and the page's qualified slug: the aliases the web 301s.
-    val ilkleyPage = Country.UnitedKingdom.redirectFor("ilkley").getOrElse(fail("ilkley is not a UK alias"))
-    otherSlugs("uk", ilkleyPage) should contain ("ilkley")
+    val ilkleyPage = Country.UnitedKingdom.redirectFor(CitySlug("ilkley")).getOrElse(fail("ilkley is not a UK alias"))
+    otherSlugs("uk", ilkleyPage.value) should contain ("ilkley")
     // Every slug a country answers to besides its pages is on exactly one of its pages.
     Country.switchable.foreach { c =>
-      val onWire = c.cities.flatMap(city => otherSlugs(c.code, city.slug))
+      val onWire = c.cities.flatMap(city => otherSlugs(c.code, city.slug.value))
       onWire.sorted shouldBe (c.renamedSlugs.keySet ++ c.slugAliases.keySet).toSeq.sorted
     }
   }
@@ -250,7 +250,7 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
     qualified.size shouldBe 45
     qualified.foreach { c =>
       val country = Country.byCode(c.country).getOrElse(fail(c.country))
-      withClue(s"${c.country}/${c.slug}")(country.resolve(c.slug).map(_.slug) shouldBe Some(c.pageSlug))
+      withClue(s"${c.country}/${c.slug}")(country.resolve(CitySlug(c.slug)).map(_.slug) shouldBe Some(c.pageSlug))
     }
     qualified.map(c => c.country -> c.pageSlug).sorted shouldBe
       InstalledBuildSlugs.displaced.map { case (country, city) => country.code -> city.slug }.sorted
@@ -275,7 +275,7 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
   // catalog they could not parse, the build none the wiser.
   "A city row" should "carry a name with a quote or a backslash in it as that name" in {
     val name = "The \"Odeon\" \\ Luxe"
-    val row  = Catalog.cityRow(Catalog.CityRow("a", "a", name, 51.5, -0.12, "uk", Some("Eng\"land"), None, Seq("x\"y"), None, Nil, Nil))
+    val row  = Catalog.cityRow(Catalog.CityRow(CitySlug("a"), CitySlug("a"), name, 51.5, -0.12, "uk", Some("Eng\"land"), None, Seq("x\"y"), None, Nil, Nil))
     val read = Json.parse(Json.stringify(row))
     ((read \ "name").as[String], (read \ "region").as[String], (read \ "aliases").as[Seq[String]]) shouldBe
       ((name, "Eng\"land", Seq("x\"y")))
@@ -286,7 +286,7 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
   // every spelling, so the app reads the link's spelling as its id.
   it should "carry every spelling of each master genre under its id, the display names first" in {
     val genres = (Json.parse(Catalog.json) \ "genres").as[Map[String, Seq[String]]]
-    genres.keySet shouldBe models.GenreNames.All.map(_.id).toSet
+    genres.keySet shouldBe models.GenreNames.All.map(_.id.value).toSet
     genres("adventure").take(4) shouldBe Seq("Przygodowy", "Adventure", "Abenteuer", "Aventura")
     genres("adventure") should contain ("przygoda")
     genres("tvmovie") should contain allOf ("Film TV", "TV Movie", "film telewizyjny", "fernsehfilm")

@@ -5,7 +5,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 import scala.jdk.CollectionConverters.*
 
-import models.{Cinema, City, Country}
+import models.{Cinema, City, CitySlug, Country}
 import play.api.libs.json.{Json, Reads}
 import services.cinemas.common.ListingPages
 import tools.{BoundedParallel, HttpFetch, HttpRead}
@@ -38,17 +38,17 @@ class FilmwebCinemaIdResolver(http: HttpFetch) {
   /** Resolve every modelled Polish cinema (optionally scoped to a set of city
    *  slugs). A town list or town listing that fails to fetch leaves its cinemas
    *  UNMATCHED rather than failing the whole resolution. */
-  def resolveAll(cityFilter: Set[String] = Set.empty): Seq[Resolution] =
+  def resolveAll(cityFilter: Set[CitySlug] = Set.empty): Seq[Resolution] =
     resolveOver(ListingPages.readOptional("filmweb-towns")(readTowns()).getOrElse(Nil), cityFilter)
 
   /** [[resolveAll]], but THROWING when Filmweb's town list cannot be read: without it every cinema bar the overrides
    *  reads unmatched, which a caller keeping the answer (the worker's fallbacks) must not take for Filmweb's. A town
    *  listing that fails still leaves only its own cinemas unmatched. */
-  def resolveAllOrThrow(cityFilter: Set[String] = Set.empty): Seq[Resolution] = resolveOver(readTowns(), cityFilter)
+  def resolveAllOrThrow(cityFilter: Set[CitySlug] = Set.empty): Seq[Resolution] = resolveOver(readTowns(), cityFilter)
 
   private def readTowns(): Seq[FilmwebTown] = parseTowns(HttpRead.page(http, TownsUrl))
 
-  private def resolveOver(towns: Seq[FilmwebTown], cityFilter: Set[String]): Seq[Resolution] = {
+  private def resolveOver(towns: Seq[FilmwebTown], cityFilter: Set[CitySlug]): Seq[Resolution] = {
     val cinemas  = venueTowns(cityFilter)
     val townIds  = towns.groupMap(_.name)(_.id)
     val listings = new ConcurrentHashMap[FilmwebTownId, Seq[FilmwebCinema]]()
@@ -59,7 +59,7 @@ class FilmwebCinemaIdResolver(http: HttpFetch) {
   }
 
   /** Every modelled Polish cinema (in the cities `cityFilter` names, every city when empty) with the towns it sits in. */
-  private def venueTowns(cityFilter: Set[String]): Seq[(Cinema, Seq[String])] =
+  private def venueTowns(cityFilter: Set[CitySlug]): Seq[(Cinema, Seq[String])] =
     City.all
       .filter(c => c.country == Country.Poland && (cityFilter.isEmpty || cityFilter(c.slug)))
       .flatMap(city => city.cinemas.map(cinema => cinema -> city.townsOf(cinema)))

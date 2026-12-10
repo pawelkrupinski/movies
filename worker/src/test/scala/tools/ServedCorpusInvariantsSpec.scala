@@ -35,7 +35,7 @@ class ServedCorpusInvariantsSpec extends AnyFlatSpec with Matchers {
       rottenTomatoes = None, rottenTomatoesUrl = "", filmweb = None, filmwebUrl = ""), weightedRating = 0.0)
 
   private def screening(filmId: String, cinema: Cinema, at: LocalDateTime*): CityScreening =
-    CityScreening(s"$filmId|poznan|${cinema.displayName}", CardId(filmId), "poznan", cinema.displayName, None,
+    CityScreening(ScreeningId(s"$filmId|poznan|${cinema.displayName}"), CardId(filmId), CitySlug("poznan"), cinema.displayName, None,
       at.map(Showtime(_, bookingUrl = None)))
 
   // Two films at one multiplex, both at 19:00 — the shape a set of (cinema, start) pairs cannot tell apart.

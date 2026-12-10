@@ -6,7 +6,7 @@ import scala.collection.mutable
 import models.{ListingKey, TmdbId}
 import services.identity.measures.{BannerHouses, Candidate, Evidence, EvidenceNode, Film, IdentityMeasures, Listing, MeasuredListing, StageRelays}
 import services.identity.vocabulary.MultiMaps.*
-import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, FamilyClosure, Hit, PinConstraints, Question, TitleDecorations}
+import services.identity.vocabulary.{Answer, AnswersChanged, CandidateQuery, FamilyClosure, Hit, NodeId, PinConstraints, Question, TitleDecorations}
 import services.titles.TitleForms
 
 /**
@@ -32,7 +32,7 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
   private final class Members(val key: NodeKey) { val held = mutable.TreeMap.empty[Listing, Listing] }
 
   private final class Node(val node: EvidenceNode, val queries: Seq[CandidateQuery], val reached: TmdbId.Ascending) {
-    def id: String        = node.id
+    def id: NodeId        = node.id
     val titleKey: String  = CorpusContext.titleOf(node)
     val whole: String     = normalizer.sanitize(node.evidence.cleanTitle)
     val pieces: Set[String] = CorpusContext.piecesOf(node, normalizer.sanitize)
@@ -71,11 +71,11 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
   private val byBanner     = mutable.HashMap.empty[String, Map[NodeKey, Seq[StageRelays.Billing]]]
   private val houseOf      = mutable.HashMap.empty[String, String]
   private val rankingOf    = mutable.HashMap.empty[String, Seq[BannerHouses.Contender]]
-  private val groups       = mutable.HashMap.empty[String, mutable.TreeMap[String, Seq[(String, MeasuredListing)]]]
+  private val groups       = mutable.HashMap.empty[String, mutable.TreeMap[NodeId, Seq[(String, MeasuredListing)]]]
   private val wholes       = mutable.HashMap.empty[String, Int]
   // per title piece, the whole titles carrying it, with how many nodes carry each (`segmentSpread`)
   private val spreads      = mutable.HashMap.empty[String, mutable.HashMap[String, Int]]
-  private val reachedByKey = mutable.HashMap.empty[String, mutable.TreeMap[String, Set[TmdbId]]]
+  private val reachedByKey = mutable.HashMap.empty[String, mutable.TreeMap[NodeId, Set[TmdbId]]]
 
   // ── CorpusContext ───────────────────────────────────────────────────────────────────────────
   // The records are kept LEAN: every reader — a region's resolve, the billings, the venue titles —
@@ -90,14 +90,14 @@ private[identity] final class LiveCorpus(normalizer: TitleForms, pins: PinConstr
   // regions are handed to their pool. A view built twice by two regions at once is built alike: a function of those maps.
   private val housesView  = new java.util.concurrent.atomic.AtomicReference[Option[BannerHouses]](None)
   private val groupView   = new java.util.concurrent.ConcurrentHashMap[String, Seq[(String, MeasuredListing)]]
-  private val reachedView = new java.util.concurrent.ConcurrentHashMap[String, Seq[(String, Set[TmdbId])]]
+  private val reachedView = new java.util.concurrent.ConcurrentHashMap[String, Seq[(NodeId, Set[TmdbId])]]
   def houses: BannerHouses = housesView.get.getOrElse { val built = BannerHouses(houseOf.toMap); housesView.set(Some(built)); built }
   def houseRanking: Map[String, Seq[BannerHouses.Contender]] = rankingOf.toMap
   def titleGroup(key: String): Seq[(String, MeasuredListing)] =
     groupView.computeIfAbsent(key, key => groups.get(key).fold(Seq.empty)(_.values.flatten.toSeq))
   def wholeTitle(sanitised: String): Boolean = wholes.contains(sanitised)
   def segmentSpread(sanitised: String): Int = spreads.get(sanitised).fold(0)(_.size)
-  def reachedBy(key: String): Seq[(String, Set[TmdbId])] = reachedView.computeIfAbsent(key, key => reachedByKey.get(key).fold(Seq.empty)(_.toSeq))
+  def reachedBy(key: String): Seq[(NodeId, Set[TmdbId])] = reachedView.computeIfAbsent(key, key => reachedByKey.get(key).fold(Seq.empty)(_.toSeq))
   def ranked(query: CandidateQuery): Option[Seq[TmdbId]] = named.get(query).flatten
   override def evidenceOf(listing: Listing): Option[Evidence] =
     listings.get(listing.key).flatMap(heads.get).collect { case (head, evidence) if head == listing.key => evidence }

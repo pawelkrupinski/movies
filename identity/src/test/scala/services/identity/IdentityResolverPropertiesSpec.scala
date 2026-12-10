@@ -153,7 +153,7 @@ class IdentityResolverPropertiesSpec extends AnyFlatSpec with Matchers {
       val keyOf = c.listings.map(l => l.sortKey -> l.key).toMap
       r.edges.filterNot(_.must).foreach { e =>
         withClue(s"seed $seed ${e.reason}: ") {
-          r.decisionOf(keyOf(e.a)).listings should not contain keyOf(e.b)
+          r.decisionOf(keyOf(e.a.value)).listings should not contain keyOf(e.b.value)
         }
       }
     }

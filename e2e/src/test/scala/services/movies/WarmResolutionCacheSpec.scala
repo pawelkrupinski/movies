@@ -1,6 +1,6 @@
 package services.movies
 
-import models.CardId
+import models.{CardId, CitySlug}
 
 import models.{FilmId, StoredMovieRecord}
 
@@ -41,7 +41,7 @@ class WarmResolutionCacheSpec extends AnyFlatSpec with Matchers with StopsItsWir
    *  budget, so the two runs may land concurrent resolutions in different orders; `corpus`
    *  and `readModel` compare films by key rather than id for exactly that reason. */
   private class CitySlice extends FixtureTestWiring(Fixture) {
-    override def scrapeCities: Set[String] = Set("poznan")
+    override def scrapeCities: Set[CitySlug] = Set(CitySlug("poznan"))
   }
 
   /** Production's cache, with an in-memory store where production keeps a Mongo collection.

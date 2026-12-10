@@ -1,7 +1,7 @@
 package integration
 
 import tools.SpecTimeouts
-import models.{CardId, CityScreening, ResolvedMovie, ResolvedRatings, Showtime}
+import models.{CardId, CityScreening, CitySlug, ResolvedMovie, ResolvedRatings, ScreeningId, Showtime}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import play.api.test.Helpers._
@@ -60,7 +60,7 @@ class PerPodCachesAcrossPodsIntegrationSpec extends AnyFlatSpec with Matchers wi
   private val ratings = ResolvedRatings(None, None, None, "", None, "", None, "")
   private val film    = ResolvedMovie(CardId("f-two-pods"), "Diuna", None, None, Nil, None, Some(2021), Nil, Nil, Nil, Nil, None, Nil, ratings, 0.0)
   private def screening(hour: Int) =
-    CityScreening(s"${film._id}|poznan|Kino Muza", film._id, "poznan", "Kino Muza", None,
+    CityScreening(ScreeningId(s"${film._id}|poznan|Kino Muza"), film._id, CitySlug("poznan"), "Kino Muza", None,
       Seq(Showtime(LocalDateTime.of(2026, 6, 2, hour, 0), None)))
 
   "every web pod's per-city validator" should "move, and serve the change, when the worker writes that city" in
@@ -72,16 +72,16 @@ class PerPodCachesAcrossPodsIntegrationSpec extends AnyFlatSpec with Matchers wi
       val pods = Seq(podA, podB).map(pod => TestReadModel.kept(new MongoReadModelRepository(Some(pod.database), stopwatch = _root_.tools.Stopwatch.System), clock = _root_.tools.SpecClock.Pinned))
       try {
         pods.foreach(_.start())
-        pods.foreach(pod => pod.screeningsForCity("poznan").flatMap(_.showtimes).map(_.dateTime.getHour) shouldBe Seq(18))
-        val before = pods.map(_.lastModifiedFor("poznan"))
+        pods.foreach(pod => pod.screeningsForCity(CitySlug("poznan")).flatMap(_.showtimes).map(_.dateTime.getHour) shouldBe Seq(18))
+        val before = pods.map(_.lastModifiedFor(CitySlug("poznan")))
 
         writer.upsertScreening(screening(21))
 
         pods.zip(before).zipWithIndex.foreach { case ((pod, validator), i) =>
           withClue(s"web pod ${i + 1}: ") {
             eventually({
-              pod.screeningsForCity("poznan").flatMap(_.showtimes).map(_.dateTime.getHour) shouldBe Seq(21)
-              pod.lastModifiedFor("poznan").isAfter(validator) shouldBe true
+              pod.screeningsForCity(CitySlug("poznan")).flatMap(_.showtimes).map(_.dateTime.getHour) shouldBe Seq(21)
+              pod.lastModifiedFor(CitySlug("poznan")).isAfter(validator) shouldBe true
             }, timeoutMs = StreamBoundMs, pollMs = 50)
           }
         }

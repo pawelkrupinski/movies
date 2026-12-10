@@ -3,7 +3,7 @@ package services.identity
 import scala.collection.mutable
 
 import services.identity.measures.{EvidenceNode, MultiFilmBill}
-import services.identity.vocabulary.PinConstraints
+import services.identity.vocabulary.{NodeId, PinConstraints}
 import services.titles.TitleForms
 
 /** How two nodes' TITLES relate: the keys a title blocks under, the delimited segments it carries,
@@ -15,11 +15,11 @@ private[identity] final class TitleLinks(normalizer: TitleForms, pins: PinConstr
   // compares them (`titleLinked`, the constraint edges), and every round of `Families.grow` keys them.
   private val sanitizedOf  = mutable.HashMap.empty[String, String]
   private val searchFormOf = mutable.HashMap.empty[String, String]
-  private val keysOf       = mutable.HashMap.empty[String, Set[String]]
+  private val keysOf       = mutable.HashMap.empty[NodeId, Set[String]]
   def sanitized(title: String): String  = sanitizedOf.getOrElseUpdate(title, normalizer.sanitize(title))
   def searchForm(title: String): String = searchFormOf.getOrElseUpdate(title, normalizer.searchQuery(title))
 
-  private val formsOf = mutable.HashMap.empty[String, TitleRelation.Forms]
+  private val formsOf = mutable.HashMap.empty[NodeId, TitleRelation.Forms]
   /** A node's title as [[TitleRelation]] reads it, once per resolve. */
   def forms(node: EvidenceNode): TitleRelation.Forms = formsOf.getOrElseUpdate(node.id, TitleRelation.of(node.evidence, sanitized, searchForm))
 

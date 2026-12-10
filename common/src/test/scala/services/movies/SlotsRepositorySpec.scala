@@ -186,7 +186,7 @@ class SlotsRepositorySpec extends AnyFlatSpec with Matchers {
   "the composite id" should "survive a filmId that itself contains the separator" in {
     val weird = s"film${SlotKeyed.IdSep}odd"
     SlotKeyed.filmIdOf(SlotKeyed.idOf(FilmId(weird), "slot")) shouldBe FilmId("film")   // documents the known limit
-    SlotKeyed.idOf(FilmId("f1"), "a") shouldBe s"f1${SlotKeyed.IdSep}a"
+    SlotKeyed.idOf(FilmId("f1"), "a") shouldBe SideRowId(s"f1${SlotKeyed.IdSep}a")
   }
 
   it should "split back into the film id and slot key it was built from" in {

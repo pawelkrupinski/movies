@@ -1,5 +1,6 @@
 package controllers
 
+import models.CitySlug
 import java.time.Clock
 import java.util.UUID
 
@@ -157,7 +158,7 @@ class SsoController(
   // which case the visitor lands directly on it instead of being asked again.
   private def ssoFinishLanding(request: RequestHeader): Result = {
     val pick = if (LandingController.picksCity(request)) LandingController.PickCityQuery else ""
-    val citySlug = request.getQueryString(LandingController.CityParam).filter(country.hasCity)
+    val citySlug = request.getQueryString(LandingController.CityParam).map(CitySlug(_)).filter(country.hasCity)
     Redirect(
       citySlug.map(s => s"${country.pathPrefix}/$s/").getOrElse(
         SsoController.switchTarget(request.getQueryString("next")).map(_ + "/")
@@ -256,9 +257,9 @@ object SsoController {
    *  rather than propagate.
    *
    *  Pure, so the validation can be asserted without a request. */
-  private[controllers] def validatedCitySlug(target: String, slug: Option[String]): Option[String] =
+  private[controllers] def validatedCitySlug(target: String, slug: Option[String]): Option[CitySlug] =
     for {
-      s       <- slug
+      s       <- slug.map(CitySlug(_))
       country <- models.Country.switchable.find(_.webUrl.contains(target))
       if country.hasCity(s)
     } yield s

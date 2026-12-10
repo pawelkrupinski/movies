@@ -1,6 +1,6 @@
 package services.sharecards
 
-import models.CardId
+import models.{CardId, CitySlug}
 
 import java.io.IOException
 import java.lang.management.ManagementFactory
@@ -281,8 +281,8 @@ final case class StoredFile(path: Path, name: String, kind: String, temp: Boolea
   def token: Option[String] = Option.when(!temp && kind != ShareCardStore.Kind.City && name.endsWith(".jpg"))(name.stripSuffix(".jpg"))
 
   /** The city slug a finished city card's name carries (`city-<slug>.jpg`). */
-  def citySlug: Option[String] =
-    Option.when(!temp && kind == ShareCardStore.Kind.City && name.endsWith(".jpg"))(name.stripPrefix(models.City.ShareImagePrefix).stripSuffix(".jpg"))
+  def citySlug: Option[CitySlug] =
+    Option.when(!temp && kind == ShareCardStore.Kind.City && name.endsWith(".jpg"))(CitySlug(name.stripPrefix(models.City.ShareImagePrefix).stripSuffix(".jpg")))
 }
 
 /** A new file refused by the directory's cap ([[ShareCardRoom]]): nothing written. */

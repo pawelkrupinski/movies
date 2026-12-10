@@ -1,5 +1,6 @@
 package services.identityprojection
 
+import services.identity.vocabulary.RuleId
 import io.prometheus.metrics.core.metrics.{Counter, Gauge, Histogram}
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import services.identity.Regroupings
@@ -203,8 +204,8 @@ final class IdentityProjectionGauges(countryCodes: Seq[String], registry: Promet
 
   /** Where a country's rule-firing count goes ([[services.identityprojection.RuleFiringCount]]): each rule's listings, and
    *  how many listings were counted. */
-  def ruleFirings(country: String): (Map[String, Int], Int) => Unit = { (fired, listings) =>
-    fired.foreach { case (rule, n) => ruleFires.labelValues(country, rule).inc(n.toDouble) }
+  def ruleFirings(country: String): (Map[RuleId, Int], Int) => Unit = { (fired, listings) =>
+    fired.foreach { case (rule, n) => ruleFires.labelValues(country, rule.value).inc(n.toDouble) }
     ruleCountedListings.labelValues(country).inc(listings.toDouble)
   }
 

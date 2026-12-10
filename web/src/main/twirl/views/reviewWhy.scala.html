@@ -18,7 +18,7 @@
             @if(r.neutral.nonEmpty){<ul>@for(c <- r.neutral){<li>@c.text</li>}</ul>}
           }
           @if(t.candidates.nonEmpty){<div class="s">candidates scored</div><ul>@for(c <- t.candidates){<li>@c</li>}</ul>}
-          @if(r.rulesApplied.nonEmpty){<div class="s">rules</div><ul>@for(rule <- r.rulesApplied){<li@if(rule.startsWith("veto")){ class="veto"}>@rule</li>}</ul>}
+          @if(r.rulesApplied.nonEmpty){<div class="s">rules</div><ul>@for(rule <- r.rulesApplied){<li@if(rule.value.startsWith("veto")){ class="veto"}>@rule</li>}</ul>}
           @if(t.refusals.nonEmpty) {
             <div class="s">refused by</div>
             <ul class="refusals">@for(f <- t.refusals){<li@if(r.isVeto(f)){ class="veto"}>@f.rule: @f.why@for(film <- f.film){ (tmdb:@film)}@if(f.detail.nonEmpty){ — @f.detail}</li>}</ul>

@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.{CardId, FilmId, ResolvedMovie}
+import models.{CardId, FilmId, ResolvedMovie, ScreeningId}
 import models.StoredMovieRecord
 import play.api.Logging
 import services.evidence.LatestTitleYear
@@ -105,9 +105,9 @@ class ReadModelProjector private[readmodel] (
     def project(partition: ReadModelProjection.Partition, trigger: ProjectTrigger)(using LatestTitleYear): Int = ReadModelProjector.this.project(partition, trigger)
     def projectRow(row: StoredMovieRecord, trigger: ProjectTrigger)(using LatestTitleYear): Int = ReadModelProjector.this.projectRow(row, trigger)
     def projectCards(partition: ReadModelProjection.Partition)(using LatestTitleYear): Int = ReadModelProjector.this.projectCards(partition)
-    def heal(id: models.FilmId, metadataHash: Int, absentCards: Seq[CardId], absentVenues: Seq[String])(using LatestTitleYear): HealOutcome =
+    def heal(id: models.FilmId, metadataHash: Int, absentCards: Seq[CardId], absentVenues: Seq[ScreeningId])(using LatestTitleYear): HealOutcome =
       ReadModelProjector.this.heal(id, metadataHash, absentCards, absentVenues)
-    def phantomsOf(rowId: FilmId, metadataHash: Int): Set[String] = memo.phantomsOf(rowId, metadataHash)
+    def phantomsOf(rowId: FilmId, metadataHash: Int): Set[ScreeningId] = memo.phantomsOf(rowId, metadataHash)
     def noteRowCards(rowId: FilmId, cards: Set[CardId]): Unit =
       if (!lastCardsByRow.contains(rowId)) lastCardsByRow.update(rowId, cards)
     def recordRowCards(rowId: FilmId, cards: Set[CardId]): Unit = lastCardsByRow.update(rowId, cards)
@@ -338,13 +338,13 @@ class ReadModelProjector private[readmodel] (
    *
    *  [[HealOutcome.NotProjected]] when nothing was projected -- the row is gone by the time it is read whole, or no
    *  longer ready; otherwise whether the absence was repaired. */
-  private def heal(id: models.FilmId, metadataHash: Int, absentCards: Seq[CardId], absentVenues: Seq[String])(using LatestTitleYear): HealOutcome = {
+  private def heal(id: models.FilmId, metadataHash: Int, absentCards: Seq[CardId], absentVenues: Seq[ScreeningId])(using LatestTitleYear): HealOutcome = {
     absentCards.foreach(cardStore.forget)
     absentVenues.foreach(cardStore.forgetScreening)
     movieRepository.findById(id).fold(HealOutcome.NotProjected) { whole =>
       projectRow(whole, ProjectTrigger.Heal)
       // Forgotten above, so remembered now only if this projection produced and wrote it.
-      val written  = (venue: String) => lastScreenings.holds(venue)
+      val written  = (venue: ScreeningId) => lastScreenings.holds(venue)
       val repaired = absentCards.count(lastMovie.contains) + absentVenues.count(written)
       val phantoms = absentVenues.filterNot(written).toSet
       if (phantoms.nonEmpty) healedClean.update(id, (metadataHash, memo.phantomsOf(id, metadataHash) ++ phantoms))

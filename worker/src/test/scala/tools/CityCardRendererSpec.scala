@@ -1,6 +1,6 @@
 package tools
 
-import models.{City, Country, London, Poznan}
+import models.{City, CitySlug, Country, London, Poznan}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -11,8 +11,8 @@ import javax.imageio.ImageIO
 
 class CityCardRendererSpec extends AnyFlatSpec with Matchers {
 
-  private val Madrid: City = Country.Spain.bySlug("madrid")
-  private val Berlin: City = Country.Germany.bySlug("berlin")
+  private val Madrid: City = Country.Spain.bySlug(CitySlug("madrid"))
+  private val Berlin: City = Country.Germany.bySlug(CitySlug("berlin"))
 
   private def solid(colour: Color): BufferedImage = {
     val p = new BufferedImage(210, 315, BufferedImage.TYPE_INT_RGB)

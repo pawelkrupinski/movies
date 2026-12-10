@@ -99,12 +99,12 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
     val store  = new InMemoryIdentityModelStore
     new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, store = store).batch(seen = corpus.listings)
     val some   = store.families().head
-    store.replace(Set.empty, Seq(some.copy(id = some.id + "-copy")))       // a crash between two writes
+    store.replace(Set.empty, Seq(some.copy(id = StoredFamilyId(some.id.value + "-copy"))))       // a crash between two writes
     val again  = new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, store = store)
     again.restore(corpus.listings)
     ResolutionSignature.of(again) shouldBe
       ResolutionSignature.of(IdentityResolver.resolveWith(corpus.listings, corpus.lookups, normalizer, calibration, IdentityResolver.Mutation.None))
-    store.families().map(_.id) should not contain (some.id + "-copy")
+    store.families().map(_.id) should not contain (some.id.value + "-copy")
   }
 
   it should "re-resolve every stored family when the rules it was decided under changed" in {
@@ -147,19 +147,19 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
 
   /** A model store and a trace store that remember every id a replace dropped. */
   private final class RecordingStores {
-    val familiesDropped = scala.collection.mutable.ListBuffer.empty[Set[String]]
-    val tracesDropped   = scala.collection.mutable.ListBuffer.empty[Set[String]]
+    val familiesDropped = scala.collection.mutable.ListBuffer.empty[Set[StoredFamilyId]]
+    val tracesDropped   = scala.collection.mutable.ListBuffer.empty[Set[StoredFamilyId]]
     private val keptFamilies = new InMemoryIdentityModelStore
     private val keptTraces   = new InMemoryIdentityTraceStore
     val families: IdentityModelStore = new IdentityModelStore {
       def families(): Seq[StoredFamily] = keptFamilies.families()
-      def replace(removed: Set[String], added: Seq[StoredFamily]): Unit = { familiesDropped += removed; keptFamilies.replace(removed, added) }
+      def replace(removed: Set[StoredFamilyId], added: Seq[StoredFamily]): Unit = { familiesDropped += removed; keptFamilies.replace(removed, added) }
       def rulesVersion: Option[String] = keptFamilies.rulesVersion
       def recordRulesVersion(version: String): Unit = keptFamilies.recordRulesVersion(version)
       def titleRules: Option[String] = keptFamilies.titleRules
       def recordTitleRules(record: String): Unit = keptFamilies.recordTitleRules(record)
     }
-    val traces: IdentityTraceStore = (removed: Set[String], added: Seq[FamilyTraces]) => {
+    val traces: IdentityTraceStore = (removed: Set[StoredFamilyId], added: Seq[FamilyTraces]) => {
       tracesDropped += removed; keptTraces.replace(removed, added)
     }
     def clear(): Unit = { familiesDropped.clear(); tracesDropped.clear() }

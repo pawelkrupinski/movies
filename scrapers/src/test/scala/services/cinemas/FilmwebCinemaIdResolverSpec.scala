@@ -115,14 +115,14 @@ class FilmwebCinemaIdResolverSpec extends AnyFlatSpec with Matchers with OptionV
     // fallback could not engage. jaroslaw.kinonabiegunach.pl stopped answering on
     // 2026-09-22 and the venue went dark for a week while Filmweb 2172 carried
     // its whole programme.
-    val byCinema = stubResolver.resolveAll(Set("jaroslaw")).map(r => r.cinema -> r).toMap
+    val byCinema = stubResolver.resolveAll(Set(CitySlug("jaroslaw"))).map(r => r.cinema -> r).toMap
 
     byCinema(KinoNaBiegunach).filmwebId.value shouldBe FilmwebCinemaId(2172)
     byCinema(KinoIkar).filmwebId.value        shouldBe FilmwebCinemaId(1707)
   }
 
   "resolveAll" should "resolve Poznań cinemas end-to-end through a fixture-backed fetch" in {
-    val byCinema = stubResolver.resolveAll(Set("poznan")).map(r => r.cinema -> r).toMap
+    val byCinema = stubResolver.resolveAll(Set(CitySlug("poznan"))).map(r => r.cinema -> r).toMap
 
     byCinema(KinoMuza).filmwebId.value  shouldBe FilmwebCinemaId(75)
     byCinema(Rialto).filmwebId.value    shouldBe FilmwebCinemaId(78)
@@ -138,9 +138,9 @@ class FilmwebCinemaIdResolverSpec extends AnyFlatSpec with Matchers with OptionV
     val townsDown = new FilmwebCinemaIdResolver(new GetOnlyHttpFetch {
       override def get(url: String): String = throw new java.io.IOException(s"connection reset: $url")
     })
-    a [java.io.IOException] should be thrownBy townsDown.resolveAllOrThrow(Set("poznan"))
-    townsDown.resolveAll(Set("poznan")).exists(_.source.isInstanceOf[FilmwebCinemaIdResolver.Fuzzy]) shouldBe false
-    stubResolver.resolveAllOrThrow(Set("poznan")) shouldBe stubResolver.resolveAll(Set("poznan"))
+    a [java.io.IOException] should be thrownBy townsDown.resolveAllOrThrow(Set(CitySlug("poznan")))
+    townsDown.resolveAll(Set(CitySlug("poznan"))).exists(_.source.isInstanceOf[FilmwebCinemaIdResolver.Fuzzy]) shouldBe false
+    stubResolver.resolveAllOrThrow(Set(CitySlug("poznan"))) shouldBe stubResolver.resolveAll(Set(CitySlug("poznan")))
   }
 
   private val resolver = new FilmwebCinemaIdResolver(NoNetworkFetch)

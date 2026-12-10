@@ -102,13 +102,13 @@ object FilmwebDiff {
    *  cities it is restricted to (none: all). */
   final case class Options(daysAhead: Option[Int] = Some(3), txt: String = "/temporary/filmweb-diff-output.txt",
                            csv: String = "/temporary/filmweb-diff-summary.csv", json: String = "/temporary/filmweb-diff-output.json",
-                           cities: Set[String] = Set.empty)
+                           cities: Set[CitySlug] = Set.empty)
 
   /** `[daysAhead | all] [out.txt] [out.csv] [out.json] [city-slug …]`, the paths classified by extension in any order — or
    *  why not. (A worker `main` tool: testkit's CommandLine is not on its classpath.) The old reading dropped whatever
    *  it could not classify: a mistyped city slug diffed every city, a days count that was no number diffed 3 days, and
    *  a path given first was taken for the days and lost. */
-  def parse(args: Seq[String], knownSlugs: Set[String]): Either[String, Options] = {
+  def parse(args: Seq[String], knownSlugs: Set[CitySlug]): Either[String, Options] = {
     val (days, rest) = args.headOption match {
       case Some("all")                                     => (None, args.drop(1))
       case Some(first) if first.toIntOption.exists(_ >= 0) => (first.toIntOption, args.drop(1))
@@ -119,14 +119,14 @@ object FilmwebDiff {
   }
 
   /** `o` with one more argument read into it: a report path, by its extension and each kind at most once, or a city. */
-  private def withArgument(o: Options, arg: String, knownSlugs: Set[String]): Either[String, Options] = {
+  private def withArgument(o: Options, arg: String, knownSlugs: Set[CitySlug]): Either[String, Options] = {
     def path(taken: Boolean, set: Options => Options, kind: String) =
       if (taken) Left(s"a second $kind report path: $arg") else Right(set(o))
     val defaults = Options()
     if (arg.endsWith(".txt"))       path(o.txt != defaults.txt, _.copy(txt = arg), "text")
     else if (arg.endsWith(".csv"))  path(o.csv != defaults.csv, _.copy(csv = arg), "CSV")
     else if (arg.endsWith(".json")) path(o.json != defaults.json, _.copy(json = arg), "JSON")
-    else if (knownSlugs(arg))       Right(o.copy(cities = o.cities + arg))
+    else if (knownSlugs(CitySlug(arg))) Right(o.copy(cities = o.cities + CitySlug(arg)))
     else Left(s"'$arg' is no report path (*.txt, *.csv, *.json), Polish city slug, or leading days count / `all`")
   }
 
@@ -287,7 +287,7 @@ object FilmwebDiff {
   /** Map a per-cinema [[CinemaDiff]] to the JSON renderer's input. */
   private def cinemaResult(d: CinemaDiff): FilmwebDiffJson.CinemaResult =
     FilmwebDiffJson.CinemaResult(
-      city        = City.forCinema(d.cinema).map(_.slug).getOrElse(""),
+      city        = City.forCinema(d.cinema).map(_.slug.value).getOrElse(""),
       cinema      = d.cinema.displayName,
       filmwebId   = d.filmwebId,
       resolvedVia = resolvedVia(d.source),
@@ -363,7 +363,7 @@ object FilmwebDiff {
   private def csvReport(today: LocalDate, diffs: Seq[CinemaDiff]): String = {
     val header = "date,city,cinema,ours,fw,shared,ours_only,fw_only,verdict"
     val rows = diffs.map { d =>
-      val city = City.forCinema(d.cinema).map(_.slug).getOrElse("")
+      val city = City.forCinema(d.cinema).map(_.slug.value).getOrElse("")
       List(today.toString, city, csvField(d.cinema.displayName),
         d.oursCount, d.fwCount, d.shared, d.oursOnly, d.fwOnly, verdictLabel(d.verdict))
         .mkString(",")

@@ -540,7 +540,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val world = new VenueWorld
     import world.*
     try {
-      ring.get.apply(FilmId(row("film|2024", venue)), () => acks.add("a")); ring.get.apply(FilmId(row("film|2024", venue)), () => acks.add("b"))
+      ring.get.apply(FilmId(row("film|2024", venue).value), () => acks.add("a")); ring.get.apply(FilmId(row("film|2024", venue).value), () => acks.add("b"))
       eventually(acks.size shouldBe 2)
       venueReads.get() should be >= 1; venueApplies.get() shouldBe venueReads.get()
       rereads.get() shouldBe 0;        upserts.get() shouldBe 0
@@ -553,7 +553,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val world = new VenueWorld(declines = true)
     import world.*
     try {
-      ring.get.apply(FilmId(row("film|2024", venue)), () => acks.add("a"))
+      ring.get.apply(FilmId(row("film|2024", venue).value), () => acks.add("a"))
       eventually(acks.size shouldBe 1)
       venueApplies.get() shouldBe 1; rereads.get() shouldBe 1; upserts.get() shouldBe 1
       import scala.jdk.CollectionConverters.*
@@ -566,7 +566,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
     val world = new VenueWorld(venueRead = false)
     import world.*
     try {
-      ring.get.apply(FilmId(row("film|2024", venue)), () => acks.add("a"))
+      ring.get.apply(FilmId(row("film|2024", venue).value), () => acks.add("a"))
       eventually(acks.size shouldBe 1)
       venueApplies.get() shouldBe 0; rereads.get() shouldBe 1; upserts.get() shouldBe 1
       import scala.jdk.CollectionConverters.*
@@ -583,7 +583,7 @@ class MovieChangeStreamSpec extends AnyFlatSpec with Matchers with org.scalatest
       readVenues = Some((id, at) => { venueReads.incrementAndGet(); Some(VenueSlots(id, at.map(_ -> Nil).toMap)) }))
     val heldHandle = held.watchFenced((_, _) => { upserts.incrementAndGet(); () }, _ => (), (_, _) => { venueApplies.incrementAndGet(); VenueVerdict.Applied })
     try {
-      ring.get.apply(FilmId(row("film|2024", venue)), () => acks.add("showtimes")); slotRing.get.apply(FilmId(row("film|2024", venue)), () => acks.add("slot"))
+      ring.get.apply(FilmId(row("film|2024", venue).value), () => acks.add("showtimes")); slotRing.get.apply(FilmId(row("film|2024", venue).value), () => acks.add("slot"))
       held.releaseHeld()
       eventually(acks.size shouldBe 2)
       venueReads.get() shouldBe 0; rereads.get() shouldBe 1

@@ -1,6 +1,6 @@
 package services.identityprojection
 
-import models.{Cinema, ListingKey, StoredMovieRecord}
+import models.{Cinema, FilmId, ListingKey, StoredMovieRecord}
 import services.evidence.LatestTitleYear
 import services.identity.*
 import services.identity.measures.ResolverDecision
@@ -98,6 +98,6 @@ object ProjectionScoping {
     /** The changes the scope was closed over (none: the whole corpus is projected): the film keys they freed and the listings they name. */
     def changed: ProjectionScope.Changes = changes.getOrElse(ProjectionScope.Changes.none)
     /** The stored films another writer moved. */
-    def movedElsewhere: Set[String] = changes.fold(Set.empty[String])(_.films)
+    def movedElsewhere: Set[FilmId] = changes.fold(Set.empty[FilmId])(_.films)
   }
 }

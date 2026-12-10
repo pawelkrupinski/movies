@@ -118,9 +118,9 @@ class RepositoryWriteFailureIntegrationSpec extends AnyFlatSpec with Matchers wi
       val viewSlots      = new MongoSlotsRepository(Some(viewDb), writeMetrics = metrics, stopwatch = _root_.tools.Stopwatch.System)
       val viewScreenings = new MongoScreeningsRepository(Some(viewDb), writeMetrics = metrics, stopwatch = _root_.tools.Stopwatch.System)
 
-      viewSlots.deleteRows(Set("__repository-delete-failure-sentinel__␟Multikino")) shouldBe 0L
+      viewSlots.deleteRows(Set(SideRowId("__repository-delete-failure-sentinel__␟Multikino"))) shouldBe 0L
       viewSlots.deleteFilms(Set(FilmId("__repository-delete-failure-sentinel__"))) shouldBe 0L
-      viewScreenings.deleteRows(Set("__repository-delete-failure-sentinel__␟Multikino")) shouldBe 0L
+      viewScreenings.deleteRows(Set(SideRowId("__repository-delete-failure-sentinel__␟Multikino"))) shouldBe 0L
       viewScreenings.deleteFilms(Set(FilmId("__repository-delete-failure-sentinel__"))) shouldBe 0L
 
       metrics.failures.get.map(f => f._1 -> f._2) shouldBe Vector(

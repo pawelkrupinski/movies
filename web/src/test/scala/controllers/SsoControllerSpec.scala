@@ -1,6 +1,6 @@
 package controllers
 
-import models.UserId
+import models.{CitySlug, UserId}
 
 import org.scalatest.OptionValues._
 import org.scalatest.flatspec.AnyFlatSpec
@@ -63,7 +63,7 @@ class SsoControllerSpec extends AnyFlatSpec with Matchers {
   }
 
   "SsoController.validatedCitySlug" should "accept a slug that belongs to the target country" in {
-    SsoController.validatedCitySlug(UkBase, Some("london")).value shouldBe "london"
+    SsoController.validatedCitySlug(UkBase, Some("london")).value shouldBe CitySlug("london")
   }
 
   it should "refuse a slug that belongs to a DIFFERENT country than the target" in {

@@ -1,5 +1,6 @@
 package services.movies
 
+import services.titles.rules.TitleRuleKey
 import services.titles.FormatTags
 import services.titles.TitleNormalizer
 
@@ -50,7 +51,7 @@ class ScrapeListingSpec extends AnyFlatSpec with Matchers {
     // facts are read off the billing it keeps as `rawTitle`
     val poland  = TitleNormalizer.forCountry(models.Country.Poland)
     val raw     = "„Lalka”, reż. Maciej Kawalski"
-    val cleaned = listing(poland.cinemaClean("bilety24", raw), Seq(at(18)))
+    val cleaned = listing(poland.cinemaClean(TitleRuleKey("bilety24"), raw), Seq(at(18)))
     val pre = ScrapeListing.prepare(Helios, Seq(cleaned.copy(movie = cleaned.movie.copy(rawTitle = Some(raw)))), poland,
       ScreeningTokens.forDefaultCountry())
     pre.movies.head.director shouldBe Seq("Maciej Kawalski")

@@ -2,7 +2,7 @@ package services.corpus
 
 import services.movies.ProjectedRows
 
-import models.{CacheKey, ImdbId, TmdbId}
+import models.{CacheKey, CitySlug, ImdbId, TmdbId}
 
 import services.metrics.worker.CorpusMetricsFixtures
 import services.metrics.{ExpositionSamples, PrometheusExposition}
@@ -374,7 +374,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     val allSeasonal = City.all.find(c => c.mayBeDarkAt(winter)).getOrElse(fail("no city whose every venue is seasonal"))
     val mixed       = City.all.find(c => c.cinemas.exists(_.opening != models.Opening.YearRound) && !c.mayBeDarkAt(winter))
                         .getOrElse(fail("no city with a seasonal venue beside a year-round one"))
-    val yearRound   = Country.Poland.bySlug.get("poznan").get
+    val yearRound   = Country.Poland.bySlug.get(CitySlug("poznan")).get
     val clock       = new tools.MutableClock(winter)
     val registry    = new PrometheusRegistry()
     val census      = CorpusMetricsFixtures.censusOver(cacheOver(splitRepository()), registry, clock, countryCode = "xx", cities = Seq(allSeasonal, mixed, yearRound))
@@ -399,7 +399,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     }
     val seasonalTown = City.all.find(c => c.cinemas.nonEmpty && c.cinemas.forall(v => septemberClose(v.opening)))
                       .getOrElse(fail("no city whose every venue's season closes in September"))
-    val yearRound = Country.Poland.bySlug.get("poznan").get
+    val yearRound = Country.Poland.bySlug.get(CitySlug("poznan")).get
     val clock     = new tools.MutableClock(java.time.Instant.parse("2026-09-28T12:00:00Z"))
     val registry  = new PrometheusRegistry()
     val census    = CorpusMetricsFixtures.censusOver(cacheOver(splitRepository()), registry, clock, countryCode = "xx", cities = Seq(seasonalTown, yearRound))

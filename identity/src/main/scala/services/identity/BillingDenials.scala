@@ -1,5 +1,6 @@
 package services.identity
 
+import services.identity.vocabulary.NodeId
 import scala.collection.mutable
 
 import services.identity.measures.{CastEvidence, EvidenceNode, Film, ListingShape, TitleRelationMeasures}
@@ -29,5 +30,5 @@ private[identity] final class BillingDenials {
     Billing(BillingPieces.billsAFilmFestival(listing.rawTitle.getOrElse(listing.title)), node.listings.exists(ListingShape.billsASilentFilm),
       node.listings.exists(_.listedCast.nonEmpty) && node.castIsTheFilms)
   })
-  private val billingMemo = mutable.HashMap.empty[String, Billing]
+  private val billingMemo = mutable.HashMap.empty[NodeId, Billing]
 }

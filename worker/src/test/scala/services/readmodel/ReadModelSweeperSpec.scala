@@ -219,7 +219,7 @@ class ReadModelSweeperSpec extends AnyFlatSpec with Matchers with ReadModelProje
     before should have size 22
     repository.upsert("Foo", Some(2024), foo(cinemas.drop(dropped)))     // removals the stream never delivered
     val lines = droppedVenueLinesOf(sweeper)
-    (rm, m, before, lines)
+    (rm, m, before.map(_.value), lines)
   }
 
   it should "prune every unlisted venue row up to its cap" in {

@@ -4,7 +4,7 @@ import java.util.concurrent.ExecutorService
 
 import scala.concurrent.duration.DurationLong
 
-import models.{Cinema, WebediaTheaterId}
+import models.{Cinema, CitySlug, WebediaTheaterId}
 import services.MongoCachingDetailFetch
 import services.alerts.{FallbackAlert, GoneVenueAlertingArchive}
 import services.cinemas.common.{AdaptiveTimeoutScraper, CinemaClientMarkers, CinemaScrapeRunner, CinemaScraper, FallbackAfter, FallbackEligibility, FirstAnsweringScraper, FlicksClient, ListingFeed, RetryingCinemaScraper, SourceFallbackScraper, SourceUrlResolution, UptimeRecordingScraper}
@@ -63,9 +63,9 @@ trait ScrapeWiring { self: WorkerWiring =>
   // ever scrapes its own cities (never another country's), so the default is
   // `country.cities`, not the global `City.all` union. KINOWO_SCRAPE_CITIES only
   // NARROWS within that set (e.g. to shed load if the worker throttles/OOMs).
-  protected def scrapeCitiesDefault: Set[String] = country.cities.map(_.slug).toSet
+  protected def scrapeCitiesDefault: Set[CitySlug] = country.cities.map(_.slug).toSet
   // `protected def` so test wirings can pin the set independently.
-  protected def scrapeCities: Set[String] =
+  protected def scrapeCities: Set[CitySlug] =
     configuration.scrapeCitySlugs.fold(scrapeCitiesDefault)(_.value)
 
   // Which day each venue is on, asked per scrape in the venue's own zone (Poland's is

@@ -21,7 +21,7 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
     ProjectionProgress(consecutiveShrinks = 1).held(None, grace = 2) shouldBe None
   }
 
-  private val scopeOf = ProjectionScope(whole = false, Set("a"), Set.empty, Set.empty)
+  private val scopeOf = ProjectionScope(whole = false, Set(FilmId("a")), Set.empty, Set.empty)
 
   "a projection's progress" should "build on nothing after a begin, keep what a refusal asks to, and count scoped periodic ones" in {
     val written = ProjectionProgress().committed(ProjectionScope.Whole, IdentityProjection.Mode.Reconcile, counters = 7)
@@ -40,7 +40,7 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
   }
 
   "what a written projection goes on to do" should "follow its scope, its reconcile and what the store declined" in {
-    val moved = Some(ProjectionScope(whole = false, Set("a"), Set.empty, Set.empty))
+    val moved = Some(ProjectionScope(whole = false, Set(FilmId("a")), Set.empty, Set.empty))
     IdentityProjection.AfterWrite.of(ProjectionScope.Whole, IdentityProjection.Mode.Reconcile, IdentityProjectionMetrics.Reconciliation.Unmeasured, moved, declined = 0) shouldBe
       IdentityProjection.AfterWrite(handsSuspects = true, reconciled = IdentityProjectionMetrics.Reconciliation.Unmeasured, drift = None, commits = true)
     IdentityProjection.AfterWrite.of(scopeOf, IdentityProjection.Mode.Periodic, IdentityProjectionMetrics.Reconciliation.Measured, moved, declined = 2) shouldBe
@@ -58,11 +58,11 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
   "a scope" should "hold the stored films it names, or all of them when it is the whole corpus" in {
     val stored = Seq(StoredMovieRecord("A", Some(2020), MovieRecord(), FilmId("a")), StoredMovieRecord("B", Some(2020), MovieRecord(), FilmId("b")))
     IdentityProjection.storedIn(ProjectionScope.Whole, stored) shouldBe stored
-    IdentityProjection.storedIn(ProjectionScope(whole = false, Set("b"), Set.empty, Set.empty), stored) shouldBe stored.tail
+    IdentityProjection.storedIn(ProjectionScope(whole = false, Set(FilmId("b")), Set.empty, Set.empty), stored) shouldBe stored.tail
   }
 
   "a scoped projection" should "reconcile only with a scope to measure against, and draft the whole corpus when it reconciles or has no scope" in {
-    val scope  = ProjectionScope(whole = false, Set("a"), Set.empty, Set.empty)
+    val scope  = ProjectionScope(whole = false, Set(FilmId("a")), Set.empty, Set.empty)
     val scoped = ProjectionScoping.Scoped(ProjectionScope.Changes.none, null, Some(ProjectionScope.Changes.none), Some(scope))
     scoped.reconciled shouldBe IdentityProjectionMetrics.Reconciliation.Measured
     scoped.copy(moved = None).reconciled shouldBe IdentityProjectionMetrics.Reconciliation.Unmeasured
@@ -88,22 +88,22 @@ class ProjectionPureDecisionsSpec extends AnyFlatSpec with Matchers {
 
   "the drafter's scope" should "widen only a scope short of the whole corpus, and say what its slot memo reused" in {
     val holder = StoredMovieRecord("f", Some(2020), MovieRecord(), FilmId("held"))
-    val index  = ProjectionIndex(Map.empty, Map("held" -> holder), Map.empty, Map.empty, FilmIdCounters.empty, Nil, Map.empty,
+    val index  = ProjectionIndex(Map.empty, Map(FilmId("held") -> holder), Map.empty, Map.empty, FilmIdCounters.empty, Nil, Map.empty,
       Map.empty)(normalizer)
     val scoped = ProjectionScope(whole = false, Set.empty, Set.empty, Set.empty)
     ProjectionScope.widened(index, scoped, Seq("f|2020"), Set.empty, normalizer).map(_.films) shouldBe Some(Set("held"))
     ProjectionScope.widened(index, ProjectionScope.Whole, Seq("f|2020"), Set.empty, normalizer) shouldBe None
     ProjectionDrafter.slotNotes((3, 4), (1, 2, 3), ProjectionScope.Whole) shouldBe
       Seq("venue slots reused 3, built 4 (rows moved 1, priors moved 2, new 3)")
-    ProjectionDrafter.slotNotes((3, 4), (1, 2, 3), ProjectionScope(whole = false, Set("a"), Set.empty, Set.empty)).size shouldBe 2
+    ProjectionDrafter.slotNotes((3, 4), (1, 2, 3), ProjectionScope(whole = false, Set(FilmId("a")), Set.empty, Set.empty)).size shouldBe 2
   }
 
   "the write's comparison" should "write whole a lean film another writer moved, or any of a store without lean slots" in {
     val lean = film("f", touched = Some(Set.empty))
     ProjectionWrite.wholeWhereUnsafe(Seq(lean), Set.empty, ProjectionWrite.StoredSlots.Lean).head.touched shouldBe Some(Set.empty)
-    ProjectionWrite.wholeWhereUnsafe(Seq(lean), Set("f"), ProjectionWrite.StoredSlots.Lean).head.touched shouldBe None
+    ProjectionWrite.wholeWhereUnsafe(Seq(lean), Set(FilmId("f")), ProjectionWrite.StoredSlots.Lean).head.touched shouldBe None
     ProjectionWrite.wholeWhereUnsafe(Seq(lean), Set.empty, ProjectionWrite.StoredSlots.InRecord).head.touched shouldBe None
-    ProjectionWrite.wholeWhereUnsafe(Seq(film("g")), Set("g"), ProjectionWrite.StoredSlots.InRecord).head shouldBe film("g")
+    ProjectionWrite.wholeWhereUnsafe(Seq(film("g")), Set(FilmId("g")), ProjectionWrite.StoredSlots.InRecord).head shouldBe film("g")
   }
 
   it should "see a film as moved when it is new, or its key or record differs, and patch only a scoped projection's kept key" in {

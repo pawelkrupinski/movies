@@ -1,6 +1,6 @@
 package services.identity
 
-import models.{Cinema, Source, SourceData, ListingKey, ShowtimesDigest}
+import models.{Cinema, FilmId, ListingKey, ShowtimesDigest, Source, SourceData}
 import services.titles.TitleNormalizer
 
 import FilmPlans.{Planned, VenueGroup}
@@ -16,8 +16,8 @@ private[identity] final class LeanVenueSlots(index: ProjectionIndex, previousOf:
 
   // Each stored film's venue slots by venue, worked out once per film, not once per venue of every film it lends a
   // listing to — a US film showing at hundreds of venues was scanned whole for each of them.
-  private val slotsByFilm = scala.collection.mutable.HashMap.empty[String, Map[Cinema, Seq[(Source, SourceData)]]]
-  private def slotsByVenueOf(id: String): Map[Cinema, Seq[(Source, SourceData)]] = slotsByFilm.getOrElseUpdate(id,
+  private val slotsByFilm = scala.collection.mutable.HashMap.empty[FilmId, Map[Cinema, Seq[(Source, SourceData)]]]
+  private def slotsByVenueOf(id: FilmId): Map[Cinema, Seq[(Source, SourceData)]] = slotsByFilm.getOrElseUpdate(id,
     storedById.get(id).fold(Map.empty[Cinema, Seq[(Source, SourceData)]])(stored => VenueSlots.byVenue(stored.record)))
 
   private val venueSlots = scala.collection.mutable.HashMap.empty[VenueSlotMemo.Key, Seq[(Source, SourceData)]]

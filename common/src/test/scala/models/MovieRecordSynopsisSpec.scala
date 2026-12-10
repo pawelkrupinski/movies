@@ -211,7 +211,7 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
   // and 187 of the UK's films carried a blurb there on 2026-10-18 that no city ever showed: the
   // chain had no member venues, so its slot applied nowhere.
   it should "admit the Cineworld chain blurb in the UK cities its venues screen in, and only there" in {
-    val leeds  = Country.UnitedKingdom.bySlug("leeds")
+    val leeds  = Country.UnitedKingdom.bySlug(CitySlug("leeds"))
     val record = MovieRecord(
       data = Map[Source, SourceData](
         CineworldChain -> SourceData(synopsis = Some("The Cineworld chain's own, longer synopsis of the film.")),
@@ -370,7 +370,7 @@ class MovieRecordSynopsisSpec extends AnyFlatSpec with Matchers {
   // same impersonal, API-sourced detail page Cinema City's is, and since `CinemaNetworks.detailVenues` maps
   // Cineworld its blurb competes for every UK city its venues screen in.
   it should "prefer a shorter correctly-localized TMDB blurb over a longer wrong-language Cineworld chain one" in {
-    val leeds  = Country.UnitedKingdom.bySlug("leeds")
+    val leeds  = Country.UnitedKingdom.bySlug(CitySlug("leeds"))
     val polish = "Aby uratować pracę, David zgadza się na szalony plan i jedzie z rodziną do dżungli, " +
       "gdzie na niego czeka żółte stworzenie, które nie jest takie, jak się wydaje, a po drodze jest też " +
       "wiele przygód dla całej rodziny, która od tego dnia nie jest już taka sama."

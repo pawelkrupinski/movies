@@ -117,7 +117,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
   it should "give a one-slot venue's distinct showtimes as the slot holds them, and each once when they repeat" in {
     def multikino(r: MovieRecord) =
       ReadModelProjection.partition(StoredMovieRecord.synthesised("Skazani na Shawshank", Some(1994), r, services.movies.SingleCountryNormalizer.titleNormalizer), titleNormalizer)
-        .venuesAll.flatten.find(_._id.contains("Multikino")).get
+        .venuesAll.flatten.find(_._id.value.contains("Multikino")).get
     val slot     = record.data(Multikino)
     slot.showtimes.size should be > 1
     multikino(record).showtimes should be theSameInstanceAs slot.showtimes
@@ -253,9 +253,9 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
     val byCinema = screenings.map(s => s.cinema -> s).toMap
 
     val mk = byCinema("Multikino Stary Browar")
-    mk.city shouldBe "poznan"
+    mk.city shouldBe CitySlug("poznan")
     mk.filmId shouldBe movie._id
-    mk._id shouldBe s"${movie._id}|poznan|Multikino Stary Browar"
+    mk._id shouldBe ScreeningId(s"${movie._id}|poznan|Multikino Stary Browar")
     mk.filmUrl shouldBe Some("https://mk/film")
     // All showtimes carried, sorted canonically (the document is a function of the
     // set, not scrape order).
@@ -265,7 +265,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
     )
 
     val he = byCinema("Helios Magnolia Park")
-    he.city shouldBe "wroclaw"
+    he.city shouldBe CitySlug("wroclaw")
     he.showtimes.map(_.dateTime) shouldBe Seq(LocalDateTime.parse("2026-06-13T19:00"))
   }
 
@@ -444,7 +444,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
     val base   = hashes(record)
     val moved  = hashes(edited(slot => slot.copy(showtimes = slot.showtimes :+ at("2026-06-14T10:00"))))
     val link   = hashes(edited(_.copy(filmUrl = Some("https://mk/other"))))
-    val (multikino, helios) = base.keys.partition(_.contains("Multikino")) match { case (m, h) => (m.head, h.head) }
+    val (multikino, helios) = base.keys.partition(_.value.contains("Multikino")) match { case (m, h) => (m.head, h.head) }
 
     hashes(record)     shouldBe base
     moved(multikino)   should not be base(multikino)

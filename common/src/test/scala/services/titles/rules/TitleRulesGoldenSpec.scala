@@ -51,12 +51,12 @@ object TitleRulesGoldenSpec {
 
   def ruleSets: Sets = Sets(
     Country.all.map(country => country -> TitleRuleSet.forCountry(country)),
-    (TitleRules.all ++ ExtraTitleRules.all).flatMap(_.cinemaId).distinct.sorted)
+    (TitleRules.all ++ ExtraTitleRules.all).flatMap(_.cinemaId).map(_.value).distinct.sorted)
 
   /** What one rule set makes of `text`: a field is left out where it says nothing (the text itself, or none). */
   private def folds(text: String, rules: TitleRuleSet, venues: Seq[String]): JsObject = {
     def changed(key: String, value: String) = Option.when(value != text)(key -> JsString(value))
-    val venue = venues.flatMap(v => Option.when(rules.perCinema(v, text) != text)(v -> JsString(rules.perCinema(v, text))))
+    val venue = venues.flatMap(v => Option.when(rules.perCinema(TitleRuleKey(v), text) != text)(v -> JsString(rules.perCinema(TitleRuleKey(v), text))))
     JsObject(Seq(
       changed("query", rules.query(text)),
       changed("key", rules.canonical(text)),
@@ -87,8 +87,8 @@ object TitleRulesGoldenSpec {
    *  the rules' data is checked against before the corpus is. */
   def ruleDump: Seq[String] =
     (TitleRules.all ++ ExtraTitleRules.all).zip(TitleRuleSet(TitleRules.all ++ ExtraTitleRules.all).effectiveRules)
-      .sortBy((_, r) => (r.scope.name, r.cinemaId.getOrElse(""), r.order, r.id)).map { (raw, r) =>
-        Json.stringify(Json.obj("id" -> r.id, "scope" -> r.scope.name, "cinema" -> r.cinemaId, "order" -> r.order,
+      .sortBy((_, r) => (r.scope.name, r.cinemaId.fold("")(_.value), r.order, r.id)).map { (raw, r) =>
+        Json.stringify(Json.obj("id" -> r.id, "scope" -> r.scope.name, "cinema" -> r.cinemaId.map(_.value), "order" -> r.order,
           "applyAll" -> r.applyAll, "enabled" -> r.enabled, "tag" -> r.tag,
           "countries" -> r.countries.map(_.toSeq.map(_.code).sorted), "properName" -> r.writesProperName,
           "pattern" -> r.pattern, "raw" -> raw.pattern, "replacement" -> r.replacement, "note" -> r.note))

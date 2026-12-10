@@ -4,7 +4,7 @@ import java.time.{Clock, Instant}
 
 import scala.concurrent.duration.*
 
-import models.City
+import models.{City, CitySlug}
 import services.tasks.{DueWindow, Enqueued, TaskProducer}
 import services.tasktypes.TaskType
 
@@ -47,7 +47,7 @@ class CityCardService(
   import CityCardService.*
   import ShareCardMetrics.CityOutcome
 
-  private val citiesBySlug: Map[String, City] = cities.iterator.map(city => city.slug -> city).toMap
+  private val citiesBySlug: Map[CitySlug, City] = cities.iterator.map(city => city.slug -> city).toMap
 
   private val backoff = new CityCardBackoff()
 
@@ -59,13 +59,13 @@ class CityCardService(
     coverage(written, now).foreach(metrics.cityCoverage)
     val ready   = written.filterNot { case (city, _) => backoff.holds(city.slug, now) }
     chosen(ready, schedule, now, maxEnqueuePerTick).foldLeft(Enqueued.Zero) { (sum, city) =>
-      sum + queue.enqueued(TaskType.RenderCityCard, dedupKey(city), Map(CityKey -> city.slug), submittedAt = now)
+      sum + queue.enqueued(TaskType.RenderCityCard, dedupKey(city), Map(CityKey -> city.slug.value), submittedAt = now)
     }
   }
 
   /** The handler's entry: render the city's card unless the schedule says it is not due — the
    *  same question [[enqueueDue]] asked, so the two never disagree. */
-  def renderIfDue(slug: String): Option[String] =
+  def renderIfDue(slug: CitySlug): Option[String] =
     citiesBySlug.get(slug).flatMap { city =>
       val now     = clock.instant()
       val written = store.written(store.cityCardPath(city))

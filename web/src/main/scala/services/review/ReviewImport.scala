@@ -44,7 +44,7 @@ object ReviewImport {
     }
     val ref   = str(o, "ref").flatMap(FilmRef.parse).orElse(int(o, "tmdb").map(id => FilmRef.tmdb(TmdbId(id))))
     val draft = ReviewAnswer(ReviewClusterId.of(members), str(o, "country").getOrElse(""), page, verdict, ref, shown, title, members,
-      who = "import", at = str(o, "at").map(Instant.parse).getOrElse(Instant.EPOCH), legacyId = str(o, "itemId"))
+      who = "import", at = str(o, "at").map(Instant.parse).getOrElse(Instant.EPOCH), legacyId = str(o, "itemId").map(LegacyAnswerId(_)))
     val chosenFacts = draft.chosen.flatMap(chosen => (shown.toSeq ++ candidates).find(_.ref == chosen))
     draft.copy(warnings = chosenFacts.toSeq.flatMap(FactCheck.warnings(members, _)))
   }

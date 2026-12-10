@@ -153,7 +153,7 @@ private[identity] final case class VenueShape(keys: Seq[ListingKey], memoKey: Ve
 private[identity] object VenueShape {
   /** What a venue's slots are reused by besides its listings: each listing's previous film and those films' priors at
    *  the venue — 64 bits of them, a finer key than the memo's own (`VenueSlotMemo.keyOf` hashes the same to 32). */
-  def inputs(previous: Seq[Option[String]], priors: Seq[Int], pages: Int): Long = ContentHash.of((previous, priors, pages))
+  def inputs(previous: Seq[Option[FilmId]], priors: Seq[Int], pages: Int): Long = ContentHash.of((previous, priors, pages))
 }
 
 /** A drafted film: the listings it was drafted with (and in key order), how many carry each clean title (its anchor),
@@ -204,10 +204,10 @@ final class FilmShapes private (keeping: Boolean) {
   // stored the same is read the same — not once per draft of every film it lends a listing to. A film written again is
   // read again, into the map it had wherever a venue reads the same: a wide film written for a few venues' showtimes
   // rebuilt its whole map (thousands of venues), kept until the next projection — promoted, to die old, every time.
-  private var priorsHeld = Map.empty[String, (MovieRecord, Map[Cinema, Int])]
-  private val priorsUsed = scala.collection.mutable.HashMap.empty[String, (MovieRecord, Map[Cinema, Int])]
+  private var priorsHeld = Map.empty[FilmId, (MovieRecord, Map[Cinema, Int])]
+  private val priorsUsed = scala.collection.mutable.HashMap.empty[FilmId, (MovieRecord, Map[Cinema, Int])]
 
-  private[identity] def priorsOf(id: String, record: MovieRecord): Map[Cinema, Int] = {
+  private[identity] def priorsOf(id: FilmId, record: MovieRecord): Map[Cinema, Int] = {
     val was = priorsUsed.get(id).orElse(priorsHeld.get(id))
     val known = was.filter(_._1 eq record).map(_._2).getOrElse {
       val read = VenueSlots.byVenue(record).map { case (cinema, slots) => cinema -> VenueSlotMemo.priorsAt(slots) }

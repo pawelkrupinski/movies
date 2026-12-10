@@ -1,10 +1,12 @@
 package services.identity.measures
 
+import services.identity.vocabulary.NodeId
+
 /** A node: the listings sharing one evidence. Named by its smallest listing's sort key. */
 private[identity] final class EvidenceNode(val evidence: Evidence, val listings: Seq[Listing]) {
   /** Its first listing: a node is made of the listings sharing an evidence, so it holds at least one. */
   val first: Listing      = listings.headOption.getOrElse(throw new IllegalStateException("an evidence node holds the listings sharing its evidence: at least one"))
-  val id: String          = first.sortKey
+  val id: NodeId          = NodeId(first.sortKey)
   /** Its first listing's key: what the curation's pins are read by. */
   val key: models.ListingKey = first.key
   val weight: Int         = listings.size

@@ -82,7 +82,7 @@ class StrandedSideRowsSpec extends AnyFlatSpec with Matchers {
 
   it should "remove no twinless row while the slot store's ids cannot be read" in {
     val unreadableSlots = new InMemorySlotsRepository() {
-      override def rowIdsChecked(): tools.ReadOutcome[Set[String]] = UnreadableRepositories.failed
+      override def rowIdsChecked(): tools.ReadOutcome[Set[SideRowId]] = UnreadableRepositories.failed
     }
     val (repository, screenings, _) = split(slots = unreadableSlots)
     val liveId = liveFilm(repository, "Live")

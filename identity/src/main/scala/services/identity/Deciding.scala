@@ -1,4 +1,5 @@
 package services.identity
+import services.identity.vocabulary.NodeId
 import models.TmdbId
 import services.identity.measures.{DecisionTrace, EvidenceNode, ResolverDecision}
 
@@ -77,7 +78,7 @@ private[identity] final class Deciding(stages: ResolveStages, voting: ClusterVot
         else votes -- rest.map(_.id) ++ voting.vote(rest, scope).collect {
           case (id, (taken, probability)) if film.contains(taken) => id -> ResolverDecisions.Vote(taken, probability, None)
         }
-      val restFilm: String => Option[TmdbId] = id => accepted.get(id).orElse(restVotes.get(id).map(_.film))
+      val restFilm: NodeId => Option[TmdbId] = id => accepted.get(id).orElse(restVotes.get(id).map(_.film))
       Option.when(rest.nonEmpty)(decisions.of(rest, scope, restFilm, accepted, restVotes, edges, clusterIndex)).toSeq
     }
   }
@@ -89,6 +90,6 @@ private[identity] object Deciding {
 
   /** A family as clustering and voting left it: its members and scope, the films they took alone (`accepted`) or voted
    *  (`votes`) -- `filmOf` either --, and its final round of clusters. */
-  final case class Clustered(members: Seq[EvidenceNode], scope: FamilyScope, accepted: Map[String, TmdbId],
-                             votes: Map[String, ResolverDecisions.Vote], filmOf: String => Option[TmdbId], round: Clustering.Round)
+  final case class Clustered(members: Seq[EvidenceNode], scope: FamilyScope, accepted: Map[NodeId, TmdbId],
+                             votes: Map[NodeId, ResolverDecisions.Vote], filmOf: NodeId => Option[TmdbId], round: Clustering.Round)
 }

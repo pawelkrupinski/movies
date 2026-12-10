@@ -1,6 +1,6 @@
 package integration
 
-import models.FilmId
+import models.{CitySlug, FilmId, ScreeningId}
 
 import models.StoredMovieRecord
 
@@ -91,11 +91,11 @@ class ChangeStreamMalformedDocumentIntegrationSpec extends AnyFlatSpec with Matc
 
   "the web_screenings change stream" should "deliver a valid screening after a document it cannot decode" in
     survives(MongoReadModelRepository.ScreeningsCollection) { (db, failures) => seen =>
-      new MongoReadModelRepository(Some(db), decodeFailures = failures, stopwatch = _root_.tools.Stopwatch.System).watchScreenings(s => seen(s._id), _ => (), None).get
+      new MongoReadModelRepository(Some(db), decodeFailures = failures, stopwatch = _root_.tools.Stopwatch.System).watchScreenings(s => seen(s._id.value), _ => (), None).get
     } { db =>
       val readModel = new MongoReadModelRepository(Some(db), stopwatch = _root_.tools.Stopwatch.System)
       n => {
-        readModel.upsertScreening(CityScreening(_id = s"screening$n", filmId = CardId("film"), city = "poznan", cinema = "Cinema",
+        readModel.upsertScreening(CityScreening(_id = ScreeningId(s"screening$n"), filmId = CardId("film"), city = CitySlug("poznan"), cinema = "Cinema",
           filmUrl = None, showtimes = Nil))
         s"screening$n"
       }

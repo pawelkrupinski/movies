@@ -1,5 +1,6 @@
 package services.readmodel
 
+import models.{CitySlug, ScreeningId}
 import org.mongodb.scala.MongoClient
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -23,7 +24,7 @@ class WebReadModelMongoOutageIntegrationSpec extends AnyFlatSpec with Matchers w
     directors = Nil, cast = Nil, synopsis = None, trailerUrls = Nil,
     ratings = models.ResolvedRatings(None, None, None, "", None, "", None, ""), weightedRating = 0.0)
   private def screening(id: String, film: String) =
-    models.CityScreening(_id = id, filmId = models.CardId(film), city = "poznan", cinema = "Kino Muza", filmUrl = None, showtimes = Nil)
+    models.CityScreening(_id = ScreeningId(id), filmId = models.CardId(film), city = CitySlug("poznan"), cinema = "Kino Muza", filmUrl = None, showtimes = Nil)
 
   "the web read model" should "serve its last good corpus through a Mongo outage, and catch up and stream again after it" in
     tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, "web-readmodel-outage") { db =>
@@ -47,7 +48,7 @@ class WebReadModelMongoOutageIntegrationSpec extends AnyFlatSpec with Matchers w
         writer.upsertMovie(movie("during"))          // lands while the web cannot see Mongo
         model.reload()                               // fails: must evict nothing
         model.movie(models.CardId("before")) shouldBe defined
-        model.screeningsForCity("poznan").map(_._id) shouldBe Seq("before|poznan")
+        model.screeningsForCity(CitySlug("poznan")).map(_._id.value) shouldBe Seq("before|poznan")
         model.coldRetryTick()                        // a reopen into the outage: still serving, still not live
         model.movie(models.CardId("before")) shouldBe defined
 

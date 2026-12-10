@@ -13,6 +13,7 @@ import services.cinemas.common.CinemaScraper
 import services.cinemas.common.SingleSiteScraper
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{ListingLedger, ListingPages, ScrapeClock, ScrapeDates, ScrapeImages, ScraperParse}
+import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
 
@@ -177,7 +178,7 @@ object BokClient {
   /** Clean a BoK card/h2 title: drop the trailing ALL-CAPS promo tag, keep any
    *  recurring-programme banner, and normalise whitespace. */
   def cleanTitle(raw: String, titles: TitleNormalizer): String =
-    titles.cinemaClean("bok", raw)
+    titles.cinemaClean(TitleRuleKey("bok"), raw)
 
   /** "05.06" (DD.MM, no year) → a date; year from `today`, rolling forward when
    *  the month is already behind us. */

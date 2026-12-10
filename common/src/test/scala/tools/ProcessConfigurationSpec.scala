@@ -1,7 +1,7 @@
 package tools
 
 import settings.*
-import models.Country
+import models.{CitySlug, Country}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import settings.MongoAddress
@@ -92,7 +92,7 @@ class ProcessConfigurationSpec extends AnyFlatSpec with Matchers {
   it should "parse the admin allowlist and the scrape cities" in {
     resolvedFrom("ADMIN_ALLOWLIST" -> "a@x.pl, b@x.pl,").adminAllowlist shouldBe AdminAllowlist(Set("a@x.pl", "b@x.pl"))
     resolvedFrom().adminAllowlist shouldBe AdminAllowlist(Set.empty)
-    resolvedFrom("KINOWO_SCRAPE_CITIES" -> " Poznan , wroclaw ,").scrapeCitySlugs shouldBe Some(ScrapeCitySlugs(Set("poznan", "wroclaw")))
+    resolvedFrom("KINOWO_SCRAPE_CITIES" -> " Poznan , wroclaw ,").scrapeCitySlugs shouldBe Some(ScrapeCitySlugs(Set(CitySlug("poznan"), CitySlug("wroclaw"))))
     resolvedFrom("KINOWO_SCRAPE_CITIES" -> " , ").scrapeCitySlugs shouldBe None
   }
 

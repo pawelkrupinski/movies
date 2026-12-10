@@ -1,6 +1,6 @@
 package services.identity
 
-import models.{StoredMovieRecord, TmdbId}
+import models.{FilmId, StoredMovieRecord, TmdbId}
 import models.{CinemaShowing, MovieRecord, Source, SourceData, EmbeddedYear, ListingKey}
 import services.evidence.LatestTitleYear
 import services.evidence.ListingConstraints
@@ -11,11 +11,11 @@ import services.titles.YearWindow
 
 /** A stored film a listing is on before a projection — the film it inherits its id from
  *  ([[ProjectionIndexing.index]]): its film id and TMDB id. */
-final case class StoredFilmRef(id: String, tmdbId: Option[TmdbId])
+final case class StoredFilmRef(id: FilmId, tmdbId: Option[TmdbId])
 
 object StoredFilmRef {
   /** The ref of a stored film row. */
-  def of(row: StoredMovieRecord): StoredFilmRef = StoredFilmRef(row.id.value, row.record.tmdbId)
+  def of(row: StoredMovieRecord): StoredFilmRef = StoredFilmRef(row.id, row.record.tmdbId)
 
   /** The order a listing's films are picked in (`StoredFilmSlots.pick`: the smallest). */
   given Ordering[StoredFilmRef] = Ordering.by(r => (r.id, r.tmdbId.fold(0)(_.value)))

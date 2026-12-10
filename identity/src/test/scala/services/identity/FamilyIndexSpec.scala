@@ -29,7 +29,7 @@ class FamilyIndexSpec extends AnyFlatSpec with Matchers {
     familyOf("Dune").members.keySet shouldBe listings.filter(_.title == "Dune").map(_.key).toSet
     familyOf("Dune").takes.values.toSet shouldBe Set(Some("tmdb:438631"))
     familyOf("Alien").takes.values.toSet shouldBe Set(Some("tmdb:348"))
-    val rule = familyOf("Dune").rules.values.flatten.find(_.startsWith("accept:")).get
+    val rule = familyOf("Dune").rules.values.flatten.find(_.value.startsWith("accept:")).get
     base.index.firing(rule) should contain(familyOf("Dune"))
   }
 

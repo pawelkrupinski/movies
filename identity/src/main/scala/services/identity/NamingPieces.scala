@@ -1,5 +1,6 @@
 package services.identity
 
+import services.identity.vocabulary.NodeId
 import models.TmdbId
 import scala.collection.mutable
 
@@ -59,7 +60,7 @@ private[identity] final class NamingPieces(generation: CandidateGeneration) {
 
   // Once per (node, film) and per venue for THIS resolve, dropped with it: every node meets every
   // candidate of its family's pool here and in the constraint edges (`ConstraintEdges.namesBeside`).
-  private val piecesOf = mutable.HashMap.empty[(String, TmdbId), Set[Seq[String]]]
+  private val piecesOf = mutable.HashMap.empty[(NodeId, TmdbId), Set[Seq[String]]]
   private val placesOfVenue = mutable.HashMap.empty[models.Cinema, Seq[Seq[String]]]
   /** The pieces of `node`'s title that name `candidate`'s film ([[IdentityMeasures.namingPieces]]). */
   def namingPieces(node: EvidenceNode, candidate: Candidate): Set[Seq[String]] =

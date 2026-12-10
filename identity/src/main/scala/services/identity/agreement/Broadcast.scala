@@ -1,7 +1,7 @@
 package services.identity.agreement
 
 import models.TmdbId
-import services.identity.measures.{FactRelations, Film, IdentityMeasures, MeasuredListing, StageRelays}
+import services.identity.measures.{FactRelations, Film, IdentityMeasures, MeasuredListing, StageRelays, StageWorkId}
 import services.identity.measures.{Listing, ListingShape}
 import services.identity.vocabulary.{Answer, ScreeningDays}
 import services.titles.billing.{BillingPieces, DecorationWords}
@@ -156,7 +156,7 @@ object Broadcast {
 
   /** What one listing bills: the stage works its title names, its season, and its BANNER — the words of its pieces naming
    *  no work, four letters or more, no number or event word ("live", "retransmisja") among them. */
-  private final case class Billing(works: Set[String], season: Option[Int], banner: Set[String], listing: MeasuredListing,
+  private final case class Billing(works: Set[StageWorkId], season: Option[Int], banner: Set[String], listing: MeasuredListing,
                                     stated: MeasuredListing, credited: Seq[String]) {
     /** Does the listing name the production of a record: a record of one of its works, its season, a year and a director
      *  its facts do not deny, and a house its banner spells — or, its banner spelling another, a production of the

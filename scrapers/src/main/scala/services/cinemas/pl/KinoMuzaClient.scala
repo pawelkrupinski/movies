@@ -10,6 +10,7 @@ import org.jsoup.nodes.{Document, Element}
 import services.cinemas.common.{ListingLedger, ScrapeClock, ScrapeDates, ScraperParse, SingleSiteScraper}
 import services.cinemas.common.SynopsisProse
 import services.cinemas.common.{OnlyMovieEventsFilter, DetailEnricher, DetailFetchOutcome, FilmDetail}
+import services.titles.rules.TitleRuleKey
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead}
 
@@ -122,7 +123,7 @@ class KinoMuzaClient(http: HttpFetch, today: => LocalDate,
   // The "| najlepsze z najgorszych" series-tag strip now lives in the editable
   // "kino-muza" rules (see TitleRules).
   private def cleanTitle(raw: String): String =
-    titles.cinemaClean("kino-muza", raw)
+    titles.cinemaClean(TitleRuleKey("kino-muza"), raw)
 
   private def parseHtml(html: String): Seq[CinemaMovie] =
     Jsoup.parse(html).select("#movies .preview").asScala.flatMap(movieOf).toSeq.filter(_.showtimes.nonEmpty)

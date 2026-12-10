@@ -133,7 +133,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     rm.screeningUpserts should have size 1
     rm.writeOrder.head        should startWith("movie:")
     rm.writeOrder(1)          should startWith("screening:")
-    rm.screeningUpserts.head._id shouldBe s"$fid|poznan|Multikino Stary Browar"
+    rm.screeningUpserts.head._id shouldBe ScreeningId(s"$fid|poznan|Multikino Stary Browar")
   }
 
   // ── Enrichment gate ─────────────────────────────────────────────────────────
@@ -1054,7 +1054,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   // the film's last projection (Palace Cinema Kent, 2026-09-07) — the projection needs
   // the slot to emit that venue, and nothing touched the row again. Both heals ask for
   // every screenings row a row's slots project to, not only for its cards.
-  private def screenedInTwoCities(): (ReadModelProjector, InMemoryMovieRepository, InMemoryReadModelRepository, StoredMovieRecord, Seq[String]) = {
+  private def screenedInTwoCities(): (ReadModelProjector, InMemoryMovieRepository, InMemoryReadModelRepository, StoredMovieRecord, Seq[ScreeningId]) = {
     val (projector, repository, rm) = fixture()
     repository.upsert("Foo", Some(2024), fooAtMultikinoAnd(Seq(at("2026-06-13T20:00"))))
     val row = repository.findAll().head
@@ -1244,7 +1244,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   // re-filed rows for its cap to hold back, so the sweep needs no re-file exemption from it.
   it should "retire a re-filed venue's old-city row in the boot's own projection, before any sweep" in {
     val (rm, _) = bootOverRefiledVenue()
-    rm.findAllScreenings().map(_._id).filter(_.contains("|old-region|")) shouldBe empty
+    rm.findAllScreenings().map(_._id).filter(_.value.contains("|old-region|")) shouldBe empty
     rm.findAllScreenings() should have size 2
   }
 
@@ -1259,7 +1259,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     // Foo's venue row as an older roster filed it; Bar's simply gone.
     rm.findAllScreenings().filter(_.filmId == cards("Foo")).foreach { row =>
       rm.deleteScreening(row._id)
-      rm.upsertScreening(row.copy(_id = s"${row.filmId}|old-region|${row.cinema}", city = "old-region"))
+      rm.upsertScreening(row.copy(_id = ScreeningId(s"${row.filmId}|old-region|${row.cinema}"), city = CitySlug("old-region")))
     }
     rm.findAllScreenings().filter(_.filmId == cards("Bar")).foreach(row => rm.deleteScreening(row._id))
     val m      = new RecordingReadModelProjectionMetrics()
@@ -1496,7 +1496,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
       val (card, screenings) = ReadModelProjection.project(row, titleNormalizer)
       val old = s"${row.id.value}-old"
       rm.upsertMovie(card.copy(_id = CardId(old)))
-      screenings.foreach(s => rm.upsertScreening(s.copy(_id = s"$old|${s.city}|${s.cinema}", filmId = CardId(old))))
+      screenings.foreach(s => rm.upsertScreening(s.copy(_id = ScreeningId(s"$old|${s.city}|${s.cinema}"), filmId = CardId(old))))
     }
     rm.findAllMovieIds().toSet shouldBe rows.map(r => CardId(s"${r.id.value}-old")).toSet
 
@@ -1604,7 +1604,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     class FailingScreeningDeletes extends InMemoryReadModelRepository {
       val failing = new AtomicBoolean(false)
-      override def deleteScreening(id: String): Unit =
+      override def deleteScreening(id: ScreeningId): Unit =
         if (failing.get) throw new RuntimeException("simulated screenings delete failure") else super.deleteScreening(id)
     }
     val flaky = new FailingScreeningDeletes

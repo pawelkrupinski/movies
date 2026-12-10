@@ -21,7 +21,7 @@ class ReviewAnswerStoreContractSpec extends AnyFlatSpec with Matchers with Befor
   private val member = ReviewMember("Kino A", "Film", Some("https://a/film"), Some(2001), Seq("Ada"))
   private def answered(verdict: ReviewVerdict, when: Instant = at, title: String = "Film") = ReviewAnswer(
     ReviewClusterId.of(Seq(member)), "pl", ReviewPage.Queue, verdict, Some(FilmRef.tmdb(TmdbId(7))),
-    Some(FilmFacts(FilmRef.tmdb(TmdbId(1)), Some("Shown"), Some(1999), Seq("Bo"))), title, Seq(member), "dev", when, Seq("warned"), Some("legacy-1"))
+    Some(FilmFacts(FilmRef.tmdb(TmdbId(1)), Some("Shown"), Some(1999), Seq("Bo"))), title, Seq(member), "dev", when, Seq("warned"), Some(LegacyAnswerId("legacy-1")))
 
   private def mongo(): ReviewAnswerStore = {
     isolated.freshCollection(MongoReviewAnswerStore.Collection)

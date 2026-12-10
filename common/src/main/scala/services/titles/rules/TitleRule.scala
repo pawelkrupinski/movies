@@ -17,7 +17,7 @@ case class TitleRule(
   id:          String,
   scope:       RuleScope,
   // Some(cinemaId) iff scope == PerCinema; None for the global tiers.
-  cinemaId:    Option[String],
+  cinemaId:    Option[TitleRuleKey],
   pattern:     String,
   replacement: String,
   // replaceAllIn (true) vs replaceFirstIn (false) — matches whether the legacy

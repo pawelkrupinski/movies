@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.{CardId, ResolvedMovie}
+import models.{CardId, ResolvedMovie, ScreeningId}
 
 /**
  * The read model's cards and their screenings rows as this process writes them. Every card written, rewritten or
@@ -91,7 +91,7 @@ private[readmodel] final class CardStore(
   }
 
   /** Forget one screenings row as written, by its id — its card is whichever memo entry holds the id. */
-  def forgetScreening(screeningId: String): Unit = lastScreenings.forget(screeningId)
+  def forgetScreening(screeningId: ScreeningId): Unit = lastScreenings.forget(screeningId)
 
   /** A card the read model serves, as the boot seed reads it: remembered as written, and its share card's pending state
    *  told to the gate. */

@@ -1,6 +1,6 @@
 package services.sharecards
 
-import models.CardId
+import models.{CardId, CitySlug}
 
 import java.time.Clock
 
@@ -41,7 +41,7 @@ class ShareCardJanitor(
   grace:       FiniteDuration = ShareCardJanitor.Grace,
   // The country's city slugs: a city card is current while its city is in the catalog, and retired
   // (whichever pass finds it) once the city is not.
-  cities:      Set[String] = Set.empty
+  cities: Set[CitySlug] = Set.empty
 ) extends Logging {
   def prune(): ShareCardJanitor.Report         = run(PruneMode.Daily)
   def enforceBudget(): ShareCardJanitor.Report = run(PruneMode.Budget)

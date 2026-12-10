@@ -1,7 +1,7 @@
 package integration
 
 import com.mongodb.event.{CommandListener, CommandStartedEvent, CommandSucceededEvent}
-import models.{CardId, CityScreening, ResolvedMovie, ResolvedRatings, Showtime}
+import models.{CardId, CityScreening, CitySlug, ResolvedMovie, ResolvedRatings, ScreeningId, Showtime}
 import org.bson.{BsonArray, BsonDocument}
 import org.mongodb.scala.{MongoDatabase, SingleObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -62,7 +62,7 @@ class WebReadModelServedFieldsIntegrationSpec extends AnyFlatSpec with Matchers 
 
   private val ratings = ResolvedRatings(None, None, None, "", None, "", None, "")
   private val film    = ResolvedMovie(CardId("dune|2021"), "Dune", None, None, Nil, None, None, Nil, Nil, Nil, Nil, None, Nil, ratings, 0.0)
-  private def row(cinema: String) = CityScreening(s"dune|2021|wroclaw|$cinema", CardId("dune|2021"), "wroclaw", cinema, None,
+  private def row(cinema: String) = CityScreening(ScreeningId(s"dune|2021|wroclaw|$cinema"), CardId("dune|2021"), CitySlug("wroclaw"), cinema, None,
     Seq(Showtime(java.time.LocalDateTime.parse("2031-06-12T18:00"), bookingUrl = Some(s"https://book/$cinema/1"))),
     listingKeys = Seq(s"""{"venue":"$cinema","title":"Dune: Part One | klasyka"}"""))
 
@@ -82,14 +82,14 @@ class WebReadModelServedFieldsIntegrationSpec extends AnyFlatSpec with Matchers 
       try {
         model.hydrated shouldBe true
         repository.upsertScreening(row("Kino D"))
-        Eventually.eventually(model.screeningsForCity("wroclaw").map(_.cinema) should contain("Kino D"))
+        Eventually.eventually(model.screeningsForCity(CitySlug("wroclaw")).map(_.cinema) should contain("Kino D"))
 
         info(s"web_screenings rows read: ${rows.rows.get} (${rows.bytes.get} bytes), with listingKeys: ${rows.withListingKeys.get}")
         rows.rows.get should be >= 4L
         rows.withListingKeys.get shouldBe 0L
         model.allScreenings().flatMap(_.listingKeys) shouldBe empty
         // Everything the web DOES serve still arrives.
-        model.screeningsForCity("wroclaw").map(_.showtimes.size) shouldBe Seq(1, 1, 1, 1)
+        model.screeningsForCity(CitySlug("wroclaw")).map(_.showtimes.size) shouldBe Seq(1, 1, 1, 1)
       } finally model.stop()
 
       // The worker's own read keeps them: its projector compares the rows it holds whole.

@@ -31,7 +31,7 @@ final class ProjectionWrite(cache: MovieCache, filmIds: FilmIdCounterStore, anno
 
   def apply(resolution: Resolution, index: ProjectionIndex, detailed: ProjectionDraft, plan: ProjectionPlan, stored: Seq[StoredMovieRecord], listings: Int,
             films: Int, started: tools.Stopwatch.Started,
-            phases: ProjectionPhases, scope: ProjectionScope, movedElsewhere: Set[String], at: java.time.Instant): ProjectionTick = {
+            phases: ProjectionPhases, scope: ProjectionScope, movedElsewhere: Set[FilmId], at: java.time.Instant): ProjectionTick = {
     given LatestTitleYear = LatestTitleYear.at(at) // the projection's one year: the instant it was made at
     val before    = stored.map(r => r.id -> r).toMap
     val drafted   = ProjectionWrite.wholeWhereUnsafe(plan.films, movedElsewhere,
@@ -98,8 +98,8 @@ private[services] object ProjectionWrite {
   /** The films of the plan as they are compared: a film another writer moved since this projection last wrote it
    *  (`movedElsewhere`) may differ anywhere, so it is compared and written whole -- as is every film of a store holding
    *  showtimes in the record (`InRecord`): an untouched slot drafted lean is not the one it holds. */
-  def wholeWhereUnsafe(films: Seq[ProjectedFilm], movedElsewhere: Set[String], slots: StoredSlots): Seq[ProjectedFilm] =
-    films.map(f => if (f.touched.isDefined && (movedElsewhere(f.id.value) || slots == StoredSlots.InRecord)) f.copy(touched = None) else f)
+  def wholeWhereUnsafe(films: Seq[ProjectedFilm], movedElsewhere: Set[FilmId], slots: StoredSlots): Seq[ProjectedFilm] =
+    films.map(f => if (f.touched.isDefined && (movedElsewhere(f.id) || slots == StoredSlots.InRecord)) f.copy(touched = None) else f)
 
   /** Whether a film differs from the stored one: under another key, or in what it holds (a lean film only where it touched). */
   def movedFrom(before: Map[FilmId, StoredMovieRecord], normalizer: TitleNormalizer): ProjectedFilm => Boolean =

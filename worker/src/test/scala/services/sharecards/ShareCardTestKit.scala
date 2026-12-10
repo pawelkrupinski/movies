@@ -1,6 +1,6 @@
 package services.sharecards
 
-import models.CardId
+import models.{CardId, CitySlug, ScreeningId}
 
 import services.tasks.WorkerId
 
@@ -72,7 +72,7 @@ object ShareCardTestKit {
       ratings = ratings, weightedRating = 8.0)
 
   def screening(filmId: CardId, city: String = "poznan"): CityScreening =
-    CityScreening(_id = s"$filmId|$city|Kino Muza", filmId = filmId, city = city, cinema = "Kino Muza", filmUrl = None,
+    CityScreening(_id = ScreeningId(s"$filmId|$city|Kino Muza"), filmId = filmId, city = CitySlug(city), cinema = "Kino Muza", filmUrl = None,
       showtimes = Seq(Showtime(LocalDateTime.of(2026, 6, 2, 18, 0), None)))
 
   /** Every waiting task, oldest `submittedAt` first — claimed (and completed) at a far-future

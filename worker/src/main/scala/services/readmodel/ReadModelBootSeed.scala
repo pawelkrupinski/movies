@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.CardId
+import models.{CardId, ScreeningId}
 
 import play.api.Logging
 import services.evidence.LatestTitleYear
@@ -34,7 +34,7 @@ final class ReadModelBootSeed private[readmodel] (
     // ~400 MB live beside the identity take-up. The content is known, the slots it was
     // built from are not: no input hash, so the first projection of each venue rebuilds it
     // rather than trusting it. A read that falls short seeds nothing, as it always has.
-    val byFilm = scala.collection.mutable.HashMap.empty[CardId, scala.collection.mutable.Builder[(String, WrittenScreening), Map[String, WrittenScreening]]]
+    val byFilm = scala.collection.mutable.HashMap.empty[CardId, scala.collection.mutable.Builder[(ScreeningId, WrittenScreening), Map[ScreeningId, WrittenScreening]]]
     val complete = reader.foreachScreening(s => byFilm.getOrElseUpdate(s.filmId, Map.newBuilder) += s._id -> WrittenScreening(s.##, input = None))
     if (complete.isComplete) byFilm.foreach { case (fid, rows) => memo.lastScreenings.update(fid, rows.result()) }
     memo.seeded.set(true)

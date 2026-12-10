@@ -5,7 +5,7 @@ import scala.util.hashing.MurmurHash3
 
 import models.{ListingKey, TmdbId}
 import services.identity.measures.{BannerHouses, Candidate, Evidence, EvidenceNode, Listing, MeasuredListing, Resolution, ResolverDecision, TakeOutcome}
-import services.identity.vocabulary.CandidateQuery
+import services.identity.vocabulary.{CandidateQuery, NodeId}
 import services.titles.TitleForms
 
 /**
@@ -227,11 +227,11 @@ object PopulationMonotonicity {
   }
 
   private final class Without(context: CorpusContext, absent: Set[ListingKey], index: Without.Index) extends CorpusContext {
-    private val touched: Map[String, EvidenceNode] = absent.flatMap(index.nodeOf.get).map(node => node.id -> node).toMap
+    private val touched: Map[NodeId, EvidenceNode] = absent.flatMap(index.nodeOf.get).map(node => node.id -> node).toMap
     private val titles: Set[String]               = touched.values.map(CorpusContext.titleOf).toSet
     // a touched node's present name: its smallest present listing's sort key, none when every listing is absent
-    private def renamed(id: String): Option[String] = touched.get(id).fold(Option(id))(node =>
-      node.listings.filterNot(l => absent(l.key)).map(_.sortKey).minOption)
+    private def renamed(id: NodeId): Option[NodeId] = touched.get(id).fold(Option(id))(node =>
+      node.listings.filterNot(l => absent(l.key)).map(_.sortKey).minOption.map(NodeId(_)))
     def candidate(id: TmdbId): Option[Candidate] = context.candidate(id)
     def houses: BannerHouses = context.houses
     def houseRanking: Map[String, Seq[BannerHouses.Contender]] = context.houseRanking
@@ -239,7 +239,7 @@ object PopulationMonotonicity {
       if (!titles(key)) context.titleGroup(key) else index.groups.getOrElse(key, Nil).collect { case (k, entry) if !absent(k) => entry }
     def wholeTitle(sanitised: String): Boolean = context.wholeTitle(sanitised)
     def segmentSpread(sanitised: String): Int = context.segmentSpread(sanitised)
-    def reachedBy(key: String): Seq[(String, Set[TmdbId])] =
+    def reachedBy(key: String): Seq[(NodeId, Set[TmdbId])] =
       if (!titles(key)) context.reachedBy(key) else context.reachedBy(key).flatMap { case (id, reached) => renamed(id).map(_ -> reached) }
     def ranked(query: CandidateQuery): Option[Seq[TmdbId]] = context.ranked(query)
     override def evidenceOf(listing: Listing): Option[Evidence] = context.evidenceOf(listing)

@@ -13,7 +13,7 @@ import models.ListingKey
 import scala.util.hashing.MurmurHash3
 import scala.jdk.CollectionConverters._
 import scala.util.Try
-import services.identity.vocabulary.RuleKind
+import services.identity.vocabulary.{RuleId, RuleKind}
 import services.identity.measures.{Listing, Resolution}
 
 /**
@@ -293,10 +293,10 @@ object PopulationMonotonicitySpec {
   def contractBreaches(listing: String, stage: String, decided: Seq[(Int, Decided)], flips: Seq[(Int, String)] => Boolean): Seq[String] = {
     def said(what: String) = s"$listing: $what [$stage]"
     val ruled      = decided.collect { case (at, Decided(Some(take), rule)) => (at, take, rule) }
-    val undeclared = ruled.map(_._3).distinct.filter(RuleContract.kindOf(_).isEmpty).map(rule => said(s"rule $rule declares no kind"))
-    val varying    = ruled.filter(r => RuleContract.kindOf(r._3).contains(RuleKind.PopulationIndependent)).groupMap(_._3)(_._2)
+    val undeclared = ruled.map(_._3).distinct.filter(rule => RuleContract.kindOf(RuleId(rule)).isEmpty).map(rule => said(s"rule $rule declares no kind"))
+    val varying    = ruled.filter(r => RuleContract.kindOf(RuleId(r._3)).contains(RuleKind.PopulationIndependent)).groupMap(_._3)(_._2)
       .collect { case (rule, takes) if takes.distinct.sizeIs > 1 => said(s"population-independent rule $rule took ${takes.distinct.sorted.mkString(" and ")}") }
-    val held       = ruled.filter(r => RuleContract.kindOf(r._3).exists(_ != RuleKind.NonMonotone))
+    val held       = ruled.filter(r => RuleContract.kindOf(RuleId(r._3)).exists(_ != RuleKind.NonMonotone))
     val reversed   = Option.when(flips(held.map(r => r._1 -> r._2)))(said(s"went back under kind (i)/(ii) rules ${held.map(_._3).distinct.sorted.mkString(", ")}"))
     undeclared ++ varying.toSeq.sorted ++ reversed
   }

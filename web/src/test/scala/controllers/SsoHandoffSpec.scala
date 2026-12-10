@@ -31,7 +31,7 @@ class SsoHandoffSpec extends AnyFlatSpec with Matchers {
 
   it should "land on the city a valid slug names" in {
     val slug = models.Country.UnitedKingdom.cities.head.slug
-    SsoHandoff.leg(ask(user = None, city = Some(slug))) shouldBe SsoHandoff.Leg.Go(s"$UkBase/$slug/")
+    SsoHandoff.leg(ask(user = None, city = Some(slug.value))) shouldBe SsoHandoff.Leg.Go(s"$UkBase/$slug/")
   }
 
   it should "land without a handoff when the origin is shared" in {

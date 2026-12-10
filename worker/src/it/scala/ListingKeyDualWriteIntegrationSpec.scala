@@ -63,7 +63,7 @@ class ListingKeyDualWriteIntegrationSpec extends AnyFlatSpec with Matchers with 
         MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned, screenings = Some(screenings), slots = Some(slots)))
       val (title, year) = ("Belle", Some(2013))
       val id = StoredMovieRecord.keyFor(title, year, titleNormalizer)
-      def rowId(s: Source) = SlotKeyed.idOf(FilmId(id), s.displayName)
+      def rowId(s: Source) = SlotKeyed.idOf(FilmId(id), s.displayName).value
       val record = MovieRecord(data = Map[Source, SourceData](paged -> pagedSlot, pageless -> pagelessSlot,
                                                               Tmdb -> SourceData(title = Some("Belle"), releaseYear = Some(2013))))
 

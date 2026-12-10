@@ -4,7 +4,7 @@ import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.measures.{Candidate, Evidence, EvidenceNode, MeasuredListing, RelayStage, Scored, SearchMeasures, SourceReliability}
-import services.identity.vocabulary.{CatalogueId, Denial}
+import services.identity.vocabulary.{CatalogueId, Denial, NodeId}
 
 /** One family's scoring: every member node's candidates — the family's pool — scored on the node's
  *  own evidence ([[of]]), or on a cluster's evidence pooled into one listing ([[pooled]]). A `fallback` scope's pool is
@@ -69,7 +69,7 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
   private[identity] def reach(node: EvidenceNode): CandidateGeneration.Reach =
     if (overruled(node).isEmpty) scoring.generation.reach(node.id)
     else reachMemo.getOrElseUpdate(node.id, scoring.generation.reachOf(CandidateQueries.of(node.evidence.titlesOnly)))
-  private val reachMemo = mutable.HashMap.empty[String, CandidateGeneration.Reach]
+  private val reachMemo = mutable.HashMap.empty[NodeId, CandidateGeneration.Reach]
 
   /** The films a TMDB-keyed feed links `cluster`, read as ONE listing, to where the original title they carry is that
    *  feed's copy of a title the venue does not bill ([[FeedLinkOverrule.copyingLink]], [[FeedLink.copiesAnotherTitle]]: a
@@ -87,7 +87,7 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
   /** Whose claim `node`'s facts are, for the sources backing a film ([[SourceReliability.claimOf]]). */
   private def sourceOf(node: EvidenceNode): String = SourceReliability.claimOf(node.first)
 
-  private val memo = mutable.HashMap.empty[String, Seq[Scored]]
+  private val memo = mutable.HashMap.empty[NodeId, Seq[Scored]]
   def of(node: EvidenceNode): Seq[Scored] = memo.getOrElseUpdate(node.id, scoreOf(node))
   private def scoreOf(node: EvidenceNode): Seq[Scored] = {
     val reached = reach(node)
@@ -117,7 +117,7 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
    *  every round of `Families.grow` keeping the scope asks again, and so do the decisions, each node's trace for
    *  every title-linked sibling among them. */
   def takenAlone(node: EvidenceNode): Option[(Scored.Accepted, String)] = takenAloneMemo.getOrElseUpdate(node.id, acceptance.aloneNamed(of(node)))
-  private val takenAloneMemo = mutable.HashMap.empty[String, Option[(Scored.Accepted, String)]]
+  private val takenAloneMemo = mutable.HashMap.empty[NodeId, Option[(Scored.Accepted, String)]]
   /** The rule `node` took `film` by alone, if it took that film. */
   def acceptedBy(node: EvidenceNode, film: TmdbId): Option[String] = Acceptance.ruleTaking(takenAlone(node), film)
 
@@ -134,7 +134,7 @@ private[identity] final class FamilyScope(val members: Seq[EvidenceNode], scorin
    *  directors credited beside that year are only those of the members publishing it. */
   def pooled(cluster: Seq[EvidenceNode]): Seq[Scored] = pooledMemo.getOrElseUpdate(cluster.map(_.id), scorePooled(cluster))
   // Voting, the vote on a cluster's rest and the decisions each pool the same clusters again.
-  private val pooledMemo = mutable.HashMap.empty[Seq[String], Seq[Scored]]
+  private val pooledMemo = mutable.HashMap.empty[Seq[NodeId], Seq[Scored]]
 
   private def scorePooled(cluster: Seq[EvidenceNode]): Seq[Scored] = {
     val lead    = cluster.minBy(node => (-node.weight, node.id))

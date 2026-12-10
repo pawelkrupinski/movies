@@ -4,7 +4,7 @@ import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReferenc
 
 import scala.collection.mutable
 
-import models.{CardId, CityScreening, ResolvedMovie}
+import models.{CardId, CityScreening, ResolvedMovie, ScreeningId}
 
 /**
  * In-memory [[ReadModelReader]] + [[ReadModelWriter]] for tests — full
@@ -106,11 +106,12 @@ class InMemoryReadModelRepository extends ReadModelReader with ReadModelWriter {
 
   def upsertScreening(written: CityScreening): Unit = {
     val s = storedScreening(written)
-    serial.run { screeningsStore.put(s._id, s); screeningUpserts += written; writeOrder += s"screening:${s._id}"; history += Change(movies = false, s._id, deleted = false) }
+    serial.run { screeningsStore.put(s._id.value, s); screeningUpserts += written; writeOrder += s"screening:${s._id}"; history += Change(movies = false, s._id.value, deleted = false) }
     screeningWatcher.get.foreach { case (onUpsert, _) => onUpsert(s) }
   }
 
-  def deleteScreening(id: String): Unit = {
+  def deleteScreening(screening: ScreeningId): Unit = {
+    val id = screening.value
     serial.run { screeningsStore.remove(id); screeningDeletes += id; writeOrder += s"del-screening:$id"; history += Change(movies = false, id, deleted = true) }
     screeningWatcher.get.foreach { case (_, onDelete) => onDelete(id) }
   }
@@ -127,12 +128,13 @@ class InMemoryReadModelRepository extends ReadModelReader with ReadModelWriter {
     Some(subscription(movieStreamLive, { movieWatcher.set(None) }))
   }
 
-  def watchScreenings(onUpsert: CityScreening => Unit, onDelete: String => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] = {
+  def watchScreenings(onUpsert: CityScreening => Unit, onDelete: ScreeningId => Unit, from: Option[StreamCheckpoint]): Option[StreamSubscription] = {
     screeningWatchesOpened.incrementAndGet()
+    val onDeleteId = (id: String) => onDelete(ScreeningId(id))
     // Served rows, as the Mongo stream's server-side projection delivers them.
     val onServedUpsert = (row: CityScreening) => onUpsert(ServedScreening(row))
-    replay(from, movies = false, screeningsStore, onServedUpsert, onDelete)
-    screeningWatcher.set(Some((onServedUpsert, onDelete)))
+    replay(from, movies = false, screeningsStore, onServedUpsert, onDeleteId)
+    screeningWatcher.set(Some((onServedUpsert, onDeleteId)))
     screeningStreamLive.set(true)
     Some(subscription(screeningStreamLive, { screeningWatcher.set(None) }))
   }

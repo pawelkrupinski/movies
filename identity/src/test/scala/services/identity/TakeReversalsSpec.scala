@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.ResolverDecision.Basis
 import services.identity.measures.ResolverDecision
-import models.{ListingKey, TmdbId}
+import models.{FilmId, ListingKey, TmdbId}
 import tools.MutableClock
 
 import java.time.Instant
@@ -13,7 +13,7 @@ class TakeReversalsSpec extends AnyFlatSpec with Matchers {
 
   private def key(title: String): ListingKey = ListingKey.Published("Chichester Cinema at New Park", title, None, Nil)
   private def change(title: String, before: Option[Int], after: Option[Int], trigger: String = "scrape") =
-    TakeChange(key(title), Some(s"film-$title"), before.map(TmdbId(_)), after.map(TmdbId(_)), trigger = Some(trigger))
+    TakeChange(key(title), Some(FilmId(s"film-$title")), before.map(TmdbId(_)), after.map(TmdbId(_)), trigger = Some(trigger))
   /** A decision of `basis` holding `members` (the listing alone by default), as the projection hands it over. */
   private def decided(basis: Basis, members: Seq[ListingKey] = Nil): ListingKey => Option[ResolverDecision] =
     k => Some(ResolverDecision(if (members.isEmpty) Seq(k) else members, None, 0.9, basis, Nil)())

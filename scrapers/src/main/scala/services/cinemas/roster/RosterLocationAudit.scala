@@ -2,13 +2,13 @@ package services.cinemas.roster
 
 import java.time.LocalDate
 
-import models.GeoPoint
+import models.{CitySlug, GeoPoint}
 import services.cinemas.common.ChainVenueId
 import tools.Slugify
 
 /** One venue the online audit checks: where we file it, and the source page
  *  that should agree. `expectedTowns` is [[models.City.townsOf]]. */
-final case class AuditedVenue(citySlug: String, cinema: String, sourceUrl: String, expectedTowns: Seq[String],
+final case class AuditedVenue(citySlug: CitySlug, cinema: String, sourceUrl: String, expectedTowns: Seq[String],
                               /** The centre of the city page the venue is listed on. */
                               hub: Option[GeoPoint] = None) {
   def label: String = s"$cinema (/$citySlug/)"

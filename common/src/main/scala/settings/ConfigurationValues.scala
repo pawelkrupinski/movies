@@ -135,7 +135,7 @@ final case class ShareCardDirectoryTemplate(value: String) extends AnyVal {
 /** `KINOWO_HEAP_DUMP_DIR` — where an on-demand or watchdog heap dump is written. */
 final case class HeapDumpDirectory(value: Path) extends AnyVal
 /** `KINOWO_SCRAPE_CITIES` — the city slugs a worker scrapes, overriding every modelled city. */
-final case class ScrapeCitySlugs(value: Set[String]) extends AnyVal
+final case class ScrapeCitySlugs(value: Set[models.CitySlug]) extends AnyVal
 
 // ── The identity model ──────────────────────────────────────────────────────────
 /** `KINOWO_IDENTITY_RATING_GATE` — forces the identity phase-3 rating gate on (cards below the

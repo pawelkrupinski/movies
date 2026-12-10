@@ -4,7 +4,7 @@ import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.measures.EvidenceNode
-import services.identity.vocabulary.Denial
+import services.identity.vocabulary.{Denial, NodeId}
 
 /** What rules a film out for one node of a family ([[FamilyScope]]) before its evidence is scored: a pin, its feed link
  *  overruled, a copied title, a title naming it only by the venue's name, a tag or a programme slot, a festival billed
@@ -24,7 +24,7 @@ private[identity] final class NodeDenials(scoring: CandidateScoring, links: Feed
   // A pure function of the node and the film within this family (its pins, links, pool and generation fixed): a node's own
   // score and every pooled cluster holding it ask it again for each candidate of the pool, 5.5-9% of a convergence or
   // order row's CPU (JFR, docs/investigations/2026-11-01-twenty-runners.md section 9).
-  private val denialMemo = mutable.HashMap.empty[(String, TmdbId), Option[Denial]]
+  private val denialMemo = mutable.HashMap.empty[(NodeId, TmdbId), Option[Denial]]
   private def denialOf(node: EvidenceNode, id: TmdbId): Option[Denial] =
     Option.when(scoring.pinDenies(node, id))("pinned never this film")
       .orElse(links.overruledDenial(node, id)).map(Denial(_))

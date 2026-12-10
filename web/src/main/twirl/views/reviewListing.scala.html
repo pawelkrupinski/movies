@@ -87,7 +87,7 @@
           case Some(t) => {
             <table>
               <tr><th>stage</th><td>@t.basis@for((d, _) <- e.decision if d.basis.toString != t.basis){ (now @d.basis)}</td></tr>
-              <tr><th>rules</th><td>@if(t.rules.isEmpty){<span class="muted">none</span>} else {<ul class="rules">@for(rule <- t.rules){<li@if(rule.startsWith("veto")){ class="veto"}>@rule</li>}</ul>}</td></tr>
+              <tr><th>rules</th><td>@if(t.rules.isEmpty){<span class="muted">none</span>} else {<ul class="rules">@for(rule <- t.rules){<li@if(rule.value.startsWith("veto")){ class="veto"}>@rule</li>}</ul>}</td></tr>
               <tr><th>runner-up</th><td>@e.runnerUp.getOrElse("none")</td></tr>
               @for(v <- t.vetoedBy){<tr><th>vetoed by</th><td>@v</td></tr>}
               @for(b <- t.blocker){<tr><th>blocker</th><td>@b</td></tr>}

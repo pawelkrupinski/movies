@@ -1,6 +1,7 @@
 package services.identity
 package adapters
 
+import services.identity.vocabulary.RuleId
 import services.identityprojection.RuleFiringCount
 import models.{Helios, KinoMuza, ListingKey, Rialto, TmdbId}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -32,13 +33,13 @@ class RuleFiringCountSpec extends AnyFlatSpec with Matchers {
 
   "the count" should "count each rule once per listing: its title rules, the model's rules and a later stage's" in {
     val counts = RuleFiringCount.count(resolution(accepted, filled), Seq(programme, lalka, obcy, undecided),
-      l => if (l eq programme) Seq("title:a", "title:a", "format:3d") else Nil)
+      l => if (l eq programme) Seq(RuleId("title:a"), RuleId("title:a"), RuleId("format:3d")) else Nil)
     counts shouldBe Map("title:a" -> 1, "format:3d" -> 1, "accept:sole-work" -> 2, "join:same-title" -> 2,
-      "apart:learned-year-delta-3" -> 1, "refused:sole-work:below-the-cut" -> 1, "stage:fill:venues.current" -> 1)
+      "apart:learned-year-delta-3" -> 1, "refused:sole-work:below-the-cut" -> 1, "stage:fill:venues.current" -> 1).map((rule, count) => RuleId(rule) -> count)
   }
 
   it should "read each listing's title rules as the title pipeline fires them, and report them with the listings counted" in {
-    var reported = Seq.empty[(Map[String, Int], Int)]
+    var reported = Seq.empty[(Map[RuleId, Int], Int)]
     val count = new RuleFiringCount(normalizer, (fired, listings) => reported :+= ((fired, listings)), _.run(), () => false)
     count(resolution(accepted, filled), Seq(programme, lalka, obcy, undecided))
     count.submit(resolution(accepted, filled), Seq(programme, lalka, obcy, undecided))
@@ -47,8 +48,8 @@ class RuleFiringCountSpec extends AnyFlatSpec with Matchers {
     listings shouldBe 4
     val titleRules = normalizer.firedRules(Helios, programme.rawTitle)
     withClue(titleRules)(titleRules.exists(_.startsWith("title:")) shouldBe true)
-    titleRules.foreach(rule => fired(rule) shouldBe 1)
-    fired("accept:sole-work") shouldBe 2
+    titleRules.foreach(rule => fired(RuleId(rule)) shouldBe 1)
+    fired(RuleId("accept:sole-work")) shouldBe 2
     reported(1) shouldBe reported.head // kept title rules read the same
   }
 

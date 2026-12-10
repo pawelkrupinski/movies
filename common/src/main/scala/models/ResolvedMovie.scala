@@ -88,7 +88,7 @@ case class ResolvedMovie(
    *  fallback), else the city-independent `synopsis`. Never another city's
    *  cinema text — the fallback is cinema-free by construction. */
   def synopsisFor(city: City): Option[String] =
-    synopsisByCity.get(city.slug).orElse(synopsis)
+    synopsisByCity.get(city.slug.value).orElse(synopsis)
 
   /** This film as `country` serves it — see [[ResolvedRatings.servedIn]]. Itself, not a
    *  copy, wherever nothing is withheld. */

@@ -75,7 +75,7 @@ object ServedOutputInvariants {
 
   /** Each rule `cards` (one country's) break. */
   def violations(country: Country, normalizer: TitleNormalizer, cards: Seq[ServedCard]): Seq[ServedFinding] =
-    cards.flatMap(card => perCard(country, normalizer, card).map(ServedFinding(card.city.slug, card.title, _))) ++
+    cards.flatMap(card => perCard(country, normalizer, card).map(ServedFinding(card.city.slug.value, card.title, _))) ++
       perCity(cards)
 
   // ── per city ─────────────────────────────────────────────────────────────
@@ -88,11 +88,11 @@ object ServedOutputInvariants {
       val sharedTmdb = inCity.filter(_.record.exists(_.tmdbId.isDefined)).groupBy(_.record.flatMap(_.tmdbId)).toSeq.flatMap {
         case (Some(tmdbId), same) if same.flatMap(_.recordId).distinct.sizeIs > 1 =>
           val titles = same.map(_.title).distinct.sorted.mkString(" | ")
-          same.map(c => ServedFinding(city, c.title, s"tmdb-shared-across-records: $tmdbId ($titles)"))
+          same.map(c => ServedFinding(city.value, c.title, s"tmdb-shared-across-records: $tmdbId ($titles)"))
         case _ => Nil
       }
       val sharedSlug = inCity.flatMap(c => c.schedule.slug.map(_ -> c)).groupBy(_._1).toSeq.collect {
-        case (slug, same) if same.sizeIs > 1 => same.map { case (_, c) => ServedFinding(city, c.title, s"slug-shared: $slug") }
+        case (slug, same) if same.sizeIs > 1 => same.map { case (_, c) => ServedFinding(city.value, c.title, s"slug-shared: $slug") }
       }.flatten
       sharedTmdb ++ sharedSlug
     }
@@ -290,7 +290,7 @@ object ServedOutputAllowlist {
     val found = ServedOutputInvariants.violations(country, normalizer, cards)
     val unexplained = found.filter(f => entryFor(f.city, f.title).isEmpty)
       .map(f => s"${country.code} / ${f.city} / '${f.title}': ${f.finding}").distinct.sorted
-    val served = cards.flatMap(c => Seq(AllowedCard(c.city.slug, c.title), AllowedCard.anywhere(c.title))).toSet
+    val served = cards.flatMap(c => Seq(AllowedCard(c.city.slug.value, c.title), AllowedCard.anywhere(c.title))).toSet
     val stale = ((allowed.keySet & served) -- found.flatMap(f => entryFor(f.city, f.title))).toSeq.map(_.toString).sorted
     Verdict(unexplained, stale)
   }

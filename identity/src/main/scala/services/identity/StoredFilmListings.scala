@@ -1,6 +1,6 @@
 package services.identity
 
-import models.ListingKey
+import models.{FilmId, ListingKey}
 import models.StoredMovieRecord
 import services.evidence.LatestTitleYear
 import services.identity.vocabulary.StoredSlots
@@ -10,7 +10,7 @@ import services.titles.TitleNormalizer
  *  each stored film's listings. */
 private[identity] object StoredFilmListings {
   def of(byKey: Map[ListingKey, ProjectedListing], stored: Seq[StoredMovieRecord], normalizer: TitleNormalizer)
-      (using LatestTitleYear): (Map[ListingKey, StoredFilmRef], Map[String, Set[ListingKey]]) = {
+      (using LatestTitleYear): (Map[ListingKey, StoredFilmRef], Map[FilmId, Set[ListingKey]]) = {
     // A listing is on the stored film whose slot it IS (the slot's own listing key); a listing no slot
     // names — one a venue's same-title fold hid behind another's slot — on the film holding its slot.
     val slotOwner: Map[ListingKey, StoredFilmRef] = stored.flatMap { r =>

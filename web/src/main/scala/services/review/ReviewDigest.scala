@@ -22,7 +22,7 @@ final case class DigestItem(country: String, venue: String, rawTitle: String, fi
   def titled(title: Option[String]): DigestItem = if (filmTitle.isDefined) this else copy(filmTitle = title)
 
   /** One id per listing AND film: two films judged for one billing are two items, each answered on its own. */
-  def id: String = ReviewClusterId.of(members :+ ReviewMember(ReviewDigest.FilmMember, film.render, None))
+  def id: ReviewClusterId = ReviewClusterId.of(members :+ ReviewMember(ReviewDigest.FilmMember, film.render, None))
 
   /** The film as the answer remembers it: `filmTitle` read as "Title (year)". */
   def shown: FilmFacts = filmTitle match {

@@ -5,7 +5,7 @@ import scala.concurrent.duration.*
 import io.prometheus.metrics.core.metrics.Gauge
 import io.prometheus.metrics.model.registry.PrometheusRegistry
 import models.Country
-import services.movies.{RetiredVenueRows, ScreeningsRepository, SlotsRepository}
+import services.movies.{RetiredVenueRows, ScreeningsRepository, SideRowId, SlotsRepository}
 import tools.ThreadPools
 
 /**
@@ -59,7 +59,7 @@ class RetiredVenueCensus(
       }
     }
 
-  private def retiredOf(ids: Set[String]): Set[String] = ids.filterNot(id => roster(RetiredVenueRows.venueOf(id)))
+  private def retiredOf(ids: Set[SideRowId]): Set[SideRowId] = ids.filterNot(id => roster(RetiredVenueRows.venueOf(id)))
 
   override protected val censusName: String = "retired-venue-census"
 }

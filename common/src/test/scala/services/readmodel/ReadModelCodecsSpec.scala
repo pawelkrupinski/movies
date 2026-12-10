@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.CardId
+import models.{CardId, CitySlug, ScreeningId}
 
 import models.{CityScreening, ResolvedMovie, ResolvedRatings, Showtime}
 import org.bson.codecs.{Codec, DecoderContext, EncoderContext}
@@ -68,7 +68,7 @@ class ReadModelCodecsSpec extends AnyFlatSpec with Matchers {
   it should "round-trip a CityScreening with showtimes" in {
     val codec = ReadModelCodecs.registry.get(classOf[CityScreening])
     val screening = CityScreening(
-      _id = "x|1994|poznan|Multikino Stary Browar", filmId = CardId("x|1994"), city = "poznan",
+      _id = ScreeningId("x|1994|poznan|Multikino Stary Browar"), filmId = CardId("x|1994"), city = CitySlug("poznan"),
       cinema = "Multikino Stary Browar", filmUrl = Some("https://mk/film"),
       showtimes = Seq(
         Showtime(LocalDateTime.parse("2026-06-12T17:30"), bookingUrl = Some("https://b1"), room = Some("Sala 1"), format = List("2D", "NAP")),
@@ -86,7 +86,7 @@ class ReadModelCodecsSpec extends AnyFlatSpec with Matchers {
     val macros = fromRegistries(fromCodecs(services.movies.JavaTimeCodecs.localDateTime, services.movies.ShowtimeCodec),
       fromProviders(services.PersistedCodecs.omittingNone[ReadModelCodecs.OmittingNone]*),
       org.mongodb.scala.MongoClient.DEFAULT_CODEC_REGISTRY)
-    DefaultingCodec(macros.get(classOf[CityScreening]), CityScreening("", CardId(""), "", "", None, Seq.empty))
+    DefaultingCodec(macros.get(classOf[CityScreening]), CityScreening(ScreeningId(""), CardId(""), CitySlug(""), "", None, Seq.empty))
   }
   private def defaultingMacro: Codec[CityScreening] = defaulting
 
@@ -138,8 +138,8 @@ class ReadModelCodecsSpec extends AnyFlatSpec with Matchers {
   it should "be written as the macro codec wrote it when its booking URLs share no prefix" in {
     val dateTime = LocalDateTime.parse("2026-06-12T17:30")
     Seq(
-      CityScreening("a", CardId("a"), "poznan", "Helios", Some("https://h/1"), Seq(Showtime(dateTime, Some("https://b"), Some("1"), List("2D")), Showtime(dateTime, None)), Seq("k1")),
-      CityScreening("a", CardId("a"), "poznan", "Helios", None, Seq.empty)
+      CityScreening(ScreeningId("a"), CardId("a"), CitySlug("poznan"), "Helios", Some("https://h/1"), Seq(Showtime(dateTime, Some("https://b"), Some("1"), List("2D")), Showtime(dateTime, None)), Seq("k1")),
+      CityScreening(ScreeningId("a"), CardId("a"), CitySlug("poznan"), "Helios", None, Seq.empty)
     ).foreach { row =>
       written(ReadModelCodecs.registry.get(classOf[CityScreening]), row) shouldBe written(defaultingMacro, row)
     }
@@ -148,7 +148,7 @@ class ReadModelCodecsSpec extends AnyFlatSpec with Matchers {
   it should "be written with its booking URLs split at the prefix they share, and read back unchanged" in {
     val codec    = ReadModelCodecs.registry.get(classOf[CityScreening])
     val dateTime = LocalDateTime.parse("2026-06-12T17:30")
-    val row = CityScreening("a", CardId("a"), "poznan", "Helios", None, Seq(
+    val row = CityScreening(ScreeningId("a"), CardId("a"), CitySlug("poznan"), "Helios", None, Seq(
       Showtime(dateTime, Some("https://kino.example/buy?show=101")), Showtime(dateTime, Some("https://kino.example/buy?show=2"))))
     val json = written(codec, row)
     json should include(""""bookingUrlPrefix": "https://kino.example/buy?show=", "showtimes": [""")

@@ -33,14 +33,14 @@ object InstalledBuildSlugs {
 
   /** The country that keeps `slug` bare: its old owner, else the first country
    *  with a page at it. */
-  private lazy val keeper: Map[String, Country] = {
+  private lazy val keeper: Map[CitySlug, Country] = {
     val firstPage = Country.switchable.reverse.flatMap(c => c.cities.map(_.slug -> c)).toMap
-    firstPage ++ LegacySlugOwners.owners.flatMap { case (slug, code) => Country.byCode(code).map(slug -> _) }
+    firstPage ++ LegacySlugOwners.owners.flatMap { case (slug, code) => Country.byCode(code).map(CitySlug(slug) -> _) }
   }
 
   /** (country, page slug) → the qualified slug installed builds know that page by,
    *  for every page whose slug another country keeps bare. */
-  private lazy val qualified: Map[(Country, String), String] =
+  private lazy val qualified: Map[(Country, CitySlug), CitySlug] =
     qualifiedSlugs(Country.switchable, keeper, CitySlugIndexData.sharedPageQualifiedSlugs)
 
   /** [[qualified]] over `countries`, `keeper` and the generated per-country `table`.
@@ -52,18 +52,18 @@ object InstalledBuildSlugs {
    *  at load instead. */
   private[models] def qualifiedSlugs(
     countries: Seq[Country],
-    keeper: Map[String, Country],
+    keeper: Map[CitySlug, Country],
     table: Map[String, Map[String, String]],
-  ): Map[(Country, String), String] =
+  ): Map[(Country, CitySlug), CitySlug] =
     (for {
       country   <- countries
       city      <- country.cities if !keeper.get(city.slug).contains(country)
-      qualified <- table.get(country.code).flatMap(_.get(city.slug))
+      qualified <- table.get(country.code).flatMap(_.get(city.slug.value)).map(CitySlug(_))
     } yield (country, city.slug) -> qualified).toMap
 
   /** The slug installed builds know `city` of `country` by — its own, unless
    *  another country keeps that one bare. */
-  def of(country: Country, city: City): String = qualified.getOrElse((country, city.slug), city.slug)
+  def of(country: Country, city: City): CitySlug = qualified.getOrElse((country, city.slug), city.slug)
 
   /** The pages installed builds do NOT know by their own slug, with their country:
    *  `/{country}/{page slug}/` names a different city to them (the keeper's), or
@@ -74,7 +74,7 @@ object InstalledBuildSlugs {
   /** Catalog `slug` → the page it names, with its country: what an installed build
    *  opens for a link whose city segment is that slug, whatever country the link
    *  names (it drops the country segment and takes the first city with the slug). */
-  lazy val opens: Map[String, (Country, City)] =
+  lazy val opens: Map[CitySlug, (Country, City)] =
     Country.switchable.flatMap(c => c.cities.map(city => of(c, city) -> (c, city))).toMap
 
   /** Every city segment of every country — a page's slug, a renamed one, an alias
@@ -86,7 +86,7 @@ object InstalledBuildSlugs {
    *  open those links in Safari, on the right page. A segment no city of the
    *  catalog has opens nothing at all, which is not a wrong city, and is claimed.
    *  Sorted by country order, then segment. */
-  lazy val misopened: Seq[(Country, String)] =
+  lazy val misopened: Seq[(Country, CitySlug)] =
     Country.switchable.flatMap { c =>
       (c.cities.map(_.slug) ++ c.renamedSlugs.keys ++ c.slugAliases.keys).distinct.sorted.filter { segment =>
         val opened = opens.get(segment)

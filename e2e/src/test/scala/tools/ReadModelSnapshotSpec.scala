@@ -1,6 +1,6 @@
 package tools
 
-import models.CardId
+import models.{CardId, CitySlug, ScreeningId}
 
 import models.{CityScreening, ResolvedMovie, ResolvedRatings}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -17,7 +17,7 @@ class ReadModelSnapshotSpec extends AnyFlatSpec with Matchers {
         rottenTomatoesUrl = "", filmweb = None, filmwebUrl = ""))
 
   private def screening(filmId: String, city: String): CityScreening =
-    CityScreening(_id = s"$filmId|$city|Kino", filmId = CardId(filmId), city = city, cinema = "Kino", filmUrl = None, showtimes = Nil)
+    CityScreening(_id = ScreeningId(s"$filmId|$city|Kino"), filmId = CardId(filmId), city = CitySlug(city), cinema = "Kino", filmUrl = None, showtimes = Nil)
 
   "orderIndependent" should "make two captures that differ only in the ids they minted compare equal" in {
     val first  = ReadModelSnapshot.Snapshot(

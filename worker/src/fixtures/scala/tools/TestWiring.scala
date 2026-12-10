@@ -5,7 +5,7 @@ import services.tasks.WorkerId
 import java.util.concurrent.atomic.AtomicReference
 import services.venuepages.EnrichDetailsHandler
 import clients.{HttpTmdbClient, TmdbClient}
-import models.{Cinema, City}
+import models.{Cinema, City, CitySlug}
 import modules.wiring.WorkerWiring
 import services.{Drainable, MongoConnection}
 import services.events.{DomainEvent, EventBus}
@@ -37,7 +37,7 @@ trait TestWiring extends WorkerWiring {
   // local/CI env might set, so the recorded fixtures and the coverage spec
   // always see the full catalogue. (Production defaults to its country's own
   // cities; the test wiring spans every country's.)
-  override def scrapeCities: Set[String] = City.all.map(_.slug).toSet
+  override def scrapeCities: Set[CitySlug] = City.all.map(_.slug).toSet
 
   // Pin a DISABLED Mongo connection. Tests get their movie data from
   // `InMemoryMovieRepository` / fixtures and don't exercise the user repos, so a real

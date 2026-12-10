@@ -52,7 +52,7 @@ object CastEvidence {
   }
 
   /** TMDB's genres whose cast is no on-screen cast of the film: Animation (a dub's voices), Documentary (whoever appears). */
-  val VoiceOrContributorGenres: Seq[Int] = Seq(16, 99)
+  val VoiceOrContributorGenres: Seq[TmdbGenreId] = Seq(16, 99).map(TmdbGenreId(_))
 
   /** Is the film's TMDB cast the people a venue's cast field would list — its genres KNOWN (a record filed before records
    *  kept them reads as unknown, and the mismatch stands down) and none of [[VoiceOrContributorGenres]]? */

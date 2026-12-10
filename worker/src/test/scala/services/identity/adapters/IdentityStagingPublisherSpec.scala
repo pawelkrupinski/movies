@@ -6,11 +6,11 @@ import services.identitystaging.{IdentityStagingPublisher, StagingSnapshots}
 import services.tmdb.QuestionMemory
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identity.measures.{DecisionTrace, Film, Listing, Measure, Resolution, ResolverDecision, WaitingOn}
+import services.identity.measures.{DecisionTrace, Film, Listing, Measure, Resolution, ResolverDecision, TmdbGenreId, WaitingOn}
 import services.identity.vocabulary.VoterFamily
 import services.identity.staging.{ChangeFeed, IdentityStaging, InMemoryStagingDocuments, StagedCluster, StagedFact,
   StagedQuestion, StagingDoc, StagingDocuments, StagingEvent}
-import models.{ImdbId, ListingKey, TmdbId}
+import models.{FilmId, ImdbId, ListingKey, TmdbId}
 import tools.MutableClock
 
 import java.time.Instant
@@ -43,7 +43,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
   private var taken: Option[Resolution] = None
   /** What happened, as the projection and the stage tell it: the events the publisher drains. */
   private val feed = new ChangeFeed[StagingEvent](100)
-  private def moved(listing: ListingKey, before: Option[Int], after: Option[Int]) = TakeChange(listing, Some("film"), before.map(TmdbId(_)), after.map(TmdbId(_)))
+  private def moved(listing: ListingKey, before: Option[Int], after: Option[Int]) = TakeChange(listing, Some(FilmId("film")), before.map(TmdbId(_)), after.map(TmdbId(_)))
   private def decidedOn(listing: ListingKey, film: Option[Int], joined: Boolean = false) = TakeChange(listing, None, None, film.map(TmdbId(_)), joined = joined)
   private var projections = 0L
   /** One written projection's change list, told to the feed. */
@@ -66,7 +66,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
   private def publisher(docs: StagingDocuments, stagingCap: Int = 500, metrics: IdentityStagingPublisher.TakeMetrics = IdentityStagingPublisher.TakeMetrics.Unrecorded,
                         storedFilm: TmdbId => Option[Film] = _ => None,
                         read: () => Iterator[Listing] = () => Iterator.empty,
-                        clusterKey: ResolverDecision => String = d => StoredFamily.idOf(d.members)) =
+                        clusterKey: ResolverDecision => String = d => StoredFamily.idOf(d.members).value) =
     new IdentityStagingPublisher("pl", new IdentityStaging(docs), () => taken, () => feed.drain(),
       new StagingSnapshots(d => waits.getOrElse(d.members.toSet, WaitingOn.model(d)), qs => outcomes.view.filterKeys(qs).toMap,
         storedFilm = storedFilm, read = read, clusterKey = clusterKey, stagingCap = stagingCap),
@@ -234,7 +234,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     val docs   = new InMemoryStagingDocuments
     val films  = Map(TmdbId(1) -> Film("Belle", year = Some(2013), directors = Some(Seq("Amma Asante")), runtime = Some(104), imdbNumber = 2404639),
       TmdbId(2) -> Film("Belle", originalTitle = Some("竜とそばかすの姫"), year = Some(2021), directors = Some(Seq("Mamoru Hosoda")),
-        runtime = Some(121), countries = Some(Seq("JP")), genreBits = Film.genreBitsOf(Seq(16, 14))))
+        runtime = Some(121), countries = Some(Seq("JP")), genreBits = Film.genreBitsOf(Seq(TmdbGenreId(16), TmdbGenreId(14)))))
     val live   = publisher(docs, storedFilm = films.get)
     taken = Some(resolution(decision(Seq(belle), Some(1), ResolverDecision.Basis.OwnMatch)))
     live.publish()
@@ -305,7 +305,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     outcomes = Map(search -> QuestionMemory.Outcome.Answered)
     taken    = Some(resolution(decision(Seq(dune), Some(438631), ResolverDecision.Basis.Agreed)))
     val began = clock.millis()
-    feed.offer(Seq(StagingEvent.Waiting(StoredFamily.idOf(Seq(dune)), began, Set(search)), StagingEvent.Settled(StoredFamily.idOf(Seq(dune)), began + 3000)))
+    feed.offer(Seq(StagingEvent.Waiting(StoredFamily.idOf(Seq(dune)).value, began, Set(search)), StagingEvent.Settled(StoredFamily.idOf(Seq(dune)).value, began + 3000)))
     clock.advanceSeconds(20)
     live.publish()
     val Seq(resolved) = shown(docs)
@@ -319,7 +319,7 @@ class IdentityStagingPublisherSpec extends AnyFlatSpec with Matchers {
     waits = Map(Set(dune) -> WaitingOn(0, Set(search), onTmdb = false))
     taken = Some(resolution(decision(Seq(dune))))
     val began = clock.millis()
-    feed.offer(Seq(StagingEvent.Waiting(StoredFamily.idOf(Seq(dune)), began, Set(search))))
+    feed.offer(Seq(StagingEvent.Waiting(StoredFamily.idOf(Seq(dune)).value, began, Set(search))))
     clock.advanceSeconds(15)
     publisher(docs).publish()
     shown(docs).map(c => (c.staging, c.since)) shouldBe Seq((true, began))

@@ -128,7 +128,7 @@ class CountrySpec extends AnyFlatSpec with Matchers {
     Country.UnitedStates.cities should have size 1995
     Country.UnitedStates.cities.map(_.slug) should contain allOf (
       "los-angeles", "new-york", "houston", "washington", "san-juan", "naples")
-    Country.UnitedStates.bySlug.get("texas") shouldBe None
+    Country.UnitedStates.bySlug.get(CitySlug("texas")) shouldBe None
     // Every place carries venues, and the roster totals 4,999 (5,031 less one feedless venue, the
     // closed Alamo Drafthouse Naples and the 30 closures retired 2026-10-12). That corpus is ~6x the
     // UK's, the fact that drives the US worker's 840-minute cadence rather than the UK's 420 (a ~10h
@@ -224,9 +224,9 @@ class CountrySpec extends AnyFlatSpec with Matchers {
     shown should contain allOf ("Lerwick", "Glasgow", "Highland", "Tayside")
 
     // A NATION is never a place: nothing is served at `/scotland/`.
-    Country.UnitedKingdom.cityGroups.map(_.slug).flatMap(Country.UnitedKingdom.bySlug.get) shouldBe empty
-    Country.UnitedKingdom.bySlug.get("west-midlands")  shouldBe None
-    Country.UnitedKingdom.bySlug.get("greater-london") shouldBe None
+    Country.UnitedKingdom.cityGroups.map(group => CitySlug(group.slug)).flatMap(Country.UnitedKingdom.bySlug.get) shouldBe empty
+    Country.UnitedKingdom.bySlug.get(CitySlug("west-midlands"))  shouldBe None
+    Country.UnitedKingdom.bySlug.get(CitySlug("greater-london")) shouldBe None
 
     // A COUNTY's slug may be a place's too (`glasgow` is the county and the
     // city), the shape the US has, where the state "New York" holds a city of
@@ -255,11 +255,11 @@ class CountrySpec extends AnyFlatSpec with Matchers {
     deShown shouldBe deShown.sortWith((a, b) => deCollator.compare(a, b) < 0)
 
     def land(label: String): Seq[String] =
-      Country.Germany.cityGroups.find(_.label == label).get.cities.map(_.slug)
+      Country.Germany.cityGroups.find(_.label == label).get.cities.map(_.slug.value)
     land("Bayern")              should contain allOf ("muenchen", "nuernberg", "augsburg")
     land("Nordrhein-Westfalen") should contain allOf ("koeln", "dortmund", "muenster")
     // A Land is a heading, never a page.
-    Country.Germany.bySlug.get("bayern") shouldBe None
+    Country.Germany.bySlug.get(CitySlug("bayern")) shouldBe None
   }
 
   it should "file a German page by its own coordinates where the crawl mis-filed it" in {
@@ -269,7 +269,7 @@ class CountrySpec extends AnyFlatSpec with Matchers {
     // Westphalian Münster (51.96N), not the Hessian village near Darmstadt;
     // Dorsten, on Marl's page, in the Ruhr.
     def landOf(slug: String): String =
-      Country.Germany.cityGroups.find(_.cities.exists(_.slug == slug)).get.label
+      Country.Germany.cityGroups.find(_.cities.exists(_.slug.value == slug)).get.label
     landOf("muenster") shouldBe "Nordrhein-Westfalen"
     landOf("marl")     shouldBe "Nordrhein-Westfalen"
     landOf("rheine")   shouldBe "Nordrhein-Westfalen"
@@ -356,9 +356,9 @@ class CountrySpec extends AnyFlatSpec with Matchers {
   it should "own its slugs: Spain's Toledo is /es/toledo/ whatever the US has" in {
     // Toledo was `/toledo-castilla-la-mancha/` while the US held `/toledo/` in one global
     // namespace; that URL is published, so it 301s to the bare one.
-    Country.Spain.bySlug("toledo").labels.nominative shouldBe "Toledo y alrededores"
-    Country.UnitedStates.bySlug("toledo").country shouldBe Country.UnitedStates
-    Country.Spain.renamedSlugs.get("toledo-castilla-la-mancha") shouldBe Some("toledo")
+    Country.Spain.bySlug(CitySlug("toledo")).labels.nominative shouldBe "Toledo y alrededores"
+    Country.UnitedStates.bySlug(CitySlug("toledo")).country shouldBe Country.UnitedStates
+    Country.Spain.renamedSlugs.get(CitySlug("toledo-castilla-la-mancha")) shouldBe Some("toledo")
   }
 
   "Spanish pages" should "carry their own time zone, so the Canaries are not on peninsular time" in {
@@ -366,7 +366,7 @@ class CountrySpec extends AnyFlatSpec with Matchers {
     // a US one rather than one per country like Germany's. An hour is enough to
     // move a day boundary, so a Canary venue's late showing would otherwise fall on
     // the wrong day.
-    def zoneOf(slug: String) = Country.Spain.bySlug(slug).zoneId.getId
+    def zoneOf(slug: String) = Country.Spain.bySlug(CitySlug(slug)).zoneId.getId
     zoneOf("madrid")                 shouldBe "Europe/Madrid"
     zoneOf("barcelona")              shouldBe "Europe/Madrid"
     zoneOf("las-palmas-de-gran-canaria") shouldBe "Atlantic/Canary"
@@ -380,7 +380,7 @@ class CountrySpec extends AnyFlatSpec with Matchers {
     // resolved from its venues' coordinates — not its state's predominant one,
     // which is a different answer for a page on the far side of a boundary.
     def zoneOf(slug: String) =
-      Country.UnitedStates.cities.find(_.slug == slug).get.zoneId.getId
+      Country.UnitedStates.cities.find(_.slug.value == slug).get.zoneId.getId
     zoneOf("los-angeles") shouldBe "America/Los_Angeles"
     zoneOf("new-york")    shouldBe "America/New_York"
     zoneOf("houston")     shouldBe "America/Chicago"
@@ -513,18 +513,18 @@ class CountrySpec extends AnyFlatSpec with Matchers {
     Country.of(Poznan) shouldBe Country.Poland
     Warszawa.country shouldBe Country.Poland
     London.country shouldBe Country.UnitedKingdom
-    Country.Germany.bySlug("berlin").country shouldBe Country.Germany
-    Country.UnitedStates.bySlug("los-angeles").country shouldBe Country.UnitedStates
-    Country.Spain.bySlug("barcelona").country shouldBe Country.Spain
+    Country.Germany.bySlug(CitySlug("berlin")).country shouldBe Country.Germany
+    Country.UnitedStates.bySlug(CitySlug("los-angeles")).country shouldBe Country.UnitedStates
+    Country.Spain.bySlug(CitySlug("barcelona")).country shouldBe Country.Spain
     // Every city belongs to exactly the country whose list contains it.
     City.all.foreach(c => Country.of(c).cities should contain(c))
   }
 
   "A country's scoped views" should "scope to that country's own cities, a strict subset of the global views" in {
-    Country.Poland.bySlug.get("poznan") shouldBe Some(Poznan)
-    Country.Poland.bySlug.get("sopot") shouldBe None
-    Country.Poland.bySlug.get("london") shouldBe None            // London is a UK city
-    Country.UnitedKingdom.bySlug.get("london") shouldBe Some(London)
+    Country.Poland.bySlug.get(CitySlug("poznan")) shouldBe Some(Poznan)
+    Country.Poland.bySlug.get(CitySlug("sopot")) shouldBe None
+    Country.Poland.bySlug.get(CitySlug("london")) shouldBe None            // London is a UK city
+    Country.UnitedKingdom.bySlug.get(CitySlug("london")) shouldBe Some(London)
     Country.Poland.allSorted.toSet shouldBe City.polishCities.toSet
     Country.UnitedKingdom.allSorted.toSet shouldBe City.ukCities.toSet         // the full UK roster
     Country.UnitedKingdom.allSorted.head.labels.nominative shouldBe "Aberdeen"   // English collation A→Z
@@ -534,7 +534,7 @@ class CountrySpec extends AnyFlatSpec with Matchers {
   }
 
   "A bare slug" should "go to its old owner, else the one country that has it, else the first in country order" in {
-    def owner(slug: String) = Country.bareSlugTarget(slug).map(t => t.country.code -> t.tableChangedAnswer)
+    def owner(slug: String) = Country.bareSlugTarget(CitySlug(slug)).map(t => t.country.code -> t.tableChangedAnswer)
     // 1. The old owner, though the UK has a York page now and comes first: the table
     //    changed the answer.
     owner("york") shouldBe Some("us" -> true)
@@ -549,18 +549,18 @@ class CountrySpec extends AnyFlatSpec with Matchers {
     owner("harrogate") shouldBe Some("uk" -> false)
     // 3. New, several: Leeds is a UK page and a US one — the first in country order.
     LegacySlugOwners.owners.get("leeds") shouldBe None
-    Country.UnitedStates.resolve("leeds") should not be empty
+    Country.UnitedStates.resolve(CitySlug("leeds")) should not be empty
     owner("leeds") shouldBe Some("uk" -> false)
     owner("atlantis") shouldBe None
   }
 
   it should "only ever be sent by the old-owner table to a country that still answers to it" in {
     val lost = LegacySlugOwners.owners.filter { case (slug, code) =>
-      Country.byCode(code).flatMap(_.resolve(slug)).isEmpty
+      Country.byCode(code).flatMap(_.resolve(CitySlug(slug))).isEmpty
     }
     lost shouldBe empty
     // The entries that change an answer are the ones the drop rule waits on.
-    val changing = LegacySlugOwners.owners.keys.filter(s => Country.bareSlugTarget(s).exists(_.tableChangedAnswer))
+    val changing = LegacySlugOwners.owners.keys.filter(s => Country.bareSlugTarget(CitySlug(s)).exists(_.tableChangedAnswer))
     info(s"${changing.size} of ${LegacySlugOwners.owners.size} entries change the answer")
     changing.size should (be > 0 and be < 100)
     Country.switchable.map(_.code).toSet should contain allElementsOf LegacySlugOwners.owners.values.toSet

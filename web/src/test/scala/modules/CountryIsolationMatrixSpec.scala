@@ -164,18 +164,18 @@ class CountryIsolationMatrixSpec extends AnyFlatSpec with Matchers {
 
     it should "render no other country's words, letters, hosts or cinemas on any page" in asDeployment(country) { wiring =>
       val mc      = wiring.movieController
-      val listing = body(country, s"/${city.slug}/", mc.index(city.slug))
+      val listing = body(country, s"/${city.slug}/", mc.index(city.slug.value))
       val slug    = s"""/${city.slug}/movie/([a-z0-9-]+)""".r.findFirstMatchIn(listing).map(_.group(1))
         .getOrElse(fail(s"$code listing links no film page"))
       val pages = Seq(
         "landing"      -> body(country, "/", wiring.landingController.index()),
         "listing"      -> listing,
-        "film"         -> body(country, s"/${city.slug}/movie/$slug", wiring.filmPageController.filmBySlug(city.slug, slug)),
-        "browse"       -> body(country, s"/${city.slug}/movies", mc.browse(city.slug, None, None, None, None, None, None, None, None)),
+        "film"         -> body(country, s"/${city.slug}/movie/$slug", wiring.filmPageController.filmBySlug(city.slug.value, slug)),
+        "browse"       -> body(country, s"/${city.slug}/movies", mc.browse(city.slug.value, None, None, None, None, None, None, None, None)),
         "support"      -> body(country, "/support", wiring.supportController.support(None)),
         "robots.txt"   -> body(country, "/robots.txt", wiring.crawlerController.robotsTxt),
         "sitemap.xml"  -> body(country, "/sitemap.xml", wiring.crawlerController.sitemap),
-        "city sitemap" -> body(country, s"/${city.slug}/sitemap.xml", wiring.crawlerController.citySitemap(city.slug)),
+        "city sitemap" -> body(country, s"/${city.slug}/sitemap.xml", wiring.crawlerController.citySitemap(city.slug.value)),
       )
       // Positive control: the fixture film really is on this country's pages.
       pages.toMap.apply("film") should include (Title)
@@ -185,9 +185,9 @@ class CountryIsolationMatrixSpec extends AnyFlatSpec with Matchers {
 
     it should "point its Open Graph and share metadata at its own host" in asDeployment(country) { wiring =>
       val mc      = wiring.movieController
-      val listing = body(country, s"/${city.slug}/", mc.index(city.slug))
+      val listing = body(country, s"/${city.slug}/", mc.index(city.slug.value))
       val slug    = s"""/${city.slug}/movie/([a-z0-9-]+)""".r.findFirstMatchIn(listing).get.group(1)
-      val film    = body(country, s"/${city.slug}/movie/$slug", wiring.filmPageController.filmBySlug(city.slug, slug))
+      val film    = body(country, s"/${city.slug}/movie/$slug", wiring.filmPageController.filmBySlug(city.slug.value, slug))
       val og      = """<meta property="og:(url|image|locale|site_name)"\s+content="([^"]*)"""".r
         .findAllMatchIn(film).map(m => m.group(1) -> m.group(2)).toMap
       og("url") should startWith (country.webUrl.get + "/")
@@ -216,11 +216,11 @@ class CountryIsolationMatrixSpec extends AnyFlatSpec with Matchers {
       val api = wiring.movieApiController
       val own = country.cities.flatMap(_.cinemas.map(_.displayName)).toSet
       val foreignCinemas = Country.all.filterNot(_ == country).flatMap(_.cities.flatMap(_.cinemas.map(_.displayName))).toSet -- own
-      val foreignCities  = Country.all.filterNot(_ == country).flatMap(_.cities.map(_.slug)).toSet -- country.cities.map(_.slug)
+      val foreignCities  = Country.all.filterNot(_ == country).flatMap(_.cities.map(_.slug.value)).toSet -- country.cities.map(_.slug.value)
       val answers = Seq(
-        "repertoire" -> body(country, s"/${city.slug}/api/repertoire", api.apiRepertoire(city.slug, None)),
-        "details"    -> body(country, s"/${city.slug}/api/details", api.apiDetails(city.slug)),
-        "cinemas"    -> body(country, s"/${city.slug}/api/cinemas", api.apiCinemas(city.slug)),
+        "repertoire" -> body(country, s"/${city.slug}/api/repertoire", api.apiRepertoire(city.slug.value, None)),
+        "details"    -> body(country, s"/${city.slug}/api/details", api.apiDetails(city.slug.value)),
+        "cinemas"    -> body(country, s"/${city.slug}/api/cinemas", api.apiCinemas(city.slug.value)),
       )
       answers.toMap.apply("repertoire") should include (Title) // positive control
       answers.foreach { case (name, json) =>
@@ -231,7 +231,7 @@ class CountryIsolationMatrixSpec extends AnyFlatSpec with Matchers {
       }
       // A sibling country's city is not this deployment's to answer for.
       val elsewhere = cityOf(Country.all.find(_ != country).get)
-      status(api.apiRepertoire(elsewhere.slug, None)(request(country, s"/${elsewhere.slug}/api/repertoire"))) shouldBe NOT_FOUND
+      status(api.apiRepertoire(elsewhere.slug.value, None)(request(country, s"/${elsewhere.slug}/api/repertoire"))) shouldBe NOT_FOUND
     }
   }
 

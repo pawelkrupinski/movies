@@ -21,9 +21,9 @@ final case class ReviewCluster(country: Country, members: Seq[ListingKey], film:
                                basis: ResolverDecision.Basis, explanation: Seq[String], fallback: Boolean,
                                candidates: Seq[ReviewCandidate], reasons: ReviewReasons = ReviewReasons(),
                                // an answer's key when it is not the members' own: the Agent-judged tab answers one listing AND film
-                               answerKey: Option[String] = None) {
+                               answerKey: Option[ReviewClusterId] = None) {
   lazy val reviewMembers: Seq[ReviewMember] = members.map(ReviewMember.of)
-  lazy val id: String = answerKey.getOrElse(ReviewClusterId.of(reviewMembers))
+  lazy val id: ReviewClusterId = answerKey.getOrElse(ReviewClusterId.of(reviewMembers))
   /** The members as `movie_slots.listingKey` writes them ([[ListingKey.serialised]]). */
   lazy val memberKeys: Seq[String] = members.map(ListingKey.serialised)
   def title: String = members.headOption.fold("")(_.rawTitle)

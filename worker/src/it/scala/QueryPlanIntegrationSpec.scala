@@ -1,5 +1,7 @@
 package services
 
+import services.identity.StoredFamilyId
+import services.identity.vocabulary.RuleId
 import _root_.integration.MongoMovieStores
 import models.{CardId, TmdbId}
 import services.movies.ChangeStreamId
@@ -187,13 +189,13 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
     import models.ListingKey
     assertIndexed(plansOf("traces") { db =>
       def key(n: Int) = ListingKey.Published(s"Venue $n", s"Film $n", None, Nil)
-      def trace(n: Int, family: String) = ListingTrace(key(n), family, Some(TmdbId(100 + n % 3)), "OwnMatch", Seq(s"accept:rule-${n % 2}"), None, Nil,
+      def trace(n: Int, family: String) = ListingTrace(key(n), StoredFamilyId(family), Some(TmdbId(100 + n % 3)), "OwnMatch", Seq(RuleId(s"accept:rule-${n % 2}")), None, Nil,
         Some(TmdbId(100 + n % 3)))
       val store = new MongoIdentityTraceStore(db, tools.ThreadPools.Unmanaged)
       store.replace(Set.empty, FamilyTraces.of((1 to 20).map(n => trace(n, s"f${n % 4}")) :+
         trace(21, "f9").copy(film = None, blocker = Some("search:found-nothing"))))
       store.flush()
-      store.replace(Set("f1"), FamilyTraces.of(Seq(trace(1, "f1"))))
+      store.replace(Set(StoredFamilyId("f1")), FamilyTraces.of(Seq(trace(1, "f1"))))
       store.flush()
       store.close()
     }, unread = Map(

@@ -175,7 +175,7 @@ class ReadModelProjectorShareCardSpec extends AnyFlatSpec with Matchers {
 
   it should "have its share-card files retired even when one of its screenings deletes throws" in {
     val failing = new InMemoryReadModelRepository() {
-      override def deleteScreening(id: String): Unit = throw new RuntimeException("simulated screenings delete failure")
+      override def deleteScreening(id: ScreeningId): Unit = throw new RuntimeException("simulated screenings delete failure")
     }
     val repository = new InMemoryMovieRepository(normalizer = titleNormalizer)
     val ledger     = new ScriptedLedger

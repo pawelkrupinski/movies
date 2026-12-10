@@ -36,7 +36,7 @@ class ClusterKeysSpec extends AnyFlatSpec with Matchers {
     applied(keys, first = true, one, two)._1 shouldBe Seq("0", "1")
     val three = cluster(muza)
     applied(keys, first = false, one, two)._1 shouldBe Seq("0", "1")
-    keys.keyOf(three) shouldBe StoredFamily.idOf(three.members)
+    keys.keyOf(three) shouldBe StoredFamily.idOf(three.members).value
   }
 
   "A merge" should "keep the older key of the clusters it joins, and name the key it absorbed" in {
@@ -63,7 +63,7 @@ class ClusterKeysSpec extends AnyFlatSpec with Matchers {
   it should "hand out no stored key again when a write stored keys but not the counter past them" in {
     val store = new InMemoryAgreementKeys
     // the moved keys written, the counter's write lost: 0 and 1 stored, the counter still at 1
-    store.replace(Set.empty, Seq(StoredKey(0, StoredFamily.idOf(Seq(muza.key))), StoredKey(1, StoredFamily.idOf(Seq(multikino.key)))), 1L)
+    store.replace(Set.empty, Seq(StoredKey(0, StoredFamily.idOf(Seq(muza.key)).value), StoredKey(1, StoredFamily.idOf(Seq(multikino.key)).value)), 1L)
     val (named, _) = applied(new ClusterKeys(store), first = true, cluster(muza), cluster(multikino), cluster(palacowe))
     named shouldBe Seq("0", "1", "2")
   }
@@ -76,24 +76,24 @@ class ClusterKeysSpec extends AnyFlatSpec with Matchers {
     applied(keys, first = false, two)
     (keys.keyOf(one), keys.keyOf(two)) shouldBe (("0", "0"))
     applied(keys, first = false, two)
-    keys.keyOf(one) shouldBe StoredFamily.idOf(one.members)
+    keys.keyOf(one) shouldBe StoredFamily.idOf(one.members).value
   }
 
   "The keying decision" should "name what it stores as a value: nothing for a decision handed over again, the moved keys for a new one" in {
     val one    = cluster(muza)
     val before = new java.util.IdentityHashMap[ResolverDecision, String]()
     before.put(one, "0")
-    val again  = ClusterKeys.keying(ModelResolution.of(one), before, _ => false, Map(0L -> one), Map(0L -> StoredFamily.idOf(one.members)), 1L, None)
+    val again  = ClusterKeys.keying(ModelResolution.of(one), before, _ => false, Map(0L -> one), Map(0L -> StoredFamily.idOf(one.members).value), 1L, None)
     again.kept shouldBe Seq(one -> "0")
     again.rekeying shouldBe None
     val two    = cluster(multikino)
-    val more   = ClusterKeys.keying(ModelResolution.of(one, two), before, _ => false, Map(0L -> one), Map(0L -> StoredFamily.idOf(one.members)), 1L, None)
+    val more   = ClusterKeys.keying(ModelResolution.of(one, two), before, _ => false, Map(0L -> one), Map(0L -> StoredFamily.idOf(one.members).value), 1L, None)
     more.rekeying.map(_.keyed) shouldBe Some(Seq(two -> 1L))
-    more.rekeying.flatMap(_.write) shouldBe Some(ClusterKeys.KeyWrite(Set.empty, Seq(StoredKey(1L, StoredFamily.idOf(two.members))), 2L))
+    more.rekeying.flatMap(_.write) shouldBe Some(ClusterKeys.KeyWrite(Set.empty, Seq(StoredKey(1L, StoredFamily.idOf(two.members).value)), 2L))
   }
 
   it should "re-attach a stored key by first listing on the first apply, and move the counter past every stored key" in {
-    val held   = AgreementKeys.Held(Seq(StoredKey(4, StoredFamily.idOf(Seq(palacowe.key))), StoredKey(7, StoredFamily.idOf(Seq(muza.key)))), 2L)
+    val held   = AgreementKeys.Held(Seq(StoredKey(4, StoredFamily.idOf(Seq(palacowe.key)).value), StoredKey(7, StoredFamily.idOf(Seq(muza.key)).value)), 2L)
     val one    = cluster(palacowe)
     val keying = ClusterKeys.keying(ModelResolution.of(one), new java.util.IdentityHashMap, _ => false, Map.empty, Map.empty, 0L, Some(held))
     keying.counter shouldBe 8L

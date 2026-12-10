@@ -7,7 +7,7 @@ import services.titles.TitleNormalizer
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.titles.TitleText.normalize
-import services.titles.rules.{ExtraTitleRules, TitleRules, TitleRuleSet}
+import services.titles.rules.{ExtraTitleRules, TitleRuleKey, TitleRules, TitleRuleSet}
 
 import java.util.Locale
 
@@ -1275,7 +1275,7 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
     withExtras.search("Spotkania O! złości: czułe kino: W głowie się nie mieści 2") shouldBe
       "W głowie się nie mieści 2"
     withExtras.search(
-      withExtras.perCinema("kino-bajka-kluczbork", "KLAPS / Kino Kobiet: Jak żyć, żeby nie zwariować")) shouldBe
+      withExtras.perCinema(TitleRuleKey("kino-bajka-kluczbork"), "KLAPS / Kino Kobiet: Jak żyć, żeby nie zwariować")) shouldBe
       "Jak żyć, żeby nie zwariować"
   }
 
@@ -1665,20 +1665,20 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
 
   "ExtraTitleRules per-cinema rules" should "strip venue-specific junk for the owning cinema" in {
     perCinemaCases.foreach { case ((slug, raw), clean) =>
-      withClue(s"perCinema('$slug', '$raw'): ")(withExtras.perCinema(slug, raw) shouldBe clean)
+      withClue(s"perCinema('$slug', '$raw'): ")(withExtras.perCinema(TitleRuleKey(slug), raw) shouldBe clean)
     }
   }
 
   it should "be load-bearing — the seed rules alone leave the raw title intact" in {
     perCinemaCases.foreach { case ((slug, raw), _) =>
-      withClue(s"seedOnly.perCinema('$slug', '$raw'): ")(seedOnly.perCinema(slug, raw) shouldBe raw)
+      withClue(s"seedOnly.perCinema('$slug', '$raw'): ")(seedOnly.perCinema(TitleRuleKey(slug), raw) shouldBe raw)
     }
   }
 
   it should "only fire for the owning cinema, not a cinema without that rule" in {
     perCinemaCases.foreach { case ((_, raw), _) =>
       withClue(s"perCinema('some-other-cinema', '$raw'): ")(
-        withExtras.perCinema("some-other-cinema", raw) shouldBe raw)
+        withExtras.perCinema(TitleRuleKey("some-other-cinema"), raw) shouldBe raw)
     }
   }
 
@@ -1693,16 +1693,16 @@ class ExtraTitleRulesSpec extends AnyFlatSpec with Matchers {
   "The Helios event-branding suffix" should "come off a Helios listing, in any case, onto the plain film's key" in {
     val plain = "GHOST: 2 Big To Rig"
     Seq("GHOST: 2 Big To Rig w Helios na Scenie", "GHOST: 2 Big To Rig W HELIOS NA SCENIE").foreach { decorated =>
-      withClue(s"perCinema('helios', '$decorated'): ")(withExtras.perCinema("helios", decorated) shouldBe plain)
+      withClue(s"perCinema('helios', '$decorated'): ")(withExtras.perCinema(TitleRuleKey("helios"), decorated) shouldBe plain)
     }
     withClue("the seed's exact-case tag alone must NOT take the all-caps billing (otherwise this test proves nothing): ") {
-      seedOnly.perCinema("helios", "GHOST: 2 Big To Rig W HELIOS NA SCENIE") should not be plain
+      seedOnly.perCinema(TitleRuleKey("helios"), "GHOST: 2 Big To Rig W HELIOS NA SCENIE") should not be plain
     }
   }
 
   it should "stay on another cinema's listing: the rule is Helios's, not every venue's" in {
     val decorated = "GHOST: 2 Big To Rig w Helios na Scenie"
-    withExtras.perCinema("multikino", decorated) shouldBe decorated
+    withExtras.perCinema(TitleRuleKey("multikino"), decorated) shouldBe decorated
     mergeKey(withExtras, decorated) should not be mergeKey(withExtras, "GHOST: 2 Big To Rig")
   }
 

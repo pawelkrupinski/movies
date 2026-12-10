@@ -60,14 +60,14 @@ final class SideCollectionWatch[Dto: ClassTag](
 
   /** Open the cursor; the handle stops reopening, persists the final position and
    *  unsubscribes. */
-  def watch(onChange: (String, () => Unit) => Unit, demand: ChangeStreamDemand): AutoCloseable = {
+  def watch(onChange: (SideRowId, () => Unit) => Unit, demand: ChangeStreamDemand): AutoCloseable = {
     val cursor = new Cursor(onChange, demand)
     cursor.open()
     new AutoCloseable { override def close(): Unit = cursor.close() }
   }
 
   /** One watch's cursor, reopened on its backoff for as long as the watch lasts. */
-  private final class Cursor(onChange: (String, () => Unit) => Unit, demand: ChangeStreamDemand) {
+  private final class Cursor(onChange: (SideRowId, () => Unit) => Unit, demand: ChangeStreamDemand) {
     private val decoder = ChangeEventDecoder.of[Dto](name, collection.codecRegistry, decodeFailures, stopwatch)
     // The events this cursor has delivered and not yet had applied: the position moves only past
     // a contiguous run of applied ones — see [[ChangeStreamResumeToken.acknowledgements]].
@@ -143,16 +143,16 @@ final class SideCollectionWatch[Dto: ClassTag](
     /** The row an event names: its own `_id` (`filmId␟slotKey`) when the event carries it, so the
      *  caller knows WHICH of the film's rows moved, not only which film; else the film id alone;
      *  None for a row the codec refused (counted and logged by the decoder). */
-    private def rowIdOf(change: ChangeStreamDocument[BsonDocument]): Option[String] = {
+    private def rowIdOf(change: ChangeStreamDocument[BsonDocument]): Option[SideRowId] = {
       val documentId = ChangeEventDecoder.documentIdOf(change)
       val filmId = decoder.postImage(change) match {
         case ChangeEventDecoder.PostImage.Present(row) => Some(filmIdOf(row))
-        case ChangeEventDecoder.PostImage.Absent       => documentId.map(SlotKeyed.filmIdOf) // a delete carries no post-image — split the _id
+        case ChangeEventDecoder.PostImage.Absent       => documentId.map(id => SlotKeyed.filmIdOf(SideRowId(id))) // a delete carries no post-image — split the _id
         case ChangeEventDecoder.PostImage.Undecodable  => None
       }
       filmId.map(fid => Option(change.getDocumentKey).flatMap(k => Option(k.get("_id")))
-        .collect { case v if v.isString && SlotKeyed.filmIdOf(v.asString.getValue) == fid => v.asString.getValue }
-        .getOrElse(fid.value))
+        .filter(_.isString).map(id => SideRowId(id.asString.getValue)).filter(SlotKeyed.filmIdOf(_) == fid)
+        .getOrElse(SideRowId(fid.value)))
     }
   }
 }

@@ -1,6 +1,6 @@
 package tools
 
-import models.Country
+import models.{CitySlug, Country}
 import play.api.libs.json.Json
 import settings.{CdpBrowserBinary, HarnessConfiguration, ProcessConfiguration}
 
@@ -111,7 +111,7 @@ object OgCardGenerator {
     val outDir  = harness.ogCardOutputDirectory.value
     Files.createDirectories(outDir)
 
-    val city = harness.ogCardHomeCity.flatMap(slug => country.bySlug.get(slug.value))
+    val city = harness.ogCardHomeCity.flatMap(slug => country.bySlug.get(CitySlug(slug.value)))
       .orElse(country.cities.headOption)
       .getOrElse { System.err.println(s"Country ${country.code} has no cities to screenshot for the home card."); sys.exit(1) }
     val chrome = startChromeOrExit(harness.cdpBrowserBinary, proxyConfigFor(proxyPort(harness), configuration))

@@ -8,6 +8,7 @@ import models.{Cinema, CinemaMovie, Movie, Showtime}
 import play.api.libs.json.*
 import services.cinemas.common.SlotsToMovies
 import services.cinemas.common.{AgeRating, DetailFetchOutcome, FilmDetail, ScraperParse}
+import services.titles.rules.TitleRuleKey
 import services.titles.FormatTags
 import services.titles.TitleNormalizer
 import tools.{HttpFetch, HttpRead, JsonText, TimeValue}
@@ -172,7 +173,7 @@ object CinemaCityClient {
    *  screening, NOT a format variant: stripping only the trailing "dubbing" would
    *  leave a dangling "ukraiński", so that variant is left whole. */
   def cleanTitle(name: String, titles: TitleNormalizer): String = {
-    val decorated = titles.cinemaClean("cinema-city", name)
+    val decorated = titles.cinemaClean(TitleRuleKey("cinema-city"), name)
     if (LanguageDubSuffixRe.findFirstIn(decorated).isDefined) decorated
     else FormatTags.stripFormatTags(decorated)
   }

@@ -53,8 +53,9 @@ object ProdSide {
   /** The model's stored decision on a listing: its film, basis and the cluster's members. */
   final case class Model(film: Option[Int], basis: String, members: Seq[ListingKey])
 
-  /** A cluster's first listing ([[StoredFamily.idOf]]): what its stored verdict is found by ([[ProdMirror.verdicts]]). */
-  def clusterId(members: Seq[ListingKey]): String = StoredFamily.idOf(members)
+  /** A cluster's first listing ([[StoredFamily.idOf]]): what its stored verdict is found by ([[ProdMirror.verdicts]]),
+   *  as text: a ref from before the id had a type compiles this too. */
+  def clusterId(members: Seq[ListingKey]): String = StoredFamily.idOf(members).toString
 }
 
 /** What a slice reads of prod's state beside its recording: the stage's stored verdicts, the operator pins, and each

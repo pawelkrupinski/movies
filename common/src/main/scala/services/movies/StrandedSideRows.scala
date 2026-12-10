@@ -95,7 +95,7 @@ object StrandedSideRows {
     }
   }
 
-  private def deleteTwinless(screenings: SlotKeyedRows, twinless: Set[String]): Long = {
+  private def deleteTwinless(screenings: SlotKeyedRows, twinless: Set[SideRowId]): Long = {
     val deleted = screenings.deleteRows(twinless)
     val films   = twinless.map(SlotKeyed.filmIdOf)
     logger.info(s"Stranded side rows: removed $deleted screenings row(s) whose movie_slots twin is gone (${films.size} film(s)).")
@@ -168,11 +168,11 @@ private[movies] object StrandedJudgement {
     /** A side collection's row ids could not be read: an unreadable slot store would convict every row. */
     case Unreadable
     case Intact
-    case Gone(rowIds: Set[String])
+    case Gone(rowIds: Set[SideRowId])
   }
 
   /** The `screenings` rows whose `movie_slots` twin (same `_id`) is gone, from both stores' row ids (None: not read). */
-  def twinless(screeningIds: Option[Set[String]], slotIds: Option[Set[String]]): Twins =
+  def twinless(screeningIds: Option[Set[SideRowId]], slotIds: Option[Set[SideRowId]]): Twins =
     screeningIds.zip(slotIds).fold[Twins](Twins.Unreadable) { (screening, slot) =>
       val gone = screening -- slot
       if (gone.isEmpty) Twins.Intact else Twins.Gone(gone)

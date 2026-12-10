@@ -175,7 +175,7 @@ object StageRelays {
    *  wszystkie") to the work's name; `workIds` the stage works the fragments name in any language ([[StageWorks]]);
    *  `fragmentKeys` every fragment's words run together, a leading article off ([[wholeKey]]), a house's or not ("Das
    *  Phantom der Oper") — never one of the art form alone ([[namesOnlyTheArt]]); `houses` the house fragments' words ([[houseWords]]). */
-  final case class Relay(workWords: Set[String], workIds: Set[String], fragmentKeys: Set[String], houses: Seq[Seq[String]])
+  final case class Relay(workWords: Set[String], workIds: Set[StageWorkId], fragmentKeys: Set[String], houses: Seq[Seq[String]])
   object Relay {
     val Unbilled: Relay = Relay(Set.empty, Set.empty, Set.empty, Nil)
     def of(titles: Seq[String]): Relay = {
@@ -350,11 +350,11 @@ object StageRelays {
    *  composer (DE "Met Opera 2026/27: Camille Saint-Saëns SAMSON ET DALILA") or a house's word run on ("OPERA-MAKBET") —
    *  or, in a title naming its season ([[stageWorksBilledInSeason]]), opening with one before a venue's tag ("SAMSON I DALILA-
    *  RETRANSMISJA"). Never a work a title only opens with otherwise: "Manon des sources" is no broadcast of "Manon". */
-  def stageWorksBilled(titles: Seq[String]): Set[String] = worksBilled(titles, seasonNamed = false)
+  def stageWorksBilled(titles: Seq[String]): Set[StageWorkId] = worksBilled(titles, seasonNamed = false)
   /** [[stageWorksBilled]] of titles naming their season: a piece may open with the work too. */
-  def stageWorksBilledInSeason(titles: Seq[String]): Set[String] = worksBilled(titles, seasonNamed = true)
+  def stageWorksBilledInSeason(titles: Seq[String]): Set[StageWorkId] = worksBilled(titles, seasonNamed = true)
 
-  private def worksBilled(titles: Seq[String], seasonNamed: Boolean): Set[String] = {
+  private def worksBilled(titles: Seq[String], seasonNamed: Boolean): Set[StageWorkId] = {
     val housed = seasonNamed || readsEndingWorks(titles)
     titles.map(billable).flatMap(t => (pieces(t) ++ fragments(t)).distinct :+ t).flatMap(billedIn(_, seasonNamed, housed)).toSet
   }
@@ -405,7 +405,7 @@ object StageRelays {
    *  or the house's word before it ("Opera-makbet", "MET Manon", "Met Opera 2026/27: Camille Saint-Saëns SAMSON ET
    *  DALILA"). Elsewhere the words before it make another title: "I Play Rocky" (the musical "Rocky"), "Wild Horse
    *  Nine" ("Nine"), "All About My Mother" ("Mother"), "Dune (1984)" ("1984"), never a relay of the work. */
-  private[identity] def billedIn(piece: String, seasonNamed: Boolean, housed: Boolean = true): Set[String] = {
+  private[identity] def billedIn(piece: String, seasonNamed: Boolean, housed: Boolean = true): Set[StageWorkId] = {
     val tokens = IdentityMeasures.words(piece).toIndexedSeq
       .reverse.dropWhile(token => token.length == 2 && token.forall(_.isDigit)).reverse
     val ends   = if (housed) tokens.indices.map(tokens.drop) else Seq(tokens)
@@ -414,11 +414,11 @@ object StageRelays {
   }
 
   /** The stage works ([[StageWorks]]) a listing's title pieces name, in whatever language. */
-  def stageWorks(l: MeasuredListing): Set[String] = stageWorksNamed(l.ownTitles.flatMap(t => pieces(t) :+ t))
+  def stageWorks(l: MeasuredListing): Set[StageWorkId] = stageWorksNamed(l.ownTitles.flatMap(t => pieces(t) :+ t))
   /** The stage works a film's own titles name, as [[stageWorks]] reads a listing's. */
-  def stageWorks(f: Film): Set[String] = stageWorksNamed(f.titles.flatMap(pieces))
+  def stageWorks(f: Film): Set[StageWorkId] = stageWorksNamed(f.titles.flatMap(pieces))
   /** The stage works ([[StageWorks]]) the keys of `parts` name. */
-  private def stageWorksNamed(parts: Seq[String]): Set[String] = parts.map(key).filter(_.nonEmpty).flatMap(StageWorks.resolver.named).toSet
+  private def stageWorksNamed(parts: Seq[String]): Set[StageWorkId] = parts.map(key).filter(_.nonEmpty).flatMap(StageWorks.resolver.named).toSet
 
   /** Does the listing's banner name the house the record bills? A banner naming a house in particular — words beside
    *  [[HouseCommonWords]], read off the title's fragments, its stage works out ([[houseWords]]) — must name the record's
@@ -457,7 +457,7 @@ object StageRelays {
   /** `works` of the one art the billing names, when it names one and a work of it: ES Ocine's "Carmen (OPERA LIVE)" is
    *  Bizet's opera, not the Carmen ballets ([[StageWorks.dance]]); "Manon (BALLET LIVE)" MacMillan's ballet, not
    *  Massenet's opera. A billing naming both arts ("Royal Ballet & Opera: Manon"), or neither, keeps them all. */
-  private[identity] def ofItsArt(l: MeasuredListing, works: Set[String]): Set[String] = {
+  private[identity] def ofItsArt(l: MeasuredListing, works: Set[StageWorkId]): Set[StageWorkId] = {
     val words  = l.ownTitles.flatMap(TitleContainment.tokens).toSet
     val opera  = words.exists(OperaWords)
     val ballet = words.exists(BalletWords)

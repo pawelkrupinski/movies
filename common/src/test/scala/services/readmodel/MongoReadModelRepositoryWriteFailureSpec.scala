@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.CardId
+import models.{CardId, CitySlug, ScreeningId}
 
 import models.{CityScreening, ResolvedMovie, ResolvedRatings}
 import org.mongodb.scala.MongoClient
@@ -35,8 +35,8 @@ class MongoReadModelRepositoryWriteFailureSpec extends AnyFlatSpec with Matchers
   "a read-model write that fails" should "throw to its caller, for every write" in {
     an[Exception] should be thrownBy repository.upsertMovie(movie)
     an[Exception] should be thrownBy repository.deleteMovie(CardId("a|1"))
-    an[Exception] should be thrownBy repository.deleteScreening("a|1#poznan#x")
+    an[Exception] should be thrownBy repository.deleteScreening(ScreeningId("a|1#poznan#x"))
     an[Exception] should be thrownBy repository.upsertScreening(
-      CityScreening(_id = "a|1#poznan#x", filmId = CardId("a|1"), city = "poznan", cinema = "x", filmUrl = None, showtimes = Seq.empty))
+      CityScreening(_id = ScreeningId("a|1#poznan#x"), filmId = CardId("a|1"), city = CitySlug("poznan"), cinema = "x", filmUrl = None, showtimes = Seq.empty))
   }
 }

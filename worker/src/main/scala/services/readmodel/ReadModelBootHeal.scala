@@ -1,6 +1,6 @@
 package services.readmodel
 
-import models.{CardId, FilmId}
+import models.{CardId, FilmId, ScreeningId}
 
 import scala.util.Try
 
@@ -64,7 +64,7 @@ private[readmodel] final class ReadModelBootHeal(projection: SweptProjection) ex
       // city (2026-10-11: Germany's and the US's town pages, 1,029 and 1,508 rows) -- not a lost write.
       refs.fold(Set.empty[(String, String)])(_.iterator.flatMap(_.venueKey).toSet))
     val missing = scala.collection.mutable.ListBuffer.empty[MissingAtBoot]
-    def check(id: models.FilmId, filmIds: Seq[CardId], screeningIds: Seq[String], metadataHash: => Int): Unit = {
+    def check(id: models.FilmId, filmIds: Seq[CardId], screeningIds: Seq[ScreeningId], metadataHash: => Int): Unit = {
       projection.recordRowCards(id, filmIds.toSet)
       missing ++= ReadModelBootHeal.missingOf(served, id, filmIds, screeningIds, metadataHash)
     }
@@ -95,13 +95,13 @@ private[readmodel] final class ReadModelBootHeal(projection: SweptProjection) ex
 
 private[readmodel] object ReadModelBootHeal {
   /** What the read model serves: its card ids, its venue ids (`None` when unread), and its (card, venue) pairs under any city. */
-  final case class Served(cards: Set[CardId], venues: Option[Set[String]], filed: Set[(String, String)])
+  final case class Served(cards: Set[CardId], venues: Option[Set[ScreeningId]], filed: Set[(String, String)])
 
   /** The row's gap against what is served: the cards and venues it lacks (none, none lacking: no gap) and whether every
    *  venue it lacks is served under another city. `metadataHash` is read only for a row with a gap. */
-  def missingOf(served: Served, id: models.FilmId, filmIds: Seq[CardId], screeningIds: Seq[String], metadataHash: => Int): Option[MissingAtBoot] = {
+  def missingOf(served: Served, id: models.FilmId, filmIds: Seq[CardId], screeningIds: Seq[ScreeningId], metadataHash: => Int): Option[MissingAtBoot] = {
     val absentCards  = filmIds.filterNot(served.cards)
-    val absentVenues = served.venues.fold(Seq.empty[String])(has => screeningIds.filterNot(has))
+    val absentVenues = served.venues.fold(Seq.empty[ScreeningId])(has => screeningIds.filterNot(has))
     Option.when(absentCards.nonEmpty || absentVenues.nonEmpty)(
       MissingAtBoot(id, metadataHash, absentCards, absentVenues, absentCards.isEmpty && absentVenues.forall(refiled(served.filed, filmIds, _))))
   }
@@ -113,7 +113,7 @@ private[readmodel] object ReadModelBootHeal {
     (lostRows.map(_._1), refiledRows.map(_._1))
   }
 
-  private def refiled(filed: Set[(String, String)], filmIds: Seq[CardId], venue: String): Boolean =
-    filmIds.filter(card => venue.startsWith(card.value + "|")).maxByOption(_.value.length)
+  private def refiled(filed: Set[(String, String)], filmIds: Seq[CardId], venue: ScreeningId): Boolean =
+    filmIds.filter(card => venue.value.startsWith(card.value + "|")).maxByOption(_.value.length)
       .flatMap(card => ScreeningRef(venue, card).venueKey).exists(filed)
 }

@@ -61,7 +61,7 @@ object ProjectionTakeReports {
     Option.when(changed.nonEmpty) {
       val decisions = decisionsOf(resolution, changed.iterator.map(_.listing).toSet)
       lazy val before = stored.iterator.map(r => r.id -> r).toMap
-      val reading   = TakeCauses.Reading(id => before.get(FilmId(id)), k => live.listing(k).isDefined, live.publishedAt,
+      val reading   = TakeCauses.Reading(id => before.get(id), k => live.listing(k).isDefined, live.publishedAt,
         Option.when(build == IndexBuild.Kept)(live.lastRepublished), k => decisions.get(k).fold(Seq.empty[ListingKey])(_.members), trigger,
         ownTakes == ProjectionProgress.StoredTakes.Own)
       val changes   = changed.map { t =>
@@ -74,7 +74,7 @@ object ProjectionTakeReports {
       val moved     = takes.iterator.map(_.listing).toSet
       val now       = written.iterator.flatMap(f => f.members.iterator.filter(moved).map(_ -> f)).toMap
       val lines     = takes.map { t =>
-        (t, takeLines.of(t, t.previousFilm.flatMap(id => before.get(FilmId(id))).map(_.title),
+        (t, takeLines.of(t, t.previousFilm.flatMap(before.get).map(_.title),
           now.get(t.listing).map(f => f.id.value -> f.title), decisions.get(t.listing), live.listing(t.listing),
           live.priorTake(t.listing), Some(trigger)), decisions.get(t.listing))
       }
@@ -89,7 +89,7 @@ object ProjectionTakeReports {
     if (unplaced.isEmpty) Nil
     else {
       val decisions = decisionsOf(resolution, unplaced.iterator.map(_.listing).toSet)
-      val titles    = stored.iterator.map(r => r.id.value -> r.title).toMap
+      val titles    = stored.iterator.map(r => r.id -> r.title).toMap
       unplaced.take(IdentityProjection.TakeChangesLogged).map(u =>
         takeLines.unplaced(u, titles.get(u.film), decisions.get(u.listing), live.listing(u.listing), Some(trigger)))
     }

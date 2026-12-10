@@ -1,6 +1,6 @@
 package services.identity
 
-import services.identity.measures.{CastEvidence, Evidence, EvidenceNode, Film, Listing}
+import services.identity.measures.{CastEvidence, Evidence, EvidenceNode, Film, Listing, TmdbGenreId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.vocabulary.{FilmCast, ListedCast, TitleDecorations, VenueNames}
@@ -137,7 +137,7 @@ class CastEvidenceSpec extends AnyFlatSpec with Matchers {
 
   private def lalkaAt(cast: Seq[String], director: Option[String] = None, title: String = "Lalka") =
     FilmTable.listing(models.Multikino, title, director = director).copy(listedCast = ListedCast.of(cast))
-  private val Drama = Film.genreBitsOf(Seq(18))
+  private val Drama = Film.genreBitsOf(Seq(TmdbGenreId(18)))
   private def film(cast: Seq[String], year: Int, director: String, language: String = "pl", genres: Int = Drama) =
     Film("Lalka", year = Some(year), directors = Some(Seq(director)), originalLanguage = Some(language), genreBits = genres,
       cast = FilmCast.of(cast))

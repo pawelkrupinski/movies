@@ -22,7 +22,7 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     val decision = r.decisionOf(credited.key)
     decision.film shouldBe Some(1018)
     val rules = decision.trace.rulesOf(credited.key)
-    rules.filter(_.startsWith("accept:")) should not be empty
+    rules.filter(_.value.startsWith("accept:")) should not be empty
     // joined to it by the strongest link the pair has: here both took the film alone
     decision.trace.rulesOf(bare.key) should contain ("join:same-film")
   }
@@ -34,7 +34,7 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     withClue(decision.render) {
       decision.basis shouldBe ResolverDecision.Basis.Vetoed
       decision.trace.vetoed.flatMap(_.by) shouldBe defined
-      decision.trace.rulesOf(wrongDirector.key).exists(_.startsWith("veto:")) shouldBe true
+      decision.trace.rulesOf(wrongDirector.key).exists(_.value.startsWith("veto:")) shouldBe true
     }
   }
 
@@ -58,12 +58,12 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     val rules = r.decisionOf(bare.key).trace.rulesOf(bare.key)
     withClue(rules.mkString("\n")) {
       // taken, if at all, only by the cluster's pooled vote — each rule that could take it alone says why it did not
-      rules.filter(_.startsWith("accept:")) shouldBe empty
+      rules.filter(_.value.startsWith("accept:")) shouldBe empty
       rules should contain ("refused:dated-title:no-film-of-its-title-from-the-year-its-title-dates")
       rules should contain ("refused:exact-top-hit:no-evidence-class-measured-for-it")
       rules should contain ("refused:relay-director:it-credits-no-director")
       // one refusal per rule that could take it alone: the thirteen of AcceptanceRuleTable.aloneRules
-      rules.count(_.startsWith("refused:")) shouldBe 13
+      rules.count(_.value.startsWith("refused:")) shouldBe 13
     }
     // and what stopped it, about which candidate: the rival it lost to, the two films its title names, the facts it lacks
     val refusals = r.decisionOf(bare.key).trace.nodes(bare.key).refusals.map(refusal => refusal.rule -> refusal).toMap
@@ -83,7 +83,7 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     // a listing a rule took names no refusal
     val credited2 = listing(Rialto, "Tatarak", Some(2009), Some("Andrzej Wajda"), Some(85))
     val taken = IdentityResolver.resolve(Seq(credited2), new FilmTable(films, normalizer), normalizer, ResolveInputs.Unpinned)
-    taken.decisionOf(credited2.key).trace.rulesOf(credited2.key).filter(_.startsWith("refused:")) shouldBe empty
+    taken.decisionOf(credited2.key).trace.rulesOf(credited2.key).filter(_.value.startsWith("refused:")) shouldBe empty
   }
 
   "a listing left with no film" should "say whether its searches found nothing, or every candidate was vetoed" in {
@@ -169,8 +169,8 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     val filed   = mutable.LinkedHashMap.empty[ListingKey, ListingTrace]
     val dropped = mutable.ArrayBuffer.empty[String]
     val sink = new IdentityTraceStore {
-      def replace(removed: Set[String], added: Seq[FamilyTraces]): Unit = {
-        dropped ++= removed
+      def replace(removed: Set[StoredFamilyId], added: Seq[FamilyTraces]): Unit = {
+        dropped ++= removed.map(_.value)
         filed.filterInPlace((_, trace) => !removed(trace.family))
         added.iterator.flatMap(_.build()).foreach(trace => filed(trace.listing) = trace)
       }
@@ -179,7 +179,7 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
     model.batch(seen = Seq(credited, bare))
     filed.keySet shouldBe Set(credited.key, bare.key)
     filed(credited.key).film shouldBe Some(1018)
-    filed(credited.key).rules.exists(_.startsWith("accept:")) shouldBe true
+    filed(credited.key).rules.exists(_.value.startsWith("accept:")) shouldBe true
     // why, with the numbers: each measure against the film it was decided on, and its weight
     filed(credited.key).weighedFilm shouldBe Some(1018)
     filed(credited.key).evidence.exists(_.startsWith("director=same_person +")) shouldBe true
@@ -198,7 +198,7 @@ class IdentityTraceSpec extends AnyFlatSpec with Matchers {
       val store = new MongoIdentityTraceStore(client.getDatabase("trace-store-close-spec"), tools.ThreadPools.Unmanaged)
       store.close()
       var built = false
-      noException should be thrownBy store.replace(Set.empty, Seq(FamilyTraces("f", () => { built = true; Nil })))
+      noException should be thrownBy store.replace(Set.empty, Seq(FamilyTraces(StoredFamilyId("f"), () => { built = true; Nil })))
       built shouldBe false
     } finally client.close()
   }

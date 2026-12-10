@@ -4,7 +4,7 @@ import models.TmdbId
 import scala.collection.mutable
 
 import services.identity.measures.{Candidate, Evidence, EvidenceNode, IdentityMeasures, MeasuredListing, SourceReliability}
-import services.identity.vocabulary.{CatalogueId, ScreeningDays}
+import services.identity.vocabulary.{CatalogueId, NodeId, ScreeningDays}
 
 /** A family's feed links ([[FeedLink]]) read against its pool ([[FamilyScope]]): the TMDB film a node's TMDB-keyed feed
  *  links it to, that link overruled where the title's other sources back a rival, a current release or the one film its
@@ -30,7 +30,7 @@ private[identity] final class FeedLinkOverrule(pool: FamilyPool, scoring: Candid
 
   /** Why `node`'s feed link to `film` is overruled ([[FeedLink.denial]]), when it is. */
   def overruledDenial(node: EvidenceNode, film: TmdbId): Option[String] = overruled(node).filter(_.film == film).map(_.denial)
-  private val overruledMemo = mutable.HashMap.empty[String, Option[FeedLink]]
+  private val overruledMemo = mutable.HashMap.empty[NodeId, Option[FeedLink]]
 
   /** `node`'s evidence as the family reads it: its titles alone when its feed link is overruled — the facts were the
    *  link's, restated — else its own. */

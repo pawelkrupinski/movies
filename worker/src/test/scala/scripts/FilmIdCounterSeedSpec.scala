@@ -12,7 +12,7 @@ class FilmIdCounterSeedSpec extends AnyFlatSpec with Matchers {
 
   private val belle = CinemaShowing(KinoMuranow, "belle").displayName
   private val slot  = SourceData(title = Some("Belle"), filmUrl = Some("https://muranow.pl/belle"))
-  private def row(film: String, slotKey: String, sd: SourceData = slot) = SlotRow(SlotKeyed.idOf(FilmId(film), slotKey), film, slotKey, sd, None)
+  private def row(film: String, slotKey: String, sd: SourceData = slot) = SlotRow(SlotKeyed.idOf(FilmId(film), slotKey).value, film, slotKey, sd, None)
 
   "films" should "hold every film id either collection names, each with its venue listings only" in {
     val films = FilmIdCounterSeed.films(

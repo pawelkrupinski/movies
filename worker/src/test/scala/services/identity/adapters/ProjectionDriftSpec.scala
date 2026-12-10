@@ -41,9 +41,9 @@ class ProjectionDriftSpec extends AnyFlatSpec with Matchers {
     val tick     = ProjectionTick(None, Some(plan), 0, 0, 0, 0, None, changed = changed)
     val gone     = StoredMovieRecord("Scoped Gone", Some(2020), MovieRecord(), FilmId("f-scoped-gone"))
     // only stored films are films of a scope: the scope's own, and those its keys reach
-    val index    = ProjectionIndex(Map.empty, (stored ++ Seq(collider, gone)).map(r => r.id.value -> r).toMap, Map.empty, Map.empty,
+    val index    = ProjectionIndex(Map.empty, (stored ++ Seq(collider, gone)).map(r => r.id -> r).toMap, Map.empty, Map.empty,
       FilmIdCounters.empty, Nil, Map.empty, Map.empty)(normalizer)
-    val scope    = ProjectionScope(whole = false, Set("f-scoped", "f-scoped-gone"), Set.empty, Set(inScope))
+    val scope    = ProjectionScope(whole = false, Set(FilmId("f-scoped"), FilmId("f-scoped-gone")), Set.empty, Set(inScope))
     val metrics  = new Counted
     val drift    = new ProjectionDrift(normalizer, metrics, play.api.Logger(loggerName))
     val logged   = tools.LogCapture.capture(loggerName)(drift(scope, Set.empty, index, tick, stored ++ Seq(collider, gone)))
@@ -59,7 +59,7 @@ class ProjectionDriftSpec extends AnyFlatSpec with Matchers {
     val index   = ProjectionIndex(Map.empty, Map.empty, Map.empty, Map.empty, FilmIdCounters.empty, Nil, Map.empty, Map.empty)(normalizer)
     val metrics = new Counted
     val logged  = tools.LogCapture.capture(loggerName)(new ProjectionDrift(normalizer, metrics, play.api.Logger(loggerName))(
-      ProjectionScope(whole = false, Set("f-scoped"), Set.empty, Set.empty), Set.empty, index,
+      ProjectionScope(whole = false, Set(FilmId("f-scoped")), Set.empty, Set.empty), Set.empty, index,
       ProjectionTick(None, Some(plan), 0, 0, 0, 0, None, changed = changed), Nil))
     metrics.drifts.toSeq shouldBe Seq(0)
     logged shouldBe empty

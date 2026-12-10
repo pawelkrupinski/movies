@@ -1,7 +1,7 @@
 package services.cinemas.roster
 
 import clients.tools.FakeHttpFetch
-import models.{Country, GeoPoint}
+import models.{CitySlug, Country, GeoPoint}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.cinemas.CinemaScraperCatalog
@@ -51,14 +51,14 @@ class ChainDirectorySpec extends AnyFlatSpec with Matchers {
   }
 
   "readDirectory" should "report a venue whose id the chain no longer lists as gone" in {
-    val venue = AuditedVenue("leszno", "Multikino Leszno", "https://www.multikino.pl", Seq("Leszno"))
+    val venue = AuditedVenue(CitySlug("leszno"), "Multikino Leszno", "https://www.multikino.pl", Seq("Leszno"))
     val Right(readings) = RosterSourceReader.readDirectory(recorded, Today)(Multikino, Seq(ChainVenueId("0099") -> venue)): @unchecked
     readings.map(_._2) should matchPattern { case Seq(Gone(_)) => }
   }
 
   it should "note a list it could not read, once for all its venues, without failing the run" in {
     val blocked: String => FetchedPage = url => throw new HttpStatusException(403, "GET", url, None)
-    val venues = Seq("0044", "0031").map(id => ChainVenueId(id) -> AuditedVenue("leszno", s"M$id", "https://www.multikino.pl", Seq("Leszno")))
+    val venues = Seq("0044", "0031").map(id => ChainVenueId(id) -> AuditedVenue(CitySlug("leszno"), s"M$id", "https://www.multikino.pl", Seq("Leszno")))
     RosterSourceReader.readDirectory(blocked, Today)(Multikino, venues) should matchPattern {
       case Left(DirectoryNotRead("Multikino", 2, _, false)) =>
     }
@@ -69,7 +69,7 @@ class ChainDirectorySpec extends AnyFlatSpec with Matchers {
   // an empty list and be reported as the chain listing no venues at all.
   it should "name why an unparseable list was not read, not report it as listing nothing" in {
     val maintenance: String => FetchedPage = url => FetchedPage(url, "<html>Przerwa techniczna</html>")
-    val venues = Seq(ChainVenueId("0044") -> AuditedVenue("leszno", "M0044", "https://www.multikino.pl", Seq("Leszno")))
+    val venues = Seq(ChainVenueId("0044") -> AuditedVenue(CitySlug("leszno"), "M0044", "https://www.multikino.pl", Seq("Leszno")))
     val Left(notRead) = RosterSourceReader.readDirectory(maintenance, Today)(Multikino, venues): @unchecked
     notRead.detail should not include ("no venues in the answer")
     notRead.detail should include ("Exception")

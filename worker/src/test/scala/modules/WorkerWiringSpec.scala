@@ -9,7 +9,7 @@ import tools.SpecClock.given
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import models.{Country, ImdbId, TmdbId}
+import models.{CitySlug, Country, ImdbId, TmdbId}
 import services.MongoConnection
 import services.events.ImdbIdMissing
 import services.tasks.ScrapeReaper
@@ -72,7 +72,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     override lazy val mongoConnection: MongoConnection =
       new MongoConnection(settings.MongoConnectionSettings(None, settings.MongoDatabaseName("unused")), services.MongoRequirement.Optional)
     def dbNameForTest: String              = mongoDbName.value
-    def defaultScrapeCitiesForTest: Set[String] = scrapeCitiesDefault
+    def defaultScrapeCitiesForTest: Set[CitySlug] = scrapeCitiesDefault
   }
 
   "Constructing WorkerWiring" should "hand every country's movie cache the one intern pool the metrics bundle publishes" in {
@@ -603,7 +603,7 @@ class WorkerWiringSpec extends AnyFlatSpec with Matchers {
     var closed = false
     final class Stopped extends Probe(Country.Spain, new SharedExecutionBudget(4)) {
       override protected def newIdentityTraces: services.identity.IdentityTraceStore = new services.identity.IdentityTraceStore {
-        def replace(removed: Set[String], added: Seq[services.identity.FamilyTraces]): Unit = ()
+        def replace(removed: Set[services.identity.StoredFamilyId], added: Seq[services.identity.FamilyTraces]): Unit = ()
         override def close(): Unit = closed = true
       }
       def traces: services.identity.IdentityTraceStore = identityTraces

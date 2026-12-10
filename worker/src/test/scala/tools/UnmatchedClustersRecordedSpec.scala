@@ -21,7 +21,7 @@ class UnmatchedClustersRecordedSpec extends AnyFlatSpec with Matchers with Scrat
   private val castOf   = Map(kawalski -> Seq("Marcin Dorociński", "Kamila Urzędowska", "Andrzej Seweryn"), has -> Seq("Mariusz Dmochowski", "Beata Tyszkiewicz"))
   // the recording's records of them: their original language, and the genres Has's is filed under (Drama)
   private val recorded = Map(kawalski -> Film("Lalka", year = Some(2026), originalLanguage = Some("pl")),
-    has -> Film("Lalka", year = Some(1968), originalLanguage = Some("pl"), genreBits = Film.genreBitsOf(Seq(18))))
+    has -> Film("Lalka", year = Some(1968), originalLanguage = Some("pl"), genreBits = Film.genreBitsOf(Seq(TmdbGenreId(18)))))
   private val taken = UnmatchedClusters.Capture(pl, Nil, Nil, Map.empty,
     films = Map(kawalski -> Some(Film("Lalka", year = Some(2026))), has -> Some(Film("Lalka", year = Some(1968))),
       unknown -> None),
@@ -42,7 +42,7 @@ class UnmatchedClustersRecordedSpec extends AnyFlatSpec with Matchers with Scrat
       val replay = new UnmatchedClusters.Replay(UnmatchedClusters.read(file))
       replay.cast(kawalski) shouldBe Answer.Known(Some(castOf(kawalski)))
       replay.film(has).answered.flatten.flatMap(_.originalLanguage) shouldBe Some("pl")
-      replay.film(has).answered.flatten.exists(_.hasGenre(18)) shouldBe true
+      replay.film(has).answered.flatten.exists(_.hasGenre(TmdbGenreId(18))) shouldBe true
     } finally Files.deleteIfExists(file)
   }
 

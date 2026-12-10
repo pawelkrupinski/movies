@@ -1,5 +1,6 @@
 package services.auth
 
+import settings.{FacebookAppId, GoogleClientId}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -49,24 +50,24 @@ class NativeSignInSpec extends AnyFlatSpec with Matchers {
   }
 
   "GoogleTokeninfo" should "refuse a missing aud, then another client's aud, then a missing sub" in {
-    refused(GoogleTokeninfo.profile("""{"sub":"s"}""", "me")) shouldBe "Google tokeninfo missing aud"
-    refused(GoogleTokeninfo.profile("""{"aud":"other","sub":"s"}""", "me")) shouldBe "Google tokeninfo aud mismatch: expected me, got other"
-    refused(GoogleTokeninfo.profile("""{"aud":"me"}""", "me")) should include ("sub")
+    refused(GoogleTokeninfo.profile("""{"sub":"s"}""", GoogleClientId("me"))) shouldBe "Google tokeninfo missing aud"
+    refused(GoogleTokeninfo.profile("""{"aud":"other","sub":"s"}""", GoogleClientId("me"))) shouldBe "Google tokeninfo aud mismatch: expected me, got other"
+    refused(GoogleTokeninfo.profile("""{"aud":"me"}""", GoogleClientId("me"))) should include ("sub")
   }
 
   it should "read the profile of a token issued to this client" in {
-    GoogleTokeninfo.profile("""{"aud":"me","sub":"s","email":"e","name":"N","picture":"p"}""", "me") shouldBe
+    GoogleTokeninfo.profile("""{"aud":"me","sub":"s","email":"e","name":"N","picture":"p"}""", GoogleClientId("me")) shouldBe
       OauthProfile("s", Some("e"), Some("N"), Some("p"))
   }
 
   "FacebookDebugToken" should "refuse an invalid token before looking at the app id" in {
-    refused(FacebookDebugToken.check("""{"data":{"is_valid":false,"app_id":"other"}}""", "me")) shouldBe "Facebook token is not valid"
-    refused(FacebookDebugToken.check("""{}""", "me")) shouldBe "Facebook token is not valid"
+    refused(FacebookDebugToken.check("""{"data":{"is_valid":false,"app_id":"other"}}""", FacebookAppId("me"))) shouldBe "Facebook token is not valid"
+    refused(FacebookDebugToken.check("""{}""", FacebookAppId("me"))) shouldBe "Facebook token is not valid"
   }
 
   it should "refuse a token issued to another app, and pass one issued to this app" in {
-    refused(FacebookDebugToken.check("""{"data":{"is_valid":true,"app_id":"other"}}""", "me")) shouldBe
+    refused(FacebookDebugToken.check("""{"data":{"is_valid":true,"app_id":"other"}}""", FacebookAppId("me"))) shouldBe
       "Facebook token app_id mismatch: expected me, got other"
-    FacebookDebugToken.check("""{"data":{"is_valid":true,"app_id":"me"}}""", "me")
+    FacebookDebugToken.check("""{"data":{"is_valid":true,"app_id":"me"}}""", FacebookAppId("me"))
   }
 }

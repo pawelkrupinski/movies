@@ -2,7 +2,7 @@ package services.readmodel
 
 import scala.collection.mutable
 
-import models.{CardId, FilmId, ResolvedMovie}
+import models.{CardId, FilmId, ResolvedMovie, ScreeningId}
 
 /**
  * What this process knows it has written to the read model, per card, per screenings row and per source row: the
@@ -33,7 +33,7 @@ private[readmodel] final class ProjectionMemo {
   // change. Not on every projection of the row: a showtime moving at its other venue, or the
   // catch-up re-projecting a row the cursor was late with, leaves a spent slot spent, and
   // wiping the note there re-asked 13 Polish rows on a sweep over an unchanged corpus.
-  val healedClean    = mutable.Map.empty[FilmId, (Int, Set[String])]
+  val healedClean    = mutable.Map.empty[FilmId, (Int, Set[ScreeningId])]
   // Per SOURCE ROW: the card ids its last projection produced. What lets a re-projection
   // retire the variant card a vanished listing no longer earns, and a delete event retire
   // every card of a row that was merged away — so the prune finds nothing (the rule).
@@ -68,7 +68,7 @@ private[readmodel] final class ProjectionMemo {
   def served(id: CardId): Boolean = lastMovie.contains(id) && lastScreenings.holdsAny(id)
 
   /** The venues a heal found to be phantoms of this row, while its metadata is what it was. */
-  def phantomsOf(rowId: FilmId, metadataHash: Int): Set[String] =
+  def phantomsOf(rowId: FilmId, metadataHash: Int): Set[ScreeningId] =
     healedClean.get(rowId).collect { case (hash, phantoms) if hash == metadataHash => phantoms }.getOrElse(Set.empty)
 
   /** Keep only the source rows `live` names (the prune's eviction of rows gone). Run on its `writer`. */

@@ -64,14 +64,14 @@ object AppleJwt {
   }
 
   /** The profile `token`'s claims describe, for this app's `bundleId` at `nowMillis`; throws for the wrong issuer or audience, an expired token, or no `sub`. */
-  def profile(token: Token, bundleId: String, nowMillis: Long, fullName: Option[String]): OauthProfile = {
+  def profile(token: Token, bundleId: settings.AppleBundleId, nowMillis: Long, fullName: Option[String]): OauthProfile = {
     val claimsJson: JsValue = Json.parse(Base64.getUrlDecoder.decode(token.claims))
     val iss = (claimsJson \ "iss").asOpt[String].getOrElse("")
     if (iss != Issuer)
       throw new RuntimeException(s"Apple JWT iss mismatch: $iss")
     val aud = (claimsJson \ "aud").asOpt[String].getOrElse("")
-    if (aud != bundleId)
-      throw new RuntimeException(s"Apple JWT aud mismatch: expected $bundleId, got $aud")
+    if (aud != bundleId.value)
+      throw new RuntimeException(s"Apple JWT aud mismatch: expected ${bundleId.value}, got $aud")
     val exp = (claimsJson \ "exp").asOpt[Long].getOrElse(0L)
     if (exp * 1000 < nowMillis)
       throw new RuntimeException("Apple JWT expired")

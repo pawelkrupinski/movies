@@ -42,7 +42,7 @@ final class ClusterKeys(store: AgreementKeys) {
     if (now != null) now
     else {
       val before = held.before.get(decision)
-      if (before != null) before else StoredFamily.idOf(decision.members)
+      if (before != null) before else StoredFamily.idOf(decision.members).value
     }
   }
 
@@ -131,7 +131,7 @@ object ClusterKeys {
   private[agreement] def rekeying(unkeyed: Seq[ResolverDecision], gone: Seq[(Long, Seq[ListingKey])], stored: Option[AgreementKeys.Held],
                                   firsts: collection.Map[Long, String], counter: Long): Rekeying = {
     val storedFirsts = stored.fold[collection.Map[Long, String]](firsts)(held => held.keys.iterator.map(k => k.key -> k.first).toMap)
-    val firstOf  = unkeyed.map(decision => StoredFamily.idOf(decision.members))
+    val firstOf  = unkeyed.map(decision => StoredFamily.idOf(decision.members).value)
     val attached = mutable.LongMap.empty[Int]
     stored.foreach { held =>
       val byFirst = held.keys.iterator.map(k => k.first -> k.key).toMap

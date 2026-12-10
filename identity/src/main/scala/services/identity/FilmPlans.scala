@@ -1,6 +1,6 @@
 package services.identity
 
-import models.{Cinema, ListingKey, Source, SourceData}
+import models.{Cinema, FilmId, ListingKey, Source, SourceData}
 
 /** The films one draft ([[ScopeDrafting]]) plans, by the ids `assigned` gave them over `index`: each film's venues'
  *  groups, kept from its last draft ([[FilmShapes]]) where nothing they are built from moved — of a scoped draft, whose
@@ -10,10 +10,10 @@ private[identity] final class FilmPlans(index: ProjectionIndex, scope: Projectio
   import index.{byKey, storedById, covered}
   import FilmPlans.{Planned, PlannedGroup, VenueGroup}
 
-  private def priorsOf(id: String): Map[Cinema, Int] = storedById.get(id).fold(Map.empty[Cinema, Int])(r => shapes.priorsOf(id, r.record))
+  private def priorsOf(id: FilmId): Map[Cinema, Int] = storedById.get(id).fold(Map.empty[Cinema, Int])(r => shapes.priorsOf(id, r.record))
   // One venue's listings on a film, and what its slots are built from.
-  private def previousAt(keys: Seq[ListingKey]): Seq[Option[String]] = keys.map(k => index.previousOf.get(k).map(_.id))
-  private def priorsAt(cinema: Cinema, previous: Seq[Option[String]]): Seq[Int] =
+  private def previousAt(keys: Seq[ListingKey]): Seq[Option[FilmId]] = keys.map(k => index.previousOf.get(k).map(_.id))
+  private def priorsAt(cinema: Cinema, previous: Seq[Option[FilmId]]): Seq[Int] =
     previous.flatten.distinct.sorted.map(id => priorsOf(id).getOrElse(cinema, 0))
   // What the venue's pages for these listings said when last read: a slot carries its page-written detail from them.
   private def pagesAt(cinema: Cinema, keys: Seq[ListingKey]): Int = slotSource.pagesDigest(cinema, keys)
@@ -81,12 +81,12 @@ private[identity] object FilmPlans {
   final case class VenueGroup(cinema: Cinema, rows: Seq[ProjectedListing], key: VenueSlotMemo.Key, counter: Long) {
     /** This venue as drafted: its listings' keys, its memo key, the `lean` slots built for it, and a digest of the films its
      *  listings were on (`previous`) and of their slots at the venue (`priors`). */
-    def shape(lean: Seq[(Source, SourceData)], previous: Seq[Option[String]], priors: Seq[Int]): VenueShape =
+    def shape(lean: Seq[(Source, SourceData)], previous: Seq[Option[FilmId]], priors: Seq[Int]): VenueShape =
       VenueShape(rows.map(_.listing.key), key, lean, VenueShape.inputs(previous, priors, key.pages))
   }
 
   /** A venue group worked out: the group, and the films its listings were on and the slots those held at the venue. */
-  type PlannedGroup = (VenueGroup, Seq[Option[String]], Seq[Int])
+  type PlannedGroup = (VenueGroup, Seq[Option[FilmId]], Seq[Int])
 
   /** A film [[ScopeDrafting]] plans: its venues' groups, each one kept from the last draft (`Left`) or
    *  worked out (`Right`, with the stored records of the films its priors are from). */

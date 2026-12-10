@@ -1,6 +1,6 @@
 package scripts
 
-import models.{Country, ListingKey}
+import models.{Country, FilmId, ListingKey}
 import services.identity.{FilmIdMapping, IdSeeding, MongoFilmIdCounterStore}
 import services.movies.MovieRepository
 /**
@@ -25,7 +25,7 @@ object FilmIdCounterSeed {
   /** Today's films: every id `movies` or `movie_slots` holds, each with its venue listings. */
   def films(slots: Seq[ListingKeyBackfill.SlotRow], movieIds: Seq[String]): Seq[IdSeeding.Film] = {
     val listings = slots.flatMap(r => ListingKey.ofSlotRow(r.slotKey, r.slot).map(r.filmId -> _)).groupMap(_._1)(_._2)
-    (movieIds ++ slots.map(_.filmId)).distinct.sorted.map(id => IdSeeding.Film(id, listings.getOrElse(id, Nil).toSet))
+    (movieIds ++ slots.map(_.filmId)).distinct.sorted.map(id => IdSeeding.Film(FilmId(id), listings.getOrElse(id, Nil).toSet))
   }
 
   val commandLine: tools.CommandLine = tools.CommandLine("FilmIdCounterSeed", "Seeds the persisted FilmId map from today's films; a dry run unless --apply.",

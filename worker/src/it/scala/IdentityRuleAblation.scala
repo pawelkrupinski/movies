@@ -102,7 +102,7 @@ object IdentityRuleAblation {
     val fired = mutable.HashMap.empty[String, Int].withDefaultValue(0)
     val byClean = mutable.HashMap.empty[String, Seq[String]]
     listings.foreach { l =>
-      (resolution.decisionOf(l.key).trace.rulesOf(l.key) ++ c.normalizer.firedRules(l.cinema, l.rawTitle, byClean)).distinct.foreach(r => fired(r) += 1)
+      (resolution.decisionOf(l.key).trace.rulesOf(l.key).map(_.value) ++ c.normalizer.firedRules(l.cinema, l.rawTitle, byClean)).distinct.foreach(r => fired(r) += 1)
     }
     write(out.resolve("base"), s"fired-$cc.tsv", fired.toSeq.sortBy(-_._2).map { case (r, n) => s"$r\t$n" })
     done(out.resolve("base"), cc)

@@ -1,6 +1,6 @@
 package controllers
 
-import models.User
+import models.{CitySlug, User}
 import play.api.mvc.Session
 
 /**
@@ -57,8 +57,8 @@ object SsoHandoff {
     }
   }
 
-  private def onward(citySlug: Option[String], pick: String, next: Option[String]): Seq[(String, String)] =
-    citySlug.map(LandingController.CityParam -> _).toSeq ++
+  private def onward(citySlug: Option[CitySlug], pick: String, next: Option[String]): Seq[(String, String)] =
+    citySlug.map(slug => LandingController.CityParam -> slug.value).toSeq ++
       (if (citySlug.isEmpty && pick.nonEmpty) Seq(LandingController.PickCityParam -> LandingController.PickCityValue) else Nil) ++
       SsoController.switchTarget(next).map("next" -> _)
 

@@ -61,7 +61,7 @@ final class CityRequests(messagesApi: MessagesApi,
    *  by) `/de` and `/us`, bouncing a UK visitor's landing to a city that country
    *  does not serve. */
   def cityCookie(city: City): Cookie =
-    Cookie("city", city.slug, maxAge = Some(60 * 60 * 24 * 365), path = city.country.mountPath, httpOnly = false)
+    Cookie("city", city.slug.value, maxAge = Some(60 * 60 * 24 * 365), path = city.country.mountPath, httpOnly = false)
 
   /** Validators, `Cache-Control`, the 304 short-circuit and the gzip blob for
    *  every client-independent response served for a city. The validator starts

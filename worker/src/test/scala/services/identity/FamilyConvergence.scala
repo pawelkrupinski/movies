@@ -143,7 +143,7 @@ object FamilyConvergence {
       val members = all.filter(l => entry.members.contains(l.key))
       val family  = FamilyFinalReads.settle(reads, members, built.whole, lookups, corpus.at, corpus.docs)
       val key     = keyOf(entry, family)
-      def reached(v: Verdict) = options.reach.exists(p => reaches(v.rules ++ entry.rules.values.flatten, p))
+      def reached(v: Verdict) = options.reach.exists(p => reaches(v.rules ++ entry.rules.values.flatten.map(_.value), p))
       cache.get(key).filter(_.closure.forall(read => now(read).contains(read.digest))).filterNot(reached).getOrElse {
         walked.incrementAndGet()
         walk(entry, members, family, key, inner)
@@ -172,7 +172,7 @@ object FamilyConvergence {
         val recorded = new RecordingLookups(lookups, ledger.record)
         val regions  = IdentityResolver.resolveRegion(present, recorded, reads.normalizer, inputs.calibration, inputs.pins, inputs.decorations, context)
         val decided  = regions.flatMap(_.decisions)
-        decided.foreach(d => d.members.foreach(k => fired.updateWith(k)(was => Some(was.getOrElse(Set.empty) ++ d.trace.rulesOf(k) ++ d.trace.stage))))
+        decided.foreach(d => d.members.foreach(k => fired.updateWith(k)(was => Some(was.getOrElse(Set.empty) ++ d.trace.rulesOf(k).map(_.value) ++ d.trace.stage))))
         val settled  = FamilyFinalReads.settle(reads, present, UnmatchedClusters.resolutionOf(decided), lookups, corpus.at, corpus.docs)
         // a context read by the WHOLE corpus's value: the subset's view of it (its absent listings taken out) is a function
         // of that value and the family's members, which the key holds

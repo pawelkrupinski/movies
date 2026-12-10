@@ -21,7 +21,7 @@ import play.api.test.Helpers._
  */
 class AreaRoutingSpec extends AnyFlatSpec with Matchers {
 
-  private def place(slug: String): City = City.all.find(_.slug == slug).getOrElse(fail(s"no city '$slug'"))
+  private def place(slug: String): City = City.all.find(_.slug.value == slug).getOrElse(fail(s"no city '$slug'"))
 
   private val losAngeles   = place("los-angeles")
   private val sanFrancisco = place("san-francisco")
