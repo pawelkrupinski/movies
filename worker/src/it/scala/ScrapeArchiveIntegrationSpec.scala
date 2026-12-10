@@ -144,8 +144,9 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with Before
       Showtime(LocalDateTime.of(2026, 12, 26, 18, 0), None)))
     try {
       repository.record(scraped(Noon, Seq(fullyPopulated, relay, minimal)))
-      leanFilmsOfMultikino(repository) shouldBe Seq(fullyPopulated, relay, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)
-      lean.result().flatMap(_.films).map(_._1.showtimes.map(_.dateTime.toLocalDate)) shouldBe
+      val leanFilms = leanFilmsOfMultikino(repository)
+      leanFilms shouldBe Seq(fullyPopulated, relay, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)
+      leanFilms.map(_._1.showtimes.map(_.dateTime.toLocalDate)) shouldBe
         Seq(Seq(models.LeanListing.SeasonOnlyDay, java.time.LocalDate.of(2026, 8, 1)),
           Seq(java.time.LocalDate.of(2026, 12, 5), java.time.LocalDate.of(2026, 12, 26)),
           Seq(models.LeanListing.SeasonOnlyDay, java.time.LocalDate.of(2026, 8, 2)))
