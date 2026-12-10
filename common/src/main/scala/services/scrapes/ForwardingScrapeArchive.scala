@@ -1,6 +1,6 @@
 package services.scrapes
 
-import models.{ArchivedScrape, BarrenAttempt, Cinema, CinemaMovie, ContentStamp, LeanListing, ScrapeAttempt, SuccessfulScrape}
+import models.{ArchivedScrape, BarrenAttempt, Cinema, CinemaMovie, ContentStamp, EmptyListing, LeanListing, ScrapeAttempt, SuccessfulScrape}
 
 /** A scrape archive that files every attempt in `underlying` and answers every read from it — the
  *  base of the archives that WATCH the scrapes going by (the identity model's feed, the gone-venue
@@ -14,7 +14,7 @@ abstract class ForwardingScrapeArchive(underlying: ScrapeArchiveRepository) exte
 
   protected def storeBarren(cinema: Cinema, city: Option[String], attempt: BarrenAttempt): Unit =
     underlying.record(ScrapeAttempt(cinema, city, attempt.at, listingComplete = true, films = Nil, error = attempt.error,
-      noScheduleListed = attempt.noScheduleListed, sourceKey = attempt.sourceKey))
+      emptyListing = if (attempt.noScheduleListed) EmptyListing.NoScheduleListed else EmptyListing.Unvouched, sourceKey = attempt.sourceKey))
 
   override def find(cinema: Cinema): Option[ArchivedScrape]       = underlying.find(cinema)
   override def read(cinema: Cinema): scala.util.Try[Option[ArchivedScrape]] = underlying.read(cinema)

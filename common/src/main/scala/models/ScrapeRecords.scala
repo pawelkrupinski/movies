@@ -213,9 +213,9 @@ case class ScrapeAttempt(
   listingComplete: Boolean,
   films:           Seq[CinemaMovie],
   error:           Option[String] = None,
-  // The scraper's source affirmatively said there is no schedule (see
-  // `CinemaScraper.emptyListing`). Read only when the attempt is EMPTY.
-  noScheduleListed: Boolean = false,
+  // What the scraper's source said of an empty listing (`CinemaScraper.emptyListing`): NoScheduleListed when it
+  // affirmatively has no schedule. Read only when the attempt is EMPTY.
+  emptyListing:    EmptyListing = EmptyListing.Unvouched,
   // The scraper's `CinemaScraper.sourceKey`, kept on a barren marker ([[BarrenAttempt.sourceKey]]).
   sourceKey:       Option[String] = None
 ) {
@@ -228,7 +228,7 @@ case class ScrapeAttempt(
   def filing: Either[SuccessfulScrape, BarrenAttempt] = outcome match {
     case ScrapeOutcome.Ok => Left(SuccessfulScrape(at, listingComplete, films))
     case barren           => Right(BarrenAttempt(at, barren, error,
-      noScheduleListed = barren == ScrapeOutcome.Empty && noScheduleListed, sourceKey = sourceKey))
+      noScheduleListed = barren == ScrapeOutcome.Empty && emptyListing == EmptyListing.NoScheduleListed, sourceKey = sourceKey))
   }
 }
 

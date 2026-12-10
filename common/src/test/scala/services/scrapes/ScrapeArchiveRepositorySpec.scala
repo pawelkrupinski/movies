@@ -1,6 +1,6 @@
 package services.scrapes
 
-import models.{BarrenAttempt, Cinema, CinemaMovie, ContentStamp, KinoMuza, Movie, Multikino, ScrapeAttempt, ScrapeOutcome, Showtime}
+import models.{BarrenAttempt, Cinema, CinemaMovie, ContentStamp, EmptyListing, KinoMuza, Movie, Multikino, ScrapeAttempt, ScrapeOutcome, Showtime}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -155,7 +155,7 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
   it should "stamp an empty attempt whose source listed no schedule, and drop the stamp on the next unvouched attempt" in {
     val repository = new InMemoryScrapeArchiveRepository
     repository.record(scraped(Multikino, Morning, Seq(film("Dune"))))
-    repository.record(blank(Multikino, Noon).copy(noScheduleListed = true))
+    repository.record(blank(Multikino, Noon).copy(emptyListing = EmptyListing.NoScheduleListed))
 
     repository.find(Multikino).value.lastBarren.value.noScheduleListed shouldBe true
     repository.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(Some(Morning), noScheduleListed = true))
@@ -166,7 +166,7 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
 
   it should "never stamp a failed attempt as no schedule listed, whatever the scraper claimed" in {
     val repository = new InMemoryScrapeArchiveRepository
-    repository.record(threw(Multikino, Noon, "boom").copy(noScheduleListed = true))
+    repository.record(threw(Multikino, Noon, "boom").copy(emptyListing = EmptyListing.NoScheduleListed))
     repository.find(Multikino).value.lastBarren.value.noScheduleListed shouldBe false
   }
 
@@ -175,7 +175,7 @@ class ScrapeArchiveRepositorySpec extends AnyFlatSpec with Matchers {
   it should "carry the stamp through a forwarding archive" in {
     val underlying = new InMemoryScrapeArchiveRepository
     val forwarding = new ForwardingScrapeArchive(underlying) {}
-    forwarding.record(blank(Multikino, Noon).copy(noScheduleListed = true))
+    forwarding.record(blank(Multikino, Noon).copy(emptyListing = EmptyListing.NoScheduleListed))
     forwarding.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(None, noScheduleListed = true))
   }
 

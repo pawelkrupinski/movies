@@ -6,7 +6,6 @@ import models.{Cinema, CinemaMovie, ScrapeAttempt}
 import play.api.Logging
 import services.movies.ScrapeSink
 import services.scrapes.ScrapeArchiveRepository
-import models.EmptyListing
 
 /**
  * The per-cinema scrape core: fetch a cinema's current listings and hand them to the identity intake,
@@ -68,7 +67,7 @@ class CinemaScrapeRunner(
       listingComplete  = listingComplete,
       films            = movies,
       error            = error,
-      noScheduleListed = scraper.emptyListing == EmptyListing.NoScheduleListed,
+      emptyListing     = scraper.emptyListing,
       sourceKey        = scraper.sourceKey
     ))
 }

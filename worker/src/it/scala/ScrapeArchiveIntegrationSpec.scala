@@ -231,7 +231,7 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with tools.
     val repository = new MongoScrapeArchiveRepository(Some(db))
     try {
       repository.record(scraped(Morning, Seq(minimal)))
-      repository.record(blank(Noon).copy(noScheduleListed = true))
+      repository.record(blank(Noon).copy(emptyListing = models.EmptyListing.NoScheduleListed))
       repository.contentStamps().get(Multikino.displayName) shouldBe Some(ContentStamp(Some(Morning), noScheduleListed = true))
       repository.find(Multikino).flatMap(_.lastBarren).map(_.noScheduleListed) shouldBe Some(true)
 

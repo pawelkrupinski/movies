@@ -126,7 +126,7 @@ class GoneVenueAlertingArchiveSpec extends AnyFlatSpec with Matchers {
     val underlying = new InMemoryScrapeArchiveRepository
     val archive    = new GoneVenueAlertingArchive(underlying, pagedElsewhere = Set.empty, sendAlert = _ => ())
     archive.record(ScrapeAttempt(KinoMuza, Cinema.cityOf(KinoMuza), Start, listingComplete = true, films = Seq.empty,
-      noScheduleListed = true))
+      emptyListing = models.EmptyListing.NoScheduleListed))
     underlying.find(KinoMuza).flatMap(_.lastBarren).map(_.noScheduleListed) shouldBe Some(true)
     underlying.contentStamps().get(KinoMuza.displayName).map(_.noScheduleListed) shouldBe Some(true)
   }

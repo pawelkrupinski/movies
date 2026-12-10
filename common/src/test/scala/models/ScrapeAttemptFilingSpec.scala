@@ -16,12 +16,12 @@ class ScrapeAttemptFilingSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "file an empty attempt as a barren marker, keeping the no-schedule note and source key" in {
-    ScrapeAttempt(cinema, None, at, true, Seq.empty, noScheduleListed = true, sourceKey = Some("k")).filing shouldBe
+    ScrapeAttempt(cinema, None, at, true, Seq.empty, emptyListing = EmptyListing.NoScheduleListed, sourceKey = Some("k")).filing shouldBe
       Right(BarrenAttempt(at, ScrapeOutcome.Empty, None, noScheduleListed = true, sourceKey = Some("k")))
   }
 
   it should "file a failed attempt as barren with its error, never as a no-schedule one" in {
-    ScrapeAttempt(cinema, None, at, true, Seq.empty, error = Some("boom"), noScheduleListed = true).filing shouldBe
+    ScrapeAttempt(cinema, None, at, true, Seq.empty, error = Some("boom"), emptyListing = EmptyListing.NoScheduleListed).filing shouldBe
       Right(BarrenAttempt(at, ScrapeOutcome.Failed, Some("boom"), noScheduleListed = false, sourceKey = None))
   }
 }

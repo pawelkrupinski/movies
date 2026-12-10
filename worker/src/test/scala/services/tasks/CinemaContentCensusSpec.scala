@@ -284,10 +284,10 @@ class CinemaContentCensusSpec extends AnyFlatSpec with Matchers {
     val (c, _, _, stale) = censusWithStale(archive)
     val filing = filingAfterFirstReading(c, stale)
     filing.record(models.ScrapeAttempt(quiet, Cinema.cityOf(quiet), now, listingComplete = true, films = Seq.empty,
-      noScheduleListed = true))
+      emptyListing = models.EmptyListing.NoScheduleListed))
     // An empty attempt older than the venue's newest content changes nothing.
     filing.record(models.ScrapeAttempt(producing, Cinema.cityOf(producing), now.minusSeconds(7200), listingComplete = true,
-      films = Seq.empty, noScheduleListed = true))
+      films = Seq.empty, emptyListing = models.EmptyListing.NoScheduleListed))
     c.sample()
     valueOf(stale) shouldBe 0.0                                      // closed for the season, on its own word
     archive.reads shouldBe 1
