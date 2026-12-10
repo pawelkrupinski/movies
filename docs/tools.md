@@ -308,7 +308,7 @@ migration class (MIGRATE / KEEP), `Python` for one already in Python.
 | `scripts/lib/governor/governed_kill.py` | THE KILL OF A GOVERNED RUN, judged (scripts/claude-hooks/governed-kill-guard): `run-script-tests` and `sbt-warm` | `imported` | 1 tool | governed_kill_test.py | Python |
 | `scripts/lib/governor/jvm_gate.py` | THE JVM GATE for the Python tools: scripts/jvm-gate's slots, locks and governor tickets (its header says why and | `imported` | 9 tools | jvm_gate_test.py | Python |
 | `scripts/lib/governor/jvm_memory.py` | THE MEMORY GATE and the wait for a JVM slot, for the Python tools (scripts/jvm-gate's memory_gate and | `imported` | 1 tool | - | Python |
-| `scripts/lib/governor/kept_keeper.py` | THE KEEPER of a kept JVM (sbt-warm's server, identity-slice's and identity-what-if's --serve JVM): a process started | `imported` | 1 tool | - | Python |
+| `scripts/lib/governor/kept_keeper.py` | THE KEEPER of a kept JVM (sbt-warm's server, identity-slice's and identity-what-if's --serve JVM): a process started | `imported` | 1 tool | kept_keeper_test.py | Python |
 | `scripts/lib/governor/tool_pool.py` | THE GOVERNED FAN-OUT FOR A PYTHON TOOL (scripts/lib; stdlib only): a worker pool sized by the governor. | `imported` | skill CLAUDE.md; 1 tool | tool_pool_test.py | Python |
 | `scripts/lib/pre_push_hook/checks/pre_push_sbt.py` | THE SBT CHECK (scripts/hooks/pre-push's header: `sbt`): a new repo-reading spec needs its lint-registry row, and | `imported` | 2 tools | - | Python |
 | `scripts/lib/sbt_warm/sbt_warm_cache.py` | scripts/sbt-warm's SEEDING and THE SHARED BUILD CACHE (its header says what each copies, from where, and when): a | `imported` | by hand | - | Python |
