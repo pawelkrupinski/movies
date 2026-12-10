@@ -52,11 +52,15 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
     read.get
   }
 
+  /** The Mongo-backed detail cache of `Chain` over `under`: a one-hour TTL on the pinned clock, one server of the chain. */
+  private def cachingFetchOver(under: tools.HttpFetch, db: org.mongodb.scala.MongoDatabase) =
+    new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
+
   "Two MongoCachingDetailFetch instances sharing a collection" should "fetch the underlying only once for the same URL" in {
     val url   = s"https://chain/film/${System.nanoTime()}"
     val under = new CountingFetch
-    val serverA = new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
-    val serverB = new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
+    val serverA = cachingFetchOver(under, db)
+    val serverB = cachingFetchOver(under, db)
 
     serverA.get(url) shouldBe s"<html>$url</html>" // fetches + stores
     awaitStored(url)                               // wait out the fire-and-forget store (no race)
@@ -80,7 +84,7 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
 
   it should "re-fetch a different URL (cache is per-URL)" in {
     val under = new CountingFetch
-    val server = new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
+    val server = cachingFetchOver(under, db)
     server.get(s"https://chain/a/${System.nanoTime()}")
     server.get(s"https://chain/b/${System.nanoTime()}")
     under.gets shouldBe 2
@@ -95,8 +99,8 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
     val under = new CountingFetch {
       override def get(u: String): String = { counted(); throw new tools.HttpStatusException(404, "GET", u, None) }
     }
-    val serverA = new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
-    val serverB = new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
+    val serverA = cachingFetchOver(under, db)
+    val serverB = cachingFetchOver(under, db)
 
     a [tools.HttpStatusException] should be thrownBy serverA.get(url)
     awaitStored(url)
@@ -110,7 +114,7 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
     val under = new CountingFetch {
       override def get(u: String): String = { counted(); throw new tools.HttpStatusException(410, "GET", u, None) }
     }
-    val server = new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
+    val server = cachingFetchOver(under, db)
     a [tools.HttpStatusException] should be thrownBy server.get(url)
     awaitStored(url)
     the [tools.HttpStatusException] thrownBy server.get(url) should have (Symbol("code") (410))
@@ -235,7 +239,7 @@ class MongoCachingDetailFetchIntegrationSpec extends AnyFlatSpec with Matchers w
     val under = new CountingFetch {
       override def get(u: String): String = { counted(); throw new tools.HttpStatusException(503, "GET", u, None) }
     }
-    val server = new MongoCachingDetailFetch(under, Some(db), 1.hour, Chain, ttlMismatches = new tools.TtlIndexMismatches, clock = tools.MongoTtlSpecClock.Pinned)
+    val server = cachingFetchOver(under, db)
     a [tools.HttpStatusException] should be thrownBy server.get(url)
     a [tools.HttpStatusException] should be thrownBy server.get(url)
     under.gets shouldBe 2
