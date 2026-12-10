@@ -179,7 +179,7 @@ controllers.UptimeStreamController	collaborator
 controllers.UptimeTriage	collaborator
 controllers.UptimeVerdict	collaborator
 controllers.UserStateController	collaborator
-controllers.WebHref	data
+controllers.WebHref$package	data
 controllers.WebMovieMetrics	collaborator
 controllers.WellKnownController	data
 diagnostics.ChainListEgress	collaborator
@@ -1165,8 +1165,8 @@ services.cinemas.pl.Bilety24Client	collaborator
 services.cinemas.pl.Bilety24OrganizerClient	collaborator
 services.cinemas.pl.Bilety24SubdomainClient	collaborator
 services.cinemas.pl.BiletynaClient	collaborator
+services.cinemas.pl.BiletynaClient$package	data
 services.cinemas.pl.BiletynaNationalFeed	collaborator
-services.cinemas.pl.BiletynaPlacePage	data
 services.cinemas.pl.BokClient	collaborator
 services.cinemas.pl.CharlieMonroeClient	collaborator
 services.cinemas.pl.Cinema1Client	collaborator
@@ -1179,7 +1179,6 @@ services.cinemas.pl.CytadelaClient	collaborator
 services.cinemas.pl.DcfClient	collaborator
 services.cinemas.pl.DomKulturyLapyClient	collaborator
 services.cinemas.pl.EkobiletClient	collaborator
-services.cinemas.pl.EventCategory	data
 services.cinemas.pl.FalenicaClient	collaborator
 services.cinemas.pl.FilmwebCinemaIdResolver	collaborator
 services.cinemas.pl.FilmwebIds$package	data
@@ -1187,7 +1186,6 @@ services.cinemas.pl.FilmwebPinnedVenues	data
 services.cinemas.pl.FilmwebProgrammes	collaborator
 services.cinemas.pl.FilmwebShowtimesClient	collaborator
 services.cinemas.pl.GdynskieCentrumFilmoweClient	collaborator
-services.cinemas.pl.HallId	data
 services.cinemas.pl.HeliosCinema	data
 services.cinemas.pl.HeliosClient	collaborator
 services.cinemas.pl.HeliosIds$package	data
@@ -1198,10 +1196,9 @@ services.cinemas.pl.HeliosVenues	data
 services.cinemas.pl.IksorisBookingClient	collaborator
 services.cinemas.pl.IksorisBookingPage	data
 services.cinemas.pl.IksorisCalendarClient	collaborator
-services.cinemas.pl.IksorisOrigin	data
+services.cinemas.pl.IksorisOrigin$package	data
 services.cinemas.pl.IksorisRepertoireClient	collaborator
 services.cinemas.pl.IluzjonClient	collaborator
-services.cinemas.pl.Institution	data
 services.cinemas.pl.KdkKrapkowiceClient	collaborator
 services.cinemas.pl.KinematografLodzClient	collaborator
 services.cinemas.pl.KinoAgrafkaClient	collaborator
@@ -1304,10 +1301,10 @@ services.cinemas.pl.SckStargardClient	collaborator
 services.cinemas.pl.SdkClient	collaborator
 services.cinemas.pl.SwitClient	collaborator
 services.cinemas.pl.SystemBiletowyClient	collaborator
+services.cinemas.pl.SystemBiletowyClient$package	data
 services.cinemas.pl.TeatrZiemiRybnickiejClient	collaborator
 services.cinemas.pl.TicketManagerFeed	data
 services.cinemas.pl.UjazdowskiClient	collaborator
-services.cinemas.pl.VisualSoftPortal	data
 services.cinemas.pl.VisualTicketClient	collaborator
 services.cinemas.pl.VisualTicketLocationId$package	data
 services.cinemas.pl.WpTheatreEvents	data
@@ -2592,9 +2589,9 @@ services.tasks.ScrapeCadence	collaborator
 services.tasks.ScrapeChunkHandler	collaborator
 services.tasks.ScrapeChunkReduceHandler	collaborator
 services.tasks.ScrapeCinemaHandler	collaborator
-services.tasks.ScrapeCost	data
 services.tasks.ScrapeCostEstimates	collaborator
 services.tasks.ScrapeCostStore	collaborator
+services.tasks.ScrapeCostStore$package	data
 services.tasks.ScrapeEnqueuer	collaborator
 services.tasks.ScrapeFreshnessPolicy	collaborator
 services.tasks.ScrapeInFlight	collaborator

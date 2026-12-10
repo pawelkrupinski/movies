@@ -246,12 +246,15 @@ object SystemBiletowyClient {
 
 /** A venue's `location.institution_name` on a VisualSoft instance that sells
  *  more than one venue's events ("Kino Mikro", "Nasze Kino"). */
-final case class Institution(name: String) extends AnyVal
+opaque type Institution = String
+object Institution { def apply(name: String): Institution = name; extension (x: Institution) def name: String = x; given CanEqual[Institution, Institution] = CanEqual.derived }
 
 /** An `event.category` on a VisualSoft instance that tags its events by kind
  *  ("BCKino" beside "Warsztaty"). */
-final case class EventCategory(name: String) extends AnyVal
+opaque type EventCategory = String
+object EventCategory { def apply(name: String): EventCategory = name; extension (x: EventCategory) def name: String = x; given CanEqual[EventCategory, EventCategory] = CanEqual.derived }
 
 /** A VisualSoft ticketing instance's base URL (`https://kgl.systembiletowy.pl`,
  *  `https://bilety.kino.bochnia.pl`). */
-final case class VisualSoftPortal(url: String) extends AnyVal
+opaque type VisualSoftPortal = String
+object VisualSoftPortal { def apply(url: String): VisualSoftPortal = url; extension (x: VisualSoftPortal) def url: String = x; given CanEqual[VisualSoftPortal, VisualSoftPortal] = CanEqual.derived }

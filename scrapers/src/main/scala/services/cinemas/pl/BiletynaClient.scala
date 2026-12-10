@@ -329,7 +329,9 @@ object BiletynaClient {
 
 /** A biletyna hall id — the `h` its place page's `get_filter` names and its
  *  event feed is keyed by. */
-final case class HallId(value: Long) extends AnyVal
+opaque type HallId = Long
+object HallId { def apply(value: Long): HallId = value; extension (x: HallId) def value: Long = x; given CanEqual[HallId, HallId] = CanEqual.derived }
 
 /** A venue's biletyna place page (`https://biletyna.pl/<City>/<Venue>`). */
-final case class BiletynaPlacePage(url: String) extends AnyVal
+opaque type BiletynaPlacePage = String
+object BiletynaPlacePage { def apply(url: String): BiletynaPlacePage = url; extension (x: BiletynaPlacePage) def url: String = x; given CanEqual[BiletynaPlacePage, BiletynaPlacePage] = CanEqual.derived }

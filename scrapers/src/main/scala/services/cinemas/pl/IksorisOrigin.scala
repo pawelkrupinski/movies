@@ -4,4 +4,5 @@ package services.cinemas.pl
  *  SoftCOM Wrocław's white-label platform. An install serves its booking page
  *  ([[IksorisBookingClient]]), its day-by-day repertoire ([[IksorisRepertoireClient]]),
  *  or both; which one a venue has is per install, so each client reads its own. */
-final case class IksorisOrigin(value: String) extends AnyVal
+opaque type IksorisOrigin = String
+object IksorisOrigin { def apply(value: String): IksorisOrigin = value; extension (x: IksorisOrigin) def value: String = x; given CanEqual[IksorisOrigin, IksorisOrigin] = CanEqual.derived }

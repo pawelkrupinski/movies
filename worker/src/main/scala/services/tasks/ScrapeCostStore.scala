@@ -2,7 +2,8 @@ package services.tasks
 
 /** What one scrape of a cinema cost the task queue, in tasks: 1 for a plain scrape,
  *  the planner + one per chunk + the reduce for a chunked one. */
-final case class ScrapeCost(tasks: Int) extends AnyVal
+opaque type ScrapeCost = Int
+object ScrapeCost { def apply(tasks: Int): ScrapeCost = tasks; extension (x: ScrapeCost) def tasks: Int = x; given CanEqual[ScrapeCost, ScrapeCost] = CanEqual.derived }
 
 /**
  * The recent scrape costs of each cinema, keyed by its scrape dedup key — what

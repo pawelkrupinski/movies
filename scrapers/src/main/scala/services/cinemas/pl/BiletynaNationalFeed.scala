@@ -106,7 +106,8 @@ object BiletynaNationalFeed {
   def pageUrl(feedPage: Int): String = s"https://biletyna.pl/ajax/events?ipp=$PageSize&page=$feedPage"
 
   /** A hall's path, as the feed's `v2_hall_seo_url` spells it. */
-  final case class HallPath(value: String) extends AnyVal
+  opaque type HallPath = String
+  object HallPath { def apply(value: String): HallPath = value; extension (x: HallPath) def value: String = x; given CanEqual[HallPath, HallPath] = CanEqual.derived }
 
   private[pl] def pathOf(page: BiletynaPlacePage): HallPath =
     HallPath(URI.create(page.url).getPath.stripSuffix("/"))

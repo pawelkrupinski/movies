@@ -8997,10 +8997,6 @@ services.cinemas.pl.BiletynaClient$RawSlot
 services.cinemas.pl.BiletynaClient$RawSlot$
 services.cinemas.pl.BiletynaNationalFeed
 services.cinemas.pl.BiletynaNationalFeed$
-services.cinemas.pl.BiletynaNationalFeed$HallPath
-services.cinemas.pl.BiletynaNationalFeed$HallPath$
-services.cinemas.pl.BiletynaPlacePage
-services.cinemas.pl.BiletynaPlacePage$
 services.cinemas.pl.BokClient
 services.cinemas.pl.BokClient$
 services.cinemas.pl.BokClient$DayShowing
@@ -9046,8 +9042,6 @@ services.cinemas.pl.EkobiletClient
 services.cinemas.pl.EkobiletClient$
 services.cinemas.pl.EkobiletClient$ListingTitle
 services.cinemas.pl.EkobiletClient$ListingTitle$
-services.cinemas.pl.EventCategory
-services.cinemas.pl.EventCategory$
 services.cinemas.pl.FalenicaClient
 services.cinemas.pl.FalenicaClient$Film
 services.cinemas.pl.FalenicaClient$Film$
@@ -9084,8 +9078,6 @@ services.cinemas.pl.FilmwebShowtimesClient$RawSeance
 services.cinemas.pl.FilmwebShowtimesClient$RawSeance$
 services.cinemas.pl.GdynskieCentrumFilmoweClient
 services.cinemas.pl.GdynskieCentrumFilmoweClient$
-services.cinemas.pl.HallId
-services.cinemas.pl.HallId$
 services.cinemas.pl.HeliosCinema
 services.cinemas.pl.HeliosCinema$
 services.cinemas.pl.HeliosClient
@@ -9122,8 +9114,6 @@ services.cinemas.pl.IksorisCalendarClient$
 services.cinemas.pl.IksorisCalendarClient$$anon$1
 services.cinemas.pl.IksorisCalendarClient$RawSlot
 services.cinemas.pl.IksorisCalendarClient$RawSlot$
-services.cinemas.pl.IksorisOrigin
-services.cinemas.pl.IksorisOrigin$
 services.cinemas.pl.IksorisRepertoireClient
 services.cinemas.pl.IksorisRepertoireClient$
 services.cinemas.pl.IksorisRepertoireClient$RawSlot
@@ -9133,8 +9123,6 @@ services.cinemas.pl.IluzjonClient$
 services.cinemas.pl.IluzjonClient$$anon$1
 services.cinemas.pl.IluzjonClient$RawSlot
 services.cinemas.pl.IluzjonClient$RawSlot$
-services.cinemas.pl.Institution
-services.cinemas.pl.Institution$
 services.cinemas.pl.KdkKrapkowiceClient
 services.cinemas.pl.KdkKrapkowiceClient$
 services.cinemas.pl.KinematografLodzClient
@@ -9568,8 +9556,6 @@ services.cinemas.pl.UjazdowskiClient$ProgrammeFilm
 services.cinemas.pl.UjazdowskiClient$ProgrammeFilm$
 services.cinemas.pl.UjazdowskiClient$RawSlot
 services.cinemas.pl.UjazdowskiClient$RawSlot$
-services.cinemas.pl.VisualSoftPortal
-services.cinemas.pl.VisualSoftPortal$
 services.cinemas.pl.VisualTicketClient
 services.cinemas.pl.VisualTicketClient$
 services.cinemas.pl.WpTheatreEvents
@@ -11360,8 +11346,6 @@ services.tasks.ScrapeChunkHandler
 services.tasks.ScrapeChunkReduceHandler
 services.tasks.ScrapeCinemaHandler
 services.tasks.ScrapeCinemaHandler$
-services.tasks.ScrapeCost
-services.tasks.ScrapeCost$
 services.tasks.ScrapeCostEstimates
 services.tasks.ScrapeCostEstimates$Measured
 services.tasks.ScrapeCostEstimates$Measured$
