@@ -6,13 +6,15 @@ from __future__ import annotations
 
 import glob
 import hashlib
+import itertools
 import json
 import os
-import time
 from typing import Any, List, Optional
 
 from harness import tooling_closure
 from identity_measure_cli_context import HERE, Context, say
+from identity_measure_cli_results_values import (cached_notice, caching, listing_digest, moved_line, result_key_line,
+                                                  run_of, store_message, stores, tooling_files)
 from seams import tool_files
 
 ROOT = os.path.dirname(HERE)
@@ -36,13 +38,24 @@ def blob(path: str) -> str:
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
+def present_tooling() -> List[str]:
+    """The listed tooling files this checkout has."""
+    return [f for f in TOOLING if is_file(f)]
+
+
+def is_file(relative: str) -> bool:
+    return os.path.isfile(os.path.join(ROOT, relative))
+
+
+def globbed_tooling() -> List[str]:
+    """What the tooling globs match in this checkout."""
+    return list(itertools.chain.from_iterable(glob.glob(os.path.join(ROOT, g)) for g in TOOLING_GLOBS))
+
+
 def tooling_hash() -> str:
-    found = [f for f in TOOLING if os.path.isfile(os.path.join(ROOT, f))]
-    found += tooling_closure.own_files(tool_files.Files.here(), ROOT, ENTRIES)
-    found += sorted(os.path.relpath(p, ROOT) for g in TOOLING_GLOBS for p in glob.glob(os.path.join(ROOT, g))
-                    if not p.endswith(("_test.py", "_fixture.py")))
-    listing = "".join(f"{f} {blob(os.path.join(ROOT, f))}\n" for f in found)
-    return hashlib.sha256(listing.encode()).hexdigest()[:16]
+    found = tooling_files(present_tooling(), tooling_closure.own_files(tool_files.Files.here(), ROOT, ENTRIES),
+                          globbed_tooling(), ROOT)
+    return listing_digest([(f, blob(os.path.join(ROOT, f))) for f in found])
 
 
 class Results:
@@ -80,17 +93,15 @@ class Results:
         return True
 
     def answer(self, mode: str, stored: Any, at: int) -> int:
-        s, run = self.c.state, str(stored.get("run") or "?")
-        when = time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(at))
-        say(f"CACHED verdict of run {run} ({mode}, {s.recording or 'pinned'} {s.countries}, stored {when}) -- "
-            "--no-cache to measure again")
+        s, run = self.c.state, run_of(stored)
+        say(cached_notice(mode, run, s.recording, s.countries, at))
         self.c.say_commit_and_base()
         print(stored.get("table") or "", end="", flush=True)
         # the cross-country follow-up reads the countries that moved beside the run, as after a measurement
         self.cached_run = f"cached-{run}"
         os.makedirs(self.c.measured(self.cached_run), exist_ok=True)
         with open(self.c.measured(self.cached_run, "moved"), "w") as f:
-            f.write(f"{stored.get('moved') or ''}\n")
+            f.write(moved_line(stored))
         return int(stored["verdict"])
 
     def download(self, name: str) -> Any:
@@ -110,7 +121,7 @@ class Results:
     def store_as(self, name: str, verdict: int, run: str, table: str, moved: str = "") -> None:
         """Best effort, said when it fails."""
         o, s = self.c.o, self.c.state
-        if o.no_cache or o.no_store or o.json or verdict > 1 or not table or not os.path.getsize(table):
+        if not stores(caching(o.no_cache, o.no_store, o.json), verdict, table, table_bytes(table)):
             return
         with open(table) as f:
             text = f.read()
@@ -120,10 +131,8 @@ class Results:
         path = os.path.join(self.c.scratch_dir(), name)
         with open(path, "w") as f:
             json.dump(record, f)
-        if self.c.github.succeeds(["release", "upload", self.release, path, "--clobber"], 300):
-            say(f"cache: stored as {name} on release {self.release}")
-        else:
-            say(f"cache: could not store {name} on release {self.release} (the next request measures again)")
+        say(store_message(self.c.github.succeeds(["release", "upload", self.release, path, "--clobber"], 300), name,
+                          self.release))
 
     def transient(self, run: str) -> Any:
         """The run's transient numbers per country (identity_measure.py --transient-out), {} when it wrote none."""
@@ -135,12 +144,17 @@ class Results:
     def leave_key(self, run: str, mode: str) -> None:
         """A --no-wait dispatch's key beside its run: its --run stores the verdict under this request's key."""
         o, s = self.c.o, self.c.state
-        if o.no_cache or o.no_store or o.json:
+        if not caching(o.no_cache, o.no_store, o.json):
             return
         os.makedirs(self.c.measured(run), exist_ok=True)
         fields: List[str] = [self.key(mode), s.commit, s.base, s.recording or "pinned", s.countries]
         with open(self.c.measured(run, "result-key"), "w") as f:
-            f.write("\t".join(fields) + "\n")
+            f.write(result_key_line(fields))
+
+
+def table_bytes(table: str) -> int:
+    """The size of the table file, 0 when none is named."""
+    return os.path.getsize(table) if table else 0
 
 
 def read_stripped(path: str) -> str:

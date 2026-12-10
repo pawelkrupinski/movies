@@ -322,7 +322,6 @@ effect	scripts/identity_measure_cli_flow.py:files	1
 effect	scripts/identity_measure_cli_footprint.py:files	10
 effect	scripts/identity_measure_cli_paths.py:files	13
 effect	scripts/identity_measure_cli_recordings.py:files	1
-effect	scripts/identity_measure_cli_results.py	1
 effect	scripts/identity_measure_cli_results.py:files	11
 effect	scripts/identity_measure_cli_run.py:files	1
 effect	scripts/identity_measure_local.py	1
@@ -625,7 +624,6 @@ mixed	scripts/ci/ci_timings.py:handle	7
 mixed	scripts/ci/ci_trends.py:repo_of	4
 mixed	scripts/ci/commit_facts.py:Commit.read	7
 mixed	scripts/ci/commit_rules.py:check	10
-mixed	scripts/ci/convergence_forge.py:key	6
 mixed	scripts/ci/convergence_forge.py:main_base	5
 mixed	scripts/ci/convergence_forge.py:pair_of	5
 mixed	scripts/ci/convergence_forge.py:repo	3
@@ -910,10 +908,6 @@ mixed	scripts/identity_measure_cli_fixture.py:MeasureCase.measure	4
 mixed	scripts/identity_measure_cli_fixture.py:MeasureCase.measure_branches	3
 mixed	scripts/identity_measure_cli_recordings.py:Recordings.fan_out	10
 mixed	scripts/identity_measure_cli_recordings.py:Recordings.one	6
-mixed	scripts/identity_measure_cli_results.py:Results.answer	5
-mixed	scripts/identity_measure_cli_results.py:Results.leave_key	5
-mixed	scripts/identity_measure_cli_results.py:Results.store_as	8
-mixed	scripts/identity_measure_cli_results.py:tooling_hash	7
 mixed	scripts/identity_measure_cli_run.py:CollectRun.store_result	7
 mixed	scripts/identity_precision_sample.py:cmd_sample	3
 mixed	scripts/identity_precision_sample.py:export	4

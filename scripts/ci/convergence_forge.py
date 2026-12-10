@@ -74,11 +74,17 @@ def listed(path: str, patterns: List[str]) -> bool:
 def key(rev: str = "HEAD", cwd: Optional[str] = None) -> str:
     """sha256 over `<mode> <type> <object>\\t<path>` of every path the commit's own paths file lists, in path order: two
     commits share a key exactly when every such file is byte-identical (and the file itself is listed)."""
-    patterns = patterns_of(tool_git.Git.here(cwd or ROOT).text("show", f"{rev}:{PATHS_FILE}"))
+    git = tool_git.Git.here(cwd or ROOT)
+    patterns = patterns_of(git.text("show", f"{rev}:{PATHS_FILE}"))
+    return tree_digest(rev, patterns, git.text("ls-tree", "-r", "--full-tree", rev))
+
+
+def tree_digest(rev: str, patterns: List[str], listing: str) -> str:
+    """The key of a commit whose paths file holds `patterns`, over its `ls-tree -r` listing (Unproven when no pattern)."""
     if not patterns:
         raise Unproven(f"{rev} lists no convergence paths")
     digest = hashlib.sha256()
-    for line in tool_git.Git.here(cwd or ROOT).text("ls-tree", "-r", "--full-tree", rev).splitlines():
+    for line in listing.splitlines():
         meta, path = line.split("\t", 1)
         if listed(path, patterns):
             digest.update(f"{meta}\t{path}\n".encode())
