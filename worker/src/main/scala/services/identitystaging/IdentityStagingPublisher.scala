@@ -1,6 +1,6 @@
 package services.identitystaging
 
-import java.time.{Clock, Instant}
+import java.time.Clock
 
 import scala.concurrent.duration.*
 import scala.util.Try
@@ -78,23 +78,22 @@ final class IdentityStagingPublisher(country: String, staging: IdentityStaging, 
    *  projection's first written take. On the schedule's thread only (a spec drives it from its own, alone). */
   def publish(): Unit = {
     taken().foreach { resolution =>
-      val at       = clock.instant()
-      val now      = at.toEpochMilli
+      val now      = clock.millis()
       val before   = published.getOrElse(staging.ofCountry(country).map(c => c.key -> c).toMap)
       val events   = unwritten ++ drained()
       val snapshot = snapshots.of(resolution, before, events, now, dropped)
       takeMetrics.held(snapshot.clustersBy, snapshot.listingsBy)
-      write(at, before, snapshot, events)
+      write(before, snapshot, events)
     }
   }
 
   /** `snapshot` written over `before`: its changed staging clusters upserted, the gone ones removed, what resolved and the
    *  beat. A failed write keeps the newest events for the next publish, which diffs against the store again. */
-  private def write(at: Instant, before: Map[String, StagedCluster], snapshot: StagingSnapshots.Snapshot, events: Vector[StagingEvent]): Unit = {
+  private def write(before: Map[String, StagedCluster], snapshot: StagingSnapshots.Snapshot, events: Vector[StagingEvent]): Unit = {
     val upserts = snapshot.next.values.filterNot(c => before.get(c.key).contains(c)).toSeq
     val removed = before.keySet -- snapshot.next.keySet
     try {
-      staging.publish(country, at, upserts, removed, snapshot.beat, snapshot.resolved, java.time.Duration.ofMillis(window.toMillis))
+      staging.publish(country, upserts, removed, snapshot.beat, snapshot.resolved, java.time.Duration.ofMillis(window.toMillis))
       published = Some(snapshot.next)
       unwritten = Vector.empty
       dropped = 0

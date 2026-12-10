@@ -72,8 +72,8 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAf
   }
 
   "the staging page" should "show every country at once, open a cluster onto its questions, and follow the next publish live" in {
-    staging.publish("pl", clock.instant(), Seq(diuna), Nil, beat(1))
-    staging.publish("de", clock.instant(), Seq(cluster("b1", "Babylon", "Der Pate", Seq(question("imdb|title|Der Pate", StagedQuestion.Answered)))), Nil, beat(1))
+    staging.publish("pl", Seq(diuna), Nil, beat(1))
+    staging.publish("de", Seq(cluster("b1", "Babylon", "Der Pate", Seq(question("imdb|title|Der Pate", StagedQuestion.Answered)))), Nil, beat(1))
     onPage { page =>
       page.waitFor("document.querySelectorAll('section.country').length === " + models.Country.all.size)
       page.evalString("document.querySelector('section[data-country=pl] .pill.staging').textContent") should include ("1")
@@ -88,7 +88,7 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAf
 
       // the next publish: Diuna stops waiting, and arrives under "Decided and changed" by the page's own poll, still open
       clock.advanceSeconds(20)
-      staging.publish("pl", clock.instant(), Seq(diuna.copy(resolvedAt = Some(clock.millis()), resolution = Some(StagedCluster.Settled))), Nil, beat(0))
+      staging.publish("pl", Seq(diuna.copy(resolvedAt = Some(clock.millis()), resolution = Some(StagedCluster.Settled))), Nil, beat(0))
       page.waitFor("document.querySelector('section[data-country=pl]').textContent.indexOf('settled') >= 0")
       page.evalString("document.querySelector('section[data-country=pl]').textContent") should include ("nothing waits")
       page.eval("document.querySelector('section[data-country=pl] details.cluster').open").as[Boolean] shouldBe true
@@ -101,7 +101,7 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAf
     val page = "https://southseacinema.savoysystems.co.uk/SouthseaCinema.dll/TSelectItems.waSelectItemsPrompt.TcsWebMenuItem_687.TcsWebTab_688.TcsProgramme_174366"
     val take = StagedTake(Some(1), Some("Legend"), "OwnMatch", 0.9, explanation = Seq("own match 1 at 90.0%",
       s"node Native(Southsea Cinema & Arts Centre,$page,Legend)", "node Published(Kino Muza,Belle, the film,Some(2013),List(Amma Asante))"))
-    staging.publish("es", clock.instant(), Nil, Nil, beat(0), resolved = Seq(cluster("k1", "Southsea Cinema & Arts Centre", "Legend", Nil, resolvedAt = Some(clock.millis()))
+    staging.publish("es", Nil, Nil, beat(0), resolved = Seq(cluster("k1", "Southsea Cinema & Arts Centre", "Legend", Nil, resolvedAt = Some(clock.millis()))
       .copy(take = take, resolution = Some(StagedCluster.Decided))), keptFor = java.time.Duration.ofDays(7))
     onPage { page_ =>
       val row = "section[data-country=es] details.cluster[data-id=\"es|k1\"]"
@@ -124,7 +124,7 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAf
   it should "show why a decided cluster was matched, and no question counts when it asked none" in {
     val take = StagedTake(Some(1234), Some("Groundswell"), "OwnMatch", 0.96,
       explanation = Seq("Ojai Playhouse/Groundswell: best tmdb 1234 at 96.0%", "kept apart: tmdb 99 (year 1987)", "… and 3 more"))
-    staging.publish("us", clock.instant(), Nil, Nil, beat(0), resolved = Seq(cluster("c1", "Ojai Playhouse", "Groundswell", Nil, resolvedAt = Some(clock.millis()))
+    staging.publish("us", Nil, Nil, beat(0), resolved = Seq(cluster("c1", "Ojai Playhouse", "Groundswell", Nil, resolvedAt = Some(clock.millis()))
       .copy(take = take, resolution = Some(StagedCluster.Decided))), keptFor = java.time.Duration.ofDays(7))
     onPage { page =>
       val row = "section[data-country=us] details.cluster"
@@ -144,7 +144,7 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAf
     val take = StagedTake(Some(1702782), Some("Royal Ballet & Opera 2026/27: Swan Lake"), "Broadcast", 0.91)
     val swan = cluster("d1", "Galaxy Theatres Gig Harbour", "Royal Ballet: Swan Lake", Nil, resolvedAt = Some(clock.millis()))
       .copy(take = take, listingCount = 2)
-    staging.publish("es", clock.instant(), Nil, Nil, beat(0), resolved = Seq(swan, swan.copy(key = "d2", listings = Nil, listingCount = 0)),
+    staging.publish("es", Nil, Nil, beat(0), resolved = Seq(swan, swan.copy(key = "d2", listings = Nil, listingCount = 0)),
       keptFor = java.time.Duration.ofDays(7))
     onPage { page =>
       def title(key: String) = s"document.querySelector('section[data-country=es] details.cluster[data-id=\"es|$key\"] summary .title')"
@@ -168,7 +168,7 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAf
     val moved   = cluster("f1@4/changed/1", "Kino Amok", "Belle", Nil, resolvedAt = Some(clock.millis()))
       .copy(listings = Seq(listing, other), listingCount = 2, take = after, resolution = Some(StagedCluster.Changed), was = Some(1), before = Some(before),
         trigger = Some("scrape"))
-    staging.publish("pl", clock.instant(), Nil, Nil, beat(0), resolved = Seq(moved), keptFor = java.time.Duration.ofDays(7))
+    staging.publish("pl", Nil, Nil, beat(0), resolved = Seq(moved), keptFor = java.time.Duration.ofDays(7))
     onPage { page =>
       val row = "section[data-country=pl] details.cluster[data-id=\"pl|f1@4/changed/1\"]"
       page.waitFor(s"document.querySelector('$row') !== null")
@@ -201,7 +201,7 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAf
       .copy(take = after, resolution = Some(StagedCluster.Changed), was = Some(1), before = Some(before))
     val decided = cluster("e2@3/decided", "Babylon", "Oppenheimer", Nil, resolvedAt = Some(clock.millis()))
       .copy(take = StagedTake(Some(872585), Some("Oppenheimer"), "OwnMatch", 0.97), resolution = Some(StagedCluster.Decided))
-    staging.publish("de", clock.instant(), Seq(cluster("e3", "Babylon", "Der Pate", Seq(question("imdb|title|Der Pate", StagedQuestion.NotAttempted)))), Nil,
+    staging.publish("de", Seq(cluster("e3", "Babylon", "Der Pate", Seq(question("imdb|title|Der Pate", StagedQuestion.NotAttempted)))), Nil,
       beat(1), resolved = Seq(moved, decided), keptFor = java.time.Duration.ofDays(7))
     onPage { page =>
       val section = "section[data-country=de]"
@@ -245,7 +245,7 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAf
   it should "list listings joining a match quietly, as joined, and say how many events the worker was never told" in {
     val joined = cluster("c1@7/joined", "Abbeygate Bury St Edmunds", "NAZA", Nil, resolvedAt = Some(clock.millis()))
       .copy(listingCount = 86, resolution = Some(StagedCluster.Joined))
-    staging.publish("uk", clock.instant(), Seq(joined), Nil, beat(0).copy(dropped = Some(42)))
+    staging.publish("uk", Seq(joined), Nil, beat(0).copy(dropped = Some(42)))
     onPage { page =>
       page.waitFor("document.querySelector('section[data-country=uk] details.cluster') !== null")
       page.evalString("document.querySelector('section[data-country=uk] details.cluster').className") should include ("quiet")
@@ -261,10 +261,10 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAf
   it should "list the countries one under the other across the page, one alone when picked, or all in one list by time" in {
     clock.advanceSeconds(60)
     val older = cluster("t1", "Ojai Playhouse", "Anora", Nil, resolvedAt = Some(clock.millis())).copy(resolution = Some(StagedCluster.Decided))
-    staging.publish("us", clock.instant(), Nil, Nil, beat(0), resolved = Seq(older), keptFor = java.time.Duration.ofDays(7))
+    staging.publish("us", Nil, Nil, beat(0), resolved = Seq(older), keptFor = java.time.Duration.ofDays(7))
     clock.advanceSeconds(10)
     val newer = cluster("t2", "Kino Muza", "Anora", Nil, resolvedAt = Some(clock.millis())).copy(resolution = Some(StagedCluster.Decided))
-    staging.publish("pl", clock.instant(), Nil, Nil, beat(0), resolved = Seq(newer), keptFor = java.time.Duration.ofDays(7))
+    staging.publish("pl", Nil, Nil, beat(0), resolved = Seq(newer), keptFor = java.time.Duration.ofDays(7))
     onPage { page =>
       page.waitFor("document.querySelectorAll('section.country').length === " + models.Country.all.size)
       page.waitFor("document.querySelector('section[data-country=pl] details.cluster[data-id=\"pl|t2\"]') !== null")
@@ -303,7 +303,7 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAf
       resolvedAt = Some(clock.millis()))
       .copy(take = take, resolution = Some(StagedCluster.Decided),
         listings = Seq(StagedListing("Kino Muza", "Ladies Night - Przepis na święta", facts = Seq(StagedFact("page", page)))))
-    staging.publish("uk", clock.instant(), Nil, Nil, beat(0), resolved = Seq(ladies), keptFor = java.time.Duration.ofDays(7))
+    staging.publish("uk", Nil, Nil, beat(0), resolved = Seq(ladies), keptFor = java.time.Duration.ofDays(7))
     onPage { p =>
       val row = "section[data-country=uk] details.cluster[data-id=\"uk|l1\"]"
       p.waitFor(s"document.querySelector('$row') !== null")
@@ -329,7 +329,7 @@ class IdentityStagingPageSpec extends AnyFlatSpec with Matchers with BeforeAndAf
       take = StagedTake(Some(265180), Some("Leviathan"), "OwnMatch", 0.9, filmFacts = Seq(StagedFact("original title", "Левиафан"))))
     val amelie = cluster("q2", "Kino Muza", "Amelia", Nil, resolvedAt = Some(clock.millis())).copy(resolution = Some(StagedCluster.Decided),
       take = StagedTake(Some(194), Some("Amélie"), "OwnMatch", 0.9, filmFacts = Seq(StagedFact("original title", "Le Fabuleux Destin d'Amélie Poulain"))))
-    staging.publish("es", clock.instant(), Nil, Nil, beat(0), resolved = Seq(leviathan, amelie), keptFor = java.time.Duration.ofDays(7))
+    staging.publish("es", Nil, Nil, beat(0), resolved = Seq(leviathan, amelie), keptFor = java.time.Duration.ofDays(7))
     onPage { p =>
       val section = "section[data-country=es]"
       def ids = p.evalString(s"Array.from(document.querySelectorAll('$section details.cluster')).map(e => e.dataset.id).sort().join(' ')")

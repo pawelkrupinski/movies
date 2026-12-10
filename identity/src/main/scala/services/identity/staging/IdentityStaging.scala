@@ -150,9 +150,10 @@ final class IdentityStaging(docs: StagingDocuments) {
 
   /** `country`'s staging clusters written or rewritten (`upserts`), those it holds no more (`removed`, by key), the
    *  clusters resolved since its last publish (`resolved`, each kept until `keptFor` after it resolved), and its beat,
-   *  all stamped `now`, the publish's one read of the clock. */
-  def publish(country: String, now: Instant, upserts: Seq[StagedCluster], removed: Iterable[String], beat: StagingBeat,
+   *  all stamped with the beat's time, the publish's one read of the clock. */
+  def publish(country: String, upserts: Seq[StagedCluster], removed: Iterable[String], beat: StagingBeat,
               resolved: Seq[StagedCluster] = Nil, keptFor: java.time.Duration = java.time.Duration.ZERO): Unit = {
+    val now = Instant.ofEpochMilli(beat.at)
     if (removed.nonEmpty) docs.remove(removed.iterator.map(clusterId(country, _)).toSeq)
     docs.put(upserts.map(c => StagingDoc(clusterId(country, c.key), country, ClusterKind, now, Json.stringify(Json.toJson(c)))) ++
       resolved.map(c => StagingDoc(resolvedId(country, c.key), country, ResolvedKind, now, Json.stringify(Json.toJson(c)),

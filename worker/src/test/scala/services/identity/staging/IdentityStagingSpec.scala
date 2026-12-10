@@ -27,8 +27,8 @@ class IdentityStagingSpec extends AnyFlatSpec with Matchers {
 
   "The staging store" should "hand back what a country published, every country at once, its beat included" in {
     val staging = store()
-    staging.publish("pl", clock.instant(), Seq(cluster("a"), cluster("b")), Nil, beat(2))
-    staging.publish("uk", clock.instant(), Seq(cluster("c")), Nil, beat(1))
+    staging.publish("pl", Seq(cluster("a"), cluster("b")), Nil, beat(2))
+    staging.publish("uk", Seq(cluster("c")), Nil, beat(1))
 
     val read = staging.read(Map.empty)
     read.map(_.country) shouldBe Seq("pl", "uk")
@@ -41,12 +41,12 @@ class IdentityStagingSpec extends AnyFlatSpec with Matchers {
 
   it should "carry from each country's cursor only the clusters written since, and the keys still held" in {
     val staging = store()
-    staging.publish("pl", clock.instant(), Seq(cluster("a"), cluster("b")), Nil, beat(2))
-    staging.publish("uk", clock.instant(), Seq(cluster("c")), Nil, beat(1))
+    staging.publish("pl", Seq(cluster("a"), cluster("b")), Nil, beat(2))
+    staging.publish("uk", Seq(cluster("c")), Nil, beat(1))
     val cursors = staging.read(Map.empty).flatMap(c => c.cursor.map(c.country -> _)).toMap
 
     clock.advanceSeconds(20)
-    staging.publish("pl", clock.instant(), Seq(cluster("d")), removed = Seq("a"), beat(2))
+    staging.publish("pl", Seq(cluster("d")), removed = Seq("a"), beat(2))
     val read = staging.read(cursors)
     // what was written since, and once more what was written AT the cursor: a publish's writes straddling a read
     read.head.changed.map(_.key).sorted shouldBe Seq("b", "d")
