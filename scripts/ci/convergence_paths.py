@@ -43,28 +43,28 @@ REFERENCE = re.compile(r"(?<!!)(?:\./)?((?:\.github|scripts)/[\w./*-]*[\w*])")  
 EXCLUSION = re.compile(r"!((?:\.github|scripts)/[\w./*-]*[\w*])")
 
 
-def named(text):
+def named(text: str) -> tuple[list[str], list[str]]:
     """PURE: (references, exclusion wildcards) a file's text names, comment lines aside."""
     lines = [l for l in text.splitlines() if not l.strip().startswith("#")]
     return [r for line in lines for r in REFERENCE.findall(line)], [r for line in lines for r in EXCLUSION.findall(line)]
 
 
-def split_wildcards(refs, globs_count):
+def split_wildcards(refs: list[str], globs_count: bool) -> tuple[list[str], list[str]]:
     """PURE: (plain references, wildcard references); a wildcard counts only where `globs_count` (a .yml)."""
     wild = [r for r in refs if globs_count and is_wildcard(r)]
     return [r for r in refs if r not in wild], wild
 
 
-def is_wildcard(ref):
+def is_wildcard(ref: str) -> bool:
     return "*" in ref and "**" not in ref
 
 
-def candidates(ref):
+def candidates(ref: str) -> list[str]:
     """PURE: the files a plain reference may mean: itself, or the composite action it names."""
     return [ref, f"{ref}/action.yml"]
 
 
-def referenced_by(root, path):
+def referenced_by(root: str, path: str) -> set[str]:
     try:
         text = read(root, path)
     except OSError:
@@ -76,23 +76,24 @@ def referenced_by(root, path):
     return found | {m for pattern in wild for m in matching(root, pattern)} - excluded
 
 
-def read(root, path):
+def read(root: str, path: str) -> str:
     with open(os.path.join(root, path), encoding="utf-8") as f:
         return f.read()
 
 
-def is_file(root, rel):
+def is_file(root: str, rel: str) -> bool:
     return os.path.isfile(os.path.join(root, rel))
 
 
-def matching(root, pattern):
-    return {rel for rel in (os.path.relpath(m, root) for m in glob.glob(os.path.join(root, pattern))) if is_file(root, rel)}
+def matching(root: str, pattern: str) -> set[str]:
+    return {os.path.relpath(m, root) for m in glob.glob(os.path.join(root, pattern))}
 
 
-def run_by_workflows(root):
-    seen, frontier = set(ROOTS), set(ROOTS)
+def run_by_workflows(root: str) -> set[str]:
+    seen: set[str] = set(ROOTS)
+    frontier: set[str] = set(ROOTS)
     while frontier:
-        nxt = set()
+        nxt: set[str] = set()
         for f in frontier - AFTER_THE_VERDICT - READ_AS_DATA - NAMES_IN_PROSE:
             nxt |= referenced_by(root, f)
         frontier = nxt - seen
@@ -100,7 +101,7 @@ def run_by_workflows(root):
     return seen - AFTER_THE_VERDICT
 
 
-def split(text):
+def split(text: str) -> tuple[list[str], list[str]]:
     """(hand-written lines, generated lines) of the paths file."""
     lines = text.splitlines()
     if BEGIN not in lines:
@@ -110,16 +111,16 @@ def split(text):
     return lines[:b] + lines[e + 1:], [l for l in lines[b + 1:e] if l and not l.startswith("#")]
 
 
-def covered(path, entries):
+def covered(path: str, entries: list[str]) -> bool:
     return any(path.startswith(p[:-2]) if p.endswith("/**") else path == p for p in entries)
 
 
-def generated(root, hand):
+def generated(root: str, hand: list[str]) -> list[str]:
     entries = [l.strip() for l in hand if l.strip() and not l.strip().startswith("#")]
     return sorted(p for p in run_by_workflows(root) if not covered(p, entries))
 
 
-def render(hand, block):
+def render(hand: list[str], block: list[str]) -> str:
     body = "\n".join(hand).rstrip("\n")
     return f"{body}\n{BEGIN}\n{BEGIN_2}\n" + "".join(f"{p}\n" for p in block) + f"{END}\n"
 
@@ -147,7 +148,7 @@ def _check(text: str, hand: list[str], current: list[str], want: list[str]) -> i
     return 1
 
 
-def main(argv):
+def main(argv: list[str]) -> int:
     root = argv[argv.index("--root") + 1] if "--root" in argv else "."
     path = os.path.join(root, PATHS)
     with open(path, encoding="utf-8") as f:

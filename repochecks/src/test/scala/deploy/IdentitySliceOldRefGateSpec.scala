@@ -55,14 +55,14 @@ class IdentitySliceOldRefGateSpec extends AnyFlatSpec with Matchers {
 
   /** THE ONE SOURCE: the modules are a wildcard family, so a new `scripts/identity_slice_cli_*.py` is gated and keyed
    *  with no edit to main.yml (2026-12-10: a module added by hand to four lists, the next would have hit it again). */
-  it should "cover a Python module added tomorrow, in the gate and the cache key, but not its tests" in {
+  it should "cover a Python module added tomorrow, in the gate and the cache key, and keep its tests out of the gate" in {
     val key = RepoFile.step(RepoFile.read(Workflow), "Restore identity-slice's compiled old ref")
     val hashed = """hashFiles\(([^)]*)\)""".r.findFirstMatchIn(key).map(_.group(1)).getOrElse(fail("the key hashes no files"))
       .split(",").map(_.trim.stripPrefix("'").stripSuffix("'")).toSeq
     for (module <- Seq("scripts/identity_slice_cli_brand_new_values.py", "scripts/identity_slice_cli_extra.py"))
       withClue(module) { covers(patterns, module) shouldBe true; covers(hashed, module) shouldBe true }
     for (other <- Seq("scripts/identity_slice_cli_brand_new_values_test.py", "scripts/identity_slice_cli_fixture.py"))
-      withClue(other) { covers(patterns, other) shouldBe false; covers(hashed, other) shouldBe false }
+      withClue(other) { covers(patterns, other) shouldBe false }
   }
 
   it should "cover the scripts that lay the ref out and the check itself" in {

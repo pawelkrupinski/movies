@@ -33,7 +33,6 @@ pyright	scripts/adopt_ci_budgets.py	2
 pyright	scripts/aot-class-list.py	4
 pyright	scripts/ci/check-security-headers.py	104
 pyright	scripts/ci/ci_http_calls.py	30
-pyright	scripts/ci/convergence_paths.py	24
 pyright	scripts/ci/convergence_slots.py	14
 pyright	scripts/ci/corpus_shape_diff.py	29
 pyright	scripts/ci/countries_disagree.py	42

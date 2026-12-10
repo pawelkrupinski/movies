@@ -631,7 +631,6 @@ mixed	scripts/ci/convergence_forge.py:pair_of	5
 mixed	scripts/ci/convergence_forge.py:repo	3
 mixed	scripts/ci/convergence_forge.py:run_facts	4
 mixed	scripts/ci/convergence_forge.py:same_tree	5
-mixed	scripts/ci/convergence_paths.py:referenced_by	8
 mixed	scripts/ci/convergence_preflight.py:Preflight.pinned	4
 mixed	scripts/ci/convergence_reuse.py:_leg_matrix_of	4
 mixed	scripts/ci/convergence_reuse.py:cmd_facts	6
