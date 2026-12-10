@@ -22,6 +22,16 @@ class SpektrixClientSpec extends AnyFlatSpec with Matchers with OptionValues wit
   private val today   = LocalDate.of(2026, 10, 12)
   protected val results = new SpektrixClient(new FakeHttpFetch("spektrix"), "ica", UkRoster("InstituteOfContemporaryArts"), today).fetch()
 
+  /** Leeds Heritage's Hyde Park Picture House film listings of the recorded fixtures, by title. */
+  private def hydeParkFilms(): Map[String, models.CinemaMovie] =
+    new SpektrixClient(new FakeHttpFetch("spektrix"), "leedsheritagetheatres", UkRoster("HydeParkPictureHouse"),
+      LocalDate.of(2026, 10, 16), Some("Hyde Park Picture House")).fetch().map(cm => cm.movie.title -> cm).toMap
+
+  /** Brewery Arts Centre Kendal's film listings of the recorded fixtures, by title. */
+  private def breweryFilms(): Map[String, models.CinemaMovie] =
+    new SpektrixClient(new FakeHttpFetch("spektrix"), "breweryarts", UkRoster("BreweryArtsCentreKendal"), LocalDate.of(2026, 11, 5))
+      .fetch().map(cm => cm.movie.title -> cm).toMap
+
   "SpektrixClient.fetch" should "read the ICA's cinema programme Flicks never listed" in {
     results.size shouldBe 122
     results.flatMap(_.showtimes).size shouldBe 209
@@ -132,8 +142,7 @@ class SpektrixClientSpec extends AnyFlatSpec with Matchers with OptionValues wit
   "SpektrixClient.fetch (Leeds Heritage)" should "read the building off its site and venue attributes, not a website's" in {
     // each carries "site" inside another word: read as the building, they put the performance elsewhere and their value
     // came off the title as a building tag
-    val films = new SpektrixClient(new FakeHttpFetch("spektrix"), "leedsheritagetheatres", UkRoster("HydeParkPictureHouse"),
-      LocalDate.of(2026, 10, 16), Some("Hyde Park Picture House")).fetch().map(cm => cm.movie.title -> cm).toMap
+    val films = hydeParkFilms()
     films.keySet.filter(_.contains("HPPH")) shouldBe empty
     films("Blue Velvet").showtimes.map(_.dateTime) shouldBe Seq(LocalDateTime.of(2026, 10, 24, 22, 30))
   }
@@ -194,8 +203,7 @@ class SpektrixClientSpec extends AnyFlatSpec with Matchers with OptionValues wit
   }
 
   "SpektrixClient.fetch (Leeds Heritage)" should "read the original title a box office files" in {
-    val films = new SpektrixClient(new FakeHttpFetch("spektrix"), "leedsheritagetheatres", UkRoster("HydeParkPictureHouse"),
-      LocalDate.of(2026, 10, 16), Some("Hyde Park Picture House")).fetch().map(cm => cm.movie.title -> cm).toMap
+    val films = hydeParkFilms()
     films("The Secret World of Arrietty").movie.originalTitle shouldBe Some("Karigurashi no Arietti")
     films("Case 137").movie.originalTitle shouldBe Some("Ddossier 137")
     films("Blue Velvet").movie.originalTitle shouldBe None
@@ -211,8 +219,7 @@ class SpektrixClientSpec extends AnyFlatSpec with Matchers with OptionValues wit
   "SpektrixClient.fetch (Brewery Arts Centre Kendal)" should "take the certificate from the attribute that holds one, not from `attribute_Classification: Cinema`" in {
     // 2026-11-05 capture of `breweryarts`: every event files `attribute_Classification: "Cinema"` (a category) before
     // `attribute_FilmCertificate: "12A"`.
-    val films = new SpektrixClient(new FakeHttpFetch("spektrix"), "breweryarts", UkRoster("BreweryArtsCentreKendal"), LocalDate.of(2026, 11, 5))
-      .fetch().map(cm => cm.movie.title -> cm).toMap
+    val films = breweryFilms()
     films("3000 Feet +Live Q&A").ageRating shouldBe Some("12A")
     films("Die Hard").ageRating shouldBe Some("15")
     films.values.count(_.ageRating.isDefined) should be > 60
@@ -272,18 +279,15 @@ class SpektrixClientSpec extends AnyFlatSpec with Matchers with OptionValues wit
   it should "read the trailer a box office links, off whichever attribute the client named" in {
     val macrobert = scrape("macrobert", "MacrobertArtCentreStirling").map(cm => cm.movie.title -> cm).toMap   // attribute_TrailerLink
     macrobert("A Talent for Murder").trailerUrl shouldBe Some("https://www.youtube.com/watch?v=ZNHny9QvydQ")
-    val brewery = new SpektrixClient(new FakeHttpFetch("spektrix"), "breweryarts", UkRoster("BreweryArtsCentreKendal"), LocalDate.of(2026, 11, 5))
-      .fetch().map(cm => cm.movie.title -> cm).toMap                                                          // attribute_VideoURL
+    val brewery = breweryFilms()                                                          // attribute_VideoURL
     brewery("A Talent For Murder").trailerUrl shouldBe Some("https://www.youtube.com/watch?v=IzFgGhFrx0o")
     brewery("A Judgement in Stone (La Cérémonie)").trailerUrl.value should startWith ("https://www.criterionchannel.com/")
   }
 
   it should "read the genres a box office files, never the film filing itself (\"Event Cinema\", \"Screen\")" in {
-    val brewery = new SpektrixClient(new FakeHttpFetch("spektrix"), "breweryarts", UkRoster("BreweryArtsCentreKendal"), LocalDate.of(2026, 11, 5))
-      .fetch().map(cm => cm.movie.title -> cm).toMap
+    val brewery = breweryFilms()
     brewery("A Talent For Murder").movie.genres shouldBe Seq("CRIME")                                          // attribute_FilmGenre
-    val leeds = new SpektrixClient(new FakeHttpFetch("spektrix"), "leedsheritagetheatres", UkRoster("HydeParkPictureHouse"),
-      LocalDate.of(2026, 10, 16), Some("Hyde Park Picture House")).fetch().map(cm => cm.movie.title -> cm).toMap
+    val leeds = hydeParkFilms()
     leeds("Blue Velvet").movie.genres shouldBe Seq("Mystery", "Thriller")                                      // attribute_Genre1 + 2
     val broadway = new SpektrixClient(new FakeHttpFetch("spektrix"), "broadwaynottingham", UkRoster("BroadwayCinemaNottingham"), today)
       .fetch().map(cm => cm.movie.title -> cm).toMap
