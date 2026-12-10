@@ -1,7 +1,5 @@
 package tools
 
-import java.util.concurrent.{CompletableFuture, CompletionException, ConcurrentHashMap}
-
 /**
  * One live answer per request for every pass of a GAP-FILL convergence leg (`KINOWO_CONVERGENCE_FILL_ONLY`).
  *
@@ -10,13 +8,13 @@ import java.util.concurrent.{CompletableFuture, CompletionException, ConcurrentH
  * fetched it for itself: three fetches of one Rotten Tomatoes page came back two with the Tomatometer
  * and one without, and the leg reported an arrival-order dependence the pipeline does not have (run
  * 36801876786). Wrapped here, the first pass to ask fetches; every other pass — at once or later —
- * gets that answer, or that failure.
+ * gets that answer, or that failure. A fetch cut short by an interrupt is neither: the next pass to ask fetches.
  *
  * Kept for the leg's life, so only for what the tree lacks: a recording leg, which fetches everything
  * live, does not use it.
  */
 final class SharedLiveAnswers {
-  private val answers = new ConcurrentHashMap[String, CompletableFuture[Any]]()
+  private val answers = new RememberedOutcomes[String, Any]
 
   def over(live: HttpFetch): HttpFetch = new HttpFetch {
     def get(url: String): String = once(s"GET $url")(live.get(url))
@@ -27,14 +25,5 @@ final class SharedLiveAnswers {
       once(s"POST $url $contentType $body")(live.post(url, body, contentType))
   }
 
-  private def once[A](request: String)(fetch: => A): A = {
-    val mine  = new CompletableFuture[Any]()
-    val first = answers.putIfAbsent(request, mine)
-    if (first == null) {
-      AnyThrowable.captured(fetch).fold(mine.completeExceptionally, mine.complete)
-      ()
-    }
-    try Option(first).getOrElse(mine).join().asInstanceOf[A]
-    catch { case e: CompletionException if e.getCause != null => throw e.getCause }
-  }
+  private def once[A](request: String)(fetch: => A): A = answers.once(request)(fetch).asInstanceOf[A]
 }

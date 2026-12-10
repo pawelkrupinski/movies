@@ -49,4 +49,18 @@ class SharedLiveAnswersSpec extends AnyFlatSpec with Matchers {
     a.get("x/page") shouldBe b.get("x/page")
     a.post("u", "1", "text/plain") should not be b.post("u", "2", "text/plain")
   }
+
+  // Record scrape fixtures #248: a losing slug probe's interrupt was kept as its page's answer, and every later pass
+  // that asked for the page was interrupted by it.
+  it should "ask again for a page whose first fetch was interrupted" in {
+    val calls = new AtomicInteger()
+    val live  = new HttpFetch {
+      def get(url: String): String = if (calls.incrementAndGet() == 1) throw new InterruptedException("stopped") else "page"
+      def post(url: String, body: String, contentType: String): String = get(url)
+    }
+    val shared = new SharedLiveAnswers
+
+    an[InterruptedException] should be thrownBy shared.over(live).get("x/minotaur")
+    shared.over(live).get("x/minotaur") shouldBe "page"
+  }
 }

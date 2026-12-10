@@ -2988,6 +2988,7 @@ tools.RedactedUrl	data
 tools.RedirectGuard	collaborator
 tools.RefusedRedirectException	data
 tools.RelativeTime	data
+tools.RememberedOutcomes	collaborator
 tools.RememberingDetailFetch	collaborator
 tools.RepeatedFailureLog	collaborator
 tools.RequestedHost	data

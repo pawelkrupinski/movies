@@ -124,4 +124,13 @@ class ConcurrentCandidateProbeSpec extends AnyFlatSpec with Matchers {
     result shouldBe Some("first")
     interrupted.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
   }
+
+  // A Scala Future completes on a NonFatal throw only: the probe's thread ended and the call waited for ever on it.
+  it should "fail when a probe is cut short by an interrupt or a fatal error, never wait for it for ever" in {
+    Seq(new InterruptedException("stopped"), new LinkageError("stale class")).foreach { cut =>
+      val call = DedicatedThreads.future(ConcurrentCandidateProbe.firstMatch[Int, Int]("t", Seq(1))(_ => throw cut))
+      val thrown = intercept[java.util.concurrent.ExecutionException](scala.concurrent.Await.result(call, SpecTimeouts.Io))
+      thrown.getCause shouldBe cut
+    }
+  }
 }
