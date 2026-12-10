@@ -342,14 +342,18 @@ object StageRelays {
   /** Do `titles` (a listing's, `rawTitle` the venue's own) bill a stage work — the work named whole, or within a piece:
    *  run into a house's word ("OPERA-COSI FAN TUTTE"), after its composer? */
   def billsStageWork(titles: Seq[String], rawTitle: String): Boolean =
-    stageWorksBilled(titles, TitleSeason.of(titles).isDefined).nonEmpty ||
+    worksBilled(titles, TitleSeason.of(titles).isDefined).nonEmpty ||
       titles.map(title => MeasuredListing(title, Some(rawTitle).filter(_ != title))).exists(stageWorks(_).nonEmpty)
 
   /** The stage works ([[StageWorks]]) the titles BILL: a piece naming one whole, or ending in one's name — after its
    *  composer (DE "Met Opera 2026/27: Camille Saint-Saëns SAMSON ET DALILA") or a house's word run on ("OPERA-MAKBET") —
-   *  or, in a title naming its season (`seasonNamed`), opening with one before a venue's tag ("SAMSON I DALILA-
+   *  or, in a title naming its season ([[stageWorksBilledInSeason]]), opening with one before a venue's tag ("SAMSON I DALILA-
    *  RETRANSMISJA"). Never a work a title only opens with otherwise: "Manon des sources" is no broadcast of "Manon". */
-  def stageWorksBilled(titles: Seq[String], seasonNamed: Boolean): Set[String] = {
+  def stageWorksBilled(titles: Seq[String]): Set[String] = worksBilled(titles, seasonNamed = false)
+  /** [[stageWorksBilled]] of titles naming their season: a piece may open with the work too. */
+  def stageWorksBilledInSeason(titles: Seq[String]): Set[String] = worksBilled(titles, seasonNamed = true)
+
+  private def worksBilled(titles: Seq[String], seasonNamed: Boolean): Set[String] = {
     val housed = seasonNamed || readsEndingWorks(titles)
     titles.map(billable).flatMap(t => (pieces(t) ++ fragments(t)).distinct :+ t).flatMap(billedIn(_, seasonNamed, housed)).toSet
   }

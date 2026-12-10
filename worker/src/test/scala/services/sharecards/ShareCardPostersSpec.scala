@@ -53,7 +53,7 @@ class ShareCardPostersSpec extends AnyFlatSpec with Matchers with ScratchDirecto
   // overwritten in place: losing the poster there re-drew a film's card WITHOUT the poster it had.
   it should "still hand back a downloaded poster when the directory has no room to cache it" in {
     val full  = new ShareCardRoom(0L, () => Long.MaxValue)
-    full.measured(overBudget = true)
+    full.measured(2, settings.ShareCardStorageBudget(1))
     val store = new ShareCardStore(tempDirectory("share-cards-"), full)
     val rig   = new Rig(store = store)
     rig.posters.load(film1, Seq(url)).map(_._1) shouldBe Some(url)

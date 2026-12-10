@@ -74,6 +74,10 @@ object IdentityResolver {
     case NarrowFamilies
   }
 
+  /** How a resolve differs from the shipped one: the property a teeth test breaks, the rules an ablation run switches off. */
+  private[identity] final case class Altered(mutation: Mutation = Mutation.None, ablated: Set[String] = Set.empty)
+  private[identity] object Altered { val Nothing: Altered = Altered() }
+
   /** Thrown when `count` edges cross a family: a rule was added without its block key. */
   final class FamilyCrossing(val count: Int, message: String) extends IllegalStateException(message)
 
@@ -97,17 +101,22 @@ object IdentityResolver {
   /** A node's listings and its candidates as its family scored them (best first). */
   final case class NodeEvidence(keys: Seq[ListingKey], candidates: Seq[CandidateEvidence])
 
+  /** Stage A of a resolve nobody pinned, as the evidence readers below build it. */
+  private def unpinned(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms, calibration: IdentityCalibration,
+                       decorations: TitleDecorations): ResolveStages =
+    new ResolveStages(listings, lookups, normalizer, ResolveInputs(PinConstraints.None, calibration, decorations))
+
   /** Every node holding a listing `focused` selects, its candidates scored as the resolve scores them. */
   def evidenceOf(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms,
                  calibration: IdentityCalibration = IdentityCalibration.resolver,
                  decorations: TitleDecorations = TitleDecorations.resolver)(focused: Listing => Boolean): Seq[NodeEvidence] =
-    evidenceIn(new ResolveStages(listings, lookups, normalizer, calibration, Mutation.None, PinConstraints.None, decorations))(focused)
+    evidenceIn(unpinned(listings, lookups, normalizer, calibration, decorations))(focused)
 
   /** [[evidenceOf]] every listing, none while a question its rounds gathered up front is a gap ([[CandidateGeneration.gap]]):
    *  nothing is scored over a gap. */
   def knownEvidenceOf(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms,
                       calibration: IdentityCalibration): Option[Seq[NodeEvidence]] = {
-    val stages = new ResolveStages(listings, lookups, normalizer, calibration, Mutation.None, PinConstraints.None, TitleDecorations.resolver)
+    val stages = unpinned(listings, lookups, normalizer, calibration, TitleDecorations.resolver)
     Option.unless(stages.generation.gap)(evidenceIn(stages)(_ => true))
   }
 
@@ -131,7 +140,7 @@ object IdentityResolver {
   }
   def resolveScored(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms,
                     calibration: IdentityCalibration = IdentityCalibration.resolver): Scored = {
-    val stages = new ResolveStages(listings, lookups, normalizer, calibration, Mutation.None, PinConstraints.None, TitleDecorations.resolver)
+    val stages = unpinned(listings, lookups, normalizer, calibration, TitleDecorations.resolver)
     new Scored(ResolverRun.keepingPieces(stages), stages)
   }
 
@@ -152,7 +161,7 @@ object IdentityResolver {
                                     pins: PinConstraints = PinConstraints.None,
                                     decorations: TitleDecorations = TitleDecorations.None,
                                     corpus: Option[CorpusContext] = None, ablated: Set[String] = Set.empty): Resolution = {
-    run(new ResolveStages(listings, lookups, normalizer, calibration, mutation, pins, decorations, corpus, ablated), mutation)
+    run(new ResolveStages(listings, lookups, normalizer, ResolveInputs(pins, calibration, decorations), corpus, Altered(mutation, ablated)), mutation)
   }
 
   /** One family of a region's resolve ([[resolveRegion]]): its listings, its decisions, the keys it
@@ -187,7 +196,7 @@ object IdentityResolver {
   private[identity] def resolveRegion(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms,
                                       calibration: IdentityCalibration, pins: PinConstraints, decorations: TitleDecorations,
                                       corpus: CorpusContext): Seq[RegionFamily] = {
-    val stages     = new ResolveStages(listings, lookups, normalizer, calibration, Mutation.None, pins, decorations, Some(corpus))
+    val stages     = new ResolveStages(listings, lookups, normalizer, ResolveInputs(pins, calibration, decorations), Some(corpus))
     val resolution = run(stages, Mutation.None)
     import stages.{families, generation}
     // Each decision is one family's: filed by its first member's, not filtered out of every decision per family.

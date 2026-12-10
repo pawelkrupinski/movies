@@ -28,7 +28,7 @@ class PosterFallbackSpec extends AnyFlatSpec with Matchers with ScratchDirectori
     javax.imageio.ImageIO.read(rig.store.cardPath(film()._id).toFile).getWidth shouldBe 1200
     rig.series.renderCount("pl", ShareCardMetrics.Outcome.RenderedNoPoster, ShareCardReason.NewFilm) shouldBe 1
     // A projection does not re-render it every time: it IS the film's card for now.
-    rig.service.onProjected(film(), screened = true)
+    rig.service.onProjected(film())
     drain(rig.queue) shouldBe empty
   }
 

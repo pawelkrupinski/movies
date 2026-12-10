@@ -326,7 +326,8 @@ class ReadModelDerivationPassSpec extends AnyFlatSpec with Matchers {
       def readyToPublish(movie: ResolvedMovie): Boolean          = true
       def requestFirstCard(movie: ResolvedMovie, until: java.time.Instant): Unit = ()
       def onPendingCardLanded(filmId: String): Unit              = landed += filmId
-      def onProjected(movie: ResolvedMovie, screened: Boolean): Unit = ()
+      def onProjected(movie: ResolvedMovie): Unit = ()
+      def onUnscreened(movie: ResolvedMovie): Unit = ()
       def onRetired(filmId: String): Unit                        = ()
     }
     val marker    = new InMemoryReadModelDerivationMarker(Some("an-older-derivation"))

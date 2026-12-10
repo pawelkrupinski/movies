@@ -100,14 +100,12 @@ class WebReadModel(
    *  address in the corpus; screenings are the bulk of all events, so the memo
    *  almost never hit. */
   private final class CorpusIndex[A](build: Seq[ResolvedMovie] => A) {
-    private val cached = new java.util.concurrent.atomic.AtomicReference[(java.time.Instant, A)]
-    def get: A = {
+    private val cached = new java.util.concurrent.atomic.AtomicReference[Option[(java.time.Instant, A)]](None)
+    def current: A = {
       val stamp = stamps.floor
-      val hit   = cached.get
-      if (hit != null && hit._1 == stamp) hit._2
-      else {
+      cached.get.collect { case (`stamp`, held) => held }.getOrElse {
         val fresh = build(allMovies())
-        cached.set((stamp, fresh))
+        cached.set(Some((stamp, fresh)))
         fresh
       }
     }
@@ -119,11 +117,11 @@ class WebReadModel(
 
   /** Film→URL addressing for the whole corpus at once ([[FilmSlugs]] explains
    *  why it can't be a per-title fold). */
-  def filmSlugs: FilmSlugs = filmSlugsIndex.get
+  def filmSlugs: FilmSlugs = filmSlugsIndex.current
 
   /** Title→film for the legacy `?title=` address ([[FilmTitles]] explains why
    *  it is a fold, not a string match). */
-  def filmTitles: FilmTitles = filmTitlesIndex.get
+  def filmTitles: FilmTitles = filmTitlesIndex.current
   def screeningsForCity(citySlug: String): Seq[CityScreening] = cityRows(citySlug, _ => true)
 
   /** [[screeningsForCity]] narrowed to the films `filmIds` names: the same rows, found
@@ -193,7 +191,7 @@ class WebReadModel(
     // Deletes on this collection are mostly RE-KEYS, so one naming an id this
     // model never saw is ordinary traffic — and it re-addresses nothing.
     streamed(id)
-    if (movies.remove(id) != null) stamps.touchEveryCity()
+    if (Option(movies.remove(id)).isDefined) stamps.touchEveryCity()
   }
 
   /** The row filed under the page its cinema is listed on NOW, rather than the
@@ -237,7 +235,7 @@ class WebReadModel(
 
   /** Drop `id` from whichever city buckets hold it: the cities that did. */
   private def evictFromBuckets(id: String): Seq[String] =
-    byCity.asScala.collect { case (city, bucket) if bucket.remove(id) != null => city }.toSeq
+    byCity.asScala.collect { case (city, bucket) if Option(bucket.remove(id)).isDefined => city }.toSeq
 
   /** Full reload from the derived collections — boot hydrate, periodic backstop,
    *  and the `/rehydrate` endpoint. Additive-then-evict so a page render mid-

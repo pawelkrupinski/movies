@@ -35,7 +35,7 @@ private[identity] final class ListingCannotLinks(scoring: CandidateScoring, fami
     def titled(l: MeasuredListing) = sameForm.fold(l)(form => l.copy(title = form, rawTitle = None))
     // as each node's scope reads its facts: an overruled feed link's copied facts keep no listing apart ([[FeedLink]])
     val (firstListing, secondListing) = (titled(families.evidenceOf(first).published), titled(families.evidenceOf(second).published))
-    lazy val measures = IdentityMeasures.listingListing(firstListing, secondListing, sameVenue = (first.venues intersect second.venues).nonEmpty, sharedChainId = IdentityMeasures.SharedChainId.Unshared)
+    lazy val measures = IdentityMeasures.listingListing(firstListing, secondListing, if ((first.venues intersect second.venues).nonEmpty) IdentityMeasures.Venues.Same else IdentityMeasures.Venues.Different, sharedChainId = IdentityMeasures.SharedChainId.Unshared)
     ListingConstraints.seasonsApart(firstListing.seasonYear, secondListing.seasonYear, secondListing.year)
       .orElse(ListingConstraints.seasonsApart(secondListing.seasonYear, firstListing.seasonYear, firstListing.year))
       // Two billings of one film-less event ([[oneEvent]]) are kept apart, as one relay's are, by a fact a film would be

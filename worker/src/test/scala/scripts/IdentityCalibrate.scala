@@ -245,7 +245,7 @@ object IdentityCalibrate {
         val (lo, hi) = if (a < b) (a, b) else (b, a)
         if (lo != hi && seenPairs.add(lo.toLong << 32 | hi.toLong)) {
           val oa = obs(lo - startIdx); val ob = obs(hi - startIdx)
-          ll += LlPair(lo, hi, IdentityMeasures.listingListing(oa.listing, ob.listing, oa.venue == ob.venue, sharedChainId(oa, ob)))
+          ll += LlPair(lo, hi, IdentityMeasures.listingListing(oa.listing, ob.listing, if (oa.venue == ob.venue) IdentityMeasures.Venues.Same else IdentityMeasures.Venues.Different, sharedChainId(oa, ob)))
         }
       }
     }

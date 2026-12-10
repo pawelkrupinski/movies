@@ -12,7 +12,7 @@ import services.titles.{TitleContainment, TitleWords}
  * `raw`: the billing, its certificate note off; `venues` and `bannerSlot` as [[ListingShape.billedBeside]] takes them.
  */
 private[identity] final class BilledBeside(raw: String, listing: Listing, films: Seq[Film],
-                                           venues: Seq[String] => Boolean, bannerSlot: Boolean) {
+                                           venues: Seq[String] => Boolean, bannerSlot: ListingShape.BannerSlot) {
   import BilledBeside.*
 
   private val segments = BillingPieces.segments(raw)
@@ -114,7 +114,7 @@ private[identity] final class BilledBeside(raw: String, listing: Listing, films:
     segment(k) < segment(from) && words.indices.exists(j => segment(j) == segment(k) && programmeWords(words(j)))
 
   // the banner's slot: the leading piece a colon or a pipe closes, the film after it
-  private def inTheBannerSlot(k: Int, from: Int) = bannerSlot && k == 0 && from > 0 && breaks.headOption.exists(closesABanner)
+  private def inTheBannerSlot(k: Int, from: Int) = bannerSlot == ListingShape.BannerSlot.TheVenues && k == 0 && from > 0 && breaks.headOption.exists(closesABanner)
 
   /** Does `piece` hold a word of its own, three letters at least, and none of the venue's wording around a film? */
   private def billsAnotherThing(piece: Seq[String]) =

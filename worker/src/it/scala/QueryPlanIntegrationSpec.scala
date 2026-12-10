@@ -98,7 +98,7 @@ class QueryPlanIntegrationSpec extends AnyFlatSpec with Matchers with tools.Inte
       store.hasDue("pl", RescrapeKind.Page, t0.plusSeconds(100)) shouldBe true
       val claimed = store.claim("pl", RescrapeKind.Page, t0.plusSeconds(100), 5.minutes).get
       store.complete(claimed)
-      store.claim("pl", RescrapeKind.Page, t0.plusSeconds(100), 5.minutes).foreach(store.retry(_, t0.plusSeconds(900), countAttempt = true))
+      store.claim("pl", RescrapeKind.Page, t0.plusSeconds(100), 5.minutes).foreach(store.retry(_, t0.plusSeconds(900), services.tasks.AttemptRefund.Keep))
       store.waitingPages("pl")
     })
   }

@@ -24,6 +24,7 @@ import scala.jdk.CollectionConverters._
 class SideRowIdScanPagingSpec extends AnyFlatSpec with Matchers with tools.IntegrationMongoSuite {
 
   private val PageSize = 3
+  private val Pages = _root_.tools.MongoReplies.Paging(PageSize)
   private val Films    = 8
 
   "the side collections' row-id scans" should "read every row in bounded pages" in {
@@ -32,8 +33,8 @@ class SideRowIdScanPagingSpec extends AnyFlatSpec with Matchers with tools.Integ
       if (event.getCommandName == "find") finds.add(event.getCommand.clone())))
     val db     = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "side-row-id-paging"))
     try {
-      val screenings = new MongoScreeningsRepository(Some(db), findAllBatchSize = PageSize, stopwatch = _root_.tools.Stopwatch.System)
-      val slots      = new MongoSlotsRepository(Some(db), findAllBatchSize = PageSize, stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = new MongoScreeningsRepository(Some(db), paging = Pages, stopwatch = _root_.tools.Stopwatch.System)
+      val slots      = new MongoSlotsRepository(Some(db), paging = Pages, stopwatch = _root_.tools.Stopwatch.System)
       val when       = LocalDateTime.now().plusDays(2).withNano(0)
       (1 to Films).foreach { n =>
         screenings.upsertSlot(FilmId(s"film$n|2026"), s"Kino␟film $n", ListedShowtimes(Seq(Showtime(when, None)), None), _root_.tools.SpecClock.PinnedInstant)
@@ -69,7 +70,7 @@ class SideRowIdScanPagingSpec extends AnyFlatSpec with Matchers with tools.Integ
       if (event.getCommandName == "find") finds.add(event.getCommand.clone())))
     val db     = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "side-row-exists"))
     try {
-      val screenings = new MongoScreeningsRepository(Some(db), findAllBatchSize = PageSize, stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = new MongoScreeningsRepository(Some(db), paging = Pages, stopwatch = _root_.tools.Stopwatch.System)
       val when       = LocalDateTime.now().plusDays(2).withNano(0)
       (1 to Films).foreach(n => screenings.upsertSlot(FilmId(s"film$n|2026"), s"Kino␟film $n", ListedShowtimes(Seq(Showtime(when, None)), None), _root_.tools.SpecClock.PinnedInstant))
       val asked = Set(SlotKeyed.idOf(FilmId("film2|2026"), "Kino␟film 2"), SlotKeyed.idOf(FilmId("film5|2026"), "Kino␟film 5"), SlotKeyed.idOf(FilmId("film9|2026"), "Kino␟film 9"))
@@ -96,8 +97,8 @@ class SideRowIdScanPagingSpec extends AnyFlatSpec with Matchers with tools.Integ
       if (event.getCommandName == "find") finds.add(event.getCommand.clone())))
     val db     = client.getDatabase(tools.IntegrationCorpusDatabase.named(mongoTarget, "side-row-batches"))
     try {
-      val screenings = new MongoScreeningsRepository(Some(db), findAllBatchSize = PageSize, stopwatch = _root_.tools.Stopwatch.System)
-      val slots      = new MongoSlotsRepository(Some(db), findAllBatchSize = PageSize, stopwatch = _root_.tools.Stopwatch.System)
+      val screenings = new MongoScreeningsRepository(Some(db), paging = Pages, stopwatch = _root_.tools.Stopwatch.System)
+      val slots      = new MongoSlotsRepository(Some(db), paging = Pages, stopwatch = _root_.tools.Stopwatch.System)
       val when       = LocalDateTime.now().plusDays(2).withNano(0)
       (1 to Films).foreach { n =>
         screenings.upsertSlot(FilmId(s"film$n|2026"), s"Kino␟film $n", ListedShowtimes(Seq(Showtime(when, None)), None), _root_.tools.SpecClock.PinnedInstant)

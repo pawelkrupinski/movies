@@ -116,7 +116,7 @@ final case class Film(title: String, originalTitle: Option[String] = None, alter
   private[identity] lazy val concertRecord: Boolean =
     directors.exists(_.isEmpty) && (hasGenre(Film.Music) || titleWords.exists(w => Film.ConcertStems.exists(w.contains)))
   private[identity] lazy val stageWorkIds: Set[String] =
-    StageRelays.stageWorks(this) ++ StageRelays.stageWorksBilled(titles, seasonNamed = true)
+    StageRelays.stageWorks(this) ++ StageRelays.stageWorksBilledInSeason(titles)
   private[identity] lazy val wholeKeys: Set[String] = titles.map(StageRelays.wholeKey).toSet
   private[identity] lazy val houseNames: Seq[Seq[String]] = StageRelays.Relay.of(titles).houses
   /** Its own title's and original title's yearless tokens. */

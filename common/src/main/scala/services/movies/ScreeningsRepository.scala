@@ -201,9 +201,7 @@ class MongoScreeningsRepository(
   // These are small, single-slot docs, so 500/page keeps round-trips low while staying
   // far under the recursion depth. Injectable so tests can force multiple pages with a
   // handful of rows. See [[KeysetScan]].
-  findAllBatchSize:     Int            = 500,
-  findAllBatchAttempts: Int            = 4,
-  findAllBatchBackoff:  FiniteDuration = 500.millis,
+  paging:               tools.MongoReplies.Paging = tools.MongoReplies.Paging(batchSize = 500),
   // Where THIS stream's resume token is kept, so a restart replays showtime changes that landed
   // while down — the `movies` stream can't, a showtime write never touches `movies`. Persistent
   // only in the worker (the durable mirror); none for web /debug + scripts. See [[ResumeTokenStore]].
@@ -222,7 +220,7 @@ class MongoScreeningsRepository(
 ) extends ScreeningsRepository
     with WatchedSlotKeyedRows[StoredScreeningsDto](ScreeningsRepository.Collection, _.filmId, resumeTokens, metrics, decodeFailures, stopwatch)
     with MongoSlotKeyedRows[StoredScreeningsDto](sharedDb, "ScreeningsRepository", ScreeningsRepository.Collection, "screenings",
-      SlotKeyed.Paging(findAllBatchSize, findAllBatchAttempts, findAllBatchBackoff), writeMetrics, _._id) {
+      paging, writeMetrics, _._id) {
   import SlotKeyed.idOf
 
   /** One `_id` range per venue, so only those venues' rows are read and decoded. */

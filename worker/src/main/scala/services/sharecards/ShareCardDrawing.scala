@@ -37,7 +37,7 @@ final class ShareCardDrawing(store: ShareCardStore, posters: ShareCardPosters, m
     /** The render's outcome under `mode`, and the card version on disk after it: the first step of
      *  [[ShareCardDrawing.plan]] that draws, else the plan's own answer. */
     def drawn(mode: RenderMode): (String, Option[String]) = {
-      val plan = ShareCardDrawing.plan(existing, mode, existing.exists(next.isPosterless), next.posterUrls.isEmpty)
+      val plan = ShareCardDrawing.plan(ShareCardDrawing.Card.of(next, existing), mode)
       plan.steps.iterator.flatMap { case (step, outcome) => attempt(step, mode).map(version => (outcome, Some(version))) }
         .nextOption().getOrElse(plan.failed)
     }
@@ -116,16 +116,32 @@ object ShareCardDrawing {
    *  and card version when none does (nothing to draw, or every step failed). */
   final case class Plan(steps: List[(Step, String)], failed: (String, Option[String]))
 
-  /** The plan for a render under `mode`, `existing` the card current for its inputs, `posterless` whether that card
-   *  was drawn without its poster, `noPosterUrls` whether the film lists no poster at all. */
-  def plan(existing: Option[String], mode: RenderMode, posterless: Boolean, noPosterUrls: Boolean): Plan = {
+  /** The card as the store holds it for its inputs: drawn on its poster, or without one; or not drawn yet, of a film
+   *  listing a poster or none. */
+  enum Card {
+    case OnPoster(version: String)
+    case Posterless(version: String)
+    case Undrawn, UndrawnWithoutPoster
+  }
+  object Card {
+    def of(next: ShareCardInputs, existing: Option[String]): Card = existing match {
+      case Some(version) if next.isPosterless(version) => Posterless(version)
+      case Some(version)                               => OnPoster(version)
+      case None                                        => if (next.posterUrls.isEmpty) UndrawnWithoutPoster else Undrawn
+    }
+  }
+
+  /** The plan for a render of `card` under `mode`. */
+  def plan(card: Card, mode: RenderMode): Plan = {
     val failed = (Outcome.Failed, Option.empty[String])
-    existing match {
-      case Some(version) if mode == RenderMode.PosterRetry && posterless =>
-        Plan(List(Step.Poster(PosterAttempt.Retry) -> Outcome.Rendered), (Outcome.Existing, Some(version)))
-      case Some(version)        => Plan(Nil, (Outcome.Existing, Some(version)))
-      case None if noPosterUrls => Plan(List(Step.Whole -> Outcome.Rendered), failed)
-      case None                 => Plan(List(Step.Poster(PosterAttempt.First) -> Outcome.Rendered, Step.Whole -> Outcome.RenderedNoPoster), failed)
+    def kept(version: String) = (Outcome.Existing, Some(version))
+    card match {
+      case Card.Posterless(version) if mode == RenderMode.PosterRetry =>
+        Plan(List(Step.Poster(PosterAttempt.Retry) -> Outcome.Rendered), kept(version))
+      case Card.Posterless(version)  => Plan(Nil, kept(version))
+      case Card.OnPoster(version)    => Plan(Nil, kept(version))
+      case Card.UndrawnWithoutPoster => Plan(List(Step.Whole -> Outcome.Rendered), failed)
+      case Card.Undrawn              => Plan(List(Step.Poster(PosterAttempt.First) -> Outcome.Rendered, Step.Whole -> Outcome.RenderedNoPoster), failed)
     }
   }
 }

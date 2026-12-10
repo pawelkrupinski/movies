@@ -302,12 +302,11 @@ final class NoRoomForShareCard(kind: String, why: String)
  * to its country's home card. Every refusal is counted (`share_cards_refused_total{kind}`) and
  * alerted on (`ShareCardWritesRefused`).
  */
-final class ShareCardRoom(val minimumFreeBytes: Long, freeBytes: () => Long, refused: String => Unit = _ => (),
-                          honoursBudget: Boolean = true) {
+sealed class ShareCardRoom(val minimumFreeBytes: Long, freeBytes: () => Long, refused: String => Unit = _ => ()) {
   private val overBudgetNow = new java.util.concurrent.atomic.AtomicBoolean(false)
 
-  /** The janitor's latest measure: whether the directory stays over its budget after pruning. */
-  def measured(overBudget: Boolean): Unit = if (honoursBudget) overBudgetNow.set(overBudget)
+  /** The janitor's latest measure: the directory's bytes after pruning, beside its `budget`. */
+  def measured(bytes: Long, budget: settings.ShareCardStorageBudget): Unit = overBudgetNow.set(bytes > budget.bytes)
 
   /** The volume's free bytes now. */
   def free(): Long = freeBytes()
@@ -323,7 +322,9 @@ final class ShareCardRoom(val minimumFreeBytes: Long, freeBytes: () => Long, ref
 
 object ShareCardRoom {
   /** No cap — for specs that are not about it. Shared, so it ignores the janitor's measure. */
-  val Unlimited: ShareCardRoom = new ShareCardRoom(0L, () => Long.MaxValue, honoursBudget = false)
+  val Unlimited: ShareCardRoom = new ShareCardRoom(0L, () => Long.MaxValue) {
+    override def measured(bytes: Long, budget: settings.ShareCardStorageBudget): Unit = ()
+  }
 
   /** The room on the volume holding `root`. A volume that cannot be asked reads as roomy: the
    *  budget still holds, and a stat failing must not stop every render. */

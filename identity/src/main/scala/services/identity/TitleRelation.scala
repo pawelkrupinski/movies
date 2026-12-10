@@ -82,13 +82,17 @@ object TitleRelation {
   /** The title group a listing is filed under for backing: its title's key. */
   def groupKey(evidence: Evidence): String = IdentityMeasures.key(evidence.title)
 
+  /** Whether two titles naming only the same original title link ([[tier]]). */
+  enum SharedOriginal { case Links, Ignored }
+
   /** The title must-link the model joins two nodes by, and why ([[ConstraintEdges]]: 2 the same sanitised title, 3 the same
    *  search form -- not one either title only bills BESIDE another listing's title (`beside`) -- or an original title
    *  naming the other or both, 4 one's whole title a delimited segment of the other's). `sharedOriginal`: whether two titles
    *  naming only the same original title link -- a link the edges draw, and cancel where the original is a feed's copy
    *  ([[ConstraintEdges.CopiedOriginalApart]]); a sibling's denial reads none of it ([[TitleLinks.titleLinked]]). The segment's own exception, the
    *  rest of a title naming a film of its own, reads the candidates and stays with [[ConstraintEdges]]. */
-  def tier(a: Forms, b: Forms, besideA: String => Boolean, besideB: String => Boolean, sharedOriginal: Boolean = true): Option[(Int, String)] =
+  def tier(a: Forms, b: Forms, besideA: String => Boolean, besideB: String => Boolean,
+           sharedOriginal: SharedOriginal = SharedOriginal.Links): Option[(Int, String)] =
     if (a.whole.nonEmpty && a.whole == b.whole) Some((2, ConstraintEdges.SameTitle))
     else if (sameSearchForm(a, b, besideA, besideB)) Some((3, ConstraintEdges.SameSearchForm))
     else if (sameOriginal(a, b, sharedOriginal)) Some((3, ConstraintEdges.OriginalTitle))
@@ -100,8 +104,8 @@ object TitleRelation {
     a.searchForm.nonEmpty && a.searchForm == b.searchForm && !besideA(a.searchForm) && !besideB(a.searchForm)
 
   /** Does one title's original name the other's whole title, or (`sharedOriginal`) do the two bill the same originals? */
-  private def sameOriginal(a: Forms, b: Forms, sharedOriginal: Boolean): Boolean =
-    (a.originals ++ b.originals).exists(o => o == a.whole || o == b.whole) || (sharedOriginal && a.originals.nonEmpty && a.originals == b.originals)
+  private def sameOriginal(a: Forms, b: Forms, sharedOriginal: SharedOriginal): Boolean =
+    (a.originals ++ b.originals).exists(o => o == a.whole || o == b.whole) || (sharedOriginal == SharedOriginal.Links && a.originals.nonEmpty && a.originals == b.originals)
 
   /** Is `whole`'s title a delimited segment of `decorated`'s? */
   def segmentOf(whole: Forms, decorated: Forms): Boolean = decorated.segments.contains(whole.whole)

@@ -78,7 +78,7 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
       pruning.start()
       entered.await(bound, java.util.concurrent.TimeUnit.MILLISECONDS) shouldBe true
       _root_.tools.Answered.at("the projection telling the backfill of a film while a top-up counts the queue") {
-        backfill.onProjected(film(id = "fprojected"), screened = true)
+        backfill.onProjected(film(id = "fprojected"))
       }
     } finally { opened.countDown(); writer.shutdown() }
   }
@@ -126,7 +126,7 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     prunePass(backfill)
 
     val arrived = film(id = "farrived")
-    ledger.onProjected(arrived, screened = true)                          // the projection asks for its render
+    ledger.onProjected(arrived)                          // the projection asks for its render
     series.coverageFor("pl") shouldBe 2.0 / 3
     renderWaiting(rig, backfill) shouldBe Seq(arrived._id)
     series.coverageFor("pl") shouldBe 1.0
@@ -144,7 +144,7 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
     // new inputs. The sweep's inputs for it are stale: rendering them would overwrite that card
     // with an older picture, under a URL whose version names the newer one.
     val moved = films(1).copy(ratings = films(1).ratings.copy(imdb = Some(8.4)))
-    ledger.onProjected(moved, screened = true)
+    ledger.onProjected(moved)
     renderWaiting(rig, backfill) shouldBe Seq(moved._id)
     drain(rig.queue).map(_.payload("filmId")) shouldBe Seq(films(2)._id)
     series.coverageFor("pl") shouldBe 1.0 / 3
@@ -165,7 +165,7 @@ class ShareCardBackfillSpec extends AnyFlatSpec with Matchers {
 
     ledger.onRetired(films(0)._id)                                        // left the read model
     series.coverageFor("pl") shouldBe 2.0 / 3
-    ledger.onProjected(films(1), screened = false)                        // its last screening went
+    ledger.onUnscreened(films(1))                        // its last screening went
     series.coverageFor("pl") shouldBe 1.0 / 2
   }
 

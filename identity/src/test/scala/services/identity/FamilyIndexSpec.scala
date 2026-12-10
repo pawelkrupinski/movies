@@ -65,7 +65,7 @@ class FamilyIndexSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "replay a family from its recorded reads alone, and refuse a read it does not hold" in {
-    val kept = FamilyIndex.build(listings, new FilmTable(Seq(dune, alien), normalizer), normalizer, ResolveInputs.Unpinned, values = true)
+    val kept = FamilyIndex.build(listings, new FilmTable(Seq(dune, alien), normalizer), normalizer, ResolveInputs.Unpinned, kept = FamilyIndex.Kept.Values)
     kept.index.entries.zip(kept.recorded).foreach { case (entry, recorded) =>
       FamilyIndex.replayAlone(recorded, normalizer, ResolveInputs.Unpinned) shouldBe entry.takes
     }

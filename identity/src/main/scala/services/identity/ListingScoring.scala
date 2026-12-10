@@ -55,7 +55,7 @@ private[identity] final class ListingScoring(pool: FamilyPool, scoring: Candidat
   private def measure(candidate: Candidate): Scored = {
     val rivals   = close - (if (rivalling(candidate.tmdbId)) 1 else 0)
     val measures = IdentityMeasures.creditedByText(candidate.film, textNamed, IdentityMeasures.creditedByTitle(listing, candidate.film,
-      IdentityMeasures.creditedBySearch(titled(candidate, rivals), directedBy(candidate.tmdbId))))
+      if (directedBy(candidate.tmdbId)) IdentityMeasures.creditedBySearch(titled(candidate, rivals)) else titled(candidate, rivals)))
     val probability = calibration.probability(ListingFilm, measures)
     val byNode = acceptance.ablation.live(deniedByNode(candidate.tmdbId))
     Scored(candidate, probability, measures, byNode.orElse(acceptance.ablation.live(evidenceDenial(listing, candidate.film, measures, country))), listing, ranks.get(candidate.tmdbId),
@@ -69,8 +69,8 @@ private[identity] final class ListingScoring(pool: FamilyPool, scoring: Candidat
   private def namesake(scored: Scored) = relation(scored.candidate.tmdbId) == "exact" && !onlySuggested(scored.candidate.tmdbId)
   private val vetoed = country.fold(Map.empty[Int, Denial])(ReleaseVeto.of(_, measured, namesake,
     scored => scored.number("venues.corroborating").exists(_ > 0) || acceptance.weights.factsSupport(scored))) ++
-    country.fold(Map.empty[Int, Denial])(ReleaseVeto.ofCurrent(_, listing.dating.screeningsSeason, measured, namesake, ownFacts = source == venue,
-      acceptance.weights.factsSupport))
+    country.fold(Map.empty[Int, Denial])(ReleaseVeto.ofCurrent(_, listing.dating.screeningsSeason, measured, namesake,
+      scored => source == venue && acceptance.weights.factsSupport(scored)))
   private val candidates = if (vetoed.isEmpty) measured else measured.map { scored =>
     val id = scored.candidate.tmdbId
     if (vetoed.contains(id)) scored.copy(denial = scored.denial.orElse(acceptance.ablation.live(vetoed.get(id))))
@@ -132,10 +132,12 @@ private[identity] final class ListingScoring(pool: FamilyPool, scoring: Candidat
     IdentityMeasures.TitlesItsOwn(relation(scored.candidate.tmdbId)))
   private val creditedFeature = features.exists(scored => IdentityMeasures.sameDirector(scored.measures))
   private def shortUntaken(scored: Scored) =
-    if (scored.denied || (IdentityMeasures.sameDirector(scored.measures) && !creditedFeature)) None
-    else ShortFilms.untaken(listing, scored.candidate.tmdbId, scored.candidate.film, linked,
-      features.nonEmpty || ShortFilms.isShort(scored.candidate.film) && !IdentityMeasures.Rivalling(relation(scored.candidate.tmdbId)) &&
-        ShortFilms.billedBeyond(listing, scored.candidate.film, venue))
+    if (scored.denied || (IdentityMeasures.sameDirector(scored.measures) && !creditedFeature) || !featuresNamesake(scored)) None
+    else ShortFilms.untaken(listing, scored.candidate.tmdbId, scored.candidate.film, linked)
+  /** Whether a short is a feature's namesake: its title names a feature-length film of the pool, or the billing goes on past it. */
+  private def featuresNamesake(scored: Scored) =
+    features.nonEmpty || ShortFilms.isShort(scored.candidate.film) && !IdentityMeasures.Rivalling(relation(scored.candidate.tmdbId)) &&
+      ShortFilms.billedBeyond(listing, scored.candidate.film, venue)
   // A film the billing names only by the event it joins ("+ Q&A": Q & A, 1990) stays a rival no rule takes
   // ([[IdentityMeasures.eventNamed]]).
   private def eventUntaken(scored: Scored): Option[String] =

@@ -6,12 +6,12 @@ import services.readmodel.{ReadModelReader, ShareCardRef}
 final class LiveShareCards(reader: ReadModelReader) {
 
   /** The live films. Which films are on screen takes a scan of every screenings id — a country's largest
-   *  collection — so only the daily prune (`daily`) pays for it. The budget pass protects every film with a
+   *  collection — so only the daily prune ([[PruneMode.Daily]]) pays for it. The budget pass protects every film with a
    *  card instead. */
-  def read(daily: Boolean): LiveShareCards.Films = {
+  def read(mode: PruneMode): LiveShareCards.Films = {
     val refsRead     = reader.findAllShareCardRefsChecked().answered
     val screenedRead =
-      if (daily) reader.findAllScreeningRefsChecked().answered.map(_.iterator.map(_.filmId).toSet)
+      if (mode == PruneMode.Daily) reader.findAllScreeningRefsChecked().answered.map(_.iterator.map(_.filmId).toSet)
       else refsRead.map(LiveShareCards.withCards)
     LiveShareCards.films(refsRead, screenedRead)
   }

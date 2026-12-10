@@ -65,8 +65,7 @@ object StampedRows {
                       (stampOf: D => Option[A])(using scala.reflect.ClassTag[D]): Seq[(String, A)] = {
     val found = Vector.newBuilder[(String, A)]
     val complete = tools.KeysetScan.scan[D](
-      label = s"${collection.namespace.getCollectionName} retention scan", batchSize = 2000, maxAttempts = 3,
-      initialBackoff = 500.millis, keyOf = idOf,
+      label = s"${collection.namespace.getCollectionName} retention scan", paging = MongoReplies.Paging(2000, 3, 500), keyOf = idOf,
       fetchPage = (after, limit) => Await.result(collection
         .find(after.fold(before)(a => Filters.and(before, Filters.gt("_id", a))))
         .projection(org.mongodb.scala.model.Projections.include(field))

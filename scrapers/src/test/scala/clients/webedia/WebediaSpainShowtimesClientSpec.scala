@@ -255,9 +255,9 @@ class WebediaSpainShowtimesClientSpec extends AnyFlatSpec with Matchers with Opt
   // made country-aware.
   "the market's version tokens" should "be the ones the Filtry panel filters on" in {
     models.Country.Spain.versionTokens.value shouldBe
-      models.VersionTokens(WebediaMarket.Spain.subtitledToken, WebediaMarket.Spain.dubbedToken)
+      models.VersionTokens(WebediaMarket.Spain.versions.subtitled, WebediaMarket.Spain.versions.dubbed)
     models.Country.Germany.versionTokens.value shouldBe
-      models.VersionTokens(WebediaMarket.Germany.subtitledToken, WebediaMarket.Germany.dubbedToken)
+      models.VersionTokens(WebediaMarket.Germany.versions.subtitled, WebediaMarket.Germany.versions.dubbed)
   }
 
   // A SECOND capture, from a venue that actually MIXES versions — the one thing

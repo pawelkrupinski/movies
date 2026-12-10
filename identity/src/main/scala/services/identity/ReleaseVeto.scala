@@ -35,16 +35,16 @@ private[identity] object ReleaseVeto {
    *  season the listing screens in (or the year after: a release dated early in the next year screens in that season),
    *  and another, not itself current (dated before last year) but recent ([[StreamingEraYears]]), TMDB dates releases of but no cinema release in that country —
    *  a streaming or video title there. The listing screens the one its country's cinemas are showing now. Backed only by
-   *  facts the venue states itself (`ownFacts`, weighing for it on balance in `backed`): a feed's copied facts are its
+   *  facts the venue states itself (`ownBacked`: they are its own, and weigh for it on balance): a feed's copied facts are its
    *  entry's claim of which film it is ([[SourceReliability]]), and other venues' credits back a remake by the same
    *  director as much as its original. DE City-Kinos' and KommKino's "The Killer", Filmstarts and kinoheld copying the
    *  2024 Peacock remake's year: TMDB dates Woo's 1989 film's German re-release on 2026-10-29, the week they screen it,
    *  and only a digital German release of the remake. */
-  def ofCurrent(country: String, season: Option[Int], scored: Seq[Scored], namesake: Scored => Boolean, ownFacts: Boolean,
-                backed: Scored => Boolean): Map[Int, Denial] = season.fold(Map.empty[Int, Denial]) { season =>
+  def ofCurrent(country: String, season: Option[Int], scored: Seq[Scored], namesake: Scored => Boolean,
+                ownBacked: Scored => Boolean): Map[Int, Denial] = season.fold(Map.empty[Int, Denial]) { season =>
     if (!scored.exists(s => namesake(s) && streamedOnly(s, country, season))) Map.empty
     else scored.find(s => namesake(s) && cinemaReleases(s, country).exists(r => r.year == season || r.year == season + 1)).fold(Map.empty[Int, Denial]) { shown =>
-      scored.iterator.filter(s => s.candidate.tmdbId != shown.candidate.tmdbId && namesake(s) && streamedOnly(s, country, season) && !(ownFacts && backed(s)))
+      scored.iterator.filter(s => s.candidate.tmdbId != shown.candidate.tmdbId && namesake(s) && streamedOnly(s, country, season) && !ownBacked(s))
         .map(s => s.candidate.tmdbId -> why(country, shown.candidate.tmdbId)).toMap
     }
   }

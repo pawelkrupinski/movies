@@ -189,17 +189,19 @@ object ScrapeHealth {
    *  the other axis — so it is accepted too. Otherwise the depth guard, which discards
    *  its rejected ticks before breadth is ever asked, only lets breadth START counting
    *  once it gives up, and the two graces run in SERIES: Braniewo's Baszta, 2026-09-23,
-   *  held another town's films for 4 + 4 hourly ticks instead of 4. A short listing
-   *  the caller KNOWS is short is still never accepted. */
-  def breadth(knownSlots: Int, batchSlots: Int, listingIsComplete: Boolean, consecutiveRejections: Int,
+   *  held another town's films for 4 + 4 hourly ticks instead of 4. A listing the
+   *  caller KNOWS is short is never accepted: [[shortListing]]. */
+  def breadth(knownSlots: Int, batchSlots: Int, consecutiveRejections: Int,
               maxConsecutiveRejections: Int = MaxConsecutiveDepthRejections,
               depth: Depth = Depth.Healthy): Breadth =
-    if (!listingIsComplete) Breadth.Reject(consecutiveRejections + 1)
-    else if (!looksPartial(knownSlots, batchSlots)) Breadth.Healthy
+    if (!looksPartial(knownSlots, batchSlots)) Breadth.Healthy
     else {
       val consecutive = consecutiveRejections + 1
       val depthGaveUp = depth match { case _: Depth.AcceptDegraded => true; case _ => false }
       if (consecutive <= maxConsecutiveRejections && !depthGaveUp) Breadth.Reject(consecutive)
       else Breadth.AcceptDegraded(consecutive)
     }
+
+  /** The breadth verdict on a listing its scraper reports short: rejected, however long it has been. */
+  def shortListing(consecutiveRejections: Int): Breadth = Breadth.Reject(consecutiveRejections + 1)
 }

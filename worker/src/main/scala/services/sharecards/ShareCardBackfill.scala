@@ -58,8 +58,8 @@ class ShareCardBackfill(
 
   /** A prune pass finished: sweep when one is due — the first since boot, a daily one, or one
    *  after a sweep whose read failed — and top the queue up. */
-  def afterPrune(daily: Boolean): Unit = written("a prune pass") {
-    state.update(_.dueAfterPrune(daily))
+  def afterPrune(mode: PruneMode): Unit = written("a prune pass") {
+    state.update(_.dueAfterPrune(mode))
     if (state.get.sweepDue) sweep()
     topUp()
   }
@@ -71,17 +71,13 @@ class ShareCardBackfill(
   }
 
   /** The projection wrote `movie`'s document: its inputs are now the latest for its card. The event's instant is read
-   *  once, here, whichever arm it takes. */
-  def onProjected(movie: ResolvedMovie, screened: Boolean): Unit = {
-    val at = clock.instant()
-    if (!screened) retired(movie._id, at)
-    else {
-      val film = Tracked(service.inputs(movie), at)
-      written(s"the projection of ${movie._id}") {
-        state.update(_.projected(movie._id, film))
-        recheck(movie._id)
-        publish()
-      }
+   *  here, not when the writer gets to it. */
+  def onProjected(movie: ResolvedMovie): Unit = {
+    val film = Tracked(service.inputs(movie), clock.instant())
+    written(s"the projection of ${movie._id}") {
+      state.update(_.projected(movie._id, film))
+      recheck(movie._id)
+      publish()
     }
   }
 
@@ -160,7 +156,7 @@ class ShareCardBackfill(
 
   /** Whether the tracked film's card for its latest inputs is on disk. */
   private def recheck(filmId: String): Unit = {
-    val covered = state.get.tracked.get(filmId).map(film => service.existing(film.inputs).isDefined)
+    val covered = state.get.tracked.get(filmId).map(film => service.existing(film.inputs))
     covered.foreach(onDisk => state.update(_.covering(filmId, onDisk)))
   }
 
@@ -191,19 +187,26 @@ object ShareCardBackfill {
     // Films whose card was drawn without a poster because every poster failed: re-tried once per sweep -- a day, and at
     // every boot -- which is the backoff: a cinema origin that was down usually comes back.
     posterless: List[ShareCardInputs],
-    sweepDue:   Boolean,
-    swept:      Boolean
+    sweep:      Sweeping
   ) {
-    def dueAfterPrune(daily: Boolean): BackfillState = copy(sweepDue = sweepDue || daily)
+    def sweepDue: Boolean = sweep != Sweeping.Done
+    def dueAfterPrune(mode: PruneMode): BackfillState = (mode, sweep) match {
+      case (PruneMode.Daily, Sweeping.Done) => copy(sweep = Sweeping.Due)
+      case _                                => this
+    }
     def projected(filmId: String, film: Tracked): BackfillState = copy(tracked = tracked + (filmId -> film))
     def retired(filmId: String, at: Instant): BackfillState = copy(tracked = tracked - filmId, uncovered = uncovered - filmId, departed = departed + (filmId -> at))
-    def covering(filmId: String, onDisk: Boolean): BackfillState = copy(uncovered = if (onDisk) uncovered - filmId else uncovered + filmId)
+    /** What the disk holds of the film's card for its latest inputs. */
+    def covering(filmId: String, onDisk: Option[String]): BackfillState = copy(uncovered = if (onDisk.isDefined) uncovered - filmId else uncovered + filmId)
     def swept(kept: Map[String, Tracked], plan: Sweep): BackfillState =
-      copy(tracked = kept, departed = Map.empty, uncovered = plan.uncovered, pending = plan.pending, posterless = plan.posterless, sweepDue = false, swept = true)
+      copy(tracked = kept, departed = Map.empty, uncovered = plan.uncovered, pending = plan.pending, posterless = plan.posterless, sweep = Sweeping.Done)
     def hasBacklogWork: Boolean = pending.nonEmpty || posterless.nonEmpty
     /** The next pending film, while `room` lasts. */
     def nextPending(room: Int): (BackfillState, Option[String]) =
-      if (room > 0 && pending.nonEmpty) (copy(pending = pending.tail), pending.headOption) else (this, None)
+      pending match {
+        case next +: rest if room > 0 => (copy(pending = rest), Some(next))
+        case _                        => (this, None)
+      }
     /** The posterless films still `lacking` their poster that fit in `room`, and the state without them. */
     def retrying(lacking: List[ShareCardInputs], room: Int): (BackfillState, List[ShareCardInputs]) = {
       val (retry, rest) = lacking.splitAt(math.max(room, 0))
@@ -211,10 +214,13 @@ object ShareCardBackfill {
     }
     /** What the gauge shows: nothing before the first sweep, withdrawn with no film tracked, else the share covered. */
     def coverage: Coverage =
-      if (!swept) Coverage.NotSwept
+      if (sweep == Sweeping.First) Coverage.NotSwept
       else if (tracked.isEmpty) Coverage.NoneOnScreen
       else Coverage.Share((tracked.size - uncovered.size).toDouble / tracked.size)
   }
+
+  /** Where the sweeps stand: the first since boot still owed, another owed (a daily prune passed, or a read failed), or none. */
+  private[sharecards] enum Sweeping { case First, Due, Done }
 
   /** The coverage gauge's reading: not published before the first sweep, withdrawn with no film on screen, else the share
    *  of films on screen whose card is on disk. */
@@ -224,7 +230,7 @@ object ShareCardBackfill {
   }
 
   private[sharecards] object BackfillState {
-    val empty: BackfillState = BackfillState(Map.empty, Set.empty, Map.empty, Vector.empty, List.empty, sweepDue = true, swept = false)
+    val empty: BackfillState = BackfillState(Map.empty, Set.empty, Map.empty, Vector.empty, List.empty, Sweeping.First)
   }
 
   /** What the render queue answered a film's request: the card was already there (look again), a render was enqueued, or neither. */
@@ -248,20 +254,20 @@ object ShareCardBackfill {
     Function.unlift(trigger).andThen(triggered(_, backfill))
 
   private def triggered(trigger: Trigger, backfill: ShareCardBackfill): Unit = trigger match {
-    case Trigger.Prune(daily)   => backfill.afterPrune(daily)
+    case Trigger.Prune(mode)    => backfill.afterPrune(mode)
     case Trigger.Render(filmId) => backfill.afterRender(filmId)
   }
 
   /** What a finished prune pass or render asks of the backfill. */
   enum Trigger {
-    case Prune(daily: Boolean)
+    case Prune(mode: PruneMode)
     case Render(filmId: String)
   }
 
   /** The backfill's trigger for a task completion, if it is one. */
   def trigger(event: DomainEvent): Option[Trigger] = event match {
     case TaskFinished(TaskType.PruneShareCards, _, payload) =>
-      Some(Trigger.Prune(daily = !payload.get(PruneShareCardsHandler.ModeKey).contains(PruneShareCardsHandler.Budget)))
+      Some(Trigger.Prune(if (payload.get(PruneShareCardsHandler.ModeKey).contains(PruneShareCardsHandler.Budget)) PruneMode.Budget else PruneMode.Daily))
     case TaskFinished(TaskType.RenderShareCard, _, payload) =>
       ShareCardInputs.fromPayload(payload).map(inputs => Trigger.Render(inputs.filmId))
     case _ => None
@@ -316,6 +322,7 @@ final class BackfilledShareCardLedger(service: ShareCardService, backfill: Share
   def readyToPublish(movie: ResolvedMovie): Boolean                    = service.readyToPublish(movie)
   def requestFirstCard(movie: ResolvedMovie, until: Instant): Unit     = service.requestFirstCard(movie, until)
   def onPendingCardLanded(filmId: String): Unit                        = service.onPendingCardLanded(filmId)
-  def onProjected(movie: ResolvedMovie, screened: Boolean): Unit       = { service.onProjected(movie, screened); backfill.onProjected(movie, screened) }
+  def onProjected(movie: ResolvedMovie): Unit                          = { service.onProjected(movie); backfill.onProjected(movie) }
+  def onUnscreened(movie: ResolvedMovie): Unit                         = { service.onUnscreened(movie); backfill.onRetired(movie._id) }
   def onRetired(filmId: String): Unit                                  = { service.onRetired(filmId); backfill.onRetired(filmId) }
 }

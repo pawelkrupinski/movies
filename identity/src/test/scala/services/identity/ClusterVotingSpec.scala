@@ -40,8 +40,7 @@ class ClusterVotingSpec extends AnyFlatSpec with Matchers {
     val plough    = scraped(uk(6), "Notre-Dame de Paris", runtime = Some(90))
     val quad      = scraped(uk(7), "Notre-Dame De Paris (Cert. TBC)", runtime = Some(125))
     val listings  = ballet ++ Seq(lantern, riverside, plough, quad)
-    val stages = new ResolveStages(listings, new FilmTable(records, normalizer, tmdbNumbered), normalizer, IdentityCalibration.resolver,
-      IdentityResolver.Mutation.None, PinConstraints(Nil), TitleDecorations.None)
+    val stages = new ResolveStages(listings, new FilmTable(records, normalizer, tmdbNumbered), normalizer, ResolveInputs(PinConstraints(Nil), IdentityCalibration.resolver, TitleDecorations.None))
     import stages.{acceptance, families, generation, scoring}
     def node(l: Listing) = generation.nodes.find(_.listings.exists(_.key == l.key)).get
     val withdrawn = node(lantern)

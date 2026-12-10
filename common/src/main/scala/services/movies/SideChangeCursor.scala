@@ -77,7 +77,7 @@ final class SideChangeCursor(
     val venue  = SideChangeCursor.venueOf(collection, rowId, filmId)
     // Either way the event is acknowledged only once the film is fanned out — by the re-read it
     // opened or the one it rides — see `SideCollectionWatch` and `MovieChangeApply.applyReread`.
-    if (!changeApply.request(filmId, collection, demand, applied, debounced = true, arrived.toEpochMilli, venue)) {
+    if (!changeApply.request(filmId, MovieChangeApply.Delivered(collection, demand, applied), debounced = true, arrived.toEpochMilli, venue)) {
       metrics.recordCoalescedChange(); demand.applied()
     }
   }

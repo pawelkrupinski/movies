@@ -16,7 +16,7 @@ class UptimeSyncSpec extends AnyFlatSpec with Matchers {
     val sync = new UptimeSync(store, (service, _) => notified = service :: notified, clock, _ => ())
 
     val timestamp = UptimeMonitor.bucketTimestamp(clock.millis())
-    sync.applyExternalUpdate("TMDB", timestamp, successes = 7, failures = 2, zeroes = 1, durationSumMs = 1400L, durationCount = 7, errors = Seq("HTTP 503"))
+    sync.applyExternalUpdate(UptimeSync.StoredBucket("TMDB", timestamp, successes = 7, failures = 2, zeroes = 1, durationSumMs = 1400L, durationCount = 7, errors = Seq("HTTP 503")))
 
     val bucket = store.get("TMDB").get(timestamp)
     bucket.successes.get() shouldBe 7
@@ -26,7 +26,7 @@ class UptimeSyncSpec extends AnyFlatSpec with Matchers {
     notified shouldBe List("TMDB")
 
     // Every poll re-reads the same snapshot; an unchanged one must stay silent.
-    sync.applyExternalUpdate("TMDB", timestamp, successes = 7, failures = 2, zeroes = 1, durationSumMs = 1400L, durationCount = 7, errors = Seq("HTTP 503"))
+    sync.applyExternalUpdate(UptimeSync.StoredBucket("TMDB", timestamp, successes = 7, failures = 2, zeroes = 1, durationSumMs = 1400L, durationCount = 7, errors = Seq("HTTP 503")))
     notified shouldBe List("TMDB")
   }
 

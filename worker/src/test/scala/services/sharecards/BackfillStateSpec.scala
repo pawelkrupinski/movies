@@ -31,8 +31,8 @@ class BackfillStateSpec extends AnyFlatSpec with Matchers {
   }
 
   "A prune pass" should "make a sweep due only when it is daily" in {
-    swept.dueAfterPrune(daily = false).sweepDue shouldBe false
-    swept.dueAfterPrune(daily = true).sweepDue shouldBe true
+    swept.dueAfterPrune(PruneMode.Budget).sweepDue shouldBe false
+    swept.dueAfterPrune(PruneMode.Daily).sweepDue shouldBe true
   }
 
   "A film retired" should "leave the tracked and uncovered films and be remembered as departed" in {
@@ -44,8 +44,8 @@ class BackfillStateSpec extends AnyFlatSpec with Matchers {
   }
 
   "A film re-checked" should "be uncovered exactly while its card is off the disk" in {
-    swept.covering("a", onDisk = true).uncovered shouldBe Set("c")
-    swept.covering("b", onDisk = false).uncovered shouldBe Set("a", "b", "c")
+    swept.covering("a", onDisk = Some("v")).uncovered shouldBe Set("c")
+    swept.covering("b", onDisk = None).uncovered shouldBe Set("a", "b", "c")
   }
 
   "The gauge" should "be withdrawn when no film is tracked after a sweep" in {

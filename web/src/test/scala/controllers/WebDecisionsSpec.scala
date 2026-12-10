@@ -39,7 +39,7 @@ class WebDecisionsSpec extends AnyFlatSpec with Matchers {
   "the read-model pages" should "answer 503, never a smaller page, for what could not be read" in {
     DebugReadModelController.screeningsReply("f1", None).header.status shouldBe 503
     DebugReadModelController.screeningsReply("f1", Some(Nil)).header.status shouldBe 200
-    DebugReadModelController.dumpReply(None, models.Country.all.head, "src", sameOrigin = false, mirror = None).header.status shouldBe 503
+    DebugReadModelController.dumpReply(None, models.Country.all.head, "src")(_ => play.twirl.api.Html("page")).header.status shouldBe 503
   }
 
   "the debug row details" should "answer 404 for no row and 503 for an enrichment log that could not be read" in {

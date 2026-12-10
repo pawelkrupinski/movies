@@ -14,8 +14,7 @@ import services.identity.vocabulary.{Denial, PinConstraints, TitleDecorations}
  *  row's wording is part of the model's output. One case per row, each a pair from the spec of the question it asks. */
 class EvidenceDenialSpec extends AnyFlatSpec with Matchers {
   private val normalizer = SingleCountryNormalizer.titleNormalizer
-  private val scoring = new ResolveStages(Nil, new FilmTable(Nil, normalizer), normalizer, IdentityCalibration.resolver,
-    IdentityResolver.Mutation.None, PinConstraints(Nil), TitleDecorations.None).scoring
+  private val scoring = new ResolveStages(Nil, new FilmTable(Nil, normalizer), normalizer, ResolveInputs(PinConstraints(Nil), IdentityCalibration.resolver, TitleDecorations.None)).scoring
 
   private def denial(listing: MeasuredListing, film: Film, country: String = "GB"): Option[(String, Denial.Kind)] =
     scoring.evidenceDenial(listing, film, Map.empty, Some(country)).map(denied => denied.why -> denied.kind)

@@ -41,9 +41,7 @@ class MongoReadModelRepository(
   stopwatch:            tools.Stopwatch,
   // Cursor page size for the keyset-paged full scans (findAllMovies / findAllScreenings).
   // Injectable so tests force multiple pages with a handful of rows; see [[KeysetScan]].
-  findAllBatchSize:     Int            = 500,
-  findAllBatchAttempts: Int            = 4,
-  findAllBatchBackoff:  FiniteDuration = 500.millis,
+  paging:               tools.MongoReplies.Paging = tools.MongoReplies.Paging(batchSize = 500),
   // The wait for each of findCard's two reads by `_id`. Injectable so a test can make a read run out.
   findCardMovieTimeout:      FiniteDuration = 10.seconds,
   findCardScreeningsTimeout: FiniteDuration = 30.seconds,
@@ -93,7 +91,7 @@ class MongoReadModelRepository(
   // so ONE malformed/legacy row (e.g. a `web_movies` doc missing the required `ratings`) is
   // skipped rather than sinking the whole keyset PAGE — a single-doc decode failure inside the
   // batch `find().toFuture()` would otherwise fail the page after its retries and drop up to
-  // `findAllBatchSize` valid films. Keyset advances on the raw `_id` (always present), so a
+  // `paging.batchSize` valid films. Keyset advances on the raw `_id` (always present), so a
   // skipped doc still moves the scan forward. Matches the change-stream apply path, which
   // already swallows per-doc decode failures.
   private def pagedFindAll[A: ClassTag](coll: Option[MongoCollection[A]], label: String): tools.ReadOutcome[Seq[A]] = {
@@ -119,9 +117,7 @@ class MongoReadModelRepository(
                       (onPage: Seq[BsonDocument] => Unit): tools.ScanOutcome =
     KeysetScan.scan[BsonDocument](
       label          = label,
-      batchSize      = findAllBatchSize,
-      maxAttempts    = findAllBatchAttempts,
-      initialBackoff = findAllBatchBackoff,
+      paging = paging,
       keyOf          = _.getString("_id").getValue,
       fetchPage      = (afterId, limit) => {
         val found = c.find[BsonDocument](afterId.fold(Filters.empty())(Filters.gt("_id", _)))
@@ -208,7 +204,7 @@ class MongoReadModelRepository(
 
   override def findAllShareCardRefsChecked(): tools.ReadOutcome[Seq[ShareCardRef]] =
     pagedIdsChecked(movies, "ReadModelRepository.findAllShareCardRefs", Projections.include("_id", "shareCard"))(d =>
-      ShareCardRef(d.getString("_id").getValue, Option(d.getString("shareCard", null)).map(_.getValue)))
+      ShareCardRef(d.getString("_id").getValue, Option(d.get("shareCard")).map(_.asString.getValue)))
 
   // Two reads by `_id`, so no secondary index is owed (see the note above the collection handles):
   // a screening's `_id` is `<card>|<city>|<cinema>`, so every row of one card sits in the `_id`
@@ -259,9 +255,12 @@ class MongoReadModelRepository(
     replace(screenings, s._id, s, "upsertScreening")
 
   override def upsertScreenings(batch: Seq[CityScreening]): Unit =
-    if (batch.sizeIs == 1) upsertScreening(batch.head)
-    else if (batch.nonEmpty) screenings.foreach(c => write(c, "upsertScreenings", s"${batch.size} screening(s) from ${batch.head._id}")(
-      c.bulkWrite(batch.map(s => ReplaceOneModel(Filters.eq("_id", s._id), s, new ReplaceOptions().upsert(true)))).toFuture()))
+    batch match {
+      case Seq()         => ()
+      case Seq(one)      => upsertScreening(one)
+      case Seq(first, _*) => screenings.foreach(c => write(c, "upsertScreenings", s"${batch.size} screening(s) from ${first._id}")(
+        c.bulkWrite(batch.map(s => ReplaceOneModel(Filters.eq("_id", s._id), s, new ReplaceOptions().upsert(true)))).toFuture()))
+    }
 
   def deleteMovie(id: String): Unit     = removeById(movies, id, "deleteMovie")
   def deleteScreening(id: String): Unit = removeById(screenings, id, "deleteScreening")

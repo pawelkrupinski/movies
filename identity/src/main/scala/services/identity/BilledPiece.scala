@@ -139,7 +139,7 @@ private[identity] object BilledPiece {
     /** The piece beside the film naming a staging of its work, if one does. */
     lazy val staged: Option[Piece] = Option.when(staging(tokens(evidence.rawTitle).filterNot(filmWords)))(
       ListingShape.billedBeside(listing, Seq(film), piece => !staging(piece),
-        bannerSlot = !tokens(evidence.rawTitle).exists(ListingShape.ShowWords))).flatten
+        if (tokens(evidence.rawTitle).exists(ListingShape.ShowWords)) ListingShape.BannerSlot.AsItReads else ListingShape.BannerSlot.TheVenues)).flatten
       .map(Piece(_, staging = true))
 
     /** The piece billed beside the film ([[ListingShape.billedBeside]]); for [[Keeps.All]], none the venue's own

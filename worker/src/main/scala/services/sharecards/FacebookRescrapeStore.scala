@@ -22,8 +22,8 @@ trait FacebookRescrapeStore extends FacebookSlots {
    *  claimed: a request that lands while its page is being sent names a newer card than the one
    *  Facebook fetched, so the entry waits again, due when that request asked, its attempts reset. */
   def complete(claimed: RescrapeEntry): Unit
-  /** Put a claimed entry back, due at `at`; `countAttempt = false` gives the claim back. */
-  def retry(claimed: RescrapeEntry, at: Instant, countAttempt: Boolean): Unit
+  /** Put a claimed entry back, due at `at`; the claim's attempt given back on `refund`. */
+  def retry(claimed: RescrapeEntry, at: Instant, refund: services.tasks.AttemptRefund): Unit
   /** Take the quota's next slot, true when it was due. Slots are a SCHEDULE: the one after comes
    *  `spacing` after this one, or after `now - slack` if that is later — so a taker a few seconds
    *  late does not push every later slot back, and an idle quota banks at most `slack`. */

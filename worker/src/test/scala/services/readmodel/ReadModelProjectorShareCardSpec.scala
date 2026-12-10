@@ -25,7 +25,8 @@ class ReadModelProjectorShareCardSpec extends AnyFlatSpec with Matchers {
     def readyToPublish(movie: ResolvedMovie): Boolean      = cards.contains(movie._id)
     def requestFirstCard(movie: ResolvedMovie, until: Instant): Unit = requested += (movie._id -> until)
     def onPendingCardLanded(filmId: String): Unit          = landed += filmId
-    def onProjected(movie: ResolvedMovie, screened: Boolean): Unit = projected += movie._id
+    def onProjected(movie: ResolvedMovie): Unit = projected += movie._id
+    def onUnscreened(movie: ResolvedMovie): Unit = projected += movie._id
     val retired = scala.collection.mutable.Buffer.empty[String]
     def onRetired(filmId: String): Unit                    = retired += filmId
   }

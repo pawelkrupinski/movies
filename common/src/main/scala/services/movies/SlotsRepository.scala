@@ -276,9 +276,7 @@ class MongoSlotsRepository(
   // Keyset page size for the full-collection scan — same StackOverflow defence as
   // `screenings` (Sentry KINOWO-19). These docs are fatter than a screenings row, so
   // the page is smaller. Injectable so tests can force multiple pages.
-  findAllBatchSize:     Int            = 250,
-  findAllBatchAttempts: Int            = 4,
-  findAllBatchBackoff:  FiniteDuration = 500.millis,
+  paging:               tools.MongoReplies.Paging = tools.MongoReplies.Paging(batchSize = 250),
   // Where THIS stream's resume token is kept, so a restart replays slot changes that landed while
   // down — like `screenings`, and for the same reason: a slot write need not touch `movies`.
   // Persistent only in the worker (the durable mirror); none for web /debug + scripts.
@@ -296,7 +294,7 @@ class MongoSlotsRepository(
 ) extends SlotsRepository
     with WatchedSlotKeyedRows[StoredSlotDto](SlotsRepository.Collection, _.filmId, resumeTokens, metrics, decodeFailures, stopwatch)
     with MongoSlotKeyedRows[StoredSlotDto](sharedDb, "SlotsRepository", SlotsRepository.Collection, "slots",
-      SlotKeyed.Paging(findAllBatchSize, findAllBatchAttempts, findAllBatchBackoff), writeMetrics, _._id) {
+      paging, writeMetrics, _._id) {
   import SlotKeyed.idOf
 
  /** A FAILED read is answered as one rather than passing an empty map off as "this film has

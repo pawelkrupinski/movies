@@ -14,7 +14,7 @@ private[identity] final class BillingDenials {
     Option.when(billingOf(node).festival)("its title bills a film festival by its name alone: the programme, no film")
       // a billing as a silent film dates it to the silent era, as the agreement reads it (DE "STUMMFILM MIT TOBIAS
       // RANK:CHARLIE CHAPLIN" is no 1999 "Charlie Chaplin")
-      .orElse(Option.when(ListingShape.silentBillingDenies(film.year, billingOf(node).silent))(
+      .orElse(Option.when(billingOf(node).silent && ListingShape.silentBillingDenies(film.year))(
         "it bills a silent film, and this one is of the sound era"))
       // the venues' own cast fields name none of its cast, and none of their facts agrees with it
       .orElse(CastEvidence.mismatch(node.listings, film, node.country.flatMap(TitleRelationMeasures.languageOf),

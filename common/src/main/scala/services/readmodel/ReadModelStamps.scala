@@ -56,12 +56,12 @@ private[readmodel] final class ReadModelStamps(clock: java.time.Clock, formerSlu
    *  first, a request racing the reload took the floor from before it and the stamp from after,
    *  and answered a validator older than one already handed out. */
   def lastModifiedFor(citySlug: String): java.time.Instant = {
-    val stamps = (citySlug +: formerSlugs(citySlug)).map(cityStamps.get)
+    val stamps = (citySlug +: formerSlugs(citySlug)).flatMap(slug => Option(cityStamps.get(slug)))
     stamps.foldLeft(_globalFloor.get())(laterOf)
   }
 
   private def laterOf(current: java.time.Instant, candidate: java.time.Instant): java.time.Instant =
-    if (candidate != null && candidate.isAfter(current)) candidate else current
+    if (candidate.isAfter(current)) candidate else current
 
   private def advance(previous: java.time.Instant): java.time.Instant = tools.MonotonicStamp.after(previous, clock)
 
@@ -72,7 +72,10 @@ private[readmodel] final class ReadModelStamps(clock: java.time.Clock, formerSlu
    *  a reload just advanced (a stamp under the floor is no move at all). */
   def touchCity(citySlug: String): Unit = {
     touch()
-    cityStamps.compute(citySlug, (_, previous) => advance(laterOf(_globalFloor.get(), previous)))
+    cityStamps.compute(citySlug, (_, previous) => {
+      val floor = _globalFloor.get()
+      advance(Option(previous).fold(floor)(laterOf(floor, _)))
+    })
     ()
   }
 

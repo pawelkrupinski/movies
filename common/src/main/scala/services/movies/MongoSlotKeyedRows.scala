@@ -30,7 +30,7 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
   storeName:      String,
   collectionName: String,
   auditedRows:    String,
-  paging:         SlotKeyed.Paging,
+  paging:         tools.MongoReplies.Paging,
   writeMetrics:   RepositoryWriteMetrics,
   rowId:          Dto => String
 ) extends SlotKeyedRows with play.api.Logging {
@@ -111,9 +111,7 @@ trait MongoSlotKeyedRows[Dto: ClassTag](
   protected def allRowsChecked(c: MongoCollection[Dto], replies: Int): tools.ReadOutcome[Vector[Dto]] =
     tools.KeysetScan.collect[Dto, Dto](tools.KeysetScan.scan[Dto](
       label          = s"$storeName keyset batch",
-      batchSize      = paging.batchSize,
-      maxAttempts    = paging.attempts,
-      initialBackoff = paging.backoff,
+      paging         = paging,
       keyOf          = rowId,
       fetchPage      = (afterId, limit) => Await.result(
         c.find(afterId.fold(Filters.empty())(Filters.gt("_id", _))).sort(Sorts.ascending("_id")).limit(limit).batchSize(replies).toFuture(), 60.seconds),

@@ -28,7 +28,7 @@ object ListingExplanation {
          calibration: IdentityCalibration = IdentityCalibration.resolver,
          pins: PinConstraints = PinConstraints.None,
          decorations: TitleDecorations = TitleDecorations.resolver)(wanted: Set[ListingKey]): Seq[ListingExplanation] = {
-    val stages = new ResolveStages(listings, lookups, normalizer, calibration, IdentityResolver.Mutation.None, pins, decorations)
+    val stages = ResolveStages.over(listings, lookups, normalizer, calibration, pins, decorations)
     import stages.families.{blockKeysOf, familyOf, scoredOf}
     lazy val resolution = IdentityResolver.run(stages, IdentityResolver.Mutation.None)
     // One explanation per node holding a wanted listing: a node's listings share everything told.

@@ -97,7 +97,7 @@ object BatchReads {
       resolve.foreach(set => if (!set.add(asked)) repeats.incrementAndGet())
       val now   = packed(answer.hashCode, resolve.isDefined, served)
       val first = if (held.get < room) latest.putIfAbsent(asked, now) else latest.get(asked)
-      if (first == null) remembered() else moved(asked, first, now)
+      Option(first).fold(remembered())(moved(asked, _, now))
     }
 
     /** The answer to `asked` moved from `seen` to `now`: counted by the one read that swaps it in, so two threads reading

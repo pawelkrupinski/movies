@@ -73,7 +73,7 @@ private[identity] object SearchMeasures {
       // — and by every other name of the work it is filed under, a house's own ("Samson et Dalila 2026"), the work billed
       // within the piece too ("Camille Saint-Saëns SAMSON ET DALILA")
       val translated = works.flatMap(work => (StageWorks.resolver.named(key(work)) ++ StageWorks.resolver.named(key(StageRelays.beforeItsSubtitle(work))) ++
-        StageRelays.stageWorksBilled(Seq(work), seasonNamed = true).toSeq).toSeq.sorted.distinct.flatMap(StageWorks.resolver.searchNames))
+        StageRelays.stageWorksBilledInSeason(Seq(work)).toSeq).toSeq.sorted.distinct.flatMap(StageWorks.resolver.searchNames))
       (works ++ translated).distinct.map(work => s"$work $season")
     }
 

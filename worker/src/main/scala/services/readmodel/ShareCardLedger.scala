@@ -35,9 +35,11 @@ trait ShareCardLedger {
    *  preview scrapers that cached the fallback should be asked to look again. */
   def onPendingCardLanded(filmId: String): Unit
 
-  /** A card's document was written with new content. `screened` is whether it has any
-   *  screenings (a film with none is not served, so it gets no card). */
-  def onProjected(movie: ResolvedMovie, screened: Boolean): Unit
+  /** The document of a card on screen was written with new content. */
+  def onProjected(movie: ResolvedMovie): Unit
+
+  /** The document of a card with no screenings was written: a film with none is not served, so it gets no card. */
+  def onUnscreened(movie: ResolvedMovie): Unit
 
   /** A card left the read model (its row was deleted, merged away, or lost its readiness): its
    *  share-card files have nothing left to serve. */
@@ -52,7 +54,8 @@ object ShareCardLedger {
     def readyToPublish(movie: ResolvedMovie): Boolean        = true
     def requestFirstCard(movie: ResolvedMovie, until: java.time.Instant): Unit = ()
     def onPendingCardLanded(filmId: String): Unit            = ()
-    def onProjected(movie: ResolvedMovie, screened: Boolean): Unit = ()
+    def onProjected(movie: ResolvedMovie): Unit = ()
+    def onUnscreened(movie: ResolvedMovie): Unit = ()
     def onRetired(filmId: String): Unit                      = ()
   }
 }

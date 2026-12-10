@@ -38,8 +38,7 @@ private[services] final class UptimeSync(
     // Don't clobber a bucket this process has un-flushed local changes for (its own recorded services, e.g. web's
     // OAuth fetches) — the next flush will reconcile it. External (worker) buckets are never locally dirty.
     documents.flatMap(storedBucket).filterNot(locallyDirty).foreach { stored =>
-      applyExternalUpdate(stored.service, stored.at, stored.successes, stored.failures, stored.zeroes,
-        stored.durationSumMs, stored.durationCount, stored.errors, stored.fallback, stored.thin)
+      applyExternalUpdate(stored)
     }
   }.fold(exception => { logger.warn(s"Uptime poll failed: ${exception.getMessage}"); tools.TickRun.Incomplete },
     _ => tools.TickRun.Completed)
@@ -85,13 +84,9 @@ private[services] final class UptimeSync(
    *  service+bucket, so we SET rather than add — re-applying the same snapshot
    *  (every poll re-reads it) is idempotent. Listeners fire only when something
    *  actually changed, so an unchanged poll doesn't spam the /uptime SSE. */
-  def applyExternalUpdate(
-    service: String, rawTimestamp: Long,
-    successes: Int, failures: Int, zeroes: Int,
-    durationSumMs: Long, durationCount: Int,
-    errors: Seq[String], fallback: Boolean = false, thin: Boolean = false
-  ): Unit = {
-    val timestamp = bucketTimestamp(rawTimestamp)
+  def applyExternalUpdate(stored: UptimeSync.StoredBucket): Unit = {
+    import stored.{durationCount, durationSumMs, errors, failures, fallback, service, successes, thin, zeroes}
+    val timestamp = bucketTimestamp(stored.at)
     val serviceBuckets = bucketsOf(buckets, service)
     val bucket = bucketAt(serviceBuckets, timestamp)
     val cappedErrors = errors.take(MaxErrorsPerBucket)
@@ -123,7 +118,7 @@ private[services] object UptimeSync {
 
   /** One `uptimeBuckets` document as read: its service, its bucket's raw time and its cumulative counts. */
   final case class StoredBucket(service: String, at: Long, successes: Int, failures: Int, zeroes: Int, durationSumMs: Long,
-                                durationCount: Int, errors: Seq[String], fallback: Boolean, thin: Boolean)
+                                durationCount: Int, errors: Seq[String], fallback: Boolean = false, thin: Boolean = false)
 
   /** `document` read as a [[StoredBucket]]: None without a service or a bucket time. */
   def storedBucket(document: Document): Option[StoredBucket] =

@@ -95,7 +95,7 @@ object IdentityMeasures {
    *  every measure but the title relation and the placement. Derived from [[listingListing]]
    *  itself, as [[FactMeasures]] is from [[listingFilm]]. */
   lazy val ListingFactMeasures: Set[String] =
-    listingListing(MeasuredListing(""), MeasuredListing(""), sameVenue = false, sharedChainId = IdentityMeasures.SharedChainId.Unshared).keySet -- PlacementMeasures - "title"
+    listingListing(MeasuredListing(""), MeasuredListing(""), Venues.Different, sharedChainId = IdentityMeasures.SharedChainId.Unshared).keySet -- PlacementMeasures - "title"
 
   /** Does this measurement set of `scope` compare at least one fact (a fact measure that is not
    *  missing on either side)? When it does not, the only evidence against the pair is how the two
@@ -309,17 +309,20 @@ object IdentityMeasures {
     Film(l.title, l.originalTitle, l.rawTitle.toSeq, l.statedYear, l.statedRuntime, Some(l.directors).filter(_.exists(_.trim.nonEmpty)),
       None, None)
 
+  /** Whether two listings are the same venue's. */
+  enum Venues { case Same, Different }
+
   /** What two venues' chains publish in a common id namespace: none, the same id, or different ids. */
   enum SharedChainId {
     case Unshared, Same, Different
   }
 
   /**
-   * Two listings: are they one film? `sharedChainId` is whether the two venues' chains published
+   * Two listings: are they one film? `venues`: whether one venue holds both. `sharedChainId` is whether the two venues' chains published
    * an id in a common namespace, and whether it was the same id ([[SharedChainId.Unshared]] when there
    * is no common namespace).
    */
-  def listingListing(a: MeasuredListing, b: MeasuredListing, sameVenue: Boolean, sharedChainId: SharedChainId): Map[String, Measure] =
+  def listingListing(a: MeasuredListing, b: MeasuredListing, venues: Venues, sharedChainId: SharedChainId): Map[String, Measure] =
     Map(
       "title"         -> listingTitleRelation(a, b),
       "originalTitle" -> listingOriginalTitle(a, b),
@@ -328,7 +331,7 @@ object IdentityMeasures {
       "season.delta"  -> absDelta(a.seasonYear, b.seasonYear),
       "director"      -> directorRelation(a.directors, b.directors),
       "runtime.delta" -> YearRuntimeMeasures.listingRuntimeDelta(a, b),
-      "venue"         -> Category(if (sameVenue) "same" else "different"),
+      "venue"         -> Category(venues match { case Venues.Same => "same"; case Venues.Different => "different" }),
       "chainId"       -> (sharedChainId match {
         case SharedChainId.Unshared  => Missing("no-shared-namespace")
         case SharedChainId.Same      => Category("same")

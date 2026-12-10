@@ -57,7 +57,7 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
    *  and title check read, never what rules a film out ([[Agreement.agreed]]). PL "The Taxidermist | Splat!FilmFest" bills no director; its page credits Paulo Nascimento.
    *  Marked as holding its page's facts (`pageFacts`), which are a catalogue's claim where the page is a listings site's
    *  catalogue entry ([[services.identity.SourceReliability.listingsSiteEntry]]: Flicks). */
-  def asStated(listing: Listing): Listing = AgreementEvidence.statedBy(listing, venues.hasDetail(listing), venues.detail(listing))
+  def asStated(listing: Listing): Listing = AgreementEvidence.statedBy(listing, Option.when(venues.hasDetail(listing))(venues.detail(listing)))
 
   /** Is there a TMDB to read at all? A harness without one reads no poster and no candidate. */
   def hasTmdb: Boolean = sources.tmdbLookups.isDefined
@@ -250,9 +250,9 @@ private[agreement] object AgreementEvidence {
   /** One of `listings`, by its key: a receipt reads the detail page of its cluster's own listings alone. */
   def listingIn(listings: Seq[Listing]): ListingKey => Option[Listing] = key => listings.find(_.key == key)
 
-  /** `listing` with what its venue's detail `page` states, where it has one (`hasPage`) and it is known ([[asStated]]). */
-  def statedBy(listing: Listing, hasPage: Boolean, page: => Answer[Option[DetailFacts]]): Listing =
-    if (!hasPage) listing else page.answered.flatten.fold(listing)(listing.withPage)
+  /** `listing` with what its venue's detail `page` states, where it has one and it is known ([[asStated]]). */
+  def statedBy(listing: Listing, page: Option[Answer[Option[DetailFacts]]]): Listing =
+    page.flatMap(_.answered).flatten.fold(listing)(listing.withPage)
 
   /** `inner`'s venue pages alone: TMDB's searches and records unknown, a film's cast and description none to go on —
    *  as the worker's venue lookups answer them (VenueDetailLookups). TMDB is the stage's `tmdb`. */

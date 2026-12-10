@@ -144,7 +144,8 @@ trait ScrapeWiring { self: WorkerWiring =>
   private def fallbackOnEvent(primaryIsPeerListing: Boolean): (FallbackState, FallbackEvent) => Unit =
     (state, event) => {
       val opening = models.Cinema.byDisplayName.get(state.cinema).fold[models.Opening](models.Opening.YearRound)(_.opening)
-      FallbackAlert.messageFor(state, event, opening, primaryIsPeerListing).foreach(fallbackPager(FallbackAlert.kindOf(event)))
+      val message = if (primaryIsPeerListing) FallbackAlert.peerMessageFor(state, event, opening) else FallbackAlert.messageFor(state, event, opening)
+      message.foreach(fallbackPager(FallbackAlert.kindOf(event)))
       uptimeMonitor.tagService(state.cinema, CinemaClientMarkers.tagsFor(clientMarkers.get(state.cinema), sourceUrls.get(state.cinema), Some(state)))
     }
 

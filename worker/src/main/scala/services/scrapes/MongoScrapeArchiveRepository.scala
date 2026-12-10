@@ -168,9 +168,7 @@ class MongoScrapeArchiveRepository(
     val collected = Seq.newBuilder[ContentStampDto]
     val complete  = tools.KeysetScan.scan[ContentStampDto](
       label          = "ScrapeArchiveRepository content-stamp batch",
-      batchSize      = MongoScrapeArchiveRepository.FindAllBatchSize,
-      maxAttempts    = 5,
-      initialBackoff = 2.seconds,
+      paging = tools.MongoReplies.Paging(MongoScrapeArchiveRepository.FindAllBatchSize, 5, 2000),
       keyOf          = _._id,
       fetchPage      = (afterId, limit) => {
         val filter = afterId.fold(Filters.empty())(Filters.gt("_id", _))
@@ -357,9 +355,7 @@ class MongoScrapeArchiveRepository(
   private def keptVenueIds(c: MongoCollection[StoredScrapeDto], keep: Cinema => Boolean)(take: String => Unit): tools.ScanOutcome =
     tools.KeysetScan.scan[org.bson.BsonDocument](
       label          = "ScrapeArchiveRepository id batch",
-      batchSize      = MongoScrapeArchiveRepository.IdBatchSize,
-      maxAttempts    = ScanAttempts,
-      initialBackoff = ScanBackoff,
+      paging = tools.MongoReplies.Paging(MongoScrapeArchiveRepository.IdBatchSize, ScanAttempts, ScanBackoff.toMillis),
       keyOf          = _.getString("_id").getValue,
       fetchPage      = (afterId, limit) => Await.result(
         c.withDocumentClass[org.bson.BsonDocument]().find(afterId.fold(Filters.empty())(Filters.gt("_id", _)))
@@ -374,10 +370,8 @@ class MongoScrapeArchiveRepository(
     tools.KeysetScan.byKeys[StoredScrapeDto](
       label          = "ScrapeArchiveRepository keyset batch",
       keys           = ids,
-      batchSize      = MongoScrapeArchiveRepository.FindAllBatchSize,
+      paging         = tools.MongoReplies.Paging(MongoScrapeArchiveRepository.FindAllBatchSize, ScanAttempts, ScanBackoff.toMillis),
       inFlight       = MongoScrapeArchiveRepository.ScanPagesInFlight,
-      maxAttempts    = ScanAttempts,
-      initialBackoff = ScanBackoff,
       fetchKeys      = page => Await.result(rowsFind(c, page, lean).toFuture(), 60.seconds),
       onIncomplete   = scanIncomplete
     )(consume)

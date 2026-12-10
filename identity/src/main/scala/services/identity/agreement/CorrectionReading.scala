@@ -42,7 +42,7 @@ private[agreement] final class CorrectionReading(evidence: AgreementEvidence, li
   private def againstTake(digested: AgreementEvidence.Cluster, model: Int, records: CorrectionRecords, families: Seq[VoterFamily],
                           reads: mutable.Map[Dependency, Long], asked: mutable.Set[Question]): Option[Correction.Outcome] = {
     val (vetoed, questioned) = new PosterCorrection(records).against(digested, model, reads, asked)
-    val programme = new ProgrammeCorrection(records).listed(digested, model, listedOn.filter(families.contains), questioned, reads, asked)
+    val programme = new ProgrammeCorrection(records).listed(digested, model, listedOn.filter(questioned && families.contains(_)), reads, asked)
     new FamilyCorrection(records).decided(digested, model, families, listedOn, FamilyCorrection.Evidence(vetoed, questioned, programme), reads, asked)
   }
 }

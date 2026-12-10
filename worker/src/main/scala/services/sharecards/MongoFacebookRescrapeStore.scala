@@ -46,11 +46,11 @@ class MongoFacebookRescrapeStore(collection: MongoCollection[Document]) extends 
       case RescrapeTarget.FilmPages(_, filmId) => Updates.setOnInsert("filmId", filmId)
       case RescrapeTarget.Page(url, _)         => Updates.setOnInsert("url", url)
     }
-    await(collection.updateOne(Filters.eq("_id", entry.key), Updates.combine(
+    Option(await(collection.updateOne(Filters.eq("_id", entry.key), Updates.combine(
       Updates.setOnInsert("country", entry.country), kindOf(entry.kind), target,
       Updates.max("notBefore", date(entry.notBefore)), Updates.setOnInsert("enqueuedAt", date(entry.notBefore)),
       Updates.setOnInsert("attempts", 0), Updates.max(AskedAgainAt, date(entry.notBefore))),
-      new UpdateOptions().upsert(true)).toFuture()).getUpsertedId != null
+      new UpdateOptions().upsert(true)).toFuture()).getUpsertedId).isDefined
   }
 
   // A page asked for as previewed is one from then on, whatever it waited as: Facebook fetched it
@@ -82,9 +82,10 @@ class MongoFacebookRescrapeStore(collection: MongoCollection[Document]) extends 
       ()
     }
 
-  def retry(entry: RescrapeEntry, at: Instant, countAttempt: Boolean): Unit = {
+  def retry(entry: RescrapeEntry, at: Instant, refund: services.tasks.AttemptRefund): Unit = {
     val due = Updates.set("notBefore", date(at))
-    await(collection.updateOne(claimed(entry), if (countAttempt) due else Updates.combine(due, Updates.inc("attempts", -1))).toFuture())
+    val put = refund match { case services.tasks.AttemptRefund.Keep => due; case services.tasks.AttemptRefund.Refund => Updates.combine(due, Updates.inc("attempts", -1)) }
+    await(collection.updateOne(claimed(entry), put).toFuture())
     ()
   }
 

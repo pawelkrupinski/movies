@@ -1,7 +1,7 @@
 package tools
 
 
-import scala.concurrent.duration.{Duration, FiniteDuration}
+import scala.concurrent.duration.{Duration, DurationLong}
 import scala.concurrent.{Await, ExecutionContext, Future, blocking}
 import scala.util.{Failure, Success, Try}
 
@@ -47,23 +47,21 @@ object KeysetScan {
   private val pause: Long => Unit = Sleep.BlockingMillis
 
   def scan[A](
-    label:          String,
-    batchSize:      Int,
-    maxAttempts:    Int,
-    initialBackoff: FiniteDuration,
-    keyOf:          A => String,
-    fetchPage:      (Option[String], Int) => Seq[A],
-    onIncomplete:   Throwable => Unit = _ => ()
+    label:        String,
+    paging:       MongoReplies.Paging,
+    keyOf:        A => String,
+    fetchPage:    (Option[String], Int) => Seq[A],
+    onIncomplete: Throwable => Unit = _ => ()
   )(onBatch: Seq[A] => Unit): ScanOutcome = {
     // The page AND where the next one starts are the read: a last row whose key cannot be
     // taken is a scan that cannot continue, so it is incomplete like a failed fetch.
     def read(afterId: Option[String]): Future[(Seq[A], Option[String])] = Future(blocking {
       val batch = RetryWithBackoff(
         label          = label,
-        maxAttempts    = maxAttempts,
-        initialBackoff = initialBackoff,
+        maxAttempts    = paging.attempts,
+        initialBackoff = paging.backoffMillis.millis,
         sleep          = pause
-      )(fetchPage(afterId, batchSize))
+      )(fetchPage(afterId, paging.batchSize))
       (batch, batch.lastOption.map(keyOf))
     })(using ExecutionContext.global)
     // The next page is fetched while this one is consumed: where it starts is known the moment
@@ -74,7 +72,7 @@ object KeysetScan {
     def drain(pending: Future[(Seq[A], Option[String])]): ScanOutcome =
       Try(Await.result(pending, Duration.Inf)) match {
         case Success((batch, nextAfter)) =>
-          val more      = batch.sizeIs == batchSize
+          val more      = batch.sizeIs == paging.batchSize
           val following = if (more) read(nextAfter) else pending
           onBatch(batch)   // outside the Try: a consumer failure is not a read failure
           if (more) drain(following) else ScanOutcome.Complete
@@ -92,7 +90,7 @@ object KeysetScan {
     scanning(_.foreach(rows ++= decode(_))).collected(rows.result())
   }
 
-  /** The rows of `keys`, a `batchSize` page at a time — `inFlight` pages fetched side by side and
+  /** The rows of `keys`, a [[MongoReplies.Paging.batchSize]] page at a time — `inFlight` pages fetched side by side and
    *  handed to `onBatch` in `keys`' order, on the calling thread. For a collection whose pages are
    *  each several round trips and a decode of large documents (a scrape archive row is a venue's
    *  whole listing): read one after another, the US archive's 179 pages were ~6 s of every identity
@@ -100,18 +98,16 @@ object KeysetScan {
    *  [[scan]]'s: incomplete once a page still failed, the batches before it already handed on, and a
    *  failure of `onBatch` propagates. A key whose row is gone by its page's read is simply absent. */
   def byKeys[A](
-    label:          String,
-    keys:           Seq[String],
-    batchSize:      Int,
-    inFlight:       Int,
-    maxAttempts:    Int,
-    initialBackoff: FiniteDuration,
-    fetchKeys:      Seq[String] => Seq[A],
-    onIncomplete:   Throwable => Unit = _ => ()
+    label:        String,
+    keys:         Seq[String],
+    paging:       MongoReplies.Paging,
+    inFlight:     Int,
+    fetchKeys:    Seq[String] => Seq[A],
+    onIncomplete: Throwable => Unit = _ => ()
   )(onBatch: Seq[A] => Unit): ScanOutcome = {
-    val pages = keys.grouped(batchSize).toVector
+    val pages = keys.grouped(paging.batchSize).toVector
     def read(page: Seq[String]): Future[Seq[A]] = Future(blocking {
-      RetryWithBackoff(label = label, maxAttempts = maxAttempts, initialBackoff = initialBackoff, sleep = pause)(fetchKeys(page))
+      RetryWithBackoff(label = label, maxAttempts = paging.attempts, initialBackoff = paging.backoffMillis.millis, sleep = pause)(fetchKeys(page))
     })(using ExecutionContext.global)
     val reading = scala.collection.mutable.Queue.from(pages.take(inFlight).map(read))
     var next     = inFlight

@@ -113,7 +113,7 @@ object IdentityResolveDump {
       val focused = listings.filter(l => f.covers(tokens(l))).map(_.key).toSet
       val trace   = mutable.ListBuffer.empty[String]
       ListingExplanation.of(listings, lookups, c.normalizer, IdentityCalibration.resolver)(focused).foreach(_.render.foreach(trace += _))
-      NodeCandidates.of(listings, lookups, c.normalizer, IdentityCalibration.resolver)(l => focused(l.key)).foreach { node =>
+      NodeCandidates.of(listings, lookups, c.normalizer, services.identity.ResolveInputs(services.identity.vocabulary.PinConstraints.None, IdentityCalibration.resolver, services.identity.vocabulary.TitleDecorations.resolver))(l => focused(l.key)).foreach { node =>
         trace += node.label
         node.banners.foreach(b => trace += s"  $b")
         node.candidates.take(8).foreach(cand => trace += s"  ${cand.render}")

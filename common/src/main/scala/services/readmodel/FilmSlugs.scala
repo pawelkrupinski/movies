@@ -147,7 +147,7 @@ object FilmSlugs {
     // Three passes. First every bare slug's rightful owner among the PLAIN titles claims
     // it, so neither a qualified slug nor a decorated card can displace a film whose own
     // title folds to that exact address.
-    val ownerOf: Map[String, String] = plain.groupBy(_._2).map { case (slug, es) => slug -> es.head._1._id }
+    val ownerOf: Map[String, String] = plain.groupMapReduce(_._2)(_._1._id)((first, _) => first)
     val (owners, rest) = plain.partition { case (m, slug, _) => ownerOf(slug) == m._id }
     owners.foreach { case (m, slug, _) => claim(m, slug) }
 
@@ -161,7 +161,7 @@ object FilmSlugs {
     (rest ++ unplaced).foreach { case (m, slug, _) =>
       val year       = m.releaseYear.map(y => s"$slug-$y")
       val candidates = year.iterator ++ Iterator.from(2).map(n => s"${year.getOrElse(slug)}-$n")
-      claim(m, candidates.find(!taken.contains(_)).get)
+      claim(m, candidates.dropWhile(taken.contains).next())
     }
 
     Assigned(idTo.toMap, slugTo.toMap, cleaned = decorated.nonEmpty)

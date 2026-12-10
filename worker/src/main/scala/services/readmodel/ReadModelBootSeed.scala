@@ -41,7 +41,7 @@ final class ReadModelBootSeed private[readmodel] (
   /** Learn every row of the boot hydrate's complete read. Before the seed the memo has no row to vouch:
    *  learning then would mark each row known with every venue unvouched. */
   private[readmodel] def learnAtBoot(rows: Seq[BootRow]): Unit = projection.exclusively {
-    if (memo.seeded.get) rows.foreach(row => memo.learnFrom(row.id.value, row.lesson))
+    if (memo.seeded.get()) rows.foreach(row => memo.learnFrom(row.id.value, row.lesson))
   }
 
   /** Learn every ready row from a read of the corpus with its showtimes — what [[learnAtBoot]] takes from the
@@ -54,7 +54,7 @@ final class ReadModelBootSeed private[readmodel] (
     val read = projection.scan(models.ShowtimeReading.Included) { row =>
       if (row.readyToProject)
         scala.util.Try(Lesson.of(projection.partition(row))).foreach(lesson =>
-          projection.exclusively(if (memo.seeded.get) memo.learnFrom(row.id.value, lesson)))
+          projection.exclusively(if (memo.seeded.get()) memo.learnFrom(row.id.value, lesson)))
     }
     logger.info(s"read model: learned the corpus's rows from a read of its own (${read.explain}).")
   }

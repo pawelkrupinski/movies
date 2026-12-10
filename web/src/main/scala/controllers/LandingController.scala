@@ -92,15 +92,15 @@ object LandingController {
   def picksCity(request: RequestHeader): Boolean =
     request.getQueryString(PickCityParam).contains(PickCityValue)
 
-  /** Is `country` ONE link to its own site on `deployment`'s landing, rather than
+  /** Is `country` ONE link to its own site on the landing of `home` (none: the front door), rather than
    *  a pane of its places? A country on a domain of its own (Poland, kinowo.net)
-   *  is, on every showtimes.cc page — the front door (`isApex`) and the other
+   *  is, on every showtimes.cc page — the front door and the other
    *  countries' landings. Its places are addressed on that domain only — the
    *  front door 404s them (`modules.FrontDoorRedirectFilter`) — so the brand
    *  domain lists the country, not its cities. Its own landing lists them. */
-  def handsOff(country: Country, deployment: Country, isApex: Boolean): Boolean =
+  def handsOff(country: Country, home: Option[Country]): Boolean =
     country.webOrigin.exists(origin => !DeploymentOrigins.isApexHost(DeploymentOrigins.withoutScheme(origin))) &&
-      (isApex || country != deployment)
+      !home.contains(country)
 
   /** A handed-off country's places as bare points, `lat,lon,slug;…` — what
    *  "nearest city" needs to send a visitor near one straight to THAT city on

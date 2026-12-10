@@ -235,7 +235,7 @@ object SlotKeyed {
    *  server-side, so the showtimes never cross the wire. Same failure contract as
    *  [[distinctFilmIdsChecked]]. */
   def rowIdsChecked[T](c: MongoCollection[T], label: String, warn: String => Unit,
-                       paging: Paging): tools.ReadOutcome[Set[String]] =
+                       paging: tools.MongoReplies.Paging): tools.ReadOutcome[Set[String]] =
     projectedRowsChecked(c, s"$label.rowIds", warn, paging, Projections.include("_id")).map(_.flatMap(idOfDoc).toSet)
 
   /** [[SlotKeyedRows.existingRowIdsChecked]] for a Mongo side collection: `_id $in`, `_id`s only,
@@ -292,12 +292,8 @@ object SlotKeyed {
    *  projected server-side. A row with no `updatedAt` (none is written without one) reads as
    *  the epoch — as old as it gets, since nothing current could have written it. */
   def rowWrittenAtChecked[T](c: MongoCollection[T], label: String, warn: String => Unit,
-                             paging: Paging): tools.ReadOutcome[Map[String, Instant]] =
+                             paging: tools.MongoReplies.Paging): tools.ReadOutcome[Map[String, Instant]] =
     projectedRowsChecked(c, s"$label.rowWrittenAt", warn, paging, Projections.include("_id", "updatedAt")).map(_.flatMap(writtenAtOf).toMap)
-
-  /** How a whole-collection read of a side collection pages — the store's own keyset page
-   *  size and retry budget. */
-  final case class Paging(batchSize: Int, attempts: Int, backoff: FiniteDuration)
 
   private def writtenAtOf(d: Document): Option[(String, Instant)] =
     idOfDoc(d).map(_ -> d.get("updatedAt").collect { case at if at.isDateTime =>
@@ -310,13 +306,11 @@ object SlotKeyed {
    *  unbounded `find()`, the shape that overflowed the async driver's completion chain on
    *  `movies` and then `screenings`. An incomplete scan is a failed read. */
   private def projectedRowsChecked[T](c: MongoCollection[T], label: String, warn: String => Unit,
-                                      paging: Paging, projection: Bson): tools.ReadOutcome[Seq[Document]] = {
+                                      paging: tools.MongoReplies.Paging, projection: Bson): tools.ReadOutcome[Seq[Document]] = {
     val buf = Vector.newBuilder[Document]
     val complete = KeysetScan.scan[Document](
       label          = label,
-      batchSize      = paging.batchSize,
-      maxAttempts    = paging.attempts,
-      initialBackoff = paging.backoff,
+      paging         = paging,
       keyOf          = d => idOfDoc(d).getOrElse(throw new IllegalStateException(s"$label: a row whose _id is not a string")),
       fetchPage      = (afterId, limit) => Await.result(
         c.find[Document](afterId.fold(Filters.empty())(Filters.gt("_id", _))).projection(projection)

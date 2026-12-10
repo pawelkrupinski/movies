@@ -179,10 +179,10 @@ class MovieControllerService(
                          cutoff: StartedShowtimeCut): Option[(LocalDateTime, FilmSchedule)] =
     readModel.movie(filmId).flatMap { resolved =>
       val key   = (city.slug, filmId)
-      val prior = built.getIfPresent(key)
-      if (prior != null && prior.stillHolds(screenings, resolved, asOf, cutoff, readModel.filmSlugs.slugFor(resolved._id)))
-        Some((prior.earliest, prior.schedule))
-      else buildSchedule(city, key, screenings, resolved, asOf, cutoff)
+      Option(built.getIfPresent(key))
+        .filter(_.stillHolds(screenings, resolved, asOf, cutoff, readModel.filmSlugs.slugFor(resolved._id)))
+        .map(prior => (prior.earliest, prior.schedule))
+        .orElse(buildSchedule(city, key, screenings, resolved, asOf, cutoff))
     }
 
   private def buildSchedule(city: City, key: (String, String), screenings: Vector[CityScreening], resolved: ResolvedMovie,
@@ -190,14 +190,16 @@ class MovieControllerService(
     val byDate = MovieControllerService.showingsByDate(screenings, cutoff)
     // A film with no future showing in this city drops out of its list view (its
     // documents stay in the store); one with any is ordered by its earliest.
-    Option.when(byDate.nonEmpty) {
-      val earliest = byDate.head._2.iterator.map(_.showtimes.head.dateTime).min
+    for {
+      (_, firstDay) <- byDate.headOption
+      earliest      <- firstDay.iterator.flatMap(_.showtimes.headOption).map(_.dateTime).minOption
+    } yield {
       val cinemaFilmUrls: Seq[(Cinema, String)] =
         screenings
           .flatMap(sc => MovieControllerService.cinemaByName(sc.cinema).flatMap(c => sc.filmUrl.map(c -> _)))
           .sortBy(_._1.displayName)
       val schedule = filmSchedule(resolved, cinemaFilmUrls, byDate, city, asOf)
-      val upcoming = cutoff.earliest(byDate.iterator.flatMap(_._2).map(run => run.cinema -> run.showtimes.head.dateTime))
+      val upcoming = cutoff.earliest(byDate.iterator.flatMap(_._2).flatMap(run => run.showtimes.headOption.map(run.cinema -> _.dateTime)))
       built.put(key, Built(screenings, resolved, asOf, earliest, upcoming, schedule))
       (earliest, schedule)
     }
@@ -321,7 +323,8 @@ object MovieControllerService {
   }
 
   /** A film's upcoming showtimes in a city, as far as [[servedFilms]] reads them: the earliest, and whether one is on its day. */
-  private final class Upcoming(var earliest: LocalDateTime, var onDay: Boolean)
+  private final class Upcoming { var earliest: LocalDateTime = LocalDateTime.MAX; var onDay: Boolean = false }
+  private val NewUpcoming: java.util.function.Function[String, Upcoming] = _ => new Upcoming
 
   /** Each film's [[Upcoming]] among `screenings`: [[upcomingPerCinema]]'s showtimes (a known venue's, after its cut), folded. */
   private def upcomingByFilm(screenings: Seq[CityScreening], cutoff: StartedShowtimeCut, day: LocalDate): java.util.HashMap[String, Upcoming] = {
@@ -339,12 +342,9 @@ object MovieControllerService {
   }
 
   private def noteUpcoming(byFilm: java.util.HashMap[String, Upcoming], filmId: String, at: LocalDateTime, onDay: Boolean): Unit = {
-    val seen  = byFilm.get(filmId)
-    if (seen == null) byFilm.put(filmId, new Upcoming(at, onDay))
-    else {
-      if (at.isBefore(seen.earliest)) seen.earliest = at
-      seen.onDay = seen.onDay || onDay
-    }
+    val seen = byFilm.computeIfAbsent(filmId, NewUpcoming)
+    if (at.isBefore(seen.earliest)) seen.earliest = at
+    seen.onDay = seen.onDay || onDay
   }
 
   /** One film's upcoming showtimes in this city, by date and then by cinema: dates
@@ -393,8 +393,14 @@ object MovieControllerService {
   private def runBefore(x: (LocalDate, CinemaShowtimes), y: (LocalDate, CinemaShowtimes)): Boolean = {
     val byDate = x._1.compareTo(y._1)
     if (byDate != 0) return byDate < 0
-    val byFirst = x._2.showtimes.head.dateTime.compareTo(y._2.showtimes.head.dateTime)
+    val byFirst = firstOf(x._2).compareTo(firstOf(y._2))
     if (byFirst != 0) byFirst < 0 else x._2.cinema.displayName < y._2.cinema.displayName
+  }
+
+  /** A run's first showtime; a run of none (they are built around one) sorts last. */
+  private def firstOf(run: CinemaShowtimes): LocalDateTime = run.showtimes match {
+    case first :: _ => first.dateTime
+    case other      => other.headOption.fold(LocalDateTime.MAX)(_.dateTime)
   }
 
   /** Consecutive runs of one date gathered into that day's list. */

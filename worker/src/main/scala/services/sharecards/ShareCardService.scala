@@ -70,8 +70,8 @@ class ShareCardService(
     ()
   }
 
-  def onProjected(movie: ResolvedMovie, screened: Boolean): Unit =
-    if (screened) request(inputs(movie))
+  def onProjected(movie: ResolvedMovie): Unit = { request(inputs(movie)); () }
+  def onUnscreened(movie: ResolvedMovie): Unit = ()
 
   /** Ask for the card of `next` — nothing when it is current, a render otherwise. What a projection
    *  and the backfill both call; `askedAt` is when `next` was read (the backfill's sweep, which may
@@ -106,7 +106,7 @@ class ShareCardService(
    *  the rename ([[ShareCardStore.writeAtomically]]), and the render ends superseded, writing nothing. */
   def renderIfLatest(next: ShareCardInputs, reasons: Seq[String], mode: RenderMode = RenderMode.Ordinary,
                      askedAt: Option[Instant] = None): String =
-    if (!superseded(next)) render(next, reasons, mode, askedAt, latestOnly = true)
+    if (!superseded(next)) drawnFor(next, reasons, mode, askedAt, Some(() => superseded(next)))
     else {
       logRender(next, ShareCardMetrics.Outcome.Superseded, reasons, detailsMoved = Nil)
       metrics.render(ShareCardMetrics.Outcome.Superseded, reasons)
@@ -197,15 +197,18 @@ class ShareCardService(
    *  poster — and kept (`base_rebuild`). A posterless card is cheap to draw whole (`full`).
    *
    *  [[RenderMode.FirstCard]] marks the first-publish gate's render: the card then records the film's
-   *  first publication, which every later card of the film carries forward. `latestOnly`: the card is
-   *  not written when a newer ask for the film supersedes `next` by its commit ([[renderIfLatest]]). */
+   *  first publication, which every later card of the film carries forward. */
   def render(next: ShareCardInputs, reasons: Seq[String], mode: RenderMode = RenderMode.Ordinary,
-             askedAt: Option[Instant] = None, latestOnly: Boolean = false): String = {
+             askedAt: Option[Instant] = None): String = drawnFor(next, reasons, mode, askedAt, superseded = None)
+
+  /** [[render]]; with `superseded`, the card is not written when a newer ask for the film supersedes `next` by its
+   *  commit ([[renderIfLatest]]). */
+  private def drawnFor(next: ShareCardInputs, reasons: Seq[String], mode: RenderMode, askedAt: Option[Instant],
+                       superseded: Option[() => Boolean]): String = {
     import ShareCardMetrics.Outcome
     val before       = onDisk(next.filmId)
     val detailsMoved = Option(fingerprints.get(next.filmId)).fold(Seq.empty[String])(next.fingerprint.detailsChangedFrom)
-    val (outcome, card) = drawing.drawn(next, existing(next), askedAt, mode,
-      Option.when(latestOnly)(() => superseded(next)))
+    val (outcome, card) = drawing.drawn(next, existing(next), askedAt, mode, superseded)
     card.foreach { version =>
       fingerprints.put(next.filmId, next.fingerprint)
       // A recent film's card changed beyond its rating badges: its previews show the old picture.

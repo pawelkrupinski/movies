@@ -201,7 +201,8 @@ class ReadModelProjector private[readmodel] (
     val drift   = Option.when(trigger == ProjectTrigger.Content)(new RowDriftLog)
     val now     = clock.millis()
     val publish = variants.flatMap { case (projected, screenings) =>
-      shareCardGate.admit(rowId, projected, screened = screenings.nonEmpty, served = memo.served(projected._id), now).map(_ -> screenings)
+      val admitted = if (screenings.nonEmpty && !memo.served(projected._id)) shareCardGate.admitFirst(rowId, projected, now) else Some(shareCardGate.admit(projected))
+      admitted.map(_ -> screenings)
     }
     val written = publish.map { case (movie, screenings) => cardStore.write(movie, screenings, drift) }.sum
     retireVariantsGone(rowId, publish.map(_._1._id).toSet)
@@ -344,10 +345,10 @@ class ReadModelProjector private[readmodel] (
       projectRow(whole, ProjectTrigger.Heal)
       // Forgotten above, so remembered now only if this projection produced and wrote it.
       val written  = (venue: String) => lastScreenings.holds(venue)
-      val repaired = absentCards.exists(lastMovie.contains) || absentVenues.exists(written)
+      val repaired = absentCards.count(lastMovie.contains) + absentVenues.count(written)
       val phantoms = absentVenues.filterNot(written).toSet
       if (phantoms.nonEmpty) healedClean.update(id.value, (metadataHash, memo.phantomsOf(id.value, metadataHash) ++ phantoms))
-      HealOutcome.of(whole.readyToProject, repaired)
+      HealOutcome.of(whole, repaired)
     }
   }
 }

@@ -108,7 +108,7 @@ final class MoviesChangeCursor(
    *  `reread` closes that window the same way the side cursors' own re-read already
    *  does, at the cost of one extra point read per movies apply.) */
   private def applyMoviesUpsert(filmId: FilmId, ack: () => Unit, arrived: Long): Unit =
-    if (!changeApply.request(filmId, ChangeStreamLiveness.Movies, moviesDemand, ack, debounced = false, arrived)) {
+    if (!changeApply.request(filmId, MovieChangeApply.Delivered(ChangeStreamLiveness.Movies, moviesDemand, ack), debounced = false, arrived)) {
       changeStreamMetrics.recordCoalescedChange(); moviesDemand.applied()
     }
 

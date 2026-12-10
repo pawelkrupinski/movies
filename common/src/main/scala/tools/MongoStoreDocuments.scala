@@ -58,9 +58,7 @@ final class MongoStoreDocuments(collection: MongoCollection[BsonDocument], expir
   private def scanWhere(where: Option[org.bson.conversions.Bson])(each: Seq[BsonDocument] => Unit): ScanOutcome =
     tools.KeysetScan.scan[BsonDocument](
       label          = s"$name scan",
-      batchSize      = ScanPage,
-      maxAttempts    = 3,
-      initialBackoff = 500.millis,
+      paging = MongoReplies.Paging(ScanPage, 3, 500),
       keyOf          = d => KeyCodec.text(d.get("_id")),
       fetchPage      = (after, limit) => {
         val past = after.map(a => Filters.gt("_id", KeyCodec.value(a)))
@@ -166,9 +164,7 @@ object MongoStoreDocuments {
                     pageTimeout: FiniteDuration = ScanPageTimeout)(each: Seq[Document] => Unit): ScanOutcome =
     tools.KeysetScan.scan[Document](
       label          = label,
-      batchSize      = ScanPage,
-      maxAttempts    = 3,
-      initialBackoff = 500.millis,
+      paging = MongoReplies.Paging(ScanPage, 3, 500),
       keyOf          = _.getString("_id"),
       fetchPage      = documentsAfter(collection, pageTimeout)
     )(each)

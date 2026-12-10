@@ -43,7 +43,7 @@ private[identity] final class TitleLinks(normalizer: TitleForms, pins: PinConstr
    *  original title, which they cancel where it is a feed's copy: DE "Der Zorn der Engel" (the copied original "Fallen
    *  Angels") withdrew seven "Fallen Angels by Noël Coward" billings' own match when its denial read it. */
   def titleLinked(node: EvidenceNode, other: EvidenceNode): Boolean =
-    TitleRelation.tier(forms(node), forms(other), titlesBeside(node, _), titlesBeside(other, _), sharedOriginal = false).isDefined
+    TitleRelation.tier(forms(node), forms(other), titlesBeside(node, _), titlesBeside(other, _), TitleRelation.SharedOriginal.Ignored).isDefined
 
   /** Does `n`'s title carry, beside its search form `form`, a delimited segment that is ANOTHER
    *  listing's whole title sharing no word with the form — so that a search form it shares with

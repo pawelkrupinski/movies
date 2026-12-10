@@ -18,16 +18,16 @@ class ShareCardDecisionsSpec extends AnyFlatSpec with Matchers with OptionValues
 
   "A render's plan" should "keep a card that exists, retry the poster of a posterless one only in the retry mode" in {
     import RenderMode.*
-    ShareCardDrawing.plan(Some("v"), Ordinary, posterless = true, noPosterUrls = false) shouldBe ShareCardDrawing.Plan(Nil, (Outcome.Existing, Some("v")))
-    ShareCardDrawing.plan(Some("v"), PosterRetry, posterless = false, noPosterUrls = false).steps shouldBe Nil
-    ShareCardDrawing.plan(Some("v"), PosterRetry, posterless = true, noPosterUrls = false) shouldBe
+    ShareCardDrawing.plan(ShareCardDrawing.Card.Posterless("v"), Ordinary) shouldBe ShareCardDrawing.Plan(Nil, (Outcome.Existing, Some("v")))
+    ShareCardDrawing.plan(ShareCardDrawing.Card.OnPoster("v"), PosterRetry).steps shouldBe Nil
+    ShareCardDrawing.plan(ShareCardDrawing.Card.Posterless("v"), PosterRetry) shouldBe
       ShareCardDrawing.Plan(List(Step.Poster(PosterAttempt.Retry) -> Outcome.Rendered), (Outcome.Existing, Some("v")))
   }
 
   it should "draw a missing card on its poster then without one, or whole when the film lists no poster" in {
-    ShareCardDrawing.plan(None, RenderMode.Ordinary, posterless = false, noPosterUrls = false) shouldBe ShareCardDrawing.Plan(
+    ShareCardDrawing.plan(ShareCardDrawing.Card.Undrawn, RenderMode.Ordinary) shouldBe ShareCardDrawing.Plan(
       List(Step.Poster(PosterAttempt.First) -> Outcome.Rendered, Step.Whole -> Outcome.RenderedNoPoster), (Outcome.Failed, None))
-    ShareCardDrawing.plan(None, RenderMode.FirstCard, posterless = false, noPosterUrls = true) shouldBe
+    ShareCardDrawing.plan(ShareCardDrawing.Card.UndrawnWithoutPoster, RenderMode.FirstCard) shouldBe
       ShareCardDrawing.Plan(List(Step.Whole -> Outcome.Rendered), (Outcome.Failed, None))
   }
 
@@ -70,8 +70,8 @@ class ShareCardDecisionsSpec extends AnyFlatSpec with Matchers with OptionValues
 
   "The backfill's trigger" should "read a prune's mode and a render's film, and ignore other events" in {
     ShareCardBackfill.trigger(TaskFinished(TaskType.PruneShareCards, "t", Map(PruneShareCardsHandler.ModeKey -> PruneShareCardsHandler.Budget))) shouldBe
-      Some(Trigger.Prune(daily = false))
-    ShareCardBackfill.trigger(TaskFinished(TaskType.PruneShareCards, "t", Map.empty)) shouldBe Some(Trigger.Prune(daily = true))
+      Some(Trigger.Prune(PruneMode.Budget))
+    ShareCardBackfill.trigger(TaskFinished(TaskType.PruneShareCards, "t", Map.empty)) shouldBe Some(Trigger.Prune(PruneMode.Daily))
     ShareCardBackfill.trigger(TaskFinished(TaskType.RenderShareCard, "t", Map.empty)) shouldBe None
   }
 

@@ -253,8 +253,6 @@ services.identity.NodeCandidates	services.identity.measures.IdentityMeasures
 services.identity.NodeCandidates	services.identity.measures.Listing
 services.identity.NodeCandidates	services.identity.measures.MeasuredListing
 services.identity.NodeCandidates	services.identity.measures.StageRelays
-services.identity.NodeCandidates	services.identity.vocabulary.PinConstraints
-services.identity.NodeCandidates	services.identity.vocabulary.TitleDecorations
 services.identity.NodeCandidates	services.titles.TitleForms
 services.identity.PopulationMonotonicity	models.ListingKey
 services.identity.PopulationMonotonicity	services.identity.Backer

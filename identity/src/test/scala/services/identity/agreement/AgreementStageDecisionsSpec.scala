@@ -36,16 +36,14 @@ class AgreementStageDecisionsSpec extends AnyFlatSpec with Matchers {
       Vector(StagingEvent.Settled("read", Now))
   }
 
-  "An apply of the same decisions" should "hand the last result back only when nothing since asks to read again" in {
+  "An apply of the same decisions" should "hand the last result back only at the same version" in {
     val model  = ResolverDecision(Seq(FilmTable.listing(KinoMuza, "Klondike").key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)()
     val agreed = model.copy(film = Some(913760))(model.trace)
     val (was, came) = (ModelResolution.of(model), ModelResolution.of(agreed))
-    val quiet  = AgreementStage.Since(reread = false, attempted = false, unread = false)
-    AgreementStage.reused(Some((was, 3L, came)), quiet, 3L, ModelResolution.of(model)).map(_.decisions) shouldBe Some(Seq(agreed))
-    AgreementStage.reused(Some((was, 3L, came)), quiet.copy(unread = true), 3L, was) shouldBe None
-    AgreementStage.reused(Some((was, 3L, came)), quiet, 4L, was) shouldBe None
+    AgreementStage.reused(Some((was, 3L, came)), 3L, ModelResolution.of(model)).map(_.decisions) shouldBe Some(Seq(agreed))
+    AgreementStage.reused(Some((was, 3L, came)), 4L, was) shouldBe None
     val other  = ModelResolution.of(ResolverDecision(Seq(FilmTable.listing(Multikino, "Klondike").key), None, 0.7, ResolverDecision.Basis.BelowThreshold, Nil)())
-    AgreementStage.reused(Some((was, 3L, came)), quiet, 3L, other) shouldBe None
-    AgreementStage.reused(None, quiet, 3L, was) shouldBe None
+    AgreementStage.reused(Some((was, 3L, came)), 3L, other) shouldBe None
+    AgreementStage.reused(None, 3L, was) shouldBe None
   }
 }

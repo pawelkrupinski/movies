@@ -14,13 +14,11 @@ import services.identity.vocabulary.{Answer, Question, VoterFamily}
 private[agreement] final class AgreedTake(venueText: VenueText, identities: Seq[VoterFamily]) {
   import AgreementTakes.taking
 
-  /** What became of the film the families agree on for the cluster `id` (its `listings` digesting to `digest`) on their
-   *  `verdict` ([[taken]]), over what its take's rounds hold (`held`): none to take where they agree on none. What it
-   *  waits on is noted in `finding`. */
-  def agreedTake(decision: ResolverDecision, id: String, digest: Long, listings: Seq[Listing], verdict: StoredVerdict,
-         held: HeldAnswers, finding: mutable.Set[Question], distances: AgreementTakes.Distances): Take[ResolverDecision] =
-    verdict.agreed.fold[Take[ResolverDecision]](Take.Untaken)(taken(decision, _, held, finding, distances,
-      film => venueText.synopsisAgainst(id, digest, listings, film)))
+  /** What became of the film the families agree on for `cluster` on their verdict ([[taken]]), over what its take's rounds
+   *  hold: none to take where they agree on none. What it waits on is noted in its `asking`. */
+  def agreedTake(cluster: AgreementTakes.Unagreed): Take[ResolverDecision] =
+    cluster.verdict.agreed.fold[Take[ResolverDecision]](Take.Untaken)(taken(cluster.decision, _, cluster.held, cluster.asking, cluster.distances,
+      film => venueText.synopsisAgainst(cluster.id, cluster.digest, cluster.listings, film)))
 
   /** Does a listing of the cluster bill a stage work ([[services.identity.measures.ListingShape.stagesAWork]])? Then a screen
    *  adaptation agreed for it yields to the relay its screening days name ([[AgreementTakes.BroadcastTake]]). */

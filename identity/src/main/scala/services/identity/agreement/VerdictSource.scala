@@ -66,7 +66,7 @@ private[agreement] object VerdictSource {
     val venues = Dependency.Via.Venues
     held.hold(listings.map(HasPage(venues, _)))
     held.hold(listings.filter(listing => held(HasPage(venues, listing))).map(Page(venues, _)))
-    listings.map(listing => AgreementEvidence.statedBy(listing, held(HasPage(venues, listing)), held(Page(venues, listing))))
+    listings.map(listing => AgreementEvidence.statedBy(listing, Option.when(held(HasPage(venues, listing)))(held(Page(venues, listing)))))
   }
 
   /** TMDB's own vote on the no-match `decision` ([[HeldLookups.voteOn]]), its record read through TMDB's lookups as `held`

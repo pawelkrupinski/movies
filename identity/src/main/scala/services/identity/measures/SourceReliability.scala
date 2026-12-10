@@ -160,12 +160,17 @@ object SourceReliability {
 
   /** Whose claim a listing's facts are: the feed that linked it (by its id, else its page), else the listings site whose
    *  entry page the facts were read off ([[Listing.pageFacts]]), else its venue. */
-  def factsOf(catalogueIds: Seq[CatalogueId], page: Option[String], pageFacts: Boolean): Source =
-    catalogueIds.iterator.flatMap(byId).nextOption()
-      .orElse(page.flatMap(byPage))
-      .orElse(page.filter(_ => pageFacts).flatMap(entryOf))
+  def factsOf(listing: Listing): Source =
+    feedLinking(listing.catalogueIds, listing.page)
+      .orElse(listing.page.filter(_ => listing.pageFacts).flatMap(entryOf))
       .getOrElse(Venue)
-  def factsOf(listing: Listing): Source = factsOf(listing.catalogueIds, listing.page, listing.pageFacts)
+
+  /** The feed that linked a listing: by its id, else its page. */
+  private def feedLinking(catalogueIds: Seq[CatalogueId], page: Option[String]): Option[Source] =
+    catalogueIds.iterator.flatMap(byId).nextOption().orElse(page.flatMap(byPage))
+
+  /** Whose claim a link alone makes a listing's facts ([[factsOf]] with no page facts read): its feed, else its venue. */
+  def linkedBy(catalogueIds: Seq[CatalogueId], page: Option[String]): Source = feedLinking(catalogueIds, page).getOrElse(Venue)
 
   def trust(listing: Listing, fact: Fact): Trust = factsOf(listing).trust(fact)
 
@@ -175,10 +180,10 @@ object SourceReliability {
     !decides(if (listing.originalTitle.isDefined) listing else listing.copy(pageFacts = true), Fact.OriginalTitle)
   def decides(listing: Listing, fact: Fact): Boolean = trust(listing, fact) == Trust.Decide
 
-  /** Are the facts a feed's claim — its id or its page on the listing — whether or not they were read ([[factsOf]] with no
-   *  page facts): what a listing held as its ids and page alone carries (the review pages' stored listing). */
+  /** Are the facts a feed's claim — its id or its page on the listing — whether or not they were read
+   *  ([[linkedBy]]): what a listing held as its ids and page alone carries (the review pages' stored listing). */
   def feedStated(catalogueIds: Seq[CatalogueId], page: Option[String]): Boolean =
-    factsOf(catalogueIds, page, pageFacts = false) ne Venue
+    linkedBy(catalogueIds, page) ne Venue
 
   /** Does any source but the venue speak for the listing — a feed's id or page, or a listings site's entry as its page,
    *  its facts read off it or not? What the broadcast join requires a confirming year or director to be free of. */

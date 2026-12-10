@@ -116,6 +116,6 @@ private[readmodel] final class CardStore(
   /** Remember a card as written at `hash`, and tell the share-card gate. */
   private def remember(movie: ResolvedMovie, hash: CardHash, screened: Boolean): Unit = {
     lastMovie.update(movie._id, hash)
-    shareCardGate.cardWritten(movie, screened = screened)
+    if (screened) shareCardGate.cardWritten(movie) else shareCardGate.unscreenedCardWritten(movie)
   }
 }

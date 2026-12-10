@@ -40,7 +40,7 @@ private[readmodel] object VenuePlans {
     if (byCard.exists(_._2.sizeIs > 1)) refuse(Why.ProjectorTwoSlots)
     cards.flatMap { card =>
       val before = models.City.forCinema(cinema).map(ReadModelProjection.screeningId(card, _, cinema)).filter(served(card, _))
-      val after  = byCard.get(card).flatMap(slots => ReadModelProjection.venueOf(cinema, slots.head, card))
+      val after  = byCard.get(card).flatMap(_.headOption).flatMap(ReadModelProjection.venueOf(cinema, _, card))
       (before, after) match {
         case (None, None)                                  => None
         case (None, Some(_))                               => refuse(Why.ProjectorVenueAppears)

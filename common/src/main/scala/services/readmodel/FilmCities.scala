@@ -18,7 +18,7 @@ private[readmodel] final class FilmCities {
   // Atomic per film with `rebuild`'s pruning of it, so an add never lands in a set just dropped.
   def add(filmId: String, city: String): Unit = {
     cities.compute(filmId, (_, held) => {
-      val set = if (held == null) ConcurrentHashMap.newKeySet[String]() else held
+      val set = Option(held).getOrElse(ConcurrentHashMap.newKeySet[String]())
       set.add(city)
       set
     })

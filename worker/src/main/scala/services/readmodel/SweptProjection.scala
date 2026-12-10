@@ -11,8 +11,9 @@ enum HealOutcome {
 }
 
 object HealOutcome {
-  def of(ready: Boolean, repaired: Boolean): HealOutcome =
-    if (!ready) NotProjected else if (repaired) Repaired else Unrepaired
+  /** What projecting `row` did for what was absent: `repaired`, how much of it the projection wrote back. */
+  def of(row: StoredMovieRecord, repaired: Int): HealOutcome =
+    if (!row.readyToProject) NotProjected else if (repaired > 0) Repaired else Unrepaired
 }
 
 /** What a sweep ([[ReadModelSweeper]], its [[CorpusSweep]] and their parts) asks of the projector it sweeps: its writer,

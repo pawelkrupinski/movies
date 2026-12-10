@@ -68,13 +68,11 @@ trait AgreementWiring { self: WorkerWiring =>
    *  whose world is its recording, reads every question both (`tools.RecordedCorpus.settled`, FixtureTestWiring). */
   protected def questionAttempted: services.identity.vocabulary.Question => Boolean = identityQuestionMemory.attempted
   protected def questionGivenUp: services.identity.vocabulary.Question => Boolean   = identityQuestionMemory.givenUp
-  /** An agreement stage over this country's answers: the live one ([[agreementStage]]), and the drift check's, which keeps
-   *  nothing, asks nothing and reads every take at once. Both read what was attempted from the one memory
-   *  ([[identityQuestionMemory]]): a cluster settles once every question it waits on was. */
+  /** An agreement stage over this country's answers: the live one ([[agreementStage]]). It reads what was attempted from the
+   *  question memory ([[identityQuestionMemory]]): a cluster settles once every question it waits on was. */
   def newAgreementStage(stored: services.identity.agreement.AgreementVerdicts, stageClock: java.time.Clock,
                         ask: Set[services.identity.vocabulary.Question] => Unit = _ => (),
                         metrics: services.identity.agreement.AgreementStage.Metrics = services.identity.agreement.AgreementStage.Metrics.Silent,
-                        budgets: Boolean = true,
                         askNow: services.identity.agreement.AgreementStage.AskNow = services.identity.agreement.AgreementStage.AskNow.Never,
                         staging: Option[Seq[services.identity.staging.StagingEvent] => Unit] = None,
                         keys: services.identity.agreement.AgreementKeys = new services.identity.agreement.InMemoryAgreementKeys,
@@ -95,7 +93,7 @@ trait AgreementWiring { self: WorkerWiring =>
         attempted = questionAttempted, givenUp = questionGivenUp, attemptsMarked = Some(() => identityQuestionMemory.marks), keys = keys),
       services.identity.agreement.AgreementStageComposition.Effects(ask = ask, metrics = metrics, askNow = askNow, staging = staging,
         pressed = () => tools.HeapPressure.pressed()),
-      overrides = if (budgets) Set.empty else Set(services.identity.agreement.AgreementStageComposition.Override.Unbudgeted))
+      overrides = Set.empty)
 
   // No drift check runs on the worker: the one it had (deleted) resolved everything whole beside the model's own state, filled
   // worker-us's tenured gen and OOM-killed it at its first nightly check two nights running (2026-10-23/24, 525 -> 768 of

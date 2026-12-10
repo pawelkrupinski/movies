@@ -52,7 +52,7 @@ class SecondFeedFactsSpec extends AnyFlatSpec with Matchers with LoneElement {
   // decide one alone — as on a venue kinoheld serves as primary. Without the page they would read as the venue's own.
   it should "carry kinoheld's page with them, so the facts stay kinoheld's claim" in {
     val apples = row(borken, "Bad Apples FK")
-    (SourceReliability.factsOf(Nil, apples.filmUrl, pageFacts = false) eq SourceReliability.Kinoheld) shouldBe true
+    (SourceReliability.linkedBy(Nil, apples.filmUrl) eq SourceReliability.Kinoheld) shouldBe true
     SourceReliability.Kinoheld.decides(SourceReliability.Fact.Year) shouldBe false
   }
 

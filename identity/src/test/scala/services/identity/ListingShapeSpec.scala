@@ -227,7 +227,7 @@ class ListingShapeSpec extends AnyFlatSpec with Matchers {
       "Rocky the Musical", "Andrew Lloyd Webber's Starlight Express (PG)").foreach(title => withClue(title)(stages(title) shouldBe true))
     // a piece of a title naming its season, as the season production's searches read it (DE Cineplex Lörrach's "MET Opera
     // 2024/25: Jacques Offenbach LES CONTES D´HOFFMANN"): its composer before the work
-    StageRelays.stageWorksBilled(Seq("Jacques Offenbach LES CONTES D´HOFFMANN"), seasonNamed = true) should not be empty
+    StageRelays.stageWorksBilledInSeason(Seq("Jacques Offenbach LES CONTES D´HOFFMANN")) should not be empty
   }
 
   "a relay" should "be told by its stage work, its house or season, or a concert film's venue" in {
@@ -243,10 +243,9 @@ class ListingShapeSpec extends AnyFlatSpec with Matchers {
     ListingShape.billsAHouse(listing(KinoMuza, "Tosca (ROH)")) shouldBe true
     ListingShape.billsAHouse(listing(KinoMuza, "Carmen (RB+O 2026/27)")) shouldBe true
     // one reading of a silent billing against a sound-era film, for the model's node and the agreement's listing
-    ListingShape.silentBillingDenies(Some(2024), billedSilent = true) shouldBe true
-    ListingShape.silentBillingDenies(Some(ListingShape.SilentEraEnd), billedSilent = true) shouldBe false
-    ListingShape.silentBillingDenies(None, billedSilent = true) shouldBe false
-    ListingShape.silentBillingDenies(Some(2024), billedSilent = false) shouldBe false
+    ListingShape.silentBillingDenies(Some(2024)) shouldBe true
+    ListingShape.silentBillingDenies(Some(ListingShape.SilentEraEnd)) shouldBe false
+    ListingShape.silentBillingDenies(None) shouldBe false
     // a span of years far from its screenings is the title's text, no season: DE "Warschau 1944/45" read as a relay
     val october = ScreeningDays.of(Seq(java.time.LocalDate.of(2026, 10, 20)))
     val warsaw  = listing(KinoMuza, "Warschau 1944/45").copy(screenings = october)

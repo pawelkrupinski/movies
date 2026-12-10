@@ -98,7 +98,8 @@ private[identity] final class EvidenceWeights(val calibration: IdentityCalibrati
   /** The measures `record`'s film leaves unanswered: a credit or a running time it does not state. */
   private def unansweredBy(record: Scored): Set[String] =
     // By key, not by entry: no tuple per measure per rival compared (worker-pl's identity model, JFR 2026-10-05).
-    record.measures.keysIterator.filter(name => record.measures.getOrElse(name, null) == IdentityMeasures.MissingFilm).toSet
+    record.measures.keysIterator.filter(name =>
+      record.measures.getOrElse(name, throw new NoSuchElementException("a measure under one of its map's own keys")) == IdentityMeasures.MissingFilm).toSet
 
   /** `scored`'s published [[facts]] on the measures `record`'s film answers — what may tell a
    *  record the title names less closely apart from `record`, without counting what `record` merely

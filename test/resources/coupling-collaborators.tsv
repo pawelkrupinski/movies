@@ -2430,6 +2430,7 @@ services.sharecards.PosterLoadResult	data
 services.sharecards.PosterPipeline	data
 services.sharecards.PosterRendition	collaborator
 services.sharecards.PosterShrinker	collaborator
+services.sharecards.PruneMode	data
 services.sharecards.PruneShareCardsHandler	collaborator
 services.sharecards.ReleaseShareCardHoldHandler	collaborator
 services.sharecards.RememberedFailurePosterDownload	collaborator

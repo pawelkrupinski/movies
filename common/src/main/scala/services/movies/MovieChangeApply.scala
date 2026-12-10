@@ -131,19 +131,18 @@ final class MovieChangeApply(
   // burst arriving together are one re-read too, not two.
   private val pending = new java.util.concurrent.ConcurrentHashMap[FilmId, Pending]()
 
-  /** Ride `filmId`'s pending re-read with `ack`, opening one if none is pending; the new one when
+  /** Ride `filmId`'s pending re-read with `event`'s acknowledgement, opening one if none is pending; the new one when
    *  this event opened it (its caller schedules it), else None. A `debounced` event pushes a re-read
    *  the debounce still holds to `quiet` after it — never past `cap` after it opened. Only the side
    *  cursors' events are: they come in a film's bursts, while a `movies` write is one enrichment
    *  landing, which opens a re-read due at once (and rides a held one without moving it). */
-  private def ride(filmId: FilmId, cursor: String, demand: ChangeStreamDemand, ack: () => Unit,
-                   debounced: Boolean, venue: Option[models.Cinema], now: Long): Option[Pending] = {
+  private def ride(filmId: FilmId, event: MovieChangeApply.Delivered, debounced: Boolean, venue: Option[models.Cinema], now: Long): Option[Pending] = {
     // The map's `compute` only DECIDES and attaches the rider (atomic against `queue`'s remove and `barrier`: a rider
     // always lands before the entry is taken, so its ack is drained); every effect — the liveness open — follows it.
-    val fresh = new Pending(now, cursor, demand, holdOf(cursor))
+    val fresh = new Pending(now, event.cursor, event.demand, holdOf(event.cursor))
     val entry = pending.compute(filmId, (_, existing) => {
       val target = Option(existing).getOrElse(fresh)
-      target.rideWith(ack, venue, debounce.filter(_ => debounced), now)
+      target.rideWith(event.ack, venue, debounce.filter(_ => debounced), now)
       target
     })
     val opened = Option.when(entry eq fresh)(fresh)
@@ -151,15 +150,13 @@ final class MovieChangeApply(
     opened
   }
 
-  /** Re-read `filmId` for an event `cursor` delivered, acknowledged by `ack` once the film is
-   *  applied: true when the event opened the film's re-read (and it is scheduled), false when it
+  /** Re-read `filmId` for an `event` its cursor delivered, acknowledged once the film is applied: true when the event opened the film's re-read (and it is scheduled), false when it
    *  rode one already pending — whose caller still owes its cursor's demand the event's
    *  `applied()`, since a rider never reaches that re-read's `finally`. See [[ride]]. `now` is the event's arrival
    *  (epoch millis), the one clock read its cursor made ([[tools.ChangeStreamLiveness.delivered]]), for the ride and the
    *  schedule alike. */
-  private[movies] def request(filmId: FilmId, cursor: String, demand: ChangeStreamDemand, ack: () => Unit,
-                              debounced: Boolean, now: Long, venue: Option[models.Cinema] = None): Boolean = {
-    val opened = ride(filmId, cursor, demand, ack, debounced, venue, now)
+  private[movies] def request(filmId: FilmId, event: MovieChangeApply.Delivered, debounced: Boolean, now: Long, venue: Option[models.Cinema] = None): Boolean = {
+    val opened = ride(filmId, event, debounced, venue, now)
     opened.foreach(schedule(filmId, _, now))
     opened.isDefined
   }
@@ -371,6 +368,9 @@ final class MovieChangeApply(
 }
 
 object MovieChangeApply {
+  /** One event as its `cursor` delivered it: the cursor's demand window, and what acknowledges the event. */
+  private[movies] final case class Delivered(cursor: String, demand: ChangeStreamDemand, ack: () => Unit)
+
   /** What the events riding one pending re-read left: when it is due, and the venues they changed (None: the whole film). */
   private[movies] final case class Riding(dueAt: Long, venues: Option[Set[models.Cinema]])
 

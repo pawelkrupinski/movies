@@ -104,14 +104,14 @@ object FamilyIndexCompletenessSpec {
     val recorded = scripts.IdentityDrift.memo(reads)
     val inputs   = ResolveInputs.Unpinned
     val all      = run.listings
-    def corpus(listings: Seq[Listing], lookups: IdentityLookups, values: Boolean = false, at: java.time.Instant = run.slice.recordedAt,
+    def corpus(listings: Seq[Listing], lookups: IdentityLookups, kept: FamilyIndex.Kept = FamilyIndex.Kept.Digests, at: java.time.Instant = run.slice.recordedAt,
                reads: scripts.IdentitySlice.Reads = reads): Corpus = {
-      val built = FamilyIndex.build(listings, lookups, reads.normalizer, inputs, values = values)
+      val built = FamilyIndex.build(listings, lookups, reads.normalizer, inputs, kept = kept)
       def settled(members: Seq[Listing]) = FamilyFinalReads.settle(reads, members, built.whole, lookups, at)
       Corpus(listings, lookups, built, settled(listings), built.index.entries.map(e => settled(listings.filter(l => e.members.contains(l.key)))))
     }
     def nowOf(c: Corpus) = FamilyIndex.now(c.listings, c.lookups, reads.normalizer, inputs, c.built)
-    val full     = corpus(all, recorded, values = true)
+    val full     = corpus(all, recorded, kept = FamilyIndex.Kept.Values)
     // the family replayed ALONE from its recorded reads -- no corpus, no lookups beyond them -- takes what the corpus took
     val alone    = full.built.index.entries.zip(full.built.recorded).flatMap { case (entry, kept) =>
       Try(FamilyIndex.replayAlone(kept, reads.normalizer, inputs)).fold(e => Seq(s"${entry.name}: $e"),

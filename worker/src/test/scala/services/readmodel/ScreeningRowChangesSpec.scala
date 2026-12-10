@@ -43,18 +43,18 @@ class ScreeningRowChangesSpec extends AnyFlatSpec with Matchers {
   "A venue-only apply" should "keep a venue whose input is the remembered one and write nothing" in {
     val v     = venue("https://a", 14)
     val known = WrittenScreening(1, Some(v.inputHash))
-    val applied = ScreeningRowWrites.venuesApplied(_ => known, Seq(v))
+    val applied = ScreeningRowWrites.venuesApplied(_ => Some(known), Seq(v))
     applied.updated shouldBe Seq(v._id -> known)
     applied.upserts shouldBe Nil
   }
 
   it should "rebuild a venue whose input moved, writing it only when its output differs" in {
     val v       = venue("https://a", 14)
-    val written = ScreeningRowWrites.venuesApplied(_ => WrittenScreening(1, Some(0)), Seq(v))
+    val written = ScreeningRowWrites.venuesApplied(_ => Some(WrittenScreening(1, Some(0))), Seq(v))
     written.upserts shouldBe Seq(v.screening)
     written.updated shouldBe Seq(v._id -> WrittenScreening(v.screening.##, Some(v.inputHash)))
 
-    val unchanged = ScreeningRowWrites.venuesApplied(_ => WrittenScreening(v.screening.##, Some(0)), Seq(v))
+    val unchanged = ScreeningRowWrites.venuesApplied(_ => Some(WrittenScreening(v.screening.##, Some(0))), Seq(v))
     unchanged.upserts shouldBe Nil
     unchanged.updated shouldBe Seq(v._id -> WrittenScreening(v.screening.##, Some(v.inputHash)))
   }

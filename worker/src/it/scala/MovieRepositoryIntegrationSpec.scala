@@ -1840,7 +1840,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val db     = specDb
     val writer = MongoMovieStores.screenings(db)
     // batchSize 2 forces several page boundaries over the 5 seeded slots.
-    val paged  = new MongoScreeningsRepository(Some(db), findAllBatchSize = 2, stopwatch = _root_.tools.Stopwatch.System)
+    val paged  = new MongoScreeningsRepository(Some(db), paging = _root_.tools.MongoReplies.Paging(2), stopwatch = _root_.tools.Stopwatch.System)
     val filmA = FilmId(StoredMovieRecord.keyFor("__integration-test-scr-page-A__", Some(1908), titleNormalizer))
     val filmB = FilmId(StoredMovieRecord.keyFor("__integration-test-scr-page-B__", Some(1908), titleNormalizer))
     val st    = Seq(Showtime(java.time.LocalDateTime.of(2026, 6, 1, 18, 0), Some("https://book/p")))

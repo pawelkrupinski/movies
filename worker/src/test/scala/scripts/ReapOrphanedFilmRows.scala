@@ -66,9 +66,7 @@ object ReapOrphanedFilmRows {
       var liveCount = 0
       val complete  = KeysetScan.scan[StoredMovieDto](
         label          = "ReapOrphanedFilmRows corpus batch",
-        batchSize      = 200,
-        maxAttempts    = 4,
-        initialBackoff = 500.millis,
+        paging = tools.MongoReplies.Paging(200, 4, 500),
         keyOf          = _._id,
         fetchPage      = (afterId, limit) => Await.result(
           movies.find(afterId.fold(Filters.empty())(Filters.gt("_id", _)))

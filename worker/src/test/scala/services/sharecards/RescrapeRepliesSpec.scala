@@ -19,16 +19,16 @@ class RescrapeRepliesSpec extends AnyFlatSpec with Matchers {
   "A rate limit or an outage" should "hold the fleet's quota and put the page back without spending an attempt" in {
     val limited = RescrapeReplies.handling(page(1), FacebookScrape.RateLimited("#4"), now)
     limited.holdUntil shouldBe Some(now.plusMillis(RescrapePacing.RateLimitHold.toMillis))
-    limited.retryAt shouldBe limited.holdUntil.map(_ -> false)
+    limited.retryAt shouldBe limited.holdUntil.map(_ -> services.tasks.AttemptRefund.Refund)
     limited.outcome shouldBe ShareCardMetrics.RescrapeOutcome.RateLimited
     val down = RescrapeReplies.handling(page(1), FacebookScrape.Unavailable("503"), now)
     down.holdUntil shouldBe Some(now.plusMillis(RescrapePacing.UnavailableHold.toMillis))
-    down.retryAt shouldBe down.holdUntil.map(_ -> false)
+    down.retryAt shouldBe down.holdUntil.map(_ -> services.tasks.AttemptRefund.Refund)
   }
 
   "A refusal" should "retry that page alone on its backoff, and drop it past its attempts" in {
     RescrapeReplies.handling(page(2), FacebookScrape.Refused("bad url"), now).retryAt shouldBe
-      Some(now.plusMillis(RescrapePacing.backoff(2).toMillis) -> true)
+      Some(now.plusMillis(RescrapePacing.backoff(2).toMillis) -> services.tasks.AttemptRefund.Keep)
     val dropped = RescrapeReplies.handling(page(RescrapePacing.MaxAttempts), FacebookScrape.Refused("bad url"), now)
     (dropped.retryAt, dropped.holdUntil) shouldBe (None, None)
     dropped.warning.exists(_.contains("dropped")) shouldBe true

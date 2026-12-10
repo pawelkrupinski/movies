@@ -177,7 +177,7 @@ final class AgreementStage private[agreement] (
     val reread = republished.fold { pipeline.forgetAllRead(); true }(pipeline.forgetRead(resolution, _))
     val waited = questions.attemptedSince(pipeline.tried)
     if (waited) uncheckAttempted()
-    AgreementStage.reused(last, AgreementStage.Since(reread, waited, unread.get()), version, resolution).getOrElse {
+    AgreementStage.reused(AgreementStage.standing(last, reread, waited, unread.get()), version, resolution).getOrElse {
       val came = applied(resolution, listingOf, version, now.toEpochMilli)
       last = Some((resolution, version, came))
       came
@@ -295,18 +295,15 @@ object AgreementStage {
     def of(loadedAt: Option[?]): Apply = if (loadedAt.isEmpty) First else Later
   }
 
-  /** What asks an apply to read again since the last one, though the model hand over the same decisions: a re-read
-   *  (`reread`: listings published again, or a caller that cannot tell), an attempt marked (`attempted`), a take the last
-   *  apply's budget left unread (`unread`). */
-  private[agreement] final case class Since(reread: Boolean, attempted: Boolean, unread: Boolean) {
-    def nothing: Boolean = !reread && !attempted && !unread
-  }
+  /** The `last` apply, when nothing since asks to read again though the model hand over the same decisions: listings
+   *  published again (or a caller that cannot tell), an attempt marked, or a take the last apply's budget left unread. */
+  private def standing[A](last: Option[A], reread: Boolean, attempted: Boolean, unread: Boolean): Option[A] =
+    last.filterNot(_ => reread || attempted || unread)
 
-  /** The `last` apply's result handed back for `resolution` at `version`: when nothing since asks to read again, it was
-   *  at `version`, and the model handed over the same decisions, object for object ([[sameDecisions]]). */
-  private[agreement] def reused(last: Option[(Resolution, Long, Resolution)], since: Since, version: Long,
+  /** The `last` apply's result handed back for `resolution` at `version`: it was at `version`, and the model handed over the same decisions, object for object ([[sameDecisions]]). */
+  private[agreement] def reused(last: Option[(Resolution, Long, Resolution)], version: Long,
                                 resolution: Resolution): Option[Resolution] =
-    last.collect { case (was, at, came) if since.nothing && at == version && sameDecisions(was, resolution) =>
+    last.collect { case (was, at, came) if at == version && sameDecisions(was, resolution) =>
       resolution.copy(decisions = came.decisions) }
 
   /** The same decisions, object for object: the model hands each unchanged decision over as the same object. */

@@ -187,17 +187,17 @@ object WebediaShowtimesPage {
     // the market's own subtitled token is the one its "subtitles" filter reads.
     val other   = subtitles.exists(!_.endsWith("english"))
     (english, other) match {
-      case (true, true)   => List(market.subtitledToken, market.englishSubtitledToken)
-      case (true, false)  => List(market.englishSubtitledToken)
-      case (false, true)  => List(market.subtitledToken)
-      case (false, false) => List(market.originalVersionToken)
+      case (true, true)   => List(market.versions.subtitled, market.versions.englishSubtitled)
+      case (true, false)  => List(market.versions.englishSubtitled)
+      case (false, true)  => List(market.versions.subtitled)
+      case (false, false) => List(market.versions.original)
     }
   }
 
   private def dubbedToken(tags: Seq[String], market: WebediaMarket): String =
-    market.dubbedLanguageTokens.collectFirst {
+    market.versions.dubbedInto.collectFirst {
       case (language, token) if tags.exists(_.contains(s"localization.language.$language")) => token
-    }.getOrElse(market.dubbedToken)
+    }.getOrElse(market.versions.dubbed)
 
   private def parseLocalDateTime(s: String): Option[LocalDateTime] =
     TimeValue.of(LocalDateTime.parse(s.trim))

@@ -27,6 +27,9 @@ object RenderShareCardHandler {
   }
 }
 
+/** What a `PruneShareCards` pass does: the full daily prune, or the budget alone. */
+enum PruneMode { case Daily, Budget }
+
 /** `PruneShareCards`: the daily prune, or (`mode=budget`) the budget alone. */
 class PruneShareCardsHandler(janitor: ShareCardJanitor) extends TaskHandler {
   val taskType: TaskType = TaskType.PruneShareCards

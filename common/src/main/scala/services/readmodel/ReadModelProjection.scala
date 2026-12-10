@@ -172,8 +172,7 @@ object ReadModelProjection {
       else City.forCinema(cinema).map(city => (screeningId(fid, city, cinema), city, cinema, slot))
     }
       .groupBy(_._1).toSeq
-      .map { case (id, entries) =>
-        val (_, city, cinema, _) = entries.head
+      .collect { case (id, entries @ Seq((_, city, cinema, _), _*)) =>
         new VenueScreening(id, fid, city, cinema, entries.map(_._4))
       }
       .sortBy(_._id)
@@ -365,7 +364,7 @@ object ReadModelProjection {
       shown.filter(_.filmId == id) match {
         case Seq(one) => one
         case several  =>
-          val sources = several.map(_.sources).reduce(_ ++ _)
+          val sources = several.flatMap(_.sources).toSet
           val scoped  = stored.record.scopedToSources(sources)
           Variant(sources, scoped, scoped.displayTitle(stored.title, normalizer), id)
       }

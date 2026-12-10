@@ -22,6 +22,8 @@ import tools.Eventually.eventually
  * both reads see exactly the rows seeded here, so a single read is the assertion.
  */
 class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.IntegrationMongoSuite with ScratchDirectories {
+  private def pagedByTwo(db: org.mongodb.scala.MongoDatabase) = new MongoReadModelRepository(Some(db), paging = _root_.tools.MongoReplies.Paging(2), stopwatch = _root_.tools.Stopwatch.System)
+
 
   private val isolated = tools.IsolatedMongoDatabase.open(mongoTarget, "readmodel-repository")
   private val db       = isolated.database
@@ -114,7 +116,7 @@ class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with 
   "findAllScreeningRefs" should "hand every row of a film the one filmId string" in {
     tools.IsolatedMongoDatabase.withDatabase(mongoTarget, "rm-refs-shared") { db =>
       import models.CityScreening
-      val rm = new MongoReadModelRepository(Some(db), findAllBatchSize = 2, stopwatch = _root_.tools.Stopwatch.System)
+      val rm = pagedByTwo(db)
       Seq("a", "b", "c", "d", "e").foreach(v => rm.upsertScreening(CityScreening(_id = s"__it-rm-shared__|poznan|$v", filmId = "__it-rm-shared__",
         city = "poznan", cinema = v, filmUrl = None, showtimes = Nil)))
       val refs = rm.findAllScreeningRefsChecked().required.filter(_.filmId == "__it-rm-shared__")
@@ -174,7 +176,7 @@ class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with 
 
   "findAllScreenings" should "page across batch boundaries, returning every written screening exactly once in _id order" in {
     import models.CityScreening
-    val paged = new MongoReadModelRepository(Some(db), findAllBatchSize = 2, stopwatch = _root_.tools.Stopwatch.System)
+    val paged = pagedByTwo(db)
     val ids   = (0 until 5).map(i => s"__it-rm-page-${i}__")
     val docs  = ids.map(id => CityScreening(_id = id, filmId = "__it-rm-page-film__",
       city = "poznan", cinema = "Cinema", filmUrl = None, showtimes = Nil))
@@ -193,7 +195,7 @@ class ReadModelRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with 
   // the same `pagedIds` helper, so this covers both.
   "findAllScreeningRefs" should "page across batch boundaries, returning every ref exactly once" in {
     import models.CityScreening
-    val paged = new MongoReadModelRepository(Some(db), findAllBatchSize = 2, stopwatch = _root_.tools.Stopwatch.System)
+    val paged = pagedByTwo(db)
     val ids   = (0 until 5).map(i => s"__it-rm-ref-${i}__")
     val docs  = ids.map(id => CityScreening(_id = id, filmId = "__it-rm-ref-film__",
       city = "poznan", cinema = "Cinema", filmUrl = None, showtimes = Nil))

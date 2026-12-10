@@ -41,15 +41,15 @@ class ShareCardJanitor(
   // (whichever pass finds it) once the city is not.
   cities:      Set[String] = Set.empty
 ) extends Logging {
-  def prune(): ShareCardJanitor.Report         = run(daily = true)
-  def enforceBudget(): ShareCardJanitor.Report = run(daily = false)
+  def prune(): ShareCardJanitor.Report         = run(PruneMode.Daily)
+  def enforceBudget(): ShareCardJanitor.Report = run(PruneMode.Budget)
 
-  private def run(daily: Boolean): ShareCardJanitor.Report = {
-    val live = liveCards.read(daily)
+  private def run(mode: PruneMode): ShareCardJanitor.Report = {
+    val live = liveCards.read(mode)
     val pass = new ShareCardPrunePass(store, metrics, store.list(), clock.instant().minusMillis(grace.toMillis), live.tokens, cities)
     pass.deleteAbandonedTemps()
     pass.deleteRetiredCities()
-    if (daily && live.complete) {
+    if (mode == PruneMode.Daily && live.complete) {
       pass.deleteRetired()
       // A film off the screens whose document still points at a card just retired: re-project it,
       // so it points at nothing rather than at a missing file.
@@ -58,11 +58,11 @@ class ShareCardJanitor(
     val currentBytes = pass.currentBytesByKind
     // What happens AT the limit: what the eviction could not bring under the budget is referenced,
     // so the directory takes no NEW file until a pass finds it back under ([[ShareCardRoom]]).
-    if (live.complete) store.room.measured(overBudget = pass.evictOver(budget.bytes) > budget.bytes)
+    if (live.complete) store.room.measured(pass.evictOver(budget.bytes), budget)
     val kept = pass.kept
     record(kept, currentBytes)
     val report = ShareCardJanitor.Report(pass.deletions, kept.iterator.map(_.bytes).sum, currentBytes.values.sum, live.complete)
-    logReport(report, daily)
+    logReport(report, mode)
     report
   }
 
@@ -82,13 +82,13 @@ class ShareCardJanitor(
       budgetBytes   = budget.bytes)
   }
 
-  private def logReport(report: ShareCardJanitor.Report, daily: Boolean): Unit = {
+  private def logReport(report: ShareCardJanitor.Report, mode: PruneMode): Unit = {
     if (report.currentBytes > budget.bytes)
       logger.error(s"share cards: the ${report.currentBytes} bytes of CURRENT cards, bases and posters alone exceed the " +
         s"${budget.bytes}-byte budget — nothing more can be pruned, and no new file is written; raise KINOWO_SHARE_CARD_BUDGET_MB.")
     if (!report.complete) logger.warn("share cards: web_movies/web_screenings read incomplete — pruned abandoned temp files only.")
-    if (daily || report.deleted.nonEmpty)
-      logger.info(s"share cards ${if (daily) "prune" else "budget"}: deleted ${report.deleted.toSeq.sorted.map { case (r, n) => s"$r=$n" }.mkString(", ")}; " +
+    if (mode == PruneMode.Daily || report.deleted.nonEmpty)
+      logger.info(s"share cards ${mode match { case PruneMode.Daily => "prune"; case PruneMode.Budget => "budget" }}: deleted ${report.deleted.toSeq.sorted.map { case (r, n) => s"$r=$n" }.mkString(", ")}; " +
         s"${report.bytes} bytes on disk (${report.currentBytes} current) of ${budget.bytes} budget.")
   }
 }

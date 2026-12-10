@@ -74,7 +74,7 @@ class FallbackAlertSpec extends AnyFlatSpec with Matchers with OptionValues {
     val empty   = SourceFallbackScraper.EmptyReason
     val enter   = event(FallbackEvent.Enter, reason = empty)
     val probe24 = event(FallbackEvent.ProbeFailed, 24, empty)
-    def peer(history: FallbackEvent*) = FallbackAlert.messageFor(stateWith(history*), history.head, Opening.YearRound, primaryIsPeerListing = true)
+    def peer(history: FallbackEvent*) = FallbackAlert.peerMessageFor(stateWith(history*), history.head, Opening.YearRound)
     peer(probe24, enter) shouldBe None
     peer(event(FallbackEvent.Recovered, 30), probe24, enter) shouldBe None
     // The same spell at a venue whose primary is its own site still pages, and so does its recovery.
@@ -85,7 +85,7 @@ class FallbackAlertSpec extends AnyFlatSpec with Matchers with OptionValues {
   it should "still page an aggregator primary whose page has gone, and that spell's recovery" in {
     // A 404 is a retired upstream id: the primary needs re-pointing, whatever the fallback serves.
     val probe24 = event(FallbackEvent.ProbeFailed, 24, "HttpStatusException: HTTP 404")
-    def peer(history: FallbackEvent*) = FallbackAlert.messageFor(stateWith(history*), history.head, Opening.YearRound, primaryIsPeerListing = true)
+    def peer(history: FallbackEvent*) = FallbackAlert.peerMessageFor(stateWith(history*), history.head, Opening.YearRound)
     val enterEmpty = event(FallbackEvent.Enter, reason = SourceFallbackScraper.EmptyReason)
     peer(probe24, enterEmpty).value should include ("HTTP 404")
     peer(event(FallbackEvent.Recovered, 30), probe24, enterEmpty).value should include ("recovered")

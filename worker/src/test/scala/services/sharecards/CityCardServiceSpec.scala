@@ -103,7 +103,7 @@ class CityCardServiceSpec extends AnyFlatSpec with Matchers with ScratchDirector
     clock.advance(FirstWait.plusMinutes(1)); service.enqueueDue().added shouldBe 0
     clock.advance(FirstWait); service.enqueueDue().added shouldBe all
     // Room again: the renders draw, and a city with its card is due only at its weekly phase.
-    store.room.measured(overBudget = false)
+    store.room.measured(1, settings.ShareCardStorageBudget(1))
     drain(queue).foreach(handler.handle)
     Country.Poland.cities.filterNot(city => Files.exists(store.cityCardPath(city))) shouldBe empty
     clock.advance(MaxWait); service.enqueueDue().added should be < all
@@ -200,7 +200,7 @@ object CityCardServiceSpec {
     val store     = {
       val dir = TempDirectories.create("share-cards-")
       val room = if (roomFull) new ShareCardRoom(0L, () => Long.MaxValue, metrics.refused) else ShareCardRoom.Unlimited
-      room.measured(overBudget = true)
+      room.measured(2, settings.ShareCardStorageBudget(1))
       val s = new ShareCardStore(dir, room)
       assert(s.usable); s
     }

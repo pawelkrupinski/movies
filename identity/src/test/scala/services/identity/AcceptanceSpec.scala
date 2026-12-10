@@ -241,7 +241,7 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
       "The Met: Macbeth 26"                    -> macbeth, // The Beehive Honiton
       "Met Opera in Association with RBO: Macbeth (12A)" -> macbeth) // Theatr Mwldan Cardigan
     billed.filterNot { case (title, record) =>
-      StageRelays.stageWorksBilled(Seq(title), seasonNamed = false).nonEmpty &&
+      StageRelays.stageWorksBilled(Seq(title)).nonEmpty &&
         taken(ranked(MeasuredListing(title, dating = ListingDating(broadcastSeason = Some(2026), screenedSeason = Some(2026))), record)).contains(record._1)
     }.map(_._1) shouldBe empty
   }

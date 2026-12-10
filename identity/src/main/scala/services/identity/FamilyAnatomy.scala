@@ -23,7 +23,7 @@ object FamilyAnatomy {
   def largest(listings: Iterable[Listing], lookups: IdentityLookups, normalizer: TitleForms,
               calibration: IdentityCalibration = IdentityCalibration.resolver,
               decorations: TitleDecorations = TitleDecorations.resolver)(count: Int): Seq[FamilyAnatomy] = {
-    val stages = new ResolveStages(listings, lookups, normalizer, calibration, IdentityResolver.Mutation.None, PinConstraints.None, decorations)
+    val stages = ResolveStages.over(listings, lookups, normalizer, calibration, PinConstraints.None, decorations)
     stages.generation.nodes.groupBy(node => stages.families.familyOf(node.id)).values.toSeq
       .sortBy(members => -members.map(_.weight).sum).take(count).map(of(_, stages.families.blockKeysOf, stages.generation.context))
   }

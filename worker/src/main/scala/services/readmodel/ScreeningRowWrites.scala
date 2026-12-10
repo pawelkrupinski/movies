@@ -46,7 +46,7 @@ private[readmodel] final class ScreeningRowWrites(writer: ReadModelWriter, metri
    *  inputs (and a row whose stored content drifted is the content check's, as it is under any
    *  venue apply). Every venue of `changed` has a row already (the venue plan declines one appearing). */
   def applyVenues(card: String, changed: Seq[ReadModelProjection.VenueScreening]): Unit = {
-    val applied = ScreeningRowWrites.venuesApplied(venue => lastScreenings.get(card, venue._id).get, changed)
+    val applied = ScreeningRowWrites.venuesApplied(venue => lastScreenings.get(card, venue._id), changed)
     applied.upserts.foreach(writer.upsertScreening)
     if (applied.upserts.nonEmpty) metrics.recordWrite(Target.Screening, Op.Upsert, applied.upserts.size)
     metrics.recordVenueProjection(rebuilt = changed.size, reused = lastScreenings.size(card) - changed.size)
@@ -63,19 +63,19 @@ private[readmodel] object ScreeningRowWrites {
   final case class VenuesApplied(updated: Seq[(String, WrittenScreening)], upserts: Seq[CityScreening])
 
   /** A venue whose input hash is the one remembered is kept as it stands; any other is rebuilt, and written only when
-   *  its output differs from the remembered one. `prior` is the memo's row for a venue. */
-  def venuesApplied(prior: ReadModelProjection.VenueScreening => WrittenScreening,
+   *  its output differs from the remembered one. `prior` is the memo's row for a venue; one it does not
+   *  hold is written. */
+  def venuesApplied(prior: ReadModelProjection.VenueScreening => Option[WrittenScreening],
                     changed: Seq[ReadModelProjection.VenueScreening]): VenuesApplied = {
     val upserts = Seq.newBuilder[CityScreening]
     val updated = changed.map { venue =>
       val input = venue.inputHash
       val known = prior(venue)
-      if (known.input.contains(input)) venue._id -> known
-      else {
+      venue._id -> known.filter(_.input.contains(input)).getOrElse {
         val screening = venue.screening
         val output    = screening.##
-        if (output != known.output) upserts += screening
-        venue._id -> WrittenScreening(output, Some(input))
+        if (!known.exists(_.output == output)) upserts += screening
+        WrittenScreening(output, Some(input))
       }
     }
     VenuesApplied(updated, upserts.result())

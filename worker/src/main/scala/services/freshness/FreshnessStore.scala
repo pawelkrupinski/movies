@@ -230,9 +230,7 @@ class MongoFreshnessStore(
     var count = 0
     val complete = KeysetScan.scan[Document](
       label          = s"FreshnessStore $label hydrate",
-      batchSize      = hydrateBatchSize,
-      maxAttempts    = 3,
-      initialBackoff = 500.millis,
+      paging = tools.MongoReplies.Paging(hydrateBatchSize, 3, 500),
       keyOf          = _.getString("_id"),
       fetchPage      = (afterId, limit) => {
         val paged = afterId.fold(filter)(a => Filters.and(filter, Filters.gt("_id", a)))

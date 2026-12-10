@@ -76,8 +76,8 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
    *  on is not in (pending); else the first of [[AgreementTakes.FallThrough]] to take one, and the line saying why none did. */
   private def takeOfVerdict(cluster: AgreementTakes.Unagreed, piece: Option[String]): AgreementTakes.Took = {
     import AgreementTakes.Took
-    val AgreementTakes.Unagreed(decision, id, digest, listings, v, distances, held, asking) = cluster
-    piece.fold(agreed.agreedTake(decision, id, digest, listings, v, held, asking, distances) match {
+    val AgreementTakes.Unagreed(decision, _, digest, listings, v, _, _, asking) = cluster
+    piece.fold(agreed.agreedTake(cluster) match {
       // a screen adaptation agreed for a listing naming a stage work ([[Agreement.agreed]]) yields to the relay its
       // screening days name: PL Kino Amok's bare "Manon" on the Met's broadcast day is the Met's, not Clouzot's
       case Take.Taken(agreed) =>
@@ -106,7 +106,7 @@ private[agreement] final class AgreementTakes(evidence: AgreementEvidence, candi
   private[agreement] lazy val takes: Map[String, AgreementTakes.Unagreed => Option[ResolverDecision]] = Map(
     AgreementTakes.PosterVoteTake -> (u => posterVotes.voted(u.decision, u.distances(None), u.held)),
     AgreementTakes.BroadcastTake  -> (u => broadcasts.broadcast(u.decision, u.id, u.digest, u.listings, u.asking)),
-    AgreementTakes.FillTake       -> (u => fills.filledTake(u.decision, u.id, u.digest, u.listings, u.verdict, u.held, u.asking, u.distances)),
+    AgreementTakes.FillTake       -> (u => fills.filledTake(u.decision, AgreementEvidence.Cluster(u.id, u.listings, u.digest), u.verdict, u.held, u.asking, u.distances)),
     AgreementTakes.CatalogueTake  -> (u => catalogues.catalogued(u.decision, u.listings, u.asking)))
   private def ruleTake(rule: String, untaken: AgreementTakes.Unagreed): Option[ResolverDecision] = takes(rule)(untaken)
   private[agreement] lazy val fallThrough = AgreementTakes.FallThrough.map(takes)

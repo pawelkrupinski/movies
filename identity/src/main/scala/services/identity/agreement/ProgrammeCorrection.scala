@@ -12,12 +12,12 @@ import services.identity.vocabulary.{Answer, Dependency, Question, VoterFamily}
  *  verdict notes it. */
 private[agreement] final class ProgrammeCorrection(records: CorrectionRecords) {
 
-  /** The record the venues' programmes on `listedOn`'s site (none where the apply holds no such family) list against the
-   *  take `model` — asked only of a take a poster `questioned`: a few venues' a day. */
-  def listed(digested: AgreementEvidence.Cluster, model: Int, listedOn: Option[VoterFamily], questioned: Boolean,
+  /** The record the venues' programmes on `listedOn`'s site (none where the apply holds no such family, or no poster
+   *  questioned the take: a few venues' a day) list against the take `model`. */
+  def listed(digested: AgreementEvidence.Cluster, model: Int, listedOn: Option[VoterFamily],
              reads: mutable.Map[Dependency, Long], asked: mutable.Set[Question]): Option[SourceRecord] =
     records.source(model).flatMap { modelRecord =>
-      val listed = listedOn.filter(_ => questioned).fold[Answer[Option[SourceRecord]]](Answer.Known(None))(programmeOf(digested, records.held, _, reads, asked))
+      val listed = listedOn.fold[Answer[Option[SourceRecord]]](Answer.Known(None))(programmeOf(digested, records.held, _, reads, asked))
       listed.answered.flatten.filter(record => !SameFilm.sameFilm(record, modelRecord) && records.contradicts(record, model))
     }
 

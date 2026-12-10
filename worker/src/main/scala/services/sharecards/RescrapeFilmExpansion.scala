@@ -28,7 +28,7 @@ final class RescrapeFilmExpansion(store: FacebookRescrapeStore, pages: String =>
     expansion.warning.foreach(logger.warn(_))
     expansion.deferral.foreach(logger.info(_))
     store.add(expansion.pages)
-    expansion.retryAt.fold(store.complete(film))(store.retry(film, _, countAttempt = true))
+    expansion.retryAt.fold(store.complete(film))(store.retry(film, _, services.tasks.AttemptRefund.Keep))
     expansion.run
   }
 

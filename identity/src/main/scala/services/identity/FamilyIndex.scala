@@ -234,10 +234,13 @@ object FamilyIndex {
    *  differed from the corpus resolve's (A3: none expected). */
   final case class Built(index: FamilyIndex, whole: Resolution, apart: Seq[ListingKey], recorded: Seq[Recorded])
 
-  /** Every family of `listings`' resolve, each resolved alone against the corpus's context and recorded; `values`: each
+  /** What [[build]] keeps of a family's reads: their digests (the entry), or their values too. */
+  enum Kept { case Digests, Values }
+
+  /** Every family of `listings`' resolve, each resolved alone against the corpus's context and recorded; [[Kept.Values]]: each
    *  family's reads kept as values too ([[Recorded]], in entry order), for [[replayAlone]]. */
   def build(listings: Seq[Listing], lookups: IdentityLookups, normalizer: TitleForms, inputs: ResolveInputs, threads: Int = 1,
-            values: Boolean = false): Built = {
+            kept: Kept = Kept.Digests): Built = {
     val all        = listings.sorted.distinctBy(_.key)
     val whole      = IdentityResolver.resolve(all, lookups, normalizer, inputs)
     val corpus     = IdentityResolver.contextOf(all, lookups, normalizer, inputs)
@@ -254,7 +257,7 @@ object FamilyIndex {
       val apart    = keys.filter(key => whole.decisionOf.get(key).flatMap(PopulationMonotonicity.takeOf) != takes(key))
       (Entry(members.map(l => l.key -> modelDigest(l)).toMap, regions.flatMap(_.blockKeys).toSet, context.reads,
         ledger.reads, inputs.pins.idsTouching(keys.toSet), takes, rules), apart,
-        Option.when(values)(Recorded(members, context.values.toMap, ledger.answers.toMap, ledger.detailed.toMap)))
+        Option.when(kept == Kept.Values)(Recorded(members, context.values.toMap, ledger.answers.toMap, ledger.detailed.toMap)))
     }
     val built =
       if (threads <= 1 || families.sizeIs < 2) families.map(entryOf)

@@ -16,8 +16,7 @@ class AnswerSnapshotMissSpec extends AnyFlatSpec with Matchers {
   "a read outside the rounds" should "fail: no answer stands for a question the rounds did not gather" in {
     val corpus            = GeneratedIdentityCorpus.generate(1L, normalizer, films = 12, listings = 48)
     val (walked, outside) = corpus.listings.sorted.distinctBy(_.key).splitAt(24)
-    val stages = new ResolveStages(walked, corpus.lookups, normalizer, calibration, IdentityResolver.Mutation.None,
-      PinConstraints(Nil), TitleDecorations.None)
+    val stages = new ResolveStages(walked, corpus.lookups, normalizer, ResolveInputs(PinConstraints(Nil), calibration, TitleDecorations.None))
     an[IllegalStateException] should be thrownBy stages.generation.pagePending(outside.head)
   }
 }

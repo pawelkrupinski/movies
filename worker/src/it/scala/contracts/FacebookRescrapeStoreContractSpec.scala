@@ -122,7 +122,7 @@ class FacebookRescrapeStoreContractSpec extends AnyFlatSpec with Matchers with B
       val fresh2 = store.claim("us", RescrapeKind.Page, t0.plusSeconds(61), 1.minute).get
       store.complete(stale)
       store.waitingPages("us") shouldBe 1
-      store.retry(fresh2, t0.plusSeconds(600), countAttempt = false)
+      store.retry(fresh2, t0.plusSeconds(600), services.tasks.AttemptRefund.Refund)
       store.claim("us", RescrapeKind.Page, t0.plusSeconds(599), 1.minute) shouldBe None
       store.claim("us", RescrapeKind.Page, t0.plusSeconds(600), 1.minute).map(_.attempts) shouldBe Some(2)
     }
