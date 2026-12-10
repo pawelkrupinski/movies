@@ -55,6 +55,11 @@ private[identity] final class ListingDenials(houses: BannerHouses, calibration: 
 }
 
 private[identity] object ListingDenials {
+  /** The denials `acceptance` rules by -- its calibration's learned cannot-links, its weights for the facts --, banners
+   *  read as `houses` reads them. */
+  def of(houses: BannerHouses, acceptance: Acceptance): ListingDenials =
+    new ListingDenials(houses, acceptance.calibration, acceptance.weights)
+
   /** A question [[ListingDenials.evidenceDenial]] asks of a listing and a film, beside their measures and the venue's
    *  country. */
   type Question = (MeasuredListing, Film, Map[String, Measure], Option[String]) => Boolean

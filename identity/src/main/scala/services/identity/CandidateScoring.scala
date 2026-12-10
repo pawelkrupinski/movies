@@ -6,9 +6,10 @@ import services.identity.vocabulary.{Denial, PinConstraints}
 
 /** How every node scores the candidates it has an evidence path to, family by family
  *  (each family its [[FamilyScope]]), with the corpus-wide facts the scoring reads: which house each banner is,
- *  and which titles the venues list together (`venues.corroborating`). */
+ *  and which titles the venues list together (`venues.corroborating`). `denials`: the films each listing's own evidence
+ *  rules out ([[ListingDenials]]), banners read as [[houses]] reads them. */
 private[identity] final class CandidateScoring(val generation: CandidateGeneration, val calibration: IdentityCalibration,
-                                               weights: EvidenceWeights, val pins: PinConstraints) {
+                                               denials: ListingDenials, val pins: PinConstraints) {
 
   /** Whether the curation's pins deny `node`'s listings the film `id` (`PinConstraints.deniedFilms`, by its first listing). */
   def pinDenies(node: EvidenceNode, id: TmdbId): Boolean = pins.deniedFilms(node.key)(id)
@@ -21,8 +22,6 @@ private[identity] final class CandidateScoring(val generation: CandidateGenerati
   val houses: BannerHouses = generation.context.houses
   /** Each banner's contending houses, as [[houses]] ranked them — for a report reading why a banner is, or is not, a house. */
   def houseRanking: Map[String, Seq[BannerHouses.Contender]] = generation.context.houseRanking
-  /** The films the listing's own evidence rules out ([[ListingDenials]]), banners read as [[houses]] reads them. */
-  private val denials = new ListingDenials(houses, calibration, weights)
   /** The pieces of a node's title that name a candidate's film ([[NamingPieces]]), read once for this resolve. */
   private val naming = new NamingPieces(generation)
 

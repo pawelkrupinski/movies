@@ -118,7 +118,6 @@ ce	tools	1
 ce	tools.concurrent	0
 fanout	services.cinemas.pl.UjazdowskiClient	10
 fanout	services.identity.BilledPiece	10
-fanout	services.identity.CandidateScoring	10
 fanout	services.identity.ClusterVoting	15
 fanout	services.identity.ConstraintEdges	15
 fanout	services.identity.CorpusContext	12

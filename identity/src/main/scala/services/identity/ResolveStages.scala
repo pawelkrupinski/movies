@@ -22,7 +22,7 @@ private[identity] final class ResolveStages(listings: Iterable[Listing], lookups
   val ordered: Seq[Listing] = if (arrival) listings.toSeq.distinctBy(_.sortKey).filter(all.toSet) else all
   val generation = CandidateGeneration.gathered(ordered, lookups, normalizer, pins, decorations, corpus)
   val acceptance = new Acceptance(calibration, ablation)
-  val scoring    = new CandidateScoring(generation, calibration, acceptance.weights, pins)
+  val scoring    = new CandidateScoring(generation, calibration, ListingDenials.of(generation.context.houses, acceptance), pins)
   val links      = new TitleLinks(normalizer, pins, generation.context.wholeTitle, generation.context.bannerSegment)
   val families   = new Families(scoring, acceptance, links, normalizer, if (mutation == Mutation.NarrowFamilies) Families.Blocking.TitleOnly else Families.Blocking.ByLinks)
 }
