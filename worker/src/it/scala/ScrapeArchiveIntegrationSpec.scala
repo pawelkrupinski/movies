@@ -79,6 +79,13 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with Before
   private def threw(at: Instant, error: String) =
     ScrapeAttempt(Multikino, Cinema.cityOf(Multikino), at, listingComplete = true, Seq.empty, error = Some(error))
 
+  /** The lean films of Multikino's archived scrapes, as a complete lean scan reads them. */
+  private def leanFilmsOfMultikino(repository: MongoScrapeArchiveRepository) = {
+    val lean = Seq.newBuilder[models.LeanListing]
+    repository.scanLean(_ == Multikino, services.identity.LeanStageWorks.billsStageWork)(lean ++= _).isComplete shouldBe true
+    lean.result().flatMap(_.films)
+  }
+
   "MongoScrapeArchiveRepository" should "round-trip a full scrape through real BSON" in {
     val repository = new MongoScrapeArchiveRepository(Some(db))
     repository.enabled shouldBe true
@@ -137,9 +144,7 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with Before
       Showtime(LocalDateTime.of(2026, 12, 26, 18, 0), None)))
     try {
       repository.record(scraped(Noon, Seq(fullyPopulated, relay, minimal)))
-      val lean = Seq.newBuilder[models.LeanListing]
-      repository.scanLean(_ == Multikino, services.identity.LeanStageWorks.billsStageWork)(lean ++= _).isComplete shouldBe true
-      lean.result().flatMap(_.films) shouldBe Seq(fullyPopulated, relay, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)
+      leanFilmsOfMultikino(repository) shouldBe Seq(fullyPopulated, relay, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)
       lean.result().flatMap(_.films).map(_._1.showtimes.map(_.dateTime.toLocalDate)) shouldBe
         Seq(Seq(models.LeanListing.SeasonOnlyDay, java.time.LocalDate.of(2026, 8, 1)),
           Seq(java.time.LocalDate.of(2026, 12, 5), java.time.LocalDate.of(2026, 12, 26)),
@@ -177,9 +182,7 @@ class ScrapeArchiveIntegrationSpec extends AnyFlatSpec with Matchers with Before
       repository.record(scraped(Noon, Seq(fullyPopulated, minimal)))
       Await.result(db.getCollection(ScrapeArchiveRepository.Collection).updateOne(Filters.eq("_id", Multikino.displayName),
         org.mongodb.scala.model.Updates.unset("films.$[].showtimesDigest")).toFuture(), SpecTimeouts.Io)
-      val lean = Seq.newBuilder[models.LeanListing]
-      repository.scanLean(_ == Multikino, services.identity.LeanStageWorks.billsStageWork)(lean ++= _).isComplete shouldBe true
-      lean.result().flatMap(_.films) shouldBe Seq(fullyPopulated, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)
+      leanFilmsOfMultikino(repository) shouldBe Seq(fullyPopulated, minimal).map(f => models.LeanListing.leanFilm(f, services.identity.LeanStageWorks.billsStageWork) -> f.showtimes.##)
     } finally purge()
   }
 

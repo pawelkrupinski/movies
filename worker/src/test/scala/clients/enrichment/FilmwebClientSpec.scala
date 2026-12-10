@@ -17,6 +17,12 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
 
   // ── an absent film vs a failed read ──────────────────────────────────────────
 
+  /** "La Dolce Vita - Re-Release" (2020) is the best match for "La Dolce Vita" (1960): a modifier-suffixed re-release re-dates by design. */
+  private def reReleaseOfLaDolceVitaIsPicked(): Unit = {
+    val hits = Seq(candidate(id = 1, title = "La Dolce Vita - Re-Release", year = Some(2020)))
+    client.pickBest(hits, "La Dolce Vita", Some(1960), Set.empty).map(_.id) shouldBe Some(1)
+  }
+
   "the API reads" should "read Filmweb's 204-empty answer for an unknown film id (recorded) as no film" in {
     // `curl https://www.filmweb.pl/api/v1/film/999999999/info` → HTTP 204, empty body.
     val c = new FilmwebClient(new ScriptedByUrlHttpFetch(_ => ""))
@@ -259,8 +265,7 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
 
   it should "accept a modifier-suffix match (re-release / restoration / colon-subtitled)" in {
     // RT/MC pattern: "Title - Re-Release", "Title: Restored", "Title (Anniversary Edition)".
-    val hits = Seq(candidate(id = 1, title = "La Dolce Vita - Re-Release", year = Some(2020)))
-    client.pickBest(hits, "La Dolce Vita", Some(1960), Set.empty).map(_.id) shouldBe Some(1)
+    reReleaseOfLaDolceVitaIsPicked()
   }
 
   it should "match titles that differ only by a dash variant (en-dash vs hyphen)" in {
@@ -354,8 +359,7 @@ class FilmwebClientSpec extends AnyFlatSpec with Matchers {
   it should "still accept a modifier-suffix candidate whose year is far off (re-release exemption)" in {
     // The year gate is for EXACT same-title collisions only — a legitimate
     // "Title - Re-Release" re-dates by design and must survive.
-    val hits = Seq(candidate(id = 1, title = "La Dolce Vita - Re-Release", year = Some(2020)))
-    client.pickBest(hits, "La Dolce Vita", Some(1960), Set.empty).map(_.id) shouldBe Some(1)
+    reReleaseOfLaDolceVitaIsPicked()
   }
 
   it should "not gate the year when a matching director confirms the far-year candidate" in {

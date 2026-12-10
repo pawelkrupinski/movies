@@ -77,6 +77,17 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     e.cinemaData.get(HeliosOstrowWlkp).flatMap(_.synopsis) shouldBe Some("from Ostrów")
   }
 
+  /** A repository on the system clock whose dotted-name fallback runs `between` -- handed the collection, the id and what was read -- after its read of the stored
+   *  document and before its replace: another writer landing in that window. */
+  private def watchedBetweenDottedReadAndReplace(clock: java.time.Clock = java.time.Clock.systemUTC())(
+      between: (org.mongodb.scala.MongoCollection[services.movies.StoredMovieDto], String, Option[services.movies.InPlaceMovieUpdate.ReadDocument]) => Unit): MongoMovieRepository =
+    MongoMovies.watched(MongoMovieStores.sources(specDb, clock),
+      tuning = MovieStoreTuning(dottedReplaceRead = real => (c, id) => {
+        val asRead = real(c, id)
+        between(c, id, asRead)
+        asRead
+      }))
+
   /** Poll `accounted` until it reaches `target` or `budgetMs` elapses — a named,
    *  self-documenting call at the two coalescing settle-loops that share this shape,
    *  over the one shared poll primitive (`Eventually.poll`) rather than each rolling
@@ -1146,17 +1157,12 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val stored = MovieRecord(imdbId = Some("tt0000007"), imdbRating = Some(6.0),
       data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Race"))))
     var raced = false
-    val racing: MongoMovieRepository = MongoMovies.watched(
-      MongoMovieStores.sources(specDb, java.time.Clock.systemUTC()),
-      tuning = MovieStoreTuning(
-        dottedReplaceRead = real => (c, id) => {
-          val asRead = real(c, id)
-          if (!raced) {
-            raced = true
-            repository.updateIfPresent(title, year, stored, stored.copy(imdbRating = Some(8.8))) shouldBe true
-          }
-          asRead
-        }))
+    val racing = watchedBetweenDottedReadAndReplace() { (_, _, _) =>
+        if (!raced) {
+          raced = true
+          repository.updateIfPresent(title, year, stored, stored.copy(imdbRating = Some(8.8))) shouldBe true
+        }
+    }
     repository.upsert(title, year, stored)
     val after = withHeliosSynopsis(stored, "Race")
     racing.updateIfPresent(title, year, stored, after) shouldBe true
@@ -1237,15 +1243,10 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     val stored = MovieRecord(imdbId = Some("tt0000150"), imdbRating = Some(6.0),
       data = Map[Source, SourceData](Multikino -> SourceData(title = Some("Always raced"))))
     var races  = 0
-    val racing: MongoMovieRepository = MongoMovies.watched(
-      MongoMovieStores.sources(specDb, java.time.Clock.systemUTC()),
-      tuning = MovieStoreTuning(
-        dottedReplaceRead = real => (c, id) => {
-          val asRead = real(c, id)
-          races += 1
-          repository.updateIfPresent(title, year, stored, stored.copy(imdbRating = Some(7.0 + races))) shouldBe true
-          asRead
-        }))
+    val racing = watchedBetweenDottedReadAndReplace() { (_, _, _) =>
+        races += 1
+        repository.updateIfPresent(title, year, stored, stored.copy(imdbRating = Some(7.0 + races))) shouldBe true
+    }
     try {
       repository.upsert(title, year, stored)
       val after = withHeliosSynopsis(stored, "Always raced")

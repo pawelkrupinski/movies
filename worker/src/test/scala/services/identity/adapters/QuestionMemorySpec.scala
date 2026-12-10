@@ -20,6 +20,17 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
   private val (lalka, rosa) = (CandidateQuery.Title("Lalka"), CandidateQuery.Title("Róża"))
   private val imdbLalka     = Question.Family(VoterFamily.Imdb, "title|Lalka")
 
+  /** Lalka's search fails in a round that answered `answered` other reads; a minute on a clean round ends: Lalka is still in its own backoff, not due. */
+  private def lalkaKeepsItsOwnBackoffAfterRoundAnswering(answered: Int): Unit = {
+    val clock  = at
+    val memory = this.memory()
+    val gaps   = AnswersChanged(Set(lalka), Set.empty)
+    memory.failed(Seq(Question.Candidate(lalka)), clock.instant()); memory.roundEnded(answered = answered, failed = 1, deferred = 0, clock.instant())
+    clock.advance(Duration.ofMinutes(1))
+    memory.roundEnded(answered = 5, failed = 0, deferred = 0, clock.instant())
+    memory.due(gaps, clock.instant()) shouldBe AnswersChanged.Empty
+  }
+
   "the memory" should "hold back a model question left unanswered for a day, then offer it again" in {
     val clock  = at
     val memory = this.memory()
@@ -116,26 +127,14 @@ class QuestionMemorySpec extends AnyFlatSpec with Matchers {
   }
 
   it should "keep a question's own backoff when it fails while other reads answer" in {
-    val clock  = at
-    val memory = this.memory()
-    val gaps   = AnswersChanged(Set(lalka), Set.empty)
-    memory.failed(Seq(Question.Candidate(lalka)), clock.instant()); memory.roundEnded(answered = 5, failed = 1, deferred = 0, clock.instant())
-    clock.advance(Duration.ofMinutes(1))
-    memory.roundEnded(answered = 5, failed = 0, deferred = 0, clock.instant())
-    memory.due(gaps, clock.instant()) shouldBe AnswersChanged.Empty
+    lalkaKeepsItsOwnBackoffAfterRoundAnswering(5)
   }
 
   // A round asking ONE question that fails is that question's failure, not TMDB down: marked an
   // outage, the next clean round released it, and a persistently failing question was retried every
   // other round instead of backing off to six hours.
   it should "keep a lone failed read's own backoff: too few reads to call an outage" in {
-    val clock  = at
-    val memory = this.memory()
-    val gaps   = AnswersChanged(Set(lalka), Set.empty)
-    memory.failed(Seq(Question.Candidate(lalka)), clock.instant()); memory.roundEnded(answered = 0, failed = 1, deferred = 0, clock.instant())
-    clock.advance(Duration.ofMinutes(1))
-    memory.roundEnded(answered = 5, failed = 0, deferred = 0, clock.instant())
-    memory.due(gaps, clock.instant()) shouldBe AnswersChanged.Empty
+    lalkaKeepsItsOwnBackoffAfterRoundAnswering(0)
   }
 
   // Until C3 an agreement question that failed was asked again on the task queue's backoff, its own memory apart.
