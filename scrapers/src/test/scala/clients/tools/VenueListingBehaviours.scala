@@ -15,6 +15,15 @@ trait VenueListingBehaviours { self: AnyFlatSpec & Matchers =>
       all(movies.map(_.showtimes)) should not be empty
     }
 
+  /** One test of one client and venue, named by its `label`. */
+  protected def check(label: String, cinema: Cinema)(fetch: => Seq[CinemaMovie]): Unit =
+    label should "return films tagged with its cinema, each carrying showtimes" in {
+      val movies = fetch
+      movies should not be empty
+      movies.map(_.cinema).toSet shouldBe Set(cinema)
+      movies.foreach(_.showtimes should not be empty)
+    }
+
   /** A test a claim, for a client handed the `cinema` it tags its films with. */
   protected def listingTaggedWith(cinema: Cinema, movies: => Seq[CinemaMovie]): Unit = {
     it should "return a non-empty film list" in {

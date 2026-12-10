@@ -35,10 +35,7 @@ object RecordArtesiete {
     val root = Paths.get(settings.FixtureRoot.RepositoryRelative.of("artesiete"))
     Files.walk(root).iterator.asScala.filter(Files.isRegularFile(_)).foreach(cut)
     val films = new ArtesieteClient(new FakeHttpFetch("artesiete", strict = true), Page, cinema).fetch()
-    val showtimes = films.flatMap(_.showtimes)
-    val days = showtimes.map(_.dateTime.toLocalDate).distinct.sorted
-    println(s"Artesiete La Torre: ${films.size} films, ${showtimes.size} showtimes, ${days.size} days " +
-      s"${days.headOption.getOrElse("-")} .. ${days.lastOption.getOrElse("-")}")
+    RecordingRun.reportDays("Artesiete La Torre", films)
   }
 
   /** The page reduced to its sessions prop, still HTML-escaped as served. */

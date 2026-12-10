@@ -35,10 +35,7 @@ object RecordTaquilla {
     val client = new TaquillaClient(new RecordingHttpFetch("taquilla", new RealHttpFetch()), Venue, cinema,
       today = models.VenueClock.system.today(TaquillaClient.Zone))
     val films     = client.fetch()
-    val showtimes = films.flatMap(_.showtimes)
-    val days      = showtimes.map(_.dateTime.toLocalDate).distinct.sorted
-    println(s"mk2 El Ingenio: ${films.size} films, ${showtimes.size} showtimes, ${days.size} days " +
-      s"${days.headOption.getOrElse("-")} .. ${days.lastOption.getOrElse("-")}")
+    RecordingRun.reportDays("mk2 El Ingenio", films)
 
     val root = Paths.get(settings.FixtureRoot.RepositoryRelative.of("taquilla"), "www.taquilla.com", "json2", "search")
     Files.list(root).iterator.asScala.filter(_.getFileName.toString.startsWith("events")).foreach(trim)

@@ -60,12 +60,10 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
                       odeon:      HttpFetch = http,
                       odeonToken: Option[String] = None,
                       curzonToken: Option[String] = None): CinemaScraperCatalog =
-    new CinemaScraperCatalog(
+    CatalogueOver(
       CinemaEgress(direct, multikino = direct, biletyna = new FakeHttpFetch(biletyna), zyte = new FakeHttpFetch(zyte),
         flicks = flicks, vue = vue, vista = odeon, odeonBearer = services.cinemas.uk.VistaBearer.fixed(odeonToken), curzonBearer = services.cinemas.uk.VistaBearer.fixed(curzonToken)),
-      venueClock = models.VenueClock.fixedOn(today),
-      chainDetailCache = (_, h, ttl) => new CachingDetailFetch(h, ttl), titles = titleNormalizer, lastListing = _ => scala.util.Success(Nil), backgroundLoads = CinemaScraperCatalog.OnTheAskingThread
-    )
+      today)
 
   /** The slug of the page a cinema is listed on. */
   private def pageOf(cinema: Cinema): City = City.forCinema(cinema).value
@@ -1460,6 +1458,13 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
     }
   }
 
+  /** Each detail cache the catalogue builds: the chain it is for and how long it keeps a page. */
+  private def detailTtlsAsked(): Seq[(String, FiniteDuration)] = {
+    val requested = scala.collection.mutable.ListBuffer.empty[(String, FiniteDuration)]
+    catalogOver(CinemaEgress.direct(http), chainDetailCache = (chain, h, ttl) => { requested += (chain -> ttl); new CachingDetailFetch(h, ttl) })
+    requested.toSeq
+  }
+
   /** EVERY chain detail TTL must expire before the refresh window it sits in
    *  front of. Detail is re-fetched once per `FreshnessKind.DetailEnrich` window;
    *  a cache that outlives that window answers the refresh from its own copy, so
@@ -1474,8 +1479,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   it should "give every chain a detail TTL that expires inside the refresh window" in {
     val window = Freshness.ttlFor(FreshnessKind.DetailEnrich)
       .getOrElse(fail("DetailEnrich lost its TTL; the chain detail TTLs are defined against it"))
-    val requested = scala.collection.mutable.ListBuffer.empty[(String, FiniteDuration)]
-    catalogOver(CinemaEgress.direct(http), chainDetailCache = (chain, h, ttl) => { requested += (chain -> ttl); new CachingDetailFetch(h, ttl) })
+    val requested = detailTtlsAsked()
 
     requested should not be empty
     val tooLong = requested.filter { case (_, ttl) => ttl >= window }
@@ -1486,8 +1490,7 @@ class CinemaScraperCatalogSpec extends AnyFlatSpec with Matchers with OptionValu
   }
 
   it should "never let two chains with different detail TTLs share one cache" in {
-    val requested = scala.collection.mutable.ListBuffer.empty[(String, FiniteDuration)]
-    catalogOver(CinemaEgress.direct(http), chainDetailCache = (chain, h, ttl) => { requested += (chain -> ttl); new CachingDetailFetch(h, ttl) })
+    val requested = detailTtlsAsked()
 
     requested.size should be > 1
     withClue(s"chains built: ${requested.mkString(", ")} — ") {

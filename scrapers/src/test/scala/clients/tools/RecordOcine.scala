@@ -32,10 +32,7 @@ object RecordOcine {
     val client = new OcineClient(new RecordingHttpFetch("ocine", new RealHttpFetch()), "tickets.ocinegirona.es", venue,
       today = models.VenueClock.system.today(OcineClient.Zone))
     val films     = client.fetch()
-    val showtimes = films.flatMap(_.showtimes)
-    val days      = showtimes.map(_.dateTime.toLocalDate).distinct.sorted
-    println(s"Ocine Girona: ${films.size} films, ${showtimes.size} showtimes, ${days.size} days " +
-      s"${days.headOption.getOrElse("-")} .. ${days.lastOption.getOrElse("-")}")
+    RecordingRun.reportDays("Ocine Girona", films)
 
     val root = Paths.get(settings.FixtureRoot.RepositoryRelative.of("ocine"), "tickets.ocinegirona.es")
     Files.walk(root).iterator.asScala.filter(Files.isRegularFile(_)).foreach(blankPosters)

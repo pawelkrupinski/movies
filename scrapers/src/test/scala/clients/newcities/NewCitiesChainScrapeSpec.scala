@@ -21,7 +21,7 @@ import services.movies.SingleCountryNormalizer.titleNormalizer
  * after gate for wiring these cinemas (a wrong cinema id, Helios UUID/slug makes
  * its case return empty and fail).
  */
-class NewCitiesChainScrapeSpec extends AnyFlatSpec with Matchers {
+class NewCitiesChainScrapeSpec extends AnyFlatSpec with Matchers with clients.tools.VenueListingBehaviours {
 
   private val http = new FakeHttpFetch("new-cities")
   private val cc   = new CinemaCityClient(http, titles = titleNormalizer)
@@ -33,14 +33,6 @@ class NewCitiesChainScrapeSpec extends AnyFlatSpec with Matchers {
   // slug to the chain-default `kino-helios` (the old `kino-helios-<city>` URLs now
   // 302 to the homepage); their fixtures carry this later capture date.
   private val captureDateRadomSosnowiec = LocalDate.of(2026, 6, 21)
-
-  private def check(label: String, cinema: Cinema)(fetch: => Seq[CinemaMovie]): Unit =
-    label should "return films tagged with its cinema, each carrying showtimes" in {
-      val movies = fetch
-      movies should not be empty
-      movies.map(_.cinema).toSet shouldBe Set(cinema)
-      movies.foreach(_.showtimes should not be empty)
-    }
 
   // ── Cinema City venues ──────────────────────────────────────────────────────
   Seq(

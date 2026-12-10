@@ -25,9 +25,7 @@ object WriteCineamo {
     val today = RecordingRun.dayOf(args, "WriteCineamo")
     val fetch = RecordingRun.gapFillingFetch(new _root_.tools.RealHttpFetch(), "cineamo", Set("cineamo.com"), 300.millis)
     Venues.foreach { case (name, id) =>
-      val movies = new CineamoClient(fetch, id, new GermanCinema(name, name), today = today).fetch()
-      println(s"$name: ${movies.size} films, ${movies.flatMap(_.showtimes).size} showtimes, " +
-        s"${movies.flatMap(_.showtimes).map(_.dateTime.toLocalDate).maxOption.getOrElse("-")} last day")
+      RecordingRun.report(name, new CineamoClient(fetch, id, new GermanCinema(name, name), today = today).fetch())
     }
   }
 }

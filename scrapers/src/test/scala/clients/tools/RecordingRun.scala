@@ -17,4 +17,17 @@ object RecordingRun {
   def gapFillingFetch(live: HttpFetch, directory: String, hosts: Set[String], pace: FiniteDuration): HttpFetch =
     new RecordMissingFetch(directory, hosts,
       PacedHttpFetch.perProcess(live, _ => Some(pace), Clock.systemUTC(), HostWait.parked(Sleep.BlockingMillis)))
+
+  /** One line of what `films` came to: how many, their showtimes and the last day listed. */
+  def report(venue: String, films: Seq[models.CinemaMovie]): Unit = {
+    val showtimes = films.flatMap(_.showtimes)
+    println(s"$venue: ${films.size} films, ${showtimes.size} showtimes, ${showtimes.map(_.dateTime.toLocalDate).maxOption.getOrElse("-")} last day")
+  }
+
+  /** As [[report]], with the days the showtimes span. */
+  def reportDays(venue: String, films: Seq[models.CinemaMovie]): Unit = {
+    val showtimes = films.flatMap(_.showtimes)
+    val days      = showtimes.map(_.dateTime.toLocalDate).distinct.sorted
+    println(s"$venue: ${films.size} films, ${showtimes.size} showtimes, ${days.size} days ${days.headOption.getOrElse("-")} .. ${days.lastOption.getOrElse("-")}")
+  }
 }

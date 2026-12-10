@@ -37,9 +37,7 @@ object WriteKinoheld {
     val today = RecordingRun.dayOf(args, "WriteKinoheld")
     val fetch = RecordingRun.gapFillingFetch(new _root_.tools.RealHttpFetch(), "kinoheld", Set("kinoheld.de"), 500.millis)
     Venues.foreach { case (name, venue) =>
-      val movies = new KinoheldClient(fetch, venue, new GermanCinema(name, name), today = today).fetch()
-      println(s"$name: ${movies.size} films, ${movies.flatMap(_.showtimes).size} showtimes, " +
-        s"${movies.flatMap(_.showtimes).map(_.dateTime.toLocalDate).maxOption.getOrElse("-")} last day")
+      RecordingRun.report(name, new KinoheldClient(fetch, venue, new GermanCinema(name, name), today = today).fetch())
     }
   }
 }
