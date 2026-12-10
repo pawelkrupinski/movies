@@ -29,12 +29,14 @@ final class ProjectionWrite(cache: MovieCache, filmIds: FilmIdCounterStore, anno
     changed.filterNot(f => unwritten(f.id)) ++ parked
   }
 
-  def apply(resolution: Resolution, index: ProjectionIndex, detailed: ProjectionDraft, plan: ProjectionPlan, stored: Seq[StoredMovieRecord], listings: Int,
-            films: Int, started: tools.Stopwatch.Started,
-            phases: ProjectionPhases, scope: ProjectionScope, movedElsewhere: Set[FilmId], at: java.time.Instant): ProjectionTick = {
+  /** `run`'s films `drafted`, timed in its `phases`, from the scope `scoped`, written; `films`: how many the corpus holds once they are, and
+   *  `resolution` the one they were drafted from, both for its tick and log line. */
+  def apply(run: ProjectionRun, phases: ProjectionPhases, resolution: Resolution, scoped: ProjectionScoping.Scoped, drafted: ProjectionDrafter.Drafted, films: Int): ProjectionTick = {
+    import drafted.{plan, scope}
+    import run.{at, stored}
     given LatestTitleYear = LatestTitleYear.at(at) // the projection's one year: the instant it was made at
     val before    = stored.map(r => r.id -> r).toMap
-    val drafted   = ProjectionWrite.wholeWhereUnsafe(plan.films, movedElsewhere,
+    val planned   = ProjectionWrite.wholeWhereUnsafe(plan.films, scoped.movedElsewhere,
       if (cache.holdsSlotsLean) ProjectionWrite.StoredSlots.Lean else ProjectionWrite.StoredSlots.InRecord)
     // The map first: a film written under a fresh id must be numbered before anything can see it.
     filmIds.insert(plan.counterAdditions) // none added: nothing written
@@ -42,19 +44,18 @@ final class ProjectionWrite(cache: MovieCache, filmIds: FilmIdCounterStore, anno
     // Compared again once complete: a venue whose lean slot differs from the stored one is built in full from its rows,
     // and a film whose built slots are the ones stored moved nothing. Written, every hourly projection rewrote it as it
     // was and counted it as drift — "(key)", nothing of it named — where a scoped one left it (prod PL, 2026-10-27).
-    val (changed, unmoved) = phases("compare")(drafted.filter(moved)
-      .pipe(films => drafter.complete(detailed, films, id => before.get(id).map(_.record), index, at)).partition(moved))
-    warnUnbuilt(unmoved, drafted)
+    val (changed, unmoved) = phases("compare")(planned.filter(moved)
+      .pipe(films => drafter.complete(drafted.detailed, films, id => before.get(id).map(_.record), scoped.index, at)).partition(moved))
+    warnUnbuilt(unmoved, planned)
     val (unwritten, parked) = phases("writes")(writes(changed, plan.retired, ProjectionWrite.independent(changed, plan.films, stored, normalizer),
       ProjectionWrite.patchSource(before, normalizer, scope), id => before.get(id).map(s => s.cacheKey(normalizer) -> s.record), at))
     val declined  = unwritten.size
     ProjectionWrite.identified(changed, before).foreach(announced)
-    val seconds = started.seconds
     lastUnwritten.set((unwritten, parked))
-    val tick = ProjectionTick(Some(resolution), Some(plan), listings, changed.size - declined, plan.retired.size, declined, None, phases.all,
+    val tick = ProjectionTick(Some(resolution), Some(plan), run.listed, changed.size - declined, plan.retired.size, declined, None, phases.all,
       changed = changed,
       agreement = if (agreementBacklog()) ProjectionTick.Agreement.Backlog else ProjectionTick.Agreement.Read)
-    logWritten(tick, plan, films, seconds, phases, scope, unwritten)
+    logWritten(tick, drafted, films, phases, unwritten)
     tick
   }
 
@@ -74,8 +75,10 @@ final class ProjectionWrite(cache: MovieCache, filmIds: FilmIdCounterStore, anno
 
   /** The written projection's log line, with its fields: which films, a handful, what a retire or decline burst is
    *  drilled into by. */
-  private def logWritten(tick: ProjectionTick, plan: ProjectionPlan, films: Int, seconds: Double, phases: ProjectionPhases,
-                         scope: ProjectionScope, unwritten: Set[FilmId]): Unit =
+  private def logWritten(tick: ProjectionTick, drafted: ProjectionDrafter.Drafted, films: Int, phases: ProjectionPhases,
+                         unwritten: Set[FilmId]): Unit = {
+    import drafted.{plan, scope}
+    val seconds = phases.seconds
     tools.LogFields.info(logger.underlyingLogger, f"identity projection: ${tick.listings} listings → $films films; wrote ${tick.written}, retired ${tick.retired}, " +
         s"declined ${tick.declined}; ${plan.regroupings}" +
         f" in $seconds%.1fs (${phases.render})",
@@ -83,6 +86,7 @@ final class ProjectionWrite(cache: MovieCache, filmIds: FilmIdCounterStore, anno
         "seconds" -> math.round(seconds * 10) / 10.0, "scoped" -> !scope.whole,
         "retired_films" -> Option.when(plan.retired.nonEmpty)(plan.retired.take(ProjectionWrite.FilmsNamed).map(_.value).mkString(" ")),
         "declined_films" -> Option.when(unwritten.nonEmpty)(unwritten.take(ProjectionWrite.FilmsNamed).map(_.value).mkString(" "))))
+  }
 }
 
 private[services] object ProjectionWrite {

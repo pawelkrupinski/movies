@@ -67,7 +67,7 @@ trait IdentityProjectionWiring { self: WorkerWiring =>
           IdentityProjection.Resolved(snapshot.resolution, snapshot.listings.view.map(_.key), snapshot.listings)) },
       cache       = movieCache,
       filmIds     = filmIdCounterStore,
-      scoping     = new services.identityprojection.ProjectionScoping(titleNormalizer, venuePageFacts.takeMoved),
+      scoping     = new services.identityprojection.ProjectionScoping(titleNormalizer, venuePageFacts.takeMoved, agreementStage.unsettledSinceBoot),
       drafter     = drafter,
       writer      = new services.identityprojection.ProjectionWrite(movieCache, filmIdCounterStore, movieService.announceReidentified,
         titleNormalizer, drafter, () => agreementStage.backlog, logger),
@@ -91,7 +91,6 @@ trait IdentityProjectionWiring { self: WorkerWiring =>
       agreement   = (resolution, listingOf, republished) =>
         services.identity.TakeJudgements.withdraw(agreementStage.apply(resolution, listingOf, familyAnswerStore.version, republished), judged),
       suspects    = (resolution, listings) => { suspectTakeCount.submit(resolution, listings); ruleFiringCount.submit(resolution, listings) },
-      unsettledSinceBoot = agreementStage.unsettledSinceBoot,
       runner      = threadPools.singleThreadExecutor(s"identity-projection-run-${country.code}", queueCapacity = 16))
   }
 

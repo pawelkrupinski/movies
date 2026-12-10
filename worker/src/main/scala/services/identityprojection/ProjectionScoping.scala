@@ -1,6 +1,6 @@
 package services.identityprojection
 
-import models.{Cinema, FilmId, ListingKey, StoredMovieRecord}
+import models.{Cinema, FilmId, ListingKey}
 import services.evidence.LatestTitleYear
 import services.identity.*
 import services.identity.measures.ResolverDecision
@@ -10,8 +10,12 @@ import services.titles.TitleNormalizer
  *  kept from one projection to the next and moved where its inputs moved ([[LiveProjectionIndex]]), and what those moves
  *  reach — the scope a projection drafts ([[ProjectionScope.close]]). What moved under a projection refused and never
  *  written is carried to the next. `pagesMoved`: the venue pages whose read moved since the last call
- *  (`IndexedVenuePageFacts.takeMoved`), None when the feed no longer holds every filing since. */
-final class ProjectionScoping(normalizer: TitleNormalizer, pagesMoved: () => Option[Seq[(Cinema, String)]]) {
+ *  (`IndexedVenuePageFacts.takeMoved`), None when the feed no longer holds every filing since. `unsettledSinceBoot`: whether
+ *  a take the agreement serves is of a cluster that has not settled since this worker started
+ *  (`agreement.AgreementStage.unsettledSinceBoot`): a take with no film of one is never written over the film the store
+ *  shows ([[BlankHolds]]). */
+final class ProjectionScoping(normalizer: TitleNormalizer, pagesMoved: () => Option[Seq[(Cinema, String)]],
+                              unsettledSinceBoot: ResolverDecision => Boolean = _ => false) {
   private var index = new LiveProjectionIndex(normalizer)
   /** What moved under projections that were refused and wrote nothing: still to project. */
   private var carried = ProjectionScope.Changes.none
@@ -29,21 +33,19 @@ final class ProjectionScoping(normalizer: TitleNormalizer, pagesMoved: () => Opt
   /** Nothing written to build on: the next scope is read afresh. */
   def reset(): Unit = { index = new LiveProjectionIndex(normalizer); carried = ProjectionScope.Changes.none }
 
-  /** The index moved under `venues` as the resolution decided them (`decisions`, of the listings `held`; a waiting take of
-   *  no film of a cluster `unsettled` since the worker started held on the film the store shows, [[BlankHolds]]), and — when
+  /** The index moved under `run`'s venues as the resolution decided them (`decisions`, of the listings `held`), and — when
    *  built on what the last projection wrote — the scope what moved reaches, closed over every film a moved one's
    *  draft can move. Exactly the listings the resolution decided: one that reached the intake after the model's snapshot
-   *  is projected by the next tick, never left out of its film by this one. `at`: the projection's one read of the clock,
-   *  which the latest year a title may name is read off. */
-  def apply(venues: Seq[(Cinema, Seq[ProjectedListing])], byVenue: Seq[(String, Seq[ProjectedListing])], held: Iterable[ListingKey],
-            decisions: Seq[ResolverDecision], stored: Seq[StoredMovieRecord], counters: FilmIdCounters, build: ProjectionScoping.Build,
-            phases: ProjectionPhases, at: java.time.Instant,
-            unsettled: ResolverDecision => Boolean = _ => false): ProjectionScoping.Scoped = {
-    val updated = phases("index")(index.update(byVenue, held, decisions, stored, LatestTitleYear.at(at).value, unsettled) ++ pageChanges(venues))
+   *  is projected by the next tick, never left out of its film by this one. The latest
+   *  year a title may name is read off the run's instant. */
+  def apply(run: ProjectionRun, phases: ProjectionPhases, held: Iterable[ListingKey], decisions: Seq[ResolverDecision],
+            counters: FilmIdCounters): ProjectionScoping.Scoped = {
+    val updated = phases("index")(index.update(run.byVenue, held, decisions, run.stored, LatestTitleYear.at(run.at).value, unsettledSinceBoot) ++
+      pageChanges(run.venues))
     val now     = index.index(counters)
     // None when the last projection did not write all it planned, the FilmId map is not the one it left, or a stored
     // film is not numbered yet — each re-decided only by projecting the whole corpus.
-    val changes = Option.when(build == ProjectionScoping.Build.OnLastWrite && now.additions.isEmpty)(carried ++ updated ++ ProjectionScope.standing(now))
+    val changes = Option.when(run.previous.buildsOn(counters.size) && now.additions.isEmpty)(carried ++ updated ++ ProjectionScope.standing(now))
     ProjectionScoping.Scoped(updated, now, changes, changes.map(c => phases("scope")(ProjectionScope.close(now, c))))
   }
 
@@ -64,12 +66,6 @@ final class ProjectionScoping(normalizer: TitleNormalizer, pagesMoved: () => Opt
 }
 
 object ProjectionScoping {
-  /** What a scope is built on: what the last projection wrote, or (nothing to build on) the whole corpus. */
-  enum Build { case OnLastWrite, WholeCorpus }
-  object Build {
-    def of(previous: ProjectionProgress, counters: FilmIdCounters): Build = if (previous.buildsOn(counters.size)) OnLastWrite else WholeCorpus
-  }
-
   /** The listings of `venues` whose page `moved` (`None`: the feed no longer holds every filing since, so any page may have
    *  moved), as changes; none when the feed holds filings and none moved. */
   def pageChanges(moved: Option[Seq[(Cinema, String)]], venues: Seq[(Cinema, Seq[ProjectedListing])]): ProjectionScope.Changes = {

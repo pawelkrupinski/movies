@@ -2066,6 +2066,7 @@ services.identityprojection.ProjectionDrift	collaborator
 services.identityprojection.ProjectionPhase	data
 services.identityprojection.ProjectionPhases	collaborator
 services.identityprojection.ProjectionProgress	data
+services.identityprojection.ProjectionRun	data
 services.identityprojection.ProjectionScoping	collaborator
 services.identityprojection.ProjectionTakeReports	collaborator
 services.identityprojection.ProjectionTick	data

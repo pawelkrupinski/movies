@@ -18,7 +18,7 @@ class TakeChangeLinesSpec extends AnyFlatSpec with Matchers {
       refusals = Seq(DecisionTrace.Refusal("favoured-calibrated", "below the cut")), candidates = Seq("238 31.0% rank 1 'The Godfather' (1972)"),
       blocker = Some("rule:below-the-cut"))))
     val decision = ResolverDecision(Seq(muza), None, 0.62, ResolverDecision.Basis.BelowThreshold, Seq("first why", "last why"))(trace)
-    val line     = lines.of(TakeChange(muza, Some(FilmId("f-12")), Some(TmdbId(238)), None), Some("Ojciec chrzestny"), None, Some(decision), None, None)
+    val line     = lines.of(TakeChange(muza, Some(FilmId("f-12")), Some(TmdbId(238)), None), Some("Ojciec chrzestny"), None, Some(decision))
     val fields   = line.fields.toMap
     fields("rules") shouldBe Some("refused:favoured-calibrated:below-the-cut")
     fields("runner_up") shouldBe Some("238 31.0% rank 1 'The Godfather' (1972)")
@@ -54,8 +54,8 @@ class TakeChangeLinesSpec extends AnyFlatSpec with Matchers {
     val listing  = Listing(models.KinoMuza, muza, "Ojciec chrzestny '72", "Ojciec chrzestny", "ojciec chrzestny", Some(1972), Nil, None, None, None)
     // the take before beat 238 with 240: the runner-up won
     val prior    = TakeChange.Prior(ResolverDecision.Basis.OwnMatch, 0.7, None, Some("accept:exact-top-hit"), Some(TmdbId(238)))
-    val fields   = withRules.of(TakeChange(muza, Some(FilmId("f-12")), Some(TmdbId(240)), Some(TmdbId(238))), None, Some("f-12" -> "Ojciec chrzestny"), Some(decision),
-      Some(listing), Some(prior), Some("scrape")).fields.toMap
+    val fields   = withRules.of(TakeChange(muza, Some(FilmId("f-12")), Some(TmdbId(240)), Some(TmdbId(238)), prior = Some(prior), published = Some(listing),
+      trigger = Some("scrape")), None, Some("f-12" -> "Ojciec chrzestny"), Some(decision)).fields.toMap
     fields("stage") shouldBe Some("model")
     fields("decided_by") shouldBe Some("accept:sole-work")
     fields("score") shouldBe Some(0.812)
@@ -73,11 +73,11 @@ class TakeChangeLinesSpec extends AnyFlatSpec with Matchers {
       DecisionTrace(None, None, Map(muza -> DecisionTrace.Node(Some("relay-record"), Nil, Nil))))
     DecidedBy.stage(relay, muza) shouldBe "relay"
     val pinned = ResolverDecision(Seq(muza), Some(TmdbId(238)), 1.0, ResolverDecision.Basis.Pinned, Nil)()
-    val byPin  = lines.of(TakeChange(muza, Some(FilmId("f-12")), Some(TmdbId(240)), Some(TmdbId(238))), None, None, Some(pinned), None, None, Some("deploy")).fields.toMap
+    val byPin  = lines.of(TakeChange(muza, Some(FilmId("f-12")), Some(TmdbId(240)), Some(TmdbId(238)), trigger = Some("deploy")), None, None, Some(pinned)).fields.toMap
     (byPin("stage"), byPin("decided_by"), byPin("trigger")) shouldBe ((Some("pin"), Some("pin"), Some("review")))
     // a take no runner-up was weighed beside names none, and says nothing of one winning
-    val bare = lines.of(TakeChange(muza, Some(FilmId("f-12")), Some(TmdbId(240)), Some(TmdbId(238))), None, None, Some(pinned), None,
-      Some(TakeChange.Prior(ResolverDecision.Basis.OwnMatch, 0.7, None)), None).fields.toMap
+    val bare = lines.of(TakeChange(muza, Some(FilmId("f-12")), Some(TmdbId(240)), Some(TmdbId(238)),
+      prior = Some(TakeChange.Prior(ResolverDecision.Basis.OwnMatch, 0.7, None))), None, None, Some(pinned)).fields.toMap
     (bare("runner_up_tmdb"), bare("margin"), bare("runner_up_won")) shouldBe ((None, None, None))
   }
 

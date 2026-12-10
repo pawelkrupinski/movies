@@ -88,7 +88,7 @@ private[identity] final class ProjectionWorld(
     changedListings = () => { listingsRead(); intake.projectedChanged(venues) },
     resolve = resolve,
     cache = cache, filmIds = filmIds,
-    scoping = new services.identityprojection.ProjectionScoping(normalizer, pagesMoved),
+    scoping = new services.identityprojection.ProjectionScoping(normalizer, pagesMoved, unsettledSinceBoot),
     drafter = drafter,
     writer = new services.identityprojection.ProjectionWrite(cache, filmIds,
       (k, _) => { if (announceFails) throw new IllegalStateException(s"bus down for ${k.cleanTitle}"); announced += k; () },
@@ -102,7 +102,6 @@ private[identity] final class ProjectionWorld(
       { val now = clock.millis(); new TakeReversals(seed = TakeReversals.Seed(services.tmdb.TakeHistory.reversalsHeld(history, now), now)) }, logger),
     metrics = metrics, clock = clock,
     scopedBetweenWhole = scopedBetweenWhole,
-    unsettledSinceBoot = unsettledSinceBoot,
     suspects = (resolution, listings) => { suspected += ((resolution.decisions.size, listings.size)); () },
     // on the caller's thread: the specs read what a projection logs on their own thread (LogCapture.thisThread)
     runner = tools.DaemonExecutors.directExecutor())
