@@ -29,6 +29,12 @@ class PageCacheControllerSpec extends AnyFlatSpec with Matchers {
     new String(in.readAllBytes(), StandardCharsets.UTF_8)
   }
 
+  /** A controller and the ETag it gives Poznań's index to a client accepting gzip. */
+  private def controllerAndGzipTag() = {
+    val ctrl = buildController()
+    (ctrl, header("ETag", ctrl.movie.index("poznan")(gzipRequest("/poznan/"))).get)
+  }
+
   "the / index page" should "be served gzip-precompressed to a gzip-accepting anonymous visitor" in {
     val ctrl = buildController()
     val result = ctrl.movie.index("poznan")(gzipRequest("/poznan/"))
@@ -228,8 +234,7 @@ class PageCacheControllerSpec extends AnyFlatSpec with Matchers {
   // showtimes have already started. The same tag is stamped on the gzipped and
   // the identity response too, which a strong validator is not allowed to do.
   "the validator" should "be a WEAK ETag, which is what reaches the client through Cloudflare" in {
-    val ctrl = buildController()
-    val etag = header("ETag", ctrl.movie.index("poznan")(gzipRequest("/poznan/"))).get
+    val (_, etag) = controllerAndGzipTag()
 
     etag should startWith ("W/\"")
     etag should endWith ("\"")
@@ -353,8 +358,7 @@ class PageCacheControllerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "keep saying no-transform on the 304, which is the response that carries the win" in {
-    val ctrl = buildController()
-    val etag = header("ETag", ctrl.movie.index("poznan")(gzipRequest("/poznan/"))).get
+    val (ctrl, etag) = controllerAndGzipTag()
 
     val refresh = ctrl.movie.index("poznan")(
       gzipRequest("/poznan/").withHeaders("If-None-Match" -> etag))
@@ -370,8 +374,7 @@ class PageCacheControllerSpec extends AnyFlatSpec with Matchers {
   // held two variants of a URL sends BOTH, comma-separated. Either one answered
   // 200 with the whole ~750 KB body under a `contains` check.
   "a conditional GET" should "304 when the tag comes back stripped of its weak marker" in {
-    val ctrl = buildController()
-    val etag = header("ETag", ctrl.movie.index("poznan")(gzipRequest("/poznan/"))).get
+    val (ctrl, etag) = controllerAndGzipTag()
 
     val refresh = ctrl.movie.index("poznan")(
       gzipRequest("/poznan/").withHeaders("If-None-Match" -> etag.stripPrefix("W/")))
@@ -380,8 +383,7 @@ class PageCacheControllerSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "304 when its tag is one of several the client offers" in {
-    val ctrl = buildController()
-    val etag = header("ETag", ctrl.movie.index("poznan")(gzipRequest("/poznan/"))).get
+    val (ctrl, etag) = controllerAndGzipTag()
 
     val refresh = ctrl.movie.index("poznan")(
       gzipRequest("/poznan/").withHeaders("If-None-Match" -> s"""W/"stale-one", $etag, W/"stale-two""""))

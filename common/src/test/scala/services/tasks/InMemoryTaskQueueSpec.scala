@@ -13,6 +13,13 @@ class InMemoryTaskQueueSpec extends AnyFlatSpec with Matchers {
 
   private val t0 = Instant.parse("2026-06-07T12:00:00Z")
 
+  /** A queue holding "scrape|x", claimed by w1 for a minute at t0. */
+  private def scrapeClaimedByW1(): (InMemoryTaskQueue, Task) = {
+    val q = new InMemoryTaskQueue
+    q.enqueue(ScrapeCinema, "scrape|x", submittedAt = t0)
+    (q, q.claim(WorkerId("w1"), 1.minute, t0).get)
+  }
+
   "enqueue" should "add a new task and dedup a second with the same key while active" in {
     val q = new InMemoryTaskQueue
     q.enqueue(ScrapeCinema, "scrape|kino-x", submittedAt = t0) shouldBe EnqueueResult.Added
@@ -90,9 +97,7 @@ class InMemoryTaskQueueSpec extends AnyFlatSpec with Matchers {
   }
 
   "complete" should "remove the task only when the caller still holds the lease" in {
-    val q = new InMemoryTaskQueue
-    q.enqueue(ScrapeCinema, "scrape|x", submittedAt = t0)
-    val task = q.claim(WorkerId("w1"), 1.minute, t0).get
+    val (q, task) = scrapeClaimedByW1()
     q.complete(task.id, WorkerId("w2")) // wrong owner — no-op
     q.countByState().getOrElse(TaskState.WorkedOn, 0L) shouldBe 1L
     q.complete(task.id, WorkerId("w1")) // real owner — removed outright (no tombstone)
@@ -100,9 +105,7 @@ class InMemoryTaskQueueSpec extends AnyFlatSpec with Matchers {
   }
 
   "release" should "return a task to waiting so it can be claimed again" in {
-    val q = new InMemoryTaskQueue
-    q.enqueue(ScrapeCinema, "scrape|x", submittedAt = t0)
-    val task = q.claim(WorkerId("w1"), 1.minute, t0).get
+    val (q, task) = scrapeClaimedByW1()
     q.release(task.id, WorkerId("w1"), Some("transient"))
     val again = q.claim(WorkerId("w1"), 1.minute, t0).get
     again.dedupKey shouldBe "scrape|x"
@@ -110,9 +113,7 @@ class InMemoryTaskQueueSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "hold a task back from claim until its notBefore backoff elapses" in {
-    val q = new InMemoryTaskQueue
-    q.enqueue(ScrapeCinema, "scrape|x", submittedAt = t0)
-    val task = q.claim(WorkerId("w1"), 1.minute, t0).get
+    val (q, task) = scrapeClaimedByW1()
     q.release(task.id, WorkerId("w1"), Some("transient"), notBefore = Some(t0.plusSeconds(30)))
     q.claim(WorkerId("w1"), 1.minute, t0.plusSeconds(10)) shouldBe None                                   // still backed off
     q.claim(WorkerId("w1"), 1.minute, t0.plusSeconds(30)).map(_.dedupKey) shouldBe Some("scrape|x")       // window elapsed
@@ -151,9 +152,7 @@ class InMemoryTaskQueueSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "floor a refund at zero rather than drive attempts negative" in {
-    val q = new InMemoryTaskQueue
-    q.enqueue(ScrapeCinema, "scrape|x", submittedAt = t0)
-    val task = q.claim(WorkerId("w1"), 1.minute, t0).get
+    val (q, task) = scrapeClaimedByW1()
     q.release(task.id, WorkerId("w1"), None, notBefore = None, refundAttempt = AttemptRefund.Refund)   // 1 → 0
     val again = q.claim(WorkerId("w1"), 1.minute, t0).get
     q.release(again.id, WorkerId("w1"), None, notBefore = None, refundAttempt = AttemptRefund.Refund)  // 1 → 0, not -1
