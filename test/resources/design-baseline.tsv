@@ -343,7 +343,7 @@ effect	scripts/identity_slice_cli_fixture.py:files	21
 effect	scripts/identity_slice_cli_flow.py:files	4
 effect	scripts/identity_slice_cli_keys.py	1
 effect	scripts/identity_slice_cli_keys.py:files	4
-effect	scripts/identity_slice_cli_modes.py:files	8
+effect	scripts/identity_slice_cli_modes.py:files	6
 effect	scripts/identity_slice_cli_options.py:files	1
 effect	scripts/identity_slice_cli_run.py:files	1
 effect	scripts/identity_slice_coverage.py:files	5
@@ -362,7 +362,7 @@ effect	scripts/identity_what_if_cli_fixture.py	1
 effect	scripts/identity_what_if_cli_fixture.py:files	15
 effect	scripts/identity_what_if_cli_flow.py:files	1
 effect	scripts/identity_what_if_cli_mirror.py	1
-effect	scripts/identity_what_if_cli_mirror.py:files	8
+effect	scripts/identity_what_if_cli_mirror.py:files	7
 effect	scripts/identity_what_if_cli_resolve.py:files	3
 effect	scripts/identity_what_if_cli_sides.py:files	15
 effect	scripts/identity_what_if_cli_verdict.py:files	2
@@ -950,12 +950,6 @@ mixed	scripts/identity_slice_cli_flow.py:takes	3
 mixed	scripts/identity_slice_cli_keys.py:Keys.hash_each	4
 mixed	scripts/identity_slice_cli_keys.py:Keys.results_of	4
 mixed	scripts/identity_slice_cli_keys.py:Keys.tool_files_hashed	3
-mixed	scripts/identity_slice_cli_modes.py:Modes.deployed_worker	4
-mixed	scripts/identity_slice_cli_modes.py:Modes.explain	6
-mixed	scripts/identity_slice_cli_modes.py:Modes.faithfulness_of_capture	7
-mixed	scripts/identity_slice_cli_modes.py:Modes.faithfulness_of_run	6
-mixed	scripts/identity_slice_cli_modes.py:recording_named	5
-mixed	scripts/identity_slice_cli_modes.py:summary	3
 mixed	scripts/identity_slice_cli_options.py:path_flag	3
 mixed	scripts/identity_slice_coverage.py:Coverage.repin	5
 mixed	scripts/identity_slice_coverage.py:Coverage.run	3
@@ -989,12 +983,6 @@ mixed	scripts/identity_what_if_cli_fixture.py:WhatIfCase.calls	3
 mixed	scripts/identity_what_if_cli_fixture.py:WhatIfCase.run_in_repo	3
 mixed	scripts/identity_what_if_cli_flow.py:WhatIf.answers	7
 mixed	scripts/identity_what_if_cli_flow.py:WhatIf.main	9
-mixed	scripts/identity_what_if_cli_mirror.py:Drain.run	5
-mixed	scripts/identity_what_if_cli_mirror.py:Mirror.linger	3
-mixed	scripts/identity_what_if_cli_mirror.py:Mirror.other_runs	9
-mixed	scripts/identity_what_if_cli_mirror.py:Mirror.tail_state	4
-mixed	scripts/identity_what_if_cli_mirror.py:expired	3
-mixed	scripts/identity_what_if_cli_mirror.py:fence_line	4
 mixed	scripts/identity_what_if_cli_resolve.py:Resolver.code_stamp	3
 mixed	scripts/identity_what_if_cli_resolve.py:Resolver.resolve	5
 mixed	scripts/identity_what_if_cli_resolve.py:Resolver.served	6

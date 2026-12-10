@@ -12,12 +12,17 @@ from typing import List, Optional
 from identity_slice_cli_context import Context, Exit, cat, say
 import tool_process  # (scripts/lib, on the path the context put it on)
 from identity_slice_cli_keys import Keys
+from identity_slice_cli_modes_values import recording_of_inputs, summary_lines, tag_commits
 from identity_slice_cli_run import Slicer
 
 
 def summary(path: str) -> List[str]:
     with open(path, encoding="utf-8") as f:
-        return [line.rstrip("\n") for line in f if line.startswith(("== ", "agreement ", "TAKE "))]
+        return summary_lines(f)
+
+
+def is_file(path: str) -> bool:
+    return os.path.isfile(path)
 
 
 def side_by_side(a: str, b: str, ra: str, rb: str, columns: str) -> None:
@@ -46,7 +51,7 @@ class Modes:
     def explain(self) -> int:
         o, ctx = self.ctx.o, self.ctx
         captured = ctx.answer("identity_capture", o.fixture, o.cc)
-        if not os.path.isfile(f"{captured}/{o.cc}.json.gz"):
+        if not is_file(f"{captured}/{o.cc}.json.gz"):
             say(f"no capture {captured}/{o.cc}.json.gz")
             return 1
         labels = ctx.answer("identity_judgements", captured)
@@ -83,7 +88,7 @@ class Modes:
         """The agreement-taken listings: the unmatched-cluster capture's, as this code's agreement takes them over
         prod's filed answers, on the recording the capture was made from -- what no hermetic leg takes."""
         o, ctx = self.ctx.o, self.ctx
-        if o.families == "none" or not os.path.isfile(o.families):
+        if o.families == "none" or not is_file(o.families):
             say("--faithfulness capture needs the capture (--families PATH)")
             return 2
         stem = o.families[:-len(".json.gz")] if o.families.endswith(".json.gz") else o.families
@@ -104,7 +109,7 @@ class Modes:
         o, ctx = self.ctx.o, self.ctx
         diag = f"{ctx.cache}/diagnostics/{o.faith}"
         takes = f"{diag}/{o.cc}-takes/{o.cc}.json.gz"
-        if not os.path.isfile(takes) and ctx.shell("identity_locked", [f"diagnostics-{o.faith}-{o.cc}",
+        if not is_file(takes) and ctx.shell("identity_locked", [f"diagnostics-{o.faith}-{o.cc}",
                                                                       "identity_takes_download", o.faith, o.cc, diag]).code:
             return 1
         o.run = o.run or self.pinned_recording()
@@ -163,17 +168,20 @@ class Modes:
         ctx.mirror_args = ["--prod-mirror", self.mongo_uri()]
         self.deployed_worker()
 
+    def remote_deployed(self) -> str:
+        """The commit the origin's `deployed-worker` tag names, empty when it cannot be read."""
+        ctx = self.ctx
+        remote = ctx.runner.capture(tool_process.Command(
+            ["git", "-C", ctx.repo, "ls-remote", "origin", "refs/tags/deployed-worker"], ctx.env, timeout=15))
+        return tag_commits(remote.stdout)
+
     def mongo_uri(self) -> str:
         return self.ctx.conventions("local-mongo-uri", []).stdout.rstrip("\n")
 
     def deployed_worker(self) -> None:
         """Whose code wrote that state: the worker build prod runs (the deploy moves `deployed-worker` once it is live)."""
         ctx = self.ctx
-        deployed = ctx.env.get("KINOWO_DEPLOYED_WORKER", "")
-        if not deployed:
-            remote = ctx.runner.capture(tool_process.Command(
-                ["git", "-C", ctx.repo, "ls-remote", "origin", "refs/tags/deployed-worker"], ctx.env, timeout=15))
-            deployed = "\n".join(line.split("\t")[0] for line in remote.stdout.splitlines())
+        deployed = ctx.env.get("KINOWO_DEPLOYED_WORKER", "") or self.remote_deployed()
         if deployed:
             ctx.log(f"prod's state was written by the deployed worker {deployed[:9]}: a PROD line of another ref's "
                     "slice mixes builds")
@@ -181,11 +189,9 @@ class Modes:
 
 
 def recording_named(inputs: str) -> str:
-    """awk -F'\\t' '$1 == "recording" { print $2 }' <inputs>."""
     try:
         with open(inputs) as f:
-            return "\n".join(row.rstrip("\n").split("\t")[1] for row in f
-                             if row.split("\t")[0] == "recording" and "\t" in row)
+            return recording_of_inputs(f)
     except OSError:
         return ""
 

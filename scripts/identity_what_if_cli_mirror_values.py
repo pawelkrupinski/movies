@@ -1,0 +1,72 @@
+"""THE VALUES of scripts/identity_what_if_cli_mirror.py: freshness's report read, a fence file's line and what becomes of
+it, and when a mirror is far enough behind to drain. No IO here (the clock is a parameter)."""
+from __future__ import annotations
+
+import enum
+import re
+from typing import Optional, Tuple
+
+DIGITS = re.compile(r"^[0-9]+$")
+FENCE_PREFIX = "what-if-"
+
+
+def field_of(report: str, kind: str, cc: str, column: int) -> str:
+    """awk's `$1 == kind && $2 == cc { print $column }` over the report."""
+    found = [f[column] if len(f) > column else "" for f in (line.split() for line in report.split("\n"))
+             if len(f) > 1 and f[0] == kind and f[1] == cc]
+    return "\n".join(found)
+
+
+def behind_of(synced: str, now: int) -> str:
+    """The seconds the tail's last change (ms since the epoch) lies behind `now`, `?` without one."""
+    return str(int(now - int(synced) / 1000)) if DIGITS.match(synced) else "?"
+
+
+def tail_state_of(report: str, cc: str, now: int) -> Optional[Tuple[str, str]]:
+    """(tail position, seconds behind or `?`) of `cc`'s first TAIL line of freshness's report."""
+    for line in report.split("\n"):
+        f = line.split() + ["", ""]
+        if f[0] == "TAIL" and f[1] == cc:
+            return f[2], behind_of(f[3], now)
+    return None
+
+
+def behind_of_state(state: Optional[Tuple[str, str]]) -> str:
+    return state[1] if state else ""
+
+
+def tail_position_and_behind(state: Optional[Tuple[str, str]]) -> Tuple[str, str]:
+    return state if state else ("", "")
+
+
+def needs_drain(behind: str, drain_minutes: int) -> bool:
+    """Whether a mirror `behind` seconds is past the drain limit (no number: never)."""
+    return bool(DIGITS.match(behind)) and int(behind) > drain_minutes * 60
+
+
+def is_fence_name(name: str) -> bool:
+    return name.startswith(FENCE_PREFIX)
+
+
+def parse_fence(first_line: str) -> Tuple[str, str]:
+    """(expiry, kind) of a fence file's `<expiry> <kind>` line; empty strings where it has none."""
+    parts = first_line.split(None, 1)
+    return (parts[0] if parts else ""), (parts[1].strip() if len(parts) > 1 else "")
+
+
+def is_expired(expiry: str, now: int) -> bool:
+    """`[ "${expiry:-0}" -le now ]`: an expiry that is no number is no answer, never expired."""
+    value = expiry or "0"
+    return bool(re.match(r"^-?[0-9]+$", value)) and int(value) <= now
+
+
+class FenceFate(enum.Enum):
+    REMOVE = "expired, or a dead run's"
+    OTHER_RUN = "another live run's"
+    KEEP = "this run's, or a live linger"
+
+
+def fence_fate(expired: bool, kind: str, holder_alive: bool, own: bool) -> FenceFate:
+    if expired or not holder_alive:
+        return FenceFate.REMOVE
+    return FenceFate.OTHER_RUN if kind == "run" and not own else FenceFate.KEEP

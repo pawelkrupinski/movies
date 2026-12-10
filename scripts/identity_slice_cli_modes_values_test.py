@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""The pure decisions of identity_slice_cli_modes.py: a trace's summary, the recording an inputs file names, the tag's commit."""
+from __future__ import annotations
+
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import identity_slice_cli_modes_values as v  # noqa: E402
+
+
+class ModesValuesTest(unittest.TestCase):
+    def test_a_summary_keeps_headings_agreements_and_takes_only(self) -> None:
+        lines = ["== cluster\n", "noise\n", "agreement settled\n", "TAKE film 1\n", "take lower\n"]
+        self.assertEqual(["== cluster", "agreement settled", "TAKE film 1"], v.summary_lines(lines))
+
+    def test_the_recording_is_the_second_field_of_the_recording_rows(self) -> None:
+        rows = ["recording\t573\n", "other\tx\n", "recording\n", "recording\t574\n"]
+        self.assertEqual("573\n574", v.recording_of_inputs(rows))
+        self.assertEqual("", v.recording_of_inputs([]))
+
+    def test_the_tag_commit_is_the_first_field_of_each_line(self) -> None:
+        self.assertEqual("abc\ndef", v.tag_commits("abc\trefs/tags/a\ndef\trefs/tags/b\n"))
+        self.assertEqual("", v.tag_commits(""))
+
+
+if __name__ == "__main__":
+    unittest.main()

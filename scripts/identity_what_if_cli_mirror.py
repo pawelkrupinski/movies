@@ -13,16 +13,11 @@ import time
 from typing import List, Optional, Tuple
 
 from identity_what_if_cli_context import Context, Exit, alive
+from identity_what_if_cli_mirror_values import (DIGITS, FenceFate, behind_of_state, field_of, fence_fate, is_expired,
+                                                is_fence_name, needs_drain, parse_fence, tail_position_and_behind,
+                                                tail_state_of)
 import tool_process  # (scripts/lib, on the path the context put it on)
 
-DIGITS = re.compile(r"^[0-9]+$")
-
-
-def field_of(report: str, kind: str, cc: str, column: int) -> str:
-    """awk's `$1 == kind && $2 == cc { print $column }` over the report."""
-    found = [f[column] if len(f) > column else "" for f in (line.split() for line in report.split("\n"))
-             if len(f) > 1 and f[0] == kind and f[1] == cc]
-    return "\n".join(found)
 
 
 class Mirror:
@@ -97,11 +92,10 @@ class Mirror:
     def tail_state(self, cc: str) -> Optional[Tuple[str, str]]:
         """(tail position, seconds behind or `?`) from freshness's report whatever its exit (a warning still reports)."""
         _, report, _ = self.freshness(cc, "--tail")
-        for line in report.split("\n"):
-            f = line.split() + ["", ""]
-            if f[0] == "TAIL" and f[1] == cc:
-                return f[2], behind_of(f[3], int(time.time()))
-        return None
+        return tail_state_of(report, cc, self.now())
+
+    def now(self) -> int:
+        return int(time.time())
 
     def fence_dir(self, cc: str) -> str:
         return os.path.join(self.root, "kinowo" if cc == "pl" else f"kinowo_{cc}")
@@ -118,50 +112,53 @@ class Mirror:
         self.other_runs(directory)
         Drain(self, cc, directory).run()
         path = os.path.join(directory, f"what-if-{self.ctx.pid}")
-        self.put(path, int(time.time()) + 4 * 3600, "run")
+        self.put(path, self.now() + 4 * 3600, "run")
         self.fences.append(path)
 
     def linger(self) -> None:
         """Every fence of this run turned into a `linger` one: a rerun within it reads the same copy."""
+        now = self.now()
         for path in self.fences:
-            if os.path.isfile(path):
-                self.put(path, int(time.time()) + self.linger_minutes * 60, "linger")
+            self.relax(path, now)
         self.fences = []
+
+    def relax(self, path: str, now: int) -> None:
+        if is_file(path):
+            self.put(path, now + self.linger_minutes * 60, "linger")
 
     def other_runs(self, directory: str) -> List[str]:
         """The live `run` fences in `directory` but this run's, a dead run's and every expired fence removed."""
-        others: List[str] = []
-        for name in sorted(os.listdir(directory)):
-            path = os.path.join(directory, name)
-            if not name.startswith("what-if-") or not os.path.isfile(path):
-                continue
-            expiry, kind = fence_line(path)
-            pid = name[len("what-if-"):]
-            if expired(expiry) or (kind != "linger" and not alive(pid)):
-                remove(path)
-            elif kind == "run" and pid != str(self.ctx.pid):
-                others.append(name)
-        return others
+        now = self.now()
+        names = [self.holder(directory, name, now) for name in fence_names(directory)]
+        return [name for name in names if name]
+
+    def holder(self, directory: str, name: str, now: int) -> Optional[str]:
+        """`name` when it is another live run's fence; a dead run's and an expired fence removed."""
+        path = os.path.join(directory, name)
+        if not is_file(path):
+            return None
+        expiry, kind = parse_fence(first_line(path))
+        pid = name[len("what-if-"):]
+        fate = fence_fate(is_expired(expiry, now), kind, kind == "linger" or alive(pid), pid == str(self.ctx.pid))
+        if fate is FenceFate.REMOVE:
+            remove(path)
+        return name if fate is FenceFate.OTHER_RUN else None
 
 
-def behind_of(synced: str, now: int) -> str:
-    """The seconds the tail's last change (ms since the epoch) lies behind `now`, `?` without one."""
-    return str(int(now - int(synced) / 1000)) if DIGITS.match(synced) else "?"
+def fence_names(directory: str) -> List[str]:
+    return sorted(filter(is_fence_name, os.listdir(directory)))
 
 
-def fence_line(path: str) -> Tuple[str, str]:
+def is_file(path: str) -> bool:
+    return os.path.isfile(path)
+
+
+def first_line(path: str) -> str:
     try:
         with open(path) as f:
-            parts = f.readline().split(None, 1)
+            return f.readline()
     except OSError:
-        return "", ""
-    return (parts[0] if parts else ""), (parts[1].strip() if len(parts) > 1 else "")
-
-
-def expired(expiry: str) -> bool:
-    """`[ "${expiry:-0}" -le now ]`: an expiry that is no number is no answer, never expired."""
-    value = expiry or "0"
-    return bool(re.match(r"^-?[0-9]+$", value)) and int(value) <= int(time.time())
+        return ""
 
 
 def remove(path: str) -> None:
@@ -183,15 +180,16 @@ class Drain:
         return self.ctx.seconds() - self.started
 
     def run(self) -> None:
-        state = self.mirror.tail_state(self.cc)
-        behind = state[1] if state else ""
-        if not DIGITS.match(behind) or int(behind) <= self.mirror.drain_minutes * 60:
-            return
+        behind = behind_of_state(self.mirror.tail_state(self.cc))
+        if needs_drain(behind, self.mirror.drain_minutes):
+            self.drain(behind)
+
+    def drain(self, behind: str) -> None:
         self.ctx.log(f"{self.cc}: the mirror is {int(behind) // 60} min behind (past {self.mirror.drain_minutes}): "
                      "draining the tail's backlog before fencing")
         if self.others_gone():
             self.mirror.put(os.path.join(self.directory, f"what-if-{self.ctx.pid}"),
-                            int(time.time()) + self.mirror.drain_wait + 60, "drain")
+                            self.mirror.now() + self.mirror.drain_wait + 60, "drain")
             self.backlog()
 
     def others_gone(self) -> bool:
@@ -212,8 +210,7 @@ class Drain:
         """Waited for until behind by under 2 min, or the tail's position standing still for 3 polls."""
         last, still = "", 0
         while True:
-            state = self.mirror.tail_state(self.cc)
-            position, behind = state if state else ("", "")
+            position, behind = tail_position_and_behind(self.mirror.tail_state(self.cc))
             still = still + 1 if position == last else 0
             if self.drained(behind, still):
                 return
