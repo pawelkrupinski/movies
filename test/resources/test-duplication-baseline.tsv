@@ -77,9 +77,8 @@ test-copies	identity/src/test/scala/services/identity/agreement/AgreementCorrect
 test-copies	identity/src/test/scala/services/identity/agreement/AgreementKeyingSpec.scala|identity/src/test/scala/services/identity/agreement/AgreementStageSpec.scala	2
 test-copies	identity/src/test/scala/services/identity/agreement/AgreementKeyingSpec.scala|identity/src/test/scala/services/identity/agreement/RoundAllocationBudgetsSpec.scala	2
 test-copies	identity/src/test/scala/services/identity/agreement/AgreementPosterSpec.scala	4
-test-copies	identity/src/test/scala/services/identity/agreement/AgreementStageSpec.scala	32
-test-copies	identity/src/test/scala/services/identity/agreement/AgreementStageSpec.scala|identity/src/test/scala/services/identity/agreement/AgreementVerdictsSpec.scala	4
-test-copies	identity/src/test/scala/services/identity/agreement/AgreementStageSpec.scala|identity/src/test/scala/services/identity/agreement/IncrementalWholeEquivalenceSpec.scala	4
+test-copies	identity/src/test/scala/services/identity/agreement/AgreementStageSpec.scala	2
+test-copies	identity/src/test/scala/services/identity/agreement/AgreementStageSpec.scala|identity/src/test/scala/services/identity/agreement/AgreementVerdictsSpec.scala	2
 test-copies	identity/src/test/scala/services/identity/agreement/AgreementStageSpec.scala|identity/src/test/scala/services/identity/agreement/RoundAllocationBudgetsSpec.scala	2
 test-copies	identity/src/test/scala/services/identity/agreement/AgreementVerdictsSpec.scala|worker/src/test/scala/modules/WorkerWiringSpec.scala	2
 test-copies	identity/src/test/scala/services/identity/agreement/HeldFamilyAnswers.scala|testkit/src/main/scala/services/identity/StubIdentityLookups.scala	4
@@ -255,7 +254,7 @@ test-copies	worker/src/test/scala/services/identity/adapters/HostRecoverySpec.sc
 test-copies	worker/src/test/scala/services/identity/adapters/IdentityAgreementMetricsSpec.scala	2
 test-copies	worker/src/test/scala/services/identity/adapters/IdentityHistoryReplaySpec.scala|worker/src/test/scala/services/identity/adapters/TakeExplanationSpec.scala	2
 test-copies	worker/src/test/scala/services/identity/adapters/IdentityHistoryReplaySpec.scala|worker/src/test/scala/services/identity/adapters/TmdbStoreSpec.scala	2
-test-copies	worker/src/test/scala/services/identity/adapters/IdentityModelServiceSpec.scala	35
+test-copies	worker/src/test/scala/services/identity/adapters/IdentityModelServiceSpec.scala	4
 test-copies	worker/src/test/scala/services/identity/adapters/IdentityProjectionSpec.scala	18
 test-copies	worker/src/test/scala/services/identity/adapters/IdentityStagingPublisherSpec.scala	4
 test-copies	worker/src/test/scala/services/identity/adapters/LiveAsksSpec.scala	2
@@ -280,8 +279,7 @@ test-copies	worker/src/test/scala/services/movies/UnscreenedCleanupSpec.scala	6
 test-copies	worker/src/test/scala/services/readmodel/ReadModelContentAuditSpec.scala	2
 test-copies	worker/src/test/scala/services/readmodel/ReadModelDerivationPassSpec.scala	2
 test-copies	worker/src/test/scala/services/readmodel/ReadModelDerivationPassSpec.scala|worker/src/test/scala/tools/ReadModelDerivationCorpusSpec.scala	2
-test-copies	worker/src/test/scala/services/readmodel/ReadModelProjectorSpec.scala	50
-test-copies	worker/src/test/scala/services/readmodel/ReadModelProjectorSpec.scala|worker/src/test/scala/services/readmodel/ReadModelSweeperSpec.scala	4
+test-copies	worker/src/test/scala/services/readmodel/ReadModelProjectorSpec.scala	6
 test-copies	worker/src/test/scala/services/readmodel/ReadModelSweeperSpec.scala	6
 test-copies	worker/src/test/scala/services/readmodel/VenueSlotsEquivalenceSpec.scala	2
 test-copies	worker/src/test/scala/services/refresh/RefreshableSourceSpec.scala	2

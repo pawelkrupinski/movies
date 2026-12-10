@@ -1002,7 +1002,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
     val (projector, repository, rm) = fixture()
     val projectorBoot = new ReadModelBoot(projector, ReadModelProjectorFixtures.scheduler())
     val sweeper = sweeperOf(projector)
-    val twoTitles = fooRetitledAtMuranow("Фу")
+    val twoTitles = fooAtMultikinoAnd(Seq(at("2026-06-13T20:00")), muranowTitle = "Фу")
     repository.upsert("Foo", Some(2024), twoTitles)
     val row = repository.findAll().head
     val ids = ReadModelProjection.filmIds(row, titleNormalizer)
@@ -1030,7 +1030,7 @@ class ReadModelProjectorSpec extends AnyFlatSpec with Matchers with ReadModelPro
   // rows a scrape happens to rewrite.
   "the orphan prune" should "restore a split row's missing variant card and its screenings" in {
     val Swept(repository, rm, _, projector, sweeper) = sweptOver()
-    val twoTitles = fooRetitledAtMuranow("35 lat po premierze: Foo")
+    val twoTitles = fooAtMultikinoAnd(Seq(at("2026-06-13T20:00")), muranowTitle = "35 lat po premierze: Foo")
     repository.upsert("Foo", Some(2024), twoTitles)
     val row     = repository.findAll().head
     val ids     = ReadModelProjection.filmIds(row, titleNormalizer)

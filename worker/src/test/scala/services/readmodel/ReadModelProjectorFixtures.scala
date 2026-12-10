@@ -37,11 +37,11 @@ trait ReadModelProjectorFixtures {
     repository.upsert("Bar", Some(2024), record(Some(7.0), Seq(at("2026-06-13T20:00")), tmdbId = 2))
   }
 
-  /** Foo (tmdbId 1) showing at Multikino on the 12th and listed at KinoMuranow with `muranow` showtimes (none: a spent slot). */
-  protected def fooAtMultikinoAnd(muranow: Seq[Showtime]): MovieRecord =
+  /** Foo (tmdbId 1) showing at Multikino on the 12th and listed at KinoMuranow, under `muranowTitle`, with `muranow` showtimes (none: a spent slot). */
+  protected def fooAtMultikinoAnd(muranow: Seq[Showtime], muranowTitle: String = "Foo"): MovieRecord =
     MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](
       Multikino   -> SourceData(title = Some("Foo"), showtimes = Seq(at("2026-06-12T20:00"))),
-      KinoMuranow -> SourceData(title = Some("Foo"), showtimes = muranow)))
+      KinoMuranow -> SourceData(title = Some(muranowTitle), showtimes = muranow)))
 
   /** Foo (tmdbId 1) and Bar (tmdbId 2), each showing at Multikino on the 12th and, when `spentVenue` is given, listed there with no showtimes. */
   protected def seedFooAndBarShowingAtMultikino(repository: InMemoryMovieRepository, spentVenue: Option[Source] = None): Unit =
@@ -50,12 +50,6 @@ trait ReadModelProjectorFixtures {
       repository.upsert(title, Some(2024), MovieRecord(tmdbId = Some(tmdbId), data = Map[Source, SourceData](
         Multikino -> SourceData(title = Some(title), showtimes = Seq(at("2026-06-12T20:00")))) ++ spent))
     }
-
-  /** Foo showing at Multikino on the 12th under its own title and at KinoMuranow on the 13th under `title`. */
-  protected def fooRetitledAtMuranow(title: String): MovieRecord =
-    MovieRecord(tmdbId = Some(1), data = Map[Source, SourceData](
-      Multikino   -> SourceData(title = Some("Foo"), showtimes = Seq(at("2026-06-12T20:00"))),
-      KinoMuranow -> SourceData(title = Some(title), showtimes = Seq(at("2026-06-13T20:00")))))
 
   /** A projector that has projected every row `repository` holds, and a sweeper over it that, at its stream barrier, applies the events in `queued`:
    *  the stream's apply thread, holding what it had queued when the sweep took the lock and running it once the lock is free. */
