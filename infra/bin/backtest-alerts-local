@@ -139,18 +139,33 @@ def prepare(args: argparse.Namespace, backtest_paths: List[str], out: TextIO = s
     return run_dir, snapshot, binary
 
 
-def bring_up_to_date(args, backtest_paths, out, cache):
-    """The cache synced (not with --offline) and pruned: (generation, the blocks' metas, the blocks this run
-    needs, those it had to copy, the bytes copied)."""
-    generation = cache.newest_generation() if args.offline else synced_generation(cache, args.remote)
+def bring_up_to_date(args: argparse.Namespace, backtest_paths: List[str], out: TextIO, cache: Cache
+                     ) -> Tuple[str, Dict[str, Any], List[str], List[str], int]:
+    """The cache synced (not with --offline) and pruned: (generation, the blocks' metas, the blocks this run needs,
+    those it had to copy, the bytes copied)."""
+    generation = chosen_generation(cache, args.offline, args.remote)
     pull = cache.read(generation, "pull.json")
     metas = {u: cache.meta(u) for u in pull["blocks"]}
-    needed = needed_blocks(args, backtest_paths, metas, args.end_time or float(pull["max_time"]), failing_log(args))
+    needed = needed_blocks(args, backtest_paths, metas, window_end(args.end_time, pull), failing_log(args))
     missing = missing_blocks(cache, generation, needed, args.offline)
     copied = copy_missing(args.remote, cache, generation, needed, missing, args.keep_free_gb, out)
-    if not args.offline:
-        prune(cache)
+    prune_when_online(cache, args.offline)
     return generation, metas, needed, missing, copied
+
+
+def chosen_generation(cache: Cache, offline: bool, remote: str) -> str:
+    """The cache's newest generation with --offline, else the remote's newest, synced."""
+    return cache.newest_generation() if offline else synced_generation(cache, remote)
+
+
+def window_end(end_time: Optional[float], pull: Dict[str, Any]) -> float:
+    """The window's end: the asked one, else the cache's newest block's."""
+    return end_time or float(pull["max_time"])
+
+
+def prune_when_online(cache: Cache, offline: bool) -> None:
+    if not offline:
+        prune(cache)
 
 
 def missing_blocks(cache: Cache, generation: str, needed: List[str], offline: bool) -> List[str]:

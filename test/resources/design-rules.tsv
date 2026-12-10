@@ -147,6 +147,8 @@ adapter	py	scripts/claude-hooks/handback_guard.py	env
 adapter	py	infra/nix/files/nixos_auto_apply/applier_clock.py	clock
 adapter	py	infra/nix/files/scheduled_dispatch_parts/dispatch_clock.py	clock
 adapter	py	infra/bin/backtest_clock.py	clock
+# the alert backtest's cache sync: rsync from ci-runner's snapshot, the cached blocks' files and links -- its decisions are backtest_local_values.py's
+adapter	py	infra/bin/backtest_local_sync.py	process files
 # the registry pruner ships to its host as ONE store file (writePython3Bin), so its two leaves, the registry's HTTP API and the
 # storage's tag links, and the run's one clock read live in it
 adapter	py	infra/nix/files/registry-prune.py	network files clock
