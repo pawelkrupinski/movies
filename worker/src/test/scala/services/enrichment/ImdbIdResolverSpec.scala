@@ -41,6 +41,16 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
 
   // ── onImdbIdMissing ─────────────────────────────────────────────────────────
 
+  /** A hand-moved clock and the scheduler whose retries it moves. */
+  private def retryScheduler() = new tools.ManualScheduler(new tools.MutableClock(java.time.Instant.parse("2026-10-04T10:00:00Z")))
+
+  /** "Mortal Kombat 2" (2026) as TMDB names it, not yet holding an IMDb id unless `imdbId` says so. */
+  private def mortalKombat2Seeking(tmdbId: Option[Int] = Some(1024), imdbId: Option[String] = None): MovieRecord =
+    MovieRecord(tmdbId = tmdbId, imdbId = imdbId, data = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Mortal Kombat II"))))
+
+  private def mortalKombat2Cache(row: MovieRecord) =
+    HydratedMovieCache.over(new InMemoryMovieRepository(Seq(("Mortal Kombat 2", Some(2026), row)), normalizer = titleNormalizer))
+
   "onImdbIdMissing" should "find the IMDb id via the suggestion endpoint and write it back to the cache" in {
     val bus = new InProcessEventBus()
     val tmdbOnly = MovieRecord(
@@ -65,8 +75,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     // Two read-model films sharing one imdbId show one film's ratings on the other.
     val bus     = new InProcessEventBus()
     val holder  = MovieRecord(tmdbId = Some(999), imdbId = Some("tt17490712"))
-    val seeking = MovieRecord(tmdbId = Some(1024),
-      data = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Mortal Kombat II"))))
+    val seeking = mortalKombat2Seeking()
     val cache = HydratedMovieCache.over(new InMemoryMovieRepository(
       Seq(("Mortal Kombat", Some(1995), holder), ("Mortal Kombat 2", Some(2026), seeking)), normalizer = titleNormalizer))
     val resolver = ImdbIdResolverOf(cache, imdbStub(Map("suggestion" -> FixtureFile.resource("/fixtures/imdb/suggestion_mortal_kombat_ii.json"))))
@@ -82,9 +91,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
     // publishes (`ResolverDecision.fallback`): a title search here guessed PL "Lalka" (2026) the 1968 film's id.
     def run(tmdbId: Option[Int], imdbId: Option[String]): Option[String] = {
       val bus   = new InProcessEventBus()
-      val row   = MovieRecord(tmdbId = tmdbId, imdbId = imdbId,
-        data = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Mortal Kombat II"))))
-      val cache = HydratedMovieCache.over(new InMemoryMovieRepository(Seq(("Mortal Kombat 2", Some(2026), row)), normalizer = titleNormalizer))
+      val cache = mortalKombat2Cache(mortalKombat2Seeking(tmdbId, imdbId))
       val resolver = ImdbIdResolverOf(cache, imdbStub(Map("suggestion" -> FixtureFile.resource("/fixtures/imdb/suggestion_mortal_kombat_ii.json"))))
       bus.subscribe(resolver.onImdbIdMissing)
       bus.publish(ImdbIdMissing("Mortal Kombat 2", Some(2026), "Mortal Kombat II"))
@@ -101,9 +108,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
   // search is out must not have its id replaced by the search's answer when the search writes back.
   it should "leave the id a TMDB resolution set while the search was out" in {
     val bus   = new InProcessEventBus()
-    val row   = MovieRecord(tmdbId = Some(1024),
-      data = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Mortal Kombat II"))))
-    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(Seq(("Mortal Kombat 2", Some(2026), row)), normalizer = titleNormalizer))
+    val cache = mortalKombat2Cache(mortalKombat2Seeking())
     val key   = cache.keyOf("Mortal Kombat 2", Some(2026))
     val resolver = ImdbIdResolverOf(cache, new ImdbClient(http = new ScriptedByUrlHttpFetch(_ => {
       cache.putIfPresent(key, _.copy(imdbId = Some("tt0000001")))
@@ -152,12 +157,9 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
    *  else re-asks a missing id outside Poland), so the film never got its IMDb rating. A failed lookup waits on a
    *  doubling backoff — one wait per film, however long the outage — and is asked again until IMDb answers. */
   it should "retry a lookup IMDb failed, on a growing backoff, until IMDb answers" in {
-    val clock     = new tools.MutableClock(java.time.Instant.parse("2026-10-04T10:00:00Z"))
-    val scheduler = new tools.ManualScheduler(clock)
-    val asked     = new java.util.concurrent.atomic.AtomicInteger()
+    val (scheduler, asked) = (retryScheduler(), new java.util.concurrent.atomic.AtomicInteger())
     val down = new AtomicBoolean(true)
-    val row   = MovieRecord(tmdbId = Some(1024), data = Map[Source, SourceData](Tmdb -> SourceData(originalTitle = Some("Mortal Kombat II"))))
-    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(Seq(("Mortal Kombat 2", Some(2026), row)), normalizer = titleNormalizer))
+    val cache = mortalKombat2Cache(mortalKombat2Seeking())
     val resolver = ImdbIdResolverOf(cache, imdbAnswering { url =>
       asked.incrementAndGet()
       if (down.get) throw new tools.HttpStatusException(503, "GET", url, retryAfter = None)
@@ -185,9 +187,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
 
   // A deterministic failure (TaskWorker.isDeterministic) replays on every retry: it is the answer, not an outage.
   it should "not retry a lookup whose failure would only replay" in {
-    val clock     = new tools.MutableClock(java.time.Instant.parse("2026-10-04T10:00:00Z"))
-    val scheduler = new tools.ManualScheduler(clock)
-    val asked     = new java.util.concurrent.atomic.AtomicInteger()
+    val (scheduler, asked) = (retryScheduler(), new java.util.concurrent.atomic.AtomicInteger())
     val row   = MovieRecord(tmdbId = Some(1024))
     val cache = HydratedMovieCache.over(new InMemoryMovieRepository(Seq(("Nothing Known", Some(2026), row)), normalizer = titleNormalizer))
     val resolver = ImdbIdResolverOf(cache, imdbAnswering { url => asked.incrementAndGet(); throw new IllegalArgumentException(s"malformed query $url") },
@@ -202,9 +202,7 @@ class ImdbIdResolverSpec extends AnyFlatSpec with Matchers {
   // A hermetic replay's wire answers a retry as it answered the first ask, so a retry there only raced the pass's
   // snapshot on the wall clock (Verify scrape recording #2245): with retries off, a failed lookup is never asked again.
   it should "not retry a failed lookup when its wiring turns retries off" in {
-    val clock     = new tools.MutableClock(java.time.Instant.parse("2026-10-04T10:00:00Z"))
-    val scheduler = new tools.ManualScheduler(clock)
-    val asked     = new java.util.concurrent.atomic.AtomicInteger()
+    val (scheduler, asked) = (retryScheduler(), new java.util.concurrent.atomic.AtomicInteger())
     val row   = MovieRecord(tmdbId = Some(1024))
     val cache = HydratedMovieCache.over(new InMemoryMovieRepository(Seq(("Swan Lake", Some(2027), row)), normalizer = titleNormalizer))
     val resolver = ImdbIdResolverOf(cache, imdbAnswering { url =>
