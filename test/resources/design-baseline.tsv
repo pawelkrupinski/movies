@@ -941,15 +941,6 @@ mixed	scripts/identity_measure_cli_footprint.py:Footprint.download	5
 mixed	scripts/identity_measure_cli_footprint.py:Footprint.trace	7
 mixed	scripts/identity_measure_cli_footprint.py:Footprint.traces	6
 mixed	scripts/identity_measure_cli_footprint.py:Footprint.unmoved	4
-mixed	scripts/identity_measure_cli_paths.py:TakePaths._write	9
-mixed	scripts/identity_measure_cli_paths.py:TakePaths.change_id	3
-mixed	scripts/identity_measure_cli_paths.py:TakePaths.find	10
-mixed	scripts/identity_measure_cli_paths.py:TakePaths.footprint	8
-mixed	scripts/identity_measure_cli_paths.py:TakePaths.holds_every_country	5
-mixed	scripts/identity_measure_cli_paths.py:TakePaths.matches	3
-mixed	scripts/identity_measure_cli_paths.py:TakePaths.store	4
-mixed	scripts/identity_measure_cli_paths.py:named_recording	3
-mixed	scripts/identity_measure_cli_paths.py:read_entry	3
 mixed	scripts/identity_measure_cli_recordings.py:Recordings.fan_out	10
 mixed	scripts/identity_measure_cli_recordings.py:Recordings.one	6
 mixed	scripts/identity_measure_cli_results.py:Results.answer	5
