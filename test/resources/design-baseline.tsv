@@ -1140,10 +1140,8 @@ mixed	scripts/lib/identity_tooling/ci/identity_dispatch.py:MeasureCi.main_ci_ove
 mixed	scripts/lib/identity_tooling/ci/identity_dispatch.py:MeasureCi.record	4
 mixed	scripts/lib/identity_tooling/ci/identity_dispatch.py:workflow_name	4
 mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:KeptJvmFiles.drop_older	7
-mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:KeptJvmFiles.is_kept	3
 mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:KeptJvmFiles.stop	3
 mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:KeptJvmFiles.stop_all	5
-mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:alive	4
 mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:remove	3
 mixed	scripts/lib/identity_tooling/ci/identity_kept_jvms.py:tail_to_stderr	5
 mixed	scripts/lib/identity_tooling/ci/identity_ref_trees.py:RefTrees.run_java	4
