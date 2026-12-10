@@ -203,7 +203,7 @@ private[identity] final class Acceptance(private[identity] val calibration: Iden
     val named = Acceptance.namedAs(work.category("title"))
     // The listing's own original title naming the work whole names it too ("Die Puppe", "Lalka").
     if (named == Acceptance.NamedAsItsOwn || work.category("originalTitle").contains("match")) accepted
-    else ranked.filter(edition => (edition ne work) && !edition.deniedByPin && namesTheEdition(work, named)(edition)) match {
+    else ranked.filter(edition => (edition ne work) && edition.deniedBy != Scored.DeniedBy.Pin && namesTheEdition(work, named)(edition)) match {
       case Seq(edition) => edition -> confidence
       case _            => accepted
     }

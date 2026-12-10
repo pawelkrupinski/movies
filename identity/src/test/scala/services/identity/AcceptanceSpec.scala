@@ -832,7 +832,6 @@ class AcceptanceSpec extends AnyFlatSpec with Matchers {
       MeasuredListing("Diabły"), Some(1))
     cut.deniedByCutOnly shouldBe true
     cut.copy(deniedBy = Scored.DeniedBy.Pin).deniedByCutOnly shouldBe false
-    cut.copy(deniedBy = Scored.DeniedBy.Pin).deniedByPin shouldBe true
   }
 
   "a denial" should "be told apart by its kind, never by its text" in {

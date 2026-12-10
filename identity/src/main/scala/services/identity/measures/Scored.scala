@@ -24,15 +24,13 @@ private[identity] final case class Scored(candidate: Candidate, probability: Dou
 
   /** Is the film ruled out for this listing — `denial` says why. */
   def denied: Boolean = denial.isDefined
-  /** Is a pin (part of) why it is denied? */
-  def deniedByPin: Boolean = deniedBy == Scored.DeniedBy.Pin
   /** May a rule take it? Not a denied film, nor an UNTAKEN one — `untaken` says why: a film no rule takes that stays in
    *  the pool as a rival, so that leaving it out lifts no other candidate (a short beside the feature its title names,
    *  [[ShortFilms]]). */
   def takeable: Boolean = !denied && untaken.isEmpty
   /** Denied by the probability cut alone — no learned rule, no pin: the weakest denial, the listing's title and few facts
    *  reading low, which another listing's own match outweighs (`Families.deniedBySibling`, `Acceptance.soleResult`). */
-  def deniedByCutOnly: Boolean = !deniedByPin && denial.exists(_.kind == Denial.Kind.ProbabilityCut)
+  def deniedByCutOnly: Boolean = deniedBy != Scored.DeniedBy.Pin && denial.exists(_.kind == Denial.Kind.ProbabilityCut)
   def category(measure: String): Option[String] = measures.get(measure).collect { case Measure.Category(value) => value }
   def number(measure: String): Option[Double]   = measures.get(measure).collect { case Measure.Number(value) => value }
   /** Does the listing ITSELF credit the film's director — its director field, or a banner its title bills the film under
