@@ -64,6 +64,9 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
   private val renamedStored =
     StoredMovieDto.fromStorage("terminator2dziensadu|1991", renamedVenue, titleNormalizer)
 
+  /** The card the projection makes of `rec`, stored as "x|". */
+  private def projectedCard(rec: MovieRecord) = ReadModelProjection.project(StoredMovieDto.fromStorage("x|", rec, titleNormalizer), titleNormalizer)._1
+
   "two slots of one venue that compose the same screenings id" should "yield ONE row carrying every showtime" in {
     val rows = ReadModelProjection.screeningsAll(renamedStored, titleNormalizer).flatten
 
@@ -165,7 +168,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
         synopsis = Some("Wrocławski opis kina.\n\nAkapit drugi."), showtimes = Seq(at("2026-06-12T19:00"))),
       Tmdb           -> SourceData(title = Some("X"), synopsis = Some("Opis z TMDB."))
     ))
-    val (m, _) = ReadModelProjection.project(StoredMovieDto.fromStorage("x|", rec, titleNormalizer), titleNormalizer)
+    val m = projectedCard(rec)
     m.synopsis shouldBe Some("Opis z TMDB.")                              // city-independent fallback (no cinema)
     m.synopsisByCity.keySet shouldBe Set("poznan", "wroclaw")
     m.synopsisFor(Poznan).get  should (include ("Poznański")  and not include ("Wrocławski"))
@@ -204,7 +207,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
         synopsis = Some("Wrocławski opis kina, wyraźnie dłuższy niż TMDB."), showtimes = Seq(at("2026-06-12T19:00"))),
       Tmdb           -> SourceData(title = Some("X"), synopsis = Some("Opis z TMDB."))
     ))
-    val (m, _) = ReadModelProjection.project(StoredMovieDto.fromStorage("x|", rec, titleNormalizer), titleNormalizer)
+    val m = projectedCard(rec)
     m.synopsisByCity.keySet shouldBe Set("wroclaw")
     m.synopsisFor(Poznan)  shouldBe Some("Opis z TMDB.")
     m.synopsisFor(Wroclaw) shouldBe Some("Wrocławski opis kina, wyraźnie dłuższy niż TMDB.")
@@ -226,7 +229,7 @@ class ReadModelProjectionSpec extends AnyFlatSpec with Matchers {
         synopsis = Some("Warszawski opis kina, wyraźnie dłuższy niż blurb z TMDB."), showtimes = Seq(at("2026-06-12T20:00"))),
       Tmdb           -> SourceData(title = Some("X"), synopsis = Some("Opis z TMDB."))
     ))
-    val (m, _) = ReadModelProjection.project(StoredMovieDto.fromStorage("x|", rec, titleNormalizer), titleNormalizer)
+    val m = projectedCard(rec)
     m.synopsis shouldBe Some("Opis z TMDB.")                              // shared, memoised, fallback
     m.synopsisByCity.keySet shouldBe Set("poznan", "wroclaw", "warszawa")
     m.synopsisFor(Poznan).get   should (include ("Poznański")  and not include ("Wrocławski") and not include ("Warszawski"))

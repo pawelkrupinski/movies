@@ -157,6 +157,18 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     }
   }
 
+  /** A repository holding one ready film whose every full read fails. */
+  private def unreadableFilmRepository() =
+    new InMemoryMovieRepository(Seq(("Film", Some(2026), ready(Helios, 1, tomorrow))), normalizer = normalizer) {
+      override def findAllChecked()(using services.evidence.LatestTitleYear): tools.ReadOutcome[Seq[models.StoredMovieRecord]] =
+        services.movies.UnreadableRepositories.failed
+    }
+
+  /** A ready film with a showing slot at Helios and at KinoApollo, both titled "x". */
+  private def twoSlotRecord = ready(Helios, 1, tomorrow).copy(data = Map[Source, SourceData](
+    Helios -> SourceData(title = Some("x"), showtimes = Seq(Showtime(tomorrow, bookingUrl = None))),
+    KinoApollo -> SourceData(title = Some("x"), showtimes = Seq(Showtime(tomorrow, bookingUrl = None)))))
+
   "The corpus census" should "read what a full pass over the store reads, after every write, delete and tick" in {
     (1 to 12).foreach { seed =>
       val world = new World(seed.toLong)
@@ -188,10 +200,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
   it should "publish nothing, and count the miss, while the cache has never read the whole corpus" in {
     val registry   = new PrometheusRegistry()
     val counter    = CorpusCensus.incompleteCounter(registry)
-    val unreadable = new InMemoryMovieRepository(Seq(("Film", Some(2026), ready(Helios, 1, tomorrow))), normalizer = normalizer) {
-      override def findAllChecked()(using services.evidence.LatestTitleYear): tools.ReadOutcome[Seq[models.StoredMovieRecord]] =
-        services.movies.UnreadableRepositories.failed
-    }
+    val unreadable = unreadableFilmRepository()
     val cache  = cacheOver(unreadable)
     ProjectedRows.write(cache, cache.keyOf("Written Since Boot", Some(2026)), ready(Helios, 2, tomorrow))
     cache.hydrated shouldBe false
@@ -273,10 +282,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
     val ticks = new tools.RecordingTickRecorder
     def tick(census: CorpusCensus): Unit =
       tools.ScheduledTick.recorded("corpus-census", CorpusCensus.DefaultPublishInterval, play.api.Logger(getClass), ticks)(census.publish())
-    val unreadable = new InMemoryMovieRepository(Seq(("Film", Some(2026), ready(Helios, 1, tomorrow))), normalizer = normalizer) {
-      override def findAllChecked()(using services.evidence.LatestTitleYear): tools.ReadOutcome[Seq[models.StoredMovieRecord]] =
-        services.movies.UnreadableRepositories.failed
-    }
+    val unreadable = unreadableFilmRepository()
     val missing = censusOver(cacheOver(unreadable), new PrometheusRegistry())
     missing.seed()
     tick(missing)
@@ -299,9 +305,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
   // A scrape landing moves one slot of a film that can hold thousands: re-deriving every slot on each landing made a
   // film's landings cost the square of its venues.
   it should "re-derive only the slots a write moved" in {
-    val record = ready(Helios, 1, tomorrow).copy(data = Map[Source, SourceData](
-      Helios -> SourceData(title = Some("x"), showtimes = Seq(Showtime(tomorrow, bookingUrl = None))),
-      KinoApollo -> SourceData(title = Some("x"), showtimes = Seq(Showtime(tomorrow, bookingUrl = None)))))
+    val record = twoSlotRecord
     val stored = row("Kept", record)
     val prior  = FilmCensus.of(stored, normalizer, None)
     val moved  = stored.copy(record = record.copy(data = record.data.updated(KinoApollo, SourceData(title = Some("x")))))
@@ -315,9 +319,7 @@ class CorpusCensusSpec extends AnyFlatSpec with Matchers {
   // maps and title groups whole again, each kept until the film's next change: promoted and left to die old (worker-us
   // heap dump 2026-10-05: census parts were the largest named holder of dead map nodes and lists).
   it should "keep its slots' map and title groups, the very objects, when no slot moved" in {
-    val record = ready(Helios, 1, tomorrow).copy(data = Map[Source, SourceData](
-      Helios -> SourceData(title = Some("x"), showtimes = Seq(Showtime(tomorrow, bookingUrl = None))),
-      KinoApollo -> SourceData(title = Some("x"), showtimes = Seq(Showtime(tomorrow, bookingUrl = None)))))
+    val record = twoSlotRecord
     val stored = row("Kept", record)
     val prior  = FilmCensus.of(stored, normalizer, None)
     val again  = FilmCensus.of(stored.copy(record = record.copy(metascore = Some(70))), normalizer, Some(prior))

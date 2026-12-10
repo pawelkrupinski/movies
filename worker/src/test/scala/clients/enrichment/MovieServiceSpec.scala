@@ -18,6 +18,11 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
   // Output is lowercased, diacritic-stripped, Polish ł → l, and contains no
   // whitespace or punctuation.
 
+  /** A movie service over an empty cache, reading TMDB through `fetch`. */
+  private def serviceOver(fetch: tools.HttpFetch): MovieService =
+    new MovieService(services.movies.HydratedMovieCache.over(new services.movies.InMemoryMovieRepository(normalizer = titleNormalizer)), new services.events.InProcessEventBus(),
+      new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("test-key"))), freshness = new services.freshness.InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
+
   "normalize" should "lowercase the input and remove whitespace/punctuation" in {
     titleNormalizer.sanitize("Drzewo Magii") shouldBe "drzewomagii"
   }
@@ -81,9 +86,7 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
     val fetch = new PatchedHttpFetch(fixture)({
       case url if failing.get && url.contains("/external_ids") => throw new tools.HttpStatusException(503, "GET", url, retryAfter = None)
     })
-    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
-    val svc = new MovieService(cache, new InProcessEventBus(),
-      new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("test-key"))), freshness = new services.freshness.InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
+    val svc = serviceOver(fetch)
     svc.withFilmDetails(MovieRecord(), 1018) shouldBe None
     failing.set(false)
     svc.withFilmDetails(MovieRecord(), 1018).flatMap(_.imdbId) shouldBe Some("tt0166924")
@@ -98,9 +101,7 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
       "/movie/311/images"           -> """{"posters":[]}""",
       "/movie/311?language=pl-PL"   -> recorded("movie_311_pl.json"),
       "/movie/311?language=en-US"   -> recorded("movie_311_en.json")))
-    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
-    val svc = new MovieService(cache, new InProcessEventBus(),
-      new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("test-key"))), freshness = new services.freshness.InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
+    val svc = serviceOver(fetch)
     svc.withFilmDetails(MovieRecord(), 311).flatMap(_.runtimeMinutes) shouldBe Some(229)
   }
 
@@ -113,9 +114,7 @@ class MovieServiceSpec extends AnyFlatSpec with Matchers {
       "/movie/311/images"         -> """{"posters":[]}""",
       "/movie/311?language=pl-PL" -> """{"id":311}""",
       "/movie/311?language=en-US" -> """{"id":311}"""))
-    val cache = HydratedMovieCache.over(new InMemoryMovieRepository(normalizer = titleNormalizer))
-    val svc = new MovieService(cache, new InProcessEventBus(),
-      new HttpTmdbClient(fetch, apiKey = Some(settings.TmdbApiKey("test-key"))), freshness = new services.freshness.InMemoryFreshnessStore, clock = _root_.tools.SpecClock.Pinned)
+    val svc = serviceOver(fetch)
     def slotIn(language: String) = SourceData(title = Some("Dawno temu w Ameryce"), originalTitle = Some("Once Upon a Time in America"),
       synopsis = Some("Opis"), cast = Seq("Robert De Niro"), director = Seq("Sergio Leone"), runtimeMinutes = Some(229),
       releaseYear = Some(1984), countries = Seq("USA"), genres = Seq("Dramat"), posterUrl = Some("https://img/p.jpg"),
