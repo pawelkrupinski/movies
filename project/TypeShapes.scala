@@ -23,7 +23,7 @@ object TypeShapes {
   def isCollaborator(text: String, data: Set[String]): Boolean = {
     val t = text.trim
     if (hasTopLevel(t, "=>")) true
-    else if (t.startsWith("(")) false
+    else if (t.startsWith("(") || Seq(" & ", " | ", " with ", "{").exists(hasTopLevel(t, _))) false // tuple, intersection, union, refinement
     else {
       val open = t.indexOf('[')
       if (open < 0) !data(simpleName(t))

@@ -102,7 +102,7 @@ class SafetySpec extends AnyFlatSpec with Matchers {
     val source = tree("object S { opaque type Knob = Int; opaque type Ids = Seq[String]; opaque type Handle = Repo }")
     Safety.dataAliases(source) shouldBe Set("Knob", "Ids")
     // one reading with coupling's typed ids (kinowo.build.TypeShapes, which CouplingSpec's typed-id test runs through Coupling)
-    Seq("Int" -> true, "Seq[String]" -> true, "Option[Long]" -> true, "Repo" -> false, "Throwable => Unit" -> false, "(Int, String)" -> true)
+    Seq("Int" -> true, "Seq[String]" -> true, "Option[Long]" -> true, "Repo" -> false, "Throwable => Unit" -> false, "(Int, String)" -> true, "Repo & Sink" -> true)
       .foreach { case (body, data) => withClue(body)(kinowo.build.TypeShapes.isDataAlias(body, Set.empty) shouldBe data) }
     val wired = "final class W(a: Clock, b: Repo, c: Sink, d: Pool, e: Clock, f: Repo, knob: Knob)"
     Safety.constructors(tree(wired)).map(_.signature.parameters) shouldBe Seq(0)
