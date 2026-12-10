@@ -551,14 +551,18 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     ((System.nanoTime() - started) / 1000000L) should be >= 250L
   }
 
+  /** A pool of one, which unless a doorbell rings sits out `idleBackstop` between claims. */
+  private def loneWorker(queue: TaskQueue, handler: TaskHandler, idleBackstop: FiniteDuration, clock: java.time.Clock): TaskWorker =
+    TaskWorkers(queue, Seq(handler), processingTimeout = TaskWorker.ProcessingTimeout(5.minutes), retryBackoff = TaskWorker.RetryBackoff(1.second),
+      idleBackstop = TaskWorker.IdleBackstop(idleBackstop), poolSize = settings.WorkerPoolSize(1), clock = clock)
+
   "a running pool" should "pick up a task pushed after start via the doorbell, without waiting out the idle backstop" in {
     val q = new EmptyClaimCountingQueue
     import q.emptyClaims
     val h = new RecordingHandler(ScrapeCinema, HandlerOutcome.Done)
     // idleBackstop a full minute: the ONLY way this task runs inside the
     // assertion window is the watchWaiting doorbell ringing the parked worker.
-    val w = TaskWorkers(q, Seq(h), processingTimeout = services.tasks.TaskWorker.ProcessingTimeout(5.minutes),
-      retryBackoff = services.tasks.TaskWorker.RetryBackoff(1.second), idleBackstop = services.tasks.TaskWorker.IdleBackstop(1.minute), poolSize = settings.WorkerPoolSize(1), clock = specClock)
+    val w = loneWorker(q, h, idleBackstop = 1.minute, specClock)
     w.start()
     try {
       // The lone worker found nothing and is parking: it read the doorbell's generation BEFORE that
@@ -609,9 +613,7 @@ class TaskWorkerSpec extends AnyFlatSpec with Matchers with Eventually {
     val h = new RecordingHandler(ScrapeCinema, HandlerOutcome.Done) {
       override def handle(task: Task): HandlerOutcome = { claimedAt.set(clock.instant()); super.handle(task) }
     }
-    val w = TaskWorkers(q, Seq(h), processingTimeout = services.tasks.TaskWorker.ProcessingTimeout(5.minutes),
-      retryBackoff = services.tasks.TaskWorker.RetryBackoff(1.second), idleBackstop = services.tasks.TaskWorker.IdleBackstop(10.minutes),
-      poolSize = settings.WorkerPoolSize(1), clock = clock)
+    val w = loneWorker(q, h, idleBackstop = 10.minutes, clock)
     w.start()
     try {
       eventually(timeout(SpecTimeouts.Settle), interval(Span(5, Millis)))(emptyClaims.get should be >= 1)

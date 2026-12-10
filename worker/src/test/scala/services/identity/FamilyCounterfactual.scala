@@ -1,6 +1,5 @@
 package services.identity
 
-import org.mongodb.scala.MongoClient
 import models.ListingKey
 import services.titles.TitleNormalizer
 
@@ -80,11 +79,7 @@ object FamilyCounterfactual {
     val threads = opt("--threads").fold(4)(_.toInt)
     val maxAdds = opt("--max-adds").fold(10)(_.toInt)
     val out     = java.nio.file.Path.of(opt("--out").getOrElse(s"target/family-counterfactual-${country.code}.tsv"))
-    val client  = MongoClient("mongodb://127.0.0.1:28017/?directConnection=true")
-    try {
-      val db         = client.getDatabase(_root_.settings.MongoMirror.databaseFor(country.mongoDb))
-      val normalizer = TitleNormalizer.forCountry(country)
-      val inputs     = ResolveInputs.of(new MongoPinStore(Some(db)).all())
+    CountryMirror.reading(org.mongodb.scala.MongoClient("mongodb://127.0.0.1:28017/?directConnection=true"), country) { case CountryMirror(db, normalizer, inputs) =>
       val started    = tools.Stopwatch.start()
       val corpus     = MirrorRecompute.corpusAt(db, country, at, normalizer)
       System.err.println(f"[family-counterfactual] ${country.code} at $at: ${corpus.listings.size} listings (${started.seconds}%.0fs)")
@@ -92,6 +87,6 @@ object FamilyCounterfactual {
       java.nio.file.Files.createDirectories(out.toAbsolutePath.getParent)
       java.nio.file.Files.writeString(out, (Header +: result.map(_.tsv)).mkString("", "\n", "\n"))
       println(f"## ${country.code} $at: ${result.size} listings in families of 2+, ${result.count(_.canFlip)} can flip -> $out (${started.seconds}%.0fs)")
-    } finally client.close()
+    }
   }
 }

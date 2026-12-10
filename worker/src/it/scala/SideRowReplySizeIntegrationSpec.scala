@@ -5,7 +5,6 @@ import models.FilmId
 import _root_.integration.MongoMovieStores
 import tools.SpecTimeouts
 
-import com.mongodb.event.{CommandListener, CommandStartedEvent, CommandSucceededEvent}
 import models.{Showtime, SourceData}
 import org.mongodb.scala.SingleObservableFuture
 import org.scalatest.flatspec.AnyFlatSpec
@@ -29,16 +28,10 @@ class SideRowReplySizeIntegrationSpec extends AnyFlatSpec with Matchers with too
   private val MaxReply = 1024L * 1024
 
   /** The largest find/getMore reply per collection, in bytes as sent. */
-  private final class Replies extends CommandListener {
-    private val collectionOf = new ConcurrentHashMap[Int, String]()
+  private final class Replies extends tools.ListeningMongo.CollectionReplies {
     val largest = new ConcurrentHashMap[String, AtomicLong]()
-    override def commandStarted(event: CommandStartedEvent): Unit = event.getCommandName match {
-      case "find"    => collectionOf.put(event.getRequestId, event.getCommand.getString("find").getValue); ()
-      case "getMore" => collectionOf.put(event.getRequestId, event.getCommand.getString("collection").getValue); ()
-      case _         => ()
-    }
-    override def commandSucceeded(event: CommandSucceededEvent): Unit = Option(collectionOf.remove(event.getRequestId)).foreach { c =>
-      largest.computeIfAbsent(c, _ => new AtomicLong()).accumulateAndGet(tools.ListeningMongo.encodedSize(event.getResponse).toLong, math.max); ()
+    override protected def onReply(collection: String, response: org.bson.BsonDocument): Unit = {
+      largest.computeIfAbsent(collection, _ => new AtomicLong()).accumulateAndGet(tools.ListeningMongo.encodedSize(response).toLong, math.max); ()
     }
     def of(collection: String): Long = Option(largest.get(collection)).fold(0L)(_.get())
     def reset(): Unit = largest.clear()

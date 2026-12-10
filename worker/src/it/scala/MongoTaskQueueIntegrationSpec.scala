@@ -1,9 +1,8 @@
 package integration
 
+import org.mongodb.scala.{SingleObservableFuture, documentToUntypedDocument}
 import tools.SpecTimeouts
 
-import org.mongodb.scala.{SingleObservableFuture, documentToUntypedDocument}
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.MovieCodecs
@@ -21,16 +20,14 @@ import scala.concurrent.duration._
  * ownership-guarded complete, and lease reaping — the paths the in-memory fake
  * can't prove.
  */
-class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.IntegrationMongoSuite {
+class MongoTaskQueueIntegrationSpec extends AnyFlatSpec with Matchers with tools.IsolatedDatabaseSuite {
 
   // A database of its own (`IsolatedMongoDatabase` refuses a real cluster), dropped in afterAll.
-  private val isolated = tools.IsolatedMongoDatabase.open(mongoTarget, "mongo-task-queue")
+  protected def databasePurpose: String = "mongo-task-queue"
   private val db = isolated.database
     .withCodecRegistry(MovieCodecs.registry)
   private val collName = "__integration_test_tasks"
   private val queue = new MongoTaskQueue(Some(db), collName)
-
-  override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
 
   private val t0 = Instant.parse("2026-06-07T12:00:00Z")
 

@@ -1,13 +1,8 @@
 package services.identity
 
 import services.identity.measures.{Evidence, IdentityMeasures, Listing, Resolution}
-import tools.SpecPool
-import org.scalatest.flatspec.AnyFlatSpec
-import org.scalatest.matchers.should.Matchers
-import scripts.IdentitySlice
 
 import java.nio.file.Path
-import java.time.{Clock, ZoneOffset}
 import scala.util.Try
 import services.identity.vocabulary.TitleDecorations
 
@@ -21,22 +16,12 @@ import services.identity.vocabulary.TitleDecorations
  * UK "The Ladykillers (1955)" beside "The Ladykillers | Cinematic Breakfast" (8dfe17752), DE "BLACK WATER (2025)" beside
  * "Black Water (GLOBALE)" (5959ba7bf) -- each went and came back with the order answers arrived in.
  */
-abstract class TitleRelationSpec(part: Int) extends AnyFlatSpec with Matchers with tools.CountryScope {
+abstract class TitleRelationSpec(part: Int) extends SlicePartSpec(part) {
   import TitleRelationSpec._
-
-  override protected def countriesOf(testName: String): Seq[String] =
-    if (testName.contains("slices/")) Seq(PopulationMonotonicitySpec.countryOf(Path.of(testName.split(' ').last))) else Nil
-
-  // this part's slices ([[SliceParts]]): the spec is TitleRelationPart<k>Spec, k = 1 to SliceParts.Count
-  private val slices = SliceParts.of(part, PopulationMonotonicitySpec.sliceDirs)
 
   // the slices in the change's countries only: a test of another country cancels before it reads its slice's result
   private lazy val found: Map[Path, Try[Seq[String]]] = {
-    val dirs = SliceParts.inScope(slices, countriesInScope)
-    SpecPool.usingContext(math.max(1, Runtime.getRuntime.availableProcessors / 2)) { ec =>
-      dirs.zip(scripts.ParallelTasks.all(dirs)(dir => Try(apart(dir)))(using
-        ec)).toMap
-    }
+    sideBySide(SliceParts.inScope(slices, countriesInScope))(dir => Try(apart(dir)))
   }
 
   if (SliceParts.holdsWholeChecks(part))
@@ -74,12 +59,8 @@ object TitleRelationSpec {
   private final case class Read(all: Seq[Listing], normalizer: services.titles.TitleNormalizer, resolution: Resolution)
 
   private def read(dir: Path): Read = {
-    val slice     = IdentitySlice.readSlice(dir)
-    val replaying = new tools.SliceHttp.Replaying(slice.http)
-    val reads     = new IdentitySlice.Reads(slice.country, replaying, replaying.gaps, Clock.fixed(slice.recordedAt, ZoneOffset.UTC), slice.filed,
-      tools.ProdState.none)
-    val all       = (slice.core ++ slice.context).sorted.distinctBy(_.key)
-    Read(all, reads.normalizer, IdentityResolver.resolve(all, scripts.IdentityDrift.memo(reads), reads.normalizer, ResolveInputs.Unpinned))
+    val replayed = ReplayedSlice(dir)
+    Read(replayed.listings, replayed.reads.normalizer, IdentityResolver.resolve(replayed.listings, replayed.lookups, replayed.reads.normalizer, ResolveInputs.Unpinned))
   }
 
   private val TitleReasons = Set(ConstraintEdges.SameTitle, ConstraintEdges.SameSearchForm, ConstraintEdges.OriginalTitle, ConstraintEdges.TitleSegment)

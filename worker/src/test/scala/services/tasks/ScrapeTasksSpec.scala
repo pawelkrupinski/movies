@@ -45,6 +45,12 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   }
 
   /** Five venues' stub scrapers, each listing one film. */
+  /** The scrape reaper over `scrapers` and a fresh freshness store, admitting at most 20 outstanding tasks, each venue priced by `costs`. */
+  private def reaperOver(scrapers: Seq[StubCinemaScraper], queue: InMemoryTaskQueue, costs: ScrapeCostEstimates) =
+    ScrapeReapers(scrapers, queue, new InMemoryFreshnessStore,
+      maxEnqueuePerTick = settings.ScrapeMaxEnqueuePerTick(Int.MaxValue), maxOutstandingScrapeTasks = settings.ScrapeMaxOutstandingTasks(20),
+      costs = costs, clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
+
   private def fiveVenueScrapers = Seq(Multikino, KinoApollo, KinoMuza, Rialto, Helios).map(c => new StubCinemaScraper(c, movieAt(c)))
 
   private def freshRunner() = new CinemaScrapeRunner(intakeOn(specClock), specClock)
@@ -605,8 +611,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   it should "admit venues by what they will FAN OUT to, not by their own count" in {
     val scrapers = fiveVenueScrapers
     val queue    = new InMemoryTaskQueue
-    val reaper = ScrapeReapers(scrapers, queue, new InMemoryFreshnessStore,
-      maxEnqueuePerTick = settings.ScrapeMaxEnqueuePerTick(Int.MaxValue), maxOutstandingScrapeTasks = settings.ScrapeMaxOutstandingTasks(20), costs = new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(10)), clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
+    val reaper = reaperOver(scrapers, queue, new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(10)))
 
     // Empty queue, 5 cinemas due, a 20-task budget and 10 tasks per venue → 2 venues.
     // Without the conversion this admits all 5, i.e. ~50 tasks against a budget of 20.
@@ -620,9 +625,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val scrapers  = fiveVenueScrapers
     val estimates = new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(10))
     estimates.update(scrapers.map(s => ScrapeFreshnessPolicy.scrapeKey(s.cinema) -> 4.0).toMap)
-    val reaper = ScrapeReapers(scrapers, new InMemoryTaskQueue, new InMemoryFreshnessStore,
-      maxEnqueuePerTick = settings.ScrapeMaxEnqueuePerTick(Int.MaxValue), maxOutstandingScrapeTasks = settings.ScrapeMaxOutstandingTasks(20),
-      costs = estimates, clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
+    val reaper = reaperOver(scrapers, new InMemoryTaskQueue, estimates)
 
     reaper.tick() shouldBe 5
   }
@@ -634,9 +637,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
     val scrapers  = fiveVenueScrapers
     val estimates = new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(1))
     estimates.update(scrapers.map(s => ScrapeFreshnessPolicy.scrapeKey(s.cinema) -> (if (s.cinema == Multikino) 18.0 else 1.0)).toMap)
-    val reaper = ScrapeReapers(scrapers, new InMemoryTaskQueue, new InMemoryFreshnessStore,
-      maxEnqueuePerTick = settings.ScrapeMaxEnqueuePerTick(Int.MaxValue), maxOutstandingScrapeTasks = settings.ScrapeMaxOutstandingTasks(20),
-      costs = estimates, clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
+    val reaper = reaperOver(scrapers, new InMemoryTaskQueue, estimates)
 
     reaper.tick() should be < 5
   }
@@ -754,8 +755,7 @@ class ScrapeTasksSpec extends AnyFlatSpec with Matchers {
   it should "count an un-run planner as the fan-out it is about to become" in {
     val scrapers = fiveVenueScrapers
     val queue    = new InMemoryTaskQueue
-    val reaper = ScrapeReapers(scrapers, queue, new InMemoryFreshnessStore,
-      maxEnqueuePerTick = settings.ScrapeMaxEnqueuePerTick(Int.MaxValue), maxOutstandingScrapeTasks = settings.ScrapeMaxOutstandingTasks(20), costs = new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(10)), clock = _root_.tools.SpecClock.Pinned, scheduler = tools.DaemonExecutors.scheduler("scrape-reaper"))
+    val reaper = reaperOver(scrapers, queue, new ScrapeCostEstimates(settings.ScrapeTasksPerVenue(10)))
 
     // First tick admits 2 venues (20-task budget / 10). They are still WAITING — none
     // has fanned out — so the budget is already fully committed and the next tick must

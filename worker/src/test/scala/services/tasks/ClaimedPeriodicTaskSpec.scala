@@ -13,6 +13,14 @@ import scala.concurrent.duration.*
 
 class ClaimedPeriodicTaskSpec extends AnyFlatSpec with Matchers {
 
+  /** What `task` logs run for `elapsed` from its start to its stop. */
+  private def loggedOver(elapsed: Duration, task: ClaimedPeriodicTask, scheduler: ManualScheduler) =
+    LogCapture.capture(classOf[ClaimedPeriodicTask].getName) {
+      task.start()
+      scheduler.advance(elapsed)
+      task.stop()
+    }
+
   // Every scheduler wrapped its tick in a bare `Try`, so a task failing on every run kept being
   // scheduled and said nothing — indistinguishable in the logs from one with nothing to do.
   "A periodic task whose run throws" should "log the failure and keep its schedule" in {
@@ -21,11 +29,7 @@ class ClaimedPeriodicTaskSpec extends AnyFlatSpec with Matchers {
     val scheduler = new ManualScheduler(clock)
     val task = new ClaimedPeriodicTask("failing-job", () => { runs.incrementAndGet(); throw new IllegalStateException("store unreadable") },
       20.millis, 0.millis, new InMemoryScheduledRunStore, clock, TickRecorder.Unrecorded, tools.SpecThreadPools.scheduling(scheduler))
-    val logged = LogCapture.capture(classOf[ClaimedPeriodicTask].getName) {
-      task.start()
-      scheduler.advance(Duration.ofMillis(20)) // the first run, then one interval on: the second
-      task.stop()
-    }
+    val logged = loggedOver(Duration.ofMillis(20), task, scheduler) // the first run, then one interval on: the second
     runs.get() shouldBe 2
     logged.map(_.getFormattedMessage).filter(_.contains("failing-job tick failed")) should not be empty
     logged.exists(e => e.getFormattedMessage.contains("store unreadable")) shouldBe true
@@ -42,11 +46,7 @@ class ClaimedPeriodicTaskSpec extends AnyFlatSpec with Matchers {
     def interval: FiniteDuration = if (broken.get) { broken.set(false); throw new IllegalStateException("config unreadable") } else 20.millis
     val task = new ClaimedPeriodicTask("unread-interval", () => { if (runs.incrementAndGet() == 1) broken.set(true); TickRun.Completed },
       interval, 20.millis, new InMemoryScheduledRunStore, clock, TickRecorder.Unrecorded, tools.SpecThreadPools.scheduling(scheduler))
-    val logged = LogCapture.capture(classOf[ClaimedPeriodicTask].getName) {
-      task.start()
-      scheduler.advance(Duration.ofMillis(20 + tools.PeriodicLoop.MinimumFallbackDelay.toMillis))
-      task.stop()
-    }
+    val logged = loggedOver(Duration.ofMillis(20 + tools.PeriodicLoop.MinimumFallbackDelay.toMillis), task, scheduler)
     runs.get() should be >= 2
     logged.exists(_.getFormattedMessage.contains("config unreadable")) shouldBe true
   }

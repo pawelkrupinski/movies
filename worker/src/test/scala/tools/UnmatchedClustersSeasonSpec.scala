@@ -1,11 +1,10 @@
 package tools
 
-import models.{Country, UkRoster}
+import models.Country
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.identity.measures.Listing
 import services.identity.vocabulary.ScreeningDays
-import models.ListingKey
 
 import java.time.LocalDate
 
@@ -17,12 +16,6 @@ import java.time.LocalDate
 class UnmatchedClustersSeasonSpec extends AnyFlatSpec with Matchers with ScratchDirectories {
   private val uk = Country.all.find(_.code == "uk").get
 
-  private def listing(title: String, screenings: ScreeningDays): Listing = {
-    val page = s"https://regalstowmarket.co.uk/RegalStowmarket.dll/WhatsOn?f=${title.hashCode.abs}"
-    Listing(UkRoster("RegalStowmarket"), ListingKey.Native("Regal Stowmarket", page, title), title, title, title, None, Nil, Some(150), Some(page), None,
-      screenings = screenings)
-  }
-
   private def throughItsFile(listings: Seq[Listing]): Seq[Listing] = {
     val file = tempDirectory("capture-season").resolve("uk.json.gz")
     UnmatchedClusters.write(file, UnmatchedClusters.Capture(uk, listings, Nil, Map.empty, Map.empty, Map.empty, Set.empty, Map.empty, Map.empty))
@@ -31,8 +24,8 @@ class UnmatchedClustersSeasonSpec extends AnyFlatSpec with Matchers with Scratch
 
   "A season-only listing" should "keep its season and its first day's year through a capture's file" in {
     val listings = Seq(
-      listing("Song Sung Blue- The Music of Neil Diamond", ScreeningDays.ofSeason(LocalDate.of(2027, 1, 15))),
-      listing("The Wizard of Oz", ScreeningDays.ofSeason(LocalDate.of(2026, 9, 3))))
+      RegalStowmarketListing("Song Sung Blue- The Music of Neil Diamond", ScreeningDays.ofSeason(LocalDate.of(2027, 1, 15))),
+      RegalStowmarketListing("The Wizard of Oz", ScreeningDays.ofSeason(LocalDate.of(2026, 9, 3))))
     throughItsFile(listings).map(l => (l.rawTitle, l.screenings.season, l.screenings.firstYear)) shouldBe Seq(
       ("Song Sung Blue- The Music of Neil Diamond", Some(2026), Some(2027)),
       ("The Wizard of Oz", Some(2026), Some(2026)))
@@ -46,6 +39,6 @@ class UnmatchedClustersSeasonSpec extends AnyFlatSpec with Matchers with Scratch
 
   "A listing's screening days" should "come back as they were" in {
     val days = ScreeningDays.of(Seq(LocalDate.of(2026, 10, 30), LocalDate.of(2026, 11, 2)))
-    throughItsFile(Seq(listing("Digger", days))).map(_.screenings) shouldBe Seq(days)
+    throughItsFile(Seq(RegalStowmarketListing("Digger", days))).map(_.screenings) shouldBe Seq(days)
   }
 }

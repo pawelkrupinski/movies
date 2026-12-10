@@ -5,7 +5,6 @@ import services.metrics.worker.CorpusMetricsFixtures
 
 import tools.SpecTimeouts
 
-import com.mongodb.event.{CommandListener, CommandStartedEvent, CommandSucceededEvent}
 import models.{CinemaCityKinepolis, Helios, HeliosMagnolia, MovieRecord, Multikino, Showtime, Source, SourceData, TmdbId}
 import org.bson.BsonDocument
 import org.mongodb.scala.{MongoDatabase, SingleObservableFuture}
@@ -45,20 +44,14 @@ class BootCorpusReadOnceIntegrationSpec extends AnyFlatSpec with Matchers with t
   /** Documents Mongo returned, per collection, from `find` and `getMore`. */
   private val SlotsLag = 150L
 
-  private final class Returned extends CommandListener {
-    private val collectionOf = new ConcurrentHashMap[Int, String]()
+  private final class Returned extends tools.ListeningMongo.CollectionReplies {
     val byCollection = new ConcurrentHashMap[String, AtomicLong]()
-    override def commandStarted(event: CommandStartedEvent): Unit = event.getCommandName match {
-      case "find"    => collectionOf.put(event.getRequestId, event.getCommand.getString("find").getValue); ()
-      case "getMore" => collectionOf.put(event.getRequestId, event.getCommand.getString("collection").getValue); ()
-      case _         => ()
-    }
-    override def commandSucceeded(event: CommandSucceededEvent): Unit = Option(collectionOf.remove(event.getRequestId)).foreach { collection =>
+    override protected def onReply(collection: String, response: BsonDocument): Unit = {
       // A stitched scan reads a page's `movie_slots` on a thread of its own while it reads the page's `screenings` (see
       // `StitchedCorpusScan.scanStitched`): a page's slots come in last here, as they can on a busy machine — where a
       // boot judged done by its screenings alone was measured before its last slots page was counted (3400 of 3600).
       if (collection == "movie_slots") Thread.sleep(SlotsLag)
-      val cursor = event.getResponse.getDocument("cursor", new BsonDocument())
+      val cursor = response.getDocument("cursor", new BsonDocument())
       val batch  = if (cursor.containsKey("firstBatch")) cursor.getArray("firstBatch") else cursor.getArray("nextBatch", new org.bson.BsonArray())
       byCollection.computeIfAbsent(collection, _ => new AtomicLong()).addAndGet(batch.size().toLong); ()
     }

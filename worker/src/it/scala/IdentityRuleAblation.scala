@@ -4,7 +4,6 @@ import models.Country
 import play.api.libs.json.{JsNull, JsNumber, JsObject, JsString, JsValue, Json}
 import services.identity._
 import services.identity.measures.{Listing, Resolution}
-import services.lookupfill.TmdbIdentityLookups
 import models.ListingKey
 import services.titles.TitleNormalizer
 import services.titles.rules.{ExtraTitleRules, TitleRuleSet, TitleRules}
@@ -12,7 +11,6 @@ import tools._
 
 import java.nio.file.{Files, Path}
 import scala.collection.mutable
-import scala.util.Try
 
 /**
  * RULE ABLATION over a recorded full corpus: each configuration of a plan resolves every listing with some rules
@@ -67,11 +65,7 @@ object IdentityRuleAblation {
     Files.writeString(out.resolve("title-rules.tsv"), (TitleRules.all ++ ExtraTitleRules.all).map(r =>
       s"${r.id}\t${r.scope}\t${r.countries.fold("*")(_.map(_.code).toSeq.sorted.mkString(","))}").mkString("", "\n", "\n"))
     val corpora   = IdentityShadow.full(countries.toSet, corpusDir, root, None)
-    val storages  = new tools.Collected[ConvergenceStorage]
-    val failed    = try corpora.filterNot { c =>
-      Try(ablate(configuration, target, root, c, plan, out, storages)).fold({ e =>
-        System.err.println(s"[${c.label}] FAILED: $e"); e.printStackTrace(); false }, _ => true)
-    } finally storages.foreach(s => Try(s.close()))
+    val failed    = eachCorpus(corpora)((c, storages) => ablate(configuration, target, root, c, plan, out, storages))
     if (failed.nonEmpty || corpora.size < countries.size) sys.exit(1)
   }
 
@@ -84,9 +78,7 @@ object IdentityRuleAblation {
                      plan: Seq[Config], out: Path, storages: tools.Collected[ConvergenceStorage]): Unit = {
     val cc       = c.country.code
     val w        = wiring(target, c, storages, root, configuration.env)
-    val lookups  = new Memo(new TmdbIdentityLookups(new clients.HttpTmdbClient(c.fetch, apiKey = Some(settings.TmdbApiKey(StubTmdbKey)),
-      language = c.country.language), new services.enrichment.ImdbClient(c.fetch), w.identityPageReaders,
-      c.gaps))
+    val lookups  = memoLookupsOf(c, w)
     val every    = (TitleRules.all ++ ExtraTitleRules.all).filter(_.appliesTo(c.country))
     def resolve(config: Config): (Seq[Listing], Map[ListingKey, Take], Resolution) = {
       val normalizer = new TitleNormalizer(TitleRuleSet(every.filterNot(r => config.titleRules(r.id))), facts = services.titles.TitleFacts.rulesFor(c.country))

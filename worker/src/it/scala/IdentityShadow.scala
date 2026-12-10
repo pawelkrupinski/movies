@@ -181,6 +181,22 @@ object IdentityShadow {
     billed ++ kept
   }
 
+  /** The corpus's recorded TMDB and IMDb answers as the identity lookups, its venue pages read through `w`; `gaps` counts the questions it cannot answer. */
+  def lookupsOf(c: Corpus, w: ArchiveReplayWiring, gaps: TmdbIdentityLookups.Gaps): TmdbIdentityLookups =
+    new TmdbIdentityLookups(new clients.HttpTmdbClient(c.fetch, apiKey = Some(settings.TmdbApiKey(StubTmdbKey)), language = c.country.language),
+      new services.enrichment.ImdbClient(c.fetch), w.identityPageReaders, gaps)
+
+  /** [[lookupsOf]] with the corpus's own gaps, each question answered once ([[Memo]]). */
+  def memoLookupsOf(c: Corpus, w: ArchiveReplayWiring): Memo = new Memo(lookupsOf(c, w, c.gaps))
+
+  /** `run` of each of `corpora` over the storages it seeds (closed after), a failure named on stderr; the corpora that failed. */
+  def eachCorpus(corpora: Seq[Corpus])(run: (Corpus, tools.Collected[ConvergenceStorage]) => Unit): Seq[Corpus] = {
+    val storages = new tools.Collected[ConvergenceStorage]
+    try corpora.filterNot { c =>
+      scala.util.Try(run(c, storages)).fold({ e => System.err.println(s"[${c.label}] FAILED: $e"); e.printStackTrace(); false }, _ => true)
+    } finally storages.foreach(s => scala.util.Try(s.close()))
+  }
+
   /** [[tools.MemoLookups]], by the name the shadow harness has always used. */
   type Memo = tools.MemoLookups
   val Memo: tools.MemoLookups.type = tools.MemoLookups

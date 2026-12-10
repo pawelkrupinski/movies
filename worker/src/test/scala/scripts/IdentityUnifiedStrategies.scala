@@ -294,18 +294,18 @@ object IdentityUnifiedStrategies {
 
     val b = new StringBuilder
     def line(s: String) = b ++= s ++= "\n"
+    def wrongListings(takes: Takes, strategy: String): Unit = changes(clusters, takes, strategy).filter(_.gainedWrong > 0).foreach(c =>
+      line(s"- ${c.cluster.head.country} ${c.cluster.head.rawTitle} ×${c.cluster.head.listings} → ${c.to.fold("none")(r => s"${r.film} ${r.filmTitle}")}"))
     line("| strategy | ratchet right | wrong | corpus switched | lost | gained | corrections right / wrong / unlabelled | explainable |")
     line("|---|---|---|---|---|---|---|---|")
     results.foreach(r => line(s"| ${r.name} | ${r.right} | ${r.wrong} | ${r.switched} | ${r.lost} | ${r.gained} | ${r.correctRight} / ${r.correctWrong} / ${r.correctUnlabelled} | ${r.explainable} |"))
     line("\nPer country (fills: gained listings, lost listings, labelled net):\n")
     results.foreach(r => line(s"- ${r.name}: " + r.perCountry.toSeq.sorted.map { case (cc, (g, l, n)) => s"$cc +$g −$l net $n" }.mkString(", ")))
     line("\n## Greedy, held out: the wrong listings\n")
-    changes(clusters, greedyHeldOut(clusters), "greedy").filter(_.gainedWrong > 0).foreach(c =>
-      line(s"- ${c.cluster.head.country} ${c.cluster.head.rawTitle} ×${c.cluster.head.listings} → ${c.to.fold("none")(r => s"${r.film} ${r.filmTitle}")}"))
+    wrongListings(greedyHeldOut(clusters), "greedy")
     line(s"\n## Stable greedy: the rules every fold selects, in order\n\n${stable.map(s => s"- ${s.name}").mkString("\n")}")
     line("\n## Stable greedy, held out: the wrong listings\n")
-    changes(clusters, stableHeldOut(clusters), "stable").filter(_.gainedWrong > 0).foreach(c =>
-      line(s"- ${c.cluster.head.country} ${c.cluster.head.rawTitle} ×${c.cluster.head.listings} → ${c.to.fold("none")(r => s"${r.film} ${r.filmTitle}")}"))
+    wrongListings(stableHeldOut(clusters), "stable")
     line("\n## Greedy forward selection: accepted, in order\n")
     if (accepted.isEmpty) line("(none)")
     accepted.foreach(r => line(s"- ${r.step.name}: +${r.gain} labelled listings, 0 new wrong, ${r.unlabelled} unlabelled change(s) for review"))

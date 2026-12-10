@@ -29,9 +29,7 @@ class OverdueIsNotRedSpec extends AnyFlatSpec with Matchers {
 
   "every deadline check" should "hand its overdue output to the report job, not fail the run" in {
     val problems = DeadlineChecks.toSeq.sortBy(_._1).flatMap { case (file, (job, step, script)) =>
-      val jobs   = RepoFile.jobs(code(file))
-      val judge  = jobs.getOrElse(job, "")
-      val report = jobs.getOrElse("report", "")
+      val (judge, report) = RepoFile.judgeAndReport(code(file), job)
       Seq(
         Option.when(!judge.contains(s"overdue: $${{ steps.$step.outputs.overdue }}"))(s"$file: job $job exposes no overdue"),
         Option.when(!judge.contains(s"id: $step"))(s"$file: job $job has no step `$step`"),

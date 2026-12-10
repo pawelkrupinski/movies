@@ -2,13 +2,13 @@ package services.identity
 package adapters
 
 import services.identitymodel.IdentityModelService
-import services.lookupfill.{StoredTmdbLookups, TmdbNormalizer}
-import services.tmdb.{HistoryEntry, HistoryTmdbDocuments, IdentityHistoryReplay, InMemoryIdentityHistory, InMemoryTmdbDocuments, KeptFailures, TmdbKind, TmdbStore}
+import services.lookupfill.StoredTmdbLookups
+import services.tmdb.{HistoryEntry, IdentityHistoryReplay, TmdbKind, TmdbStore}
 import models.{CinemaMovie, KinoMuza, Movie, Multikino, Showtime}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import models.ListingKey
-import tools.{HttpStatusException, ManualScheduler, MutableClock, TestWiring}
+import tools.{HttpStatusException, ManualScheduler}
 
 import scala.util.{Failure, Success}
 import services.identity.vocabulary.ObservationReads
@@ -25,12 +25,7 @@ class IdentityHistoryReplaySpec extends AnyFlatSpec with Matchers {
   private val language = "pl-PL"
   private val titles   = services.movies.SingleCountryNormalizer.titleNormalizer
 
-  private final class World {
-    val clock   = new MutableClock(TestWiring.FixedInstant)
-    val history = new InMemoryIdentityHistory
-    val docs    = new HistoryTmdbDocuments(new InMemoryTmdbDocuments, history, clock, "b1")
-    val store   = new TmdbStore(docs, clock, history = history, build = "b1")
-    val normalizer = new TmdbNormalizer(store, failures = new KeptFailures(history, clock, "b1"))
+  private final class World extends HistoryWorld {
     val reads   = new ObservationReads
     var model   = Option.empty[IncrementalResolver]
     private val row = CinemaMovie(Movie("Lalka", releaseYear = Some(2025)), Multikino, None, Some("Multikino/Lalka"), None, Nil, Nil,

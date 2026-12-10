@@ -1,6 +1,5 @@
 package services.contracts
 
-import java.time.LocalDateTime
 
 import scala.concurrent.Await
 
@@ -10,10 +9,8 @@ import org.mongodb.scala.bson.collection.immutable.Document
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import services.identity.ModelRead
 import services.tmdb.{MongoPendingListingStore, PendingListingStore}
 import services.tmdb.PendingListingStore.Pending
-import services.movies.SingleCountryNormalizer
 import tools.{IsolatedMongoDatabase, SpecTimeouts}
 
 /** The listings the model's input gate holds, as both stores keep them: what `update` writes `read` gives back, a key
@@ -25,9 +22,7 @@ class PendingListingStoreContractSpec extends AnyFlatSpec with Matchers with Bef
   private lazy val isolatedDatabase = IsolatedMongoDatabase.open(mongoTarget, "pending-listing-contract")
   override protected def afterAll(): Unit = try isolatedDatabase.drop() finally super.afterAll()
 
-  private def listing(title: String) = ModelRead.corpus(Seq(Multikino -> Seq(CinemaMovie(Movie(title), Multikino, None,
-    Some(s"${Multikino.displayName}/$title"), None, Nil, Nil, Seq(Showtime(LocalDateTime.of(2026, 10, 1, 18, 0), None))))),
-    SingleCountryNormalizer.titleNormalizer).head
+  private def listing(title: String) = ContractListings.listing(title)
 
   private val lalka = listing("Lalka")
   private val diuna = listing("Diuna")

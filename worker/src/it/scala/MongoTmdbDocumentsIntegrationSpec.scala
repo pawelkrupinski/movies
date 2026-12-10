@@ -6,49 +6,46 @@ import tools.SpecTimeouts
 
 import org.mongodb.scala.{MongoDatabase, SingleObservableFuture}
 
-import org.scalatest.BeforeAndAfterAll
-import tools.{IntegrationMongoSuite, IsolatedMongoDatabase}
 
 import scala.concurrent.Await
+import scala.jdk.CollectionConverters._
 
 /** The normalized TMDB store's storage contract over Mongo: the cases `TmdbDocumentsSpec` runs in memory. */
-class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbDocumentRetentionBehaviour with IntegrationMongoSuite
-    with BeforeAndAfterAll {
+class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbDocumentRetentionBehaviour with tools.IsolatedDatabaseSuite {
   // A database of this run's own, dropped (and its client closed) when the suite ends: a per-suite
   // `<MONGODB_DB>_tmdb` was never dropped, and two runs on one server shared it.
-  private val isolated = IsolatedMongoDatabase.open(mongoTarget, "tmdb")
+  protected def databasePurpose: String = "tmdb"
   private val database: MongoDatabase = isolated.database
-
-  override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
 
   protected def newDocuments(): TmdbDocuments & services.tmdb.TmdbDocumentRetention = {
     TmdbKind.values.foreach(k => Await.result(database.getCollection(k.collection).drop().toFuture(), SpecTimeouts.Io))
     new MongoTmdbDocuments(database)
   }
 
-  // Left on the server, not trimmed after the read: the partials are the bytes a take-up spent its
-  // store batches fetching and decoding (UK: 12.4 s of a 21 s context).
-  "an answer's read" should "ask the server for the kind's answer fields only" in {
+  /** `body` over this suite's database through a second client that records every `find` it sends; the client closes after. */
+  private def withWatchedFinds(body: (MongoDatabase, java.util.concurrent.ConcurrentLinkedQueue[org.bson.BsonDocument]) => Unit): Unit = {
     val finds = new java.util.concurrent.ConcurrentLinkedQueue[org.bson.BsonDocument]()
     val watched = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event =>
       if (event.getCommandName == "find") finds.add(event.getCommand.clone())))
-    try {
-      val documents = new MongoTmdbDocuments(watched.getDatabase(database.name))
+    try body(watched.getDatabase(database.name), finds) finally watched.close()
+  }
+
+  // Left on the server, not trimmed after the read: the partials are the bytes a take-up spent its
+  // store batches fetching and decoding (UK: 12.4 s of a 21 s context).
+  "an answer's read" should "ask the server for the kind's answer fields only" in {
+    withWatchedFinds { (watched, finds) =>
       newDocuments()
+      val documents = new MongoTmdbDocuments(watched)
       documents.answers(TmdbKind.Film, Seq("1018"))
-      import scala.jdk.CollectionConverters._
       val projection = finds.asScala.toSeq.map(_.getDocument("projection", new org.bson.BsonDocument()))
       projection should have size 1
       projection.head.keySet.asScala.toSet shouldBe Set("record", "hit", "local.imdb_id", "english.imdb_id", "local.runtime", "english.runtime")
-    } finally watched.close()
+    }
   }
 
   // A take-up asks every film its searches name for its hit; read whole, each record was most of the bytes fetched.
   "a film's hit" should "be read off the hit's fields alone, as the whole document reads it" in {
-    val finds = new java.util.concurrent.ConcurrentLinkedQueue[org.bson.BsonDocument]()
-    val watched = tools.ListeningMongo.client(mongoTarget, tools.ListeningMongo.onStarted(event =>
-      if (event.getCommandName == "find") finds.add(event.getCommand.clone())))
-    try {
+    withWatchedFinds { (watched, finds) =>
       val stored   = newDocuments()
       val record   = services.identity.IdentityAnswerBson.film(Some(services.identity.measures.Film("Lalka", Some("Lalka"),
         (1 to 20).map(n => s"Alternative $n"), Some(2025), Some(101), Some(Seq("Maciej Kawalski")), popularity = Some(7.3))))
@@ -61,14 +58,13 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
         "1021" -> new org.bson.BsonDocument("record", new org.bson.BsonDocument("title", new org.bson.BsonString("Bare"))),
         "1022" -> new org.bson.BsonDocument("record", org.bson.BsonNull.VALUE))
       stored.put(TmdbKind.Film, films)
-      val documents = new MongoTmdbDocuments(watched.getDatabase(database.name))
+      val documents = new MongoTmdbDocuments(watched)
       finds.clear()
       documents.filmHits(films.map(_._1) :+ "9999") shouldBe
         films.flatMap { case (id, d) => services.tmdb.TmdbStore.filmHit(TmdbId(id.toInt), d).map(id -> _) }.toMap
-      import scala.jdk.CollectionConverters._
       finds.asScala.toSeq.map(_.getDocument("projection", new org.bson.BsonDocument()).keySet.asScala.toSet) shouldBe
         Seq(services.tmdb.TmdbStore.HitFields.toSet)
-    } finally watched.close()
+    }
   }
 
   // A take-up of an empty store files every film its questions name from 64 prefetch threads, a read
@@ -89,7 +85,6 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
       }): java.util.concurrent.Callable[Unit]))
       start.countDown()
       try filed.foreach(_.get(SpecTimeouts.Io.toMillis, java.util.concurrent.TimeUnit.MILLISECONDS)) finally pool.shutdown()
-      import scala.jdk.CollectionConverters._
       val sent = commands.asScala.toSeq
       sent.count(_ == "find") should be < 32
       sent.count(_ == "update") should be < 32
@@ -118,7 +113,6 @@ class MongoTmdbDocumentsIntegrationSpec extends services.identity.adapters.TmdbD
       finds.size shouldBe 0
       documents.put(TmdbKind.Film, Seq("5" -> film(TmdbId(-5)), "650" -> film(TmdbId(650))))
       val again = documents.answers(TmdbKind.Film, ids)
-      import scala.jdk.CollectionConverters._
       finds.asScala.toSeq shouldBe Seq("tmdb_films")
       again("5") shouldBe film(TmdbId(-5))
       again("650") shouldBe film(TmdbId(650))

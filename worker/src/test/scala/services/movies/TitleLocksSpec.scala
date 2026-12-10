@@ -22,13 +22,19 @@ class TitleLocksSpec extends AnyFlatSpec with Matchers {
     thread.getState shouldBe Thread.State.WAITING
   }
 
-  "withTitleLock" should "hold a second writer of the same title out until the first lets go" in {
-    val cache    = newCache()
-    val inside   = new CountDownLatch(1)
-    val release  = new CountDownLatch(1)
-    val secondIn = new AtomicBoolean(false)
-    val first    = started(cache.withTitleLock("Dune")({ inside.countDown(); release.await() }))
+  /** A thread inside Dune's lock, and the latch that lets it go. */
+  private def holdingDune(cache: CaffeineMovieCache): (Thread, CountDownLatch) = {
+    val inside  = new CountDownLatch(1)
+    val release = new CountDownLatch(1)
+    val holder  = started(cache.withTitleLock("Dune")({ inside.countDown(); release.await() }))
     inside.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+    (holder, release)
+  }
+
+  "withTitleLock" should "hold a second writer of the same title out until the first lets go" in {
+    val cache            = newCache()
+    val secondIn         = new AtomicBoolean(false)
+    val (first, release) = holdingDune(cache)
     val second = started(cache.withTitleLock("Dune")(secondIn.set(true)))
     awaitParked(second)
     secondIn.get shouldBe false
@@ -38,11 +44,8 @@ class TitleLocksSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "treat spellings that normalise alike as one title" in {
-    val cache    = newCache()
-    val inside   = new CountDownLatch(1)
-    val release  = new CountDownLatch(1)
-    val first    = started(cache.withTitleLock("Dune")({ inside.countDown(); release.await() }))
-    inside.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+    val cache            = newCache()
+    val (first, release) = holdingDune(cache)
     val second = started(cache.withTitleLock("DUNE")(()))
     awaitParked(second)
     release.countDown(); second.join(SpecTimeouts.Io.toMillis); first.join(SpecTimeouts.Io.toMillis)

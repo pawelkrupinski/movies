@@ -1,7 +1,7 @@
 package integration
 
 import models.{ImdbId, TmdbId}
-import services.lookupfill.TmdbIdentityLookups, services.agreementasks.PosterAnswerStore, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
+import services.agreementasks.PosterAnswerStore, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
 import services.identity._
 import services.identity.measures.Listing
 
@@ -80,8 +80,7 @@ object UnmatchedClustersCapture {
     val harness = new settings.HarnessConfiguration(configuration.env)
     val w        = wiring(target, c, storages, root, configuration.env)
     val listings = listingsOf(w, c.normalizer)
-    val source   = new TmdbIdentityLookups(new clients.HttpTmdbClient(c.fetch, apiKey = Some(settings.TmdbApiKey(StubTmdbKey)),
-      language = c.country.language), new services.enrichment.ImdbClient(c.fetch), w.identityPageReaders, c.gaps)
+    val source   = lookupsOf(c, w, c.gaps)
     val lookups  = new Memo(source)
     val whole     = IdentityResolver.resolve(listings, lookups, c.normalizer, ResolveInputs.Unpinned)
     val decisions = whole.decisions.filter(d => d.film.isEmpty && d.fallback.isEmpty && d.unanswered == 0)

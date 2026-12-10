@@ -4,15 +4,12 @@ import _root_.integration.MongoMovieStores
 import models.{CacheKey, FilmId, TmdbId}
 
 import modules.moviestore.MongoMovies
-import tools.SpecTimeouts
 
 import models.{Multikino, MovieRecord, Source, SourceData, Tmdb}
-import org.mongodb.scala.{Document, ObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.movies.SingleCountryNormalizer.titleNormalizer
 
-import scala.concurrent.Await
 import tools.SpecClock.given
 
 /** One document per film, enforced by the store. The write-time fold merges a
@@ -26,51 +23,45 @@ class UniqueTmdbIdIntegrationSpec extends AnyFlatSpec with Matchers with tools.I
       Tmdb      -> SourceData(title = Some(title), releaseYear = Some(2026)),
       Multikino -> SourceData(title = Some(title), releaseYear = Some(2026))))
 
-  "the movies collection" should "refuse a second document claiming a tmdbId another one holds, and leave unresolved rows alone" in
-    tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, "unique-tmdbid") { db =>
-      val repository = MongoMovies.repository(
-        MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned))
+  /** A repository over a throwaway database named `label`, closed after `body`. */
+  private def withEnabledRepository(label: String)(body: (org.mongodb.scala.MongoDatabase, MongoMovieRepository) => Unit): Unit =
+    tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, label) { db =>
+      val repository = MongoMovies.repository(MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned))
       try {
         repository.enabled shouldBe true
-        val indexes = Await.result(db.getCollection[Document]("movies").listIndexes().toFuture(), SpecTimeouts.Io)
-        withClue(s"indexes: ${indexes.map(_.toJson())}\n") {
-          indexes.exists(i => i.get("key").exists(_.asDocument().containsKey("tmdbId")) &&
-                              i.get("unique").exists(_.asBoolean().getValue) &&
-                              i.contains("partialFilterExpression")) shouldBe true
-        }
-
-        repository.upsert("__unique-probe-a__", Some(2026), row("__unique-probe-a__"))
-        repository.upsert("__unique-probe-b__", Some(2026), row("__unique-probe-b__"))   // same film, second document
-
-        val stored = repository.findAll().filter(_.record.tmdbId.contains(4242))
-        withClue(s"stored: ${stored.map(r => (r.id, r.title))}\n")(stored.map(_.title) shouldBe Seq("__unique-probe-a__"))
-
-        // Unresolved rows carry no tmdbId and are not constrained (sparse).
-        repository.upsert("__unique-probe-c__", None, MovieRecord(data = Map[Source, SourceData](Multikino -> SourceData(title = Some("__unique-probe-c__")))))
-        repository.upsert("__unique-probe-d__", None, MovieRecord(data = Map[Source, SourceData](Multikino -> SourceData(title = Some("__unique-probe-d__")))))
-        repository.findAll().count(_.record.tmdbId.isEmpty) shouldBe 2
+        body(db, repository)
       } finally repository.close()
+    }
+
+  "the movies collection" should "refuse a second document claiming a tmdbId another one holds, and leave unresolved rows alone" in
+    withEnabledRepository("unique-tmdbid") { (db, repository) =>
+      shouldHaveIndex(db, "movies")(i => i.get("key").exists(_.asDocument().containsKey("tmdbId")) &&
+                                         i.get("unique").exists(_.asBoolean().getValue) &&
+                                         i.contains("partialFilterExpression"))
+
+      repository.upsert("__unique-probe-a__", Some(2026), row("__unique-probe-a__"))
+      repository.upsert("__unique-probe-b__", Some(2026), row("__unique-probe-b__"))   // same film, second document
+
+      val stored = repository.findAll().filter(_.record.tmdbId.contains(4242))
+      withClue(s"stored: ${stored.map(r => (r.id, r.title))}\n")(stored.map(_.title) shouldBe Seq("__unique-probe-a__"))
+
+      // Unresolved rows carry no tmdbId and are not constrained (sparse).
+      repository.upsert("__unique-probe-c__", None, MovieRecord(data = Map[Source, SourceData](Multikino -> SourceData(title = Some("__unique-probe-c__")))))
+      repository.upsert("__unique-probe-d__", None, MovieRecord(data = Map[Source, SourceData](Multikino -> SourceData(title = Some("__unique-probe-d__")))))
+      repository.findAll().count(_.record.tmdbId.isEmpty) shouldBe 2
     }
 
   // The stored key is the lookup identity (see `FilmId`): one document per key, the
   // cache refuses a second at write time and the store refuses the one a race lets by.
   it should "refuse a second document under a key another film already holds" in
-    tools.IntegrationCorpusDatabase.withDatabase(mongoTarget, "unique-key") { db =>
-      val repository = MongoMovies.repository(
-        MongoMovieStores.sources(db, _root_.tools.SpecClock.Pinned))
-      try {
-        repository.enabled shouldBe true
-        val indexes = Await.result(db.getCollection[Document]("movies").listIndexes().toFuture(), SpecTimeouts.Io)
-        withClue(s"indexes: ${indexes.map(_.toJson())}\n") {
-          indexes.exists(i => i.get("key").exists(_.asDocument().containsKey("key")) &&
-                              i.get("unique").exists(_.asBoolean().getValue)) shouldBe true
-        }
-        val key = CacheKey("__unique-key-probe__", Some(2026), titleNormalizer)
-        repository.upsert(FilmId("f-first"),  key, MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](Multikino -> SourceData(title = Some("__unique-key-probe__")))))
-        repository.upsert(FilmId("f-second"), key, MovieRecord(tmdbId = Some(TmdbId(2)), data = Map[Source, SourceData](Multikino -> SourceData(title = Some("__unique-key-probe__")))))
+    withEnabledRepository("unique-key") { (db, repository) =>
+      shouldHaveIndex(db, "movies")(i => i.get("key").exists(_.asDocument().containsKey("key")) &&
+                                         i.get("unique").exists(_.asBoolean().getValue))
+      val key = CacheKey("__unique-key-probe__", Some(2026), titleNormalizer)
+      repository.upsert(FilmId("f-first"),  key, MovieRecord(tmdbId = Some(TmdbId(1)), data = Map[Source, SourceData](Multikino -> SourceData(title = Some("__unique-key-probe__")))))
+      repository.upsert(FilmId("f-second"), key, MovieRecord(tmdbId = Some(TmdbId(2)), data = Map[Source, SourceData](Multikino -> SourceData(title = Some("__unique-key-probe__")))))
 
-        val stored = repository.findAll()
-        withClue(s"stored: ${stored.map(r => (r.id, r.storedKey))}\n")(stored.map(_.id) shouldBe Seq(FilmId("f-first")))
-      } finally repository.close()
+      val stored = repository.findAll()
+      withClue(s"stored: ${stored.map(r => (r.id, r.storedKey))}\n")(stored.map(_.id) shouldBe Seq(FilmId("f-first")))
     }
 }

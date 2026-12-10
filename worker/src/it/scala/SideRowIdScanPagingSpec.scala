@@ -24,14 +24,20 @@ class SideRowIdScanPagingSpec extends AnyFlatSpec with Matchers with tools.Integ
   private val Pages = _root_.tools.MongoReplies.Paging(PageSize)
   private val Films    = 8
 
+  /** The two side-row repositories over `db`, both holding the same [[Films]] films, paged at [[PageSize]]. */
+  private def seededSideRepositories(db: org.mongodb.scala.MongoDatabase): (MongoScreeningsRepository, MongoSlotsRepository) = {
+    val screenings = new MongoScreeningsRepository(Some(db), paging = Pages, stopwatch = _root_.tools.Stopwatch.System)
+    val slots      = new MongoSlotsRepository(Some(db), paging = Pages, stopwatch = _root_.tools.Stopwatch.System)
+    val when       = LocalDateTime.now().plusDays(2).withNano(0)
+    (1 to Films).foreach { n =>
+      screenings.upsertSlot(FilmId(s"film$n|2026"), s"Kino␟film $n", ListedShowtimes(Seq(Showtime(when, None)), None), _root_.tools.SpecClock.PinnedInstant)
+      slots.upsertSlot(FilmId(s"film$n|2026"), s"Kino␟film $n", SourceData(title = Some(s"Film $n")), _root_.tools.SpecClock.PinnedInstant)
+    }
+    (screenings, slots)
+  }
+
   "the side collections' row-id scans" should "read every row in bounded pages" in withFinds("side-row-id-paging") { (db, finds) =>
-      val screenings = new MongoScreeningsRepository(Some(db), paging = Pages, stopwatch = _root_.tools.Stopwatch.System)
-      val slots      = new MongoSlotsRepository(Some(db), paging = Pages, stopwatch = _root_.tools.Stopwatch.System)
-      val when       = LocalDateTime.now().plusDays(2).withNano(0)
-      (1 to Films).foreach { n =>
-        screenings.upsertSlot(FilmId(s"film$n|2026"), s"Kino␟film $n", ListedShowtimes(Seq(Showtime(when, None)), None), _root_.tools.SpecClock.PinnedInstant)
-        slots.upsertSlot(FilmId(s"film$n|2026"), s"Kino␟film $n", SourceData(title = Some(s"Film $n")), _root_.tools.SpecClock.PinnedInstant)
-      }
+      val (screenings, slots) = seededSideRepositories(db)
       val expected = (1 to Films).map(n => SlotKeyed.idOf(FilmId(s"film$n|2026"), s"Kino␟film $n")).toSet
 
       finds.clear()
@@ -71,13 +77,7 @@ class SideRowIdScanPagingSpec extends AnyFlatSpec with Matchers with tools.Integ
   // buffers sat in its heap (live dump, 2026-09-29). Rows are ~1 KB, so a bounded batch keeps
   // each reply near a megabyte.
   "the side collections' per-film reads" should "ask for bounded batches, never the whole result in one reply" in withFinds("side-row-batches") { (db, finds) =>
-      val screenings = new MongoScreeningsRepository(Some(db), paging = Pages, stopwatch = _root_.tools.Stopwatch.System)
-      val slots      = new MongoSlotsRepository(Some(db), paging = Pages, stopwatch = _root_.tools.Stopwatch.System)
-      val when       = LocalDateTime.now().plusDays(2).withNano(0)
-      (1 to Films).foreach { n =>
-        screenings.upsertSlot(FilmId(s"film$n|2026"), s"Kino␟film $n", ListedShowtimes(Seq(Showtime(when, None)), None), _root_.tools.SpecClock.PinnedInstant)
-        slots.upsertSlot(FilmId(s"film$n|2026"), s"Kino␟film $n", SourceData(title = Some(s"Film $n")), _root_.tools.SpecClock.PinnedInstant)
-      }
+      val (screenings, slots) = seededSideRepositories(db)
       val films = (1 to Films).map(n => models.FilmId(s"film$n|2026")).toSet
 
       finds.clear()

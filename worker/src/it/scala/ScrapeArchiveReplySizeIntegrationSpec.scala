@@ -2,7 +2,6 @@ package services
 
 import tools.SpecTimeouts
 
-import com.mongodb.event.{CommandListener, CommandStartedEvent, CommandSucceededEvent}
 import models.{Cinema, CinemaMovie, Movie, ScrapeAttempt, Showtime}
 import org.mongodb.scala.SingleObservableFuture
 import org.scalatest.flatspec.AnyFlatSpec
@@ -21,17 +20,9 @@ import scala.concurrent.Await
 class ScrapeArchiveReplySizeIntegrationSpec extends AnyFlatSpec with Matchers with tools.IntegrationMongoSuite {
 
   private val largest = new AtomicLong
-  private final class Replies extends CommandListener {
-    private val finds = new java.util.concurrent.ConcurrentHashMap[Int, String]()
-    override def commandStarted(event: CommandStartedEvent): Unit = event.getCommandName match {
-      case "find"    => finds.put(event.getRequestId, event.getCommand.getString("find").getValue); ()
-      case "getMore" => finds.put(event.getRequestId, event.getCommand.getString("collection").getValue); ()
-      case _         => ()
-    }
-    override def commandSucceeded(event: CommandSucceededEvent): Unit = Option(finds.remove(event.getRequestId)).filter(_ == "cinema_scrapes")
-      .foreach { _ =>
-        largest.accumulateAndGet(tools.ListeningMongo.encodedSize(event.getResponse).toLong, math.max); ()
-      }
+  private final class Replies extends tools.ListeningMongo.CollectionReplies {
+    override protected def onReply(collection: String, response: org.bson.BsonDocument): Unit =
+      if (collection == "cinema_scrapes") { largest.accumulateAndGet(tools.ListeningMongo.encodedSize(response).toLong, math.max); () }
   }
 
   "a large chain's venues read with their showtimes" should "come back in replies of a megabyte at most" in {

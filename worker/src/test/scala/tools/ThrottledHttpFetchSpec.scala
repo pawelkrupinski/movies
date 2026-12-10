@@ -28,11 +28,11 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
   private def http429(retryAfter: Option[FiniteDuration]) =
     () => throw new HttpStatusException(429, "GET", "u", retryAfter)
 
-  private def fixture(maxAttempts: Int = 4) = {
+  private def fixture(maxAttempts: Int = 4, defaultPause: FiniteDuration = 5.seconds, maxPause: FiniteDuration = 60.seconds) = {
     val delegate = new ScriptedFetch
     val slept    = mutable.ListBuffer.empty[Long]
     val throttle = new ThrottledHttpFetch(
-      delegate, maxAttempts = maxAttempts,
+      delegate, maxAttempts = maxAttempts, defaultPause = defaultPause, maxPause = maxPause,
       jitterMillis = () => 0, clock = new MutableClock(Instant.EPOCH), hostWait = HostWait.parked(ms => { slept += ms; () }))
     (delegate, throttle, slept)
   }
@@ -179,10 +179,7 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "back off exponentially across a persistent 429, capped at maxPause" in {
-    val slept = mutable.ListBuffer.empty[Long]
-    val delegate = new ScriptedFetch
-    val t = new ThrottledHttpFetch(delegate, maxAttempts = 4, defaultPause = 1.second, maxPause = 3.seconds,
-      jitterMillis = () => 0, clock = new MutableClock(Instant.EPOCH), hostWait = HostWait.parked(ms => { slept += ms; () }))
+    val (delegate, t, slept) = fixture(defaultPause = 1.second, maxPause = 3.seconds)
     delegate.queue(Tmdb, http429(None), http429(None), http429(None), () => "ok")
     t.get(Tmdb) shouldBe "ok"
     slept.toList shouldBe List(1000L, 2000L, 3000L)   // 1s, 2s, then 4s clamped to the 3s cap
@@ -191,10 +188,7 @@ class ThrottledHttpFetchSpec extends AnyFlatSpec with Matchers {
   // The gate is SHARED per host, and concurrent calls sit at different attempts: one call's first 429 must not cut
   // short the longer pause another call's backoff has grown to, or the backoff never gives the host more room.
   it should "keep a host's longer pause when a later rate limit asks a shorter one" in {
-    val slept = mutable.ListBuffer.empty[Long]
-    val delegate = new ScriptedFetch
-    val t = new ThrottledHttpFetch(delegate, maxAttempts = 4, defaultPause = 1.second, maxPause = 60.seconds,
-      jitterMillis = () => 0, clock = new MutableClock(Instant.EPOCH), hostWait = HostWait.parked(ms => { slept += ms; () }))
+    val (delegate, t, slept) = fixture(defaultPause = 1.second, maxPause = 60.seconds)
     delegate.queue(Tmdb, http429(None), http429(None), http429(None), http429(None))
     a [HttpStatusException] should be thrownBy t.get(Tmdb)   // its 4th 429 leaves the host gated 8s
     delegate.queue(Tmdb2, http429(None), () => "ok")

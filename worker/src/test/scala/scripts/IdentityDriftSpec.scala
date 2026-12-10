@@ -376,10 +376,9 @@ class IdentityDriftSpec extends AnyFlatSpec with Matchers with tools.ScratchDire
   /** One slice through the incremental model, its answers filed as `held` shrinks: at each step the model must be the
    *  whole resolve of the listings seen and the answers filed, and its takes are recorded as the drift replay's are. */
   private final class SliceReplay(dir: String) {
-    private val slice     = IdentitySlice.readSlice(Path.of(dir))
-    private val replaying = new tools.SliceHttp.Replaying(slice.http)
-    private val reads     = new IdentitySlice.Reads(slice.country, replaying, replaying.gaps, Clock.fixed(slice.recordedAt, ZoneOffset.UTC),
-      slice.filed, tools.ProdState.none)
+    private val replayed  = services.identity.ReplayedSlice(Path.of(dir))
+    private val slice     = replayed.slice
+    private val reads     = replayed.reads
     private val inputs    = IdentityDrift.inputsOf(reads)
     val lookups           = new Withheld(reads.lookups)
     val listings          = slice.core ++ slice.context

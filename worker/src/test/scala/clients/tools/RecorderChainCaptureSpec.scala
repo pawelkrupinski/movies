@@ -141,13 +141,7 @@ class RecorderChainCaptureSpec extends AnyFlatSpec with Matchers with BeforeAndA
   }
 
   override def afterAll(): Unit = {
-    deleteRecursively(temporaryRoot)
+    _root_.tools.TempDirectories.delete(temporaryRoot.toPath)
     super.afterAll()
-  }
-
-  private def deleteRecursively(f: File): Unit = {
-    if (f.isDirectory) Option(f.listFiles).foreach(_.foreach(deleteRecursively))
-    f.delete()
-    ()
   }
 }

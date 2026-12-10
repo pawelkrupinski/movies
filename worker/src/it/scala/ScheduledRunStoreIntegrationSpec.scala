@@ -6,7 +6,6 @@ import tools.SpecTimeouts
 
 import org.mongodb.scala.ObservableFuture
 import org.mongodb.scala.bson.collection.immutable.Document
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.concurrent.Eventually
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -21,16 +20,14 @@ import scala.concurrent.Await
  *
  * Runs in a database of its own, dropped in `afterAll`.
  */
-class ScheduledRunStoreIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with Eventually with tools.IntegrationMongoSuite {
+class ScheduledRunStoreIntegrationSpec extends AnyFlatSpec with Matchers with Eventually with tools.IsolatedDatabaseSuite {
 
   // A database of its own (`IsolatedMongoDatabase` refuses a real cluster), dropped in afterAll.
-  private val isolated = tools.IsolatedMongoDatabase.open(mongoTarget, "scheduled-run-store")
+  protected def databasePurpose: String = "scheduled-run-store"
   private val coll     = isolated.database
     .getCollection[Document]("__integration_test_scheduled_runs")
 
   private val store: ScheduledRunStore = new MongoScheduledRunStore(coll, clock = _root_.tools.MongoTtlSpecClock.Pinned)
-
-  override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
 
   "MongoScheduledRunStore.claim" should "grant a never-before-seen occurrence exactly once" in {
     val id = OccurrenceId("it-claim-once-1")

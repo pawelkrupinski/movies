@@ -1,18 +1,16 @@
 package integration
 
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import tools.{IntegrationMongoSuite, IsolatedMongoDatabase, MongoFleetHostPace}
+import tools.MongoFleetHostPace
 
 import java.time.Instant
 import scala.concurrent.duration._
 
 /** The fleet's host paces in Mongo: every worker's take moves the one next slot, and a slot past the horizon is handed
  *  back untaken — what `InMemoryFleetHostPace` does in one process, here across processes. */
-class MongoFleetHostPaceIntegrationSpec extends AnyFlatSpec with Matchers with IntegrationMongoSuite with BeforeAndAfterAll {
-  private val isolated = IsolatedMongoDatabase.open(mongoTarget, "fleet_pace")
-  override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
+class MongoFleetHostPaceIntegrationSpec extends AnyFlatSpec with Matchers with tools.IsolatedDatabaseSuite {
+  protected def databasePurpose: String = "fleet_pace"
 
   "the fleet's pace" should "hand each worker the next slot in turn, and hand a slot past the horizon back untaken" in {
     val (pl, uk) = (new MongoFleetHostPace(isolated.database), new MongoFleetHostPace(isolated.database))

@@ -3,7 +3,6 @@ package integration
 import scripts.IdentityCalibrationData.{TmdbAnswers, languageOf}
 import services.identity._
 import services.identity.measures.Listing
-import services.lookupfill.TmdbIdentityLookups
 import models.ListingKey
 import tools.{ConvergenceStorage, IntegrationMongoTarget}
 
@@ -25,9 +24,7 @@ final class DecorationCorpora(configuration: settings.ProcessConfiguration, stor
   val loaded: Seq[Loaded] = IdentityShadow.full(harness.identityFullCorpora.value, corpusDir, harness.fixtureRoot, harness.identityLiveGaps)
     .map { c =>
       val w = IdentityShadow.wiring(target, c, storages, harness.fixtureRoot, configuration.env)
-      val lookups = new IdentityShadow.Memo(new TmdbIdentityLookups(new clients.HttpTmdbClient(c.fetch, apiKey = Some(settings.TmdbApiKey(IdentityShadow.StubTmdbKey)),
-        language = c.country.language), new services.enrichment.ImdbClient(c.fetch), w.identityPageReaders, c.gaps))
-      Loaded(c, IdentityShadow.listingsOf(w, c.normalizer), lookups)
+      Loaded(c, IdentityShadow.listingsOf(w, c.normalizer), IdentityShadow.memoLookupsOf(c, w))
     }
 
   /** Each country's recorded TMDB answers (the recording alone: nothing is asked live). */

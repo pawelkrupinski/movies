@@ -39,7 +39,7 @@ import java.nio.file.{Files, Path, Paths}
  */
 class NoSleepInTestsSpec extends AnyFlatSpec with Matchers {
 
-  import ScalaSourceScan.{TestRoots, argumentsAt, codeOf, isProgram, scalaFiles, topLevelParts}
+  import ScalaSourceScan.{TestRoots, argumentsAt, codeOf, topLevelParts}
 
   private val SelfTest = "its self-test feeds the matcher these shapes as string literals"
 
@@ -69,8 +69,7 @@ class NoSleepInTestsSpec extends AnyFlatSpec with Matchers {
   private def clockLines(src: String): Seq[Int] =
     ClockSubclass.findAllMatchIn(src).map(m => src.substring(0, m.start).count(_ == '\n') + 1).toSeq
 
-  private lazy val sources: Seq[(Path, String)] =
-    scalaFiles(TestRoots).filterNot(isProgram).map(p => p -> codeOf(p))
+  private lazy val sources: Seq[(Path, String)] = ScalaSourceScan.specCode(TestRoots)
 
   private def offenders(lines: String => Seq[Int], allow: Map[String, String]): Seq[String] =
     ScalaSourceScan.offenders(sources, lines, allow)

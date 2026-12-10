@@ -43,6 +43,12 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   // in `afterAll`.
   private val isolatedSpecDb     = tools.IsolatedMongoDatabase.open(mongoTarget, "movie-repository-spec")
   private val specDb = isolatedSpecDb.database
+
+  /** The `updatedAt` of the first `movie_slots` row of film `id`, if it has one. */
+  private def firstSlotUpdatedAt(db: org.mongodb.scala.MongoDatabase, id: String) = Option(Await.result(
+    db.withCodecRegistry(services.movies.MovieCodecs.registry)
+      .getCollection[services.movies.StoredSlotDto]("movie_slots")
+      .find(org.mongodb.scala.model.Filters.eq("filmId", id)).first().toFuture(), SpecTimeouts.Io)).map(_.updatedAt)
   private val repository = MongoMovies.watched(
     MongoMovieStores.sources(specDb, java.time.Clock.systemUTC()))
 
@@ -1559,7 +1565,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   // two together fanned one logical change out twice. This pins BOTH halves: the change
   // arrives, and it arrives exactly once.
   it should "still fan out a change event when only the slots changed" in {
-    import java.util.concurrent.{CountDownLatch, TimeUnit}
+    import java.util.concurrent.TimeUnit
     import models.SourceData
     val db     = specDb
     val MongoMovieStores.SplitStores(_, slots, split) = MongoMovieStores.split(db, java.time.Clock.systemUTC())
@@ -1575,9 +1581,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       val base = MovieRecord(imdbId = Some(ImdbId("tt0000019")), data = Map[Source, SourceData](Multikino -> slot))
       split.upsert(title, year, base)
 
-      val fanouts = new java.util.concurrent.atomic.AtomicInteger(0)
-      val got     = new CountDownLatch(1)
-      val handle  = split.watchChanges(r => if (r.id.value == id) { fanouts.incrementAndGet(); got.countDown() }, _ => ())
+      val watch = watchingDispatchesOf(split, "tt0000019")
       try {
         // Warm on a SEPARATE film, because `fanouts` must count only this film's own
         // change -- counting exactly one is the whole assertion below. And warm the
@@ -1590,12 +1594,12 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         // metadata only: no showtime change, and `movies` no longer stores the slot
         val after = base.copy(data = Map[Source, SourceData](Multikino -> slot.copy(posterUrl = Some("https://poster/f2.png"))))
         split.updateIfPresent(title, year, base, after) shouldBe true
-        got.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
+        watch.warmed.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true
         // …and EXACTLY once. One logical change must not re-project twice: the slots cursor
         // is its only channel now, and `movies` is left untouched by a slots-only patch.
         Thread.sleep(3000)   // leave room for a second event to arrive if one were coming
-        fanouts.get() shouldBe 1
-      } finally handle.foreach(_.close())
+        watch.dispatched.get() shouldBe 1
+      } finally watch.handle.foreach(_.close())
     } finally {
       split.delete(title, year); slots.deleteFilm(FilmId(id))
       split.delete(warmTitle, year); slots.deleteFilm(FilmId(warmId))
@@ -1630,8 +1634,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   // If the slots split made it also write `movie_slots` — or touch `movies` — every scrape
   // of every film would re-project for nothing, on a clock rather than on a real change.
   it should "keep an expiring-showtimes re-scrape a screenings-only write, with one fanout and no slot write" in {
-    import java.util.concurrent.{CountDownLatch, TimeUnit}
-    import java.util.concurrent.atomic.AtomicInteger
+    import java.util.concurrent.TimeUnit
     import models.SourceData
     val db     = specDb
     val MongoMovieStores.SplitStores(scr, slots, split) = MongoMovieStores.split(db, java.time.Clock.systemUTC())
@@ -1652,14 +1655,9 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       split.upsert(title, year, base)
 
       val slotsBefore   = slots.findForFilm(FilmId(id))
-      val slotUpdatedAt = Option(Await.result(
-        db.withCodecRegistry(services.movies.MovieCodecs.registry)
-          .getCollection[services.movies.StoredSlotDto]("movie_slots")
-          .find(org.mongodb.scala.model.Filters.eq("filmId", id)).first().toFuture(), SpecTimeouts.Io)).map(_.updatedAt)
+      val slotUpdatedAt = firstSlotUpdatedAt(db, id)
 
-      val fanouts = new AtomicInteger(0)
-      val got     = new CountDownLatch(1)
-      val handle  = split.watchChanges(r => if (r.id.value == id) { fanouts.incrementAndGet(); got.countDown() }, _ => ())
+      val watch = watchingDispatchesOf(split, "tt0000021")
       try {
         // Warm on a SEPARATE film: `fanouts` counting exactly one is the assertion. Warm the
         // `screenings` cursor, the one the change below rides, not just `movies`.
@@ -1672,19 +1670,16 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
         val after = base.copy(data = Map[Source, SourceData](Multikino -> slot.copy(showtimes = Seq(late))))
         split.updateIfPresent(title, year, base, after) shouldBe true
 
-        got.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true   // the read model DOES need the change
+        watch.warmed.await(SpecTimeouts.Io.toMillis, TimeUnit.MILLISECONDS) shouldBe true   // the read model DOES need the change
         Thread.sleep(3000)
-        fanouts.get() shouldBe 1                        // …but exactly once, not twice
+        watch.dispatched.get() shouldBe 1                        // …but exactly once, not twice
 
         scr.findForFilm(FilmId(id)).get(Multikino.displayName).map(_.size) shouldBe Some(1)
         slots.findForFilm(FilmId(id)) shouldBe slotsBefore      // slot CONTENT untouched
         // and not even rewritten — an expiring showtime must not churn movie_slots rows
-        val slotUpdatedAfter = Option(Await.result(
-          db.withCodecRegistry(services.movies.MovieCodecs.registry)
-            .getCollection[services.movies.StoredSlotDto]("movie_slots")
-            .find(org.mongodb.scala.model.Filters.eq("filmId", id)).first().toFuture(), SpecTimeouts.Io)).map(_.updatedAt)
+        val slotUpdatedAfter = firstSlotUpdatedAt(db, id)
         slotUpdatedAfter shouldBe slotUpdatedAt
-      } finally handle.foreach(_.close())
+      } finally watch.handle.foreach(_.close())
     } finally {
       raw.delete(title, year); slots.deleteFilm(FilmId(id))
       raw.delete(warmTitle, year); slots.deleteFilm(FilmId(warmId))
@@ -2326,18 +2321,16 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
       // A live film showing at two cinemas, written through the real repository.
       val healthy = MongoMovies.watched(
         MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots)))
-      healthy.upsert(title, year, MovieRecord(imdbId = Some(ImdbId("tt0000082")), tmdbId = Some(TmdbId(4244)),
+      val live = MovieRecord(imdbId = Some(ImdbId("tt0000082")), tmdbId = Some(TmdbId(4244)),
         data = Map[Source, SourceData](
           Multikino   -> SourceData(title = Some("Unreadable"), showtimes = Seq(Showtime(when, None))),
-          KinoMuranow -> SourceData(title = Some("Unreadable"), showtimes = Seq(Showtime(when, None))))))
+          KinoMuranow -> SourceData(title = Some("Unreadable"), showtimes = Seq(Showtime(when, None)))))
+      healthy.upsert(title, year, live)
       scr.findForFilm(FilmId(id)).keySet should have size 2
 
       // The record as the CACHE holds it: showtimes stripped, digest kept — the shape every
       // ordinary enrichment/merge write carries. Now the screenings read fails.
-      val stripped = ShowtimesDigest.stripForCache(
-        MovieRecord(imdbId = Some(ImdbId("tt0000082")), tmdbId = Some(TmdbId(4244)), data = Map[Source, SourceData](
-          Multikino   -> SourceData(title = Some("Unreadable"), showtimes = Seq(Showtime(when, None))),
-          KinoMuranow -> SourceData(title = Some("Unreadable"), showtimes = Seq(Showtime(when, None))))))
+      val stripped = ShowtimesDigest.stripForCache(live)
       val blind = MongoMovies.watched(
         MongoMovieStores.sources(db, java.time.Clock.systemUTC(), slots = Some(slots), screenings = Some(new UnreadableScreeningsRepository(scr))))
       blind.upsert(title, year, stripped)

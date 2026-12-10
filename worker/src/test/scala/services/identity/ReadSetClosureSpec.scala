@@ -2,13 +2,9 @@ package services.identity
 
 import models.TmdbId
 import services.identity.measures.{Film, Listing, Resolution}
-import tools.SpecPool
-import org.scalatest.flatspec.AnyFlatSpec
-import org.scalatest.matchers.should.Matchers
 import scripts.IdentitySlice
 
 import java.nio.file.Path
-import java.time.{Clock, ZoneOffset}
 import scala.util.Try
 import scala.util.hashing.MurmurHash3
 import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, Question}
@@ -21,24 +17,15 @@ import services.identity.vocabulary.{Answer, CandidateQuery, DetailFacts, Hit, Q
  * question of every listing whose evidence it read -- its family's searches, pages and records, beyond its own cluster
  * and its must-links' reach (#595, Torrington: its reach only).
  */
-abstract class ReadSetClosureSpec(part: Int) extends AnyFlatSpec with Matchers with tools.CountryScope {
+abstract class ReadSetClosureSpec(part: Int) extends SlicePartSpec(part) {
   import ReadSetClosureSpec._
-
-  override protected def countriesOf(testName: String): Seq[String] =
-    if (testName.contains("slices/")) Seq(PopulationMonotonicitySpec.countryOf(Path.of(testName.split(' ').last))) else Nil
-
-  // this part's slices ([[SliceParts]]): the spec is ReadSetClosurePart<k>Spec, k = 1 to SliceParts.Count
-  private val slices = SliceParts.of(part, PopulationMonotonicitySpec.sliceDirs)
 
   /** Each slice in the change's countries read ONCE, and both its checks' findings from that reading, the slices side by
    *  side (a test of another country cancels before it reads its slice's result). */
   private lazy val found: Map[Path, (Try[Seq[String]], Try[Seq[String]])] = {
-    val dirs = SliceParts.inScope(slices, countriesInScope)
-    SpecPool.usingContext(math.max(1, Runtime.getRuntime.availableProcessors / 2)) { ec =>
-      dirs.zip(scripts.ParallelTasks.all(dirs) { dir =>
-        val read = Try(Read(dir))
-        (read.flatMap(r => Try(moved(r) ++ arrivals(r))), read.flatMap(r => Try(unreadSibling(r))))
-      }(using ec)).toMap
+    sideBySide(SliceParts.inScope(slices, countriesInScope)) { dir =>
+      val read = Try(Read(dir))
+      (read.flatMap(r => Try(moved(r) ++ arrivals(r))), read.flatMap(r => Try(unreadSibling(r))))
     }
   }
 
@@ -72,11 +59,8 @@ object ReadSetClosureSpec {
   }
   object Read {
     def apply(dir: Path): Read = {
-      val slice     = IdentitySlice.readSlice(dir)
-      val replaying = new tools.SliceHttp.Replaying(slice.http)
-      val reads     = new IdentitySlice.Reads(slice.country, replaying, replaying.gaps, Clock.fixed(slice.recordedAt, ZoneOffset.UTC), slice.filed,
-        tools.ProdState.none)
-      Read(dir, reads, scripts.IdentityDrift.memo(reads), (slice.core ++ slice.context).sorted.distinctBy(_.key))
+      val replayed = ReplayedSlice(dir)
+      Read(dir, replayed.reads, replayed.lookups, replayed.listings)
     }
   }
 

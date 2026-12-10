@@ -77,11 +77,7 @@ object MirrorRecompute {
     val threads = opt("--threads").fold(6)(_.toInt)
     val out     = java.nio.file.Path.of(opt("--out").getOrElse("target/mirror-recompute"))
     val uri     = "mongodb://127.0.0.1:28017/?directConnection=true"
-    val client  = MongoClient(uri)
-    try {
-      val db         = client.getDatabase(_root_.settings.MongoMirror.databaseFor(country.mongoDb))
-      val normalizer = TitleNormalizer.forCountry(country)
-      val inputs     = ResolveInputs.of(new MongoPinStore(Some(db)).all())
+    CountryMirror.reading(MongoClient(uri), country) { case CountryMirror(db, normalizer, inputs) =>
       val started    = tools.Stopwatch.start()
       def seconds    = f"${started.seconds}%.0fs"
       val before     = corpusAt(db, country, from, normalizer)
@@ -130,6 +126,6 @@ object MirrorRecompute {
       println(s"  against prod's served take (the mirror's identity_model_families, corrections and verdicts): ${agree} of ${compared.size} agree")
       unsound.take(20).foreach(k => println(s"  UNSOUND ${k.venue} | ${k.rawTitle}: recompute ${show(result.takes.get(k).flatten)}, whole ${show(wholeTakes(k))}"))
       lines.take(20).foreach(l => println(s"  $l"))
-    } finally client.close()
+    }
   }
 }

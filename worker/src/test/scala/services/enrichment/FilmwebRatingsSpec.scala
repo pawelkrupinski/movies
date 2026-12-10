@@ -410,15 +410,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "not write back when the rating is unchanged (idempotent)" in {
-    val url = "https://www.filmweb.pl/film/Foo-12"
-    val repository = new InMemoryMovieRepository(Seq(("Foo", None, mkEnrichment("tt1", filmwebUrl = Some(url), filmwebRating = Some(7.5)))), normalizer = titleNormalizer)
-    val cache = HydratedMovieCache.over(repository)
-    repository.upserts.clear()
-    val ratings = filmwebRatingsOver(cache, Map("/film/12/rating" -> """{"rate":7.5,"count":1}"""))
-
-    ratings.refreshOneSync(cache.keyOf("Foo", None))
-
-    repository.upserts shouldBe empty
+    refreshingRated75Writes(freshRating = """{"rate":7.5,"count":1}""") shouldBe empty
   }
 
   it should "not write back when the rating drifts below display precision (vote-count noise)" in {
@@ -426,16 +418,7 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
     // decimal, so a stored 7.5 seeing a fresh 7.53 is invisible. Rewriting the row
     // (and re-projecting the read model) for it is the steady per-refresh write
     // churn — the stored value already sits at display precision (RatingDisplay).
-    val url = "https://www.filmweb.pl/film/Foo-12"
-    val repository = new InMemoryMovieRepository(Seq(
-      ("Foo", None, mkEnrichment("tt1", filmwebUrl = Some(url), filmwebRating = Some(7.5)))), normalizer = titleNormalizer)
-    val cache = HydratedMovieCache.over(repository)
-    repository.upserts.clear()
-    val ratings = filmwebRatingsOver(cache, Map("/film/12/rating" -> """{"rate":7.53,"count":1001}"""))
-
-    ratings.refreshOneSync(cache.keyOf("Foo", None))
-
-    repository.upserts shouldBe empty
+    refreshingRated75Writes(freshRating = """{"rate":7.53,"count":1001}""") shouldBe empty
   }
 
   // ── refreshAll ──────────────────────────────────────────────────────────────
@@ -562,6 +545,49 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
 
   private def searches(site: RoutingHttpFetch): Int = site.calls.count(_._2.contains("/live/search"))
 
+  /** The Filmweb searches two audits of the same row make with `resolutions` in between. */
+  private def searchesOfTwoAudits(resolutions: services.resolution.ResolutionCache): Int = {
+    val site = countedFilmwebSite()
+    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Foo", Some(2024), mkEnrichment("tt1"))), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
+    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, new FilmwebClient(site), resolutions)
+
+    ratings.auditOneSync("Foo", Some(2024))
+    ratings.auditOneSync("Foo", Some(2024))
+    searches(site)
+  }
+
+  /** The writes a refresh makes of "Foo", stored at 7.5 with its Filmweb url, when Filmweb now answers `freshRating`. */
+  private def refreshingRated75Writes(freshRating: String) = {
+    val url = "https://www.filmweb.pl/film/Foo-12"
+    val repository = new InMemoryMovieRepository(Seq(
+      ("Foo", None, mkEnrichment("tt1", filmwebUrl = Some(url), filmwebRating = Some(7.5)))), normalizer = titleNormalizer)
+    val cache = HydratedMovieCache.over(repository)
+    repository.upserts.clear()
+    val ratings = filmwebRatingsOver(cache, Map("/film/12/rating" -> freshRating))
+
+    ratings.refreshOneSync(cache.keyOf("Foo", None))
+
+    repository.upserts
+  }
+
+  private val PopiolUrl = "https://www.filmweb.pl/film/Popiół+i+diament-1958-1118"
+
+  /** Whether refreshing "Popiół i diament" (1958), stored as `record`, tells the caller its IMDb id is missing. */
+  private def imdbIdMissingFiredOnRefreshOf(record: MovieRecord): Boolean = {
+    val repository = new InMemoryMovieRepository(Seq(("Popiół i diament", Some(1958), record)), normalizer = titleNormalizer)
+    val cache   = HydratedMovieCache.over(repository)
+    val filmweb = new FilmwebClient(filmwebSite(Map(
+      "/film/1118/rating" -> """{"rate":8.1,"count":2000}"""
+    )))
+    var fired = false
+    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, filmweb,
+      onImdbIdMissing = (_, _, _) => fired = true)
+
+    ratings.refreshOneSync(cache.keyOf("Popiół i diament", Some(1958)))
+
+    fired
+  }
+
   // ── onImdbIdMissing callback ─────────────────────────────────────────────────
 
   "refreshOneSync (url discovered, no imdbId)" should "fire the callback so Wikidata resolution is triggered" in {
@@ -585,62 +611,19 @@ class FilmwebRatingsSpec extends AnyFlatSpec with Matchers {
   }
 
   "refreshOneSync (url already set, no imdbId)" should "fire the callback on rating-only refresh to catch existing rows" in {
-    val url        = "https://www.filmweb.pl/film/Popiół+i+diament-1958-1118"
-    val repository = new InMemoryMovieRepository(Seq(
-      ("Popiół i diament", Some(1958), MovieRecord(tmdbId = Some(TmdbId(1)), filmwebUrl = Some(url)))
-    ), normalizer = titleNormalizer)
-    val cache   = HydratedMovieCache.over(repository)
-    val filmweb = new FilmwebClient(filmwebSite(Map(
-      "/film/1118/rating" -> """{"rate":8.1,"count":2000}"""
-    )))
-    var fired = false
-    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, filmweb,
-      onImdbIdMissing = (_, _, _) => fired = true)
-
-    ratings.refreshOneSync(cache.keyOf("Popiół i diament", Some(1958)))
-
-    fired shouldBe true
+    imdbIdMissingFiredOnRefreshOf(MovieRecord(tmdbId = Some(TmdbId(1)), filmwebUrl = Some(PopiolUrl))) shouldBe true
   }
 
   it should "NOT fire the callback when imdbId is already resolved" in {
-    val url        = "https://www.filmweb.pl/film/Popiół+i+diament-1958-1118"
-    val repository = new InMemoryMovieRepository(Seq(
-      ("Popiół i diament", Some(1958),
-        MovieRecord(imdbId = Some(ImdbId("tt0052080")), tmdbId = Some(TmdbId(1)), filmwebUrl = Some(url)))
-    ), normalizer = titleNormalizer)
-    val cache   = HydratedMovieCache.over(repository)
-    val filmweb = new FilmwebClient(filmwebSite(Map(
-      "/film/1118/rating" -> """{"rate":8.1,"count":2000}"""
-    )))
-    var fired = false
-    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, filmweb,
-      onImdbIdMissing = (_, _, _) => fired = true)
-
-    ratings.refreshOneSync(cache.keyOf("Popiół i diament", Some(1958)))
-
-    fired shouldBe false
+    imdbIdMissingFiredOnRefreshOf(MovieRecord(imdbId = Some(ImdbId("tt0052080")), tmdbId = Some(TmdbId(1)), filmwebUrl = Some(PopiolUrl))) shouldBe false
   }
 
   "the Filmweb url cache" should "search once across two audits of the same row" in {
-    val site = countedFilmwebSite()
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Foo", Some(2024), mkEnrichment("tt1"))), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
-    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, new FilmwebClient(site),
-      new services.resolution.WriteThroughResolutionCache(new services.resolution.InMemoryResolutionStore(normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned)))
-
-    ratings.auditOneSync("Foo", Some(2024))
-    ratings.auditOneSync("Foo", Some(2024))
-    searches(site) shouldBe 1
+    searchesOfTwoAudits(new services.resolution.WriteThroughResolutionCache(new services.resolution.InMemoryResolutionStore(normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned))) shouldBe 1
   }
 
   it should "search on every audit without the cache (control)" in {
-    val site = countedFilmwebSite()
-    val cache = new CaffeineMovieCache(new InMemoryMovieRepository(Seq(("Foo", Some(2024), mkEnrichment("tt1"))), normalizer = titleNormalizer), normalizer = titleNormalizer, clock = _root_.tools.SpecClock.Pinned).bootHydrated()
-    val ratings = SiteRatingsOf.filmweb(cache, disabledTmdb, new FilmwebClient(site),
-      services.resolution.ResolutionCache.passthrough)
-
-    ratings.auditOneSync("Foo", Some(2024))
-    ratings.auditOneSync("Foo", Some(2024))
-    searches(site) shouldBe 2
+    searchesOfTwoAudits(services.resolution.ResolutionCache.passthrough) shouldBe 2
   }
 
 }

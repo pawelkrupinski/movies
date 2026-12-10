@@ -2,13 +2,10 @@ package services.identity
 
 import java.util.concurrent.atomic.AtomicReference
 import tools.SpecPool
-import org.scalatest.flatspec.AnyFlatSpec
-import org.scalatest.matchers.should.Matchers
-import scripts.{IdentityDrift, IdentityDriftSlicesSpec, IdentitySlice}
+import scripts.{IdentityDrift, IdentityDriftSlicesSpec}
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
-import java.time.{Clock, ZoneOffset}
 import models.ListingKey
 import scala.util.hashing.MurmurHash3
 import scala.jdk.CollectionConverters._
@@ -44,15 +41,8 @@ import services.identity.measures.{Listing, Resolution}
  * listing, the slice and the arrival chain named), or a known row the change cures, refuses the push; what main flips
  * too is main's, said and passed. Without the entry (Main's rows, a laptop run) the known rows judge as above.
  */
-abstract class PopulationMonotonicitySpec(part: Int) extends AnyFlatSpec with Matchers with tools.CountryScope {
+abstract class PopulationMonotonicitySpec(part: Int) extends SlicePartSpec(part) {
   import PopulationMonotonicitySpec._
-
-  override protected def countriesOf(testName: String): Seq[String] =
-    if (testName.contains("drift-slices/") || testName.contains("identity-slices/")) Seq(countryOf(Path.of(testName.split(' ').last)))
-    else Nil
-
-  // this part's slices ([[SliceParts]]): the spec is PopulationMonotonicityPart<k>Spec, k = 1 to SliceParts.Count
-  private val slices = SliceParts.of(part, sliceDirs)
 
   // the landing check's candidates directory ([[CandidatesKey]]), read off each test's config map
   private val candidates = new AtomicReference[Option[Path]](None)
@@ -79,10 +69,7 @@ abstract class PopulationMonotonicitySpec(part: Int) extends AnyFlatSpec with Ma
     val inScope = SliceParts.inScope(slices, countriesInScope).toSet
     val dirs    = slices.filter(dir => inScope(dir) || flippingHere.contains(dir))
     val walking = cache.get.fold((dir: Path) => walked(dir))(at => (dir: Path) => Cached.walk(at, dir))
-    SpecPool.usingContext(math.max(1, Runtime.getRuntime.availableProcessors / 2)) { ec =>
-      dirs.zip(scripts.ParallelTasks.all(dirs)(dir => Try(walking(dir)))(using
-        ec)).toMap
-    }
+    sideBySide(dirs)(dir => Try(walking(dir)))
   }
 
   if (SliceParts.holdsWholeChecks(part)) {
@@ -302,12 +289,9 @@ object PopulationMonotonicitySpec {
   }
 
   def walked(dir: Path, threads: Int = 1): Walked = {
-    val slice     = IdentitySlice.readSlice(dir)
-    val replaying = new tools.SliceHttp.Replaying(slice.http)
-    def readsAt(clock: Clock) = new IdentitySlice.Reads(slice.country, replaying, replaying.gaps, clock, slice.filed, tools.ProdState.none)
-    val reads     = readsAt(Clock.fixed(slice.recordedAt, ZoneOffset.UTC))
-    val lookups   = scripts.IdentityDrift.memo(reads)
-    val all       = (slice.core ++ slice.context).sorted.distinctBy(_.key)
+    val replayed  = ReplayedSlice(dir)
+    import replayed.{slice, reads, readsAt, lookups}
+    val all       = replayed.listings
     val inputs    = ResolveInputs.Unpinned
     val whole     = IdentityResolver.resolve(all, lookups, reads.normalizer, inputs)
     val core      = slice.core.map(_.key).toSet

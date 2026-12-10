@@ -1,7 +1,7 @@
 package integration
 
 import services.identity.agreement.SuspectTakes
-import services.lookupfill.TmdbIdentityLookups, services.agreementasks.PosterAnswerStore, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
+import services.agreementasks.PosterAnswerStore, services.tmdb.{FamilyAnswerStore, InMemoryTmdbDocuments, TmdbKind}
 import play.api.libs.json.{JsArray, JsNull, JsNumber, JsObject, JsString, Json}
 import services.identity._
 import services.identity.measures.{Listing, Resolution, ResolverDecision}
@@ -58,11 +58,8 @@ object IdentityResolveDump {
   private def run(arguments: CommandLine.Arguments): Boolean = {
     val read     = CorpusArgs.of(arguments, "IdentityResolveDump")
     import read.{configuration, target, root, out}
-    val storages = new tools.Collected[ConvergenceStorage]
-    val failed   = try read.corpora.filterNot { c =>
-      Try(dump(configuration, target, root, c, out, storages, arguments.int("population").map(_ -> arguments.double("population-seconds").get))).fold({ e =>
-        System.err.println(s"[${c.label}] FAILED: $e"); e.printStackTrace(); false }, _ => true)
-    } finally storages.foreach(s => Try(s.close()))
+    val failed   = eachCorpus(read.corpora)((c, storages) =>
+      dump(configuration, target, root, c, out, storages, arguments.int("population").map(_ -> arguments.double("population-seconds").get)))
     read.missing.nonEmpty || failed.nonEmpty
   }
 
@@ -72,9 +69,7 @@ object IdentityResolveDump {
     val harness = new settings.HarnessConfiguration(configuration.env)
     val w        = wiring(target, c, storages, root, configuration.env)
     val listings = listingsOf(w, c.normalizer)
-    val lookups  = new Memo(new TmdbIdentityLookups(new clients.HttpTmdbClient(c.fetch, apiKey = Some(settings.TmdbApiKey(StubTmdbKey)),
-      language = c.country.language), new services.enrichment.ImdbClient(c.fetch), w.identityPageReaders,
-      c.gaps))
+    val lookups  = memoLookupsOf(c, w)
     // as the worker projects them: each take a hand judgement calls wrong withdrawn from its own listing
     val (resolved, seconds) = timed(IdentityResolver.resolve(listings, lookups, c.normalizer, ResolveInputs.Unpinned))
     val resolution = services.identity.TakeJudgements.withdraw(resolved, modules.wiring.BundledJudgements.index(c.country.code))

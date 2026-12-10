@@ -762,14 +762,19 @@ class ConvergenceLegWiringSpec extends AnyFlatSpec with Matchers {
       "scripts/ci/in-background.sh wait mongo-start 240")
   }
 
+  /** The leg's setup action, and where each of its steps comes in it. */
+  private object LegSetup {
+    val setup: String = RepoFile.read(".github/actions/convergence-setup/action.yml")
+    private val steps = setup.linesIterator.map(_.trim).filter(_.startsWith("- ")).toSeq
+    def at(fragment: String): Int = RepoFile.positionOf(steps, fragment)
+  }
+
   /** The enrichment tree's download and unpack (13-19 s, run 37105119296) overlap the JDK, sbt
    *  and build-cache restores rather than queueing behind them — unpacked OUTSIDE the workspace,
    *  because those restores' keys glob it and 130k tree files would cost them more than the
    *  overlap saves — and are waited for, and moved in, before anything reads the tree. */
   it should "fetch the enrichment tree in the background, outside the workspace, before the JDK and caches" in {
-    val setup = RepoFile.read(".github/actions/convergence-setup/action.yml")
-    val steps = setup.linesIterator.map(_.trim).filter(_.startsWith("- ")).toSeq
-    def at(fragment: String) = RepoFile.positionOf(steps, fragment)
+    import LegSetup.{at, setup}
     RepoFile.step(setup, "Fetch the enrichment tree in the background") should include(
       "scripts/ci/in-background.sh start tree-restore \"$GITHUB_WORKSPACE\"/.github/scripts/restore-enrichment-tree.sh " +
         "\"${{ inputs.code }}\" \"${{ inputs.mode }}\" \"$RUNNER_TEMP/tree-stage\"")
@@ -785,9 +790,7 @@ class ConvergenceLegWiringSpec extends AnyFlatSpec with Matchers {
    *  provenance goes to a GITHUB_ENV of its own -- a background write to the step's would be lost when the step ends --
    *  and the restore step hands it on with the download's exit, so a corpus that is gone still ends the leg. */
   it should "fetch the scrape corpus in the background, before the JDK and caches, and hand its provenance on" in {
-    val setup = RepoFile.read(".github/actions/convergence-setup/action.yml")
-    val steps = setup.linesIterator.map(_.trim).filter(_.startsWith("- ")).toSeq
-    def at(fragment: String) = RepoFile.positionOf(steps, fragment)
+    import LegSetup.{at, setup}
     val start = RepoFile.step(setup, "Fetch the recorded scrape corpus in the background")
     start should include("GITHUB_ENV=\"$RUNNER_TEMP/corpus-restore.env\" \"$GITHUB_WORKSPACE\"/scripts/ci/in-background.sh start corpus-restore")
     start should include(".github/scripts/convergence-setup.sh corpus \"${{ inputs.code }}\"")

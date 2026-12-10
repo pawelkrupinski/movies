@@ -81,13 +81,19 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
     override def execute(command: Runnable): Unit = command.run()
   }
 
-  // It re-rendered every 10 s under a 30 s scrape interval: two renders in three — each a thousand
-  // active tasks read from Mongo — were never served.
-  "serve()" should "render once per scrape, for the next one, and never on a timer" in {
+  /** A cache rendering "v1", "v2", ... on a 10 s floor, refreshing inline, with its render counter and the clock to move. */
+  private def countingCache() = {
     val renders = new AtomicInteger(0)
     val clock   = new tools.MutableClock(java.time.Instant.EPOCH)
     val cache   = new MetricsSnapshotCache(render = _ => s"v${renders.incrementAndGet()}",
       minRefresh = scala.concurrent.duration.Duration(10, "seconds"), scheduler = new Inline, clock = clock)
+    (renders, clock, cache)
+  }
+
+  // It re-rendered every 10 s under a 30 s scrape interval: two renders in three — each a thousand
+  // active tasks read from Mongo — were never served.
+  "serve()" should "render once per scrape, for the next one, and never on a timer" in {
+    val (renders, clock, cache) = countingCache()
     cache.start()
     renders.get() shouldBe 1
     clock.advanceMillis(60000)                                       // a minute with nobody scraping: no render
@@ -100,10 +106,7 @@ class MetricsSnapshotCacheSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "not render again within its floor however often it is read" in {
-    val renders = new AtomicInteger(0)
-    val clock   = new tools.MutableClock(java.time.Instant.EPOCH)
-    val cache   = new MetricsSnapshotCache(render = _ => s"v${renders.incrementAndGet()}",
-      minRefresh = scala.concurrent.duration.Duration(10, "seconds"), scheduler = new Inline, clock = clock)
+    val (renders, clock, cache) = countingCache()
     cache.start()
     clock.advanceMillis(10000)
     (1 to 5).foreach(_ => cache.serve())

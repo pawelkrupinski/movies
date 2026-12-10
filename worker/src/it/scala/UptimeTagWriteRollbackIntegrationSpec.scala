@@ -12,7 +12,6 @@ import services.{ServiceTags, UptimeMonitor}
 import tools.Eventually
 
 import scala.concurrent.Await
-import scala.util.control.NonFatal
 
 /**
  * A tag write that Mongo REFUSES must not be recorded in memory as if it had landed.
@@ -65,16 +64,8 @@ class UptimeTagWriteRollbackIntegrationSpec extends AnyFlatSpec with Matchers wi
     // its own, and must not skip `super.afterAll()` on the way out — an `afterAll` that throws
     // reports as a suite-level abort, which reads exactly like a real failure and hides one. The
     // per-call timeouts are well inside the loop's budget so a single hung drop cannot overrun it.
-    try Eventually.eventually({
-      Await.result(db.drop().toFuture(), SpecTimeouts.Io)
-      Await.result(db.listCollectionNames().toFuture(), SpecTimeouts.Io) shouldBe empty
-    }, pollMs = 250)
-    catch {
-      case NonFatal(_) =>
-        // Say so rather than leaving a stray database for someone to find by counting.
-        info(s"could not confirm ${db.name} was dropped; sweep kinowo_isolated_* if it lingers")
-    }
-    finally isolatedDb.drop()
+    // Say so rather than leaving a stray database for someone to find by counting.
+    if (!isolatedDb.dropConfirmed()) info(s"could not confirm ${db.name} was dropped; sweep kinowo_isolated_* if it lingers")
     super.afterAll()
   }
 

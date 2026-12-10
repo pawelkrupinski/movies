@@ -202,15 +202,18 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
   // backoff while the pool idled (worked_on 0-3 of 4): the gauge aged tasks from
   // `submittedAt`, so a task the queue was deliberately holding back read as one the
   // pool could not reach. Head-of-line age is how long CLAIMABLE work has waited.
+  /** A chunk submitted 25 minutes ago, held back until `notBefore`. */
+  private def chunkWaiting25Minutes(notBefore: Option[Instant]) = summary(TaskType.ScrapeChunk, TaskState.Waiting, now.minusSeconds(1500), notBefore)
+
   it should "age the head of line from when a task became claimable, not from when it was submitted" in {
     val (_, series) = newPl()
     val snapshot = QueueSnapshot(
       counts = Map(TaskState.Waiting -> 3L),
       active = Seq(
         // Submitted 25 min ago, parked in backoff until 5 min from now: not claimable, not queued behind anything.
-        summary(TaskType.ScrapeChunk, TaskState.Waiting, now.minusSeconds(1500), Some(now.plusSeconds(300))),
+        chunkWaiting25Minutes(Some(now.plusSeconds(300))),
         // Submitted 25 min ago, its backoff ran out 40s ago: it has waited on the pool for 40s.
-        summary(TaskType.ScrapeChunk, TaskState.Waiting, now.minusSeconds(1500), Some(now.minusSeconds(40))),
+        chunkWaiting25Minutes(Some(now.minusSeconds(40))),
         // Only ever parked: nothing claimable of this type at all.
         summary(TaskType.ResolveImdbId, TaskState.Waiting, now.minusSeconds(6000), Some(now.plusSeconds(1800)))
       ))
@@ -241,8 +244,8 @@ class WorkerTaskMetricsSpec extends AnyFlatSpec with Matchers {
     val snapshot = QueueSnapshot(
       counts = Map(TaskState.Waiting -> 4L),
       active = Seq(
-        summary(TaskType.ScrapeChunk, TaskState.Waiting, now.minusSeconds(1500), Some(now.plusSeconds(300))),
-        summary(TaskType.ScrapeChunk, TaskState.Waiting, now.minusSeconds(1500), Some(now.plusSeconds(1200))),
+        chunkWaiting25Minutes(Some(now.plusSeconds(300))),
+        chunkWaiting25Minutes(Some(now.plusSeconds(1200))),
         // Its hold has already run out: claimable, not parked.
         summary(TaskType.ResolveImdbId, TaskState.Waiting, now.minusSeconds(6000), Some(now.minusSeconds(40))),
         summary(TaskType.EnrichDetails, TaskState.Waiting, now.minusSeconds(60), None)

@@ -1,28 +1,22 @@
 package integration
 
-import tools.SpecTimeouts
 
 import org.bson.{BsonDocument, BsonString}
 import org.mongodb.scala.{Document, SingleObservableFuture}
 import org.mongodb.scala.model.{Filters, Projections, Updates}
-import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import services.MongoGuard
 
-import scala.concurrent.Await
 import scala.concurrent.duration._
 
 /** The guard a `tools.GuardedWrite` writes through, against real MongoDB: it lands over the row as
  *  read, misses one another writer moved or created, and never brings back a row deleted since. */
-class MongoGuardIntegrationSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll with tools.IntegrationMongoSuite {
+class MongoGuardIntegrationSpec extends AnyFlatSpec with Matchers with tools.IsolatedDatabaseSuite {
 
-  private val isolated   = tools.IsolatedMongoDatabase.open(mongoTarget, "mongo-guard")
+  protected def databasePurpose: String = "mongo-guard"
   private val collection = isolated.database.getCollection[Document]("guarded")
 
-  override protected def afterAll(): Unit = try isolated.drop() finally super.afterAll()
-
-  private def await[A](f: scala.concurrent.Future[A]): A = Await.result(f, SpecTimeouts.Io)
   private def read(id: String): Option[BsonDocument] =
     await(collection.find(Filters.eq("_id", id)).projection(Projections.include("v", "sub")).headOption()).map(_.toBsonDocument)
   private def guard(id: String, asRead: Option[BsonDocument]) = MongoGuard.unchanged(new BsonString(id), asRead, Seq("v", "sub"))

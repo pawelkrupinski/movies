@@ -385,16 +385,18 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
   /** Shape 3: a `Try` around a read or parse, answered with `.toOption` / `.getOrElse`. */
   private def swallowedReads(file: String, raw: String): Seq[Site] =
     if (!isClient(file)) Nil
-    else {
-      val src = withoutComments(raw)
-      val lines = raw.split("\n", -1)
-      TryOpen.findAllMatchIn(src).flatMap { m =>
-        val close = closing(src, m.end - 1)
-        val body  = if (close > 0) ScalarParse.replaceAllIn(src.substring(m.end, close), "") else ""
-        Option.when(close > 0 && ReadCall.findFirstIn(body).isDefined &&
-          SwallowingAnswer.findPrefixOf(src.substring(afterChain(src, close + 1))).isDefined)(siteAt(file, src, lines, m.start))
-      }.toSeq
-    }
+    else triesAnswered(file, raw, SwallowingAnswer)(body => ReadCall.findFirstIn(ScalarParse.replaceAllIn(body, "")).isDefined)
+
+  /** Each `Try` of the source whose body `reads`, its chain ended by `answer`. */
+  private def triesAnswered(file: String, raw: String, answer: Regex)(reads: String => Boolean): Seq[Site] = {
+    val src   = withoutComments(raw)
+    val lines = raw.split("\n", -1)
+    TryOpen.findAllMatchIn(src).flatMap { m =>
+      val close = closing(src, m.end - 1)
+      Option.when(close > 0 && reads(src.substring(m.end, close)) &&
+        answer.findPrefixOf(src.substring(afterChain(src, close + 1))).isDefined)(siteAt(file, src, lines, m.start))
+    }.toSeq
+  }
 
   // An awaited Mongo read: a find, one document, a count, the index list, an aggregate, a findOneAnd….
   private val MongoReadCall: Regex =
@@ -405,16 +407,7 @@ class NoSwallowedFailureSpec extends AnyFlatSpec with Matchers {
    *  the failure itself. */
   private def swallowedRepositoryReads(file: String, raw: String): Seq[Site] =
     if (!raw.contains("MongoCollection") && !raw.contains("MongoDatabase")) Nil
-    else {
-      val src = withoutComments(raw)
-      val lines = raw.split("\n", -1)
-      TryOpen.findAllMatchIn(src).flatMap { m =>
-        val close = closing(src, m.end - 1)
-        val body  = if (close > 0) src.substring(m.end, close) else ""
-        Option.when(close > 0 && body.contains("Await.result(") && MongoReadCall.findFirstIn(body).isDefined &&
-          AnyAnswer.findPrefixOf(src.substring(afterChain(src, close + 1))).isDefined)(siteAt(file, src, lines, m.start))
-      }.toSeq
-    }
+    else triesAnswered(file, raw, AnyAnswer)(body => body.contains("Await.result(") && MongoReadCall.findFirstIn(body).isDefined)
 
   private val Allowed: Map[(String, String, String), String] = Allowlist ++ HttpReadBacklog.Swallows ++ RepositoryReadSwallows.Swallows
 

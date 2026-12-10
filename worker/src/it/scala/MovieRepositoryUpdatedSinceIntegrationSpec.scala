@@ -4,15 +4,12 @@ import _root_.integration.MongoMovieStores
 import models.{StoredMovieRecord, TmdbId}
 
 import modules.moviestore.MongoMovies
-import tools.SpecTimeouts
 
 import models.{Multikino, MovieRecord, Showtime, Source, SourceData}
-import org.mongodb.scala.{Document, ObservableFuture}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 import java.time.Instant
-import scala.concurrent.Await
 import tools.SpecClock.given
 
 /** The bounded catch-up read for a silent change stream: every `movies` row whose
@@ -43,11 +40,8 @@ class MovieRepositoryUpdatedSinceIntegrationSpec extends AnyFlatSpec with Matche
         MongoMovieStores.sources(db, clock, screenings = Some(screenings), slots = Some(slots)))
       try {
         repository.enabled shouldBe true
-        val indexes = Await.result(db.getCollection[Document]("movies").listIndexes().toFuture(), SpecTimeouts.Io)
-        withClue(s"indexes: ${indexes.map(_.toJson())}\n") {
-          indexes.exists(i => i.get("key").exists(_.asDocument().containsKey("updatedAt")) &&
-                              !i.get("unique").exists(_.asBoolean().getValue)) shouldBe true
-        }
+        shouldHaveIndex(db, "movies")(i => i.get("key").exists(_.asDocument().containsKey("updatedAt")) &&
+                                           !i.get("unique").exists(_.asBoolean().getValue))
 
         // A catch-up's floor is the repository's own liveness stamp — what the read-model sweep reads from.
         val liveness = repository.changeStreamLiveness

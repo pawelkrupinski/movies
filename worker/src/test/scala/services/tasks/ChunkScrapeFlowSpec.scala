@@ -30,6 +30,16 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
   private val now    = Instant.parse("2026-06-25T00:00:00Z")
   private val stale  = 15.minutes
 
+  /** Plans `stack`'s one chunk "a" and runs it: rescheduled on its first attempt, done on the second; the run's id. */
+  private def chunkRescheduledOnceThenDone(stack: ChunkScrapeHarness) = {
+    stack.planner.plan(cinemaName) shouldBe 1
+    val runId = stack.store.activeRun(cinemaName).value.runId
+    val chunk = Task("t", TaskType.ScrapeChunk, "d", ChunkScrapeKeys.chunkPayload(cinemaName, runId, "a"), 1)
+    stack.chunkH.handle(chunk) shouldBe a[Reschedule]
+    stack.chunkH.handle(chunk.copy(attempts = 2)) shouldBe Done
+    runId
+  }
+
   private def film(title: String, day: Int): CinemaMovie = ChunkedFilm.of(cinema, title, day)
 
   /** The chunked-scrape stack publishing into `published`. As production's recording
@@ -476,11 +486,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
     val completeness = mutable.ListBuffer.empty[Boolean]
     val stack = new ChunkScrapeHarness(new FakeChunkedScraper(Map("a" -> Seq(film("Dune", 25))), pageFailsOnceIn = Set("a")),
       s => { completeness += s.listingStructure == ListingStructure.Whole; () }, Clock.fixed(now, ZoneOffset.UTC), blipOnce, staleAfter = stale)
-    stack.planner.plan(cinemaName) shouldBe 1
-    val runId = stack.store.activeRun(cinemaName).value.runId
-    val chunk = Task("t", TaskType.ScrapeChunk, "d", ChunkScrapeKeys.chunkPayload(cinemaName, runId, "a"), 1)
-    stack.chunkH.handle(chunk) shouldBe a[Reschedule]
-    stack.chunkH.handle(chunk.copy(attempts = 2)) shouldBe Done
+    val runId = chunkRescheduledOnceThenDone(stack)
     stack.reduceH.handle(Task("r", TaskType.ScrapeChunkReduce, "r", ChunkScrapeKeys.reducePayload(cinemaName, runId), 1)) shouldBe Done
     completeness shouldBe Seq(true)
   }
@@ -508,11 +514,7 @@ class ChunkScrapeFlowSpec extends AnyFlatSpec with Matchers with org.scalatest.O
   it should "reschedule a gone chunk whose empty slice failed to store" in {
     val stack = new ChunkScrapeHarness(new FakeChunkedScraper(Map("a" -> Nil), gone = Set("a")),
       _ => (), Clock.fixed(now, ZoneOffset.UTC), failingWrites("a", 1), staleAfter = stale)
-    stack.planner.plan(cinemaName) shouldBe 1
-    val runId = stack.store.activeRun(cinemaName).value.runId
-    val chunk = Task("t", TaskType.ScrapeChunk, "d", ChunkScrapeKeys.chunkPayload(cinemaName, runId, "a"), 1)
-    stack.chunkH.handle(chunk) shouldBe a[Reschedule]
-    stack.chunkH.handle(chunk.copy(attempts = 2)) shouldBe Done
+    val runId = chunkRescheduledOnceThenDone(stack)
     stack.store.storedKeys(cinemaName, runId) shouldBe Set("a")
   }
 

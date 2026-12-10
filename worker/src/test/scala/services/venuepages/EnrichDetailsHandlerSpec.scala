@@ -307,14 +307,17 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     failures(uptime, EnrichmentService) shouldBe 1 // red/yellow on the enrichment bar
   }
 
+  /** Kino Apollo, its detail page answering `code` to every ask. */
+  private def answeringStatus(code: Int): FakeDetailEnricher =
+    new FakeDetailEnricher(KinoApollo, "kino-apollo", failure = Some(new HttpStatusException(code, "GET", "http://ref", None)))
+
   // A page the cinema has taken down is not a failing fetch, it is a settled
   // answer. Left stale it never gets a freshness stamp, `DueWindow.isDue` is then
   // unconditionally true, and DetailReaper re-enqueues the film every tick —
   // once a minute, forever, each pass burning an /uptime failure. Two such films
   // held prod's "Cinema City Enrichment" row at ~90% failures.
   it should "stamp a DURABLY gone detail page, so the film stops being retried every tick" in {
-    val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo",
-      failure = Some(new HttpStatusException(404, "GET", "http://ref", None)))
+    val enricher = answeringStatus(404)
     val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
     h.handle(task) shouldBe Done
@@ -331,8 +334,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
 
   it should "leave a TRANSIENTLY failed detail stale, so the next tick still retries it" in {
     // 503 describes the moment, not the url — the every-tick retry is correct here.
-    val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo",
-      failure = Some(new HttpStatusException(503, "GET", "http://ref", None)))
+    val enricher = answeringStatus(503)
     val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
     h.handle(task) shouldBe Done
@@ -345,8 +347,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
   // 2026-10-27: with the residential proxy down, ~100 Cineworld film pages failed on every ask and were asked again
   // every minute — ~9k 403s every 3h from one IP. A page that keeps failing waits its window after a few asks.
   it should "stamp a detail page that keeps failing past its retry budget, so an outage is not asked every minute" in {
-    val enricher = new FakeDetailEnricher(KinoApollo, "kino-apollo",
-      failure = Some(new HttpStatusException(403, "GET", "http://ref", None)))
+    val enricher = answeringStatus(403)
     val DuneRun(cache, fresh, uptime, h, task) = duneRun(enricher)
 
     (1 to EnrichDetailsHandler.ImmediateRetries).foreach { _ =>
@@ -511,8 +512,7 @@ class EnrichDetailsHandlerSpec extends AnyFlatSpec with Matchers {
     // The LISTING already states 2026. A first read must not be able to overrule it.
     val cache = seededCache("Lalka", listedYear = Some(2026))
     val fresh = new InMemoryFreshnessStore
-    val gone  = new FakeDetailEnricher(KinoApollo, "kino-apollo",
-      failure = Some(new HttpStatusException(404, "GET", "http://ref", None)))
+    val gone  = answeringStatus(404)
     val task  = taskFor("kino-apollo", cache, "Lalka", gone, year = Some(2026))
     val pages = new InMemoryVenuePageStore
 
