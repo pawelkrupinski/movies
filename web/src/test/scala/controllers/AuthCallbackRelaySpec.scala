@@ -72,6 +72,17 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
 
   // ── The registered URL ───────────────────────────────────────────────────
 
+  /** Google's callback at Poland's pod, off a freshly minted state the browser's session holds. */
+  private def googleCallbackAtPoland() = {
+    val state = SignInFlow.newState(Country.Poland)
+    podFor(Country.Poland).web.callback("google")(
+      FakeRequest("GET", s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+  }
+
+  /** `GET /auth/logout` at the Polish origin as the signed-in alice. */
+  private def aliceLogsOutAtPoland(ctl: SignInControllers) =
+    ctl.session.logout()(arrivingAt(PlOrigin, "/auth/logout").withSession("userId" -> "alice@example.com"))
+
   "The redirect_uri" should "be the SAME single URL from every deployed country" in {
     val urls = Country.switchable.flatMap(_.webOrigin).distinct
       .map(origin => SignInFlow.callbackUrlFor("google", origin))
@@ -197,9 +208,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   }
 
   "A callback off a deployed origin" should "never be relayed at production" in {
-    val state  = SignInFlow.newState(Country.Poland)
-    val result = podFor(Country.Poland).web.callback("google")(
-      FakeRequest("GET", s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = googleCallbackAtPoland()
 
     session(result).get("userId").value shouldBe "alice@example.com"
   }
@@ -390,7 +399,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
 
   "Signing out" should "clear this domain and hand the logout to the other one" in {
     val (ctl, _, _) = podWith(Country.Poland)
-    val result = ctl.session.logout()(arrivingAt(PlOrigin, "/auth/logout").withSession("userId" -> "alice@example.com"))
+    val result = aliceLogsOutAtPoland(ctl)
 
     session(result).get("userId") shouldBe empty
     val location = redirectLocation(result).value
@@ -502,9 +511,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   // A developer on localhost has no sibling to pair with, and must not be sent
   // to production looking for one.
   "A sign-in off a deployed origin" should "not pair anything" in {
-    val state  = SignInFlow.newState(Country.Poland)
-    val result = podFor(Country.Poland).web.callback("google")(
-      FakeRequest("GET", s"/auth/google/callback?code=C&state=$state").withSession(sessionFor(state)*))
+    val result = googleCallbackAtPoland()
 
     redirectLocation(result).value should not include "/auth/sso/finish"
   }
@@ -518,7 +525,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
 
   "Signing out" should "discard the session cookie outright, not re-sign an empty one" in {
     val (ctl, _, _) = podWith(Country.Poland)
-    val result = ctl.session.logout()(arrivingAt(PlOrigin, "/auth/logout").withSession("userId" -> "alice@example.com"))
+    val result = aliceLogsOutAtPoland(ctl)
 
     session(result) shouldBe empty
     header("Cache-Control", result).value should include ("no-store")
@@ -557,7 +564,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   // reaches the ones already in the cache.
   "Signing out" should "tell the browser to forget what this origin looked like signed in" in {
     val (ctl, _, _) = podWith(Country.Poland)
-    val result = ctl.session.logout()(arrivingAt(PlOrigin, "/auth/logout").withSession("userId" -> "alice@example.com"))
+    val result = aliceLogsOutAtPoland(ctl)
 
     header("Clear-Site-Data", result).value shouldBe "\"cache\""
   }
@@ -574,7 +581,7 @@ class AuthCallbackRelaySpec extends AnyFlatSpec with Matchers {
   // cookie is already discarded precisely, by name.
   it should "not clear the visitor's cookies wholesale" in {
     val (ctl, _, _) = podWith(Country.Poland)
-    val result = ctl.session.logout()(arrivingAt(PlOrigin, "/auth/logout").withSession("userId" -> "alice@example.com"))
+    val result = aliceLogsOutAtPoland(ctl)
 
     header("Clear-Site-Data", result).value should not include "cookies"
   }

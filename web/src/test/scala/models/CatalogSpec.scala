@@ -21,6 +21,10 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
     """\{"slug":"([^"]+)","pageSlug":"([^"]+)",[^{}]*?"country":"([a-z]{2})"""".r
       .findAllMatchIn(Catalog.json).map(m => Row(m.group(1), m.group(2), m.group(3))).toSeq
 
+  /** The catalog json's entry of the city `slug`: what lies between its opening brace and the next. */
+  private def cityEntry(slug: String): String =
+    Catalog.json.split("\\{").find(_.contains(s""""slug":"$slug"""")).getOrElse(fail(s"no $slug entry"))
+
   "Catalog.json" should "list every deployed country, keyed by the server country code" in {
     val j = Catalog.json
     j should include("""{"code":"pl","name":"Polska","baseUrl":"https://kinowo.net","language":"pl","brand":"Kinowo","timezone":"Europe/Warsaw","versionTokens":{"subtitled":"NAP","dubbed":"DUB"}}""")
@@ -76,8 +80,6 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
     // The US spans six zones, so every page off the country's own carries its.
     // This is the whole point: an app pruning a Los Angeles showtime on the
     // country's Eastern would drop it three hours early.
-    def cityEntry(slug: String) =
-      j.split("\\{").find(_.contains(s""""slug":"$slug"""")).getOrElse(fail(s"no $slug entry"))
     cityEntry("los-angeles") should include(""""timezone":"America/Los_Angeles"""")
     cityEntry("el-paso")     should include(""""timezone":"America/Denver"""")
     cityEntry("juneau")      should include(""""timezone":"America/Juneau"""")
@@ -88,8 +90,6 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
 
   it should "name on each city the slugs the web redirects onto it, so an app can open their links" in {
     val j = Catalog.json
-    def cityEntry(slug: String) =
-      j.split("\\{").find(_.contains(s""""slug":"$slug"""")).getOrElse(fail(s"no $slug entry"))
     // A retired Polish page: its URLs 301 onto the page that holds its town now,
     // but a link an app claims never reaches that redirect.
     cityEntry("biala-podlaska") should include(""""formerSlugs":["miedzyrzec-podlaski"]""")
@@ -152,9 +152,6 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "name the group a GROUPED country finds a city through, and only there" in {
-    val j = Catalog.json
-    def cityEntry(slug: String) =
-      j.split("\\{").find(_.contains(s""""slug":"$slug"""")).getOrElse(fail(s"no $slug entry"))
     // The apps offer the same two-step pick the web does, so they need the same
     // headings: the US by state, the UK by nation.
     cityEntry("los-angeles") should include(""""region":"California"""")
@@ -172,9 +169,6 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "carry no region where the TOP group collapsed onto its one city" in {
-    val j = Catalog.json
-    def cityEntry(slug: String) =
-      j.split("\\{").find(_.contains(s""""slug":"$slug"""")).getOrElse(fail(s"no $slug entry"))
     // Berlin and Hamburg are Germany's single-page city-states; Washington is
     // the District of Columbia's one page. Naming their one
     // Bundesland/state as a `region` a visitor would only ever open to reach
@@ -191,9 +185,6 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "keep a collapsed group's own names searchable as the city's aliases" in {
-    val j = Catalog.json
-    def cityEntry(slug: String) =
-      j.split("\\{").find(_.contains(s""""slug":"$slug"""")).getOrElse(fail(s"no $slug entry"))
     // The web folds these into the picker search (`data-alias`, from
     // `CityGroup.searchAliases`); without them in the catalog, an app user who
     // types "guam" finds nothing, because the row reads "Dededo Village area".
@@ -214,9 +205,6 @@ class CatalogSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "name the SUB-group only where it holds more than one city" in {
-    val j = Catalog.json
-    def cityEntry(slug: String) =
-      j.split("\\{").find(_.contains(s""""slug":"$slug"""")).getOrElse(fail(s"no $slug entry"))
     // A UK county holding several pages is the level `region` alone can't carry
     // (it names only the nation, "Wales"/"England").
     cityEntry("cardiff")    should include(""""region":"Wales","subregion":"Glamorgan"""")

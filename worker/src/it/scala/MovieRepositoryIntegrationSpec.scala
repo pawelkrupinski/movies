@@ -182,10 +182,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
 
   it should "derive a migrated film's title from its movie_slots, not from the empty embedded map" in {
     val db     = specDb
-    val scr    = MongoMovieStores.screenings(db)
-    val slots  = MongoMovieStores.slots(db)
-    val split  = MongoMovies.watched(
-      MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots)))
+    val MongoMovieStores.SplitStores(scr, slots, split) = MongoMovieStores.split(db)
     // The title a cinema reports, and the `_id` that title sanitizes to. The gap between
     // them is the whole point: recasing the id gives "Allyouneediskill", nothing like it.
     val title  = "All You Need Is Kill"
@@ -1411,10 +1408,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   // blanking every film that has not been rewritten yet.
   it should "read slots from movie_slots when present and fall back to the embedded map when not" in {
     val db     = specDb
-    val scr    = MongoMovieStores.screenings(db)
-    val slots  = MongoMovieStores.slots(db)
-    val split  = MongoMovies.watched(
-      MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots)))
+    val MongoMovieStores.SplitStores(scr, slots, split) = MongoMovieStores.split(db)
     val legacy = MongoMovies.watched(
       MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(scr))) // writes the embedded map only
     val title  = "__integration-test-slotread__"
@@ -1461,10 +1455,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   // STITCHED record, not the hollow document.
   it should "derive the display title from the stitched slots, not the sanitized _id prefix" in {
     val db     = specDb
-    val scr    = MongoMovieStores.screenings(db)
-    val slots  = MongoMovieStores.slots(db)
-    val split  = MongoMovies.watched(
-      MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots)))
+    val MongoMovieStores.SplitStores(_, slots, split) = MongoMovieStores.split(db)
     // Spaces and a dot, so `sanitize` (which strips both) cannot round-trip the title —
     // exactly the shape 78% of the corpus has, and the reason single-word films
     // ("Interstellar") were the only ones the settle left alone.
@@ -1531,10 +1522,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   it should "not resurrect the embedded sourceData through a later patch" in {
     import models.SourceData
     val db     = specDb
-    val scr    = MongoMovieStores.screenings(db)
-    val slots  = MongoMovieStores.slots(db)
-    val split  = MongoMovies.watched(
-      MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots)))
+    val MongoMovieStores.SplitStores(_, slots, split) = MongoMovieStores.split(db)
     val raw    = MongoMovies.watched(
       MongoMovieStores.sources(db, java.time.Clock.systemUTC()))   // sees the stored doc, unstitched
     val title  = "__integration-test-slotpatch__"
@@ -1569,10 +1557,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     import java.util.concurrent.{CountDownLatch, TimeUnit}
     import models.SourceData
     val db     = specDb
-    val scr    = MongoMovieStores.screenings(db)
-    val slots  = MongoMovieStores.slots(db)
-    val split  = MongoMovies.watched(
-      MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots)))
+    val MongoMovieStores.SplitStores(_, slots, split) = MongoMovieStores.split(db)
     val title  = "__integration-test-slotfanout__"
     val year   = Some(1911)
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)
@@ -1618,10 +1603,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   it should "stitch slots into the listing read as well" in {
     import models.SourceData
     val db     = specDb
-    val scr    = MongoMovieStores.screenings(db)
-    val slots  = MongoMovieStores.slots(db)
-    val split  = MongoMovies.watched(
-      MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots)))
+    val MongoMovieStores.SplitStores(_, slots, split) = MongoMovieStores.split(db)
     val title  = "__integration-test-slotlisting__"
     val year   = Some(1912)
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)
@@ -1647,10 +1629,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     import java.util.concurrent.atomic.AtomicInteger
     import models.SourceData
     val db     = specDb
-    val scr    = MongoMovieStores.screenings(db)
-    val slots  = MongoMovieStores.slots(db)
-    val split  = MongoMovies.watched(
-      MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots)))
+    val MongoMovieStores.SplitStores(scr, slots, split) = MongoMovieStores.split(db)
     val raw    = MongoMovies.watched(
       MongoMovieStores.sources(db, java.time.Clock.systemUTC()))
     val title  = "__integration-test-slotexpiry__"
@@ -1716,10 +1695,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
     import org.mongodb.scala.ObservableFuture
     import models.SourceData
     val db     = specDb
-    val scr    = MongoMovieStores.screenings(db)
-    val slots  = MongoMovieStores.slots(db)
-    val split  = MongoMovies.watched(
-      MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots)))
+    val MongoMovieStores.SplitStores(_, slots, split) = MongoMovieStores.split(db)
     val raw    = MongoMovies.watched(
       MongoMovieStores.sources(db, java.time.Clock.systemUTC()))
     val title  = "__integration-test-slotchurn__"
@@ -1760,10 +1736,7 @@ class MovieRepositoryIntegrationSpec extends AnyFlatSpec with Matchers with Befo
   it should "return identical slots from findById, findAll, foreachRecord and findAllForListing" in {
     import models.SourceData
     val db     = specDb
-    val scr    = MongoMovieStores.screenings(db)
-    val slots  = MongoMovieStores.slots(db)
-    val split  = MongoMovies.watched(
-      MongoMovieStores.sources(db, java.time.Clock.systemUTC(), screenings = Some(scr), slots = Some(slots)))
+    val MongoMovieStores.SplitStores(_, slots, split) = MongoMovieStores.split(db)
     val title  = "__integration-test-slotparity__"
     val year   = Some(1915)
     val id     = StoredMovieRecord.keyFor(title, year, titleNormalizer)

@@ -41,12 +41,14 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
     TestCityControllers.build(rows, readModel = Some(services.readmodel.TestReadModel.fromRecords(rows, clock)))
   }
 
+  /** The first film of a listing's json array. */
+  private def firstFilmOf(json: String): play.api.libs.json.JsValue = play.api.libs.json.Json.parse(json).as[Seq[play.api.libs.json.JsValue]].head
+
   it should "keep the lean listing free of detail-only fields" in {
     val (ctrl, _) = buildController()
     val result = ctrl.apiRepertoire("poznan")(FakeRequest())
     status(result) shouldBe OK
-    val film = play.api.libs.json.Json.parse(contentAsString(result))
-      .as[Seq[play.api.libs.json.JsValue]].head
+    val film = firstFilmOf(contentAsString(result))
     (film \ "title").as[String] shouldBe "Test Film"
     (film \ "synopsis").toOption shouldBe None
     (film \ "trailerURLs").toOption shouldBe None
@@ -54,8 +56,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
 
   it should "link a Polish film to Filmweb (its search page while no direct one is known)" in {
     val (ctrl, _) = buildController()
-    val film = play.api.libs.json.Json.parse(contentAsString(ctrl.apiRepertoire("poznan")(FakeRequest())))
-      .as[Seq[play.api.libs.json.JsValue]].head
+    val film = firstFilmOf(contentAsString(ctrl.apiRepertoire("poznan")(FakeRequest())))
     (film \ "ratings" \ "filmwebURL").as[String] should startWith ("https://www.filmweb.pl/search?query=")
   }
 
@@ -63,8 +64,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
     val (ctrl, _) = buildController()
     val result = ctrl.apiRepertoire("poznan")(FakeRequest())
     status(result) shouldBe OK
-    val film = play.api.libs.json.Json.parse(contentAsString(result))
-      .as[Seq[play.api.libs.json.JsValue]].head
+    val film = firstFilmOf(contentAsString(result))
     (film \ "releaseYear").as[Int] shouldBe 2024
     (film \ "genres").as[Seq[String]] shouldBe Seq("Dramat", "Komedia")
   }
@@ -87,8 +87,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
 
   it should "keep the original title off the lean listing (detail-only field)" in {
     val (ctrl, _) = buildController()
-    val film = play.api.libs.json.Json.parse(contentAsString(ctrl.apiRepertoire("poznan")(FakeRequest())))
-      .as[Seq[play.api.libs.json.JsValue]].head
+    val film = firstFilmOf(contentAsString(ctrl.apiRepertoire("poznan")(FakeRequest())))
     (film \ "originalTitle").toOption shouldBe None
   }
 
@@ -96,8 +95,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
   // another script, its romanisation), computed once here so Swift and Kotlin need no ICU.
   it should "carry the original title's search spellings on the lean listing" in {
     val (ctrl, _) = buildController()
-    val film = play.api.libs.json.Json.parse(contentAsString(ctrl.apiRepertoire("poznan")(FakeRequest())))
-      .as[Seq[play.api.libs.json.JsValue]].head
+    val film = firstFilmOf(contentAsString(ctrl.apiRepertoire("poznan")(FakeRequest())))
     (film \ "searchTitles").as[Seq[String]] shouldBe Seq("The Test Movie")
   }
 
@@ -107,8 +105,7 @@ class ApiRepertoireConditionalSpec extends AnyFlatSpec with Matchers {
   // would ship a broken share link to both stores with every test still green.
   it should "serve each film's assigned slug for the apps' deep links" in {
     val (ctrl, _) = buildController()
-    val film = play.api.libs.json.Json.parse(contentAsString(ctrl.apiRepertoire("poznan")(FakeRequest())))
-      .as[Seq[play.api.libs.json.JsValue]].head
+    val film = firstFilmOf(contentAsString(ctrl.apiRepertoire("poznan")(FakeRequest())))
     (film \ "slug").as[String] shouldBe "test-film"
   }
 

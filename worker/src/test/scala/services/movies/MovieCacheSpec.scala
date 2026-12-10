@@ -16,6 +16,14 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
   private def mkEnrichment(imdbId: String, rating: Option[Double] = None): MovieRecord =
     MovieRecord(imdbId = Some(imdbId), imdbRating = rating)
 
+  /** A cache over `repository` holding "Erupcja" (2024) as IMDb tt1 rated 7.0, and its key. */
+  private def erupcjaRatedSevenOver(repository: InMemoryMovieRepository): (CaffeineMovieCache, CacheKey) = {
+    val cache = HydratedMovieCache.over(repository)
+    val key   = cache.keyOf("Erupcja", Some(2024))
+    ProjectedRows.write(cache, key, mkEnrichment("tt1", rating = Some(7.0)))
+    (cache, key)
+  }
+
   "MovieCache" should "hydrate from the repository on construction" in {
     // Carry the title in a cinema slot, as a scraped row does: the repository
     // re-derives the display title from the record on read (like Mongo), so a
@@ -227,9 +235,7 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
   // on every write.
   "a started MovieCache" should "apply an out-of-band upsert via the change-stream watch, without a rehydrate" in {
     val repository  = new InMemoryMovieRepository(normalizer = titleNormalizer)
-    val cache = HydratedMovieCache.over(repository)
-    val key   = cache.keyOf("Erupcja", Some(2024))
-    ProjectedRows.write(cache, key, mkEnrichment("tt1", rating = Some(7.0)))
+    val (cache, key) = erupcjaRatedSevenOver(repository)
     cache.start()   // establishes the watch (the backstop interval won't fire in-test)
     try {
       // Another process edits Mongo directly. Crucially: no rehydrate() call.
@@ -262,9 +268,7 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
   ).foreach { case (path, write) =>
     it should s"not let a change-stream read taken before its own $path roll that write back" in {
       val repository = new HandDeliveredRepository
-      val cache      = HydratedMovieCache.over(repository)
-      val key        = cache.keyOf("Erupcja", Some(2024))
-      ProjectedRows.write(cache, key, mkEnrichment("tt1", rating = Some(7.0)))
+      val (cache, key) = erupcjaRatedSevenOver(repository)
       cache.start()
       try {
         val (staleRead, mark) = repository.reread(cache.idOf(key).get)
@@ -291,9 +295,7 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
 
   it should "still apply an out-of-band change-stream read taken after its own write" in {
     val repository = new HandDeliveredRepository
-    val cache      = HydratedMovieCache.over(repository)
-    val key        = cache.keyOf("Erupcja", Some(2024))
-    ProjectedRows.write(cache, key, mkEnrichment("tt1", rating = Some(7.0)))
+    val (cache, key) = erupcjaRatedSevenOver(repository)
     cache.start()
     try {
       cache.putIfPresent(key, _.copy(imdbRating = Some(8.0)))
@@ -320,9 +322,7 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
   // was undone — and a row created after it was evicted as "gone from Mongo".
   "a MovieCache rehydrate" should "not roll back a local write that landed after its snapshot was read" in {
     val repository = new RacedSnapshotRepository
-    val cache      = HydratedMovieCache.over(repository)
-    val key        = cache.keyOf("Erupcja", Some(2024))
-    ProjectedRows.write(cache, key, mkEnrichment("tt1", rating = Some(7.0)))
+    val (cache, key) = erupcjaRatedSevenOver(repository)
     repository.afterRead.set(() => { cache.putIfPresent(key, _.copy(imdbRating = Some(9.5))); () })
     cache.rehydrate()
     cache.get(key).flatMap(_.imdbRating) shouldBe Some(9.5)
@@ -355,9 +355,7 @@ class MovieCacheSpec extends AnyFlatSpec with Matchers {
 
   it should "stop applying changes once the watch is closed by stop()" in {
     val repository  = new InMemoryMovieRepository(normalizer = titleNormalizer)
-    val cache = HydratedMovieCache.over(repository)
-    val key   = cache.keyOf("Erupcja", Some(2024))
-    ProjectedRows.write(cache, key, mkEnrichment("tt1", rating = Some(7.0)))
+    val (cache, key) = erupcjaRatedSevenOver(repository)
     cache.start()
     cache.stop()    // closes the watch handle
     repository.upsert(key.cleanTitle, key.year, mkEnrichment("tt1", rating = Some(9.5)))

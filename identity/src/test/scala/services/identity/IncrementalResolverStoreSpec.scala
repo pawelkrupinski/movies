@@ -17,12 +17,25 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
   private val calibration = IdentityCalibration.fromResource("services/identity/test-calibration.json").get
   private val Seeds       = 1L to 24L
 
+  /** The generated corpus of `seed` and its lookups, the fill answering from the same seed. */
+  private def filledCorpus(seed: Long) = {
+    val corpus = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
+    (corpus, FillingLookups.seeded(corpus.lookups, seed))
+  }
+
+  /** The generated corpus of `seed`, and the store a model that took it whole filed its families into. */
+  private def corpusTakenIntoStore(seed: Long) = {
+    val corpus = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
+    val store  = new InMemoryIdentityModelStore
+    new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, store = store).batch(seen = corpus.listings)
+    (corpus, store)
+  }
+
   /** A model runs the first half of a sequence into `store`; the second half happens while it is
    *  down; a new model restores from the store over what is held then. What it decides then, and
    *  how many families it re-resolved against how many it holds. */
   private def restart(seed: Long, mutation: IncrementalResolver.Mutation = IncrementalResolver.Mutation.None): (Boolean, Int, Int) = {
-    val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
-    val lookups = FillingLookups.seeded(corpus.lookups, seed)
+    val (corpus, lookups) = filledCorpus(seed)
     val store   = new InMemoryIdentityModelStore
     val random  = new RandomIdentityEvents(corpus.listings, lookups, seed, steps = 60)
     val events  = random.events
@@ -39,8 +52,7 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
    *  no listing moves; a new model restores from the store. What it decides then, and how many
    *  families it re-resolved against how many there are. */
   private def answeredWhileDown(seed: Long, mutation: IncrementalResolver.Mutation = IncrementalResolver.Mutation.None): (Boolean, Int, Int) = {
-    val corpus  = GeneratedIdentityCorpus.generate(seed, normalizer, films = 12, listings = 48)
-    val lookups = FillingLookups.seeded(corpus.lookups, seed)
+    val (corpus, lookups) = filledCorpus(seed)
     val store   = new InMemoryIdentityModelStore
     new IncrementalResolver(lookups, normalizer, calibration, decorations = TitleDecorations.None, store = store).batch(seen = corpus.listings)
     lookups.answer(); lookups.answer()
@@ -193,9 +205,7 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
   }
 
   "a stored family" should "read back from its BSON as it was written" in {
-    val corpus = GeneratedIdentityCorpus.generate(11L, normalizer, films = 12, listings = 48)
-    val store  = new InMemoryIdentityModelStore
-    new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, store = store).batch(seen = corpus.listings)
+    val (_, store) = corpusTakenIntoStore(11L)
     store.families() should not be empty
     store.families().foreach(family => MongoIdentityModelStore.decode(MongoIdentityModelStore.encode(family)) shouldBe family)
   }
@@ -209,18 +219,14 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
     MongoIdentityModelStore.StoredFamilyCodec.decode(new org.bson.BsonBinaryReader(bytes.duplicate()), org.bson.codecs.DecoderContext.builder().build())
 
   it should "read straight off its wire bytes as it was written" in {
-    val corpus = GeneratedIdentityCorpus.generate(11L, normalizer, films = 12, listings = 48)
-    val store  = new InMemoryIdentityModelStore
-    new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, store = store).batch(seen = corpus.listings)
+    val (_, store) = corpusTakenIntoStore(11L)
     store.families().foreach(family => readOff(wire(family)) shouldBe family)
   }
 
   // A US take-up reads ~2,100 families. Decoded as a BSON tree first, each was a map per embedded document and a
   // string per key, all dropped once the family was built from them — garbage the boot promoted (2026-10-05).
   it should "read off the wire without building the BSON tree of its bytes" in {
-    val corpus   = GeneratedIdentityCorpus.generate(11L, normalizer, films = 12, listings = 48)
-    val store    = new InMemoryIdentityModelStore
-    new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, store = store).batch(seen = corpus.listings)
+    val (_, store) = corpusTakenIntoStore(11L)
     val bytes    = store.families().map(wire)
     val codec    = new org.bson.codecs.BsonDocumentCodec
     val context  = org.bson.codecs.DecoderContext.builder().build()
@@ -242,9 +248,7 @@ class IncrementalResolverStoreSpec extends AnyFlatSpec with Matchers {
   // for the model's lifetime — worker-us held the node texts ("It Follows\0It Follows\0…") once per
   // listing, and a second copy of every store-decoded listing key.
   it should "read back sharing one instance of each listing key and each node text" in {
-    val corpus = GeneratedIdentityCorpus.generate(11L, normalizer, films = 12, listings = 48)
-    val store  = new InMemoryIdentityModelStore
-    new IncrementalResolver(corpus.lookups, normalizer, calibration, decorations = TitleDecorations.None, store = store).batch(seen = corpus.listings)
+    val (_, store) = corpusTakenIntoStore(11L)
     val decoded = store.families().map(family => MongoIdentityModelStore.decode(MongoIdentityModelStore.encode(family)).family)
     decoded.exists(_.nodeKeys.size > 1) shouldBe true
     decoded.foreach { family =>
