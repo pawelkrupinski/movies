@@ -71,7 +71,7 @@ class RecordingWrappersEquivalenceSpec extends AnyFlatSpec with Matchers {
   private final class FrozenRecording(answers: FamilyAnswers, asked: mutable.Set[Question], reads: mutable.Map[Dependency, Long]) extends FamilyAnswers {
     val family: VoterFamily = answers.family
     private def noted[A](question: String, answer: Answer[A]): Answer[A] = {
-      FamilyVerdicts.noted(answers, question, Dependency.digest(answer), answer == Answer.Unknown, asked, reads)
+      FamilyVerdicts.noted(answers, question, Dependency.digest(answer), asked, reads)
       answer
     }
     def titled(text: String): Answer[Seq[SourceHit]]     = noted(s"title|$text", answers.titled(text))

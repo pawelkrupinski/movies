@@ -1198,9 +1198,9 @@ class AgreementStageSpec extends AnyFlatSpec with Matchers {
     val (record, other) = (Question.Record(TmdbId(913760)), Question.Record(TmdbId(7)))
     val D = services.identity.vocabulary.Dependency
     def verdict(id: String, reads: (services.identity.vocabulary.Dependency, Long)*) = StoredVerdict(id, 1L, reads.toMap, None, stage.decidedUnder)
-    val waiting  = verdict("waiting", D.Attempted(record) -> D.digest(D.attemptRead(false)))
-    val read     = verdict("read", D.Attempted(record) -> D.digest(D.attemptRead(true)))
-    val elsewise = verdict("elsewise", D.Attempted(other) -> D.digest(D.attemptRead(false)))
+    val waiting  = verdict("waiting", D.Attempted(record) -> D.digest(D.AttemptNotMade))
+    val read     = verdict("read", D.Attempted(record) -> D.digest(D.AttemptMade))
+    val elsewise = verdict("elsewise", D.Attempted(other) -> D.digest(D.AttemptNotMade))
     val none     = verdict("none", D.Year -> D.digest(D.yearRead(2026)))
     Seq(waiting, read, elsewise, none).foreach { v => stage.pipeline.verdicts.memo.put(v.id, v); stage.pipeline.verdicts.memo.check(v.id, 1L, 1L) }
     tried = Set(record)

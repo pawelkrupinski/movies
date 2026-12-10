@@ -79,13 +79,15 @@ object Dependency {
   }
 
   /** THE digest of what a read of any dependency saw, recorded and compared alike: every kind is read as an answer — a
-   *  lookup's or a family's as it came, an attempt as [[attemptRead]], the year as [[yearRead]], nothing there yet as
+   *  lookup's or a family's as it came, an attempt as [[AttemptMade]] or [[AttemptNotMade]], the year as [[yearRead]], nothing there yet as
    *  `Unknown` — and digested by its text. One function, so the form a receipt records is the form a re-read compares
    *  (docs/design/identity-no-drift.md, "One dependency index": the year recorded as its bare text never read equal).
    *  64 bits ([[tools.Digest.murmur64]]): stable across runs, as a stored digest must be. */
   def digest(answer: services.identity.vocabulary.Answer[?]): Long = tools.Digest.murmur64(answer.toString)
-  /** Whether a question was attempted, as an [[Attempted]] read reads it. */
-  def attemptRead(attempted: Boolean): services.identity.vocabulary.Answer[String] = services.identity.vocabulary.Answer.Known(attempted.toString)
+  /** A question attempted, as an [[Attempted]] read reads it. Its text is what the receipts already stored digest. */
+  val AttemptMade: services.identity.vocabulary.Answer[String] = services.identity.vocabulary.Answer.Known("true")
+  /** A question not attempted yet, as an [[Attempted]] read reads it. Its text is what the receipts already stored digest. */
+  val AttemptNotMade: services.identity.vocabulary.Answer[String] = services.identity.vocabulary.Answer.Known("false")
   /** The year, as a [[Year]] read reads it. */
   def yearRead(year: Int): services.identity.vocabulary.Answer[String] = services.identity.vocabulary.Answer.Known(year.toString)
   /** What a read of a question none answered digests to: an answer filed no longer matches it. */

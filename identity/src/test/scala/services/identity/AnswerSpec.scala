@@ -41,6 +41,12 @@ class AnswerSpec extends AnyFlatSpec with Matchers {
     Answer.Known(Some(1)).failedAs(None) shouldBe Answer.Known(Some(1))
   }
 
+  "an attempt read" should "digest as the receipts already stored spell it, and never as a gap" in {
+    Dependency.digest(Dependency.AttemptMade) shouldBe Dependency.digest(Answer.Known("true"))
+    Dependency.digest(Dependency.AttemptNotMade) shouldBe Dependency.digest(Answer.Known("false"))
+    Seq(Dependency.AttemptMade, Dependency.AttemptNotMade).map(Dependency.digest) should not contain Dependency.Unanswered
+  }
+
   "a held value" should "be known, and nothing held a gap" in {
     Some(None).toAnswer shouldBe Answer.Known(None)
     Option.empty[Int].toAnswer shouldBe Answer.Unknown

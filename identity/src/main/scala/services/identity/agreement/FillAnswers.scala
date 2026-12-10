@@ -29,7 +29,7 @@ private[agreement] final class FillAnswers(held: HeldAnswers, receipt: mutable.M
    *  decides ([[AgreementCandidates.undatedOf]])? Its attempt noted in the receipt. */
   def undated(film: TmdbId): Boolean = {
     val tried = attempted(Question.Record(film))
-    receipt(Dependency.Attempted(Question.Record(film))) = Dependency.digest(Dependency.attemptRead(tried))
+    receipt(Dependency.Attempted(Question.Record(film))) = Dependency.digest(if (tried) Dependency.AttemptMade else Dependency.AttemptNotMade)
     tmdb.dayOf(film).isAwaited && !tried
   }
 

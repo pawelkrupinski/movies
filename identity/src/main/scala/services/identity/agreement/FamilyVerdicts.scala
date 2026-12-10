@@ -80,12 +80,12 @@ private[agreement] object FamilyVerdicts {
   def over(venues: IdentityLookups, normalizer: TitleNormalizer, calibrations: Map[VoterFamily, IdentityCalibration]): FamilyVerdicts =
     new FamilyVerdicts(FamilyResolveKeys.Source(_, venues), normalizer, calibrations)
 
-  /** A family's answer to `question` read, as its digest and whether it was a gap: in the receipt `reads` — answered or
-   *  not, so an answer filed where none was reads the verdict again as one that moved does — and among the questions
-   *  `asked` when a gap, or read and stale (asked again). */
-  private[agreement] def noted(answers: FamilyAnswers, question: String, digest: Long, unknown: Boolean, asked: mutable.Set[Question],
+  /** A family's answer to `question` read, as its digest: in the receipt `reads` — answered or not, so an answer filed
+   *  where none was reads the verdict again as one that moved does — and among the questions `asked` when a gap (its
+   *  digest [[Dependency.Unanswered]]), or read and stale (asked again). */
+  private[agreement] def noted(answers: FamilyAnswers, question: String, digest: Long, asked: mutable.Set[Question],
                                reads: mutable.Map[Dependency, Long]): Unit =
-    notedAs(answers.family, question, digest, unknown || !answers.fresh(question), asked, reads)
+    notedAs(answers.family, question, digest, digest == Dependency.Unanswered || !answers.fresh(question), asked, reads)
 
   /** [[noted]], of `family`'s answer to `question`: among the questions `asked` where `asking` (a gap, or read and stale). */
   private[agreement] def notedAs(family: VoterFamily, question: String, digest: Long, asking: Boolean, asked: mutable.Set[Question],
@@ -102,19 +102,19 @@ private[agreement] object FamilyVerdicts {
 
   /** One thing a verdict's resolve read, by its key ([[FamilyResolveKeys.ResolveKey]]: a family's answer, a venue's page or its
    *  presence) and the digest of what it read ([[digestOf]]). It stands while its key reads alike now. */
-  private final case class Read(key: FamilyResolveKeys.ResolveKey[?], digest: Long, unknown: Boolean) {
+  private final case class Read(key: FamilyResolveKeys.ResolveKey[?], digest: Long) {
     def stands(source: FamilyResolveKeys.Source): Boolean = digestOf(key.readFrom(source)) == digest
     /** Noted as reading it afresh notes it ([[FamilyVerdicts.noted]]): a venue page is in no receipt of a family's verdict. */
     def note(answers: FamilyAnswers, asked: mutable.Set[Question], reads: mutable.Map[Dependency, Long]): Unit =
       key match {
-        case answer: FamilyKeys.AnswerKey[?] => noted(answers, answer.question, digest, unknown, asked, reads)
+        case answer: FamilyKeys.AnswerKey[?] => noted(answers, answer.question, digest, asked, reads)
         case _                               => ()
       }
   }
 
   /** What a resolve read, as the answers it ended holding hold it ([[FamilyResolveKeys.resolved]]), each [[Read]]. */
   private def readsOf(held: Map[HeldAnswers.Key[?], Any]): Array[Read] =
-    held.iterator.collect { case (key: FamilyResolveKeys.ResolveKey[?], read) => Read(key, digestOf(read), read == Answer.Unknown) }.toArray
+    held.iterator.collect { case (key: FamilyResolveKeys.ResolveKey[?], read) => Read(key, digestOf(read)) }.toArray
 
   /** What was read, as a receipt digests it: an answer by [[Dependency.digest]], a page's
    *  presence by whether it is there. */

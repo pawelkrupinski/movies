@@ -137,7 +137,7 @@ private[agreement] final class AgreementEvidence(sources: AgreementSources.Evide
    *  a listing `listingOf` names; whether a question was attempted; the year the apply reads by. None for one nothing
    *  reads again — what holds it never stands. */
   def reread(read: Dependency, listingOf: ListingKey => Option[Listing], answers: AgreementSnapshot): Option[Answer[?]] = read match {
-    case Dependency.Attempted(question)     => Some(Dependency.attemptRead(attempted(question)))
+    case Dependency.Attempted(question)     => Some(if (attempted(question)) Dependency.AttemptMade else Dependency.AttemptNotMade)
     case Dependency.Year                    => Some(Dependency.yearRead(yearNow))
     case Dependency.Lookup(Dependency.Via.Venues, aspect, question) => IdentityLookups.reread(venues, aspect, question, listingOf)
     case Dependency.Lookup(Dependency.Via.Tmdb, aspect, question)   => answers.tmdb.flatMap(IdentityLookups.reread(_, aspect, question, listingOf))
@@ -279,7 +279,7 @@ private[agreement] object AgreementEvidence {
     new RecordingAnswers(answers, {
       case event @ ReadEvent.FamilyAnswered(question, answer) =>
         alsoOnRead(event)
-        FamilyVerdicts.noted(answers, question, Dependency.digest(answer), answer == Answer.Unknown, asked, reads)
+        FamilyVerdicts.noted(answers, question, Dependency.digest(answer), asked, reads)
       case event => alsoOnRead(event)
     })
 }
