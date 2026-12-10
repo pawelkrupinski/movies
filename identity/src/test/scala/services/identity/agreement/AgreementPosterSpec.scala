@@ -2,7 +2,7 @@ package services.identity.agreement
 
 import services.identity.ModelResolution
 import HeldFamilyAnswers.silent
-import services.identity.{FilmTable, IdentityCalibration}
+import services.identity.FilmTable
 import services.identity.measures.{Listing, ResolverDecision}
 import services.identity.measures.Film
 import services.identity.vocabulary.{Answer, PosterAnswers, PosterHash, PosterQuestion, Question, VoterFamily}
@@ -29,8 +29,7 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
   private def resolutionOf(listing: Listing) = ModelResolution.of(ResolverDecision(Seq(listing.key), None, 0.4, ResolverDecision.Basis.BelowThreshold, Nil)())
 
   private def stage(posters: PosterAnswers, families: Map[VoterFamily, FamilyAnswers] = silent, ask: Set[Question] => Unit = _ => ()) =
-    AgreementStageFixture(families, table, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None), new InMemoryAgreementVerdicts,
-      ask = ask, clock = _root_.tools.SpecClock.Pinned, posters = posters, tmdb = Some(table))
+    PinnedStage(families, table, new InMemoryAgreementVerdicts, ask = ask, posters = posters, tmdb = Some(table))
 
   "an unmatched cluster's venue poster" should "take the one candidate it matches, no other as near" in {
     val listing = lalka()
@@ -55,8 +54,7 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
       def film(id: Int) = now.film(id)
     }
     val posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(-1L))))
-    def stageOver() = AgreementStageFixture(silent, lookups, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None),
-      new InMemoryAgreementVerdicts, clock = _root_.tools.SpecClock.Pinned, posters = posters, tmdb = Some(lookups), changes = _ => Some(filed.toSet))
+    def stageOver() = PinnedStage(silent, lookups, new InMemoryAgreementVerdicts, posters = posters, tmdb = Some(lookups), changes = _ => Some(filed.toSet))
     val listing = lalka()
     val running = stageOver()
     running.apply(resolutionOf(listing), Map(listing.key -> listing).get, version = 1).decisions.head.film shouldBe None
@@ -82,9 +80,7 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
   it should "speak for no film of a stage relay's listing, nor where the venue shows none" in {
     val relay = FilmTable.listing(KinoMuza, "The Royal Ballet: The Nutcracker").copy(poster = Some(venuePoster))
     val nutcracker = new FilmTable(Seq(FilmTable.F(2001, "The Royal Ballet: The Nutcracker", 2024, "", 0)), normalizer)
-    val relayStage = AgreementStageFixture(silent, nutcracker, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None),
-      new InMemoryAgreementVerdicts, clock = _root_.tools.SpecClock.Pinned, posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(2001 -> Seq(shown))),
-      tmdb = Some(nutcracker))
+    val relayStage = PinnedStage(silent, nutcracker, new InMemoryAgreementVerdicts, posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(2001 -> Seq(shown))), tmdb = Some(nutcracker))
     relayStage.apply(resolutionOf(relay), Map(relay.key -> relay).get, version = 1).decisions.head.film shouldBe None
     val bare = lalka(poster = None)
     stage(new HeldPosters(Map.empty, Map(1001 -> Seq(shown)))).apply(resolutionOf(bare), Map(bare.key -> bare).get, version = 1).decisions.head.film shouldBe None
@@ -99,9 +95,7 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
       def film(tmdbId: Int) = table.film(tmdbId)
     }
     val listing = lalka()
-    val voting = AgreementStageFixture(silent, searching, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None),
-      new InMemoryAgreementVerdicts, clock = _root_.tools.SpecClock.Pinned, tmdb = Some(searching),
-      posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(-1L)))))
+    val voting = PinnedStage(silent, searching, new InMemoryAgreementVerdicts, tmdb = Some(searching), posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(-1L)))))
     voting.apply(resolutionOf(listing), Map(listing.key -> listing).get, version = 1).decisions.head.film shouldBe None
     answered = true
     voting.apply(resolutionOf(listing), Map(listing.key -> listing).get, version = 2).decisions.head.film shouldBe Some(1001)
@@ -137,9 +131,7 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
       def film(tmdbId: Int) = table.film(tmdbId)
     }
     val listing = lalka()
-    val voting = AgreementStageFixture(silent, blind, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None),
-      new InMemoryAgreementVerdicts, clock = _root_.tools.SpecClock.Pinned, tmdb = Some(blind),
-      posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(-1L)))))
+    val voting = PinnedStage(silent, blind, new InMemoryAgreementVerdicts, tmdb = Some(blind), posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(-1L)))))
     voting.apply(resolutionOf(listing), Map(listing.key -> listing).get, version = 1)
     val once = searches
     once should be > 0
@@ -202,9 +194,7 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
     val vetoed = decidedWith(Map(1001 -> Seq(near(2)), 1002 -> Seq(PosterHash(-1L))))
     (vetoed.film, vetoed.basis) shouldBe ((Some(1001), ResolverDecision.Basis.Poster))   // vetoed, and the poster's own vote takes the 2026 film
     val passes = scala.collection.mutable.ArrayBuffer.empty[AgreementStage.Applied]
-    AgreementStageFixture(silent ++ agreeing, table, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None),
-      new InMemoryAgreementVerdicts, metrics = passes += _, clock = _root_.tools.SpecClock.Pinned,
-      posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(2)), 1002 -> Seq(PosterHash(-1L)))), tmdb = Some(table))
+    PinnedStage(silent ++ agreeing, table, new InMemoryAgreementVerdicts, metrics = passes += _, posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(2)), 1002 -> Seq(PosterHash(-1L)))), tmdb = Some(table))
       .apply(resolutionOf(listing), Map(listing.key -> listing).get, version = 1)
     (passes.last.posterVetoed, passes.last.takenPoster, passes.last.takenTmdb) shouldBe ((1, 1, 0))
     val agreed = decidedWith(Map(1001 -> Seq(PosterHash(0L)), 1002 -> Seq(PosterHash(-1L))))
@@ -236,9 +226,7 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
     val listing = lalka()
     val posters = new FilingPosters(shown, Map(1001 -> Seq(near(3))))
     var failed = false
-    val voting = AgreementStageFixture(silent, table, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None),
-      new InMemoryAgreementVerdicts, clock = _root_.tools.SpecClock.Pinned, posters = posters, tmdb = Some(table),
-      attempted = { case Question.Poster(PosterQuestion.Film(1002)) => failed; case _ => false })
+    val voting = PinnedStage(silent, table, new InMemoryAgreementVerdicts, posters = posters, tmdb = Some(table), attempted = { case Question.Poster(PosterQuestion.Film(1002)) => failed; case _ => false })
     def decided(version: Long) = voting.apply(resolutionOf(listing), Map(listing.key -> listing).get, version).decisions.head
     decided(1).film shouldBe None                                         // 1002's poster never hashed: held
     failed = true
@@ -269,10 +257,7 @@ class AgreementPosterSpec extends AnyFlatSpec with Matchers {
   it should "hand the posters it asks again a few at a time, as the corrections' posters" in {
     val listing = lalka()
     val films   = Seq(1001, 1002).map(PosterQuestion.Film(_))
-    val renewing = AgreementStageFixture(silent, table, normalizer, IdentityCalibration.resolver, tmdbOf = _ => Answer.Known(None),
-      new InMemoryAgreementVerdicts, clock = _root_.tools.SpecClock.Pinned, tmdb = Some(table), correctionPostersAtOnce = 1,
-      posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(-1L))), stale = films.toSet),
-      attempted = { case Question.Poster(_) => true; case _ => false })
+    val renewing = PinnedStage(silent, table, new InMemoryAgreementVerdicts, tmdb = Some(table), correctionPostersAtOnce = 1, posters = new HeldPosters(Map(venuePoster -> Some(shown)), Map(1001 -> Seq(near(3)), 1002 -> Seq(PosterHash(-1L))), stale = films.toSet), attempted = { case Question.Poster(_) => true; case _ => false })
     renewing.apply(resolutionOf(listing), Map(listing.key -> listing).get, version = 1).decisions.head.film shouldBe Some(1001)
     renewing.wanted.collect { case Question.Poster(poster) => poster } shouldBe Set(films.head)
   }
