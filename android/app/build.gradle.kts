@@ -336,7 +336,7 @@ dependencies {
     // see-through glass below). `haze` holds the source/state; the blur effect
     // itself (`hazeBlur`) lives in `haze-blur` since Haze 2.0.
     implementation("dev.chrisbanes.haze:haze:2.2.0")
-    implementation("dev.chrisbanes.haze:haze-blur:2.1.0")
+    implementation("dev.chrisbanes.haze:haze-blur:2.2.0")
 
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
