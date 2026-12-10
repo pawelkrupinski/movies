@@ -13177,14 +13177,10 @@ tools.ParallelDetailFetch$
 tools.PersonName$
 tools.PosterDecode$
 tools.PosterDecodeGate
-tools.ProxyPassword
-tools.ProxyPassword$
 tools.ProxyTunnelAuthentication
 tools.ProxyTunnelAuthentication$
 tools.ProxyTunnelAuthentication$$anon$1
 tools.ProxyTunnelAuthentication$$anon$2
-tools.ProxyUser
-tools.ProxyUser$
 tools.RealHttpFetch
 tools.RealHttpFetch$
 tools.RedactedUrl$

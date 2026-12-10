@@ -2936,11 +2936,10 @@ tools.PosterHost	collaborator
 tools.PosterProxy	data
 tools.ProxyChain	data
 tools.ProxyConfig	data
+tools.ProxyCredentials$package	data
 tools.ProxyMeters	collaborator
-tools.ProxyPassword	data
 tools.ProxyProbe	collaborator
 tools.ProxyTunnelAuthentication	collaborator
-tools.ProxyUser	data
 tools.ReadFailure	data
 tools.ReadOutcome	collaborator
 tools.RealHttpFetch	collaborator

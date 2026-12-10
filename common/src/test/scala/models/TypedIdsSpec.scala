@@ -34,4 +34,9 @@ class TypedIdsSpec extends AnyFlatSpec with Matchers {
     val ofKey: settings.TmdbApiKey => Int = key => length(key.value)
     ofKey(settings.TmdbApiKey("abc")) shouldBe 3
   }
+
+  "a harness value and a proxy credential" should "be their raw value at run time too" in {
+    settings.SpecTimeScale(3).toString shouldBe "3"
+    tools.ProxyUser("u").toString shouldBe "u"
+  }
 }
