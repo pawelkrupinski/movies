@@ -25,6 +25,7 @@ GH = r"""#!/usr/bin/env bash
 if [ "$1 $2" = "release download" ]; then
   [ -z "${STUB_UNREACHABLE:-}" ] || { echo "HTTP 502: Bad Gateway" >&2; exit 1; }
   [ ! -f "${STUB_BLIP:-/nonexistent}" ] || { rm -f "$STUB_BLIP"; echo "HTTP 500: Internal Server Error" >&2; exit 1; }
+  [ ! -f "${STUB_HIDDEN:-/nonexistent}" ] || { rm -f "$STUB_HIDDEN"; echo "release not found" >&2; exit 1; }
   [ -n "${STUB_ASSET:-}" ] || { echo "no assets match the file pattern" >&2; exit 1; }
   # STUB_ARCHIVE_ONLY: only the archive release (identity-recordings) holds it, as for a landing recording aged out
   [ -z "${STUB_ARCHIVE_ONLY:-}" ] || [ "$3" = identity-recordings ] || { echo "no assets match the file pattern" >&2; exit 1; }
@@ -123,6 +124,11 @@ class RestoreEnrichmentTreeTest(cli_harness.ToolCase):
     def test_a_recording_whose_release_cannot_be_read_fails_rather_than_fetching_everything_live(self) -> None:
         self.assertEqual(4, self.restore("unreachable", "record", STUB_UNREACHABLE="1"))
         self.assertIn("HTTP 502", self.out)
+
+    def test_a_rolling_release_github_hides_for_a_moment_is_asked_again_not_read_as_empty(self) -> None:
+        hidden = self.write("hidden", "")
+        self.assertEqual(0, self.restore("hidden", "record", self.tree, STUB_HIDDEN=hidden), self.out)
+        self.assertEqual("recorded", self.staged("hidden", SEARCH), self.out)
 
     def test_a_release_read_that_fails_once_is_asked_again(self) -> None:
         blip = self.write("blip", "")

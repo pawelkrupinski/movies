@@ -21,7 +21,7 @@ gh_rate_limit_wait, gh_release_public and prod_latest_run are its shell shims).
         the identity measure lands on (573). 1, said, when there is none yet or the release cannot be read.
 
 RETRIES. A failed read is asked again, GH_DOWNLOAD_ATTEMPTS times in all (3), the wait doubling from GH_DOWNLOAD_BACKOFF
-seconds (5). A THROTTLED one -- a 5xx, a 429 or a rate limit, Azure's "Egress is over the account limit" from the
+seconds (5). A THROTTLED one -- a 5xx or a 429 (gh's REST "HTTP 502" or its GraphQL "status code: 502"), a rate limit, Azure's "Egress is over the account limit" from the
 artifact storage -- is asked up to GH_DOWNLOAD_TRANSIENT_ATTEMPTS times (10): 5, 10, 20, 40, 80, then 120 s
 (GH_DOWNLOAD_MAX_WAIT) a wait, each plus up to half again of jitter, ~11-16 minutes in all. The storage account behind
 Actions artifacts is shared by many repositories and throttles in bursts (run 38763455103: one leg's download refused
@@ -29,10 +29,11 @@ while its 16 sibling jobs' succeeded, the same artifact downloading in 3 s two h
 legs from asking again in step, and past ~15 minutes it is an outage a re-run answers, not a wait worth a runner. An
 absent one is an answer, never asked again -- and never confused with a failed one, which a caller treating "absent"
 as "carry on with less" must not read as it.
-A RELEASE THAT MUST EXIST: GH_DOWNLOAD_RELEASE_EXISTS=1 makes gh's "release not found" a failed read, asked again, not
-an absent asset -- for a permanent release (the identity-recordings archive), whose tag GitHub's API now and then
-answers 404 for a moment: Identity takes run 43317254260's es takes-base read the archive's 573 corpus as absent at
-22:34:06 while its sibling legs downloaded the same asset from the same release around it.
+A RELEASE THAT MUST EXIST: GH_DOWNLOAD_RELEASE_EXISTS=1 makes gh's "release not found" a THROTTLED read, asked again as
+a 5xx is, not an absent asset -- for a permanent release (the identity-recordings archive, the rolling
+convergence-fixtures), whose tag GitHub's API now and then answers 404 for: Identity takes run 43317254260's es
+takes-base read the archive's 573 corpus as absent at 22:34:06 while its sibling legs downloaded the same asset from the
+same release around it, and Identity model convergence run 48584321238 met it between a burst's 502s.
 A `run download`'s --dir is emptied before each retry (gh refuses to overwrite what a cut-short attempt left), so it
 must be a directory of the download's own. gh's own messages go to stderr.
 
@@ -72,7 +73,8 @@ BOUNDED = os.path.join(os.path.dirname(HERE), "processes", "tool_bounded.py")
 OK, FAILED, ABSENT, NOT_SERVED = 0, 1, 3, 4
 ABSENT_ANSWERS = re.compile(r"no assets match|release not found|no artifact matches|no valid artifacts found|HTTP 404|"
                             r"HTTP 410")
-THROTTLED = re.compile(r"HTTP 5[0-9][0-9]|HTTP 429|rate limit|Egress is over|ServerBusy", re.IGNORECASE)
+RELEASE_NOT_FOUND = "release not found"
+THROTTLED = re.compile(r"(HTTP|status code:) (5[0-9][0-9]|429)|rate limit|Egress is over|ServerBusy", re.IGNORECASE)
 RATE_LIMITED = re.compile(r"API rate limit exceeded", re.IGNORECASE)
 URL_SAFE = re.compile(r"[A-Za-z0-9_.~+-]+")
 REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
@@ -239,8 +241,7 @@ def settled(env: Mapping[str, str], args: Sequence[str], status: int, err: str, 
     """The answer this attempt settles, or None to ask again."""
     if status == 0:
         return OK
-    exists = bool(env.get("GH_DOWNLOAD_RELEASE_EXISTS")) and "release not found" in err
-    if ABSENT_ANSWERS.search(err) and not exists:
+    if ABSENT_ANSWERS.search(err) and not hidden_release(env, err):
         return ABSENT
     if attempt >= attempts(env, err):
         say(f"gh {what(args)}: failed after {attempt} attempt(s) (exit {status})")
@@ -248,8 +249,13 @@ def settled(env: Mapping[str, str], args: Sequence[str], status: int, err: str, 
     return None
 
 
+def hidden_release(env: Mapping[str, str], err: str) -> bool:
+    """GitHub answering "release not found" for a release that must exist."""
+    return bool(env.get("GH_DOWNLOAD_RELEASE_EXISTS")) and RELEASE_NOT_FOUND in err
+
+
 def attempts(env: Mapping[str, str], err: str) -> int:
-    if THROTTLED.search(err):
+    if THROTTLED.search(err) or hidden_release(env, err):
         return number(env, "GH_DOWNLOAD_TRANSIENT_ATTEMPTS", 10)
     return number(env, "GH_DOWNLOAD_ATTEMPTS", 3)
 

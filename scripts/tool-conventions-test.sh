@@ -118,6 +118,8 @@ case "$(sed -n "${n}p" "$STUB/answers")" in
   partial) [ -z "$dir" ] || { mkdir -p "$dir"; echo half > "$dir/got"; }; echo "HTTP 502: Bad Gateway" >&2; exit 1 ;;
   # what Actions' artifact storage (Azure) answered run 38763455103 while it throttled a shared storage account
   egress) echo "error downloading a: HTTP 503: 503 Egress is over the account limit. (https://productionresultssa17.blob.core.windows.net/x.zip)" >&2; exit 1 ;;
+  # what gh's GraphQL lookup of a release answered run 48584321238
+  graphql) echo 'non-200 OK status code: 502 Bad Gateway body: "<html>"' >&2; exit 1 ;;
   busy) echo "HTTP 429: API rate limit exceeded" >&2; exit 1 ;;
   # what every uk-2 attempt of run 41228549464 met while two convergence runs spent the repository's token budget
   spent) echo "HTTP 403: API rate limit exceeded for installation. If you reach out to GitHub Support for help, please include the request ID 2C01:C5FB6" >&2; exit 1 ;;
@@ -147,6 +149,7 @@ check "...a 410 (an expired artifact's zip) likewise" "3 1" "$(download "expired
 check "a throttled storage (503 Egress is over the account limit) is asked again past the 3 attempts" "0 6" \
   "$(download "egress egress egress egress egress ok" run download 1 --name a --dir "$work/d9")"
 check "...as is a 429 rate limit" "0 4" "$(download "busy busy busy ok" release download t --pattern a --dir "$work/d10")"
+check "...and a 5xx in gh's GraphQL words (status code: 502)" "0 5" "$(download "graphql graphql graphql graphql ok" release download t --pattern a --dir "$work/d13")"
 check "...but not forever: GH_DOWNLOAD_TRANSIENT_ATTEMPTS (10) and it fails (1)" "1 10" \
   "$(download "egress egress egress egress egress egress egress egress egress egress ok" run download 1 --name a --dir "$work/d11")"
 rm -f "$work/n" "$work/calls"; echo egress > "$work/answers"

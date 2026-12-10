@@ -46,6 +46,9 @@ import tool_process  # noqa: E402
 
 TOOL = "convergence-fill.sh"
 ATTEMPTS = 3
+# A turn's asks while GitHub throttles: 5 wait 75-113 s, so a fill's three turns end within ~6 minutes, inside the 900 s
+# convergence-setup gives the whole tree restore (gh_download's own 10 would take up to 16 minutes a turn).
+THROTTLED_ATTEMPTS = 5
 UNPACK = os.path.join(HERE, "unpack-fixture-archive.sh")
 
 
@@ -79,8 +82,10 @@ class Fill(convergence_release.Step):
         time.sleep(self.seconds("CONVERGENCE_FILL_LIST_BACKOFF", 5) << (attempt - 1))
 
     def download_env(self) -> "dict[str, str]":
-        """Every download goes through gh_download, on the listing's back-off."""
-        return dict(self.env, GH_DOWNLOAD_BACKOFF=str(self.seconds("CONVERGENCE_FILL_LIST_BACKOFF", 5)))
+        """Every download goes through gh_download, on the listing's back-off; the rolling release is permanent, so its
+        "release not found" is GitHub's hiccup (run 48584321238), asked again."""
+        return dict(self.env, GH_DOWNLOAD_BACKOFF=str(self.seconds("CONVERGENCE_FILL_LIST_BACKOFF", 5)),
+                    GH_DOWNLOAD_RELEASE_EXISTS="1", GH_DOWNLOAD_TRANSIENT_ATTEMPTS=str(THROTTLED_ATTEMPTS))
 
     def assets(self) -> Optional[List[str]]:
         """Every asset name in the release; None (said) when it cannot be listed, asked ATTEMPTS times, each bounded
@@ -134,8 +139,9 @@ class Fill(convergence_release.Step):
         return status
 
     def lay(self, fill: str, downloads: str, stage: str) -> bool:
-        """One attempt a turn, the download and its unpack together, their messages SAID (run 41228572378's de-2 spent
-        its whole tree-restore bound on one fill's retries, silenced, its log saying nothing of why)."""
+        """One attempt a turn (a throttled one asked THROTTLED_ATTEMPTS times), the download and its unpack together,
+        their messages SAID (run 41228572378's de-2 spent its whole tree-restore bound on one fill's retries, silenced,
+        its log saying nothing of why)."""
         for attempt in range(1, ATTEMPTS + 1):
             if self.download("release", "download", self.tag(), "--pattern", fill, "--dir", downloads, "--clobber",
                              attempts="1") and \
